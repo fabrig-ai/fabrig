@@ -864,6 +864,7 @@ pub fn status_parts() -> w::ProjectStatus {
         read_main: 0,
         writing: false,
         recent_main: List::with_capacity(0),
+        writing_since: None,
         brief: None,
         previous: Some(STATUS_NOW - 9 * 60 * STATUS_MINUTE),
         seen: 1,

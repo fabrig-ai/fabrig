@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xc5, 0x1f, 0xd0, 0x1c, 0xf7, 0x02, 0x70, 0xfc, 0x0d, 0xb5, 0x19, 0x5b, 0xb7, 0xfb, 0x30, 0x95, 0xd2, 0xf2, 0x1d,
-    0x87, 0x4f, 0x34, 0x12, 0xdc, 0xbb, 0x46, 0x27, 0x7a, 0x1f, 0xd9, 0x48, 0xf3,
+    0xc7, 0x35, 0x29, 0x3f, 0xe5, 0x8b, 0x3b, 0x96, 0x3a, 0x1a, 0x8f, 0xc6, 0xa8, 0xed, 0x0f, 0xee, 0xbf, 0x4b, 0x00,
+    0x7c, 0x6a, 0xe6, 0x57, 0xa0, 0x76, 0x76, 0x7a, 0x40, 0x1e, 0x0a, 0x90, 0x93,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4622,6 +4622,7 @@ pub mod paths {
     pub const PROJECT_STATUS_READ_MAIN: Path = Path::new("ProjectStatus.read_main");
     pub const PROJECT_STATUS_WRITING: Path = Path::new("ProjectStatus.writing");
     pub const PROJECT_STATUS_RECENT_MAIN: Path = Path::new("ProjectStatus.recent_main");
+    pub const PROJECT_STATUS_WRITING_SINCE: Path = Path::new("ProjectStatus.writing_since");
     pub const PROJECT_STATUS_VERSION: Path = Path::new("ProjectStatus (version)");
     pub const PROJECT_STATUS_TAIL: Path = Path::new("ProjectStatus (tail)");
     pub const WATCHING_WATCH: Path = Path::new("Watching.watch");
@@ -36033,6 +36034,7 @@ pub struct ProjectStatus {
     pub read_main: u64,
     pub writing: bool,
     pub recent_main: List<u64>,
+    pub writing_since: Option<u64>,
 }
 
 // Record: ProjectStatus.
@@ -36061,11 +36063,13 @@ impl ProjectStatus {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_status_recent_main), item: 21, size: size_of::<u64>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 22] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 23 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 22, 24] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 130;
+    pub const ENCODED_AT_ZERO: u64 = 139;
 }
 
 impl Record for ProjectStatus {
@@ -36108,6 +36112,7 @@ impl Record for ProjectStatus {
         field::write(field::U64, &self.read_main, limits, out, paths::PROJECT_STATUS_READ_MAIN)?;
         field::write(field::Boolean, &self.writing, limits, out, paths::PROJECT_STATUS_WRITING)?;
         field::write(field::Sequence { limit: limits.project_status_recent_main.min(CEILINGS.project_status_recent_main), minimum: 8, item: field::U64 }, &self.recent_main, limits, out, paths::PROJECT_STATUS_RECENT_MAIN)?;
+        field::write(field::Optional { item: field::U64 }, &self.writing_since, limits, out, paths::PROJECT_STATUS_WRITING_SINCE)?;
         Ok(())
     }
 
@@ -36131,6 +36136,7 @@ impl Record for ProjectStatus {
             read_main: field::read(field::U64, limits, reader, paths::PROJECT_STATUS_READ_MAIN)?,
             writing: field::read(field::Boolean, limits, reader, paths::PROJECT_STATUS_WRITING)?,
             recent_main: field::read(field::Sequence { limit: limits.project_status_recent_main.min(CEILINGS.project_status_recent_main), minimum: 8, item: field::U64 }, limits, reader, paths::PROJECT_STATUS_RECENT_MAIN)?,
+            writing_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::PROJECT_STATUS_WRITING_SINCE)?,
         })
     }
 }

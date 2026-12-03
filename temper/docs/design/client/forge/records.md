@@ -470,7 +470,10 @@
   - `read`, option, when the watcher last read their brief, and
     `read_main`, u64, `main` then; `writing`, bool, a run of theirs in
     flight; `recent_main`, at most 512 times, the pieces of work landed
-    into main in the 26 hours before the read, oldest first.
+    into main in the 26 hours before the read, oldest first;
+  - `writing_since`, option, none when absent: the wall at which that
+    run began, none where `writing` is false, so that Home says how long
+    the brief has been written (`../pages/home-writing.md`, 1).
 
   Times are nanoseconds since the epoch. It is marked with the subject
   `changes`, and at a look, a run asked and a brief. A field moved here

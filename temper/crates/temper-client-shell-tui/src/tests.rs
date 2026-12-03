@@ -3930,6 +3930,7 @@ fn brief_document() -> w::Owned {
         read_main: 0,
         writing: false,
         recent_main: List::with_capacity(0),
+        writing_since: None,
         previous: Some(0),
         seen: 0,
         seen_main: 0,

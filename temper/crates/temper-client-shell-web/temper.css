@@ -1529,6 +1529,28 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-points > li > a { color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
 .temper-home-points > li > a:hover { text-decoration-color: var(--gf-ink); }
 
+/* The bars share one pulse, even when Progress's lists arrive after the points. */
+@property --temper-home-pale-opacity {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+.temper-home-compact:has(.temper-home-pale) { animation: temper-home-pulse 1.6s ease-in-out infinite; }
+@keyframes temper-home-pulse { 50% { --temper-home-pale-opacity: .4; } }
+.temper-home-pale { display: inline-block; height: 10px; border-radius: 5px; background: var(--gf-line); opacity: var(--temper-home-pale-opacity, 1); vertical-align: middle; }
+.temper-home-points > li:nth-child(1) > .temper-home-pale { width: 86%; }
+.temper-home-points > li:nth-child(2) > .temper-home-pale { width: 72%; }
+.temper-home-points > li:nth-child(3) > .temper-home-pale { width: 80%; }
+.temper-home-points > li:nth-child(4) > .temper-home-pale { width: 58%; }
+#app > .temper-home .temper-home-byline.temper-home-writing { color: var(--gf-muted); }
+.temper-home-writing > .temper-home-writing-time { color: var(--gf-faint); font-variant-numeric: tabular-nums; }
+.temper-home-spinner { display: inline-block; box-sizing: border-box; width: 9px; height: 9px; margin-inline-end: 7px; vertical-align: baseline; border: 1.5px solid var(--gf-line-2); border-top-color: var(--gf-muted); border-radius: 50%; animation: temper-welcome-spin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .temper-home-compact:has(.temper-home-pale),
+  .temper-home-pale,
+  .temper-home-spinner { animation: none; }
+}
+
 /* Dashboard tiles. */
 .temper-home-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 12px; block-size: 100%; }
 .temper-home-tiles > a { display: flex; flex-direction: column; min-inline-size: 0; box-sizing: border-box; padding: 14px 16px 12px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); text-decoration: none; }
@@ -1575,8 +1597,17 @@ a.temper-repository-link:hover { text-decoration: underline; }
 
 /* Progress: a folded summary and its rule take one empty row's room. */
 .temper-home-progress-note { box-sizing: border-box; margin: 0; min-block-size: 39px; align-content: center; font-size: 14px; color: var(--gf-muted); }
-.temper-home-progress-row { border-bottom: 1px solid var(--gf-line); }
-.temper-home-progress-row > summary { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px minmax(104px, max-content); align-items: center; gap: 12px; min-block-size: 38px; list-style: none; cursor: pointer; }
+.temper-home-progress-row,
+.temper-home-pale-row { border-bottom: 1px solid var(--gf-line); }
+.temper-home-progress-row > summary,
+.temper-home-pale-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px minmax(104px, max-content); align-items: center; gap: 12px; min-block-size: 38px; }
+.temper-home-progress-row > summary { list-style: none; cursor: pointer; }
+.temper-home-pale-row { box-sizing: content-box; }
+.temper-home-pale-row > :nth-child(1) { grid-column: 1; margin-inline-start: 16px; width: 38%; }
+.temper-home-pale-row:nth-child(2 of .temper-home-pale-row) > :nth-child(1) { width: 52%; }
+.temper-home-pale-row:nth-child(3 of .temper-home-pale-row) > :nth-child(1) { width: 30%; }
+.temper-home-pale-row > :nth-child(2) { grid-column: 2; width: 180px; height: 6px; }
+.temper-home-pale-row > :nth-child(3) { grid-column: 3; width: 64px; justify-self: end; }
 .temper-home-progress-row > summary::-webkit-details-marker { display: none; }
 .temper-home-progress-name { grid-column: 1; font-size: 15px; color: var(--gf-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .temper-home-progress-name::before { content: '▸' / ''; margin-right: 8px; color: var(--gf-faint); }
@@ -1589,10 +1620,14 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-progress-pieces { margin: 0 0 8px; font-size: 13.5px; color: var(--gf-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 760px) {
   .temper-home-progress-note { min-block-size: 52px; }
-  .temper-home-progress-row > summary { grid-template-columns: minmax(0, 1fr) minmax(104px, max-content); grid-template-areas: 'name figure' 'bar bar'; align-content: center; gap: 5px 12px; min-block-size: 51px; }
-  .temper-home-progress-name { grid-area: name; }
-  .temper-home-progress-figure { grid-area: figure; }
-  .temper-home-progress-bar { grid-area: bar; width: 100%; }
+  .temper-home-progress-row > summary,
+  .temper-home-pale-row { grid-template-columns: minmax(0, 1fr) minmax(104px, max-content); grid-template-areas: 'name figure' 'bar bar'; align-content: center; gap: 5px 12px; min-block-size: 51px; }
+  .temper-home-progress-name,
+  .temper-home-pale-row > :nth-child(1) { grid-area: name; }
+  .temper-home-progress-figure,
+  .temper-home-pale-row > :nth-child(3) { grid-area: figure; }
+  .temper-home-progress-bar,
+  .temper-home-pale-row > :nth-child(2) { grid-area: bar; width: 100%; }
 }
 
 #app > .temper-home .temper-home-rows { display: flex; flex-direction: column; margin: 0; padding: 0; border-top: 1px solid var(--gf-line); list-style: none; }

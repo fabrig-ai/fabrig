@@ -3781,8 +3781,8 @@ fn looked_and_status_translate_both_ways() {
         let bytes = family::answer(answer, &w::CEILINGS, &jig).unwrap();
         assert_eq!(w::Answer::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap().outcome, expected);
     }
-    for (last_landed, brief, previous, unpaid) in [
-        (None, None, None, true),
+    for (last_landed, brief, previous, unpaid, writing_since) in [
+        (None, None, None, true, None),
         (
             Some(skein_lib::Wall::from_nanos(123)),
             Some(forge::Brief {
@@ -3798,6 +3798,7 @@ fn looked_and_status_translate_both_ways() {
             }),
             Some(skein_lib::Wall::from_nanos(345)),
             false,
+            Some(789),
         ),
     ] {
         let last_main = last_landed.is_some().then_some(111);
@@ -3818,8 +3819,9 @@ fn looked_and_status_translate_both_ways() {
             seen_main: 1,
             read: away_wall(read),
             read_main: if read.is_some() { 2 } else { 0 },
-            writing: read.is_some(),
+            writing: writing_since.is_some(),
             recent_main: walls,
+            writing_since: away_wall(writing_since),
             previous,
             seen: 2,
             queued: 3,
@@ -3830,7 +3832,8 @@ fn looked_and_status_translate_both_ways() {
         let got = wire::decode_project_status(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(got.unpaid, unpaid);
         assert_eq!((got.main, got.last_main, got.seen_main), (4, last_main, 1));
-        assert_eq!((got.read, got.read_main, got.writing), (read, if read.is_some() { 2 } else { 0 }, read.is_some()));
+        assert_eq!((got.read, got.read_main), (read, if read.is_some() { 2 } else { 0 }));
+        assert_eq!((got.writing, got.writing_since), (writing_since.is_some(), writing_since));
         assert_eq!(got.recent_main.as_slice(), recent_main);
         assert_eq!(
             (got.project, got.landed, got.seen, got.queued, got.red, got.branch.as_ref()),

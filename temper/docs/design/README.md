@@ -372,6 +372,7 @@ forge, temper adds:
   - `client/pages/home-findings.md`: findings' severity, groups and cards on Home.
   - `client/pages/home-to-begin.md`: the optional setup steps and navigation on a project's Home.
   - `client/pages/home-decisions.md`: Decided for you and overturning a decision.
+  - `client/pages/home-writing.md`: Home while the status agent writes the brief.
   - `client/pages/welcome.md`: the welcome's frame, Forge and Ready.
   - `client/pages/welcome-model.md`: connecting and trying a model in the welcome.
   - `client/pages/accounts.md`: the accounts page and connecting an account.

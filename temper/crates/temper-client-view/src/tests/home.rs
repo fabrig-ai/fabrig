@@ -2518,7 +2518,7 @@ fn home_top_line_follows_the_read_and_refreshes_in_place() {
     for browser in [false, true] {
         let view = home_view_at(&root, browser, now);
         let text = f::main_text(view.tree());
-        contains(&text, "The status agent is writing a brief.");
+        assert_writing_brief(&view, browser);
         absent(&text, BRIEF_SENTENCE);
         absent(&text, "Written by the status agent");
     }
@@ -2937,6 +2937,7 @@ fn home_progress_draws_four_pieces_in_works_order() {
 fn home_progress_groups_five_pieces_by_old_purposes() {
     let mut status = brief_parts(5, BRIEF_LEDE, PROGRESS_BRIEF_AT);
     status.previous = Some(PROGRESS_BRIEF_AT + STATUS_MINUTE);
+    status.writing = true;
     status.main = 5;
     status.seen_main = 5;
     status.brief.as_mut().unwrap().purposes = List::from_boxed(Box::new([
@@ -3002,6 +3003,44 @@ fn home_progress_keeps_three_rows_and_links_the_rest() {
     }
     assert_progress_head_work(&mut view, head);
     contains(&printed(&terminal), "2 more in flight · ");
+}
+
+#[test]
+fn home_progress_draws_grouping_rows_only_in_the_browser() {
+    use crate::look;
+    const PALE_ROWS: usize = 3;
+    const COLUMNS: usize = 3;
+    let mut status = brief_parts(5, BRIEF_LEDE, PROGRESS_BRIEF_AT);
+    status.writing = true;
+    let root = five_progress_pieces(status);
+    for browser in [true, false] {
+        let view = status_view(&root, browser);
+        let tree = view.tree();
+        let part = progress_nodes(tree);
+        let head = children(subtree(tree, part[0].id));
+        assert_eq!(head.len(), 2);
+        assert_eq!(head[1].role, Role::Text);
+        assert_eq!(f::nodes_text(subtree(tree, head[1].id)).as_ref(), b"Being grouped");
+        if browser {
+            let (rows, empty) = part[1..].split_at_checked(PALE_ROWS).expect("three pale rows");
+            for row in rows {
+                assert_eq!(row.role, Role::Slot);
+                assert_eq!(row.styles.as_slice(), &[look::HOME_PALE_ROW]);
+                assert!(row.name.is_none() && row.binding.is_none() && row.text.is_empty());
+                let columns = children(subtree(tree, row.id));
+                assert_eq!(columns.len(), COLUMNS);
+                for bar in columns {
+                    assert_empty_shape(bar, look::HOME_PALE);
+                }
+            }
+            assert_eq!(empty.len(), 1, "the fourth room stays empty");
+            assert_eq!(empty[0].styles.as_slice(), &[look::HOME_EMPTY_ROW]);
+            assert_eq!(empty[0].size, 1);
+        } else {
+            assert_eq!(part.len(), 1, "the terminal draws the head alone");
+            contains(&printed(&view), "Being grouped\n");
+        }
+    }
 }
 
 fn latest_home() -> d::Domain {
@@ -3105,13 +3144,54 @@ fn latest_draws_event_marks_names_and_clocks_in_kept_rows() {
     }
 }
 
+const WRITING_BRIEF: &str = "The status agent is writing your brief";
+
+fn assert_empty_shape(node: &skein_ui::Node, style: skein_ui::Style) {
+    assert_eq!(node.role, Role::Text);
+    assert_eq!(node.styles.as_slice(), &[style]);
+    assert_eq!(node.size, 1);
+    assert!(node.name.is_none() && node.binding.is_none() && node.text.is_empty());
+}
+
+fn assert_writing_brief(view: &crate::View, browser: bool) {
+    use crate::look;
+    const PALE_POINTS: usize = 4;
+    let tree = view.tree();
+    let byline = styled(tree, look::HOME_WRITING);
+    assert_eq!(byline.role, Role::Paragraph);
+    assert!(byline.styles.as_slice().contains(&look::HOME_BYLINE));
+    let byline = subtree(tree, byline.id);
+    assert_eq!(f::nodes_text(byline).as_ref(), WRITING_BRIEF.as_bytes());
+    let parts = children(byline);
+    for part in &parts {
+        assert!(!part.styles.as_slice().contains(&look::HOME_WRITING_TIME));
+    }
+    let points = children(subtree(tree, styled(tree, look::HOME_POINTS).id));
+    if browser {
+        assert_eq!(parts.len(), 2, "spinner, then words");
+        assert_empty_shape(parts[0], look::HOME_SPINNER);
+        assert_eq!(points.len(), PALE_POINTS);
+        for point in points {
+            assert_eq!(point.role, Role::Item);
+            assert!(!point.styles.as_slice().contains(&look::HOME_HIDDEN));
+            let bars = children(subtree(tree, point.id));
+            assert_eq!(bars.len(), 1);
+            assert_empty_shape(bars[0], look::HOME_PALE);
+        }
+    } else {
+        assert!(points.is_empty(), "the terminal draws no blank points");
+        assert_eq!(parts.len(), 1, "only the words");
+        contains(&printed(view), "The status agent is writing your brief\n");
+    }
+}
+
 #[test]
 fn home_brief_uses_the_unpaid_point_or_writing_byline() {
     for unpaid in [true, false] {
         let mut status = status_parts();
         status.brief = None;
         status.unpaid = unpaid;
-        status.writing = !unpaid;
+        status.writing = true;
         let root = status_home(status, false, false, false);
         for browser in [false, true] {
             let mut view = status_view(&root, browser);
@@ -3123,13 +3203,88 @@ fn home_brief_uses_the_unpaid_point_or_writing_byline() {
                     "No brief: no account pays for your work here. Accounts",
                 );
                 assert_action(&mut view, Role::Link, b"Accounts", d::pages::Act::Go { address: Address::Accounts });
-                absent(&text, "The status agent is writing a brief.");
+                absent(&text, WRITING_BRIEF);
+                for node in view.tree().nodes() {
+                    assert!(!node.styles.as_slice().contains(&crate::look::HOME_PALE));
+                }
             } else {
-                contains(&text, "The status agent is writing a brief.");
+                assert_writing_brief(&view, browser);
                 absent(&text, "No brief:");
             }
         }
     }
+}
+
+const WRITING_SECOND: u64 = 1_000_000_000;
+// A fractional start puts elapsed boundaries before the corresponding clock ticks.
+const WRITING_SINCE: u64 = STATUS_NOW - WRITING_SECOND / 2;
+
+fn writing_home() -> d::Domain {
+    let mut status = status_parts();
+    status.writing = true;
+    status.writing_since = Some(WRITING_SINCE);
+    status_home(status, false, false, false)
+}
+
+fn assert_writing_time(view: &crate::View, expected: &str) {
+    use crate::look;
+    let tree = view.tree();
+    let byline = styled(tree, look::HOME_WRITING);
+    assert_eq!(byline.role, Role::Paragraph);
+    assert!(byline.styles.as_slice().contains(&look::HOME_BYLINE));
+    let byline = subtree(tree, byline.id);
+    let time = styled(tree, look::HOME_WRITING_TIME);
+    assert_eq!(children(byline).last().unwrap().id, time.id);
+    assert_eq!(time.role, Role::Text);
+    assert_eq!(f::nodes_text(subtree(tree, time.id)).as_ref(), expected.as_bytes());
+    assert_eq!(f::nodes_text(byline).strip_prefix(WRITING_BRIEF.as_bytes()), Some(expected.as_bytes()));
+}
+
+#[test]
+fn home_writing_byline_shows_whole_seconds_then_whole_minutes() {
+    use skein_lib::Wall;
+    assert_eq!(crate::look::NAMES.style(crate::look::HOME_WRITING_TIME), Some(b"temper-home-writing-time".as_slice()));
+    let root = writing_home();
+    for (wall, expected) in [
+        (WRITING_SINCE - WRITING_SECOND, " · 0 s"),
+        (WRITING_SINCE, " · 0 s"),
+        (WRITING_SINCE + 40 * WRITING_SECOND, " · 40 s"),
+        (WRITING_SINCE + STATUS_MINUTE - WRITING_SECOND / 10, " · 59 s"),
+        (WRITING_SINCE + STATUS_MINUTE, " · 1 min"),
+        (WRITING_SINCE + 2 * STATUS_MINUTE - WRITING_SECOND, " · 1 min"),
+        (WRITING_SINCE + 60 * STATUS_MINUTE - WRITING_SECOND, " · 59 min"),
+    ] {
+        let view = home_view_at(&root, true, Wall::from_nanos(wall));
+        assert_writing_time(&view, expected);
+    }
+}
+
+#[test]
+fn home_writing_browser_wakes_when_the_elapsed_figure_changes() {
+    use skein_lib::Wall;
+    let root = writing_home();
+    for (start, next, expected) in [
+        (WRITING_SINCE + 40 * WRITING_SECOND, WRITING_SINCE + 41 * WRITING_SECOND, " · 41 s"),
+        (WRITING_SINCE + 2 * STATUS_MINUTE - WRITING_SECOND, WRITING_SINCE + 2 * STATUS_MINUTE, " · 2 min"),
+    ] {
+        let mut view = home_view_at(&root, true, Wall::from_nanos(start + WRITING_SECOND / 4));
+        let next = Wall::from_nanos(next);
+        assert_eq!(view.next_change(), Some(next));
+        crate::build(&mut view, &root, next, &mut Queue::uncapped());
+        assert_writing_time(&view, expected);
+    }
+}
+
+#[test]
+fn home_writing_terminal_prints_one_line_and_wakes_each_minute() {
+    use skein_lib::Wall;
+    let root = writing_home();
+    let mut view = home_view_at(&root, false, Wall::from_nanos(WRITING_SINCE + 40 * WRITING_SECOND));
+    contains(&printed(&view), "The status agent is writing your brief · 40 s\n");
+    let next = Wall::from_nanos(WRITING_SINCE + STATUS_MINUTE);
+    assert_eq!(view.next_change(), Some(next));
+    crate::build(&mut view, &root, next, &mut Queue::uncapped());
+    contains(&printed(&view), "The status agent is writing your brief · 1 min\n");
 }
 
 const FOUR_MINUTES: skein_lib::Wall = skein_lib::Wall::from_nanos(240_000_000_000);

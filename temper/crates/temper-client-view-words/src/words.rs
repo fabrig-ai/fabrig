@@ -1207,6 +1207,8 @@ pub enum Word {
     HomeReadLandedMany,
     HomeLandedNone,
     HomeWriting,
+    HomeWritingSeconds,
+    HomeWritingMinutes,
     HomeRunning,
     HomeBlocked,
     HomeLandingQueue,
@@ -1248,6 +1250,7 @@ pub enum Word {
     HomeProgressRedsOwed,
     HomeProgressDone,
     HomeGrouped,
+    HomeBeingGrouped,
     HomeLatest,
     HomeLatestStarted,
     HomeUnpaid,
@@ -2518,7 +2521,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3092;
+const PHRASES: u32 = 3095;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2551,10 +2554,10 @@ const PHRASES: u32 = 3092;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5837;
+const SEGMENTS: u32 = 5844;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71892;
-const ALL: [Word; 2333] = [
+const ENGLISH_BYTES: u32 = 71921;
+const ALL: [Word; 2336] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3696,6 +3699,8 @@ const ALL: [Word; 2333] = [
     Word::HomeReadLandedMany,
     Word::HomeLandedNone,
     Word::HomeWriting,
+    Word::HomeWritingSeconds,
+    Word::HomeWritingMinutes,
     Word::HomeRunning,
     Word::HomeBlocked,
     Word::HomeLandingQueue,
@@ -3737,6 +3742,7 @@ const ALL: [Word; 2333] = [
     Word::HomeProgressRedsOwed,
     Word::HomeProgressDone,
     Word::HomeGrouped,
+    Word::HomeBeingGrouped,
     Word::HomeLatest,
     Word::HomeLatestStarted,
     Word::HomeUnpaid,
@@ -6081,6 +6087,8 @@ impl Word {
             Self::HomeReadLandedMany => 10209,
             Self::HomeLandedNone => 10210,
             Self::HomeWriting => 10211,
+            Self::HomeWritingSeconds => 10261,
+            Self::HomeWritingMinutes => 10262,
             Self::HomeRunning => 10212,
             Self::HomeBlocked => 10213,
             Self::HomeLandingQueue => 10214,
@@ -6100,9 +6108,9 @@ impl Word {
             Self::HomeTileChecksRunning => 10272,
             Self::HomeTileWaiting => 10273,
             Self::HomeTileWaitingBehind => 10274,
-            Self::HomeTilePreparing => 10260,
-            Self::HomeTileGateRunning => 10261,
-            Self::HomeTileBisecting => 10262,
+            Self::HomeTilePreparing => 10275,
+            Self::HomeTileGateRunning => 10276,
+            Self::HomeTileBisecting => 10277,
             Self::HomeTileJudging => 10263,
             Self::HomeTileEndingRound => 10264,
             Self::HomeTileBatchHeld => 10265,
@@ -6122,6 +6130,7 @@ impl Word {
             Self::HomeProgressRedsOwed => 10255,
             Self::HomeProgressDone => 10242,
             Self::HomeGrouped => 10217,
+            Self::HomeBeingGrouped => 10260,
             Self::HomeLatest => 10218,
             Self::HomeLatestStarted => 10219,
             Self::HomeUnpaid => 4540,
@@ -8841,7 +8850,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeReadLandedOne => (&[b"One piece of work landed since you read the brief at ", b"."], &[Name]),
         Word::HomeReadLandedMany => (&[b"", b" pieces of work landed since you read the brief at ", b"."], &[Name, Name]),
         Word::HomeLandedNone => (&[b"Nothing has landed yet."], &[]),
-        Word::HomeWriting => (&[b"The status agent is writing a brief."], &[]),
+        Word::HomeWriting => (&[b"The status agent is writing your brief"], &[]),
+        Word::HomeWritingSeconds => (&[b" \xc2\xb7 ", b" s"], &[Number]),
+        Word::HomeWritingMinutes => (&[b" \xc2\xb7 ", b" min"], &[Number]),
         Word::HomeRunning => (&[b"Running"], &[]),
         Word::HomeBlocked => (&[b"Blocked"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
@@ -8883,6 +8894,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProgressRedsOwed => (&[b"reds owed"], &[]),
         Word::HomeProgressDone => (&[b"done"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
+        Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
         Word::HomeLatest => (&[b"Latest"], &[]),
         Word::HomeLatestStarted => (&[b"started ", b""], &[Name]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
@@ -10456,6 +10468,22 @@ impl Times {
             }
         }
         words.say(Word::DraftDoing, &[Hole::Name(what), Hole::Number(seconds)])
+    }
+    /// Home's writing time follows the run's second or minute boundaries
+    /// (temper/docs/design/client/pages/home-writing.md, 1).
+    pub fn writing(&mut self, words: &Words, since: skein_lib::Wall) -> Box<[u8]> {
+        const SECOND: u64 = 1_000_000_000;
+        let now = self.now.as_nanos();
+        let since = since.as_nanos();
+        let elapsed = now.saturating_sub(since);
+        let (word, unit) =
+            if elapsed < MINUTE { (Word::HomeWritingSeconds, SECOND) } else { (Word::HomeWritingMinutes, MINUTE) };
+        let tick = if words.shell == Shell::Terminal { MINUTE } else { unit };
+        let until = tick.saturating_sub(elapsed.rem_euclid(tick));
+        if let Some(next) = now.max(since).checked_add(until) {
+            self.next = [self.next, Some(skein_lib::Wall::from_nanos(next))].into_iter().flatten().min();
+        }
+        words.say(word, &[Hole::Number(elapsed.div_euclid(unit))])
     }
     /// A trial's reset is a view wake, not a request (temper/docs/design/domain/trial.md, 6.1 and 6.4).
     pub fn trial_reset(&mut self, words: &Words, reset: skein_lib::Wall) -> Option<Box<[u8]>> {

@@ -176,8 +176,8 @@
     now, counted from the read. The page takes it at the press, as the
     engine makes it: its kept `previous` becomes `read` and its kept
     `seen_main` `read_main`, and the mode Brief. Until the new brief comes
-    the headline counts from the read, the points' room is empty, and the
-    byline says "The status agent is writing a brief.". The engine asks
+    the headline counts from the read, and the points' room and the
+    byline say a brief being written (`home-writing.md`, 1). The engine asks
     the status agent as a new sitting does, the brief's hour waived
     (`../../domain/forge/attention.md`, 3, *When*).
   - *The area,* `temper-home-area`: one grid cell holding Brief's
@@ -206,9 +206,11 @@
     in "…" where it doesn't fit, some 90 characters at 1366; they replace
     the lede's paragraph. Then the byline, "Written by the status agent at
     18:02", its `at` by `../view.md`, 6's *clock*, `temper-home-byline`,
-    12 px in the faint colour. With no brief shown, the points' room is
-    empty and the byline is "The status agent is writing a brief." while
-    `writing`, else none, or *where nothing pays*' line.
+    12 px in the faint colour. With no brief shown, while one is being
+    written, the points' room holds pale points and the byline is its
+    writing form, with the run's time (`home-writing.md`, 1); else the
+    room is empty and no byline, or *where nothing pays*' line, which
+    wins but at a Refresh.
   - *where nothing pays* (`../../draft/brief-per-person.md`, 3): with no
     brief shown and the document's `unpaid` true, the person's last run
     having found no account to pay for it or no room in their pool
@@ -353,8 +355,10 @@
       that named none), the first three pieces' rows; then a fourth row,
       the note's line in its room: "N more in flight · Work", N the
       pieces past three, "Work" a link to `Work { project, filter: All }`;
-      and "Work" at the head's right, as with one to four. Before `status`
-      is delivered, the head alone over the rows' room. A purpose's
+      and "Work" at the head's right, as with one to four; but while a
+      brief is being written, "Being grouped" at the head's right and
+      three pale rows (`home-writing.md`, 1, *Progress, being grouped*).
+      Before `status` is delivered, the head alone over the rows' room. A purpose's
       grouping holds while the work goes on and its bars are live, so the
       latest brief's purposes are drawn, new to the sitting or not
       (`../../domain/forge/attention.md`, 3, *Progress by purpose*).
@@ -576,7 +580,8 @@
   grouping, and work started after the brief belongs to no purpose
   until the next one. The status agent's instructions stay as they are
   (`../../domain/forge/attention.md`, 3), so a brief may still name
-  none. Default: the first three pieces and "N more in flight · Work";
+  none. Default: the first three pieces and "N more in flight · Work",
+  or pale rows while a brief is being written (`home-writing.md`, 1);
   asking every brief for purposes would be the status agent's change.
 - **The foot's count beside the Landing queue tile's** (1.1, *Its
   tiles* and *The foot*): the foot says `queued`, every queue's waiting

@@ -369,6 +369,7 @@ fn a_change_landed_between_sittings_reads_as_new() {
 }
 #[test]
 fn status_reads_the_sitting_read_mark_run_and_recent_landings_as_of_its_wall() {
+    const UNSEEN_PARTY: u64 = 9;
     let mut d = configured_domain(&[]);
     let last = Wall::from_nanos(RECENT_SPAN.as_nanos());
     let now = Wall::from_nanos(last.as_nanos() + 1);
@@ -385,6 +386,7 @@ fn status_reads_the_sitting_read_mark_run_and_recent_landings_as_of_its_wall() {
     );
     restore(&mut d, &env(), Stored::Looked(Looked { latest, read, read_main: 2, ..look_row(PARTY, PROJECT) }));
     restore(&mut d, &env(), Stored::PersonBrief(person(PARTY, PROJECT)));
+    restore(&mut d, &env(), Stored::PersonBrief(person(OTHER_PARTY, PROJECT)));
     let since = Wall::from_nanos(now.as_nanos() - Duration::from_secs(3600).as_nanos() + 1);
     running(&mut d, TIER_TASK, since);
 
@@ -393,12 +395,15 @@ fn status_reads_the_sitting_read_mark_run_and_recent_landings_as_of_its_wall() {
     let view = view_at(&d, PARTY, now);
     assert_eq!((view.previous, view.seen, view.seen_main), (Some(latest), 2, 1));
     assert_eq!((view.read, view.read_main), (read, 2));
-    assert!(view.writing);
+    assert_eq!((view.writing, view.writing_since), (true, Some(since)));
     assert_eq!(view.recent_main.as_ref(), [recent, last]);
-    assert!(!view_at(&d, PARTY, Wall::from_nanos(now.as_nanos() + 1)).writing);
-    let other = view_at(&d, OTHER_PARTY, now);
-    assert_eq!((other.read, other.read_main, other.writing), (None, 0, false));
-    assert_eq!(other.recent_main, view.recent_main);
+    let expired = view_at(&d, PARTY, Wall::from_nanos(now.as_nanos() + 1));
+    assert_eq!((expired.writing, expired.writing_since), (false, None));
+    for party in [OTHER_PARTY, UNSEEN_PARTY] {
+        let other = view_at(&d, party, now);
+        assert_eq!((other.read, other.read_main, other.writing, other.writing_since), (None, 0, false, None));
+        assert_eq!(other.recent_main, view.recent_main);
+    }
     assert_eq!(
         (d.looked.get(&(PARTY, PROJECT)).unwrap().previous, d.project_facts.get(&PROJECT).unwrap().recent_main.len()),
         (Some(Wall::EPOCH), 4)

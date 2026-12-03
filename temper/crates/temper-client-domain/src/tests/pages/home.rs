@@ -3141,21 +3141,29 @@ fn progress_project(queued: usize, goals: bool) -> Fixture {
     fixture
 }
 
+fn progress_status(fixture: &mut Fixture, brief: Option<u64>, writing: bool) {
+    let mut status = f::status::document(5, 5, brief);
+    status.writing = writing;
+    status_document(fixture, &status);
+}
+
+fn progress_at(fixture: &Fixture, project: u32, now: Wall) -> home::Progress {
+    let facts = home::facts(&fixture.root, project, now);
+    home::progress(&fixture.root, project, now, &facts)
+}
+
 #[test]
 fn progress_waits_for_in_flight_to_be_placed() {
     let (mut fixture, opening, _) = progress_opening();
     deliver_progress_changes(&mut fixture, &opening, &progress_changes(1));
-    let status = home::Status::Shown(Box::new(f::status::document(5, 5, Some(5))));
-    assert_eq!(home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, &status), home::Progress::Unknown);
+    progress_status(&mut fixture, Some(5), true);
+    assert_eq!(progress_at(&fixture, f::PROJECT, PROGRESS_WALL), home::Progress::Unknown);
 }
 
 #[test]
 fn progress_knows_when_nothing_is_in_flight() {
     let fixture = progress_project(0, false);
-    assert_eq!(
-        home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, &home::Status::Unknown),
-        home::Progress::Nothing
-    );
+    assert_eq!(progress_at(&fixture, f::PROJECT, PROGRESS_WALL), home::Progress::Nothing);
 }
 
 #[test]
@@ -3194,11 +3202,17 @@ fn progress_pieces_keep_work_order_and_units_without_status() {
         },
     ];
     for (queued, goals, expected) in [(1, false, &expected[..1]), (2, true, &expected[..])] {
-        let fixture = progress_project(queued, goals);
-        let state = home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, &home::Status::Unknown);
-        let home::Progress::Pieces { rows, more } = state else { panic!("expected pieces: {state:?}") };
-        assert_eq!((rows.as_slice(), more), (expected, 0));
+        let mut fixture = progress_project(queued, goals);
+        assert_progress_pieces(&fixture, expected);
+        progress_status(&mut fixture, None, true);
+        assert_progress_pieces(&fixture, expected);
     }
+}
+
+fn assert_progress_pieces(fixture: &Fixture, expected: &[home::ProgressPiece]) {
+    let state = progress_at(fixture, f::PROJECT, PROGRESS_WALL);
+    let home::Progress::Pieces { rows, more } = state else { panic!("expected pieces: {state:?}") };
+    assert_eq!((rows.as_slice(), more), (expected, 0));
 }
 
 #[test]
@@ -3212,7 +3226,7 @@ fn progress_chat_with_work_has_no_closing_figure() {
     panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
     deliver_progress_changes(&mut fixture, &opening, &panel);
 
-    let state = home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, &home::Status::Unknown);
+    let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
     let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
     assert_eq!(rows.len(), 1);
     let row = rows.get(0).unwrap();
@@ -3223,18 +3237,15 @@ fn progress_chat_with_work_has_no_closing_figure() {
 #[test]
 fn progress_past_four_waits_for_status() {
     let fixture = progress_project(3, true);
-    assert_eq!(
-        home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, &home::Status::Unknown),
-        home::Progress::Unknown
-    );
+    assert_eq!(progress_at(&fixture, f::PROJECT, PROGRESS_WALL), home::Progress::Unknown);
 }
 
 #[test]
 fn progress_without_purposes_keeps_three_pieces_and_the_rest() {
-    let fixture = progress_project(3, true);
+    let mut fixture = progress_project(3, true);
     for brief in [None, Some(5)] {
-        let status = home::Status::Shown(Box::new(f::status::document(5, 5, brief)));
-        let state = home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, &status);
+        progress_status(&mut fixture, brief, false);
+        let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
         let home::Progress::Pieces { rows, more } = state else { panic!("expected pieces: {state:?}") };
         assert_eq!(more, 2);
         assert_eq!(rows.len(), 3);
@@ -3242,6 +3253,29 @@ fn progress_without_purposes_keeps_three_pieces_and_the_rest() {
             assert_eq!(row.name.as_ref(), title);
         }
     }
+}
+
+#[test]
+fn progress_waits_for_purposes_while_a_brief_is_written() {
+    let mut fixture = progress_project(3, true);
+    for brief in [None, Some(5)] {
+        progress_status(&mut fixture, brief, true);
+        assert_eq!(progress_at(&fixture, f::PROJECT, PROGRESS_WALL), home::Progress::BeingGrouped);
+    }
+}
+
+#[test]
+fn progress_starts_grouping_before_refresh_status_arrives() {
+    let mut fixture = progress_project(3, true);
+    let mut status = f::status::document(6, 4, Some(5));
+    status.previous = Some(100);
+    status.brief.as_mut().unwrap().at = 120;
+    status.read = Some(150);
+    status.read_main = 5;
+    status_document(&mut fixture, &status);
+    choose(&mut fixture, 170, home::Act::Choose(home::Mode::Brief));
+    choose(&mut fixture, 170, home::Act::Refresh);
+    assert_eq!(progress_at(&fixture, f::PROJECT, PROGRESS_WALL), home::Progress::BeingGrouped);
 }
 
 #[test]
@@ -3266,8 +3300,7 @@ fn progress_counts_only_work_pieces_read_for_this_project() {
         },
     ]));
     status_document(&mut fixture, &status);
-    let status = home::facts(&fixture.root, f::PROJECT, PROGRESS_WALL).status;
-    let made = home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, &status);
+    let made = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
     let home::Progress::Purposes { rows, .. } = made else { panic!("expected purposes: {made:?}") };
     assert_eq!(
         rows.as_slice(),
@@ -3302,11 +3335,11 @@ fn progress_counts_only_work_pieces_read_for_this_project() {
         ]
     );
     let old = Wall::from_nanos(PROGRESS_WALL.as_nanos() + Duration::from_secs(7 * 86_400).as_nanos() + 1);
-    let made = home::progress(&fixture.root, f::PROJECT, old, &status);
+    let made = progress_at(&fixture, f::PROJECT, old);
     let home::Progress::Purposes { rows, .. } = made else { panic!("expected purposes: {made:?}") };
     let fixes = rows.get(2).unwrap();
     assert_eq!(fixes.shares, home::ProgressShares { done: 0, underway: 1, total: 1 }, "expired landing is not counted");
-    assert_eq!(home::progress(&fixture.root, OTHER_PROJECT, PROGRESS_WALL, &status), home::Progress::Unknown);
+    assert_eq!(progress_at(&fixture, OTHER_PROJECT, PROGRESS_WALL), home::Progress::Unknown);
 }
 
 #[test]
