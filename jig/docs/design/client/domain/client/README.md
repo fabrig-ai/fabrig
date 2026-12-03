@@ -262,7 +262,12 @@ Each is configured and bounds what enters or is retained:
 - rows: the most items of a page, a window and lists without a bound
   of their own, at most 32, the ceiling of the wire's lists
   (`../../../protocol/client/wire.md`, section 1); a document past it is refused at decoding (`README.md`, section 13),
-  and limits above it at construction (below, on a knob and its class);
+  and limits above it at construction (below, on a knob and its class).
+  It narrows a list the engine sends only as the receiving rule below
+  allows: a window the client asks for, or a list the engine bounds at
+  or below it, as `documents.lines` bounds a document's short lists. A
+  refusal's tasks, a verdict's fields and every other list the engine
+  fills past that keep the wire's ceiling;
 - a charter's alternatives (`Charter.alternatives`, and `Overlay.alternatives`
   when an overlay names them): no knob and never a window's rows. Each
   keeps the wire's ceiling, 63, which also bounds an engine's settings
@@ -285,7 +290,9 @@ Each is configured and bounds what enters or is retained:
   lists (its grants, its executors, its notes' scopes) or of an amending
   offer's (its grants listed, its implications) a document may carry, a
   bound of its own, never a window's rows; the application sets it at
-  least the most its engine admits in each of them (../contract/documents.md, 3),
+  least the most its engine admits in each of them, or the wire's
+  ceiling for delegation kinds, 32, where its engine admits more, as
+  `standard`'s 64 executor kinds do (../contract/documents.md, 3),
   and a document past it is refused at decoding (`README.md`, section 13);
 - account counts: accounts per list, sources per account and sign-ins
   per list, independent of rows. The application sets each at least its
@@ -316,14 +323,16 @@ outcome needs its line. It is at least the receiving field bound `text` and at
 most `turn_bytes`; limits outside those bounds are refused. It bounds the
 turns a page carries; a turn read alone is decoded whole (`conversations.md`).
 
-`DomainLimits.long_text` bounds what a person may read or send whole past a
-field's `text`: a note's body, a document's text and a task's words, the words of
-an activity line (a `Words` line, a word heard or notified) and of a `Message` or
-an answer to a question, and what one delivery of a run's text carries, within the
-wire's ceiling for it. It is at least `text` and at most `document_bytes`, and a
-request's `ask_bytes` holds it. A line holds what the store took, whoever wrote it,
-so a deployment whose `tasks.message_bytes` or `tasks.result_bytes` pass `long_text`,
-or whose page of lines passes `document_bytes`, has that page refused (section 13).
+`DomainLimits.long_text` bounds what a person may send whole past a field's
+`text`: a note's body, the words of a `Message` or of an answer to a question,
+and a stop's reason; and, as `turn_text`'s ceiling, the turns a page carries. What
+the engine sends past a field's `text`, a note's body, a document's text, a goal's
+and a task's words, the words of an activity line (a `Words` line, a word heard or
+notified) and what one delivery of a run's text carries, keeps the wire's ceiling
+for it, by the receiving rule below: a line holds what the store took, whoever
+wrote it, and a window that shows less cuts what it shows. It is at least `text`
+and at most `document_bytes`, and a request's `ask_bytes` holds it. A page of
+lines past `document_bytes` is refused (section 13).
 
 Reads have room independently of watch handles; a read need not own a
 watch. Pending entries price both their token and optional family. A
@@ -357,6 +366,37 @@ of their class at once, in one derivation by class. A knob past its class's
 ceiling is refused at construction. A member the schema bounds below its
 class keeps its own ceiling: that ceiling is the schema's, not a limit of
 the client's, and no configuration is refused for it.
+
+**A knob narrows a receiving bound only where the engine sends no
+more.** A member of the wire that a record the engine sends carries may
+sit below the wire's ceiling only where it is a window's rows the
+client asks for, since the engine sends no more than asked, or where
+the engine bounds the same quantity at or below the knob under every
+profile the application ships, as `documents.lines` bounds a
+document's short lists at `rows`. Anything else the engine stores and
+sends (a person's input or an agent's, the deployment's
+configuration, a list that grows over time) the client reads up to the
+wire's ceiling, the most any engine sends
+(`../../../protocol/client/wire.md`, section 1):
+
+- **What the client alone sends** keeps its knob: a member that only
+  the client's own requests carry, in a record the engine never sends,
+  bounds what the client asks, not what it reads.
+- **A variant no engine makes** keeps the wire's ceiling: the client
+  cannot know what an engine would put there.
+- **The domain takes the member's bound.** A value the link converts
+  for the domain is held to its member's receiving bound, never to a
+  knob below it, so a record the decoder takes is never refused again
+  on its way in.
+- **A view cuts what it shows.** A view that shows less than the client
+  reads cuts what it draws (`../view.md`, section 7), and the client
+  never refuses the record for it.
+
+An application checks this at its limits: for each bound its wire and
+receiving narrow, the engine's admission for the same quantity under
+every profile it ships, failing with the member and both figures. A
+narrowing names the engine bound it covers, or says it is a window's
+rows or what the client alone sends.
 
 ## 12. What it never knows
 
@@ -464,9 +504,9 @@ with a person in front of a tree, are ../view-state.md's, 10.
   which carries no count or separate capacity cause. Whether to distinguish
   watch room from another admission bound is a protocol decision. Default:
   the existing Busy refusal and a boolean, read on demand by the application.
-- **Activity past a client's read bounds** (sections 11 and 13): a line past
-  `long_text`, or a page past `document_bytes`, ends the read malformed without
-  cutting its words. Whether an application grows its bounds for a larger
+- **Activity past a client's read bounds** (sections 11 and 13): a line keeps
+  the wire's ceiling, but a page past `document_bytes` ends the read malformed
+  without cutting its words. Whether an application grows its bounds for a larger
   deployment, or the engine pages to a client's negotiated bounds. Default: the
   read ends; no bound is negotiated.
 - **A run's wait on a summary row** (`helpers.md`, 6): a row holds no run wait, since
