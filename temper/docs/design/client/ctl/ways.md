@@ -51,9 +51,18 @@ moves running work to its way's newest revision. What a start does is
   `--template`, it reads the project's ways as a start does, then sends
   the clients' wire's `StartChat` (4), whatever ways the project runs,
   and prints the chat's task, `chat: SOURCE` and the line on its saves.
-  With `--template` it runs as today, a chat of that template with no
-  copy. `--way` is refused before anything is sent, ``temper ctl: chat
-  start takes no --way: a chat's exits are the project's ways``.
+  With `--template` it starts Ask temper's chat alone
+  (`../../draft/ways-only.md`, 7), a chat of that template with no copy:
+  a template whose charter names the asking family
+  (`../../domain/agent/ask-temper.md`), the stock's template 5,
+  `ask-temper`. Any other is refused, exit 1, before anything is sent,
+  naming the project's ways as `way list` reads them, ``temper ctl: chat
+  start: --template starts Ask temper alone, and chat is no Ask temper
+  template; start a chat with no --template, or work with work start
+  --way NAME: acme offers change, goal, milestone``. `--way` is refused
+  before anything is sent, ``temper ctl: chat start takes no --way: a
+  chat's exits are the project's ways``. `work start` takes no
+  `--template`, refused as any flag it lacks.
 - **Its answer** prints `done: task N`, then `way: NAME (SOURCE)`, and a
   line per value ignored: ``ignored: --model claude-opus-5-5: charter
   implementer's settings offer no such model``. A refusal is exit 1 with

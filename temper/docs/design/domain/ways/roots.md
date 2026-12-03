@@ -15,8 +15,10 @@ work of no way that ended before still reads. A start in a way is
   other path does, and the engine keeps no path that makes, wakes,
   repairs or closes work whose root keeps no recipes
   (`../../draft/ways-only.md`, 3.3): no goal of the caller's charter
-  from template 2, no change of the procedure's own shape, no closer,
-  catch-up or plan kept for a goal of no way.
+  from template 2, no change of the procedure's own shape, and no
+  closer's, catch-up's or restored hold's base kept for a goal of no
+  way. A goal's `.goal/` plan is no such path: a goal of a way an
+  older build made may hold one (`../forge/goal-plan.md`).
 - **Inside a piece of work** a task is made along its way's edges, as
   `README.md`, 6 says; that is no start.
 
