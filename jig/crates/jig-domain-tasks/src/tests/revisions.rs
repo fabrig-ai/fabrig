@@ -159,8 +159,15 @@ impl Harness {
 
     fn with_charter_capacity(projects: u32) -> Self {
         let mut test = Self {
-            domain: Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]))
-                .with_project_charter_capacity(projects),
+            domain: Domain::new(
+                &LIMITS,
+                crate::tests::KEPT,
+                91,
+                1,
+                crate::tests::charters(),
+                Box::new([Box::default()]),
+            )
+            .with_project_charter_capacity(projects),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: LIMITS },
             stored: BTreeMap::new(),
         };
@@ -934,7 +941,7 @@ fn capacity_history_distinguishes_project_shape_from_room_and_survives_diagnosti
     assert_eq!(h.domain.capacity_refusals(), rows);
     assert!(h.domain.task(4).is_none());
     let mut cold = Harness::new();
-    cold.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
+    cold.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([Box::default()]));
     for row in h.stored.values() {
         match row {
             Stored::Live(_) | Stored::Ledger(_) => {
@@ -1024,7 +1031,8 @@ fn pending_task_proposal_room_keeps_original_action_and_excludes_wrong_project()
 fn zero_capacity_history_counts_real_source_room_without_retaining_payloads() {
     let limits = Limits { funders: 0, room_refusals: 0, ..LIMITS };
     let env = Env { now: Time::ZERO, wall: Wall::from_nanos(21), limits };
-    let mut domain = Domain::new(&limits, crate::tests::KEPT, 1, 1, crate::tests::charters(), Box::new([0]));
+    let mut domain =
+        Domain::new(&limits, crate::tests::KEPT, 1, 1, crate::tests::charters(), Box::new([Box::default()]));
     let mut out = Queue::uncapped();
     step(&mut domain, &env, Event::Check, &mut out);
     step(&mut domain, &env, Event::Restored, &mut out);
@@ -1149,7 +1157,11 @@ fn replacing_charter_models_replaces_the_table_and_keeps_live_tasks() {
     h.make(vec![task(1, &[])]);
     let before = h.domain.task(1).unwrap().clone();
     let charters = versions(&[(7, 2, Some(&[1]))]);
-    h.send(Event::Charters { newest: 2, charters: charters.clone(), efforts: Box::new([0, 0]) });
+    h.send(Event::Charters {
+        newest: 2,
+        charters: charters.clone(),
+        efforts: Box::new([Box::default(), Box::default()]),
+    });
     assert_eq!(h.domain.charters(), charters.as_ref());
     assert_eq!(h.domain.task(1), Some(&before));
 }
@@ -1161,14 +1173,18 @@ fn versions(rows: &[(u32, u32, Option<&[u8]>)]) -> Box<[crate::CharterModels]> {
             number,
             revision,
             models: models.map(Box::from),
-            models_without_efforts: Box::default(),
+            efforts: models.unwrap_or(&[]).iter().map(|_| Box::default()).collect(),
             speeds: Box::default(),
         })
         .collect()
 }
 
 fn settings_charters(test: &mut Harness, newest: u32, rows: &[(u32, u32, Option<&[u8]>)]) {
-    test.send(Event::Charters { newest, charters: versions(rows), efforts: Box::new([0, 0]) });
+    test.send(Event::Charters {
+        newest,
+        charters: versions(rows),
+        efforts: Box::new([Box::default(), Box::default()]),
+    });
     assert_eq!(test.domain.newest(), newest);
 }
 
@@ -1340,9 +1356,13 @@ fn an_amended_speed_reads_the_tasks_charter_version() {
     let mut charters = versions(&[(CHARTER, 2, Some(&[MODEL])), (CHARTER, 1, Some(&[MODEL]))]);
     charters[0].speeds = Box::new([crate::DeclaredSpeed { model: MODEL, name: newest }]);
     charters[1].speeds = Box::new([crate::DeclaredSpeed { model: MODEL, name: retained }]);
-    h.send(Event::Charters { newest: 1, charters: Box::new([charters[1].clone()]), efforts: Box::new([0, 0]) });
+    h.send(Event::Charters {
+        newest: 1,
+        charters: Box::new([charters[1].clone()]),
+        efforts: Box::new([Box::default(), Box::default()]),
+    });
     h.make(vec![settings_agent(TASK, MODEL)]);
-    h.send(Event::Charters { newest: 2, charters, efforts: Box::new([0, 0]) });
+    h.send(Event::Charters { newest: 2, charters, efforts: Box::new([Box::default(), Box::default()]) });
     let mut choice = settings_choice(MODEL);
     choice.main.speed = Some(newest);
     let mut change = amendment();
@@ -1404,6 +1424,102 @@ fn an_amended_llm_choice_is_checked_against_its_own_charter_version() {
     );
     h.make(vec![settings_agent(2, 1)]);
     assert_eq!(h.domain.task(2).unwrap().settings.task, 2);
+}
+
+const EFFORT_TASK: u64 = 1;
+const EFFORT_CHARTER: u32 = 7;
+const EFFORT_MODEL: u8 = 1;
+const OTHER_MODEL: u8 = 0;
+const HELD_LEVELS: &[&[u8]] = &[b"high", b"low"];
+const CURRENT_LEVELS: &[&[u8]] = &[b"low", b"new"];
+
+fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial_model: u8) -> Harness {
+    use crate::tests::effort_names;
+    const HELD: u32 = 1;
+    const NEWEST: u32 = 2;
+    let mut h = Harness::new();
+    let version = |revision, levels| crate::CharterModels {
+        number: EFFORT_CHARTER,
+        revision,
+        resumes: false,
+        models: Some(Box::new([EFFORT_MODEL, OTHER_MODEL])),
+        efforts: Box::new([effort_names(levels), Box::default()]),
+        speeds: Box::default(),
+    };
+    let older = version(HELD, held);
+    h.send(Event::Charters {
+        newest: HELD,
+        charters: Box::new([older.clone()]),
+        efforts: Box::new([Box::default(), effort_names(held)]),
+    });
+    h.make(vec![settings_agent(EFFORT_TASK, initial_model)]);
+    h.send(Event::Charters {
+        newest: NEWEST,
+        charters: Box::new([older, version(NEWEST, current)]),
+        efforts: Box::new([Box::default(), effort_names(current)]),
+    });
+    h
+}
+
+fn effort_choices(effort: Option<u8>) -> [crate::LlmChoice; 4] {
+    let other = settings_choice(OTHER_MODEL);
+    let main = crate::ModelEffort { model: EFFORT_MODEL, effort, speed: None };
+    [
+        crate::LlmChoice { main, ..other.clone() },
+        crate::LlmChoice { subagents: Box::new([main]), ..other.clone() },
+        crate::LlmChoice { later: Some(crate::LlmLater { main, subagents: Box::default() }), ..other.clone() },
+        crate::LlmChoice { later: Some(crate::LlmLater { main: other.main, subagents: Box::new([main]) }), ..other },
+    ]
+}
+
+#[test]
+fn an_amendment_finds_the_catalogue_name_at_a_different_held_position() {
+    const CURRENT_LOW: u8 = 0;
+    let mut h = effort_amendment(HELD_LEVELS, CURRENT_LEVELS, OTHER_MODEL);
+    for choice in effort_choices(Some(CURRENT_LOW)) {
+        let mut change = amendment();
+        change.llm = Some(choice.clone());
+        h.amend(EFFORT_TASK, change);
+        assert_eq!(h.domain.task(EFFORT_TASK).unwrap().llm(), Some(&choice));
+    }
+}
+
+#[test]
+fn an_amendment_refuses_an_effort_missing_from_either_declaration() {
+    const CURRENT_NEW: u8 = 1;
+    for (held, current, effort) in [
+        (HELD_LEVELS, CURRENT_LEVELS, Some(CURRENT_NEW)),
+        (&[][..], CURRENT_LEVELS, None),
+        (HELD_LEVELS, &[][..], None),
+    ] {
+        let mut h = effort_amendment(held, current, OTHER_MODEL);
+        let before = h.domain.task(EFFORT_TASK).unwrap().clone();
+        for choice in effort_choices(effort) {
+            let mut change = amendment();
+            change.llm = Some(choice);
+            let out = amend_settings_choice(&mut h, EFFORT_TASK, change);
+            let wanted = crate::Refusal::Llm { model: EFFORT_MODEL, why: crate::LlmFault::Effort };
+            let fault = out.iter().find_map(|r| match r {
+                Request::Refused { problem, .. } => Some(problem.why),
+                _ => None,
+            });
+            assert_eq!(fault, Some(wanted));
+            assert_eq!(h.domain.task(EFFORT_TASK), Some(&before));
+        }
+    }
+}
+
+#[test]
+fn narrowing_authority_keeps_a_choice_admitted_without_levels() {
+    const CHARTER_MODEL_ONLY: Models = Models::Named(1 << EFFORT_MODEL);
+    let mut h = effort_amendment(&[], CURRENT_LEVELS, EFFORT_MODEL);
+    let mut authority = h.domain.task(EFFORT_TASK).unwrap().authority.clone();
+    authority.models = CHARTER_MODEL_ONLY;
+    let mut change = amendment();
+    change.authority = Some(authority);
+    h.amend(EFFORT_TASK, change);
+    let row = h.domain.task(EFFORT_TASK).unwrap();
+    assert_eq!((row.authority.models, row.llm()), (CHARTER_MODEL_ONLY, Some(&settings_choice(EFFORT_MODEL))));
 }
 
 #[test]

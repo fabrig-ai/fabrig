@@ -8,7 +8,8 @@
 //! revision, before asking for its batch (domain/tasks/README.md, section 4).
 //!
 //! Model index `i` is catalogue setting `i + 1` and bit `i` of `Models`; a hole has no
-//! efforts and belongs to no charter. Effort `e` is the `e`th effort that row declares
+//! efforts and belongs to no charter. For a new choice, effort `e` names the `e`th effort the
+//! catalogue row declares; the bound charter must declare that name too
 //! (domain/engine/settings-catalogue.md, 1; `../../../docs/design/protocol/configuration-engine.md`, section 1).
 
 pub use jig_domain_contract::ops::{AccountWhy, LlmFault};
@@ -36,8 +37,8 @@ pub struct CharterModels {
     pub revision: u32,
     /// Its configured model indices, at most `MODELS`; none marks a removal.
     pub models: Option<Box<[u8]>>,
-    /// Models that declare no efforts in this charter version.
-    pub models_without_efforts: Box<[u8]>,
+    /// Each offered model's declared effort names in order, by position in `models`.
+    pub efforts: Box<[Box<[Name<32>]>]>,
     /// The declared speed names for those models, without aliases.
     pub speeds: Box<[DeclaredSpeed]>,
 }
@@ -50,6 +51,15 @@ pub struct DeclaredSpeed {
 }
 
 impl CharterModels {
+    pub(crate) fn efforts_for(&self, model: u8) -> Option<&[Name<32>]> {
+        for (index, offered) in self.models.as_deref()?.iter().enumerate() {
+            if *offered == model {
+                return Some(self.efforts.get(index).expect("aligned charter efforts"));
+            }
+        }
+        None
+    }
+
     pub(crate) fn takes_speed(&self, chosen: ModelEffort) -> bool {
         let Some(name) = chosen.speed else { return true };
         if name.as_bytes() == STANDARD_SPEED {
@@ -97,6 +107,12 @@ pub(crate) fn valid_member(new: &crate::New) -> bool {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ChoiceSource {
+    Fresh,
+    Kept,
+}
+
 /// Check `choice` for a task run by `executor` within `authority` (domain/tasks/README.md, section 4;
 /// domain/authority-checks.md, section 1.1). A refusal names the first model that fails and why. A choice
 /// beyond the authority is refused, not proposed: proposing a model's widening comes later.
@@ -106,6 +122,7 @@ pub(crate) fn check(
     revision: u32,
     authority: &Authority,
     choice: &LlmChoice,
+    source: ChoiceSource,
 ) -> Result<(), Refusal> {
     let charter = match executor {
         Executor::Agent { charter } => charter,
@@ -113,7 +130,7 @@ pub(crate) fn check(
             return Err(Refusal::Llm { model: choice.main.model, why: LlmFault::Procedure });
         }
     };
-    match check_agent(domain, charter, revision, authority.models, choice) {
+    match check_agent(domain, charter, revision, authority.models, choice, source) {
         Ok(()) => Ok(()),
         Err(fault) => Err(fault.why),
     }
@@ -139,16 +156,17 @@ fn check_agent(
     revision: u32,
     allowed: Models,
     choice: &LlmChoice,
+    source: ChoiceSource,
 ) -> Result<(), ChoiceRefusal> {
     let version = version(&domain.charters, charter, revision);
-    check_models(domain, version, allowed, choice.main, &choice.subagents)?;
+    check_models(domain, version, allowed, choice.main, &choice.subagents, source)?;
     if let Some(later) = &choice.later {
         if let Some(version) = version
             && version.resumes
         {
             return Err(choice_refusal(later.main, LlmFault::Charter));
         }
-        check_models(domain, version, allowed, later.main, &later.subagents)?;
+        check_models(domain, version, allowed, later.main, &later.subagents, source)?;
     }
     Ok(())
 }
@@ -159,8 +177,9 @@ fn check_models(
     allowed: Models,
     main: ModelEffort,
     subagents: &[ModelEffort],
+    source: ChoiceSource,
 ) -> Result<(), ChoiceRefusal> {
-    fits(domain, version, allowed, main)?;
+    fits(domain, version, allowed, main, source)?;
     for (at, chosen) in subagents.iter().enumerate() {
         for earlier in subagents.iter().take(at) {
             if earlier.model == chosen.model {
@@ -168,7 +187,7 @@ fn check_models(
             }
         }
         // Each passing entry names another configured model, so the loop ends by `MODELS`.
-        fits(domain, version, allowed, *chosen)?;
+        fits(domain, version, allowed, *chosen, source)?;
     }
     Ok(())
 }
@@ -178,22 +197,37 @@ fn fits(
     version: Option<&CharterModels>,
     allowed: Models,
     chosen: ModelEffort,
+    source: ChoiceSource,
 ) -> Result<(), ChoiceRefusal> {
-    let Some(declared) = domain.efforts.get(usize::from(chosen.model)) else {
+    let Some(catalogue) = domain.efforts.get(usize::from(chosen.model)) else {
         return Err(choice_refusal(chosen, LlmFault::Unconfigured));
     };
-    let effort = match chosen.effort {
-        Some(effort) => effort < *declared,
-        None => *declared == 0,
+    let fault = choice_refusal(chosen, LlmFault::Effort);
+    let name = match chosen.effort {
+        Some(index) => {
+            let Some(name) = catalogue.get(usize::from(index)) else { return Err(fault) };
+            Some(name)
+        }
+        None => None,
     };
-    if !effort {
-        return Err(choice_refusal(chosen, LlmFault::Effort));
+    if source == ChoiceSource::Fresh && name.is_none() && !catalogue.is_empty() {
+        return Err(fault);
     }
     let Some(version) = version else {
         return Err(choice_refusal(chosen, LlmFault::Charter));
     };
-    if !version.models.as_deref().unwrap_or(&[]).contains(&chosen.model) {
+    let Some(held) = version.efforts_for(chosen.model) else {
         return Err(choice_refusal(chosen, LlmFault::Charter));
+    };
+    let takes_effort = match source {
+        ChoiceSource::Fresh => match name {
+            Some(name) => held.contains(name),
+            None => held.is_empty(),
+        },
+        ChoiceSource::Kept => kept_effort_fits(catalogue, held, chosen.effort),
+    };
+    if !takes_effort {
+        return Err(fault);
     }
     if !version.takes_speed(chosen) {
         return Err(choice_refusal(chosen, LlmFault::Speed));
@@ -202,6 +236,15 @@ fn fits(
         return Err(choice_refusal(chosen, LlmFault::Authority));
     }
     Ok(())
+}
+
+/// A saved positional choice keeps its existing reading, including a model that
+/// had no levels when the task was made.
+pub(crate) fn kept_effort_fits(catalogue: &[Name<32>], held: &[Name<32>], effort: Option<u8>) -> bool {
+    match effort {
+        Some(index) => usize::from(index) < catalogue.len(),
+        None => catalogue.is_empty() || held.is_empty(),
+    }
 }
 
 fn allows(models: Models, model: u8) -> bool {
@@ -222,10 +265,8 @@ pub(crate) fn any_allowed(models: &[u8], allowed: Models) -> bool {
 }
 
 fn first_effort(domain: &Domain, model: u8) -> Option<u8> {
-    match domain.efforts.get(usize::from(model)) {
-        Some(0) | None => None,
-        Some(_) => Some(0),
-    }
+    let efforts = domain.efforts.get(usize::from(model))?;
+    if efforts.is_empty() { None } else { Some(0) }
 }
 
 impl Domain {
@@ -242,7 +283,7 @@ impl Domain {
 
     /// The same judgement, carrying the exact speed that failed when the model appears more than once.
     pub fn check_llm_with_detail(&self, charter: u32, models: Models, choice: &LlmChoice) -> Result<(), ChoiceRefusal> {
-        check_agent(self, charter, self.newest(), models, choice)
+        check_agent(self, charter, self.newest(), models, choice, ChoiceSource::Fresh)
     }
 
     /// The default LLM choice of an agent task of `charter` within `models`

@@ -15,7 +15,7 @@ const CHARTER: u32 = 1;
 
 fn fresh() -> (Domain, Env<crate::Limits>, Queue<Request>) {
     (
-        Domain::new(&LIMITS, crate::tests::KEPT, SEED, INITIAL_REVISION, charters(), Box::new([0])),
+        Domain::new(&LIMITS, crate::tests::KEPT, SEED, INITIAL_REVISION, charters(), Box::new([Box::default()])),
         Env { now: Time::ZERO, wall: Wall::EPOCH, limits: LIMITS },
         Queue::uncapped(),
     )
@@ -133,7 +133,8 @@ fn capacity_refusals_account_for_zero_full_or_available_room() {
     for (room, first_held, first_lost, second_held, second_lost) in [(0, 0, 1, 0, 2), (1, 1, 0, 1, 1), (2, 1, 0, 2, 0)]
     {
         let limits = crate::Limits { room_refusals: room, ..LIMITS };
-        let mut domain = Domain::new(&limits, crate::tests::KEPT, SEED, INITIAL_REVISION, charters(), Box::new([0]));
+        let mut domain =
+            Domain::new(&limits, crate::tests::KEPT, SEED, INITIAL_REVISION, charters(), Box::new([Box::default()]));
         domain.remember_capacity(Wall::EPOCH, request);
         assert_eq!(domain.capacity_mark(), 1);
         assert_eq!(domain.capacity_refusals().len(), first_held);
@@ -155,7 +156,12 @@ fn configure(domain: &mut Domain, env: &Env<crate::Limits>, out: &mut Queue<Requ
         },
         out,
     );
-    step(domain, env, Event::Charters { newest: NEXT_REVISION, charters: charters(), efforts: Box::new([0]) }, out);
+    step(
+        domain,
+        env,
+        Event::Charters { newest: NEXT_REVISION, charters: charters(), efforts: Box::new([Box::default()]) },
+        out,
+    );
     assert_eq!(domain.newest(), NEXT_REVISION);
     assert_eq!(domain.charter_models(CHARTER, NEXT_REVISION), Some([0].as_slice()));
     assert!(out.is_empty());

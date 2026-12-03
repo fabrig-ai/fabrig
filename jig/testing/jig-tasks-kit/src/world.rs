@@ -10,7 +10,7 @@ use jig_domain_tasks::{
     Executor, Fact, Funder, Key, Limits, MessageKind, Models, New, Numbers, Party, Problem, Request, ResultKind,
     Retries, Retry, RunContext, Scopes, Spec, Stored, TaskResult, Tools, Word,
 };
-use skein_lib::{Duration, Env, Queue, ReplyTo, Rng, Time, Token, Wall};
+use skein_lib::{Duration, Env, Name, Queue, ReplyTo, Rng, Time, Token, Wall};
 use skein_world::domain::Referee;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -89,21 +89,29 @@ pub fn authority() -> Authority {
     }
 }
 
+fn levels(names: &[&[u8]]) -> Box<[Name<32>]> {
+    names.iter().map(|name| Name::from_checked(name).expect("fixture effort name")).collect()
+}
+
 /// The configured models' declared efforts, in configuration's order: model 0 declares two,
 /// model 1 none, model 2 one and model 3 none (domain/tasks/README.md, section 3).
-pub const EFFORTS: [u8; 4] = [2, 0, 1, 0];
+#[must_use]
+pub fn efforts() -> Box<[Box<[Name<32>]>]> {
+    Box::new([levels(&[b"low", b"high"]), Box::default(), levels(&[b"low"]), Box::default()])
+}
 
 /// The configured charters and their models: charter 1 lists models 0, 1 and 2, in that order,
 /// and charter 2 model 3.
 #[must_use]
 pub fn charters() -> Box<[CharterModels]> {
+    let efforts = efforts();
     Box::new([
         CharterModels {
             resumes: false,
             number: 1,
             revision: 1,
             models: Some(Box::new([0, 1, 2])),
-            models_without_efforts: Box::default(),
+            efforts: efforts[..3].into(),
             speeds: Box::default(),
         },
         CharterModels {
@@ -111,16 +119,16 @@ pub fn charters() -> Box<[CharterModels]> {
             number: 2,
             revision: 1,
             models: Some(Box::new([3])),
-            models_without_efforts: Box::default(),
+            efforts: efforts[3..].into(),
             speeds: Box::default(),
         },
     ])
 }
 
-/// A tasks domain configured with `charters` and `EFFORTS`.
+/// A tasks domain configured with `charters` and `efforts`.
 #[must_use]
 pub fn domain(limits: &Limits, seed: u64) -> Domain {
-    Domain::new(limits, jig_domain_tasks::Kept { revisions: 4, versions: 8 }, seed, 1, charters(), Box::new(EFFORTS))
+    Domain::new(limits, jig_domain_tasks::Kept { revisions: 4, versions: 8 }, seed, 1, charters(), efforts())
 }
 
 #[must_use]

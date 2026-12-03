@@ -128,8 +128,8 @@ pub struct Domain {
     pub(crate) charters: Box<[crate::CharterModels]>,
     pub(crate) kept_starts: Box<[crate::KeptStart]>,
     procedure_takes: Box<[crate::ProcedureTakes]>,
-    /// Each configured model's count of declared efforts, in configuration's order.
-    pub(crate) efforts: Box<[u8]>,
+    /// Each catalogue model's declared effort names in order, by catalogue position.
+    pub(crate) efforts: Box<[Box<[skein_lib::Name<32>]>]>,
     pub(crate) rng: Rng,
     facts: Queue<Fact>,
     lost: u64,
@@ -315,8 +315,8 @@ impl Domain {
 
     /// Create restoring state from validated `limits`, deterministic `seed`, unique configured
     /// charter versions bounded by `limits.charters * 2 + kept.versions`, and `efforts`, each
-    /// configured model's count of declared efforts in configuration's order, at most
-    /// `MODELS` (domain/tasks/README.md, section 3). Panics on invalid/unrepresentable limits or
+    /// configured model's effort names in declared order, by catalogue position, at most
+    /// `MODELS` rows (domain/tasks/README.md, section 3). Panics on invalid/unrepresentable limits or
     /// malformed charter configuration; no task becomes active until `Restore`/`Check`/`Restored`
     /// completes.
     #[must_use]
@@ -326,7 +326,7 @@ impl Domain {
         seed: u64,
         newest: u32,
         charters: Box<[crate::CharterModels]>,
-        efforts: Box<[u8]>,
+        efforts: Box<[Box<[skein_lib::Name<32>]>]>,
     ) -> Domain {
         assert!(crate::valid(limits, kept), "task limits are valid");
         validate_charters(limits, kept, &charters, &efforts);
@@ -2311,7 +2311,12 @@ fn append(capacity: u32, old: &[u64], batch: &[New]) -> Box<[u64]> {
     numbers.into_boxed()
 }
 
-fn validate_charters(limits: &Limits, kept: crate::Kept, charters: &[crate::CharterModels], efforts: &[u8]) {
+fn validate_charters(
+    limits: &Limits,
+    kept: crate::Kept,
+    charters: &[crate::CharterModels],
+    efforts: &[Box<[skein_lib::Name<32>]>],
+) {
     assert!(
         charters.len()
             <= skein_lib::length::usize_of(crate::limits::charter_capacity(limits, kept).expect("version bound")),
@@ -2319,6 +2324,7 @@ fn validate_charters(limits: &Limits, kept: crate::Kept, charters: &[crate::Char
     );
     let models = skein_lib::length::usize_of(crate::MODELS);
     assert!(efforts.len() <= models, "configured models fit");
+    validate_efforts(efforts);
     for (at, charter) in charters.iter().enumerate() {
         for earlier in charters.iter().take(at) {
             assert!(
@@ -2326,14 +2332,23 @@ fn validate_charters(limits: &Limits, kept: crate::Kept, charters: &[crate::Char
                 "charter versions are unique"
             );
         }
-        let Some(configured) = &charter.models else { continue };
+        let configured = charter.models.as_deref().unwrap_or(&[]);
         assert!(configured.len() <= models, "a charter's models fit");
+        assert!(configured.len() == charter.efforts.len(), "effort declarations align with offered models");
+        validate_efforts(&charter.efforts);
         for (index, model) in configured.iter().enumerate() {
             assert!(usize::from(*model) < efforts.len(), "a charter's models are configured");
             for earlier in configured.iter().take(index) {
                 assert!(earlier != model, "a charter lists each model once");
             }
         }
+    }
+}
+
+fn validate_efforts(efforts: &[Box<[skein_lib::Name<32>]>]) {
+    let bound = skein_lib::length::usize_of(jig_domain_contract::settings::EFFORTS);
+    for levels in efforts {
+        assert!(levels.len() <= bound, "effort count fits");
     }
 }
 

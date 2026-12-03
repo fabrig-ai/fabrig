@@ -1113,7 +1113,7 @@ pub enum Event {
     Charters {
         newest: u32,
         charters: Box<[crate::CharterModels]>,
-        efforts: Box<[u8]>,
+        efforts: Box<[Box<[skein_lib::Name<32>]>]>,
     },
     /// One project's party operations, admitted in order and made whole.
     Compound {

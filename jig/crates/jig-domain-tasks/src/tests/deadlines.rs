@@ -145,7 +145,7 @@ fn restore(mut h: Harness) -> Harness {
         })
         .cloned()
         .collect();
-    h.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
+    h.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([Box::default()]));
     h.send(Event::Kinds {
         connector: 7,
         kinds: Box::new([ResourceKind { kind: 1, hold: HoldKind::Exclusive { taken: Taken::Waits } }]),
@@ -173,7 +173,8 @@ fn restore(mut h: Harness) -> Harness {
 fn an_empty_task_scheduler_has_no_deadline_before_or_after_restore() {
     let h = Harness::new();
     assert_eq!(
-        Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0])).next_deadline(),
+        Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([Box::default()]))
+            .next_deadline(),
         None
     );
     assert_eq!(h.domain.next_deadline(), None);

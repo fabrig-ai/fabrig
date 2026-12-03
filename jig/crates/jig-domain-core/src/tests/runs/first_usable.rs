@@ -553,16 +553,14 @@ fn create_and_amend_refuse_an_authority_with_no_charter_model() {
 fn a_move_requires_an_authorized_model_and_counts_incompatibility() {
     // This unnamed task can use Claude only; a prospective charter has only OpenAI.
     let (mut core, limits) = fixture_with_models(false, tasks::Models::Named(1 << 2), false);
-    let charters: Box<[tasks::CharterModels]> = Box::new([tasks::CharterModels {
-        resumes: false,
-        number: 1,
-        revision: 2,
-        models: Some(Box::new([0, 1])),
-        models_without_efforts: Box::default(),
-        speeds: Box::default(),
-    }]);
-    assert_eq!(core.tasks.incompatible_charters(&charters, 1), (Box::<[u64]>::from([TASK]), 0));
-    send_task(&mut core, &limits, tasks::Event::Charters { newest: 2, charters, efforts: Box::new([2, 2, 2, 2]) });
+    let mut charter = core.charter(1).unwrap().clone();
+    let settings = core.settings.configured();
+    let held = charters::one_models(&charter, 1, settings);
+    charter.policy.alternatives = charter.policy.alternatives[..1].into();
+    let newest = charters::one_models(&charter, 2, settings);
+    let efforts = charters::efforts(settings);
+    assert_eq!(core.tasks.incompatible_charters(core::slice::from_ref(&newest), 1), (Box::<[u64]>::from([TASK]), 0));
+    send_task(&mut core, &limits, tasks::Event::Charters { newest: 2, charters: Box::new([held, newest]), efforts });
     assert!(!core.tasks.may_move(TASK));
     send_task(&mut core, &limits, tasks::Event::MoveToNewest { from: None });
     assert_eq!(core.tasks.task(TASK).unwrap().settings.task, 1);

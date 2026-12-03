@@ -99,11 +99,17 @@ fn review_tree() -> (tasks_domain::Domain, Env<tasks_domain::Limits>) {
         resumes: false,
         revision: 1,
         models: Some(Box::new([0])),
-        models_without_efforts: Box::default(),
+        efforts: Box::new([Box::default()]),
         speeds: Box::default(),
     });
-    let mut tree =
-        Domain::new(&env.limits, Kept { revisions: 4, versions: 8 }, 91, 1, Box::new(charters), Box::new([0]));
+    let mut tree = Domain::new(
+        &env.limits,
+        Kept { revisions: 4, versions: 8 },
+        91,
+        1,
+        Box::new(charters),
+        Box::new([Box::default()]),
+    );
     let reply_to = || ReplyTo::new(Token::new(1));
     let mut out = Queue::uncapped();
     for event in [

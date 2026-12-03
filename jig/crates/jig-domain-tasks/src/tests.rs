@@ -40,6 +40,14 @@ fn exponential_equal_jitter_saturates_without_overflow_and_replays() {
     }
 }
 
+fn effort_names(names: &[&[u8]]) -> Box<[skein_lib::Name<32>]> {
+    let mut efforts = skein_lib::List::with_capacity(u32::try_from(names.len()).unwrap());
+    for name in names {
+        efforts.push(skein_lib::Name::from_checked(name).expect("fixture effort")).unwrap();
+    }
+    efforts.into_boxed()
+}
+
 /// One configured charter, number 1, with the one configured model, which declares no effort.
 pub(crate) fn charters() -> Box<[crate::CharterModels]> {
     Box::new([crate::CharterModels {
@@ -47,7 +55,7 @@ pub(crate) fn charters() -> Box<[crate::CharterModels]> {
         number: 1,
         revision: 1,
         models: Some(Box::new([0])),
-        models_without_efforts: Box::default(),
+        efforts: Box::new([Box::default()]),
         speeds: Box::default(),
     }])
 }
@@ -154,7 +162,7 @@ fn valid_refuses_each_unrepresentable_limit() {
 fn revision_holders_are_sized_by_the_core_retention() {
     // Four retained revisions plus the newest (domain/engine/settings.md, 8).
     const HOLDERS: u32 = 5;
-    let domain = crate::Domain::new(&revisions::LIMITS, KEPT, 91, 1, charters(), Box::new([0]));
+    let domain = crate::Domain::new(&revisions::LIMITS, KEPT, 91, 1, charters(), Box::new([Box::default()]));
     assert_eq!(domain.holders.capacity(), HOLDERS);
 }
 

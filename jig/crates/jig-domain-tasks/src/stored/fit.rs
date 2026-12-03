@@ -646,37 +646,27 @@ pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<(), RestoreC
     let Some(agent) = value.agent() else { return Ok(()) };
     let Some(choice) = &agent.llm else { return Ok(()) };
     let version = crate::llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked");
-    let models = version.models.as_deref().expect("linked charter offered");
-    model(domain, version, models, choice.main)?;
+    model(domain, version, choice.main)?;
     for chosen in &choice.subagents {
-        model(domain, version, models, *chosen)?;
+        model(domain, version, *chosen)?;
     }
     if let Some(later) = &choice.later {
-        model(domain, version, models, later.main)?;
+        model(domain, version, later.main)?;
         for chosen in &later.subagents {
-            model(domain, version, models, *chosen)?;
+            model(domain, version, *chosen)?;
         }
     }
     Ok(())
 }
 
-fn model(
-    domain: &Domain,
-    version: &crate::CharterModels,
-    models: &[u8],
-    chosen: crate::ModelEffort,
-) -> Result<(), RestoreCause> {
+fn model(domain: &Domain, version: &crate::CharterModels, chosen: crate::ModelEffort) -> Result<(), RestoreCause> {
     let Some(efforts) = domain.efforts.get(usize::from(chosen.model)) else {
         return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Unconfigured });
     };
-    if !models.contains(&chosen.model) {
+    let Some(held) = version.efforts_for(chosen.model) else {
         return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Charter });
-    }
-    let fits = match chosen.effort {
-        Some(effort) => effort < *efforts,
-        None => *efforts == 0 || version.models_without_efforts.contains(&chosen.model),
     };
-    if !fits {
+    if !crate::llm::kept_effort_fits(efforts, held, chosen.effort) {
         return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort });
     }
     if !version.takes_speed(chosen) {

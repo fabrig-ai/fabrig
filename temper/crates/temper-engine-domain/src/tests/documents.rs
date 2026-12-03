@@ -295,7 +295,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
         7,
         test_access::core(&source.engine).tasks.newest(),
         test_access::core(&source.engine).tasks.charters().into(),
-        Box::new([0]),
+        Box::new([Box::default()]),
     );
     let mut restored = Queue::uncapped();
     for row in [parent, child] {

@@ -527,7 +527,14 @@ fn check_members(
             return Err(problem(number, Refusal::AuthorityShape));
         }
         if let Some(choice) = &new.llm
-            && let Err(why) = crate::llm::check(domain, executor, domain.newest(), &new.authority, choice)
+            && let Err(why) = crate::llm::check(
+                domain,
+                executor,
+                domain.newest(),
+                &new.authority,
+                choice,
+                crate::llm::ChoiceSource::Fresh,
+            )
         {
             return Err(problem(number, why));
         }

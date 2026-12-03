@@ -1678,7 +1678,7 @@ fn worker_settings_check_shape_count_identity_and_digest() {
     }
 }
 
-fn decide_worker(
+fn decide_staying(
     core: &mut Core,
     env: &Env<Limits>,
     items: Box<[Item]>,
@@ -1697,6 +1697,59 @@ fn decide_worker(
     );
     (result, routed.finish(&mut work))
 }
+#[test]
+fn a_model_edit_projects_each_charter_versions_own_effort_order() {
+    use skein_lib::Name;
+    const CHARTER: u32 = 1;
+    const TASK: u64 = 1;
+    const HELD: u32 = 1;
+    const NEWEST: u32 = 2;
+    const EDITED: u32 = 2;
+    const ORDER: &[u8] = &[1, 0];
+    const EFFORT_BYTES: usize = 32;
+    const EFFORTS: u32 = crate::EFFORTS;
+    let mut declared = List::with_capacity(EFFORTS);
+    let mut names = List::with_capacity(EFFORTS);
+    for ordinal in (0..EFFORTS).rev() {
+        let mut bytes = [b'e'; EFFORT_BYTES];
+        let suffix = u8::try_from(ordinal).expect("sixteen levels");
+        *bytes.last_mut().expect("name has a suffix") = b'a'.checked_add(suffix).expect("ASCII suffix");
+        declared.push(Box::from(bytes.as_slice())).expect("attain the effort count bound");
+        names.push(Name::from_checked(&bytes).expect("inline effort bound")).expect("one per declaration");
+    }
+    let mut configured = config(7);
+    let mut first = configured.settings.models.first().expect("stock main").clone();
+    first.efforts = Box::default();
+    let second = crate::Model { name: b"second".as_slice().into(), efforts: declared.into_boxed(), ..first.clone() };
+    let policy = &mut configured.defaults.charters.first_mut().expect("stock charter").policy;
+    policy.model = second.clone();
+    policy.alternatives = Box::new([first.clone()]);
+    configured.settings.models = Box::new([first, second]);
+    // Leave room for both models including the full effort list on the main.
+    let limits = Limits { run_bytes: 4096, ..limits() };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut core = crate::tests::core_with_config(configured, &limits);
+    crate::tests::make_task(&mut core, &limits, TASK);
+    let value = core.settings.current.value(Setting::Model(EDITED)).expect("stock setting");
+    let mut edited = value.as_model().expect("model setting").clone();
+    edited.model.efforts = Box::new([b"new".as_slice().into()]);
+    decide_staying(&mut core, &env, Box::new([catalogue_item(edited)])).0.expect("model change");
+
+    let replacement: Box<[Name<32>]> = Box::new([Name::from_checked(b"new").expect("new level")]);
+    for (revision, names) in [(HELD, names.into_boxed()), (NEWEST, replacement)] {
+        let mut found = false;
+        let expected = [names, Box::default()];
+        for version in core.tasks.charters() {
+            if version.number == CHARTER && version.revision == revision {
+                assert_eq!((version.models.as_deref(), version.efforts.as_ref()), (Some(ORDER), &expected[..]));
+                found = true;
+                break;
+            }
+        }
+        assert!(found, "published charter version {revision}");
+    }
+}
+
 fn workers_told(out: &skein_lib::Queue<Output>) -> Option<&[WorkerSetting]> {
     for request in out {
         if let Output::Port(Request::Now(now)) = request
@@ -1716,7 +1769,7 @@ fn worker_replacement_reports_now_after_the_revision_write() {
     let mut new = worker_value(1, b"alpha");
     new.places = 1;
     new.digest = Some([8; 32]);
-    let (result, requests) = decide_worker(&mut core, &env, Box::new([worker_item(new.clone())]));
+    let (result, requests) = decide_staying(&mut core, &env, Box::new([worker_item(new.clone())]));
     let number = result.expect("worker replacement accepted");
     let mut out = skein_lib::Queue::uncapped();
     crate::engine::hosts::emit(&mut core, &env, requests, &mut out);
@@ -1794,7 +1847,7 @@ fn workers_restore_replace_and_refuse_removing_a_linked_channel() {
                 &mut fleet_out,
             );
         }
-        let (result, _) = decide_worker(
+        let (result, _) = decide_staying(
             &mut core,
             &env,
             Box::new([
@@ -1823,17 +1876,17 @@ fn workers_restore_replace_and_refuse_removing_a_linked_channel() {
         &mut fleet_out,
     );
     let (result, out) =
-        decide_worker(&mut core, &env, Box::new([Item { setting: Setting::Worker(1), edit: Edit::Removed }]));
+        decide_staying(&mut core, &env, Box::new([Item { setting: Setting::Worker(1), edit: Edit::Removed }]));
     result.expect("worker decision accepted");
     let told = workers_told(&out).expect("withdrawal replaces admission");
     assert_eq!(told.len(), 1);
     assert_eq!(told.first().expect("remaining worker").number, 2);
     assert!(core.fleet.configured_worker(0).is_none());
-    let (result, out) = decide_worker(&mut core, &env, Box::new([worker_item(changed.clone())]));
+    let (result, out) = decide_staying(&mut core, &env, Box::new([worker_item(changed.clone())]));
     result.expect("worker decision accepted");
     assert_eq!(workers_told(&out).expect("resurrection replaces admission").first(), Some(&changed));
     changed.digest = Some([10; 32]);
-    let (result, out) = decide_worker(&mut core, &env, Box::new([worker_item(changed.clone())]));
+    let (result, out) = decide_staying(&mut core, &env, Box::new([worker_item(changed.clone())]));
     result.expect("worker decision accepted");
     assert_eq!(workers_told(&out).expect("digest replaces admission").first(), Some(&changed));
 }
@@ -1872,7 +1925,7 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
         (crate::tests::provider_setting(4, b"local", 1), Fault::Shape),
     ] {
         let number = value.provider.number;
-        let (result, _) = decide_worker(
+        let (result, _) = decide_staying(
             &mut core,
             &env,
             Box::new([Item { setting: Setting::Template(1), edit: Edit::Reset }, provider_item(value)]),
@@ -1885,7 +1938,7 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
             })
         );
     }
-    let (result, out) = decide_worker(
+    let (result, out) = decide_staying(
         &mut core,
         &env,
         Box::new([
@@ -1900,7 +1953,7 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
     assert_eq!(core.settings.configured.endpoints.len(), 1);
     assert!(core.offer(jig_domain_tasks::Payer::Project(1), 1, jig_domain_tasks::Models::ALL).is_empty());
     let (result, _) =
-        decide_worker(&mut core, &env, Box::new([Item { setting: Setting::Provider(4), edit: Edit::Removed }]));
+        decide_staying(&mut core, &env, Box::new([Item { setting: Setting::Provider(4), edit: Edit::Removed }]));
     assert_eq!(
         result,
         Err(people::Refusal::NotWellFormed {
@@ -1908,7 +1961,7 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
             why: people::Malformed::Settings { setting: Setting::Model(33), fault: Fault::Reference, detail: None }
         })
     );
-    let (result, out) = decide_worker(
+    let (result, out) = decide_staying(
         &mut core,
         &env,
         Box::new([
@@ -1919,7 +1972,7 @@ fn providers_check_current_models_and_keep_running_facts_until_start() {
     result.unwrap();
     assert!(core.settings.current.value(Setting::Provider(4)).unwrap().as_provider().unwrap().withdrawn);
     assert_eq!(providers_told(&out).unwrap().len(), 1);
-    let (result, out) = decide_worker(
+    let (result, out) = decide_staying(
         &mut core,
         &env,
         Box::new([Item {
@@ -1950,9 +2003,9 @@ fn providers_with_accounts_are_not_removed_and_fixed_providers_are_references_on
     configured.fixed_providers = Box::new([crate::tests::provider_setting(3, b"fixed", 3)]);
     let mut core = new_core(configured, &limits).unwrap();
     let local = crate::tests::provider_setting(4, b"local", 5);
-    decide_worker(&mut core, &env, Box::new([provider_item(local)])).0.unwrap();
+    decide_staying(&mut core, &env, Box::new([provider_item(local)])).0.unwrap();
     crate::tests::restore_key_account(&mut core, &limits, 1, 1, 4);
-    let (result, _) = decide_worker(
+    let (result, _) = decide_staying(
         &mut core,
         &env,
         Box::new([
@@ -1968,7 +2021,7 @@ fn providers_with_accounts_are_not_removed_and_fixed_providers_are_references_on
         })
     );
     let (result, _) =
-        decide_worker(&mut core, &env, Box::new([Item { setting: Setting::Provider(3), edit: Edit::Reset }]));
+        decide_staying(&mut core, &env, Box::new([Item { setting: Setting::Provider(3), edit: Edit::Reset }]));
     assert_eq!(
         result,
         Err(people::Refusal::NotWellFormed {
@@ -1981,7 +2034,7 @@ fn providers_with_accounts_are_not_removed_and_fixed_providers_are_references_on
     model.model.name = b"fixed-model".as_slice().into();
     model.model.provider = 3;
     model.model.endpoint = 3;
-    let (result, out) = decide_worker(
+    let (result, out) = decide_staying(
         &mut core,
         &env,
         Box::new([Item { setting: Setting::Model(33), edit: Edit::Set(Value::Model(Box::new(model))) }]),

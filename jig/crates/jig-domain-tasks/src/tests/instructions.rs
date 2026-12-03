@@ -139,7 +139,14 @@ fn unsupported_and_oversized_instruction_edits_leave_the_task_unchanged() {
         let Some(agent) = corrupt.agent_mut() else { continue };
         agent.instructions = Some(oversized().into_boxed_slice());
         let mut fresh = Harness::new();
-        fresh.domain = crate::Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
+        fresh.domain = crate::Domain::new(
+            &LIMITS,
+            crate::tests::KEPT,
+            91,
+            1,
+            crate::tests::charters(),
+            Box::new([Box::default()]),
+        );
         let out = fresh.send(Event::Restore { record: Stored::Live(Box::new(corrupt)) });
         assert!(out.iter().any(|r| match r {
             Request::RestoreRefused { .. } => true,

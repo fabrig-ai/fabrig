@@ -5,7 +5,7 @@ pub use jig_domain_core_vocabulary::settings::charters::*;
 use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Map, Time, Wall};
+use skein_lib::{List, Map, Name, Time, Wall};
 
 use super::{CatalogueModel, Current, Default, Edit, Item, Setting};
 use crate::{Core, Limits, Settings};
@@ -186,7 +186,7 @@ fn append_models(current: &Current, settings: &Settings, charters: &mut List<tas
                     number: *number,
                     revision: change.revision,
                     models: None,
-                    models_without_efforts: Box::default(),
+                    efforts: Box::default(),
                     speeds: Box::default(),
                 })
                 .expect("removed charter version bound");
@@ -202,23 +202,19 @@ pub(crate) fn one_models_rows(charter: &Charter, revision: u32, rows: &[crate::M
     let count = charter.policy.alternatives.len().checked_add(1).expect("charter model count");
     let count = u32::try_from(count).expect("charter model count");
     let mut models = List::with_capacity(count);
-    let mut models_without_efforts = List::with_capacity(count);
+    let mut efforts = List::with_capacity(count);
     let mut speeds =
         List::with_capacity(count.checked_mul(super::catalogue::SPEEDS).expect("bounded declared speed count"));
     if let Some(main) = position(rows, &charter.policy.model) {
         models.push(main).expect("charter model count");
-        if charter.policy.model.efforts.is_empty() {
-            models_without_efforts.push(main).expect("charter model count");
-        }
+        efforts.push(declared_efforts(&charter.policy.model)).expect("charter model count");
         declared_speeds(main, &charter.policy.model, &mut speeds);
     }
     for model in &charter.policy.alternatives {
         let Some(index) = position(rows, model) else { continue };
         if !models.as_slice().contains(&index) {
             models.push(index).expect("charter model count");
-            if model.efforts.is_empty() {
-                models_without_efforts.push(index).expect("charter model count");
-            }
+            efforts.push(declared_efforts(model)).expect("charter model count");
             declared_speeds(index, model, &mut speeds);
         }
     }
@@ -227,23 +223,31 @@ pub(crate) fn one_models_rows(charter: &Charter, revision: u32, rows: &[crate::M
         revision,
         resumes: charter.policy.resume,
         models: Some(models.into_boxed()),
-        models_without_efforts: models_without_efforts.into_boxed(),
+        efforts: efforts.into_boxed(),
         speeds: speeds.into_boxed(),
     }
 }
 
 fn declared_speeds(index: u8, model: &crate::Model, out: &mut List<tasks::DeclaredSpeed>) {
     for speed in &model.speeds {
-        let name = skein_lib::Name::from_checked(&speed.name).expect("checked speed name");
+        let name = Name::from_checked(&speed.name).expect("checked speed name");
         out.push(tasks::DeclaredSpeed { model: index, name }).expect("bounded declared speed count");
     }
 }
 
-/// How many efforts each catalogue row declares, by number (domain/tasks/README.md, 3).
-pub(crate) fn efforts(settings: &Settings) -> Box<[u8]> {
+fn declared_efforts(model: &crate::Model) -> Box<[Name<32>]> {
+    let mut efforts = List::with_capacity(u32::try_from(model.efforts.len()).expect("bounded effort count"));
+    for effort in &model.efforts {
+        efforts.push(Name::from_checked(effort).expect("checked effort name")).expect("bounded effort count");
+    }
+    efforts.into_boxed()
+}
+
+/// The effort names each catalogue row declares, by number (domain/tasks/README.md, 3).
+pub(crate) fn efforts(settings: &Settings) -> Box<[Box<[Name<32>]>]> {
     let mut efforts = List::with_capacity(u32::try_from(settings.models.len()).expect("model count"));
     for model in &settings.models {
-        efforts.push(u8::try_from(model.efforts.len()).expect("efforts named by a byte")).expect("model count");
+        efforts.push(declared_efforts(model)).expect("model count");
     }
     efforts.into_boxed()
 }
@@ -419,7 +423,7 @@ pub(crate) fn held_models(core: &Core, limits: &Limits) -> Box<[tasks::CharterMo
                 number: key.charter,
                 revision: key.revision,
                 models: None,
-                models_without_efforts: Box::default(),
+                efforts: Box::default(),
                 speeds: Box::default(),
             },
         };

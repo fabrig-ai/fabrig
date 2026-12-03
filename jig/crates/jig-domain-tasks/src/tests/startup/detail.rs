@@ -6,7 +6,7 @@ use skein_lib::length::{len_u64, usize_of};
 fn empty(limits: &crate::Limits) -> Harness {
     let mut cold = Harness::new();
     cold.env.limits = *limits;
-    cold.domain = Domain::new(limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
+    cold.domain = Domain::new(limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([Box::default()]));
     cold.stored.clear();
     assert_eq!(cold.domain.restore_failure(), None);
     cold
@@ -256,6 +256,8 @@ fn placed_aggregate_names_the_inspected_hold_and_applies_party_cases() {
 
 #[test]
 fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
+    use crate::tests::effort_names;
+    const LEVELS: [&[u8]; 2] = [b"low", b"high"];
     for (chosen, why, efforts, models) in [
         (crate::ModelEffort { model: 7, effort: Some(3), speed: None }, Why::Unconfigured, vec![0], vec![0]),
         (crate::ModelEffort { model: 1, effort: None, speed: None }, Why::Charter, vec![0, 0], vec![0]),
@@ -293,15 +295,19 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
                 choice.subagents = Box::new([]);
             }
             let mut cold = empty(&LIMITS);
-            cold.domain.efforts = efforts.clone().into_boxed_slice();
-            cold.domain.charters = Box::new([crate::CharterModels {
-                resumes: false,
-                number: 1,
-                revision: 1,
-                models: Some(models.clone().into_boxed_slice()),
-                models_without_efforts: Box::default(),
-                speeds: Box::default(),
-            }]);
+            let efforts: Box<[_]> = efforts.iter().map(|count| effort_names(&LEVELS[..*count])).collect();
+            cold.send(Event::Charters {
+                newest: 1,
+                charters: Box::new([crate::CharterModels {
+                    resumes: false,
+                    number: 1,
+                    revision: 1,
+                    models: Some(models.clone().into_boxed_slice()),
+                    efforts: models.iter().map(|&model| efforts[usize::from(model)].clone()).collect(),
+                    speeds: Box::default(),
+                }]),
+                efforts,
+            });
             for record in source.stored.values().filter(|row| row.key().live()) {
                 assert_eq!(cold.send(Event::Restore { record: record.clone() }).len(), 0);
             }
@@ -316,6 +322,7 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
 
 #[test]
 fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
+    use crate::tests::effort_names;
     const BASE: u32 = 1;
     const NEWEST: u32 = 2;
     const MAIN: u8 = 0;
@@ -334,12 +341,13 @@ fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
         resumes: false,
         revision: BASE,
         models: Some(Box::new([MAIN, SUBAGENT])),
-        models_without_efforts: Box::new([SUBAGENT]),
+        efforts: Box::new([effort_names(&[b"low"]), Box::default()]),
         speeds: Box::default(),
     };
-    let newest = crate::CharterModels { revision: NEWEST, models_without_efforts: Box::default(), ..held.clone() };
+    let efforts = Box::new([effort_names(&[b"low"]), effort_names(&[b"low", b"high"])]);
+    let newest = crate::CharterModels { revision: NEWEST, efforts: efforts.clone(), ..held.clone() };
     let mut restored = cold(&source);
-    restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts: Box::new([1, 2]) });
+    restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts });
     assert!(restored.send(Event::Check).is_empty(), "{:?}", restored.domain.restore_failure());
     assert_eq!(restored.domain.task(DUE).unwrap().llm(), Some(&choice));
     assert!(restored.domain.check_llm(1, crate::Models::All, &choice).is_err());
@@ -362,12 +370,16 @@ fn a_retained_speed_restores_under_its_held_charter() {
         resumes: false,
         revision: HELD,
         models: Some(Box::new([MODEL])),
-        models_without_efforts: Box::default(),
+        efforts: Box::new([Box::default()]),
         speeds: Box::new([crate::DeclaredSpeed { model: MODEL, name: speed }]),
     };
     let newest = crate::CharterModels { revision: NEWEST, speeds: Box::default(), ..held.clone() };
     let mut restored = cold(&source);
-    restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts: Box::new([0]) });
+    restored.send(Event::Charters {
+        newest: NEWEST,
+        charters: Box::new([held, newest]),
+        efforts: Box::new([Box::default()]),
+    });
     let checked = restored.send(Event::Check);
     assert_eq!(checked.len(), 0, "{:?}", restored.domain.restore_failure());
     assert_eq!(restored.domain.task(DUE).unwrap().llm(), Some(&choice));

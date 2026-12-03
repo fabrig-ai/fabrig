@@ -106,9 +106,10 @@ fn selected_starts_keep_drawn_choices_and_name_the_first_removed_effort() -> Res
     use jig_domain_tasks::{
         self as tasks, Domain, Event, Key, LlmChoice, ModelEffort, RestoreCause, RestoreFailure, RestoreLlmWhy,
     };
-    use jig_tasks_world::{EFFORTS, LIMITS, Reply, World, charters, task};
+    use jig_tasks_world::{LIMITS, Reply, World, charters, efforts, task};
     use skein_lib::{Queue, Rng};
     const CHOICE_SEEDS: [u64; 8] = [131, 241, 353, 467, 571, 683, 797, 911];
+    const AFTER_REMOVAL: u32 = 2;
     cases(this_test!("selected_starts_keep_drawn_choices_and_name_the_first_removed_effort"), CHOICE_SEEDS, |seed| {
         let mut rng = Rng::new(seed);
         let number = 10 + rng.below(100);
@@ -124,15 +125,20 @@ fn selected_starts_keep_drawn_choices_and_name_the_first_removed_effort() -> Res
         world.restart();
         assert_eq!(world.record(number).llm().cloned(), Some(choice));
 
-        let mut efforts = EFFORTS;
-        efforts[0] = 0;
+        let mut efforts = efforts();
+        efforts[0] = Box::default();
+        let mut versions = charters().into_vec();
+        let mut revised = versions[0].clone();
+        revised.revision = AFTER_REMOVAL;
+        revised.efforts[0] = Box::default();
+        versions.push(revised);
         let mut restored = Domain::new(
             &LIMITS,
             jig_domain_tasks::Kept { revisions: 4, versions: 8 },
             seed,
-            1,
-            charters(),
-            Box::new(efforts),
+            AFTER_REMOVAL,
+            versions.into_boxed_slice(),
+            efforts,
         );
         let mut out = Queue::uncapped();
         for record in world.records.values().filter(|row| row.key().live()) {

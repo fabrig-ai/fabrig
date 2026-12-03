@@ -55,7 +55,7 @@ fn one_slot_left() -> Harness {
     // The root may keep four holds under the smaller configuration, but any
     // one claim can name only two writes. Leave three slots in effect flight.
     let mut h = Harness {
-        domain: Domain::new(&TINY, super::KEPT, 91, 1, super::charters(), Box::new([0])),
+        domain: Domain::new(&TINY, super::KEPT, 91, 1, super::charters(), Box::new([Box::default()])),
         env: source.env.with(TINY),
         stored: BTreeMap::new(),
     };

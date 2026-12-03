@@ -730,28 +730,25 @@ fn drops_failed_dependencies(domain: &Domain, before: &[u64], amendment: &Amendm
 /// again when the amendment changes the authority's models (domain/tasks/changes.md). It is for
 /// the next run: the run in flight keeps its own models.
 fn check_llm(domain: &Domain, old: &crate::CompoundTask<'_>, amendment: &Amendment) -> Result<(), Refusal> {
-    let authority = match &amendment.authority {
-        Some(authority) => authority,
-        None => old.authority,
-    };
-    let choice = match &amendment.llm {
-        Some(choice) => Some(choice),
-        None if authority.models != old.authority.models => old.llm,
-        None => None,
-    };
-    match choice {
-        Some(choice) => crate::llm::check(domain, old.executor, old.settings.task, authority, choice),
-        None => {
-            if let crate::Executor::Agent { charter } = old.executor
-                && let Some(models) = domain.charter_models(charter, old.settings.task)
-                && !crate::llm::any_allowed(models, authority.models)
-                && let Some(first) = models.first()
-            {
-                return Err(Refusal::Llm { model: *first, why: crate::LlmFault::Authority });
-            }
-            Ok(())
-        }
+    use crate::llm::{ChoiceSource, check};
+
+    let authority = amendment.authority.as_ref().unwrap_or(old.authority);
+    if let Some(choice) = &amendment.llm {
+        return check(domain, old.executor, old.settings.task, authority, choice, ChoiceSource::Fresh);
     }
+    if authority.models != old.authority.models
+        && let Some(choice) = old.llm
+    {
+        return check(domain, old.executor, old.settings.task, authority, choice, ChoiceSource::Kept);
+    }
+    if let crate::Executor::Agent { charter } = old.executor
+        && let Some(models) = domain.charter_models(charter, old.settings.task)
+        && !crate::llm::any_allowed(models, authority.models)
+        && let Some(first) = models.first()
+    {
+        return Err(Refusal::Llm { model: *first, why: crate::LlmFault::Authority });
+    }
+    Ok(())
 }
 
 #[expect(clippy::too_many_lines, reason = "one committed amendment applies its fields, queue transition and history")]
