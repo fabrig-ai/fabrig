@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use skein_lib::{List, usize_of};
 use skein_ui::{
-    Act, Attribute, Limits, LogEdge, Made, Modifier, NodeId, Patch, Role, State,
+    Act, Attribute, Limits, LogEdge, Made, Modifier, NodeId, Patch, Role, Shortcut, State,
     scene::{Point, Scene},
 };
 
@@ -513,6 +513,14 @@ impl<'a> Page<'a> {
         }
     }
 
+    fn find_in(&self, node: NodeId, test: &impl Fn(&Attribute) -> bool) -> Option<NodeId> {
+        let held = self.held(node);
+        if test(&held.made.attribute) {
+            return Some(node);
+        }
+        held.children.iter().find_map(|child| self.find_in(*child, test))
+    }
+
     fn remove(&mut self, node: NodeId, ops: &mut Vec<Op>) -> bool {
         let parent = self.held(node).parent;
         let mut removed = Vec::new();
@@ -751,6 +759,9 @@ pub enum Event {
     PressOutside {
         focus_taken: bool,
     },
+    PressPastForm {
+        target: Option<NodeId>,
+    },
     Input {
         node: NodeId,
         value: Box<[u8]>,
@@ -805,6 +816,13 @@ pub enum Event {
     },
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Escape {
+    Pass,
+    FoldDisclosures,
+    Press(NodeId),
+}
+
 impl Page<'_> {
     pub fn act(&mut self, event: Event, ops: &mut Vec<Op>) -> Option<(NodeId, Act)> {
         let (node, act) = self.event(event, ops)?;
@@ -847,6 +865,7 @@ impl Page<'_> {
                 self.close_menu_outside(None, focus_taken, ops);
                 None
             }
+            Event::PressPastForm { target } => Some((self.pressed_past_form(target)?, Act::Press)),
             Event::Input { node, value, composing } => {
                 let held = self.nodes.get_mut(&node).expect("input names a held node");
                 held.input.clone_from(&value);
@@ -902,13 +921,7 @@ impl Page<'_> {
                     self.close_menu(true, ops);
                     return None;
                 }
-                let mut order = Vec::new();
-                self.preorder(dialog, &mut order);
-                order.into_iter().find_map(|node| {
-                    let a = &self.held(node).made.attribute;
-                    (enabled(a) && a.bound && a.shortcut == Some(skein_ui::Shortcut::ESCAPE))
-                        .then_some((node, Act::Press))
-                })
+                Some((self.escape_in(dialog)?, Act::Press))
             }
             Event::Closed { dialog } => {
                 self.held(dialog);
@@ -1092,10 +1105,7 @@ impl Page<'_> {
             None
         }?;
         if key.as_ref() == b"PageUp" || key.as_ref() == b"PageDown" {
-            if modifier == Modifier::Plain
-                && self.menu.is_none()
-                && !self.nodes.values().any(|held| held.made.attribute.role == Role::Dialog)
-            {
+            if modifier == Modifier::Plain && self.menu.is_none() && !self.dialog_open() {
                 let mut order = Vec::new();
                 for root in &self.roots {
                     self.preorder(*root, &mut order);
@@ -1117,48 +1127,65 @@ impl Page<'_> {
                 return act;
             }
         }
+        if modifier == Modifier::Plain && key.as_ref() == b"Escape" {
+            return match self.escape(self.focused, false, ops) {
+                Escape::Press(node) => Some((node, Act::Press)),
+                Escape::Pass | Escape::FoldDisclosures => None,
+            };
+        }
         if modifier == Modifier::Plain && self.menu_key(&key, ops) {
             return None;
-        }
-        if modifier == Modifier::Plain && key.as_ref() == b"Escape" {
-            return self.form_escape();
         }
         if in_field && modifier == Modifier::Plain {
             return None;
         }
-        let key = shortcut_key(&key, &code)?;
-        let mut order = Vec::new();
-        for root in &self.roots {
-            self.preorder(*root, &mut order);
-        }
-        for node in order {
-            let a = &self.held(node).made.attribute;
-            if enabled(a) && a.bound && a.shortcut == Some(skein_ui::Shortcut { key, modifier }) {
-                return Some((node, Act::Press));
-            }
-        }
-        None
+        let shortcut = Shortcut { key: shortcut_key(&key, &code)?, modifier };
+        let node = self.roots.iter().find_map(|root| self.find_in(*root, &|a| answers(a, shortcut)))?;
+        Some((node, Act::Press))
     }
 
-    fn form_escape(&self) -> Option<(NodeId, Act)> {
-        let mut ancestor = self.focused?;
-        let mut form = None;
-        while ancestor != NodeId(0) {
-            let held = self.held(ancestor);
-            if held.made.attribute.role == Role::Dialog {
+    fn dialog_open(&self) -> bool {
+        self.nodes.values().any(|held| held.made.attribute.role == Role::Dialog)
+    }
+
+    fn folding_form(&self) -> Option<NodeId> {
+        self.roots.iter().find_map(|root| {
+            self.find_in(*root, &|a| a.role == Role::Form && a.states.as_slice().contains(&State::FoldsAway))
+        })
+    }
+
+    fn escape_in(&self, root: NodeId) -> Option<NodeId> {
+        self.find_in(root, &|a| answers(a, Shortcut::ESCAPE))
+    }
+
+    pub(crate) fn escape(&mut self, focus: Option<NodeId>, disclosure_open: bool, ops: &mut Vec<Op>) -> Escape {
+        self.option_enter = None;
+        if self.dialog_open() || self.menu_key(b"Escape", ops) {
+            return Escape::Pass;
+        }
+        if disclosure_open {
+            return Escape::FoldDisclosures;
+        }
+        let node = focus
+            .and_then(|node| self.form_of(node))
+            .and_then(|form| self.escape_in(form))
+            .or_else(|| self.folding_form().and_then(|form| self.escape_in(form)));
+        node.map_or(Escape::Pass, Escape::Press)
+    }
+
+    fn pressed_past_form(&self, target: Option<NodeId>) -> Option<NodeId> {
+        let form = self.folding_form()?;
+        if self.dialog_open() {
+            return None;
+        }
+        let mut at = target.unwrap_or(NodeId(0));
+        while at != NodeId(0) {
+            if at == form {
                 return None;
             }
-            if form.is_none() && held.made.attribute.role == Role::Form {
-                form = Some(ancestor);
-            }
-            ancestor = held.parent;
+            at = self.held(at).parent;
         }
-        let mut order = Vec::new();
-        self.preorder(form?, &mut order);
-        order.into_iter().find_map(|node| {
-            let a = &self.held(node).made.attribute;
-            (enabled(a) && a.bound && a.shortcut == Some(skein_ui::Shortcut::ESCAPE)).then_some((node, Act::Press))
-        })
+        self.escape_in(form)
     }
 
     fn options_key(&mut self, key: &[u8], ops: &mut Vec<Op>) -> (bool, Option<(NodeId, Act)>) {
@@ -1204,7 +1231,7 @@ impl Page<'_> {
     }
 
     fn form_of(&self, node: NodeId) -> Option<NodeId> {
-        let mut at = self.held(node).parent;
+        let mut at = node;
         while at != NodeId(0) {
             let held = self.held(at);
             if held.made.attribute.role == Role::Form {
@@ -1354,6 +1381,9 @@ impl Page<'_> {
             self.close_menu(true, ops);
             return true;
         }
+        if key == b"ArrowLeft" || key == b"ArrowRight" {
+            return true;
+        }
         let items = self.menu_items(menu);
         if items.is_empty() {
             return false;
@@ -1437,7 +1467,15 @@ fn report_near(reported: &mut Option<(i32, i32)>, distance: i32, height: i32, vi
     }
     report
 }
+fn answers(attribute: &Attribute, shortcut: Shortcut) -> bool {
+    enabled(attribute) && attribute.bound && attribute.shortcut == Some(shortcut)
+}
 fn shortcut_key(key: &[u8], code: &[u8]) -> Option<u8> {
+    match key {
+        b"ArrowLeft" => return Some(Shortcut::LEFT.key),
+        b"ArrowRight" => return Some(Shortcut::RIGHT.key),
+        _ => {}
+    }
     if key == b"\\" || code == b"Backslash" || code == b"IntlBackslash" {
         return Some(b'\\');
     }

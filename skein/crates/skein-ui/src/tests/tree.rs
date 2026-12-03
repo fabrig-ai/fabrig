@@ -503,18 +503,64 @@ fn a_progress_holds_its_fraction_and_its_words() {
     assert_eq!(node.text.get(1).expect("second run").text.as_ref(), b"%");
 }
 
-#[test]
-fn a_primary_backslash_is_a_shortcut() {
-    let mut builder = Builder::new(&LIMITS);
+fn shortcut_button(builder: &mut Builder, shortcut: crate::Shortcut) {
     builder.open(Role::Button);
     builder.bind(Binding { owner: Owner { number: 65_536 }, token: Token::new(1) });
-    builder.shortcut(crate::Shortcut { key: b'\\', modifier: crate::Modifier::Primary });
+    builder.shortcut(shortcut);
     builder.close();
-    let tree = builder.finish();
-    assert_eq!(
-        tree.get(0).expect("button").shortcut,
-        Some(crate::Shortcut { key: b'\\', modifier: crate::Modifier::Primary })
-    );
+}
+
+#[test]
+fn a_button_keeps_its_named_shortcut() {
+    for shortcut in [
+        crate::Shortcut { key: b'\\', modifier: crate::Modifier::Primary },
+        crate::Shortcut::LEFT,
+        crate::Shortcut::RIGHT,
+    ] {
+        let mut builder = Builder::new(&LIMITS);
+        shortcut_button(&mut builder, shortcut);
+        let tree = builder.finish();
+        assert_eq!(tree.get(0).expect("button").shortcut, Some(shortcut));
+    }
+}
+
+fn outline_with_shortcuts(shortcuts: &[crate::Shortcut]) -> Option<crate::outline::Fault> {
+    let mut builder = super::fixtures::page();
+    builder.open(Role::Main);
+    for shortcut in shortcuts {
+        shortcut_button(&mut builder, *shortcut);
+    }
+    builder.close();
+    crate::outline::check(&super::fixtures::finish(builder))
+}
+
+#[test]
+fn opposite_arrows_name_distinct_shortcuts() {
+    assert_eq!(outline_with_shortcuts(&[crate::Shortcut::LEFT, crate::Shortcut::RIGHT]), None);
+}
+
+#[test]
+fn an_arrow_shortcut_may_be_named_only_once() {
+    use crate::outline::{Fault, Rule};
+    const SECOND_BUTTON: u32 = 4; // page, banner, main, first button, second button
+    for shortcut in [crate::Shortcut::LEFT, crate::Shortcut::RIGHT] {
+        assert_eq!(
+            outline_with_shortcuts(&[shortcut, shortcut]),
+            Some(Fault { rule: Rule::ShortcutOnce, node: SECOND_BUTTON })
+        );
+    }
+}
+
+#[test]
+fn a_form_or_disclosure_keeps_its_folding_state() {
+    for role in [Role::Form, Role::Disclosure] {
+        let mut builder = Builder::new(&LIMITS);
+        builder.open(role);
+        builder.state(State::FoldsAway);
+        builder.close();
+        let tree = builder.finish();
+        assert_eq!(tree.get(0).expect("folding node").states.as_slice(), [State::FoldsAway]);
+    }
 }
 
 #[test]

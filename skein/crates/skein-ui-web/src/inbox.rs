@@ -38,7 +38,12 @@ impl<R> Inbox<R> {
 
     /// Queue a report and call the turn now unless one is running.
     pub fn raise(&self, report: R) {
-        self.reports.borrow_mut().push_back(report);
+        self.raise_all([report]);
+    }
+
+    /// Queue the reports of one platform event before calling the turn.
+    pub(crate) fn raise_all(&self, reports: impl IntoIterator<Item = R>) {
+        self.reports.borrow_mut().extend(reports);
         self.run();
     }
 
