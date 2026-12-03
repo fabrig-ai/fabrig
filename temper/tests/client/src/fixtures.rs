@@ -390,7 +390,7 @@ pub fn reading_client(world: &mut World<Temper, Joint>, task: u64) -> jig_client
     world.front().next_client_limits(limits);
     world.client_with(PARTY, chat_page(task), limits, reading_root)
 }
-/// A larger window that still refuses lines past the 1,024-byte long-text bound.
+/// A larger window; the client still refuses activity pages past its document byte bound.
 #[must_use]
 pub fn roomy_reading_limits() -> Limits {
     let mut limits = reading_limits();
