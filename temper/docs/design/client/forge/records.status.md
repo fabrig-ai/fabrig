@@ -1,7 +1,9 @@
 # records: status
 
-2026-12-02. Where the tree's code lags or departs from [records.md](records.md).
+2026-12-03. Where the tree's code lags or departs from [records.md](records.md).
 
+- **Not yet:** 9: `TrainLanding`'s `members` and `since` and `ChangesQueue`'s `waiting` and `home` on the wire [in flight: change 31822].
+- **Not yet:** 9: `members`, `since`, `waiting` and `home` filled by the engine, the home's queue kept past 32 queues, and the document marked as a train's landing moves its step or loses a member [in flight: change 31824].
 
 - **Departs:** 4: a change at `queued` that waits out of its queue for a sign-off holds no place in it (`../../domain/forge/queues.md`), yet its panel's `queued` carries a place, counted as though the change were queued (`temper-engine-domain-forge`'s `panel.rs`, `queue_place`), and the web and terminal change pages print it. `change show` prints the change's own `sign-off` wait in its place instead (`../ctl/areas-forges.md`, 1). Why: the panel's `Queued` has no form for a change holding no place, and the pages have no words for one; the request of 2026-12-01 asked for ctl alone. The goal's design, 2026-12-01.
 
