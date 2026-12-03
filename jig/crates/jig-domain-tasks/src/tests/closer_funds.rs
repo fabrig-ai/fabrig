@@ -1,8 +1,8 @@
-//! A closer's funds follow its task's runs (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! A closer's funds follow its task's runs while its task funds it (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 use super::revisions::{Harness, amendment, task, to};
 use crate::{
-    Active, AuthorityExecutor, Cause, Closer, End, EndedBy, Event, Funder, Numbers, Party, Phase, ProcedureDecision,
-    Reasons, StepEnd, TaskResult, Why,
+    Active, AuthorityExecutor, Cause, Closer, End, EndedBy, Event, Funder, Key, New, Numbers, Party, Phase, Problem,
+    ProcedureDecision, Reasons, Refusal, Request, StepEnd, Stored, TaskResult, Why,
 };
 use skein_lib::Queue;
 
@@ -10,19 +10,37 @@ const TASK: u64 = 1;
 const CLOSER: u64 = 2;
 const ENDED: u64 = 3;
 const LIVE: u64 = 4;
+const ANCESTOR: u64 = 5;
+const PROJECT: u32 = 1;
+const OWNER: u64 = 9;
+const PERIOD: u64 = 0;
+const POOL: Funder = Funder::Pool { project: PROJECT, person: OWNER, period: PERIOD };
+const DELEGATION: [AuthorityExecutor; 2] = [AuthorityExecutor::Charter(1), AuthorityExecutor::Procedure(6)];
 
-pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
+const TASK_BUDGET: u64 = 1_000;
+const FIRST_RUN_SPEND: u64 = 10;
+const CLOSER_BUDGET: u64 = TASK_BUDGET - FIRST_RUN_SPEND;
+const RAISED_BUDGET: u64 = 1_500;
+// Leave room for an erroneous transfer of the task's funds, so the test detects the resize itself.
+const POOL_BUDGET: u64 = RAISED_BUDGET + TASK_BUDGET;
+const ANCESTOR_BUDGET: u64 = TASK_BUDGET + RAISED_BUDGET;
+const RUN_BUDGET: u64 = 300;
+const RUN_SPEND: u64 = 100;
+const CLOSER_SPEND_BEFORE_RAISE: u64 = 20;
+const CLOSER_SPEND_AFTER_RAISE: u64 = 30;
+
+fn prepare(h: &mut Harness, number: u64) -> Box<crate::RunContext> {
     let row = h.domain.task(number).expect("fixture task");
     if row.phase == Phase::Active(Active::Idle) {
         let message = row.last_message.checked_add(1).expect("fixture message");
         h.send(Event::Message {
             reply_to: to(),
-            project: 1,
+            project: PROJECT,
             operation: crate::Message {
                 task: number,
                 word: crate::Word {
                     number: message,
-                    from: Party::Person(9),
+                    from: row.requester,
                     kind: crate::MessageKind::Words,
                     words: Box::from(&b"Judge again."[..]),
                     at: h.env.wall,
@@ -35,9 +53,12 @@ pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
         });
     }
     let context = h.domain.run_context(number).expect("fixture run context");
-    let attempt = context.previous_attempt.checked_add(1).expect("fixture attempt");
     h.send(Event::Prepare { reply_to: to(), task: number });
-    h.send(Event::Claim {
+    context
+}
+
+fn claim(number: u64, attempt: u64, budget: u64, reasons: Reasons) -> Event {
+    Event::Claim {
         sources: None,
         fresh: None,
         reply_to: to(),
@@ -48,9 +69,15 @@ pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
         resumed: false,
         account: None,
         writes: Box::new([]),
-        reasons: context.reasons,
+        reasons,
         offered: Reasons::EMPTY,
-    });
+    }
+}
+
+pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
+    let context = prepare(h, number);
+    let attempt = context.previous_attempt.checked_add(1).expect("fixture attempt");
+    h.send(claim(number, attempt, budget, context.reasons));
     h.send(Event::Started { task: number, attempt });
     assert_eq!(h.domain.task(number).expect("claimed task").phase, Phase::Active(Active::Running { attempt }));
     if let Some(word) = context.inbox.last() {
@@ -85,35 +112,50 @@ pub(super) fn answer(h: &mut Harness, number: u64, spent: u64, end: End) {
     });
 }
 
-fn wait(h: &mut Harness) {
-    let step = h.domain.task(CLOSER).expect("live closer").attempt.checked_add(1).expect("fixture step");
+fn step_closer(h: &mut Harness, end: StepEnd) {
+    let (_, _, step) = h.domain.procedure_due(CLOSER).expect("due closer");
+    let context = h.domain.run_context(CLOSER).expect("closer context");
+    h.domain.offer_procedure(&context);
     let read = h.domain.procedure_offered(CLOSER);
-    h.send(Event::Procedure {
+    let out = h.send(Event::Procedure {
         reads_project: false,
         reply_to: to(),
         task: CLOSER,
         step,
         read,
-        decision: ProcedureDecision::new(StepEnd::Wait),
+        decision: ProcedureDecision::new(end),
     });
+    assert!(out.contains(&Request::Done { reply_to: to() }), "{out:?}");
+}
+
+fn wait(h: &mut Harness) {
+    step_closer(h, StepEnd::Wait);
     assert_eq!(h.domain.task(CLOSER).expect("waiting closer").phase, Phase::Active(Active::Idle));
+}
+
+fn task_with_closer() -> New {
+    let mut new = task(TASK, &[]);
+    new.flags.ended_by = EndedBy::Closer(Closer { connector: 1, code: 6 });
+    new.authority.delegation.kinds = Box::new(DELEGATION);
+    new.authority.budget.spend = TASK_BUDGET;
+    new.numbers.budget = TASK_BUDGET;
+    new
+}
+
+fn park_and_make_closer(h: &mut Harness) {
+    start(h, TASK, RUN_BUDGET);
+    answer(h, TASK, FIRST_RUN_SPEND, End::Parked);
+    assert_eq!(h.domain.task(TASK).expect("parked task").phase, Phase::Active(Active::Idle));
+    h.send(Event::CloserBatch { task: TASK, number: CLOSER });
+    assert_eq!(h.domain.task(TASK).expect("closer's task").closer, Some(CLOSER));
+    assert_eq!(h.domain.task(CLOSER).expect("AsAllowed closer").numbers.budget, CLOSER_BUDGET);
+    wait(h);
 }
 
 pub(super) fn fixture() -> Harness {
     let mut h = Harness::new();
-    let mut new = task(TASK, &[]);
-    new.flags.ended_by = EndedBy::Closer(Closer { connector: 1, code: 6 });
-    new.authority.delegation.kinds = Box::new([AuthorityExecutor::Charter(1), AuthorityExecutor::Procedure(6)]);
-    new.authority.budget.spend = 1_000;
-    new.numbers.budget = 1_000;
-    h.make([new].into());
-    start(&mut h, TASK, 300);
-    answer(&mut h, TASK, 10, End::Parked);
-    assert_eq!(h.domain.task(TASK).expect("parked task").phase, Phase::Active(Active::Idle));
-    h.send(Event::CloserBatch { task: TASK, number: CLOSER });
-    assert_eq!(h.domain.task(TASK).expect("closer's task").closer, Some(CLOSER));
-    assert_eq!(h.domain.task(CLOSER).expect("AsAllowed closer").numbers.budget, 990);
-    wait(&mut h);
+    h.make([task_with_closer()].into());
+    park_and_make_closer(&mut h);
     h
 }
 
@@ -121,6 +163,11 @@ fn child(h: &mut Harness, parent: u64, number: u64, budget: u64) {
     let mut new = task(number, &[]);
     new.authority.budget.spend = budget;
     new.numbers.budget = budget;
+    make_child(h, parent, new);
+}
+
+fn make_child(h: &mut Harness, parent: u64, mut new: New) {
+    let number = new.number;
     new.funder = Funder::Task(parent);
     h.send(Event::Make {
         reads_project: false,
@@ -133,6 +180,11 @@ fn child(h: &mut Harness, parent: u64, number: u64, budget: u64) {
     assert_eq!(h.domain.task(number).expect("funded delegate").funder, Funder::Task(parent));
 }
 
+fn settle(h: &mut Harness, number: u64) {
+    h.send(Event::EffectsSettled { task: number });
+    h.send(Event::Settled { task: number });
+}
+
 fn finish(h: &mut Harness, number: u64, spent: u64) {
     start(h, number, 100);
     answer(
@@ -141,8 +193,7 @@ fn finish(h: &mut Harness, number: u64, spent: u64) {
         spent,
         End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
     );
-    h.send(Event::EffectsSettled { task: number });
-    h.send(Event::Settled { task: number });
+    settle(h, number);
     assert!(h.domain.task(number).is_none(), "delegate ended");
 }
 
@@ -206,6 +257,182 @@ fn an_idle_tasks_amendment_wakes_its_closer_without_more_funds() {
     h.amend(TASK, change);
     assert_eq!(h.domain.task(TASK).expect("idle amended task").phase, Phase::Active(Active::Idle));
     due(&h, 990);
+}
+
+fn raise(h: &mut Harness, by: Party, funder: Funder) {
+    let row = h.domain.task(CLOSER).expect("live closer");
+    let mut authority = row.authority.clone();
+    authority.budget.spend = RAISED_BUDGET;
+    let mut change = amendment();
+    change.authority = Some(authority);
+    let out = h.send(Event::Amend {
+        reads_project: false,
+        reply_to: to(),
+        by,
+        places: Box::new([]),
+        operation: crate::Amend {
+            task: CLOSER,
+            message: row.last_message.checked_add(1).expect("fixture message"),
+            funder: Some(funder),
+            stop_run: false,
+            amendment: Box::new(change),
+        },
+    });
+    assert!(out.contains(&Request::Done { reply_to: to() }), "{out:?}");
+}
+
+fn assert_conserved(h: &Harness, funder: Funder) {
+    let (reserved, run_reserved) = if let Funder::Task(number) = funder {
+        let row = h.domain.task(number).expect("live funder");
+        (row.numbers.reserved, row.run_reserved())
+    } else {
+        (h.domain.funding(funder).expect("ledger").numbers.reserved, 0)
+    };
+    let mut expected = run_reserved;
+    for (number, _) in &h.domain.names {
+        let row = h.domain.task(*number).expect("live task");
+        if row.funder == funder {
+            expected = expected.checked_add(row.numbers.budget).expect("fixture reservations fit");
+        }
+    }
+    assert_eq!(reserved, expected, "reservation balance for {funder:?}");
+}
+
+fn assert_pool_and_task_conserved(h: &Harness) {
+    assert_conserved(h, Funder::Task(TASK));
+    assert_conserved(h, POOL);
+}
+
+#[test]
+fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
+    const NET_RAISE: u64 = RAISED_BUDGET - CLOSER_SPEND_BEFORE_RAISE;
+    const RESULT: &[u8] = b"Nothing more remains.";
+    let mut h = fixture();
+    h.send(Event::CarvePool { reply_to: to(), project: PROJECT, person: OWNER, period: PERIOD, budget: POOL_BUDGET });
+    assert_pool_and_task_conserved(&h);
+    h.send(Event::ChargeEffect { funder: Funder::Task(CLOSER), maximum: CLOSER_SPEND_BEFORE_RAISE });
+    assert_pool_and_task_conserved(&h);
+
+    raise(&mut h, Party::Person(OWNER), POOL);
+    let task_numbers = h.domain.task(TASK).expect("live task").numbers;
+    let closer = h.domain.task(CLOSER).expect("live closer");
+    let closer_numbers = closer.numbers;
+    let pool = *h.domain.funding(POOL).expect("owner's pool");
+    assert_eq!(closer.funder, POOL);
+    assert_eq!(task_numbers.reserved, 0, "all of the task's old closer reservation was released");
+    assert_eq!(task_numbers.spent_below, CLOSER_SPEND_BEFORE_RAISE);
+    assert_eq!(pool.numbers.reserved, NET_RAISE);
+    assert_pool_and_task_conserved(&h);
+
+    h.restart();
+    assert_eq!(h.domain.task(CLOSER).expect("restored closer").funder, POOL);
+    assert_eq!(h.domain.task(CLOSER).expect("restored closer").numbers, closer_numbers);
+    assert_eq!(h.domain.funding(POOL), Some(&pool));
+    assert_pool_and_task_conserved(&h);
+
+    wait(&mut h); // The amendment woke the closer; the run's answer must wake it again.
+    assert_pool_and_task_conserved(&h);
+    assert_eq!(h.domain.claim_numbers(TASK), Some(task_numbers));
+    start(&mut h, TASK, RUN_BUDGET);
+    let running = h.domain.task(TASK).expect("running task").numbers;
+    assert_eq!(h.domain.claim_numbers(TASK), Some(running));
+    assert_eq!(running.reserved, RUN_BUDGET);
+    assert_eq!(h.domain.task(CLOSER).expect("live closer").numbers, closer_numbers);
+    assert_eq!(h.domain.funding(POOL), Some(&pool));
+    assert_pool_and_task_conserved(&h);
+
+    answer(&mut h, TASK, RUN_SPEND, End::Parked);
+    due(&h, NET_RAISE);
+    assert_eq!(h.domain.task(TASK).expect("parked task").numbers.reserved, task_numbers.reserved);
+    assert_eq!(h.domain.funding(POOL), Some(&pool));
+    assert_pool_and_task_conserved(&h);
+
+    h.send(Event::ChargeEffect { funder: Funder::Task(CLOSER), maximum: CLOSER_SPEND_AFTER_RAISE });
+    assert_pool_and_task_conserved(&h);
+    step_closer(&mut h, StepEnd::Result(TaskResult::Report { words: RESULT.into() }));
+    assert_pool_and_task_conserved(&h);
+    settle(&mut h, CLOSER);
+    let settled_pool = &h.domain.funding(POOL).expect("owner's pool").numbers;
+    assert_eq!(settled_pool.reserved, 0);
+    assert_eq!(settled_pool.spent_below, CLOSER_SPEND_AFTER_RAISE);
+    assert_pool_and_task_conserved(&h);
+
+    // The root delivers the delegate result before the task advances its closing gate.
+    let message = h.domain.task(TASK).expect("closing task").last_message.checked_add(1).expect("fixture message");
+    h.send(Event::DelegateResult {
+        task: TASK,
+        wake: true,
+        word: crate::Word {
+            number: message,
+            from: Party::Task(CLOSER),
+            kind: crate::MessageKind::Result(crate::ResultKind::Report),
+            words: RESULT.into(),
+            at: h.env.wall,
+            hits: 1,
+            eligible: false,
+            each: false,
+            passed: None,
+        },
+    });
+    assert_pool_and_task_conserved(&h);
+    settle(&mut h, TASK);
+    let Some(Stored::Ended(ended)) = h.stored.get(&Key::Ended(TASK)) else { panic!("closer should end its task") };
+    assert_eq!(ended.phase, Phase::Ended(crate::Ending::Done(TaskResult::Report { words: RESULT.into() })));
+    assert_conserved(&h, POOL);
+}
+
+#[test]
+fn an_ancestor_funded_closer_keeps_its_funds_through_a_run() {
+    let mut h = Harness::new();
+    let mut ancestor = task(ANCESTOR, &[]);
+    ancestor.authority.delegation.kinds = Box::new(DELEGATION);
+    ancestor.authority.budget.spend = ANCESTOR_BUDGET;
+    ancestor.numbers.budget = ANCESTOR_BUDGET;
+    h.make([ancestor].into());
+    make_child(&mut h, ANCESTOR, task_with_closer());
+    park_and_make_closer(&mut h);
+
+    let funder = Funder::Task(ANCESTOR);
+    raise(&mut h, Party::Task(ANCESTOR), funder);
+    wait(&mut h);
+    let parent = h.domain.task(TASK).expect("closer's task").numbers;
+    let closer = h.domain.task(CLOSER).expect("live closer");
+    assert_eq!(closer.funder, funder);
+    assert_eq!(closer.numbers.budget, RAISED_BUDGET);
+    assert_eq!(h.domain.claim_numbers(TASK), Some(parent));
+    assert_conserved(&h, funder);
+
+    start(&mut h, TASK, RUN_BUDGET);
+    assert_eq!(h.domain.task(CLOSER).expect("live closer").numbers.budget, RAISED_BUDGET);
+    assert_conserved(&h, funder);
+
+    answer(&mut h, TASK, RUN_SPEND, End::Parked);
+    due(&h, RAISED_BUDGET);
+    assert_conserved(&h, funder);
+}
+
+#[test]
+fn an_unreadable_closer_balance_refuses_a_claim_without_changes() {
+    let mut h = fixture();
+    let row = &mut crate::domain::task_mut(&mut h.domain, TASK).expect("closer's task").record;
+    row.numbers.reserved = CLOSER_BUDGET - 1;
+    assert_eq!(h.domain.claim_numbers(TASK), None);
+
+    let context = prepare(&mut h, TASK);
+    let task_before = h.domain.task(TASK).expect("preparing task").clone();
+    let closer_before = h.domain.task(CLOSER).expect("live closer").clone();
+    let stored_before = h.stored.clone();
+    let ledgers_before = h.domain.funding_records().clone();
+    let attempt = context.previous_attempt.checked_add(1).expect("fixture attempt");
+    let out = h.send(claim(TASK, attempt, RUN_BUDGET, context.reasons));
+    assert_eq!(out, [Request::Refused { reply_to: to(), problem: Problem::new(Some(TASK), Refusal::Funding) }]);
+    assert_eq!(h.domain.task(TASK), Some(&task_before));
+    assert_eq!(h.domain.task(CLOSER), Some(&closer_before));
+    assert_eq!(h.stored, stored_before);
+    assert_eq!(h.domain.funding_records().len(), ledgers_before.len());
+    for (funder, ledger) in &ledgers_before {
+        assert_eq!(h.domain.funding(*funder), Some(ledger));
+    }
 }
 
 #[test]
