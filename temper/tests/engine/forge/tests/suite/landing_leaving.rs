@@ -201,9 +201,8 @@ fn a_real_failure_snapshots_each_failed_job_and_only_changed_keys_run_after_repa
     let brief = String::from_utf8(brief.into_vec()).expect("brief");
     for words in [
         "Gate: gate",
-        "Run: ",
-        "Candidate: ",
-        "Base: ",
+        "Gate run: ",
+        ", base ",
         "Failed job: test",
         "Failed job: lint",
         "Failed step: ",
