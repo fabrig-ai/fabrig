@@ -648,6 +648,16 @@ impl Facts {
         }
     }
 
+    /// A Refresh takes effect before the status delivery says its run.
+    #[must_use]
+    pub fn writing(&self) -> bool {
+        self.refreshing_from.is_some()
+            || match &self.status {
+                Status::Shown(document) => document.writing,
+                Status::Unknown | Status::TooLarge(_) => false,
+            }
+    }
+
     /// Whether the person's last run found no account to pay (temper/docs/design/client/pages/home.md, 1).
     #[must_use]
     pub fn unpaid(&self) -> bool {

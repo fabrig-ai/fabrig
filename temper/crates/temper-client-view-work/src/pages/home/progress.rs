@@ -1,6 +1,6 @@
 //! Brief's Progress list (temper/docs/design/client/pages/home.md, 1.1, Progress).
 use super::{
-    Address, Bindings, Shell, Status, TimeForm, Times, Word, Words, WorkFilter, go, join_names, look,
+    Address, Bindings, Facts, Shell, TimeForm, Times, Word, Words, WorkFilter, empty_shape, go, join_names, look,
     open_section_head, text,
 };
 use crate::pages::work;
@@ -18,16 +18,18 @@ use temper_client_domain::{
 
 use temper_client_protocol_wire::v1::GoalClosing;
 
+const PALE_ROWS: u32 = PROGRESS_ROWS - 1;
+
 pub(super) fn draw(
     b: &mut Builder,
     w: &Words,
     bindings: &mut Bindings,
     root: &Domain,
     project: u32,
-    status: &Status,
+    home: &Facts,
     times: &mut Times,
 ) {
-    let progress = progress(root, project, times.now, status);
+    let progress = progress(root, project, times.now, home);
     let heading = w.say(Word::HomeProgress, &[]);
     let work = Address::Work { project, filter: WorkFilter::All };
     b.open(Role::Region);
@@ -40,6 +42,7 @@ pub(super) fn draw(
             let at = times.say(w, TimeForm::Clock, *at);
             text(b, Role::Text, &w.say(Word::HomeGrouped, &[Hole::Name(at)]), None);
         }
+        Progress::BeingGrouped => text(b, Role::Text, &w.say(Word::HomeBeingGrouped, &[]), None),
         Progress::Unknown | Progress::Nothing | Progress::TooLarge(_) => {}
     }
     b.close();
@@ -52,6 +55,12 @@ pub(super) fn draw(
         Progress::Nothing => {
             text(b, Role::Paragraph, &w.say(Word::HomeProgressNothing, &[]), Some(look::HOME_PROGRESS_NOTE));
             1
+        }
+        Progress::BeingGrouped => {
+            if w.shell == Shell::Browser {
+                pale_rows(b);
+            }
+            PALE_ROWS
         }
         Progress::Pieces { rows, more } => {
             for row in &rows {
@@ -79,6 +88,18 @@ pub(super) fn draw(
         }
     }
     b.close();
+}
+
+/// A name, share and figure in each ruled row (temper/docs/design/client/pages/home-writing.md, 1).
+fn pale_rows(b: &mut Builder) {
+    for _row in 0..PALE_ROWS {
+        b.open(Role::Slot);
+        b.style(look::HOME_PALE_ROW);
+        for _column in 0_u32..3 {
+            empty_shape(b, look::HOME_PALE);
+        }
+        b.close();
+    }
 }
 
 fn more_note(b: &mut Builder, w: &Words, bindings: &mut Bindings, work: Address, more: u32) {

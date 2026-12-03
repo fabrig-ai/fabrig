@@ -57,6 +57,7 @@ fn status(
         read_main: 0,
         writing: false,
         recent_main: skein_lib::List::with_capacity(0),
+        writing_since: None,
         queued: 0,
         red,
         branch: b"main".as_slice().into(),

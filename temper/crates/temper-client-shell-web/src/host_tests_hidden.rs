@@ -325,6 +325,7 @@ fn status() -> f::ProjectStatus {
         read_main: 0,
         writing: false,
         recent_main: List::with_capacity(0),
+        writing_since: None,
         brief: Some(f::StatusBrief {
             points: List::from_boxed(Box::new([b"The first box is ready to pack.".as_slice().into()])),
             purposes: List::from_boxed(Box::new([f::StatusPurpose {

@@ -1,5 +1,5 @@
 //! Progress by the work in flight (temper/docs/design/client/pages/home.md, 1.1, Progress).
-use super::Status;
+use super::{Facts, Status};
 use crate::pages::{Root, attention::Attention, changes, chats, goals, milestones, work};
 use alloc::boxed::Box;
 use jig_client::contract as c;
@@ -16,6 +16,7 @@ pub enum Progress {
     Unknown,
     TooLarge(jig_client::TooLarge),
     Nothing,
+    BeingGrouped,
     Pieces { rows: List<ProgressPiece>, more: u32 },
     Purposes { at: Wall, rows: List<ProgressPurpose> },
 }
@@ -78,7 +79,7 @@ fn progress_too_large(root: &dyn Root, project: u32) -> Option<jig_client::TooLa
 
 /// Use Work's In flight count and order, without its Drafts or waiting for status at four or fewer.
 #[must_use]
-pub fn progress(root: &dyn Root, project: u32, wall: Wall, status: &Status) -> Progress {
+pub fn progress(root: &dyn Root, project: u32, wall: Wall, home: &Facts) -> Progress {
     if let Some(refused) = progress_too_large(root, project) {
         return Progress::TooLarge(refused);
     }
@@ -94,7 +95,7 @@ pub fn progress(root: &dyn Root, project: u32, wall: Wall, status: &Status) -> P
     } else if count <= PROGRESS_ROWS {
         Progress::Pieces { rows: sources.cards(count), more: 0 }
     } else {
-        match status {
+        match &home.status {
             Status::Unknown => Progress::Unknown,
             Status::TooLarge(refused) => Progress::TooLarge(*refused),
             Status::Shown(status) => {
@@ -102,6 +103,9 @@ pub fn progress(root: &dyn Root, project: u32, wall: Wall, status: &Status) -> P
                     && !brief.purposes.is_empty()
                 {
                     return Progress::Purposes { at: Wall::from_nanos(brief.at), rows: purposes(&sources, brief) };
+                }
+                if home.writing() {
+                    return Progress::BeingGrouped;
                 }
                 Progress::Pieces {
                     rows: sources.cards(PIECE_ROWS),

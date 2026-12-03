@@ -61,6 +61,7 @@ few seconds; what they find unchanged moves nothing.
 - `home-across-projects.md`: Home's aggregation across projects.
 - `home-findings.md`: findings' severity, groups and cards on Home.
 - `home-decisions.md`: Decided for you and overturning a decision.
+- `home-writing.md`: Home while the status agent writes the brief.
 - `welcome.md`: the welcome's frame, Forge and Ready.
 - `welcome-model.md`: connecting and trying a model in the welcome.
 - `accounts.md`: the accounts page and connecting an account.

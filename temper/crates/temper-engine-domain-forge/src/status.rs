@@ -241,6 +241,7 @@ impl Domain {
             read_main: 0,
             writing: false,
             recent_main: Box::default(),
+            writing_since: None,
         };
         if let Some(row) = self.project_facts.get(&project) {
             view.landed = row.landed;
@@ -252,10 +253,13 @@ impl Domain {
         if let Some(row) = self.person_briefs.get(&(party, project)) {
             view.brief.clone_from(&row.brief);
             view.unpaid = row.unpaid.is_some();
-            if let Some(run) = &row.running {
-                view.writing = !at_least(now, run.since, HOUR);
+            if let Some(run) = &row.running
+                && !at_least(now, run.since, HOUR)
+            {
+                view.writing_since = Some(run.since);
             }
         }
+        view.writing = view.writing_since.is_some();
         view.seen = view.landed;
         view.seen_main = view.main;
         if let Some(row) = self.looked.get(&(party, project)) {
