@@ -336,8 +336,8 @@ fn a_kept_project_requires_complete_visible_unambiguous_adoptions() {
 }
 
 #[test]
-fn the_twin_waits_for_the_childs_result_after_a_forge_notification() {
-    support::forge_land::rung::twin_tests::the_twin_waits_for_the_childs_result_after_a_forge_notification();
+fn the_twin_offers_only_after_the_answer_and_reports_after_the_result() {
+    support::forge_land::rung::twin_tests::the_twin_offers_only_after_the_answer_and_reports_after_the_result();
 }
 
 #[test]
