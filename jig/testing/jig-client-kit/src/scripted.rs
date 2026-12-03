@@ -6,7 +6,7 @@ use jig_client_domain::contract::{ObjectKey, Read, ReadNone, ReadResult, ReadVal
 use jig_client_scripted_engine::{self as engine, Application, ApplicationValue, Decision, Envelope, Truth, Up};
 use jig_client_test_domain::{self as domain, Event, Request, family, first};
 use sha2::{Digest, Sha256};
-use skein_lib::{RequestEnvelope, Time, Token, Wall};
+use skein_lib::{RequestEnvelope, Rng, Time, Token, Wall};
 use skein_world::domain::Ledger;
 use std::collections::BTreeMap;
 mod stories;
@@ -127,6 +127,7 @@ pub struct Scripted {
     recovery: Option<Time>,
     pending_sign_ins: Vec<ClientId>,
     pending_faults: Vec<FrontFault>,
+    watch_refusals: Option<Rng>,
     chat_report: Option<Box<[u8]>>,
     project_facts: bool,
     chat_projects: std::collections::BTreeSet<(u64, u32)>,
@@ -289,10 +290,14 @@ impl Scripted {
             recovery: None,
             pending_sign_ins: Vec::new(),
             pending_faults: Vec::new(),
+            watch_refusals: None,
             chat_report: None,
             project_facts: false,
             chat_projects: std::collections::BTreeSet::new(),
         }
+    }
+    pub(crate) fn draw_watch_refusals(&mut self, seed: u64) {
+        self.watch_refusals = Some(Rng::new(seed));
     }
     fn transport(&mut self, client: ClientId, local: Token, first: bool, fresh: bool) -> Token {
         if !fresh
@@ -544,7 +549,14 @@ impl Front<Test> for Scripted {
             self.open_me(client, now);
         }
         events.append(&mut self.shell);
-        events.extend(self.engine.poll(now).into_iter().filter_map(|up| self.callback(now, up)).collect::<Vec<_>>());
+        for up in self.engine.poll(now) {
+            if let Some((client, event)) = self.callback(now, up) {
+                if let Some(refusal) = self.watch_refusal(&event) {
+                    events.push((client, refusal));
+                }
+                events.push((client, event));
+            }
+        }
         events.append(&mut self.shell);
         events
     }
@@ -794,6 +806,35 @@ fn observe_change(change: &engine::Change, commit: u64, seen: &mut Vec<Observed>
 }
 
 impl Scripted {
+    // A separate refused delivery before the scripted one, which still supplies the referee's truth.
+    fn watch_refusal(&mut self, event: &Event) -> Option<Event> {
+        use jig_client::contract::Delivery;
+        const REFUSED_CHANCE: u32 = 500; // One chance in two per application document.
+        const DOCUMENT_BYTES: u64 = 16; // The synthetic delivery is larger than this bound.
+        let Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: WatchEvent::Delivered(value) } },
+        } = event
+        else {
+            return None;
+        };
+        let rng = self.watch_refusals.as_mut()?;
+        if *watch == Token::new(0)
+            || matches!(value, Delivery::Run(_) | Delivery::RunState(_))
+            || !rng.chance(REFUSED_CHANCE)
+        {
+            return None;
+        }
+        let nonce = rng.next_u64().to_le_bytes();
+        let mut digest = [0; 32];
+        digest[..nonce.len()].copy_from_slice(&nonce);
+        Some(crate::test::up(jig_client::Up::Watched {
+            watch: *watch,
+            event: WatchEvent::TooLarge {
+                refused: jig_client::TooLarge { field: "Owned.record", bound: DOCUMENT_BYTES },
+                digest: Some(digest),
+            },
+        }))
+    }
     fn sign_out_receipt(&mut self, client: ClientId, up: &Up<Family>) {
         if matches!(
             up,
@@ -863,9 +904,8 @@ impl Scripted {
                         WatchEvent::Behind
                         | WatchEvent::Delivered(_)
                         | WatchEvent::Document { .. }
-                        | WatchEvent::Unchanged => {
-                            panic!("application watches carry application documents")
-                        }
+                        | WatchEvent::TooLarge { .. }
+                        | WatchEvent::Unchanged => panic!("application watches carry application documents"),
                     },
                 }),
             },

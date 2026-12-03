@@ -764,7 +764,8 @@ impl Client {
                         domain::contract::WatchEvent::Alive
                         | domain::contract::WatchEvent::Behind
                         | domain::contract::WatchEvent::Opened
-                        | domain::contract::WatchEvent::Unchanged => {}
+                        | domain::contract::WatchEvent::Unchanged
+                        | domain::contract::WatchEvent::TooLarge { .. } => {}
                     }
                 }
                 self.up(env, Up::Watched { watch, event });

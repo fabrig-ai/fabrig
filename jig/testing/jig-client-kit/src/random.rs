@@ -70,12 +70,20 @@ pub fn story(seed: u64, start: Start, heap_ceiling: u64) -> Outcome {
 }
 /// Random whole documents, addresses, family values and offers behind the same shell.
 #[must_use]
-fn world_with_heap(seed: u64, start: Option<Start>, heap_ceiling: Option<u64>) -> (Outcome, Reach) {
+fn world_with_heap(
+    seed: u64,
+    start: Option<Start>,
+    heap_ceiling: Option<u64>,
+    watch_refusals: bool,
+) -> (Outcome, Reach) {
     let mut rng = Rng::new(seed);
     // Consume the start draw even when the sweep supplies the fixture, so
     // the documents and address use the same subsequent draws.
     let start = start.unwrap_or(Start::draw(&mut rng));
     let (mut world, mut address) = fixture(seed, start);
+    if watch_refusals {
+        world.front().draw_watch_refusals(seed);
+    }
     let original_address = address;
     if let Some(ReadValue::Task(task)) = world.front().engine.truth().objects.get(&ObjectKey::Task(9)) {
         let mut task = task.clone();
@@ -124,7 +132,7 @@ fn world_with_heap(seed: u64, start: Option<Start>, heap_ceiling: Option<u64>) -
 /// Random whole documents with allocator accounting against the scenario's measured heap ceiling.
 #[must_use]
 pub fn world(seed: u64, heap_ceiling: u64) -> Outcome {
-    world_with_heap(seed, None, Some(heap_ceiling)).0
+    world_with_heap(seed, None, Some(heap_ceiling), false).0
 }
 
 /// The same story exploration without heap bookkeeping; metered scenarios
@@ -138,11 +146,11 @@ pub fn story_without_heap(seed: u64, start: Start) -> Outcome {
 /// The same random documents and faults without heap bookkeeping.
 #[must_use]
 pub fn world_without_heap(seed: u64) -> Outcome {
-    world_with_heap(seed, None, None).0
+    world_with_heap(seed, None, None, false).0
 }
 
 /// Random whole documents from the sweep's named start, with opening reach and no heap bookkeeping.
 #[must_use]
 pub fn world_with_coverage(seed: u64, start: Start) -> (Outcome, Reach) {
-    world_with_heap(seed, Some(start), None)
+    world_with_heap(seed, Some(start), None, true)
 }

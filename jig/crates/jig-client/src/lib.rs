@@ -16,6 +16,7 @@ pub use client::{
     APPROVAL_AGAIN, Admission, ApprovalAct, Client, Event, LinkView, NotSignedIn, Request, UnlinkedRequest,
 };
 pub use jig_client_domain::Limits as DomainLimits;
+pub use jig_client_domain::contract::TooLarge;
 pub use jig_client_domain::{
     AccountCounts, Answered, Ask, Asker, Backoff, Document, Down, Family, FullTable, Handle, Held, Key, Latest, Link,
     Outcome, Pending, Progress, Readable, Readout, Retry, Spoken, State, StreamBound, StreamsFull, TableFull, Told, Up,

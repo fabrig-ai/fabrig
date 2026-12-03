@@ -59,7 +59,10 @@ impl Story {
                 let up = match up {
                     peer::Up::Watch { token, event } => {
                         match &event {
-                            c::WatchEvent::Delivered(_) | c::WatchEvent::Document { .. } | c::WatchEvent::Unchanged => {
+                            c::WatchEvent::Delivered(_)
+                            | c::WatchEvent::Document { .. }
+                            | c::WatchEvent::TooLarge { .. }
+                            | c::WatchEvent::Unchanged => {
                                 self.engine.taken(token);
                             }
                             c::WatchEvent::Opened | c::WatchEvent::Alive | c::WatchEvent::Behind => {}

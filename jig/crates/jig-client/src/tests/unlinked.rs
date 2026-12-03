@@ -94,6 +94,22 @@ fn an_unlinked_client_gives_its_watch_as_the_domain_s_opening() {
     assert_eq!(*subject, fixtures::task());
 }
 #[test]
+fn an_unlinked_clients_document_exposes_its_watch_refusal() {
+    let mut c = live();
+    c.step(Event::Watch { handle: TASK, subject: fixtures::task() });
+    let [UnlinkedRequest::Down { down: Down::Open { watch, .. } }] = c.requests() else { panic!("application watch") };
+    let refused = TooLarge { field: "Charter.alternatives", bound: 16 };
+    c.step(Event::Up {
+        up: Up::Watched { watch: *watch, event: contract::WatchEvent::TooLarge { refused, digest: Some([1; 32]) } },
+    });
+    assert_eq!(
+        c.machine.document(TASK),
+        Some(Document { state: State::Opening, latest: None, too_large: Some(refused) })
+    );
+    assert_eq!(c.requests(), &[UnlinkedRequest::Told { told: Told::Changed { handle: TASK } }]);
+}
+
+#[test]
 fn an_unlinked_client_takes_an_answer_as_the_domain_s() {
     for what in
         [contract::Read::Project { project: fixtures::PROJECT }, contract::Read::Turn { task: 7, attempt: 44, turn: 3 }]

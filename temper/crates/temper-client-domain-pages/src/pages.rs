@@ -3142,8 +3142,9 @@ fn redirect_chat(pages: &Pages, client: &Client, out: &mut Queue<Request>) {
 
 // The resumed hello confirms me again; only a change to the live document needs a redraw on Home or Work.
 fn me_needs_redraw(pages: &mut Pages, client: &Client) -> bool {
-    let Some(jig_client::Document { state: jig_client::State::Live, latest: Some(Latest::Jig(Delivery::Me(me))) }) =
-        client.document(me_handle())
+    let Some(jig_client::Document {
+        state: jig_client::State::Live, latest: Some(Latest::Jig(Delivery::Me(me))), ..
+    }) = client.document(me_handle())
     else {
         pages.live_me_digest = None;
         return true;
