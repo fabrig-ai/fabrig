@@ -19,5 +19,4 @@ watch ending.
 
 - **Departs:** 8, *Never taken, nothing made*: the approval-expiry reservation remains `sign-in.status.md` (Departs, the whole document).
 - **Departs:** 4: a tree's `next` is a cursor no read takes: `jig/crates/jig-protocol-engine-clients/src/translate/watches.rs` writes it with `cursor::encode_tree`, in the form `Tree`; `cursor::decode` and `cursor::decode_window` refuse that form, and a watch opens with no cursor at all, so a client that gives it back is refused. It stays because the request of 2026-11-05 held behaviour still while the cursor became a schema's record, and no debt item holds it. The mounted-call peer-end departure remains `default-http.status.md`, 4.
-- **Not yet:** 5: *A watch's own refusal ends that watch*: a delivery or a run's text failing translation ends the stream with `StreamFailed`; no `WatchFailed` is emitted. [in flight: change 31642]
 - **Not yet:** 4: a turn read answered gone past its transcript's horizon: no retention drops a transcript (`../store/growth.md`, 1.1).

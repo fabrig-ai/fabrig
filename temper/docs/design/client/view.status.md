@@ -5,11 +5,6 @@
 
 
 
-- **Not yet:** 4: Home, Needs you, Decided, the findings' and the inbox's parts draw a part too large as before, its held document or its loading, never "This couldn't be shown". [in flight: change 31647]
-- **Not yet:** 4: Work's lists (changes, drafts, the stock ways, goals, milestones, chats, ended) draw a part too large as before. [in flight: change 31648]
-- **Not yet:** 4: the task, goal, agent and chat pages, a run's live text among them, draw a part too large as before. [in flight: change 31649]
-- **Not yet:** 4: Team, How, the accounts and the other setup pages draw a part too large as before. [in flight: change 31650]
-- **Not yet:** 4: the forge's parts draw a part too large as before. [in flight: change 31651]
 - **Not yet:** 6: the *dated* form, `TimeForm::Dated` [in flight: change 784].
 - **Departs:** 1: at 760 px and under, `temper.css` hides the accounts' and the
   playground's banners on every chat's page and `NewChat`
