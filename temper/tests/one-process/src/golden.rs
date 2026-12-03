@@ -126,12 +126,19 @@ pub(crate) fn llm_scripts() -> serde_json::Value {
     let mut model = scripts["models"][0].clone();
     model["name"] = "fake-key".into();
     scripts["models"].as_array_mut().expect("models").push(model);
-    let mut coding = scripts["asked"][0].clone();
-    coding["cue"] = "Golden coding".into();
-    coding["turns"][0]["lines"][0]["text"] = "A second change is running.".into();
-    coding["turns"][0]["lines"][1]["arguments"]["batch"][0]["spec"]["words"] = "Golden coding in flight".into();
-    coding["turns"].as_array_mut().expect("turns").truncate(2);
-    scripts["asked"].as_array_mut().expect("asked").push(coding);
+    // Retained images can still open on the legacy coding conversation.
+    let input = temper_fixtures::landing_story::delegate_input(
+        temper_fixtures::landing_story::ChangeAuthority { coding_kind: 2, scope: None },
+        1,
+        "Golden coding in flight",
+    );
+    scripts["asked"].as_array_mut().expect("asked").push(serde_json::json!({
+        "cue":"Golden coding",
+        "turns":[
+            {"lines":[{"text":"A second change is running."},{"call":"delegate","arguments":input}],"finish":"tool_calls","tokens":16},
+            {"lines":[{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2}
+        ]
+    }));
     scripts["cued"].as_array_mut().expect("cued").push(serde_json::json!({
         "cue":"## Task\n\nGolden coding in flight",
         "turns":[

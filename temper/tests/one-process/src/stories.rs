@@ -23,7 +23,7 @@ pub(crate) fn adoption() -> bool {
 }
 
 pub(crate) fn playground() -> bool {
-    STORY.with(|slot| matches!(slot.get(), Story::PlaygroundA))
+    STORY.with(|slot| slot.get().is_playground())
 }
 
 pub(crate) fn model_list() -> bool {

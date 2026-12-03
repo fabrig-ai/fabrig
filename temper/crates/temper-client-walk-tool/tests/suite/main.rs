@@ -30,7 +30,10 @@ after a
 web input textbox "What do you want done?" "first question"
 web press button "Send"
 web see "Answer from a."
-web input textbox "Message" "second question"
+web mark
+web press link "Chats"
+web press link "+ New chat"
+web input textbox "What do you want done?" "second question"
 web press button "Send"
 web see "Answer from b."
 web mark
@@ -38,12 +41,12 @@ web mark
         );
         fs::write(
             fixture.root().join(WEB).join("a/scripts.json"),
-            r#"{"asked":[{"cue":"first question","turns":["Answer from a."]}],"otherwise":["Otherwise."]}"#,
+            r#"{"cued":[{"cue":"first question\n[Report: at most ","turns":["Answer from a."]}],"otherwise":["Otherwise."]}"#,
         )
         .expect("a scripts");
         fs::write(
             fixture.root().join(WEB).join("b/scripts.json"),
-            r#"{"asked":[{"cue":"second question","turns":["Answer from b."]}]}"#,
+            r#"{"cued":[{"cue":"second question\n[Report: at most ","turns":["Answer from b."]}]}"#,
         )
         .expect("b scripts");
         fixture
@@ -414,10 +417,11 @@ fn scripts_along_a_chain_answer_both_questions_with_repeatable_pages() {
     ok(&f.print(&second, &["b"]));
     assert_eq!(bytes(&first), bytes(&second), "both prints have the same bytes");
     let pages = bytes(&first.join(WEB).join("b"));
-    assert_eq!(pages.keys().map(|p| p.to_str().expect("name")).collect::<Vec<_>>(), ["01.html"]);
-    let page = String::from_utf8_lossy(&pages[Path::new("01.html")]);
-    assert!(page.contains("Answer from a."), "{page}");
-    assert!(page.contains("Answer from b."), "{page}");
+    assert_eq!(pages.keys().map(|p| p.to_str().expect("name")).collect::<Vec<_>>(), ["01.html", "02.html"]);
+    for (name, answer) in [("01.html", "Answer from a."), ("02.html", "Answer from b.")] {
+        let page = String::from_utf8_lossy(&pages[Path::new(name)]);
+        assert!(page.contains(answer), "{page}");
+    }
     assert!(!first.join(WEB).join("a").exists(), "ancestor marks print nothing");
 }
 
@@ -426,7 +430,7 @@ fn duplicate_script_cues_stop_at_the_child_without_stopping_other_journeys() {
     let f = Fixture::scripted_chain();
     fs::write(
         f.root().join(WEB).join("b/scripts.json"),
-        r#"{"asked":[{"cue":"first question","turns":["Answer from b."]}]}"#,
+        r#"{"cued":[{"cue":"first question\n[Report: at most ","turns":["Answer from b."]}]}"#,
     )
     .expect("duplicate cue");
     let roots = temper_client_walk_lines::walk::Roots { web: f.root().join(WEB), tui: f.root().join(TUI) };

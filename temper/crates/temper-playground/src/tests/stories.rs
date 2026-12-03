@@ -145,23 +145,67 @@ fn story_as_documents_hold_the_product_change_and_review() {
     }
 }
 
+fn csv_change_exit() -> Box<[u8]> {
+    use temper_engine_domain::ways::work::offers::{Catalog, exit_views};
+    use temper_engine_domain_forge::CopyExitKind;
+
+    let llm: Value = serde_json::from_slice(A.llm).expect("story LLM");
+    let script = llm["cued"]
+        .as_array()
+        .expect("copy scripts")
+        .iter()
+        .find(|script| {
+            script["cue"].as_str().is_some_and(|cue| cue.starts_with("## Task\n\nAdd CSV export to widget\n"))
+        })
+        .expect("CSV copy chat script");
+    let mut offers = script["turns"]
+        .as_array()
+        .expect("CSV chat turns")
+        .iter()
+        .flat_map(|turn| turn["lines"].as_array().expect("turn lines"))
+        .filter(|line| line["call"] == "deliver");
+    let way =
+        offers.next().expect("the copy chat offers work")["arguments"]["fields"]["way"].as_str().expect("offered way");
+    assert_eq!(way, "change");
+    assert!(offers.next().is_none(), "one offer to accept");
+    exit_views(&Catalog::Stock)
+        .into_iter()
+        .find(|exit| exit.name.as_ref() == way.as_bytes())
+        .filter(|exit| exit.kind == CopyExitKind::Delegate)
+        .expect("accepting the offered stock way makes a delegate")
+        .name
+}
+
 #[test]
 fn story_as_stock_authority_funds_its_scripted_delegate() {
-    // The tree includes the chat and its immediate delegate as well as the delegate's descendants.
-    const CREATORS: u64 = 2;
+    use temper_engine_domain::ways::work::offers::{Catalog, select};
+
     let (engine, defaults) = story_a_stock();
-    let llm: Value = serde_json::from_slice(A.llm).expect("story LLM");
-    let authority = &llm["asked"][0]["turns"][0]["lines"][1]["arguments"]["batch"][0]["authority"];
-    let spend = authority["budget"]["spend"].as_u64().expect("delegate spend");
+    let exit = csv_change_exit();
+    let way = select(b"playground/widget", &Catalog::Stock, Some(&exit)).expect("the offered stock change way");
+    let charters = [b"implementer".as_slice(), b"reviewer".as_slice()];
+    let spend: u64 = charters
+        .iter()
+        .map(|name| {
+            defaults
+                .charters
+                .iter()
+                .find(|charter| charter.name.as_deref() == Some(*name))
+                .expect("stock change charter")
+                .spend
+        })
+        .sum();
+    // Acceptance asks to spend as allowed by the owner. It must fund a run
+    // for both the change's producer and its reviewer, and leave them room.
     let policy = &defaults.policies.get(&1).expect("playground policy").policy;
-    assert!(playground_owner(&defaults).budget.spend >= spend, "the chat funds its delegate");
-    assert!(policy.ceiling.budget.spend >= spend, "the policy funds the delegate");
-    assert!(defaults.rules.ceiling.budget.spend >= spend, "the rules fund the delegate");
-    assert!(
-        u64::from(engine.limits.core.tasks.tree_tasks)
-            >= authority["delegation"]["tasks"].as_u64().expect("delegate task count") + CREATORS,
-        "the task tree holds the delegate's authority"
-    );
+    let owner = playground_owner(&defaults);
+    let members = u32::try_from(way.tasks.len()).expect("stock recipe count");
+    for authority in [owner, &policy.ceiling, &defaults.rules.ceiling] {
+        assert!(authority.budget.spend >= spend, "the accepted change can fund its agents");
+        assert!(authority.delegation.tasks >= members, "the accepted change fits in delegated authority");
+    }
+    let tree_tasks = members + 1; // The copy chat holds the accepted work.
+    assert!(engine.limits.core.tasks.tree_tasks >= tree_tasks, "the tree holds the chat and the change's tasks");
 }
 
 #[test]
@@ -177,30 +221,25 @@ fn story_as_stock_runs_fit_the_hosted_agents_bounds() {
 
 #[test]
 fn story_as_project_has_room_for_the_chat_and_its_delegate() {
-    // The chat and the script's immediate batch coexist in the same project.
-    const CHAT: u64 = 1;
-    let llm: Value = serde_json::from_slice(A.llm).expect("story LLM");
-    let batch = llm["asked"][0]["turns"][0]["lines"][1]["arguments"]["batch"].as_array().expect("delegate batch");
-    let tasks = CHAT + u64::try_from(batch.len()).expect("batch size");
-    let document = A.configuration();
-    let engine = documents::settings::configuration(&document);
-    assert!(u64::from(engine.limits.core.tasks.project_tasks) >= tasks);
+    const COPY_CHAT: u32 = 1;
+    const ACCEPTED_DELEGATE: u32 = 1;
+    let _exit = csv_change_exit();
+    let engine = documents::settings::configuration(&A.configuration());
+    assert!(engine.limits.core.tasks.project_tasks >= COPY_CHAT + ACCEPTED_DELEGATE);
 }
 
 #[test]
 fn story_as_delegates_fit_the_result_contract_bound() {
-    let llm: Value = serde_json::from_slice(A.llm).expect("story LLM");
-    let contract = &llm["asked"][0]["turns"][0]["lines"][1]["arguments"]["batch"][0]["contract"];
-    for (engine, _) in configured_deployments() {
-        assert!(jig_domain_tasks::valid_contract(
-            &engine.limits.core.tasks,
-            &jig_domain_tasks::Contract::Change {
-                connector: contract["connector"].as_u64().expect("connector").try_into().expect("connector fits"),
-                kind: contract["change_kind"].as_u64().expect("change kind").try_into().expect("kind fits"),
-                words: contract["words"].as_u64().expect("words").try_into().expect("words fit"),
-                choices: Box::new([])
-            }
-        ));
+    use jig_domain_tasks::Contract;
+
+    let _exit = csv_change_exit();
+    for (engine, defaults) in configured_deployments() {
+        // The stock change start uses the goal shape's result words for the
+        // forge's procedure contract (not the producer's change contract).
+        let shape = defaults.templates.iter().find(|shape| shape.number == 2).expect("change start shape");
+        let Contract::Report { words } = shape.contract else { panic!("start shape supplies the result byte bound") };
+        let contract = Contract::Change { connector: 1, kind: 1, words, choices: Box::new([]) };
+        assert!(jig_domain_tasks::valid_contract(&engine.limits.core.tasks, &contract));
     }
 }
 
