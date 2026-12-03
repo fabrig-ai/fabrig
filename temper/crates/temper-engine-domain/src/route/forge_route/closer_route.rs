@@ -281,7 +281,14 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> b
                 ));
                 return true;
             }
-            super::holds::hold(domain, task, b"the goal closer's next change was refused");
+            let reason = b"the goal closer's next change was refused";
+            if let Why::Problem(problem) = why {
+                let words = problem.why.words();
+                let detail = words.strip_prefix(b"Refused: ").unwrap_or(&words);
+                super::holds::hold(domain, task, &skein_lib::bytes::concat(&[reason, b": ", detail]));
+            } else {
+                super::holds::hold(domain, task, reason);
+            }
             true
         }
     }

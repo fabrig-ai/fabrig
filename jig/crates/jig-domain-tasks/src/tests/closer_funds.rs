@@ -1,8 +1,8 @@
 //! A closer's funds follow its task's runs while its task funds it (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 use super::revisions::{Harness, amendment, task, to};
 use crate::{
-    Active, AuthorityExecutor, Cause, Closer, End, EndedBy, Event, Funder, Key, New, Numbers, Party, Phase, Problem,
-    ProcedureDecision, Reasons, Refusal, Request, StepEnd, Stored, TaskResult, Why,
+    Active, AuthorityExecutor, Cause, Closer, End, EndedBy, Event, Executor, Funder, Key, New, Numbers, Party, Phase,
+    Problem, ProcedureDecision, Reasons, Refusal, Request, StepEnd, Stored, TaskResult, Why,
 };
 use skein_lib::Queue;
 
@@ -112,20 +112,17 @@ pub(super) fn answer(h: &mut Harness, number: u64, spent: u64, end: End) {
     });
 }
 
-fn step_closer(h: &mut Harness, end: StepEnd) {
-    let (_, _, step) = h.domain.procedure_due(CLOSER).expect("due closer");
-    let context = h.domain.run_context(CLOSER).expect("closer context");
+fn step(h: &mut Harness, task: u64, decision: ProcedureDecision, expected: &Request) {
+    let (_, _, step) = h.domain.procedure_due(task).expect("due procedure");
+    let context = h.domain.run_context(task).expect("procedure context");
     h.domain.offer_procedure(&context);
-    let read = h.domain.procedure_offered(CLOSER);
-    let out = h.send(Event::Procedure {
-        reads_project: false,
-        reply_to: to(),
-        task: CLOSER,
-        step,
-        read,
-        decision: ProcedureDecision::new(end),
-    });
-    assert!(out.contains(&Request::Done { reply_to: to() }), "{out:?}");
+    let read = h.domain.procedure_offered(task);
+    let out = h.send(Event::Procedure { reads_project: false, reply_to: to(), task, step, read, decision });
+    assert!(out.contains(expected), "{out:?}");
+}
+
+fn step_closer(h: &mut Harness, end: StepEnd) {
+    step(h, CLOSER, ProcedureDecision::new(end), &Request::Done { reply_to: to() });
 }
 
 fn wait(h: &mut Harness) {
@@ -259,8 +256,8 @@ fn an_idle_tasks_amendment_wakes_its_closer_without_more_funds() {
     due(&h, 990);
 }
 
-fn raise(h: &mut Harness, by: Party, funder: Funder) {
-    let row = h.domain.task(CLOSER).expect("live closer");
+fn raise(h: &mut Harness, number: u64, by: Party, funder: Funder) {
+    let row = h.domain.task(number).expect("live task");
     let mut authority = row.authority.clone();
     authority.budget.spend = RAISED_BUDGET;
     let mut change = amendment();
@@ -271,7 +268,7 @@ fn raise(h: &mut Harness, by: Party, funder: Funder) {
         by,
         places: Box::new([]),
         operation: crate::Amend {
-            task: CLOSER,
+            task: number,
             message: row.last_message.checked_add(1).expect("fixture message"),
             funder: Some(funder),
             stop_run: false,
@@ -313,7 +310,7 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
     h.send(Event::ChargeEffect { funder: Funder::Task(CLOSER), maximum: CLOSER_SPEND_BEFORE_RAISE });
     assert_pool_and_task_conserved(&h);
 
-    raise(&mut h, Party::Person(OWNER), POOL);
+    raise(&mut h, CLOSER, Party::Person(OWNER), POOL);
     let task_numbers = h.domain.task(TASK).expect("live task").numbers;
     let closer = h.domain.task(CLOSER).expect("live closer");
     let closer_numbers = closer.numbers;
@@ -381,6 +378,54 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
     assert_conserved(&h, POOL);
 }
 
+fn delegate_after_renewal(h: &mut Harness, creator: u64) {
+    const LATER: u64 = PERIOD + 1;
+    const LATER_POOL: Funder = Funder::Pool { project: PROJECT, person: OWNER, period: LATER };
+    const CHILD: u64 = 6;
+    h.send(Event::OpenPeriod { reply_to: to(), project: PROJECT, period: LATER, budget: POOL_BUDGET });
+    h.send(Event::CarvePool { reply_to: to(), project: PROJECT, person: OWNER, period: LATER, budget: POOL_BUDGET });
+    let made = h.domain.task(TASK).expect("tree root").made;
+    let tree_limit = made.checked_add(1).expect("one slot left in the original allotment");
+    h.env.limits.tree_tasks = tree_limit;
+    raise(h, creator, Party::Person(OWNER), LATER_POOL);
+    let raised = h.domain.task(creator).expect("widened procedure");
+    assert_eq!(raised.funder, LATER_POOL);
+    assert_ne!(raised.work, creator, "the procedure did not make a new work root");
+    let (reserved, creator_made) = (raised.numbers.reserved, raised.made);
+    let pool = *h.domain.funding(LATER_POOL).expect("later pool");
+    let mut child = task(CHILD, &[]);
+    child.funder = Funder::Task(creator);
+    let budget = child.numbers.budget;
+    step(
+        h,
+        creator,
+        ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(StepEnd::Wait) },
+        &Request::Made { reply_to: to(), tasks: Box::new([CHILD]) },
+    );
+    let child = h.domain.task(CHILD).expect("procedure child");
+    assert_eq!((child.root, child.funder), (TASK, Funder::Task(creator)));
+    assert_eq!(h.domain.task(TASK).expect("tree root").made, tree_limit);
+    let raised = h.domain.task(creator).expect("widened procedure");
+    assert_eq!(Some(raised.made), creator_made.checked_add(1));
+    assert_eq!(Some(raised.numbers.reserved), reserved.checked_add(budget));
+    assert_eq!(h.domain.funding(LATER_POOL), Some(&pool));
+}
+
+#[test]
+fn a_later_pool_does_not_move_a_closers_tree() {
+    delegate_after_renewal(&mut fixture(), CLOSER);
+}
+
+#[test]
+fn a_later_pool_does_not_move_an_ordinary_delegates_tree() {
+    let mut h = Harness::new();
+    h.make([task(TASK, &[])].into());
+    let mut procedure = task(LIVE, &[]);
+    procedure.executor = Executor::Procedure { connector: 1, code: 1 };
+    make_child(&mut h, TASK, procedure);
+    delegate_after_renewal(&mut h, LIVE);
+}
+
 #[test]
 fn an_ancestor_funded_closer_keeps_its_funds_through_a_run() {
     let mut h = Harness::new();
@@ -393,7 +438,7 @@ fn an_ancestor_funded_closer_keeps_its_funds_through_a_run() {
     park_and_make_closer(&mut h);
 
     let funder = Funder::Task(ANCESTOR);
-    raise(&mut h, Party::Task(ANCESTOR), funder);
+    raise(&mut h, CLOSER, Party::Task(ANCESTOR), funder);
     wait(&mut h);
     let parent = h.domain.task(TASK).expect("closer's task").numbers;
     let closer = h.domain.task(CLOSER).expect("live closer");
