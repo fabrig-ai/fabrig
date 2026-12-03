@@ -17,6 +17,11 @@ pub(super) fn project(bounded: bool) -> Project {
     project.needs = (1..=u64::from(rows)).map(|n| (n, 100)).collect();
     project.extra_needs = if bounded { 3 } else { 0 };
     project.decisions = if bounded { 7 } else { 2 };
+    if !bounded {
+        // Two goals, one milestone and one chat with a change: the four-piece state.
+        project.milestones.pop().expect("two milestones in the small project");
+        project.ended_milestones.clear();
+    }
     project.status.brief.as_mut().expect("Home fixture has a brief").purposes =
         List::from_boxed(Box::new([f::StatusPurpose {
             name: b"Finish the shop".as_slice().into(),
@@ -33,7 +38,15 @@ fn assert_styled_text(nodes: &[Node], style: Style, expected: &[u8]) {
 }
 
 pub(super) fn assert_progress_piece(tree: &Tree, title: &[u8]) {
-    assert_styled_text(tree.nodes(), look::HOME_PROGRESS_PIECES, title);
+    let nodes = tree.nodes();
+    assert!(
+        nodes.iter().enumerate().any(|(index, node)| {
+            let title_style = [look::HOME_PROGRESS_NAME, look::HOME_PROGRESS_PIECES];
+            title_style.iter().any(|style| node.styles.as_slice().contains(style))
+                && kit::node_text(tree, index).as_ref() == title
+        }),
+        "Progress shows {title:?} as a piece or a purpose's piece"
+    );
 }
 
 pub(super) fn assert_blocked_count(tree: &Tree, count: usize, cut: bool) {
@@ -115,6 +128,9 @@ pub(super) fn cold(project: &Project, kept: List<jig_client::Record>, look_first
     };
     page.draw();
     assert!(!has(&kit::main_text(page.view.tree()), "Landing: "), "foot awaits status");
+    if !project.beginning && project.goals.len() == 2 && project.milestones.len() == 1 {
+        assert_progress_piece(page.view.tree(), b"Live goal 0");
+    }
     page.receive(held);
     page.draw();
     if !project.beginning {
@@ -201,7 +217,7 @@ fn drawn(tree: &Tree, project: &Project) {
         contains(&main, "Draft chat 0");
         contains(&main, "A chat suits one change.");
     } else {
-        assert!(!has(&main, "Draft chat 0"));
+        assert!(!tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::HOME_CHATS)));
     }
 }
 

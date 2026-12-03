@@ -4,7 +4,7 @@ pub mod dashboard;
 mod latest;
 pub use latest::{LATEST_ROWS, LatestEvents, LatestKind, LatestRow};
 mod progress;
-pub use progress::{Progress, progress, progress_too_large};
+pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress};
 
 use super::{Request, welcome};
 use crate::pages::{Root, Routing};

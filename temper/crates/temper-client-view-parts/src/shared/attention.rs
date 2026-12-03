@@ -10,6 +10,18 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::v1 as w;
 
+/// The compact attention figure on a Home Progress piece (client/pages/home.md, 1.1).
+#[must_use]
+pub const fn word(attention: &Attention) -> Word {
+    match attention {
+        Attention::Part(w::Attention::Held(_) | w::Attention::ForgeHeld(_)) => Word::HomeHeld,
+        Attention::Part(w::Attention::Failed(_)) => Word::GoalFailed,
+        Attention::Part(w::Attention::Repairing(_)) => Word::HomeProgressRepairing,
+        Attention::Waits(_) => Word::GoalWaitsYou,
+        Attention::Part(w::Attention::Reds(_)) => Word::HomeProgressRedsOwed,
+    }
+}
+
 /// Word a decoded attention fact and track any clock or span it draws.
 /// An undecodable jig hold category has no line.
 #[must_use]

@@ -505,7 +505,16 @@ fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
     let summary = ".temper-home-progress-row > summary";
     assert_eq!(property_values(summary, "min-block-size"), ["38px", "51px"]);
     assert_eq!(property_values(summary, "grid-template-areas"), ["'name figure' 'bar bar'"]);
+    assert_eq!(
+        property_values(summary, "grid-template-columns"),
+        ["minmax(0, 1fr) 180px minmax(104px, max-content)", "minmax(0, 1fr) minmax(104px, max-content)"]
+    );
     assert_eq!(property_values(".temper-home-progress-row", "border-bottom"), ["1px solid var(--gf-line)"]);
+    let note = ".temper-home-progress-note";
+    assert_eq!(property_values(note, "min-block-size"), ["39px", "52px"]);
+    assert_eq!(property_values(note, "font-size"), ["14px"]);
+    assert_eq!(property_values(note, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(note, "border-bottom"), [] as [&str; 0]);
     let name = ".temper-home-progress-name";
     let pieces = ".temper-home-progress-pieces";
     for selector in [name, pieces] {
@@ -525,7 +534,7 @@ fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
     assert_eq!(property_values(&format!("{bar}::after"), "background"), ["var(--gf-ink)"]);
     assert_eq!(property_values(".temper-home-progress-underway", "background"), ["var(--gf-goal-running)"]);
     let figure = ".temper-home-progress-figure";
-    assert_eq!(property_values(figure, "width"), ["104px"]);
+    assert_eq!(property_values(figure, "white-space"), ["nowrap"]);
     assert_eq!(property_values(figure, "font"), ["12px/1.5 var(--gf-mono)"]);
     assert_eq!(property_values(figure, "color"), ["var(--gf-muted)"]);
     assert_eq!(property_values(figure, "text-align"), ["right"]);

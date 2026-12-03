@@ -1,24 +1,49 @@
-//! The latest brief's groups, counted from Work's places (temper/docs/design/client/pages/home.md, 1.1, Progress).
-use crate::pages::{Root, changes, goals, milestones, work};
+//! Progress by the work in flight (temper/docs/design/client/pages/home.md, 1.1, Progress).
+use super::Status;
+use crate::pages::{Root, attention::Attention, changes, chats, goals, milestones, work};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::v1 as w;
-use work::{Item, Work};
+use work::{Card, Item, Work};
+
+pub const PROGRESS_ROWS: u32 = 4;
+const PIECE_ROWS: u32 = PROGRESS_ROWS - 1;
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Progress {
+pub enum Progress {
+    Unknown,
+    TooLarge(jig_client::TooLarge),
+    Nothing,
+    Pieces { rows: List<ProgressPiece>, more: u32 },
+    Purposes { at: Wall, rows: List<ProgressPurpose> },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ProgressPiece {
+    pub item: Item,
+    pub name: Box<[u8]>,
+    pub shares: ProgressShares,
+    pub attention: Option<Attention>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ProgressPurpose {
     pub name: Box<[u8]>,
     pub pieces: List<Box<[u8]>>,
-    pub done: u64,
-    pub underway: u64,
-    pub total: u64,
+    pub shares: ProgressShares,
     pub goals_only: bool,
 }
 
-/// Refusals on the lists from which Progress resolves the brief's pieces.
-#[must_use]
-pub fn progress_too_large(root: &dyn Root, project: u32) -> Option<jig_client::TooLarge> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProgressShares {
+    pub done: u64,
+    pub underway: u64,
+    pub total: u64,
+}
+
+/// Refusals on the lists from which Progress resolves the pieces.
+fn progress_too_large(root: &dyn Root, project: u32) -> Option<jig_client::TooLarge> {
     if root.pages().project() != Some(project) {
         return None;
     }
@@ -49,26 +74,50 @@ pub fn progress_too_large(root: &dyn Root, project: u32) -> Option<jig_client::T
     None
 }
 
-/// Count the latest brief's purposes independently of when the current sitting began.
+/// Use Work's In flight count and order, without its Drafts or waiting for status at four or fewer.
 #[must_use]
-pub fn progress(root: &dyn Root, project: u32, wall: Wall, brief: &w::StatusBrief) -> List<Progress> {
-    let mut rows = List::with_capacity(brief.purposes.len());
-    if brief.purposes.is_empty() {
-        return rows;
+pub fn progress(root: &dyn Root, project: u32, wall: Wall, status: &Status) -> Progress {
+    if let Some(refused) = progress_too_large(root, project) {
+        return Progress::TooLarge(refused);
     }
-    let facts = work::facts(root, project);
-    let work = match &facts {
-        Some(facts) => work::placements(facts, wall),
-        None => Work::default(),
-    };
+    let Some(facts) = work::facts(root, project) else { return Progress::Unknown };
+    if !facts.known.in_flight() {
+        return Progress::Unknown;
+    }
+    let work = work::placements(&facts, wall);
+    let count = work.in_flight.len();
     let sources = Sources { root, work: &work };
+    if count == 0 {
+        Progress::Nothing
+    } else if count <= PROGRESS_ROWS {
+        Progress::Pieces { rows: sources.cards(count), more: 0 }
+    } else {
+        match status {
+            Status::Unknown => Progress::Unknown,
+            Status::TooLarge(refused) => Progress::TooLarge(*refused),
+            Status::Shown(status) => {
+                if let Some(brief) = &status.brief
+                    && !brief.purposes.is_empty()
+                {
+                    return Progress::Purposes { at: Wall::from_nanos(brief.at), rows: purposes(&sources, brief) };
+                }
+                Progress::Pieces {
+                    rows: sources.cards(PIECE_ROWS),
+                    more: count.checked_sub(PIECE_ROWS).expect("overflow keeps a row for the note"),
+                }
+            }
+        }
+    }
+}
+
+/// Group the latest brief independently of when the current sitting began.
+fn purposes(sources: &Sources<'_>, brief: &w::StatusBrief) -> List<ProgressPurpose> {
+    let mut rows = List::with_capacity(brief.purposes.len());
     for purpose in &brief.purposes {
-        let mut row = Progress {
+        let mut row = ProgressPurpose {
             name: purpose.name.clone(),
             pieces: List::with_capacity(purpose.pieces.len()),
-            done: 0,
-            underway: 0,
-            total: 0,
+            shares: ProgressShares { done: 0, underway: 0, total: 0 },
             goals_only: true,
         };
         let mut seen = List::with_capacity(purpose.pieces.len());
@@ -77,13 +126,17 @@ pub fn progress(root: &dyn Root, project: u32, wall: Wall, brief: &w::StatusBrie
                 continue;
             }
             seen.push(*task).expect("one key per piece");
-            if facts.is_some()
-                && let Some((name, units)) = sources.piece(*task)
-            {
+            if let Some((name, units)) = sources.piece(*task) {
                 row.pieces.push(name.into()).expect("one name per piece");
-                row.done = row.done.checked_add(units.done).expect("bounded purposes and milestone totals");
-                row.underway = row.underway.checked_add(units.underway).expect("bounded purposes and milestone totals");
-                row.total = row.total.checked_add(units.total).expect("bounded purposes and milestone totals");
+                row.shares.done =
+                    row.shares.done.checked_add(units.shares.done).expect("bounded purposes and milestone totals");
+                row.shares.underway = row
+                    .shares
+                    .underway
+                    .checked_add(units.shares.underway)
+                    .expect("bounded purposes and milestone totals");
+                row.shares.total =
+                    row.shares.total.checked_add(units.shares.total).expect("bounded purposes and milestone totals");
                 row.goals_only &= units.goals_only;
             }
         }
@@ -94,9 +147,7 @@ pub fn progress(root: &dyn Root, project: u32, wall: Wall, brief: &w::StatusBrie
 
 #[derive(Clone, Copy)]
 struct Units {
-    done: u64,
-    underway: u64,
-    total: u64,
+    shares: ProgressShares,
     goals_only: bool,
 }
 impl Units {
@@ -108,20 +159,22 @@ impl Units {
                 Some(c::ChipEnding::Cancelled { .. } | c::ChipEnding::Failed(_)) | None => false,
             };
         Self {
-            done: u64::from(done),
-            underway: u64::from(!ended && milestones::started(chip)),
-            total: 1,
+            shares: ProgressShares {
+                done: u64::from(done),
+                underway: u64::from(!ended && milestones::started(chip)),
+                total: 1,
+            },
             goals_only: true,
         }
     }
     const fn change(done: bool, of_goal: bool) -> Self {
         if of_goal {
             // Its row supplies a name, but its goal is the unit of work.
-            Self { done: 0, underway: 0, total: 0, goals_only: true }
+            Self { shares: ProgressShares { done: 0, underway: 0, total: 0 }, goals_only: true }
         } else if done {
-            Self { done: 1, underway: 0, total: 1, goals_only: false }
+            Self { shares: ProgressShares { done: 1, underway: 0, total: 1 }, goals_only: false }
         } else {
-            Self { done: 0, underway: 1, total: 1, goals_only: false }
+            Self { shares: ProgressShares { done: 0, underway: 1, total: 1 }, goals_only: false }
         }
     }
 }
@@ -131,9 +184,38 @@ struct Sources<'a> {
     work: &'a Work,
 }
 impl Sources<'_> {
+    fn cards(&self, count: u32) -> List<ProgressPiece> {
+        let mut rows = List::with_capacity(count);
+        for card in &self.work.in_flight {
+            if rows.len() == count {
+                break;
+            }
+            let (name, shares) = self.card(card).expect("Work places cards from the lists Progress reads");
+            rows.push(ProgressPiece { item: card.item, name: name.into(), shares, attention: card.attention.clone() })
+                .expect("one row per card up to the kept room");
+        }
+        rows
+    }
+
+    fn card(&self, card: &Card) -> Option<(&[u8], ProgressShares)> {
+        match card.item {
+            Item::Goal(task) => {
+                let line = self.live_goal(task)?;
+                let total = u64::from(line.delegates_total);
+                let done = u64::from(line.delegates_done.min(line.delegates_total));
+                let underway = u64::from(!chats::ended(&line.chip) && done < total);
+                Some((line.chip.title.bytes(), ProgressShares { done, underway, total }))
+            }
+            Item::Milestone(task) => self.milestone(task),
+            Item::Change(task) => Some((self.change(task)?, Units::change(false, false).shares)),
+            Item::Chat(task) => Some((self.chat(task)?.chip.title.bytes(), Units::change(false, false).shares)),
+            Item::Draft(_) | Item::Landed(_) => unreachable!("only In flight cards have Progress rows"),
+        }
+    }
+
     fn piece(&self, task: u64) -> Option<(&[u8], Units)> {
-        if let Some(piece) = self.milestone(task) {
-            return Some(piece);
+        if let Some((name, shares)) = self.milestone(task) {
+            return Some((name, Units { shares, goals_only: true }));
         }
         if let Some(goal) = self.goal(task) {
             return Some((goal.chip.title.bytes(), Units::goal(&goal.chip)));
@@ -144,7 +226,7 @@ impl Sources<'_> {
         self.in_flight(task)
     }
 
-    fn milestone(&self, task: u64) -> Option<(&[u8], Units)> {
+    fn milestone(&self, task: u64) -> Option<(&[u8], ProgressShares)> {
         let milestones = self.root.pages().milestones()?;
         let milestone = milestones.milestone(task)?;
         let line = goals::goal(milestones.lines(), &[], task)?;
@@ -152,14 +234,17 @@ impl Sources<'_> {
         let mut underway = 0_u64;
         // Work's milestone card joins live goals from both lists, once per number.
         for card in &self.work.in_flight {
-            if card.item == Item::Milestone(task) {
-                for placed in &card.goals {
-                    if let Some(goal) = self.goal(placed.task) {
-                        underway = underway.checked_add(Units::goal(&goal.chip).underway).expect("milestone rows fit");
-                    }
-                }
-                break;
+            if card.item != Item::Milestone(task) {
+                continue;
             }
+            for placed in &card.goals {
+                if let Some(goal) = self.live_goal(placed.task)
+                    && milestones::started(&goal.chip)
+                {
+                    underway = underway.checked_add(1).expect("milestone rows fit");
+                }
+            }
+            break;
         }
         // A cut milestone row can understate how many of the live goals are started.
         // Its totals still describe all its units and cap what can be under way.
@@ -169,22 +254,37 @@ impl Sources<'_> {
         };
         Some((
             line.chip.title.bytes(),
-            Units { done: count.done, underway: underway.min(room), total: count.total, goals_only: true },
+            ProgressShares { done: count.done, underway: underway.min(room), total: count.total },
         ))
     }
 
     fn goal(&self, task: u64) -> Option<&c::TaskLine> {
-        let goals = self.root.pages().goals()?;
-        let live = match goals.live(self.root.client()) {
+        let page = self.root.pages().goals()?;
+        let live = match page.live(self.root.client()) {
             Some(live) => live.rows.as_slice(),
             None => &[],
         };
-        if let Some(line) = goals::goal(live, goals.ended(), task) {
+        if let Some(line) = goals::goal(live, page.ended(), task) {
             return Some(line);
         }
+        self.milestone_goal(task)
+    }
+
+    fn live_goal(&self, task: u64) -> Option<&c::TaskLine> {
+        if let Some(page) = self.root.pages().goals()
+            && let Some(live) = page.live(self.root.client())
+            && let Some(line) = goals::goal(live.rows.as_slice(), &[], task)
+            && !chats::ended(&line.chip)
+        {
+            return Some(line);
+        }
+        self.milestone_goal(task)
+    }
+
+    fn milestone_goal(&self, task: u64) -> Option<&c::TaskLine> {
         for milestone in self.root.pages().milestones()?.drawn() {
             if let Some(line) = goals::goal(milestone.goals.as_slice(), &[], task)
-                && !crate::pages::chats::ended(&line.chip)
+                && !chats::ended(&line.chip)
             {
                 return Some(line);
             }
@@ -206,7 +306,11 @@ impl Sources<'_> {
                     continue;
                 }
                 // Lineage gives the name, not whether the goal itself ended done.
-                (Item::Goal(task), &goal.title, Units { done: 0, underway: 0, total: 1, goals_only: true })
+                (
+                    Item::Goal(task),
+                    &goal.title,
+                    Units { shares: ProgressShares { done: 0, underway: 0, total: 1 }, goals_only: true },
+                )
             } else if row.task == task {
                 (Item::Change(task), &row.title, Units::change(true, false))
             } else if let Some(chat) = &row.chat
@@ -237,28 +341,15 @@ impl Sources<'_> {
     }
 
     fn in_flight(&self, task: u64) -> Option<(&[u8], Units)> {
-        let panel = self.panel()?;
-        for queue in &panel.queues {
-            if let Some(flight) = &queue.in_flight
-                && flight.member == task
-            {
-                return Some((&flight.title, Units::change(false, flight.goal.is_some())));
-            }
-            for change in &queue.changes {
-                if change.task == task {
-                    return Some((&change.title, Units::change(false, change.goal.is_some())));
-                }
-            }
+        if let Some((title, of_goal)) = self.queued(task) {
+            return Some((title, Units::change(false, of_goal)));
         }
         for card in &self.work.in_flight {
             match card.item {
                 Item::Change(change) if change == task => {
-                    for row in &panel.attending {
-                        if row.task == task {
-                            let of_goal = self.root.pages().changes()?.goal(task).is_some();
-                            return Some((&row.title, Units::change(false, of_goal)));
-                        }
-                    }
+                    let title = self.attending(task)?;
+                    let of_goal = self.root.pages().changes()?.goal(task).is_some();
+                    return Some((title, Units::change(false, of_goal)));
                 }
                 Item::Chat(chat) if chat == task => {
                     let chat = self.chat(task)?;
@@ -270,6 +361,38 @@ impl Sources<'_> {
                 | Item::Chat(_)
                 | Item::Draft(_)
                 | Item::Landed(_) => {}
+            }
+        }
+        None
+    }
+
+    fn queued(&self, task: u64) -> Option<(&[u8], bool)> {
+        for queue in &self.panel()?.queues {
+            if let Some(flight) = &queue.in_flight
+                && flight.member == task
+            {
+                return Some((&flight.title, flight.goal.is_some()));
+            }
+            for change in &queue.changes {
+                if change.task == task {
+                    return Some((&change.title, change.goal.is_some()));
+                }
+            }
+        }
+        None
+    }
+
+    fn change(&self, task: u64) -> Option<&[u8]> {
+        if let Some((title, _)) = self.queued(task) {
+            return Some(title);
+        }
+        self.attending(task)
+    }
+
+    fn attending(&self, task: u64) -> Option<&[u8]> {
+        for row in &self.panel()?.attending {
+            if row.task == task {
+                return Some(&row.title);
             }
         }
         None

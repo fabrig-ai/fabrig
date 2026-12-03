@@ -1,49 +1,76 @@
 //! Brief's Progress list (temper/docs/design/client/pages/home.md, 1.1, Progress).
-use super::{Shell, Status, TimeForm, Times, Word, Words, join_names, look, open_section_head, text};
+use super::{
+    Address, Bindings, Shell, Status, TimeForm, Times, Word, Words, WorkFilter, go, join_names, look,
+    open_section_head, text,
+};
+use crate::pages::work;
 use alloc::boxed::Box;
-use skein_lib::{List, Wall};
+use skein_lib::List;
 use skein_ui::{Builder, Fraction, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::home::{Progress, progress, progress_too_large},
+    pages::{
+        goals,
+        home::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress},
+        work::Item,
+    },
 };
 
-const ROWS: u32 = 4;
-
-pub(super) fn draw(b: &mut Builder, w: &Words, root: &Domain, status: &Status, times: &mut Times) {
+pub(super) fn draw(
+    b: &mut Builder,
+    w: &Words,
+    bindings: &mut Bindings,
+    root: &Domain,
+    project: u32,
+    status: &Status,
+    times: &mut Times,
+) {
+    let progress = progress(root, project, times.now, status);
     let heading = w.say(Word::HomeProgress, &[]);
+    let work = Address::Work { project, filter: WorkFilter::All };
     b.open(Role::Region);
     b.style(look::HOME_PROGRESS);
     b.name(&heading);
     open_section_head(b, &heading);
-    let too_large = match status {
-        Status::TooLarge(refused) => Some(*refused),
-        Status::Shown(status) if status.brief.is_some() => progress_too_large(root, status.project),
-        Status::Shown(_) | Status::Unknown => None,
-    };
-    if let Some(refused) = too_large {
-        b.close();
-        crate::common::too_large::part(b, w, &heading, refused);
-        b.close();
-        return;
-    }
-    let mut filled = 0;
-    if let Status::Shown(status) = status
-        && let Some(brief) = &status.brief
-    {
-        let at = times.say(w, TimeForm::Clock, Wall::from_nanos(brief.at));
-        text(b, Role::Text, &w.say(Word::HomeGrouped, &[Hole::Name(at)]), None);
-        b.close();
-        let rows = progress(root, status.project, times.now, brief);
-        for row in &rows {
-            draw_row(b, w, row);
+    match &progress {
+        Progress::Pieces { .. } => go(b, bindings, &w.say(Word::RailWork, &[]), work.clone(), None),
+        Progress::Purposes { at, .. } => {
+            let at = times.say(w, TimeForm::Clock, *at);
+            text(b, Role::Text, &w.say(Word::HomeGrouped, &[Hole::Name(at)]), None);
         }
-        filled = rows.len();
-    } else {
-        b.close();
+        Progress::Unknown | Progress::Nothing | Progress::TooLarge(_) => {}
     }
+    b.close();
+    let filled = match progress {
+        Progress::Unknown => 0,
+        Progress::TooLarge(refused) => {
+            crate::common::too_large::part(b, w, &heading, refused);
+            PROGRESS_ROWS
+        }
+        Progress::Nothing => {
+            text(b, Role::Paragraph, &w.say(Word::HomeProgressNothing, &[]), Some(look::HOME_PROGRESS_NOTE));
+            1
+        }
+        Progress::Pieces { rows, more } => {
+            for row in &rows {
+                piece(b, w, root, row);
+            }
+            if more == 0 {
+                rows.len()
+            } else {
+                more_note(b, w, bindings, work, more);
+                PROGRESS_ROWS
+            }
+        }
+        Progress::Purposes { rows, .. } => {
+            for row in &rows {
+                purpose(b, w, row);
+            }
+            rows.len()
+        }
+    };
     if w.shell == Shell::Browser {
-        for _row in filled..ROWS {
+        for _row in filled..PROGRESS_ROWS {
             b.open(Role::Slot);
             b.style(look::HOME_EMPTY_ROW);
             b.close();
@@ -52,29 +79,87 @@ pub(super) fn draw(b: &mut Builder, w: &Words, root: &Domain, status: &Status, t
     b.close();
 }
 
-fn figure(w: &Words, row: &Progress) -> Box<[u8]> {
-    if row.total == 0 {
+fn more_note(b: &mut Builder, w: &Words, bindings: &mut Bindings, work: Address, more: u32) {
+    b.open(Role::Paragraph);
+    b.style(look::HOME_PROGRESS_NOTE);
+    if w.shell == Shell::Terminal {
+        b.state(State::InlineActs);
+    }
+    w.text(b, Word::HomeProgressMore, &[Hole::Number(u64::from(more))]);
+    go(b, bindings, &w.say(Word::RailWork, &[]), work, None);
+    b.close();
+}
+
+fn piece_figure(w: &Words, row: &ProgressPiece) -> Box<[u8]> {
+    if let Some(attention) = &row.attention {
+        return w.say(crate::shared::attention::word(attention), &[]);
+    }
+    if row.shares.total == 0 {
         return Box::default();
     }
-    if row.done == row.total {
+    let word = match row.item {
+        Item::Goal(_) => Word::HomeProgressChanges,
+        Item::Milestone(_) => Word::HomeProgressGoals,
+        Item::Change(_) | Item::Chat(_) => return Box::default(),
+        Item::Draft(_) | Item::Landed(_) => unreachable!("only In flight cards have Progress rows"),
+    };
+    w.say(word, &[Hole::Number(row.shares.done), Hole::Number(row.shares.total)])
+}
+
+fn piece_headline(w: &Words, root: &Domain, row: &ProgressPiece) -> Option<Box<[u8]>> {
+    match row.item {
+        Item::Goal(task) => {
+            let page = root.pages().goals()?;
+            let held = page.live(root.client())?;
+            let line = goals::goal(held.rows.as_slice(), &[], task)?;
+            Some(work::goal_headline(root, w, line))
+        }
+        Item::Milestone(task) => {
+            let reads = root.pages().milestones()?;
+            let milestone = reads.milestone(task)?;
+            let line = goals::goal(reads.lines(), &[], task)?;
+            let names = crate::pages::goals::Names::of(root);
+            Some(work::milestone::quote(root, w, line, milestone, row.attention.as_ref(), &names))
+        }
+        Item::Change(_) | Item::Chat(_) => None,
+        Item::Draft(_) | Item::Landed(_) => unreachable!("only In flight cards have Progress rows"),
+    }
+}
+
+fn piece(b: &mut Builder, w: &Words, root: &Domain, row: &ProgressPiece) {
+    let name = crate::common::chat::row_title(&row.name);
+    let figure = piece_figure(w, row);
+    let opened = piece_headline(w, root, row);
+    draw_row(b, w, &name, &figure, opened.as_deref().unwrap_or(&[]), row.shares);
+}
+
+fn purpose_figure(w: &Words, row: &ProgressPurpose) -> Box<[u8]> {
+    let ProgressShares { done, total, .. } = row.shares;
+    if total == 0 {
+        return Box::default();
+    }
+    if done == total {
         return w.say(Word::HomeProgressDone, &[]);
     }
     let word = if row.goals_only { Word::HomeProgressGoals } else { Word::HomeProgressCount };
-    w.say(word, &[Hole::Number(row.done), Hole::Number(row.total)])
+    w.say(word, &[Hole::Number(done), Hole::Number(total)])
 }
 
-fn draw_row(b: &mut Builder, w: &Words, row: &Progress) {
-    let figure = figure(w, row);
+fn purpose(b: &mut Builder, w: &Words, row: &ProgressPurpose) {
+    let figure = purpose_figure(w, row);
     let mut names = List::with_capacity(row.pieces.len());
     for piece in &row.pieces {
         names.push(crate::common::chat::row_title(piece)).expect("one title per piece");
     }
-    let names = join_names(names.as_slice());
+    draw_row(b, w, &row.name, &figure, &join_names(names.as_slice()), row.shares);
+}
+
+fn draw_row(b: &mut Builder, w: &Words, name: &[u8], figure: &[u8], opened: &[u8], shares: ProgressShares) {
     if w.shell == Shell::Terminal {
         b.open(Role::Paragraph);
         b.style(look::HOME_PROGRESS_ROW);
-        b.text(Run::Plain, &row.name);
-        for part in [figure.as_ref(), names.as_ref()] {
+        b.text(Run::Plain, name);
+        for part in [figure, opened] {
             if !part.is_empty() {
                 w.text(b, Word::ToolSeparator, &[]);
                 b.text(Run::Plain, part);
@@ -88,37 +173,44 @@ fn draw_row(b: &mut Builder, w: &Words, row: &Progress) {
     b.open(Role::Text);
     b.style(look::HOME_PROGRESS_NAME);
     b.state(State::ShownFolded);
-    b.run(Run::Plain, &row.name);
+    b.run(Run::Plain, name);
     b.close();
-    bar(b, row, &figure);
+    bar(b, w, shares, figure);
     if !figure.is_empty() {
         b.open(Role::Text);
         b.style(look::HOME_PROGRESS_FIGURE);
         b.state(State::ShownFolded);
-        b.run(Run::Plain, &figure);
+        b.run(Run::Plain, figure);
         b.close();
     }
-    if !names.is_empty() {
-        text(b, Role::Paragraph, &names, Some(look::HOME_PROGRESS_PIECES));
+    if !opened.is_empty() {
+        text(b, Role::Paragraph, opened, Some(look::HOME_PROGRESS_PIECES));
     }
     b.close();
 }
 
-fn bar(b: &mut Builder, row: &Progress, figure: &[u8]) {
-    b.open(if row.total == 0 { Role::Slot } else { Role::Progress });
+fn bar(b: &mut Builder, w: &Words, shares: ProgressShares, figure: &[u8]) {
+    b.open(if shares.total == 0 { Role::Slot } else { Role::Progress });
     b.style(look::HOME_PROGRESS_BAR);
     b.state(State::ShownFolded);
-    if row.total != 0 {
-        b.name(figure);
-        b.run(Run::Plain, figure);
-        b.fraction(Fraction { done: row.done, total: row.total });
-        if row.underway != 0 {
+    if shares.total != 0 {
+        // A change or chat has no figure, but the fraction still needs value words.
+        let count = if figure.is_empty() {
+            Some(w.say(Word::GoalsBarCount, &[Hole::Number(shares.done), Hole::Number(shares.total)]))
+        } else {
+            b.name(figure);
+            None
+        };
+        let value = count.as_deref().unwrap_or(figure);
+        b.run(Run::Plain, value);
+        b.fraction(Fraction { done: shares.done, total: shares.total });
+        if shares.underway != 0 {
             // Paint the cumulative share first, then the done share over its start.
             b.open(Role::Progress);
             b.style(look::HOME_PROGRESS_UNDERWAY);
-            b.run(Run::Plain, figure);
-            let done = row.done.checked_add(row.underway).expect("the two shares fit within the total");
-            b.fraction(Fraction { done, total: row.total });
+            b.run(Run::Plain, value);
+            let done = shares.done.checked_add(shares.underway).expect("the two shares fit within the total");
+            b.fraction(Fraction { done, total: shares.total });
             b.close();
         }
     }

@@ -46,28 +46,11 @@ pub(super) fn card(
     attention_line(b, why);
     let goals_read = root.pages().goals();
     let names = super::super::goals::Names::of(root);
-    let needs = match goals_read {
-        Some(read) => read.needs_person(task),
-        None => false,
-    };
+    let quote = quote(root, words, line, milestone, card.attention.as_ref(), &names);
+    if !quote.is_empty() {
+        text(b, Role::Paragraph, look::WORK_QUOTE, &quote);
+    }
     if milestone.totals.is_some() {
-        let mut headline = milestones::headline(line, milestone.goals.as_slice(), milestone.totals.as_ref(), needs);
-        if let Some(Attention::Part(w::Attention::Reds(_))) = &card.attention {
-            headline.reds = 0;
-        }
-        let report = match headline.case {
-            milestones::HeadlineCase::Running { goal, .. } => milestone.headline(goal),
-            milestones::HeadlineCase::Count(_)
-            | milestones::HeadlineCase::Complete(_)
-            | milestones::HeadlineCase::Open(_)
-            | milestones::HeadlineCase::Closed(_)
-            | milestones::HeadlineCase::Ended { .. } => None,
-        };
-        let quote =
-            super::super::milestones::work_headline(words, headline, milestone.goals.as_slice(), report, &names);
-        if !quote.is_empty() {
-            text(b, Role::Paragraph, look::WORK_QUOTE, &quote);
-        }
         let needing = match goals_read {
             Some(goals) => super::super::milestones::needing(milestone, goals),
             None => List::with_capacity(0),
@@ -108,6 +91,35 @@ pub(super) fn card(
         b.close();
     }
     ended_rows(b, root, words, bindings, times, &ended);
+}
+
+/// The milestone card's quote, also opened on its Home Progress row.
+pub(in crate::pages) fn quote(
+    root: &Domain,
+    words: &Words,
+    line: &c::TaskLine,
+    milestone: &milestones::Milestone,
+    attention: Option<&Attention>,
+    names: &super::super::goals::Names<'_>,
+) -> Box<[u8]> {
+    let Some(totals) = &milestone.totals else { return Box::default() };
+    let needs = match root.pages().goals() {
+        Some(goals) => goals.needs_person(line.chip.task),
+        None => false,
+    };
+    let mut headline = milestones::headline(line, milestone.goals.as_slice(), Some(totals), needs);
+    if let Some(Attention::Part(w::Attention::Reds(_))) = attention {
+        headline.reds = 0;
+    }
+    let report = match headline.case {
+        milestones::HeadlineCase::Running { goal, .. } => milestone.headline(goal),
+        milestones::HeadlineCase::Count(_)
+        | milestones::HeadlineCase::Complete(_)
+        | milestones::HeadlineCase::Open(_)
+        | milestones::HeadlineCase::Closed(_)
+        | milestones::HeadlineCase::Ended { .. } => None,
+    };
+    super::super::milestones::work_headline(words, headline, milestone.goals.as_slice(), report, names)
 }
 
 fn placed_goal(card: &work::Card, task: u64) -> bool {
