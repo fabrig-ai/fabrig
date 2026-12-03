@@ -163,6 +163,7 @@ impl Tui {
                 front,
                 local,
                 note,
+                project: None,
                 size: Size { columns: 80, rows: 24 },
                 scheme: Some(Scheme::Dark),
                 background: None,

@@ -209,6 +209,7 @@ fn tui_fixture(frame: bool) -> Vec<u8> {
         local: false,
         front: frame,
         note: None,
+        project: None,
         kept: Vec::new(),
         credential: None,
     };

@@ -96,13 +96,7 @@ fn start(host: &mut Host, credential: Option<Secret>) -> Duties {
 }
 
 fn start_look(host: &mut Host, credential: Option<Secret>, background: Option<Rgb>, boxed: bool) -> Duties {
-    start_at(
-        host,
-        credential,
-        background,
-        boxed,
-        temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
-    )
+    start_at(host, credential, background, boxed, crate::start::testing::origin(), None)
 }
 
 fn start_at(
@@ -111,6 +105,7 @@ fn start_at(
     background: Option<Rgb>,
     boxed: bool,
     address: temper_client_tui::Origin,
+    project: Option<u32>,
 ) -> Duties {
     host.report(Report::Start(Start {
         set_up: false,
@@ -126,6 +121,7 @@ fn start_at(
         address,
         local: false,
         note: None,
+        project,
         kept: Vec::new(),
         credential,
     }))
@@ -152,6 +148,7 @@ fn empty(duties: &Duties) {
     assert!(duties.note.is_none());
     assert!(!duties.local);
     assert!(duties.address.is_none());
+    assert!(duties.visited.is_none());
     assert!(duties.open.is_none());
     assert!(!duties.listen);
     assert!(!duties.unlisten);
@@ -173,6 +170,7 @@ fn a_handshake_report_changes_the_hosts_bottom_row_and_clearing_restores_it() {
             None,
             false,
             Origin::parse(b"https://dev.fabrig.ai").expect("origin"),
+            None,
         );
         if signed_in {
             let hello = hello_for_me(&host, launchpad_me(true));
@@ -261,6 +259,7 @@ fn the_fronts_setup_log_path_and_site_reach_the_tui() {
             address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
             local: front,
             note: None,
+            project: None,
             kept: Vec::new(),
             credential: None,
         }));
@@ -291,6 +290,7 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
         site: b"127.0.0.1:8443".as_slice().into(),
         boxed: true,
         note: None,
+        project: None,
         kept: Vec::new(),
         credential: None,
     };
@@ -346,6 +346,7 @@ fn control_t_records_the_frame_before_calls_are_shown() {
         site: Box::default(),
         boxed: false,
         note: None,
+        project: None,
         kept: Vec::new(),
         credential: Some(Secret::new(Box::new([7; 40]))),
     };
@@ -635,6 +636,7 @@ fn approval_addresses_use_only_the_tuis_authority_and_a_valid_code() {
             address: temper_client_tui::Origin::Http(address.parse().expect("fixture socket")),
             local: false,
             note: None,
+            project: None,
             kept: Vec::new(),
             credential: None,
         }));
@@ -1167,6 +1169,7 @@ fn start_local(host: &mut Host, front: bool, local: bool, credential: Option<Sec
         kept: Vec::new(),
         credential,
         note,
+        project: None,
     }))
 }
 
@@ -1366,9 +1369,13 @@ fn pieces(items: &[Box<[u8]>]) -> Box<[u8]> {
 }
 
 pub(crate) fn launchpad_me(projects: bool) -> w::Me {
+    launchpad_me_with(if projects { &[3, 5] } else { &[] })
+}
+
+pub(crate) fn launchpad_me_with(numbers: &[u32]) -> w::Me {
     let mut me = records::frame_record();
     me.retention = Duration::from_secs(1000);
-    if projects {
+    if !numbers.is_empty() {
         let template = w::Template {
             name: None,
             number: 5,
@@ -1423,7 +1430,7 @@ pub(crate) fn launchpad_me(projects: bool) -> w::Me {
             beyond: w::Beyond::Refused(w::BeyondRefused { value: w::Refusal::NotOffered }),
         };
         let mut projects = Vec::new();
-        for project in [3, 5] {
+        for &project in numbers {
             let project = w::MeProject {
                 left_out: 0,
                 members: 0,
@@ -1536,6 +1543,16 @@ fn signed_host_look(projects: bool, background: Option<Rgb>, boxed: bool) -> (Ho
 }
 
 fn signed_host_at(projects: bool, background: Option<Rgb>, boxed: bool, wall: Wall) -> (Host, u64, Duties) {
+    signed_host_with(launchpad_me(projects), background, boxed, wall, None)
+}
+
+fn signed_host_with(
+    me: w::Me,
+    background: Option<Rgb>,
+    boxed: bool,
+    wall: Wall,
+    project: Option<u32>,
+) -> (Host, u64, Duties) {
     // These fixtures exercise the TUI, not the native shell's capacity checks.
     let native = temper_client_shell_terminal::limits::native();
     let view = temper_client_tui::limits(&native.client, &skein_ui::Limits::EMPTY, limits::PASTE).unwrap();
@@ -1554,9 +1571,16 @@ fn signed_host_at(projects: bool, background: Option<Rgb>, boxed: bool, wall: Wa
     .unwrap();
     let words = temper_client_tui::words::Words::english(shared, &native.client).unwrap();
     let mut host = Host::with_checked_words(&Settings { limits }, words, 7, Time::ZERO, Wall::EPOCH);
-    start_look(&mut host, Some(Secret::new(Box::new([7; 40]))), background, boxed);
+    start_at(
+        &mut host,
+        Some(Secret::new(Box::new([7; 40]))),
+        background,
+        boxed,
+        crate::start::testing::origin(),
+        project,
+    );
     host.clocks(Time::ZERO, wall);
-    let hello = hello_for_me(&host, launchpad_me(projects));
+    let hello = hello_for_me(&host, me);
     let duties =
         host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
     let duties = admit(&mut host, duties);
@@ -1805,6 +1829,7 @@ fn a_kept_theme_starts_the_next_host_in_it() {
                 address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
                 local: false,
                 note: None,
+                project: None,
                 kept,
                 credential: None,
             },
@@ -2020,6 +2045,7 @@ fn the_theme_list_takes_keeps_and_notices_a_choice() {
         address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
         local: false,
         note: None,
+        project: None,
         kept,
         credential: None,
     }));
@@ -2516,6 +2542,7 @@ fn a_box_set_up_before_starts_then_leaves_the_screen_at_me() {
             kept: Vec::new(),
             credential: None,
             note: None,
+            project: None,
         }));
         assert!(start.local);
         assert!(text(&mut host).contains("Starting temper"));
@@ -2755,6 +2782,7 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
                     kept: vec![],
                     credential: None,
                     note: None,
+                    project: None,
                 }));
                 let look = host.root.pages().look();
                 look.terminal
@@ -2846,6 +2874,76 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
         }
     }
     assert!(failures.is_empty(), "host rows: {failures:?}");
+}
+
+pub(crate) const FIRST_PROJECT: u32 = 1;
+pub(crate) const SECOND_PROJECT: u32 = 2;
+const ABSENT_PROJECT: u32 = 7;
+
+fn project_host(kept: Option<u32>) -> (Host, u64, Duties) {
+    signed_host_with(launchpad_me_with(&[FIRST_PROJECT, SECOND_PROJECT]), None, false, Wall::EPOCH, kept)
+}
+
+fn show_page(host: &mut Host, address: Address) -> Duties {
+    host.out.push(root::Request::Show { address, replace: true });
+    host.report(Report::Due)
+}
+
+#[test]
+fn the_launchpad_opens_on_the_kept_project_if_named() {
+    for (kept, project) in
+        [(Some(SECOND_PROJECT), SECOND_PROJECT), (Some(ABSENT_PROJECT), FIRST_PROJECT), (None, FIRST_PROJECT)]
+    {
+        let (host, _, _) = project_host(kept);
+        assert_eq!(host.root.pages().address(), &Address::Home { project }, "kept {kept:?}");
+    }
+}
+
+#[test]
+fn the_launchpad_uses_the_last_visit_after_project_loss() {
+    let (mut host, me, _) = project_host(None);
+    show_page(&mut host, Address::Talk { project: SECOND_PROJECT, task: NEWEST });
+    delivery(&mut host, me, &w::DeliveryValue::Me(launchpad_me_with(&[FIRST_PROJECT])));
+    let reset = host.root.pages().address().clone();
+    delivery(&mut host, me, &w::DeliveryValue::Me(launchpad_me_with(&[FIRST_PROJECT, SECOND_PROJECT])));
+    assert_eq!(
+        (reset, host.root.pages().address()),
+        (Address::Inbox { filter: root::address::Filter::ALL }, &Address::Home { project: SECOND_PROJECT }),
+    );
+}
+
+#[test]
+fn visits_follow_the_launchpad_chat_and_talk_on_screen() {
+    let (mut host, _, initial) = project_host(None);
+    let opening = show_page(&mut host, Address::Chat { task: NEWEST });
+    let task_watch = watch(&opening, &w::Subject::Task(w::SubjectTask { task: NEWEST }));
+    let mut task = records::task_record();
+    task.project = SECOND_PROJECT;
+    task.chip = chat_chip(NEWEST, b"Newest");
+    let chat = delivery(&mut host, task_watch, &w::DeliveryValue::Task(Box::new(task)));
+    let idle = host.report(Report::Due);
+    let showing_role = show_page(&mut host, Address::Talk { project: FIRST_PROJECT, task: NEWEST });
+    assert_eq!(
+        [initial.visited, opening.visited, chat.visited, idle.visited, showing_role.visited],
+        [Some(FIRST_PROJECT), None, Some(SECOND_PROJECT), None, Some(FIRST_PROJECT)],
+    );
+}
+
+#[test]
+fn opening_on_the_kept_project_does_not_visit_again() {
+    let (_, _, duties) = project_host(Some(SECOND_PROJECT));
+    assert_eq!(duties.visited, None);
+}
+
+#[test]
+fn the_welcome_and_sign_in_do_not_visit_projects() {
+    for front in [false, true] {
+        let mut host = host();
+        // Supply a page behind either the sign-in or the front's welcome.
+        start_local(&mut host, front, front, None, None);
+        let duties = show_page(&mut host, Address::Talk { project: SECOND_PROJECT, task: NEWEST });
+        assert_eq!(duties.visited, None, "front {front}");
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -3629,6 +3727,7 @@ fn front_stages_wait_for_an_asked_end_and_quits_stop_twice() {
                 kept: Vec::new(),
                 credential: None,
                 note: None,
+                project: None,
             }));
             assert!(duties.local && duties.asked.is_empty());
             assert!(host.state().front());

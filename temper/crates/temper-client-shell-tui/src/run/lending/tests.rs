@@ -20,6 +20,7 @@ fn ready(found: bool) -> Run {
         boxed: true,
         link_file: None,
         note: None,
+        project: None,
         files: None,
         depth: Depth::Indexed,
         size: Size { rows: 24, columns: 80 },

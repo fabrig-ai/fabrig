@@ -465,17 +465,19 @@ pub fn sign_in_drawn(root: &Domain, tui: &Tui) -> bool {
     root.client().link().state == Link::SignedOut && tui.local() != Local::Signing
 }
 
+/// Whether the page at the root's address is visible rather than replaced by another screen.
+#[must_use]
+pub fn page_drawn(root: &Domain, tui: &Tui) -> bool {
+    tui.place().is_none()
+        && !refused(root, tui)
+        && !sign_in_drawn(root, tui)
+        && !starting::shown(root, tui)
+        && !welcome::shown(root, tui)
+}
+
 /// Whether the chat or talk address is drawn as a conversation, rather than replaced by another screen.
 fn conversation_drawn(root: &Domain, tui: &Tui) -> bool {
-    if let Address::Chat { .. } | Address::Talk { .. } = root.pages().address() {
-        tui.place().is_none()
-            && !refused(root, tui)
-            && !sign_in_drawn(root, tui)
-            && !starting::shown(root, tui)
-            && !welcome::shown(root, tui)
-    } else {
-        false
-    }
+    if let Address::Chat { .. } | Address::Talk { .. } = root.pages().address() { page_drawn(root, tui) } else { false }
 }
 
 /// A copy chat whose conversation is on screen and whose copy watch has answered.

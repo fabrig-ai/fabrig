@@ -68,6 +68,7 @@ pub struct Start {
     pub kept: Vec<jig_client::Record>,
     pub credential: Option<Secret>,
     pub note: Option<tui::Note>,
+    pub project: Option<u32>,
     /// Whether the TUI is in front of a box.
     pub front: bool,
     pub set_up: bool,
@@ -82,6 +83,7 @@ pub(crate) struct OriginFiles {
     pub kept: Vec<jig_client::Record>,
     pub credential: Option<Secret>,
     pub note: Option<tui::Note>,
+    pub project: Option<u32>,
 }
 
 pub enum Report {
@@ -137,6 +139,7 @@ pub struct Duties {
     pub keep: Option<Option<Secret>>,
     pub note: Option<tui::Note>,
     pub address: Option<tui::Origin>,
+    pub visited: Option<u32>,
     pub local: bool,
     pub open: Option<Box<[u8]>>,
     pub listen: bool,
@@ -184,6 +187,7 @@ pub struct Host {
     signing: Set<Token>,
     local: bool,
     note: Option<Note>,
+    project: Option<u32>,
     need: Option<Need>,
     notice_end: Option<Time>,
     rename_noticed: bool,
@@ -250,6 +254,7 @@ impl Host {
             signing: Set::with_capacity(temper_client_shell_terminal::limits::EXCHANGES),
             local: false,
             note: None,
+            project: None,
             need: None,
             notice_end: None,
             rename_noticed: false,
@@ -480,6 +485,21 @@ impl Host {
             self.tell(Told::Linked { linked });
         }
         self.draw();
+        if !self.closed
+            && let Some(project) = self.project_drawn()
+            && self.project != Some(project)
+        {
+            self.project = Some(project);
+            duties.visited = Some(project);
+        }
+        duties
+    }
+
+    /// Recordings without project records used the first project on every return to the start.
+    pub(crate) fn report_before_projects(&mut self, report: Report) -> Duties {
+        let mut duties = self.report(report);
+        self.project = None;
+        duties.visited = None;
         duties
     }
 
@@ -565,8 +585,13 @@ impl Host {
         }
         self.tell(Told::Size { columns: start.size.columns });
         self.local = start.front || start.local;
-        let files =
-            OriginFiles { address: start.address, kept: start.kept, credential: start.credential, note: start.note };
+        let files = OriginFiles {
+            address: start.address,
+            kept: start.kept,
+            credential: start.credential,
+            note: start.note,
+            project: start.project,
+        };
         if start.front {
             self.front_files = Some(files);
             self.look();
@@ -589,6 +614,7 @@ impl Host {
     fn start_client(&mut self, files: OriginFiles, front: bool) {
         self.credential.clone_from(&files.credential);
         self.note = files.note;
+        self.project = files.project;
         let mut kept = List::with_capacity(u32::try_from(files.kept.len()).expect("bounded store"));
         for record in files.kept {
             if record.key.as_ref() == THEME_KEY {
@@ -706,7 +732,7 @@ impl Host {
                 return;
             };
             let files = self.front_files.take().filter(|files| files.address == address).unwrap_or_else(|| {
-                OriginFiles { address: address.clone(), kept: Vec::new(), credential: None, note: None }
+                OriginFiles { address: address.clone(), kept: Vec::new(), credential: None, note: None, project: None }
             });
             self.tell(Told::Address { address });
             self.handed = false;
@@ -1595,6 +1621,26 @@ impl Host {
         self.tell(Told::Went);
     }
 
+    fn project_drawn(&self) -> Option<u32> {
+        if !tui::page_drawn(&self.root, self.state()) {
+            return None;
+        }
+        let pages = self.root.pages();
+        let client = self.root.client();
+        if let Address::Home { project } = pages.address() {
+            if matches!(client.link().state, Link::SignedOut | Link::OutOfDate) {
+                return None;
+            }
+            pages.me(client)?.projects.iter().any(|row| row.project == *project).then_some(*project)
+        } else if let Address::Chat { .. } = pages.address() {
+            Some(pages.chat()?.task(client)?.project)
+        } else if let Address::Talk { project, .. } = pages.address() {
+            Some(*project)
+        } else {
+            None
+        }
+    }
+
     fn launchpad(&mut self, project: Option<u32>) {
         if self.root.client().link().state == Link::Live
             && let Some(project) = project.or(self.root.pages().project())
@@ -1607,8 +1653,10 @@ impl Host {
         if self.root.pages().address() == &(Address::Inbox { filter: Filter::ALL })
             && self.root.client().link().state == Link::Live
             && let Some(me) = self.root.pages().me(self.root.client())
-            && let Some(project) = me.projects.get(0)
+            && let Some(first) = me.projects.get(0)
         {
+            let project = self.project.filter(|project| me.projects.iter().any(|row| row.project == *project));
+            let project = project.unwrap_or(first.project);
             // Reading `me` can open an empty root composer before we leave the start address.
             let words = self.state().command_words();
             let left = if self.state().place().is_none() && !words.is_empty() {
@@ -1616,7 +1664,7 @@ impl Host {
             } else {
                 self.leaving_box()
             };
-            self.went_from(Address::Home { project: project.project }, left);
+            self.went_from(Address::Home { project }, left);
         }
     }
 

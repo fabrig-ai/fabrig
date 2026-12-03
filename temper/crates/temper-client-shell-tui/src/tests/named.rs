@@ -85,6 +85,7 @@ fn start_name(host: &mut Host, credential: Option<Secret>, note: Option<Note>) -
         address: Origin::Https { name: Box::from(*b"dev.fabrig.ai"), port: 443 },
         local: false,
         note,
+        project: None,
         kept: Vec::new(),
         credential,
     }))

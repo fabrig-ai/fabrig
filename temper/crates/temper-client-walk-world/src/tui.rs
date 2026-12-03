@@ -172,6 +172,7 @@ impl Terminal {
                     .collect(),
                 credential: self.held.credential.clone(),
                 note: self.held.note,
+                project: None,
                 front: false,
                 set_up: false,
                 box_log: Box::default(),

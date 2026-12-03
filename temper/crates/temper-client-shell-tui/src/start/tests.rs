@@ -438,6 +438,81 @@ fn the_note_is_private_and_only_for_its_address() {
     assert!(failures.is_empty(), "note rows: {failures:?}");
 }
 
+fn write_project(directory: &Path, bytes: &[u8], mode: u32) {
+    let path = directory.join(super::PROJECT_FILE);
+    fs::write(&path, bytes).expect("fixture project file");
+    fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("fixture project mode");
+}
+
+const AT_PROJECT_BOUND: &[u8; super::PROJECT_BYTES as usize] = b"000000000000002\n";
+const PAST_PROJECT_BOUND: &[u8; AT_PROJECT_BOUND.len() + 1] = b"0000000000000002\n";
+const SAVED_PROJECT: u32 = 2;
+
+#[test]
+fn a_private_project_file_reads_as_a_number() {
+    let scratch = skein_scratch::Scratch::new("tui-project");
+    let (directory, _) = prepare(&scratch);
+    let user = skein_shell::effective_user();
+    for bytes in [b"2\n".as_slice(), b"2", AT_PROJECT_BOUND] {
+        write_project(&directory, bytes, 0o600);
+        assert_eq!(tui::read_project(&directory, user), Some(SAVED_PROJECT), "{bytes:?}");
+    }
+}
+
+#[test]
+fn absent_or_unreadable_project_files_hold_no_project() {
+    let scratch = skein_scratch::Scratch::new("tui-project-refusals");
+    let (directory, _) = prepare(&scratch);
+    let user = skein_shell::effective_user();
+    for (bytes, mode) in [
+        (None, 0o600),
+        (Some(b"".as_slice()), 0o600),
+        (Some(b"x"), 0o600),
+        (Some(b"-1"), 0o600),
+        (Some(b"99999999999"), 0o600),
+        (Some(PAST_PROJECT_BOUND.as_slice()), 0o600),
+        (Some(b"2\n"), 0o640),
+    ] {
+        if let Some(bytes) = bytes {
+            write_project(&directory, bytes, mode);
+        }
+        assert_eq!(tui::read_project(&directory, user), None, "{bytes:?} at {mode:o}");
+    }
+}
+
+#[test]
+fn a_changed_visit_replaces_only_the_runs_project_file() {
+    const VISITED_PROJECT: u32 = 3;
+    let scratch = skein_scratch::Scratch::new("tui-project-write");
+    let tui_directory = scratch.path().join("tui");
+    let user = skein_shell::effective_user();
+    temper_shell::directories::make_private(&tui_directory, user).expect("TUI directory");
+    let origin = origin();
+    let other = Origin::Http("127.0.0.1:9001".parse().expect("another origin"));
+    let (directory, _) = super::deployment::open(&tui_directory, &origin, user).expect("run's directory");
+    let (other_directory, _) = super::deployment::open(&tui_directory, &other, user).expect("another directory");
+    write_project(&directory, b"2\n", 0o600);
+    write_project(&other_directory, b"2\n", 0o600);
+    let clock = skein_shell::Clock::new();
+    tui::update_project(Some(SAVED_PROJECT), Some(VISITED_PROJECT), |bytes| {
+        tui::keep_project(scratch.path(), &origin, bytes, user, 1, &clock);
+    });
+    let path = directory.join(super::PROJECT_FILE);
+    let mode = fs::metadata(&path).expect("kept project").permissions().mode() & 0o777;
+    let kept = fs::read(&path).expect("kept project");
+    let untouched = fs::read(other_directory.join(super::PROJECT_FILE)).expect("other origin's project");
+    assert_eq!((kept.as_slice(), mode, untouched.as_slice()), (b"3\n".as_slice(), 0o600, b"2\n".as_slice()));
+}
+
+#[test]
+fn unchanged_or_unvisited_projects_are_not_written() {
+    for visited in [None, Some(SAVED_PROJECT)] {
+        let mut writes = Vec::new();
+        tui::update_project(Some(SAVED_PROJECT), visited, |bytes| writes.push(bytes));
+        assert!(writes.is_empty(), "{visited:?} produced a write");
+    }
+}
+
 #[test]
 fn an_opener_needs_a_local_display_and_an_executable_in_an_absolute_path_directory() {
     for (entries, linux, found, expected) in [

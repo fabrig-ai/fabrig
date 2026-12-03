@@ -46,6 +46,7 @@ pub struct Replay {
     turn: u32,
     host: Host,
     start: Option<Report>,
+    before_projects: bool,
     ended: bool,
     failed: Option<Stale>,
 }
@@ -54,7 +55,9 @@ impl Replay {
         let lines = lines(recording)?;
         let (facts, at) = checked_facts(&lines)?;
         let (host, start) = facts.start();
-        Ok(Self { lines, at, turn: 0, host, start: Some(start), ended: false, failed: None })
+        // Older recordings have neither record and always chose the first project at the start.
+        let before_projects = facts.project.is_none() && !lines.iter().any(|line| matches!(line, Line::Visited(_)));
+        Ok(Self { lines, at, turn: 0, host, start: Some(start), before_projects, ended: false, failed: None })
     }
 
     pub fn host(&mut self) -> &mut Host {
@@ -119,6 +122,7 @@ impl Replay {
                 | Line::Site(_)
                 | Line::Local
                 | Line::Noted(_)
+                | Line::Project(_)
                 | Line::Address(_)
                 | Line::Stored { .. }
                 | Line::Credential(_) => {
@@ -155,6 +159,7 @@ impl Replay {
                 | Line::Read
                 | Line::Keep(_)
                 | Line::Signed(_)
+                | Line::Visited(_)
                 | Line::Listen
                 | Line::Unlisten
                 | Line::Answer(_)
@@ -163,19 +168,23 @@ impl Replay {
                 | Line::StopBoxAgain
                 | Line::Lend { .. }
                 | Line::Unlend
-                | Line::Quit => {
-                    let report = self.report()?;
-                    self.at += 1;
-                    let duties = self.host.report(report);
-                    for line in asked(&duties) {
-                        self.compare(&line)?;
-                    }
-                    if self.lines.get(self.at).is_some_and(is_ask) {
-                        return Err(self.stale(b"nothing".as_slice().into()));
-                    }
-                }
+                | Line::Quit => self.compare_report()?,
             }
         }
+    }
+
+    fn compare_report(&mut self) -> Result<(), Stale> {
+        let report = self.report()?;
+        self.at += 1;
+        let duties =
+            if self.before_projects { self.host.report_before_projects(report) } else { self.host.report(report) };
+        for line in asked(&duties) {
+            self.compare(&line)?;
+        }
+        if self.lines.get(self.at).is_some_and(is_ask) {
+            return Err(self.stale(b"nothing".as_slice().into()));
+        }
+        Ok(())
     }
 
     fn compare(&mut self, line: &Line) -> Result<(), Stale> {
@@ -256,6 +265,7 @@ impl Replay {
             | Line::Site(_)
             | Line::Local
             | Line::Noted(_)
+            | Line::Project(_)
             | Line::Address(_)
             | Line::Stored { .. }
             | Line::Credential(_)
@@ -270,6 +280,7 @@ impl Replay {
             | Line::Read
             | Line::Keep(_)
             | Line::Signed(_)
+            | Line::Visited(_)
             | Line::Listen
             | Line::Unlisten
             | Line::Answer(_)
@@ -403,6 +414,12 @@ pub(super) fn facts(lines: &[Line]) -> Result<(Facts, usize), Unreadable> {
     } else {
         None
     };
+    let project = if let Some(Line::Project(project)) = lines.get(at) {
+        at += 1;
+        Some(*project)
+    } else {
+        None
+    };
     Ok((
         Facts {
             seed: *seed,
@@ -421,6 +438,7 @@ pub(super) fn facts(lines: &[Line]) -> Result<(Facts, usize), Unreadable> {
             box_log,
             site,
             note,
+            project,
             kept,
             credential,
         },
@@ -522,6 +540,7 @@ fn envelope(lines: &[Line], at: usize) -> Result<(), Unreadable> {
             | Line::Read
             | Line::Keep(_)
             | Line::Signed(_)
+            | Line::Visited(_)
             | Line::Listen
             | Line::Unlisten
             | Line::Answer(_)
@@ -554,6 +573,7 @@ fn envelope(lines: &[Line], at: usize) -> Result<(), Unreadable> {
             | Line::Site(_)
             | Line::Local
             | Line::Noted(_)
+            | Line::Project(_)
             | Line::Address(_)
             | Line::Stored { .. }
             | Line::Credential(_) => return Err(bad()),

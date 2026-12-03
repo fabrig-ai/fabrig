@@ -68,6 +68,7 @@ pub struct Settings {
     pub boxed: bool,
     pub link_file: Option<Box<[u8]>>,
     pub note: Option<Note>,
+    pub project: Option<u32>,
     pub files: Option<Fd>,
     pub depth: Depth,
     pub size: Size,
@@ -112,6 +113,7 @@ pub struct PreparedOrigin {
     pub directory: Box<[u8]>,
     pub theme: Option<jig_client::Record>,
     pub note: Option<Note>,
+    pub project: Option<u32>,
 }
 
 #[expect(
@@ -154,6 +156,7 @@ pub struct Run {
     link_file: Option<Box<[u8]>>,
     local: LocalFile,
     note: Option<Note>,
+    project: Option<u32>,
     theme: Option<jig_client::Record>,
     theme_writing: bool,
     notes: Option<FileSave>,
@@ -161,6 +164,7 @@ pub struct Run {
     handshake: Option<skein_tls::client::Error>,
     size: Option<Size>,
     signed_in: Option<Origin>,
+    visited: Option<u32>,
     closing: bool,
     refused: bool,
     handoff_refusal: Option<Refused>,
@@ -265,6 +269,7 @@ impl Run {
             link_file: settings.link_file,
             local: LocalFile::new(root, user),
             note: settings.note,
+            project: settings.project,
             theme: settings.theme,
             theme_writing: false,
             notes,
@@ -272,6 +277,7 @@ impl Run {
             handshake: None,
             size: None,
             signed_in: None,
+            visited: None,
             closing: false,
             refused: false,
             handoff_refusal: None,
@@ -284,6 +290,15 @@ impl Run {
     #[must_use]
     pub fn signed_in(&self) -> Option<&Origin> {
         self.signed_in.as_ref()
+    }
+
+    /// The origin and the startup project against which visits are compared.
+    pub(crate) fn project_file(&self) -> (&Origin, Option<u32>) {
+        (&self.address, self.project)
+    }
+
+    pub(crate) const fn visited_project(&self) -> Option<u32> {
+        self.visited
     }
 
     /// Read the filename of `path` beneath its parent descriptor `root`, before
@@ -338,6 +353,7 @@ impl Run {
                 self.shell.use_directory(prepared.directory);
                 self.theme = prepared.theme;
                 self.note = prepared.note;
+                self.project = prepared.project;
                 self.load_origin(handed);
             }
             Err(why) => {
@@ -554,6 +570,9 @@ impl Run {
         if let Some(address) = duties.address {
             self.signed_in = Some(address);
         }
+        if let Some(project) = duties.visited {
+            self.visited = Some(project);
+        }
         if let Some(address) = duties.open.filter(|_| !self.closing) {
             if self.opener.is_some() {
                 self.opens.push(address);
@@ -655,6 +674,7 @@ impl Run {
             kept,
             credential,
             note: if self.front { None } else { self.note },
+            project: if self.front { None } else { self.project },
             front: self.front,
             set_up: self.box_child.as_ref().is_some_and(front::Child::set_up),
             box_log: self.box_child.as_ref().map_or_else(Box::default, front::Child::box_log),
@@ -678,6 +698,7 @@ impl Run {
                 box_log: start.box_log.clone(),
                 site: start.site.clone(),
                 note: start.note,
+                project: start.project,
                 kept: start.kept.clone(),
                 credential: start.credential.clone(),
             });
@@ -692,7 +713,8 @@ impl Run {
             unreachable!("loaded the handed origin's files");
         };
         self.carry_theme(&mut kept);
-        let files = host::OriginFiles { address: handed.address, kept, credential, note: self.note };
+        let files =
+            host::OriginFiles { address: handed.address, kept, credential, note: self.note, project: self.project };
         self.address.clone_from(&files.address);
         if let Some(recorder) = self.recording.as_mut().and_then(|recording| recording.recorder.as_mut()) {
             recorder.front_files(&files);

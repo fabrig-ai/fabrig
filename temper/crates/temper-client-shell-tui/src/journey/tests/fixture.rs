@@ -24,6 +24,7 @@ pub(in crate::journey) fn facts() -> Facts {
         front: false,
         local: false,
         note: None,
+        project: None,
         kept: Vec::new(),
         credential: None,
     }

@@ -110,6 +110,8 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
         | Line::SetUp
         | Line::Local
         | Line::Noted(_)
+        | Line::Project(_)
+        | Line::Visited(_)
         | Line::Note(_)
         | Line::Read
         | Line::Seed(_)
@@ -207,6 +209,8 @@ pub fn originals(lines: &[Line], given: &[Box<[u8]>]) -> Originals {
             | Line::Site(_)
             | Line::Local
             | Line::Noted(_)
+            | Line::Project(_)
+            | Line::Visited(_)
             | Line::Note(_)
             | Line::Read
             | Line::Seed(_)

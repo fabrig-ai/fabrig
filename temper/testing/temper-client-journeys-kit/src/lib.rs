@@ -114,6 +114,7 @@ impl TuiWorld {
             front: false,
             local,
             note: None,
+            project: None,
             kept: Vec::new(),
             credential: None,
         }

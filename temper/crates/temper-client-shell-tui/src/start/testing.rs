@@ -20,6 +20,7 @@ pub(crate) fn run_settings(engine: jig_client_shell_native::Engine, address: Ori
         boxed: false,
         link_file: None,
         note: None,
+        project: None,
         files: None,
         depth: skein_ui_screen_terminal::Depth::Indexed,
         size: skein_ui_screen::Size { rows: 24, columns: 80 },

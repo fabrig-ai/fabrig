@@ -198,6 +198,16 @@ pub fn read_note(directory: &Path, engine: &Origin, user: u32) -> Option<Note> {
     Note::read(bytes.expose(), engine)
 }
 
+const PROJECT_FILE: &str = "project";
+const PROJECT_BYTES: u32 = 16;
+
+fn read_project(directory: &Path, user: u32) -> Option<u32> {
+    let file = skein_shell::read_private_file(&directory.join(PROJECT_FILE), PROJECT_BYTES, user).ok()?;
+    let bytes = file.expose();
+    let number = skein_lib::bytes::decimal(bytes.strip_suffix(b"\n").unwrap_or(bytes))?;
+    u32::try_from(number).ok()
+}
+
 #[must_use]
 pub fn opener(
     environment: &[EnvironmentEntry],
@@ -388,6 +398,7 @@ fn start(
     let (origin_directory, made) = deployment::prepare(&directory, &origin, user)?;
     let theme = deployment::theme(&directory, &origin, saved.as_ref(), user, made);
     let note = read_note(&origin_directory, &origin, user);
+    let project = read_project(&origin_directory, user);
     let link_file = front.as_ref().map_or(link_file, |front| front.link.clone());
     let scheme = scheme(environment);
     let depth = depth(environment);
@@ -436,6 +447,7 @@ fn start(
             boxed,
             link_file: link_file.map(|path| path.as_os_str().as_bytes().into()),
             note,
+            project,
             files: Some(files),
             depth,
             size: skein_ui_screen::Size { rows: size.rows, columns: size.columns },
@@ -477,6 +489,8 @@ fn start(
         return Ok(1);
     }
     update_address(saved.as_ref(), run.signed_in(), |bytes| keep_address(parent, bytes, user, seed, clock));
+    let (origin, project) = run.project_file();
+    update_project(project, run.visited_project(), |bytes| keep_project(parent, origin, bytes, user, seed, clock));
     Ok(exit_code(&run, exit))
 }
 
@@ -548,6 +562,7 @@ fn prepare_handed(
         directory: Path::new("tui").join(deployment::relative(origin)).as_os_str().as_bytes().into(),
         theme: deployment::theme(directory, origin, saved, user, made),
         note: read_note(&destination, origin, user),
+        project: read_project(&destination, user),
     })
 }
 
@@ -574,13 +589,28 @@ pub fn update_address(saved: Option<&Origin>, signed_in: Option<&Origin>, write:
     }
 }
 
-pub fn keep_address(parent: &std::path::Path, bytes: Box<[u8]>, user: u32, seed: u64, clock: &Clock) {
+fn update_project(saved: Option<u32>, visited: Option<u32>, write: impl FnOnce(Box<[u8]>)) {
+    if let Some(project) = visited.filter(|&project| Some(project) != saved) {
+        write(format!("{project}\n").into_bytes().into());
+    }
+}
+
+pub fn keep_address(parent: &Path, bytes: Box<[u8]>, user: u32, seed: u64, clock: &Clock) {
+    keep_file(parent, b"tui", b"address", bytes, user, seed, clock);
+}
+
+fn keep_project(parent: &Path, origin: &Origin, bytes: Box<[u8]>, user: u32, seed: u64, clock: &Clock) {
+    let directory = Path::new("tui").join(deployment::relative(origin));
+    keep_file(parent, directory.as_os_str().as_bytes(), PROJECT_FILE.as_bytes(), bytes, user, seed, clock);
+}
+
+fn keep_file(parent: &Path, directory: &[u8], name: &[u8], bytes: Box<[u8]>, user: u32, seed: u64, clock: &Clock) {
     let Ok(mut kernel) = Kernel::open(Config { operations: skein_shell::STORE_OPERATIONS }) else { return };
     let Ok(root) = skein_shell::open_root(parent) else { return };
     let store = skein_shell::StartupStore {
         root,
-        directory: skein_shell::StoreDirectory::Private { name: b"tui", user },
-        name: b"address",
+        directory: skein_shell::StoreDirectory::Private { name: directory, user },
+        name,
         bytes,
         expected: Expect::Any,
         timeout: Duration::from_secs(5),
