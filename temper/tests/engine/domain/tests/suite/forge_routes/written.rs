@@ -250,19 +250,24 @@ fn kept_rows(world: &World) -> usize {
 fn a_batch_past_the_write_job_bound_opens_nothing() {
     use temper_protocol_worker_wire::v1::{self, Record};
     let mut world = own_home();
-    let mut way = ways::stock_way(STOCK).to_vec();
-    way.push(b'\n');
-    for _ in 0..960 {
-        way.extend_from_slice(b"# A project note weighing on the write job's byte limit.\n");
-    }
-    let words = vec![b'x'; 40_000];
-    let build = ways::charter(b"implementer", &words);
-    let review = ways::charter(b"reviewer", &words);
-    let files = [
-        (b".temper/charters/implementer.md".as_slice(), build.as_ref()),
-        (b".temper/charters/reviewer.md".as_slice(), review.as_ref()),
-        (STOCK_PATH, way.as_slice()),
+    // Valid ways can have files without appearing in the offer. Pad each with a TOML comment.
+    let paths = [
+        STOCK_PATH,
+        b".temper/ways/variant-a.toml",
+        b".temper/ways/variant-b.toml",
+        b".temper/ways/variant-c.toml",
+        b".temper/ways/variant-d.toml",
+        b".temper/ways/variant-e.toml",
+        b".temper/ways/variant-f.toml",
+        b".temper/ways/variant-g.toml",
     ];
+    let file_bytes = usize::try_from(w::CEILINGS.batch_file_text).expect("client's per-file bound");
+    let mut way = ways::stock_way(STOCK).to_vec();
+    way.extend_from_slice(b"\n#");
+    assert!(way.len() < file_bytes);
+    way.resize(file_bytes - 1, b' ');
+    way.push(b'\n');
+    let files = paths.map(|path| (path, way.as_slice()));
     let size = WriteRequest {
         message: EDIT.into(),
         files: List::from_boxed(
