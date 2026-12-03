@@ -124,20 +124,19 @@ the triager first, are charters 14 to 16
 - **Its authority is its task's,** from its project's policy for its
   person (jig's `domain/authority.md`, section 6): what it may make,
   read and spend.
-- **It may** start goals and changes, with `goal` and `change`
-  (`tools.md`), under its project's way, so that they are checked,
-  reviewed and landed as any work is; in the ways its grant names,
-  setting the values it gives, and with no grant, where its project's
-  revision holds `ways.toml`, in its project's default way, setting
-  none; a way starting with a gathering it proposes to its person
-  (`../ways/README.md`, 10): a change of a task with no goal
+- **It may** start work with `start` (`tools-start.md`, 3), so that it
+  is checked, reviewed and landed as any work is: in the ways its grant
+  names, setting the values it gives, and with no grant in its project's
+  default way alone, setting none, choosing among them by the words its
+  brief's *Ways* lists; a way starting with a gathering it proposes to
+  its person (`../ways/README.md`, 10): a change of a task with no goal
   branch lands on its repository's landing branch
   (`../forge/change/README.md`); answer its own work's questions, and
   call `decided` where its project's classes let it
   (`../forge/attention.md`, 5); write its Now; propose changes to its
   own rules, its wakes or its budget, as a proposal of settings (jig's
   `domain/engine/settings-proposals.md`, 1); propose its own area's
-  words as a change of the home's `.temper/areas.toml`, with `change`,
+  words as a change of the home's `.temper/areas.toml`, with `start`,
   where the home holds one, and as a proposal of kind 14 where it holds
   none (`../areas.md`, section 2), as the stock's charters 13, 15 and 16
   say;

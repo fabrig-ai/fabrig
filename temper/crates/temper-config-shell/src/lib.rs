@@ -19,6 +19,7 @@ pub use reach::{CacheEntry, CacheWay, Reach, ToolchainEntry};
 pub use render::render;
 pub use source::{Keys, Refusal};
 use std::{
+    collections::BTreeMap,
     net::SocketAddr,
     path::{Path, PathBuf},
 };
@@ -43,6 +44,7 @@ pub struct File {
     pub sign_in: Option<SignIn>,
     pub openid: Option<OpenId>,
     pub push: Option<Push>,
+    pub agent_kind_marks: Option<BTreeMap<String, u8>>,
     pub programs: Programs,
     pub reach: Reach,
     pub environment: Vec<(String, String)>,

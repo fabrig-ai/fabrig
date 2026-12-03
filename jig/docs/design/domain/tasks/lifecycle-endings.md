@@ -242,7 +242,9 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   no run between: a last result under `last_or_failure` (`messages.md`, 3) does not
   wake it, where a failure still does, and the result stays in its
   inbox, offered to its next run if one comes.
-- **Its funds follow its task's runs.** The closer's budget grows by
+- **Its funds follow its task's runs, while its task funds it.** The
+  closer is made funded by its task (above), and while its funder is
+  its task, the closer's budget grows by
   what its task has left whenever the task is idle or waiting and the
   closer is not closing: after a delegate the task funds ends, after a
   run of the task answers, and after an amendment of the task. A run of
@@ -254,6 +256,35 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   it is idle, whether it gave anything or not, so that a step the
   closer could not fund while a run held its funds is decided again
   once that run has answered (temper's `domain/forge/branches-closer.md`, 1).
+- **Funded elsewhere, it keeps its own.** A widening of the closer by
+  any giver but its task, a person's raise of its budget or an
+  ancestor's, funds it anew from that giver (`../authority-budgets.md`, 1):
+  its task is given back what the closer had left and keeps what it
+  spent, and the task's reservation no longer holds the closer. From
+  that commit its funds follow none of its task's runs: a run of the
+  task is claimed against the task's own numbers, taking nothing back
+  from the closer, and what the task has left no longer grows it. So no
+  step takes from one funder what another reserved, and the closer's
+  funds and its task's are each conserved where they are. The wakes
+  stay: a run's answer, a funded delegate's end and an amendment of the
+  task still make the idle closer due, since the task's park changes
+  what its procedure reads. A widening by its task, a run's, funds it
+  from its task again, and its funds follow its task's runs once more.
+  The rule reads the closer's funder alone, so a closer stored funded
+  elsewhere before it, and its task, restart and go on as they are,
+  with nothing in either record changed. *Why:* refusing the raise
+  would drop an amendment authority allows any task, and funding it
+  through the task would make its giver fund the whole task.
+- **A balance that can't be read holds the run.** A run of the task is
+  claimed against the task's numbers less what its closer holds
+  unreserved, while its task funds it. Where that can't be had, the
+  closer showing more unreserved than its task reserves, a state no
+  step makes, the run is never claimed: the root's preparation holds
+  the task for its budget (`Budget`, `lifecycle-holds.md`, 1), as for a
+  run its budget can't fund, and a claim that reaches the tasks child
+  all the same is refused `Funding` before anything is written, so that
+  neither the task's numbers, its closer's nor any ledger changes and
+  nothing stops. Its release prepares it again.
 - **Its success ends the task:** the closer ending done, its result is
   the task's: checked against the task's contract as a run's finish is
   (7), and the task closes with it (1), no run claiming it. A

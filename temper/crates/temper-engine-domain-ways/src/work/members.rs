@@ -13,6 +13,7 @@ use temper_engine_domain_forge_vocabulary as forge;
 /// The executor a running work's tool delegates along an edge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Delegates {
+    Any,
     Agent,
     Change,
 }
@@ -28,13 +29,14 @@ pub fn delegated<'a>(
     let mut candidates = List::with_capacity(8);
     for edge in &from.delegates {
         let recipe = recipes.named(&edge.recipe).expect("a held delegate edge names a recipe");
-        let eligible = match &recipe.template.executor {
-            RecipeExecutor::Agent(_) => executor == Delegates::Agent,
-            RecipeExecutor::Procedure { connector, code } => {
-                *connector == forge && *code == change_code && executor == Delegates::Change
-            }
-            RecipeExecutor::Person(_) => false,
-        };
+        let eligible = executor == Delegates::Any
+            || match &recipe.template.executor {
+                RecipeExecutor::Agent(_) => executor == Delegates::Agent,
+                RecipeExecutor::Procedure { connector, code } => {
+                    *connector == forge && *code == change_code && executor == Delegates::Change
+                }
+                RecipeExecutor::Person(_) => false,
+            };
         if eligible {
             if requested == Some(&recipe.name) {
                 return Ok(recipe);

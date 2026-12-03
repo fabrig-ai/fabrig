@@ -241,6 +241,7 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         name: None,
         work: 0,
         recipe: None,
+        kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
         closer: None,
@@ -965,6 +966,7 @@ pub fn assignment_with_settings(
 ) -> temper_engine_domain::Assignment {
     let task = task_record(7);
     temper_engine_domain::Assignment {
+        in_work: false,
         charter: 1,
         task: 7,
         attempt: 2,

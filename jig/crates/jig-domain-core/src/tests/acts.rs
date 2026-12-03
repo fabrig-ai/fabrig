@@ -778,7 +778,7 @@ fn task_controls_owner_changes_priorities_and_note_scopes_share_their_judges() {
     }
 }
 
-fn sign_in(core: &mut Core, limits: &Limits) {
+pub(super) fn sign_in(core: &mut Core, limits: &Limits) {
     let identity = core.people.identity(1).unwrap().clone();
     let mut out = Queue::uncapped();
     people::step(
@@ -798,15 +798,51 @@ fn sign_in(core: &mut Core, limits: &Limits) {
     assert_eq!(core.people.person(9, Time::ZERO, Wall::EPOCH), Some(1));
 }
 
-fn ask_now(core: &mut Core, limits: &Limits, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
-    let people::Reply::Outcome(outcome) = ask_reply(core, limits, key, ask) else {
-        panic!("one terminal keyed outcome")
-    };
+pub(super) fn amend_task(
+    core: &mut Core,
+    limits: &Limits,
+    key: u8,
+    task: u64,
+    amendment: people::Amendment,
+) -> people::Outcome {
+    let row = core.tasks.task(task).expect("amendment target");
+    ask_now(
+        core,
+        limits,
+        key,
+        people::PartyIntent::one(
+            contract::requests::ApplicationScope::Project(row.project),
+            ops::Op::Amend {
+                task,
+                revision: row.revisions.spec,
+                change: ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        ),
+    )
+}
+
+pub(super) fn ask_now(core: &mut Core, limits: &Limits, key: u8, ask: people::PartyIntent) -> people::Outcome {
+    let (outcome, _) = ask_with_outputs(core, limits, key, ask);
     outcome
 }
 
-fn ask_reply(core: &mut Core, limits: &Limits, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
-    let out = step(
+pub(super) fn ask_with_outputs(
+    core: &mut Core,
+    limits: &Limits,
+    key: u8,
+    ask: people::PartyIntent,
+) -> (people::Outcome, Queue<Output>) {
+    let out = ask_outputs(core, limits, key, ask);
+    let people::Reply::Outcome(outcome) = reply_in(&out) else { panic!("one terminal keyed outcome") };
+    (outcome, out)
+}
+
+fn ask_reply(core: &mut Core, limits: &Limits, key: u8, ask: people::PartyIntent) -> people::Reply {
+    reply_in(&ask_outputs(core, limits, key, ask))
+}
+
+fn ask_outputs(core: &mut Core, limits: &Limits, key: u8, ask: people::PartyIntent) -> Queue<Output> {
+    step(
         core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
         CoreEvent::Act {
@@ -822,8 +858,11 @@ fn ask_reply(core: &mut Core, limits: &Limits, key: u8, ask: jig_domain_people::
             carrying: None,
             models: Box::new([]),
         },
-    );
-    for row in &out {
+    )
+}
+
+fn reply_in(out: &Queue<Output>) -> people::Reply {
+    for row in out {
         if let Output::Port(Request::Held(held)) = row
             && let Peer::Party(crate::engine::party::Out::Reply { reply, .. }) = held
         {

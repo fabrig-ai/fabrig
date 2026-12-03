@@ -1178,13 +1178,18 @@ pub enum Word {
     HomeTileIdle,
     HomeTileQueuedIdle,
     HomeTileOnYou,
+    HomeTileOnYouNow,
     HomeTileHeld,
+    HomeTileHeldNow,
     HomeTileOnOthers,
+    HomeTileOnOthersNow,
     HomeTileMoved,
+    HomeTileMovedNow,
     HomeTileBatchOne,
     HomeTileBatchMany,
     HomeTileFirstChange,
     HomeTileChecksRunning,
+    HomeTileChecksStarted,
     HomeTileWaiting,
     HomeTileWaitingBehind,
     HomeTilePreparing,
@@ -2501,7 +2506,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3075;
+const PHRASES: u32 = 3080;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2534,10 +2539,10 @@ const PHRASES: u32 = 3075;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5828;
+const SEGMENTS: u32 = 5841;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71005;
-const ALL: [Word; 2316] = [
+const ENGLISH_BYTES: u32 = 71056;
+const ALL: [Word; 2321] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3650,13 +3655,18 @@ const ALL: [Word; 2316] = [
     Word::HomeTileIdle,
     Word::HomeTileQueuedIdle,
     Word::HomeTileOnYou,
+    Word::HomeTileOnYouNow,
     Word::HomeTileHeld,
+    Word::HomeTileHeldNow,
     Word::HomeTileOnOthers,
+    Word::HomeTileOnOthersNow,
     Word::HomeTileMoved,
+    Word::HomeTileMovedNow,
     Word::HomeTileBatchOne,
     Word::HomeTileBatchMany,
     Word::HomeTileFirstChange,
     Word::HomeTileChecksRunning,
+    Word::HomeTileChecksStarted,
     Word::HomeTileWaiting,
     Word::HomeTileWaitingBehind,
     Word::HomeTilePreparing,
@@ -6019,13 +6029,18 @@ impl Word {
             Self::HomeTileIdle => 10252,
             Self::HomeTileQueuedIdle => 10253,
             Self::HomeTileOnYou => 10245,
+            Self::HomeTileOnYouNow => 10278,
             Self::HomeTileHeld => 10246,
+            Self::HomeTileHeldNow => 10279,
             Self::HomeTileOnOthers => 10247,
+            Self::HomeTileOnOthersNow => 10280,
             Self::HomeTileMoved => 10248,
+            Self::HomeTileMovedNow => 10281,
             Self::HomeTileBatchOne => 10269,
             Self::HomeTileBatchMany => 10270,
             Self::HomeTileFirstChange => 10271,
             Self::HomeTileChecksRunning => 10272,
+            Self::HomeTileChecksStarted => 10282,
             Self::HomeTileWaiting => 10273,
             Self::HomeTileWaitingBehind => 10274,
             Self::HomeTilePreparing => 10275,
@@ -7497,11 +7512,11 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     }
 
     // The branch is a wire name; the activity and its short span are closed words (client/pages/home.md, 1.1).
-    if word == Word::HomeTileMoved && !last {
+    if word == Word::HomeTileMovedNow || word == Word::HomeTileMoved && !last {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.project_status_branch);
     }
     if [Word::HomeTileActivitySpan, Word::HomeTileChecksRunning].contains(&word) {
-        return Ok(12); // "ending round", "gate running", or a short span such as "under 1 min".
+        return Ok(12); // "ending round", "gate running", or a short span.
     }
 
     // Copy titles retain every 100-byte org, slash, 100-byte name, comma and space (3.5).
@@ -8801,13 +8816,18 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeTileIdle => (&[b"idle ", b""], &[Number]),
         Word::HomeTileQueuedIdle => (&[b"queued ", b" \xc2\xb7 idle ", b""], &[Number, Number]),
         Word::HomeTileOnYou => (&[b"", b" on you, oldest ", b""], &[Number, Name]),
+        Word::HomeTileOnYouNow => (&[b"", b" on you"], &[Number]),
         Word::HomeTileHeld => (&[b"", b" held, oldest ", b""], &[Number, Name]),
+        Word::HomeTileHeldNow => (&[b"", b" held"], &[Number]),
         Word::HomeTileOnOthers => (&[b"", b" on others, oldest ", b""], &[Number, Name]),
+        Word::HomeTileOnOthersNow => (&[b"", b" on others"], &[Number]),
         Word::HomeTileMoved => (&[b"", b" moved ", b" ago"], &[Name, Name]),
+        Word::HomeTileMovedNow => (&[b"", b" moved just now"], &[Name]),
         Word::HomeTileBatchOne => (&[b"batch of 1 change"], &[]),
         Word::HomeTileBatchMany => (&[b"batch of ", b" changes"], &[Number]),
         Word::HomeTileFirstChange => (&[b"1 change"], &[]),
         Word::HomeTileChecksRunning => (&[b"checks running ", b""], &[Name]),
+        Word::HomeTileChecksStarted => (&[b"checks running"], &[]),
         Word::HomeTileWaiting => (&[b"", b" waiting"], &[Number]),
         Word::HomeTileWaitingBehind => (&[b"", b" waiting behind"], &[Number]),
         Word::HomeTilePreparing => (&[b"preparing"], &[]),
@@ -10527,6 +10547,7 @@ impl Words {
         let next = next_tick(at, now, elapsed, unit, self.zone_minutes);
         let said = match form {
             TimeForm::Looked => self.looked_span(minutes),
+            TimeForm::ShortSpan if minutes == 0 => Box::default(),
             TimeForm::ShortSpan if unit == Some(HOUR) => self.say(Word::TimeHours, &[Hole::Number(elapsed / HOUR)]),
             TimeForm::Span | TimeForm::ShortSpan => self.time_span(minutes),
             TimeForm::Ago if minutes == 0 => self.say(Word::TimeJustNow, &[]),

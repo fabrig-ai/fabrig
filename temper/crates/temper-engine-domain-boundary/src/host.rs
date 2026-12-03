@@ -18,6 +18,7 @@ pub struct IncomingCall {
     pub writes: bool,
     pub deadline: Duration,
     pub decoded: CallInput,
+    pub start_contract: bool,
 }
 
 #[derive(Hash, Debug)]
@@ -85,6 +86,7 @@ pub enum HostDelivery {
         job: Option<skein_forge::api::JobAttempt>,
         page: Option<(u32, u32)>,
         ask: AskHow,
+        start_view: bool,
         answer: CallAnswer,
     },
     /// The committed typed word before transport rendering.

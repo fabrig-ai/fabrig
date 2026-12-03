@@ -161,6 +161,8 @@ record Recipe = d::Recipe { delegates slice, parameters slice }
 record Recipes = d::Recipes { parameters slice, recipes slice }
 record RecipeCount = d::RecipeCount
 record WorkRecord = d::WorkRecord { recipes boxed }
+record WorkRecipes = d::WorkRecipes
+enum KeptWorkRecipes by hand
 record WorkStamp by hand
 record Member by hand # one creation without its optional recurring template
 record RecurringTemplate by hand # framed members must not recur

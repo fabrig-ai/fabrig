@@ -139,7 +139,8 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     world.front().reply_in_pieces(PARTS);
     let mut tui = Tui::start(&mut world, TUI, None);
     tui.press(&mut world, vec![Key::Paste(front::printed_link()), Key::Enter]);
-    tui.run(&mut world, fixtures::WITHIN);
+    // Sign-in time precedes the launchpad's own wait for its reads.
+    tui.run(&mut world, fixtures::WITHIN.saturating_add(LAUNCHPAD_WAIT));
     let text = tui.text();
     for words in [CONNECTED, "Ask temper", PROJECTS, "● Live"] {
         assert!(text.contains(words), "missing {words:?}: {text}");

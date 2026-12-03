@@ -34,7 +34,7 @@ pub struct BriefDocument {
 }
 
 /// Which forge context the connector owns for a brief.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum BriefSource {
     /// A document at its branch head.
     Document,
@@ -52,6 +52,24 @@ pub enum BriefSource {
     Documents { directory: u64, from: DocumentsBrief },
     /// The chat's exits from the project's newest good ways revision.
     Exits { project: u32 },
+    /// A role's grant, applied to the project's newest good ways revision.
+    Ways { project: u32, grant: BriefGrant },
+    /// The delegate edges of this task's recipe in its work's record.
+    Recipes { delegates: Box<[BriefRecipe]> },
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum BriefGrant {
+    ProjectDefault,
+    Named(Box<[Box<[u8]>]>),
+    Fault(Box<[u8]>),
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct BriefRecipe {
+    pub name: Box<[u8]>,
+    pub subject: &'static [u8],
+    pub at_most: Option<u32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -3532,13 +3550,14 @@ pub enum Event {
         task: u64,
         repository: skein_forge::api::Repository,
     },
-    /// Read fresh containment for the named closer step.
+    /// Read fresh containment for the named closer step, optionally proving an unchanged repair.
     CheckCloser {
         task: u64,
         step: u64,
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         base: Box<[u8]>,
+        repair: Option<skein_forge::api::Commit>,
     },
     /// A change's task ending before its resources finish releasing.
     ChangeEnding {

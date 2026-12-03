@@ -731,9 +731,36 @@ fn the_porter_owns_and_controls_its_follows() {
 }
 
 #[test]
+fn the_standing_roles_choose_by_the_ways_in_their_briefs() {
+    let engine = single_engine();
+    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
+    for number in [13, 14, 15, 16] {
+        let charter = defaults.charters.iter().find(|charter| charter.number == number).unwrap();
+        let shared = core::str::from_utf8(&charter.policy.instructions).unwrap();
+        assert!(
+            shared.contains("Start work with `start`; choose a way by its words in your brief's *Ways*."),
+            "charter {number} must tell the role how to choose a way"
+        );
+        let later = core::str::from_utf8(&charter.parts[1].instructions).unwrap();
+        assert!(
+            later.contains("Use `start`; choose by the words in *Ways*."),
+            "charter {number} must give the same guidance on later wakes"
+        );
+    }
+}
+
+#[test]
+fn stock_goal_charters_let_changes_default_to_the_held_branch() {
+    let set = crate::stock::charter_set();
+    for (name, words) in [("goal", set.goal), ("designer", set.designer), ("coordinator", set.coordinator)] {
+        assert!(!words.unwrap().contains(r#""landing": "goal""#), "{name} names a landing instead of inheriting it");
+    }
+}
+
+#[test]
 fn area_owning_stock_roles_propose_words_where_the_areas_are_held() {
     const SETTING: &str = "Propose changes to your own rules, wakes or budget with `propose_settings`. ";
-    const AREA: &str = "Propose your own area's words with `change` in the home's `.temper/areas.toml` if it holds one, else with `propose_settings`.";
+    const AREA: &str = "Propose your own area's words with `start` in the home's `.temper/areas.toml` if it holds one, else with `propose_settings`.";
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     for (number, own_area_words) in [(13, true), (14, false), (15, true), (16, true)] {
@@ -973,8 +1000,8 @@ fn goals_changes_and_roles_open_with_titles_for_a_person() {
         .split("\n\n")
         .find(|paragraph| paragraph.starts_with("Titles, for a goal and the person's chat:"))
         .expect("titles paragraph");
-    let sentence = "Open the words of each goal and change you start with a title line: at most 60 characters naming the work in plain words, with no draft codes or internal names, as Store shape · history in task logs; the rest follows on the lines below.";
-    assert!(titles.contains(sentence));
+    let rule = "with a title line: at most 60 characters naming the work in plain words, with no draft codes or internal names, as Store shape · history in task logs; the rest follows on the lines below.";
+    assert!(titles.contains(&format!("Open the words of each goal and change you start {rule}")));
     assert!(!words.contains("Store shape S7"));
     for words in [
         include_str!("../stock/role.md"),
@@ -983,7 +1010,7 @@ fn goals_changes_and_roles_open_with_titles_for_a_person() {
         include_str!("../stock/porter.md"),
     ] {
         let shared = words.strip_prefix("## shared\n").unwrap().split_once("## part, on:").unwrap().0;
-        assert!(shared.contains(sentence));
+        assert!(shared.contains(&format!("Open the words of each start {rule}")));
         assert!(!words.contains("Store shape S7"));
     }
 }
@@ -1077,13 +1104,13 @@ fn the_triager_sorts_reds_before_repairing() {
         ),
         "your person reads it under Decided for you",
         "Product decision or bigger issue the red surfaces: `escalate` with `because` `decision`",
-        "A repair goal's product question goes the same way",
+        "A repair's product question goes the same way",
         "Flake: a failure of load or of the machine that failed again alone; `drop` it, saying so",
         "On a refusal, do what its words say",
         "Escalate if told `ask before repairing` or if funds are short",
-        "At the live repair goal cap, wait for a repair goal to end",
+        "At the live repair cap, wait for a repair to end",
         "If an escalation is still open, wait for its answer",
-        "On an overturned repair, `cancel` its goal if it is still live",
+        "On an overturned repair, `cancel` its task if it is still live",
     ] {
         assert!(reds.contains(rule), "{rule}");
     }
@@ -1101,7 +1128,7 @@ fn the_triager_is_told_to_group_findings_and_ask_once_a_group() {
     let (grouping, _) = grouping.split_once("\n\nA red after landing").expect("red guidance after grouping");
     for rule in [
         "the findings one act would settle, by what they are",
-        "For findings other than reds, when a choice starts goals, first call `decided` with kind `findings` and no paths",
+        "For findings other than reds, when a choice starts work, first call `decided` with kind `findings` and no paths",
         "On Decided, carry out your recommended choice; your person reads it under Decided for you",
         "On Ask, `escalate` with `because` `decision`",
         "call the `finding` tool's `escalate` once a group",
@@ -1117,7 +1144,7 @@ fn the_triager_is_told_to_group_findings_and_ask_once_a_group() {
             "`answered` and, in `words`, a title line as for a routine repair, then an empty line and the decision.",
         ),
         "Otherwise `backlog`, `drop` or `hand` as the answer's words say",
-        "For other findings, carry the answer out one act a finding with the `finding` tool and the goals you start; a reply in words is your person's direction",
+        "For other findings, carry the answer out one act a finding with the `finding` tool and the work you start; a reply in words is your person's direction",
     ] {
         assert!(grouping.contains(rule), "{rule}");
     }
@@ -1141,15 +1168,15 @@ fn the_triager_writes_what_its_person_reads_in_plain_words() {
         concat!(
             "Write what your person reads for someone who knows software but not this code. ",
             "A question is one sentence that says what's wrong and what to decide: ",
-            "\"Should a goal fix repositories getting stuck when a permission check fails?\" ",
+            "\"Should we fix repositories getting stuck when a permission check fails?\" ",
             "Context is at most four sentences: what happened, what it means for the project, ",
             "and what you know and don't (\"found by reading the code; not seen happen\"). ",
             "Use the work's own plain terms. Write no file paths, function or type names, seeds, ",
-            "run, goal or finding numbers, tier names, or shorthand of your own. ",
+            "run, task or finding numbers, tier names, or shorthand of your own. ",
             "Round figures so they read: 2.52 MB against a 2.3 MB limit. ",
             "The card names the findings and marks the recommended choice, so your words do neither. ",
             "Each choice is a plain act on one line. You carry out the answer yourself: ",
-            "never ask your person to start a goal or to tell you its number.",
+            "never ask your person to start the work or to tell you its number.",
         )
     );
     assert!(following.starts_with("For reds, if the answer takes the repair choice"));

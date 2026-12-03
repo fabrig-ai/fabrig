@@ -11,6 +11,7 @@ fn held(decision: &Decision) -> bool {
         Decision::ReadReport
         | Decision::HoldReport
         | Decision::Check
+        | Decision::CheckRepair { .. }
         | Decision::Wait
         | Decision::Make(_)
         | Decision::Supersede { .. }

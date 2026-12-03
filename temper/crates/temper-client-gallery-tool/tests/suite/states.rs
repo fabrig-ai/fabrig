@@ -2825,7 +2825,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::Named { role: Role::Link, name: "Running" },
-            Part::Text { text: "implementer 5" },
+            Part::StyledText {
+                style: temper_client_view::look::HOME_TILE_RUNNING,
+                text: &["agent 1", "goal 2", "implementer 5", "job 1", "other 2", "other 4"],
+            },
             Part::Text { text: "queued 2 · idle 1" },
             Part::Text { text: "2 on others, oldest 5 min" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },

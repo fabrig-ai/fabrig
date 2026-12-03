@@ -66,6 +66,9 @@ pub fn line() -> TaskLine {
     };
     TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip: Chip {
             name: None,
             task: TASK,

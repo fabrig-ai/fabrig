@@ -87,6 +87,9 @@ pub fn task_line_record() -> w::TaskLine {
 pub fn task_line_record_with_chip(chip: w::Chip) -> w::TaskLine {
     w::TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip,
         project: 7,
         tracked: Some(19),

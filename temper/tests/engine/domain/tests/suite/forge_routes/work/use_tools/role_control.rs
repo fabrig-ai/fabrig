@@ -1,7 +1,13 @@
 //! Standing roles' raw batches and amendments at the host call boundary.
 use super::*;
 use jig_domain_core::test_access;
+use temper_engine_domain_translate::CHANGE_CODE;
 use temper_engine_domain_world::fixtures::{report_delegate, task_amendment};
+
+const RAW_CHANGE_REFUSAL: &[u8] = b"a standing role starts work with start, not the raw forge change procedure";
+const RAW_AGENT_REFUSAL: &[u8] = b"a standing role starts work with start; a raw agent must be an untracked leaf without delegation, named resources or holdings";
+const FORGE_CONNECTOR: u16 = 1;
+const PROJECTS_WITHOUT_WAYS: [fn() -> World; 2] = [read_only_stock, no_home];
 
 fn leaf() -> engine::Delegate {
     let mut member = report_delegate(b"Read the examples", Box::new([]));
@@ -15,6 +21,12 @@ fn tracked() -> engine::Delegate {
     member
 }
 
+fn raw_change() -> engine::Delegate {
+    let mut member = leaf();
+    member.executor = tasks::Executor::Procedure { connector: FORGE_CONNECTOR, code: CHANGE_CODE };
+    member
+}
+
 fn proposing_world() -> World {
     let mut defaults = goal_branch::stock_defaults();
     let propose = core::ToolFamilies::JIG.propose.0;
@@ -25,7 +37,31 @@ fn proposing_world() -> World {
     unadopted_with(&defaults)
 }
 
-fn person_task(person: u64) -> engine::Delegate {
+fn read_only(mut world: World) -> World {
+    // A read-only home gives the raw agent no implicit branch holding.
+    fake::grant(&mut world.fake, b"org/repo", 1, raw::Permission::Read);
+    fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Read);
+    world
+}
+
+fn read_only_stock() -> World {
+    adopted(read_only(proposing_world()))
+}
+
+fn no_home() -> World {
+    let mut world = proposing_world();
+    world.declare_settings_kinds();
+    world.sign_in();
+    world
+}
+
+fn batch_role(world: &mut World) -> engine::Assignment {
+    worker(world);
+    role(world)
+}
+
+fn person_task(world: &World, role: &engine::Assignment) -> engine::Delegate {
+    let tasks::Party::Person(person) = live_task(world, role.task).requester else { panic!("role's person") };
     let mut member = report_delegate(b"May I continue?", Box::new([]));
     member.executor = tasks::Executor::Person(tasks::PersonAddress::Person(person));
     member.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
@@ -41,6 +77,23 @@ fn propose(action: engine::ProposedAction) -> Tool {
     Tool::Propose { action, reason: b"Please decide".as_slice().into(), as_holder: false }
 }
 
+fn refuse_batch(world: &mut World, role: &engine::Assignment, call: u64, batch: Box<[engine::Delegate]>, words: &[u8]) {
+    refused_tool(world, role, call, raw(batch.clone()), words);
+    refused_tool(world, role, call + 1, propose(engine::ProposedAction::Batch(batch)), words);
+    assert!(live_task(world, role.task).proposal.is_none(), "the call made no proposal");
+}
+
+fn make_person_and_leaf(world: &mut World, role: &engine::Assignment, call: u64) -> u64 {
+    let person = person_task(world, role);
+    let executor = person.executor;
+    let task = delegated(world, role, call, raw(Box::new([person])));
+    assert_eq!(live_task(world, task).executor(), executor);
+    let task = delegated(world, role, call + 1, raw(Box::new([leaf()])));
+    assert!(live_task(world, task).holdings.is_empty());
+    assert!(test_access::core(world.root.test_engine()).work(task).is_none());
+    task
+}
+
 fn amend(world: &World, target: u64, amendment: tasks::Amendment) -> Tool {
     Tool::Amend { target, revision: live_task(world, target).revisions.spec, keep_parameters: true, amendment }
 }
@@ -53,39 +106,27 @@ fn apply(world: &mut World, role: &engine::Assignment, call: u64, target: u64, e
 
 #[test]
 fn a_role_with_ways_refuses_whole_raw_work_batches_but_makes_person_tasks_and_leaves() {
-    let mut world = proposing_world();
-    // A read-only home gives the raw agent no implicit branch holding.
-    fake::grant(&mut world.fake, b"org/repo", 1, raw::Permission::Read);
-    fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Read);
-    let mut world = method_world(world, super::super::METHOD);
+    let mut world = method_world(read_only(proposing_world()), super::super::METHOD);
     let home = world.root.project_home(PROJECT).expect("adopted home");
     assert!(!home.kinds.push, "read-only home");
     let revision = world.root.project_temper_revision(PROJECT).expect("read home revision");
     assert!(revision.files.iter().any(|file| file.path.as_ref() == WAY_FILE), "{:?}", revision.files);
-    worker(&mut world);
-    let role = role(&mut world);
+    let role = batch_role(&mut world);
     assert_eq!(live_task(&world, role.task).flags.ended_by, tasks::EndedBy::Standing);
-    let tasks::Party::Person(person) = live_task(&world, role.task).requester else { panic!("role's person") };
-    let person_member = person_task(person);
-    let leaf = leaf();
-    let mut delegating = leaf.clone();
+    let person = person_task(&world, &role);
+    let mut delegating = leaf();
     delegating.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
-    let mut change = leaf.clone();
-    change.executor = tasks::Executor::Procedure { connector: 1, code: 2 };
-    for (call, member) in [(91, tracked()), (93, delegating), (95, change)] {
-        let batch = Box::new([person_member.clone(), member]);
-        let words = b"a standing role makes work with change and goal";
-        refused_tool(&mut world, &role, call, raw(batch.clone()), words);
-        refused_tool(&mut world, &role, call + 1, propose(engine::ProposedAction::Batch(batch)), words);
-        assert!(live_task(&world, role.task).proposal.is_none(), "the call made no proposal");
+    for (call, member, words) in [
+        (91, tracked(), RAW_AGENT_REFUSAL),
+        (93, delegating, RAW_AGENT_REFUSAL),
+        (95, raw_change(), RAW_CHANGE_REFUSAL),
+    ] {
+        let batch = Box::new([person.clone(), member]);
+        refuse_batch(&mut world, &role, call, batch, words);
     }
 
-    let task = delegated(&mut world, &role, 97, raw(Box::new([person_member])));
-    assert_eq!(live_task(&world, task).executor(), tasks::Executor::Person(tasks::PersonAddress::Person(person)));
-    let task = delegated(&mut world, &role, 98, raw(Box::new([leaf])));
-    assert!(live_task(&world, task).holdings.is_empty());
-    assert!(test_access::core(world.root.test_engine()).work(task).is_none());
+    let task = make_person_and_leaf(&mut world, &role, 97);
     let mut edit = task_amendment(None, None, b"Choose the model for this plain task");
     edit.llm = Some(llm_choice(0));
     apply(&mut world, &role, 99, task, edit.clone());
@@ -94,15 +135,27 @@ fn a_role_with_ways_refuses_whole_raw_work_batches_but_makes_person_tasks_and_le
 }
 
 #[test]
-fn a_role_without_ways_can_delegate_the_same_tracked_agent() {
-    let mut world = world();
-    worker(&mut world);
-    let role = role(&mut world);
-    let task = delegated(&mut world, &role, 91, raw(Box::new([tracked()])));
-    let row = live_task(&world, task);
-    assert_eq!(row.requester, tasks::Party::Task(role.task));
-    assert_eq!(row.tracked, Some(1));
-    world.oracle_settle();
+fn a_role_without_ways_refuses_raw_work_batches() {
+    for project in PROJECTS_WITHOUT_WAYS {
+        let mut world = project();
+        let role = batch_role(&mut world);
+        let person = person_task(&world, &role);
+        for (call, member, words) in [(91, tracked(), RAW_AGENT_REFUSAL), (93, raw_change(), RAW_CHANGE_REFUSAL)] {
+            let batch = Box::new([person.clone(), member]);
+            refuse_batch(&mut world, &role, call, batch, words);
+        }
+        world.oracle_settle();
+    }
+}
+
+#[test]
+fn a_role_without_ways_still_makes_person_tasks_and_leaves() {
+    for project in PROJECTS_WITHOUT_WAYS {
+        let mut world = project();
+        let role = batch_role(&mut world);
+        make_person_and_leaf(&mut world, &role, 91);
+        world.oracle_settle();
+    }
 }
 
 #[test]

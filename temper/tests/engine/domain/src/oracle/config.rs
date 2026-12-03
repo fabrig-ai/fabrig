@@ -41,6 +41,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
             kinds: c.kinds.clone(),
             defaults: copy_defaults(&c.defaults),
             settings: core::Settings {
+                agent_kind_marks: s.agent_kind_marks.clone(),
                 private_tools: s.private_tools.clone(),
                 endpoints: s.endpoints.clone(),
                 deployment_provider: s.deployment_provider,

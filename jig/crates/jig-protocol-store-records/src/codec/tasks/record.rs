@@ -723,6 +723,7 @@ fn read_before_talk_at(
     Ok(domain::TaskRecord {
         work: 0,
         recipe: None,
+        kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
         closer,
@@ -932,6 +933,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
     let domain::TaskRecord {
         work: _,
         recipe: _,
+        kept_recipes: _,
         recipe_counts: _,
         application_delegate,
         closer,
@@ -1323,13 +1325,25 @@ fn work_stamp(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<Opti
             return Err(wire::Problem { path: wire::paths::WORK_STAMP_COUNTS, reason: skein_codec::Reason::Bound });
         }
     }
-    Ok(Some(wire::WorkStamp { work: source.work, recipe: source.recipe.clone(), counts }))
+    Ok(Some(wire::WorkStamp {
+        work: source.work,
+        recipe: source.recipe.clone(),
+        counts,
+        recipes: match source.kept_recipes.as_deref() {
+            Some(recipes) => Some(wire::KeptWorkRecipes::Names(Box::new(mapped::work_recipes_to_record(recipes)))),
+            None => None,
+        },
+    }))
 }
 
 fn restore_work(row: &mut domain::TaskRecord, stamp: Option<wire::WorkStamp>) {
     if let Some(stamp) = stamp {
         row.work = stamp.work;
         row.recipe = stamp.recipe;
+        row.kept_recipes = match stamp.recipes {
+            Some(wire::KeptWorkRecipes::Names(recipes)) => Some(Box::new(mapped::work_recipes_to_domain(*recipes))),
+            None => None,
+        };
         let mut counts = List::with_capacity(stamp.counts.len());
         for count in stamp.counts.into_boxed() {
             counts.push(mapped::recipe_count_to_domain(count)).expect("one count per stored count");

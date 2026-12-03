@@ -74,7 +74,8 @@ pub fn host_part(
     }
     let families = jig_domain_core::ToolFamilies::JIG;
     let asking = Tools(families.ask.0 | families.settings);
-    for tool in crate::calls::tools_for(Duration::from_secs(1), asking, asking, false, false) {
+    for tool in crate::calls::tools_for(Duration::from_secs(1), asking, asking, crate::calls::WorkTools::Legacy, false)
+    {
         let settings = tool.name.as_ref() == b"propose_settings";
         charter.grants.host_tools = Box::new([tool]);
         let cost = difference(measure(&charter, limits, &endpoints), fixed);
@@ -90,7 +91,7 @@ pub fn host_part(
         Duration::from_secs(1),
         status_family,
         status_family,
-        false,
+        crate::calls::WorkTools::Legacy,
         false,
     );
     let status = difference(measure(&charter, limits, &endpoints), fixed);
@@ -100,7 +101,9 @@ pub fn host_part(
         cost: charter_room::Cost { rendered: status.rendered, owned: status.owned, encoded: status.encoded },
     });
     let message = Tools(jig_domain_core::ToolFamilies::JIG.message.0);
-    for tool in crate::calls::copy_chat_tools(Duration::from_secs(1), message, message, false) {
+    for tool in
+        crate::calls::copy_chat_tools(Duration::from_secs(1), message, message, crate::calls::WorkTools::Legacy, false)
+    {
         if tool.name.as_ref() == b"decided" {
             charter.grants.host_tools = Box::new([tool]);
             table.copy_answer = difference(measure(&charter, limits, &endpoints), fixed);
@@ -109,16 +112,17 @@ pub fn host_part(
     let widest = temper_engine_domain::RunPolicy::EVERY_FAMILY;
     for spec in crate::calls::SPECS {
         use crate::calls::Offer;
-        if !spec.offer.allows(widest, widest, false) {
+        if !spec.offer.allows(widest, widest, false, false) {
             continue;
         }
         let family = match spec.offer {
             Offer::Every => None,
             Offer::Family(family) => Some(family.0),
+            Offer::Work { .. } => Some(families.delegate.0),
             Offer::Settings { asking: _ } => Some(jig_domain_core::ToolFamilies::JIG.settings),
             Offer::Asking | Offer::More => unreachable!("conditional tools are not in the family measurement"),
         };
-        // The table measures a non-standing Change run, at the widest authority.
+        // The legacy goal and change together bound either unified start offer.
         let mut tool = crate::calls::declaration(spec, Duration::from_secs(1), true, false);
         // Charter 1's finite runs carry the reserved message and its wind-down words.
         tool.reserve = tool.name.as_ref() == b"message";

@@ -47,7 +47,7 @@ fn model_read_offer_depends_on_more_and_excludes_asking() {
         (Tools(families.read.0), Tools(families.read.0), false, None),
         (Tools(families.ask.0), Tools(families.ask.0), true, None),
     ] {
-        let tools = super::tools_for(Duration::from_secs(1), charter, authority, false, more);
+        let tools = super::tools_for(Duration::from_secs(1), charter, authority, crate::calls::WorkTools::Legacy, more);
         let read = tools.iter().find(|tool| tool.name.as_ref() == b"read_models");
         assert_eq!(
             read.map(|tool| (
@@ -119,16 +119,25 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
         "read_issues",
         "read_ci",
     ];
+    let mut recipe_goal = List::with_capacity(23);
+    recipe_goal.push("start").unwrap();
+    for name in goal {
+        if name != "goal" && name != "change" {
+            recipe_goal.push(name).unwrap();
+        }
+    }
+    assert_eq!(recipe_goal.len(), 23);
     let coder = ["mark_read", "message", "introduce", "read_task", "read_docs", "read_forge", "read_issues", "read_ci"];
     let reviewer = ["read_task", "read_docs", "read_forge", "read_issues", "read_ci"];
-    for (number, families, authority, names, bound) in [
-        (5, Tools(1_023), authority, goal.as_slice(), 14_336),
-        (2, Tools(514), producer, coder.as_slice(), 4_096),
-        (4, Tools(512), authority, reviewer.as_slice(), usize::MAX),
+    for (number, families, authority, names, bound, work) in [
+        (5, Tools(1_023), authority, goal.as_slice(), 14_336, crate::calls::WorkTools::Legacy),
+        (5, Tools(1_023), authority, recipe_goal.as_slice(), 14_336, crate::calls::WorkTools::Recipe),
+        (2, Tools(514), producer, coder.as_slice(), 4_096, crate::calls::WorkTools::Legacy),
+        (4, Tools(512), authority, reviewer.as_slice(), usize::MAX, crate::calls::WorkTools::Legacy),
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).unwrap();
         assert_eq!(charter.policy.tools, families);
-        let tools = super::tools_for(Duration::from_secs(1), charter.policy.tools, authority, false, false);
+        let tools = super::tools_for(Duration::from_secs(1), charter.policy.tools, authority, work, false);
         assert_eq!(tools.len(), names.len(), "charter {number}: tool count");
         for name in names {
             let mut present = false;
@@ -268,4 +277,57 @@ fn has_member(schema: &Value, path: &[&[u8]]) -> bool {
 fn field<'a>(value: &'a Value, key: &[u8]) -> Option<&'a Value> {
     let Value::Object(fields) = value else { panic!("schema object") };
     fields.iter().find(|(name, _)| name.as_ref() == key).map(|(_, value)| value)
+}
+
+#[test]
+fn start_offers_the_callers_members_and_only_with_control_its_plan() {
+    use crate::calls::WorkTools;
+    use jig_domain_tasks::Tools;
+    const ROLE: &[&[u8]] = &[b"way", b"into", b"ci", b"up_to_date", b"approvals", b"priority", b"deadline"];
+    const RECIPE: &[&[u8]] = &[b"recipe", b"advisor", b"agree"];
+    const PLAN: &[&[u8]] = &[b"name", b"after", b"merge", b"repairs", b"producer", b"llm", b"questions"];
+    let families = jig_domain_core::ToolFamilies::JIG;
+    for work in [WorkTools::Legacy, WorkTools::Standing, WorkTools::Recipe] {
+        let unified = work != WorkTools::Legacy;
+        for (delegate, plan) in [(false, true), (true, false), (true, true)] {
+            let bits = if delegate { families.delegate.0 } else { 0 } | if plan { families.control.0 } else { 0 };
+            let mut assignment = crate::tests::assignment();
+            assignment.run.policy.tools = Tools(1_023);
+            assignment.run.authority.tools = Tools(bits);
+            assignment.in_work = work == WorkTools::Recipe;
+            if work == WorkTools::Standing {
+                assignment.run.ended_by = jig_domain_tasks::EndedBy::Standing;
+            }
+            let tools = crate::charter(&assignment).grants.host_tools;
+            let tool = |name: &[u8]| tools.iter().find(|tool| tool.name.as_ref() == name);
+            assert_eq!(tool(b"goal").is_some(), delegate && !unified);
+            assert_eq!(tool(b"change").is_some(), delegate && !unified);
+            assert_eq!(tool(b"start").is_some(), delegate && unified);
+            let Some(start) = tool(b"start") else { continue };
+            assert_eq!(start.description.as_ref(), b"Start a way your grant names, or a recipe your work delegates, as your brief lists them; hear what happened.");
+            assert_eq!(
+                tool(b"delegate").unwrap().description.as_ref(),
+                b"Batch direct delegates within authority. tracked {priority}: lower first. To start work, call start."
+            );
+            let schema = json::parse(&start.schema).unwrap();
+            for (members, offered) in [
+                ([b"words".as_slice(), b"repository", b"batch"].as_slice(), true),
+                (ROLE, work == WorkTools::Standing),
+                (RECIPE, work == WorkTools::Recipe),
+                (PLAN, plan),
+                ([b"branch".as_slice(), b"landing"].as_slice(), false),
+            ] {
+                for member in members {
+                    assert_eq!(has_member(&schema, &[member]), offered, "{work:?} {plan}: {member:?}");
+                }
+            }
+            for tool in [start, tools.iter().find(|tool| tool.name.as_ref() == b"delegate").unwrap()] {
+                assert!(tool.name.len() + tool.description.len() + tool.schema.len() <= 1024);
+                for forbidden in [b"goal".as_slice(), b"milestone", b"call change", b"`change`", b"change tool"] {
+                    assert!(skein_lib::bytes::find(&tool.description, forbidden).is_none());
+                    assert!(skein_lib::bytes::find(&tool.schema, forbidden).is_none());
+                }
+            }
+        }
+    }
 }

@@ -19,7 +19,7 @@ fn touch(core: &mut Core, task: u64, input: PartInput) {
     if ended {
         for kind in core.config.part_kinds() {
             if input.uses(kind.inputs, kind.connector) {
-                core.ended_parts_changed();
+                core.ended_rows_changed();
                 break;
             }
         }

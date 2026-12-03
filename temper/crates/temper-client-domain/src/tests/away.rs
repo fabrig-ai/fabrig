@@ -492,6 +492,9 @@ fn goal_line() -> c::TaskLine {
     let budget = task.chip.details.details.budget.clone();
     c::TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip: task.chip,
         project: f::PROJECT,
         requester: c::Requester::Person(f::PARTY),

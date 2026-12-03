@@ -195,6 +195,7 @@ fn call(task: u64, attempt: u64, completion: u32) -> Event {
     Event::Worker(WorkerInput::Call {
         channel: CHANNEL,
         call: Box::new(crate::IncomingCall {
+            start_contract: false,
             run: Token::new(task),
             attempt: Token::new(attempt),
             name: Box::from(completion.to_be_bytes()),
@@ -330,6 +331,7 @@ fn a_held_jig_call_replay_needs_no_render_context() {
     let arrive = Event::Worker(WorkerInput::Call {
         channel: CHANNEL,
         call: Box::new(crate::IncomingCall {
+            start_contract: false,
             run,
             attempt,
             name: name.into(),

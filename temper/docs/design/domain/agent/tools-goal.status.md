@@ -1,6 +1,7 @@
 # tools-goal: status
 
-2026-11-30. Where the tree's code lags or departs from [tools-goal.md](tools-goal.md).
+2026-12-03. Where the tree's code lags or departs from [tools-goal.md](tools-goal.md).
+
 
 - **Not yet:** 1: no supplied owned-forge live result establishes the
   `live-change-call` request's plain change through the shipped chat's own

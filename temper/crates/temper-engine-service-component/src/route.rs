@@ -532,8 +532,8 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
                 answer: jig_domain_core::SettledAnswer::Host { error, body },
             }));
         }
-        root::HostDelivery::Render { to, answer, tool, key, read, job, page, ask, .. } => {
-            render_host(engine, to, &answer, &tool, key, read.as_deref(), job, page, ask);
+        root::HostDelivery::Render { to, answer, tool, key, read, job, page, ask, start_view, .. } => {
+            render_host(engine, to, &answer, &tool, key, read.as_deref(), job, page, ask, start_view);
         }
         delivery @ (root::HostDelivery::Message { .. } | root::HostDelivery::Answer { .. }) => {
             let (channel, down) = crate::tools::send_host(Box::new(delivery)).expect("wire host delivery");
@@ -553,6 +553,7 @@ fn render_host(
     job: Option<skein_forge::api::JobAttempt>,
     page: Option<(u32, u32)>,
     ask: root::AskHow,
+    start_view: bool,
 ) {
     let bytes =
         engine.env.limits.call_answer_bytes.saturating_sub(u32::try_from(tool.len()).expect("bounded tool name"));
@@ -566,7 +567,8 @@ fn render_host(
     let event = if let Some(read) = read {
         crate::tools::render_read(to, answer, read, bytes.min(receiving), forge)
     } else {
-        crate::tools::render_for_task_page(to, answer, tool, bytes, key.task, receiving, forge, job, page, ask)
+        let render_tool = if start_view && tool == b"delegate" { b"start" } else { tool };
+        crate::tools::render_for_task_page(to, answer, render_tool, bytes, key.task, receiving, forge, job, page, ask)
     };
     engine.events.push(event);
     if let Some(reason) = temper_engine_smith::unasked_kind(answer) {

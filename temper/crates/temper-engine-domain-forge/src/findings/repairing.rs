@@ -29,13 +29,8 @@ impl Domain {
                 return Err(FindingRefusal::Words(b"findings".as_slice().into()));
             }
         }
-        // Ordinary repairs take the whole text, including lines past the row's why.
-        let words_fit = if act.answered.is_some() {
-            crate::settings::words_fit(&act.words, 4096)
-        } else {
-            !act.words.is_empty() && super::body_fits(&act.words)
-        };
-        if !words_fit {
+        // Both routine and answered repairs can open with a title and an empty line.
+        if act.words.is_empty() || !super::body_fits(&act.words) {
             return Err(FindingRefusal::Words(b"words".as_slice().into()));
         }
         let mut rows = List::with_capacity(16);

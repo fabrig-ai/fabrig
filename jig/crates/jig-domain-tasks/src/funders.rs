@@ -683,19 +683,17 @@ pub(crate) fn original_period(domain: &Domain, number: u64) -> Option<Period> {
     None
 }
 
-/// Placement follows the requester tree across independently funded work roots.
+/// Placement follows the requester tree across independently pool-funded tasks.
 pub(crate) fn tree_period(domain: &Domain, mut number: u64) -> Option<Period> {
     for _ in 0..domain.names.len() {
         let row = record(domain, number)?;
         number = match row.funder {
             Funder::Task(funder) => funder,
-            Funder::Pool { .. } if row.work == number => match row.requester {
+            Funder::Pool { .. } => match row.requester {
                 crate::Party::Task(parent) => parent,
                 crate::Party::Person(_) | crate::Party::Deployment { .. } => return original_period(domain, number),
             },
-            Funder::Pool { .. } | Funder::Period { .. } | Funder::Recurring { .. } => {
-                return original_period(domain, number);
-            }
+            Funder::Period { .. } | Funder::Recurring { .. } => return original_period(domain, number),
         };
     }
     None

@@ -99,6 +99,7 @@ pub struct ProjectSummary {
 pub struct SummaryName {
     pub name: Box<[u8]>,
     pub count: u32,
+    pub mark: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
