@@ -127,7 +127,7 @@ fn a_stop_without_a_reason_is_usage_exit_two() {
 #[cfg(test)]
 #[test]
 fn chat_start_refuses_way_before_a_directory_opens() {
-    for template in [&[][..], &[b"--template".as_slice(), b"chat"][..]] {
+    for template in [&[][..], &[b"--template".as_slice(), b"ask-temper"][..]] {
         let mut argv: Vec<&[u8]> =
             vec![b"unused", b"chat", b"start", b"--project", b"shop", b"hello", b"--key", b"chat"];
         argv.extend_from_slice(template);

@@ -6,10 +6,9 @@ A chat is a conversation between a party and an agent in a project: an untracked
 
 ## What it is
 
-- **A chat is a task** labelled `chat`, made from its project's chat
-  template, template 1 by default, or another offered chat template:
-  its charter, its budget rule and its model.
-  It is untracked, has no deadline, and keeps its transcript.
+- **A chat is a task** labelled `chat` that keeps its transcript. A chat
+  with a copy uses the project's chat recipe. A chat without a copy uses
+  a template, which gives it a charter, a budget rule and a model.
 - **Ask temper,** template 5 under charter 11 in the stock, explains temper
   and this project's settings, and turns how you describe your work into
   a proposal of settings. Describe it in your words, paste a text, or
@@ -125,23 +124,25 @@ A chat is a conversation between a party and an agent in a project: an untracked
   run received. For individual turns, `task activity TASK` gives the
   attempt and turn as `A.T`; `task turn TASK A.T` reads its parts, with
   `--part PART --from OFFSET` to follow a cut part's continuation.
-- **ctl:** `chat start --template chat` starts this kind of chat in a
-  project. Without `--template`, `chat start` starts a chat with its
-  own copy of the project repository. `chat show` reads either chat; `task message` sends it words; `chat close` ends it, and the
-  same `chat close` again gets its first answer; `task show` on its
-  task with `--until replied` returns once it has answered or waits on
-  someone; `task tree` shows the change tasks it started.
+- **ctl:** `chat start` without `--template` starts a chat in its own
+  copy of the project repository. If it offers to start work in a way,
+  read the offer with `offer list --project PROJECT` and accept it with
+  `task accept TASK OFFER --as-allowed --key KEY`. To start work without
+  a chat, use `work start --way NAME`. `chat show` reads either kind of
+  chat; `task message` sends it words; `chat close` ends it, and the same
+  `chat close` again gets its first answer. `task show TASK --until
+  replied` returns once it has answered or waits on someone; `task tree`
+  shows the work started from the chat.
 - **To describe how you work,** start Ask temper:
 
   ```
-  temper ctl DIR chat start --project PROJECT --template 5 TEXT --key KEY < /dev/null
+  temper ctl DIR chat start --project PROJECT --template ask-temper TEXT --key KEY < /dev/null
   ```
 
   On the web, choose **Ask temper** in the project's rail or **Ask** in
   the tab bar to open its newest open chat, or start a new one.
-- **Runs of `--template chat`** use the host tools `change`, `goal`,
-  `delegate`, `decided` and `message`, and read these pages with `read_docs`.
-  Ask temper reads with `see`, keeps its chat's document with `document`,
+- **Ask temper** also starts with `--template 5`. It reads with `see`,
+  keeps its chat's document with `document`,
   keeps a line about you across your chats with `remember` when you ask
   it to, and proposes settings with `propose_settings`. On the web, the
   lines it keeps are on **What temper remembers about you**, in your
@@ -151,9 +152,11 @@ A chat is a conversation between a party and an agent in a project: an untracked
 
 For the configuration members that need a restart, read `temper help configuration`.
 
-- To start a chat without a copy, choose one of the project's chat
-  templates with `chat start --template TEMPLATE`. A template that is
-  no chat's starts none.
+- `chat start --template` starts Ask temper alone, without a copy.
+  Any other offered template is refused before sending a start (exit 1),
+  naming the project's ways or pointing to `way list --project PROJECT`
+  if they couldn't be read. An unoffered template is refused with the
+  chat templates the project offers.
 - temper does not promise a final summary before the close's grace
   ends.
 - A chat started from a template whose request goes past what the party

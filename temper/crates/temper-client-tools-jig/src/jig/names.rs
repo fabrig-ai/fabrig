@@ -47,14 +47,23 @@ impl Kind {
     }
 }
 
-pub(crate) fn template(me: &c::Me, project: u32, name: &[u8]) -> Option<u32> {
+/// A template and its membership, as the selector resolves in `me`.
+#[must_use]
+pub fn template<'a>(me: &'a c::Me, project: u32, selector: &Value) -> Option<(&'a c::MeProject, &'a c::Template)> {
     for membership in &me.projects {
         if membership.project != project {
             continue;
         }
         for template in &membership.templates {
-            if template.name.as_deref() == Some(name) {
-                return Some(template.number);
+            let selected = if let Value::Number(number) = selector {
+                u64::from(template.number) == *number
+            } else if let Value::Text(name) = selector {
+                template.name.as_deref() == Some(name.as_ref())
+            } else {
+                false
+            };
+            if selected {
+                return Some((membership, template));
             }
         }
         break;

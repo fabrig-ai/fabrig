@@ -7,7 +7,7 @@ use skein_lib::List;
 pub(super) fn goal_me() -> c::Me {
     let mut me = f::choice_me(f::CHAT_BUDGET);
     let project = me.projects.get_mut(0).expect("project");
-    let mut goal = project.templates.get(0).expect("chat").clone();
+    let mut goal = project.templates.get(1).expect("stock chat").clone();
     goal.number = 2;
     goal.name = None;
     goal.executor = c::TemplateExecutor::Chosen;

@@ -1,6 +1,7 @@
 //! Discover, start and move work (temper/docs/design/client/ctl/ways.md, 1, 2 and 4).
 pub(crate) mod args;
 mod printed;
+mod template;
 mod title;
 
 use args::Start;
@@ -10,7 +11,7 @@ use crate::{
         self,
         call::{Call, Project, Value, Values, number, value},
         render,
-        runner::{Called, Out},
+        runner::{self, Called, Out, Runner},
     },
     root::Limits,
 };
@@ -38,6 +39,7 @@ struct Reading {
 enum Subject {
     List,
     Catalog { kind: Start, unread: Option<Unread> },
+    TemplateRefusal { project_name: Box<[u8]> },
 }
 #[derive(Debug)]
 struct Unread {
@@ -103,49 +105,53 @@ fn usage(called: Called, why: jig::argv::Usage, out: &mut Queue<Out>) {
 }
 pub(crate) fn call(
     state: &mut Ways,
+    runner: &mut Runner,
     client: &Client,
     env: &Env<Limits>,
     called: Called,
     out: &mut Queue<Out>,
-) -> Option<Called> {
+) {
     if called.value.is_some() {
         fail(called, b"invalid way call", out);
-        return None;
+        return;
     }
     if let Err(why) = jig::argv::check(crate::table::TOOLS, &called.call, &env.limits.tools) {
         usage(called, why, out);
-        return None;
+        return;
     }
     if called.call.values.contains(&Some(Values::One(Value::Stdin))) {
         fail(called, b"text not loaded", out);
-        return None;
+        return;
     }
     if let Err(why) = args::check(&called.call) {
         usage(called, why, out);
-        return None;
-    }
-    if args::template(&called.call) {
-        return Some(called);
+        return;
     }
     if args::row(&called.call).name == args::UPDATE.name {
         let task = number(&called.call, 0).expect("parsed task");
         send(state, called, w::Request::MoveWork(w::MoveWork { task }), c::Scope::Deployment, &env.limits, out);
-        return None;
+        return;
     }
     state.waiting.insert(called.call_number, called).expect("bounded calls");
-    ready(state, client, env, out);
-    None
+    ready(state, runner, client, env, out);
 }
-pub(crate) fn ready(state: &mut Ways, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
+pub(crate) fn ready(state: &mut Ways, runner: &mut Runner, client: &Client, env: &Env<Limits>, out: &mut Queue<Out>) {
     let Some(me) = crate::forge::me(client) else { return };
     for _ in 0..state.waiting.len() {
         let Some((&key, _)) = state.waiting.first() else { break };
         let called = state.waiting.remove(&key).expect("waiting call");
-        let Some(project) = jig::runner::reads::project(&called.call, me) else {
+        let Some(project) = runner::reads::project(&called.call, me) else {
             fail(called, b"unknown project", out);
             continue;
         };
-        let subject = if let Some(kind) = args::starting(args::row(&called.call)) {
+        let subject = if args::template(&called.call) {
+            let Some(membership) = template::refused(&called.call, me, project) else {
+                // jig fills Ask temper and gives its diagnostic for an unoffered template.
+                runner::call(runner, client, &env.with(env.limits.tools), called, out);
+                continue;
+            };
+            Subject::TemplateRefusal { project_name: membership.name.bytes().into() }
+        } else if let Some(kind) = args::starting(args::row(&called.call)) {
             if !args::selects_ways(&called.call) {
                 start(state, called, kind, project, &env.limits, out);
                 continue;
@@ -246,7 +252,13 @@ pub(crate) fn page(
         return;
     }
     let Some(mut reading) = state.reading.remove(&key) else { return };
-    let Some(ways) = catalog(page, &env.limits) else {
+    let ways = catalog(page, &env.limits);
+    if let Subject::TemplateRefusal { project_name } = &reading.subject {
+        let reason = template::refusal(&reading.called.call, project_name, reading.project, ways.as_ref());
+        fail(reading.called, &reason, out);
+        return;
+    }
+    let Some(ways) = ways else {
         let answer = if let Readout::Family { .. } = page {
             render::failure(b"ways unavailable", reading.called.json, 1)
         } else {

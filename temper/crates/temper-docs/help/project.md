@@ -97,8 +97,8 @@ you can change them as any setting (temper help settings).
 - **ctl:** `me` lists your projects; `project make NAME --key KEY` makes one; `forge setup` and `forge connect`
   can make one with its first repository (temper help forge);
   `repository adopt` adds a repository; `task list`, `inbox` and
-  `model list` read one project's, and `chat start --template chat` starts a chat in
-  one; `project show` reads a project: whether it is public and its
+  `model list` read one project's, and `chat start` starts a chat with
+  its own copy in one; `project show` reads a project: whether it is public and its
   public page's path, its homes, its roles with their
   parties, its spends, its open period and each party's pool in it;
   `project fund` raises its period spend or a role's;
