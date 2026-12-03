@@ -136,15 +136,19 @@ fn acted_text(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, ou
     if let Act::Repair(more) | Act::Escalate(more) = &pending.act {
         if let Act::Escalate(_) = &pending.act {
             out.put(b"escalation ");
+            out.number(task.expect("checked triage answer has its task"));
+            out.put(b" made for ");
         } else {
-            out.put(b"repair goal ");
+            out.put(b"repair started for ");
         }
-        out.number(task.expect("checked triage answer has its task"));
-        out.put(b" made for ");
         reference(pending.project, pending.number, out);
         for number in more {
             out.put(b", ");
             reference(pending.project, *number, out);
+        }
+        if let Act::Repair(_) = &pending.act {
+            out.put(b": task ");
+            out.number(task.expect("checked triage answer has its task"));
         }
         out.put(b"\n");
         return;

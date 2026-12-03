@@ -414,30 +414,23 @@ fn malformed_landing_flakes_are_refused_by_path() {
 }
 #[test]
 fn repair_settings_default_counts_and_deadline_are_omitted_when_shown() {
-    let landing = landing_round_trip(
-        br#"{"wait":"landed","repairs":{"goal":{"charter":5,"llm":null,"priority":0,"budget":2000000}}}"#,
+    let canonical = br#"{"wait":"landed","repairs":{}}"#;
+    let landing = check_landing_show(
+        br#"{"wait":"landed","repairs":{"repair_goals":2}}"#,
+        &landing_shown(canonical, 259_200, 16),
     );
-    let repairs = landing.repairs.as_ref().unwrap();
+    assert_eq!(landing_round_trip(canonical), landing);
+    let repairs = landing.repairs.unwrap();
     assert_eq!((repairs.goals, repairs.attempts, repairs.deadline_ms), (2, 2, 86_400_000));
-    assert!(repairs.goal.llm.is_none());
 }
 #[test]
-fn repair_settings_round_trip_all_members_and_the_templates_named_llm() {
-    use jig_client_protocol_wire as jig;
+fn repair_settings_round_trip_all_three_limits() {
     use temper_client_protocol_wire::v1 as w;
-    let landing = landing_round_trip(br#"{"wait":"landed","repairs":{"repair_goals":16,"repair_attempts":8,"repair_deadline_ms":604800000,"goal":{"charter":5,"llm":{"account":3,"main":{"model":"main","effort":"high","speed":"fast"},"subagents":[{"model":"helper","effort":null}],"later":{"main":{"model":"later","effort":"low"},"subagents":[]}},"priority":42,"budget":2000000}}}"#);
+    let landing = landing_round_trip(
+        br#"{"wait":"landed","repairs":{"repair_goals":16,"repair_attempts":8,"repair_deadline_ms":604800000}}"#,
+    );
     let repairs = landing.repairs.as_ref().unwrap();
     assert_eq!((repairs.goals, repairs.attempts, repairs.deadline_ms), (16, 8, 604_800_000));
-    let named = repairs.goal.llm.as_ref().unwrap();
-    assert_eq!(named.main.model.as_ref(), b"main");
-    assert_eq!(named.main.speed.as_deref(), Some(b"fast".as_slice()));
-    assert_eq!(named.subagents.get(0).unwrap().speed, None);
-
-    // The named repair choice and jig wire choice share a layout, even for a populated speed.
-    let bytes = named.encode(&w::CEILINGS).unwrap();
-    let choice = jig::LlmChoice::decode(&jig::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
-    assert_eq!(choice.main.speed.as_deref(), Some(b"fast".as_slice()));
-    assert_eq!(choice.encode(&jig::CEILINGS).unwrap(), bytes);
     let bytes = landing.encode(&w::CEILINGS).unwrap();
     assert_eq!(w::ProjectLanding::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes)), Ok(landing));
 }
@@ -500,30 +493,14 @@ fn a_template_speed_is_text_bounded_at_the_wire_limit() {
     }
 }
 #[test]
-fn repair_settings_refuse_unknown_and_missing_members_by_path() {
+fn repair_settings_refuse_the_retired_goal_member() {
     for (json, why) in [
-        (
-            br#"{"repairs":{"goal":{"charter":5,"priority":0,"budget":2},"other":0}}"#.as_slice(),
-            b"repairs.other: unknown member".as_slice(),
-        ),
-        (
-            br#"{"repairs":{"goal":{"charter":5,"priority":0,"budget":2,"other":0}}}"#,
-            b"repairs.goal.other: unknown member",
-        ),
-        (br#"{"repairs":{}}"#, b"repairs.goal: missing member"),
-        (br#"{"repairs":{"goal":{"priority":0,"budget":2}}}"#, b"repairs.goal.charter: missing member"),
-        (br#"{"repairs":{"goal":{"charter":5,"budget":2}}}"#, b"repairs.goal.priority: missing member"),
-        (br#"{"repairs":{"goal":{"charter":5,"priority":0}}}"#, b"repairs.goal.budget: missing member"),
+        (br#"{"repairs":{"other":0}}"#.as_slice(), b"repairs.other: unknown member".as_slice()),
+        (br#"{"repairs":{"goal":{"charter":5,"priority":0,"budget":2}}}"#, b"repairs.goal: unknown member"),
     ] {
         let error = file::decode(&kind_file(LANDING_SETTING, json), &Limits::standard()).unwrap_err();
         assert_eq!(error.as_ref(), joined(&[b"settings file item 1: ", why]).as_ref());
     }
-    // llm alone is optional, as for a template's default choice.
-    file::decode(
-        &kind_file(LANDING_SETTING, br#"{"wait":"landed","repairs":{"goal":{"charter":5,"priority":0,"budget":2}}}"#),
-        &Limits::standard(),
-    )
-    .expect("llm may be absent");
 }
 
 #[test]

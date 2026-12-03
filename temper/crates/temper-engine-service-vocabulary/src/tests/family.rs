@@ -4924,13 +4924,15 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
             act: w::Triage::Repair(w::FindingRepair {
                 more,
                 words: b"repair together".as_slice().into(),
-                answered: Some(31)
+                answered: Some(31),
+                way: Some(b"goal".as_slice().into()),
             }),
         })),
         root::Application::TriageFinding(forge::TriageFinding {
             project: 2,
             number: 3,
             act: forge::Triage::Repair(forge::RepairAct {
+                way: Some(b"goal".as_slice().into()),
                 answered: Some(31),
                 more: Box::new([5, u32::MAX]),
                 words: b"repair together".as_slice().into()

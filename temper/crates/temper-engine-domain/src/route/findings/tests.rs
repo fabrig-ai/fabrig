@@ -222,8 +222,12 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
             &mut Queue::uncapped(),
         );
         let blame = forge::Triage::Blame(BlameAct { landing: None, why: b"unrelated landing".as_slice().into() });
-        let repair =
-            forge::Triage::Repair(RepairAct { answered: None, more: Box::new([5]), words: b"fix".as_slice().into() });
+        let repair = forge::Triage::Repair(RepairAct {
+            answered: None,
+            way: None,
+            more: Box::new([5]),
+            words: b"fix".as_slice().into(),
+        });
         assert_eq!(
             triage_finding(
                 &mut domain,
@@ -766,7 +770,7 @@ fn a_cancelled_routed_red_returns_through_release_to_its_holder_with_back_news()
     assert_eq!(news.len(), 1);
     assert_eq!(
         news[0].words,
-        b"Finding 1/1 is yours: Red\nred, high, area tests\nBack: goal 40 was cancelled\nreproduce"
+        b"Finding 1/1 is yours: Red\nred, high, area tests\nBack: task 40 was cancelled\nreproduce"
     );
 }
 

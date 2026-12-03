@@ -1,7 +1,5 @@
 //! Cross-domain landing judgements (temper/docs/design/domain/landing-settings.md, 1.1, 1.4).
-use super::repairs;
 use alloc::boxed::Box;
-use jig_domain_contract::settings::Values;
 use skein_lib::{Decimal, List};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge::settings;
@@ -37,22 +35,6 @@ pub fn turn_refusal(
         if let Some(why) = turn_capacity {
             return Some(why.into());
         }
-    }
-    None
-}
-
-/// Refuse unavailable repairs or funding below the deployment's floor.
-#[must_use]
-pub fn repair_refusal(
-    values: &Values,
-    limits: &jig_domain_core::Limits,
-    settings: &settings::RepairSettings,
-) -> Option<Box<[u8]>> {
-    if let Err(field) = repairs::resolve(values, limits, settings) {
-        return Some(words(&[b"repairs.", field, b": not offered by the deployment or charter"]));
-    }
-    if settings.goal.budget <= values.rules.minimum_run_spend {
-        return Some(words(&[b"repairs.goal.budget: must be above minimum_run_spend"]));
     }
     None
 }

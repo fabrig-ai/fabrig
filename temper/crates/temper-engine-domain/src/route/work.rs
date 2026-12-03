@@ -2,6 +2,7 @@
 mod copies;
 mod members;
 mod offers;
+pub(super) mod repair;
 pub(super) mod role_control;
 pub(super) mod tool;
 
@@ -403,8 +404,18 @@ fn resolution(
     selection: &Selection<'_>,
     values: &WorkValues,
 ) -> Result<Resolved, Refusal> {
+    forge_route::project_charters::ensure(domain, env, decision, project, selection.origin.revision);
+    resolution_current(domain, env, project, selection, values)
+}
+
+fn resolution_current(
+    domain: &Domain,
+    env: &Env<Limits>,
+    project: u32,
+    selection: &Selection<'_>,
+    values: &WorkValues,
+) -> Result<Resolved, Refusal> {
     let Selection { person, start, origin: Origin { revision, source, ways }, grant, roster } = selection;
-    forge_route::project_charters::ensure(domain, env, decision, project, *revision);
     let bindings = charter_bindings(domain, project, *revision);
     let names = bindings.names();
     let mut shapes = List::with_capacity(3);

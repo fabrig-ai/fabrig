@@ -997,7 +997,7 @@ fn limits_have_one_deployment_value_and_judge_shape_not_names_or_figures() {
 
 #[test]
 fn repair_settings_need_landed_and_bounded_counts_and_deadline() {
-    use crate::settings::{ProjectLanding, RepairGoalSettings, RepairSettings};
+    use crate::settings::{ProjectLanding, RepairSettings};
     use temper_engine_domain_forge_change::Wait;
     for (wait, goals, attempts, deadline_ms, expected) in [
         (Wait::Cleared, 2, 2, 86_400_000, Some(b"repairs: needs wait landed".as_slice())),
@@ -1012,12 +1012,7 @@ fn repair_settings_need_landed_and_bounded_counts_and_deadline() {
     ] {
         let value = ProjectLanding {
             wait,
-            repairs: Some(RepairSettings {
-                goals,
-                attempts,
-                deadline_ms,
-                goal: RepairGoalSettings { charter: 5, llm: None, priority: 0, budget: 2_000_000 },
-            }),
+            repairs: Some(RepairSettings { goals, attempts, deadline_ms }),
             ..ProjectLanding::default()
         };
         let judged = judge(&Item { kind: 4, scope: PROJECT, number: 1, value: Some(Value::Landing(value)) }, &BOUNDS);

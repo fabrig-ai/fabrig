@@ -1077,13 +1077,15 @@ fn the_triager_sorts_reds_before_repairing() {
         ),
         "your person reads it under Decided for you",
         "Product decision or bigger issue the red surfaces: `escalate` with `because` `decision`",
-        "A repair goal's product question goes the same way",
+        "A repair task's product question goes the same way",
         "Flake: a failure of load or of the machine that failed again alone; `drop` it, saying so",
         "On a refusal, do what its words say",
         "Escalate if told `ask before repairing` or if funds are short",
-        "At the live repair goal cap, wait for a repair goal to end",
+        "A repair starts your default way",
+        "Name `way` for another way your grant names",
+        "At the live repair cap, wait for a repair task to end",
         "If an escalation is still open, wait for its answer",
-        "On an overturned repair, `cancel` its goal if it is still live",
+        "On an overturned repair, `cancel` its task if it is still live",
     ] {
         assert!(reds.contains(rule), "{rule}");
     }

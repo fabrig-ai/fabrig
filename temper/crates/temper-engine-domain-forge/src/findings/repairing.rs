@@ -4,13 +4,8 @@ use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Map};
 
 impl Domain {
-    /// Check all findings before returning any writes, oldest first. The caller
-    /// judges the class before checking the project-wide cap.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one ordered repair admission checks every finding before returning writes"
-    )]
-    pub fn prepare_repair_findings(
+    #[cfg(test)]
+    pub(crate) fn prepare_repair_findings(
         &self,
         project: u32,
         number: u32,
@@ -18,10 +13,22 @@ impl Domain {
         by: Filer,
         owner_override: &[u32],
     ) -> Result<Box<[FindingWrite]>, FindingRefusal> {
-        let repairs = match self.project_repairs(project) {
-            Ok(repairs) => repairs,
+        let attempts = match self.project_repairs(project) {
+            Ok(repairs) => repairs.attempts,
             Err(why) => return Err(FindingRefusal::Words(why)),
         };
+        let mut writes = self.repair_candidates(project, number, act)?;
+        self.check_repair_findings(&mut writes, act.answered, by, owner_override, attempts)?;
+        Ok(writes)
+    }
+
+    /// Check the call's findings and repository before the root selects the way.
+    pub fn repair_candidates(
+        &self,
+        project: u32,
+        number: u32,
+        act: &RepairAct,
+    ) -> Result<Box<[FindingWrite]>, FindingRefusal> {
         let mut numbers = List::with_capacity(16);
         numbers.push(number).expect("first finding");
         for &number in &act.more {
@@ -84,10 +91,33 @@ impl Domain {
                 ])));
             }
         }
-        for row in &rows {
-            if act.answered.is_none()
+        let mut ordered = Map::with_capacity(16);
+        for row in rows.into_boxed() {
+            ordered.insert((row.at, row.number), FindingWrite { row, erase: None }).expect("sixteen findings");
+        }
+        let mut writes = List::with_capacity(16);
+        for _ in 0..ordered.len() {
+            let key = *ordered.first().expect("ordered finding count").0;
+            let write = ordered.remove(&key).expect("first finding held");
+            writes.push(write).expect("sixteen findings");
+        }
+        Ok(writes.into_boxed())
+    }
+    /// The attempt and escalation checks follow the way checks. Nothing is committed here.
+    pub fn check_repair_findings(
+        &self,
+        writes: &mut [FindingWrite],
+        answered: Option<u64>,
+        by: Filer,
+        owner_override: &[u32],
+        attempts: u8,
+    ) -> Result<(), FindingRefusal> {
+        for write in writes.iter() {
+            let row = &write.row;
+            let project = row.project;
+            if answered.is_none()
                 && let Some(repair) = &row.repair
-                && (repair.attempts >= repairs.attempts || repair.cancelled)
+                && (repair.attempts >= attempts || repair.cancelled)
             {
                 return Err(FindingRefusal::Words(crate::tiers::joined(&[
                     b"ask before repairing ",
@@ -96,13 +126,16 @@ impl Domain {
                 ])));
             }
         }
-        for row in &rows {
-            if (act.answered.is_none() || row.escalation != act.answered) && !owner_override.contains(&row.number) {
+        for write in writes.iter() {
+            let row = &write.row;
+            if (answered.is_none() || row.escalation != answered) && !owner_override.contains(&row.number) {
                 self.check_open_escalation(row)?;
             }
         }
-        if let Some(task) = act.answered {
-            for row in &rows {
+        if let Some(task) = answered {
+            for write in writes.iter() {
+                let row = &write.row;
+                let project = row.project;
                 let allowed = match self.escalation(task) {
                     Some(held) => {
                         held.project == project
@@ -123,18 +156,10 @@ impl Domain {
                 }
             }
         }
-        let mut ordered = Map::with_capacity(16);
-        for mut row in rows.into_boxed() {
-            row.escalation = None;
-            ordered.insert((row.at, row.number), FindingWrite { row, erase: None }).expect("sixteen findings");
+        for write in writes {
+            write.row.escalation = None;
         }
-        let mut writes = List::with_capacity(16);
-        for _ in 0..ordered.len() {
-            let key = *ordered.first().expect("ordered finding count").0;
-            let write = ordered.remove(&key).expect("first finding held");
-            writes.push(write).expect("sixteen findings");
-        }
-        Ok(writes.into_boxed())
+        Ok(())
     }
     /// The distinct goals counted by the cap; a person's answered repair takes no slot.
     #[must_use]
@@ -160,7 +185,7 @@ impl Domain {
                 Decimal::of(u64::from(project)).as_bytes(),
                 b" has its ",
                 Decimal::of(u64::from(goals)).as_bytes(),
-                b" repair goals live: ",
+                b" repairs live: ",
             ] {
                 append(&mut words, part);
             }
@@ -168,7 +193,7 @@ impl Domain {
                 if at != 0 {
                     append(&mut words, b", ");
                 }
-                append(&mut words, b"goal ");
+                append(&mut words, b"task ");
                 append(&mut words, Decimal::of(goal).as_bytes());
             }
             return Err(FindingRefusal::Words(words.into_boxed()));

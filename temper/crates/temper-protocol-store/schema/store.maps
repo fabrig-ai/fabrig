@@ -493,10 +493,6 @@ enum SettingsLandingWait = c::Wait
 record SettingsFlakeRerun stands for processes
 enum SettingsFlakes = d::settings::Flakes { rerun tuple }
 enum SettingsCombine = l::Combine
-record NamedModel = d::settings::NamedModel
-record NamedLater = d::settings::NamedLater { subagents slice }
-record NamedLlm = d::settings::NamedLlm { subagents slice }
-record RepairGoalSettings = d::settings::RepairGoalSettings
 record RepairSettings = d::settings::RepairSettings
 record ProjectLanding = d::settings::ProjectLanding
 enum SettingsReportFormat = p::Format

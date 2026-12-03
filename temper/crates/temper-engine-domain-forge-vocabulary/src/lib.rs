@@ -601,12 +601,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 }
                 Some(held)
             }
-            settings::Edit::Set(settings::SizedValue { value: settings::Value::Landing(value), .. }) => {
-                match &value.repairs {
-                    Some(repairs) => settings::repairs_heap(repairs),
-                    None => Some(0),
-                }
-            }
             settings::Edit::Set(settings::SizedValue { value: settings::Value::Gates(value), .. }) => {
                 settings::gates_heap(value)
             }
@@ -710,6 +704,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     | settings::Value::Questions(_)
                     | settings::Value::Ways(_)
                     | settings::Value::Welcome(_)
+                    | settings::Value::Landing(_)
                     | settings::Value::Goal(_),
                 ..
             })

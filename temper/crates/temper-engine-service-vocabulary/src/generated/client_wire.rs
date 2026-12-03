@@ -997,7 +997,7 @@ pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswe
 
 #[must_use]
 pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::FindingRepair) -> temper_engine_domain_forge::RepairAct {
-    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001, answered: field_000002 } = record;
+    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001, answered: field_000002, way: field_000003 } = record;
     temper_engine_domain_forge::RepairAct {
         more: {
             let source = field_000000;
@@ -1011,6 +1011,13 @@ pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::Finding
         },
         words: field_000001,
         answered: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        way: match field_000003 {
             Some(item) => {
                 let converted = item;
                 Some(converted)

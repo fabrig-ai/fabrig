@@ -1,14 +1,9 @@
 //! Repair admission and words need no engine root (domain/red-repairs.md, 4.2–4.4).
 use super::*;
-use crate::settings::{RepairGoal, Repairs};
+use crate::settings::Repairs;
 
 fn repairs() -> Repairs {
-    Repairs {
-        goals: 2,
-        attempts: 2,
-        deadline_ms: 86_400_000,
-        goal: RepairGoal { charter: 1, llm: None, priority: 7, budget: 20 },
-    }
+    Repairs { goals: 2, attempts: 2, deadline_ms: 86_400_000 }
 }
 fn row(number: u32) -> Finding {
     let mut row = blamed_red(number, FindingState::New);
@@ -28,7 +23,7 @@ fn fixture(rows: &[Finding]) -> Domain {
     d
 }
 fn act(more: &[u32]) -> RepairAct {
-    RepairAct { answered: None, more: more.into(), words: b"Fix these together.".as_slice().into() }
+    RepairAct { answered: None, way: None, more: more.into(), words: b"Fix these together.".as_slice().into() }
 }
 fn refusal(d: &Domain, more: &[u32]) -> Box<[u8]> {
     d.prepare_repair_findings(1, 1, &act(more), Filer::Task(7), &[]).expect_err("repair refused").words(1, 1, b"")
@@ -49,10 +44,8 @@ fn repairs_settings_refuse_first_and_admission_returns_unchanged_oldest_findings
     assert_eq!(d.finding(1, 1), Some(&row(1)), "preparation writes nothing");
     let mut d = domain();
     assert_eq!(refusal(&d, &[99]).as_ref(), b"repairs are off in project 1");
-    for field in [b"goal.charter".as_slice(), b"goal.llm", b"tasks.spec_bytes"] {
-        d.take_project_repairs(1, Err(field));
-        assert_eq!(refusal(&d, &[99]).as_ref(), [b"repairs are off in project 1: ", field].concat());
-    }
+    d.take_project_repairs(1, Err(b"tasks.spec_bytes"));
+    assert_eq!(refusal(&d, &[99]).as_ref(), b"repairs are off in project 1: tasks.spec_bytes");
 }
 
 #[test]
@@ -156,7 +149,7 @@ fn repair_cap_counts_distinct_live_goals_but_not_answered_ones() {
     rows[2].repair.as_mut().expect("repair fixture").answered = false;
     assert_eq!(
         fixture(&rows).check_repair_cap(1, CAP).expect_err("distinct live goals at cap").words(1, 1, b"").as_ref(),
-        b"project 1 has its 2 repair goals live: goal 30, goal 40"
+        b"project 1 has its 2 repairs live: task 30, task 40"
     );
     rows[2].repair.as_mut().expect("repair fixture").until = None;
     assert!(fixture(&rows).check_repair_cap(1, CAP).is_ok(), "no deadline no cap");
@@ -184,7 +177,7 @@ fn repair_words_keep_the_act_attempt_evidence_and_whole_findings_with_character_
     let header = "Repair 2 tests failing in tier-a\n\nFix these together.\n\nRepository: org/repo. Tier: tier-a.\nName each finding a change repairs in its pull request's body, by its line:\nFixes-finding: 1\nFixes-finding: 2\n";
     let one = "\nFinding 1/1: test fails\nAttempt 1 of 2.\nreproduce\n";
     let two =
-        "\nFinding 1/2: test fails\nAttempt 2 of 2.\nStill failing after goal 30: 1 of its tests.\ntest 2\nreproduce\n";
+        "\nFinding 1/2: test fails\nAttempt 2 of 2.\nStill failing after task 30: 1 of its tests.\ntest 2\nreproduce\n";
     let full = crate::findings::repair_words(b"org/repo", &writes, &act(&[]).words, 2, 8192).expect("full repair spec");
     assert_eq!(full.as_ref(), [header, one, two].concat().as_bytes());
     let omitted = "\nand more: finding 1/2";

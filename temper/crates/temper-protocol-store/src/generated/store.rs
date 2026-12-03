@@ -7920,204 +7920,29 @@ pub fn settings_combine_to_domain(record: crate::v25::SettingsCombine) -> temper
 }
 
 #[must_use]
-pub fn named_model_to_record(value: &temper_engine_domain_forge_vocabulary::settings::NamedModel) -> crate::v25::NamedModel {
-    let temper_engine_domain_forge_vocabulary::settings::NamedModel { model: field_000000, effort: field_000001, speed: field_000002 } = value;
-    crate::v25::NamedModel {
-        model: field_000000.clone(),
-        effort: match field_000001 {
-            Some(item) => {
-                let converted = item.clone();
-                Some(converted)
-            }
-            None => None,
-        },
-        speed: match field_000002 {
-            Some(item) => {
-                let converted = item.clone();
-                Some(converted)
-            }
-            None => None,
-        }
-    }
-}
-
-#[must_use]
-pub fn named_model_to_domain(record: crate::v25::NamedModel) -> temper_engine_domain_forge_vocabulary::settings::NamedModel {
-    let crate::v25::NamedModel { model: field_000000, effort: field_000001, speed: field_000002 } = record;
-    temper_engine_domain_forge_vocabulary::settings::NamedModel {
-        model: field_000000,
-        effort: match field_000001 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        speed: match field_000002 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        }
-    }
-}
-
-pub fn named_later_to_record(value: &temper_engine_domain_forge_vocabulary::settings::NamedLater) -> Result<crate::v25::NamedLater, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::settings::NamedLater { main: field_000000, subagents: field_000001 } = value;
-    Ok(crate::v25::NamedLater {
-        main: named_model_to_record(field_000000),
-        subagents: {
-            let source = field_000001;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::NAMED_LATER_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = named_model_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        }
-    })
-}
-
-#[must_use]
-pub fn named_later_to_domain(record: crate::v25::NamedLater) -> temper_engine_domain_forge_vocabulary::settings::NamedLater {
-    let crate::v25::NamedLater { main: field_000000, subagents: field_000001 } = record;
-    temper_engine_domain_forge_vocabulary::settings::NamedLater {
-        main: named_model_to_domain(field_000000),
-        subagents: {
-            let source = field_000001;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = named_model_to_domain(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            Box::from(translated)
-        }
-    }
-}
-
-pub fn named_llm_to_record(value: &temper_engine_domain_forge_vocabulary::settings::NamedLlm) -> Result<crate::v25::NamedLlm, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::settings::NamedLlm { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = value;
-    Ok(crate::v25::NamedLlm {
-        account: match field_000000 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        main: named_model_to_record(field_000001),
-        subagents: {
-            let source = field_000002;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::NAMED_LLM_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = named_model_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        later: match field_000003 {
-            Some(item) => {
-                let converted = named_later_to_record(item)?;
-                Some(converted)
-            }
-            None => None,
-        }
-    })
-}
-
-#[must_use]
-pub fn named_llm_to_domain(record: crate::v25::NamedLlm) -> temper_engine_domain_forge_vocabulary::settings::NamedLlm {
-    let crate::v25::NamedLlm { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = record;
-    temper_engine_domain_forge_vocabulary::settings::NamedLlm {
-        account: match field_000000 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        main: named_model_to_domain(field_000001),
-        subagents: {
-            let source = field_000002;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = named_model_to_domain(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            Box::from(translated)
-        },
-        later: match field_000003 {
-            Some(item) => {
-                let converted = named_later_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        }
-    }
-}
-
-pub fn repair_goal_settings_to_record(value: &temper_engine_domain_forge_vocabulary::settings::RepairGoalSettings) -> Result<crate::v25::RepairGoalSettings, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::settings::RepairGoalSettings { charter: field_000000, llm: field_000001, priority: field_000002, budget: field_000003 } = value;
-    Ok(crate::v25::RepairGoalSettings {
-        charter: *field_000000,
-        llm: match field_000001 {
-            Some(item) => {
-                let converted = named_llm_to_record(item)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        priority: *field_000002,
-        budget: *field_000003
-    })
-}
-
-#[must_use]
-pub fn repair_goal_settings_to_domain(record: crate::v25::RepairGoalSettings) -> temper_engine_domain_forge_vocabulary::settings::RepairGoalSettings {
-    let crate::v25::RepairGoalSettings { charter: field_000000, llm: field_000001, priority: field_000002, budget: field_000003 } = record;
-    temper_engine_domain_forge_vocabulary::settings::RepairGoalSettings {
-        charter: field_000000,
-        llm: match field_000001 {
-            Some(item) => {
-                let converted = named_llm_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        priority: field_000002,
-        budget: field_000003
-    }
-}
-
-pub fn repair_settings_to_record(value: &temper_engine_domain_forge_vocabulary::settings::RepairSettings) -> Result<crate::v25::RepairSettings, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::settings::RepairSettings { goals: field_000000, attempts: field_000001, deadline_ms: field_000002, goal: field_000003 } = value;
-    Ok(crate::v25::RepairSettings {
+pub fn repair_settings_to_record(value: &temper_engine_domain_forge_vocabulary::settings::RepairSettings) -> crate::v25::RepairSettings {
+    let temper_engine_domain_forge_vocabulary::settings::RepairSettings { goals: field_000000, attempts: field_000001, deadline_ms: field_000002 } = value;
+    crate::v25::RepairSettings {
         goals: *field_000000,
         attempts: *field_000001,
-        deadline_ms: *field_000002,
-        goal: repair_goal_settings_to_record(field_000003)?
-    })
+        deadline_ms: *field_000002
+    }
 }
 
 #[must_use]
 pub fn repair_settings_to_domain(record: crate::v25::RepairSettings) -> temper_engine_domain_forge_vocabulary::settings::RepairSettings {
-    let crate::v25::RepairSettings { goals: field_000000, attempts: field_000001, deadline_ms: field_000002, goal: field_000003 } = record;
+    let crate::v25::RepairSettings { goals: field_000000, attempts: field_000001, deadline_ms: field_000002 } = record;
     temper_engine_domain_forge_vocabulary::settings::RepairSettings {
         goals: field_000000,
         attempts: field_000001,
-        deadline_ms: field_000002,
-        goal: repair_goal_settings_to_domain(field_000003)
+        deadline_ms: field_000002
     }
 }
 
-pub fn project_landing_to_record(value: &temper_engine_domain_forge_vocabulary::settings::ProjectLanding) -> Result<crate::v25::ProjectLanding, crate::v25::Problem> {
+#[must_use]
+pub fn project_landing_to_record(value: &temper_engine_domain_forge_vocabulary::settings::ProjectLanding) -> crate::v25::ProjectLanding {
     let temper_engine_domain_forge_vocabulary::settings::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, landing_attempts: field_000004, gate_retries: field_000005, gate_timeout_ms: field_000006, tier_retries: field_000007, verification_bound_ms: field_000008, wait: field_000009, repairs: field_000010, flakes: field_000011, hook_timeout_max_seconds: field_000012, temper_dir_sign_off: field_000013, copy_idle_ask_seconds: field_000014, live_copies_per_person: field_000015 } = value;
-    Ok(crate::v25::ProjectLanding {
+    crate::v25::ProjectLanding {
         by: settings_landing_way_to_record(field_000000),
         batch: *field_000001,
         combine_main: settings_combine_to_record(field_000002),
@@ -8130,7 +7955,7 @@ pub fn project_landing_to_record(value: &temper_engine_domain_forge_vocabulary::
         wait: settings_landing_wait_to_record(field_000009),
         repairs: match field_000010 {
             Some(item) => {
-                let converted = repair_settings_to_record(item)?;
+                let converted = repair_settings_to_record(item);
                 Some(converted)
             }
             None => None,
@@ -8146,7 +7971,7 @@ pub fn project_landing_to_record(value: &temper_engine_domain_forge_vocabulary::
         temper_dir_sign_off: *field_000013,
         copy_idle_ask_seconds: *field_000014,
         live_copies_per_person: *field_000015
-    })
+    }
 }
 
 #[must_use]

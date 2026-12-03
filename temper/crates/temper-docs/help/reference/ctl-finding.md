@@ -106,12 +106,13 @@ Only its holder or a project owner may triage. Its issue, if any, closes with th
 ## finding repair
 
 ```
-finding repair FINDING... TEXT [--answered ESCALATION] --key KEY
+finding repair FINDING... TEXT [--answered ESCALATION] [--way NAME] --key KEY
   FINDING (findings): P/N: a project name or number, then a finding number; repeated, at most 16. One to sixteen findings of one project, each named once
   TEXT (words): text, at most 1048576 bytes, or - to read stdin; required. The repair's words, 1 to 4096 bytes
   --answered ESCALATION: a number; optional. The escalation whose answer chose this repair
-Make one repair goal for findings of one project
-Prints: repair goal G made for P/N, P/M
+  --way NAME: text, at most 1048576 bytes, or - to read stdin; optional. The way to start; otherwise the triager's default
+Start a repair for findings of one project
+Prints: repair started for P/N, P/M: task G
 --json: the record finding_repaired.
 Key: --key KEY, required.
 Only the holder or a project owner may triage. A refusal prints its words, exit 2.

@@ -325,13 +325,6 @@ pub fn project_stock(kind: u32) -> Option<SizedValue> {
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(
-        clippy::large_enum_variant,
-        reason = "settings edits own their typed value, including named repair settings"
-    )
-)]
 pub enum Edit {
     Set(SizedValue),
     Remove,
@@ -1262,6 +1255,4 @@ pub use landing::{
     RepositoryGateBounds, SIGN_OFF_DEFAULT, gates_bytes, gates_from, gates_heap, gates_record, judge_gate_timeout,
     landing_from, landing_record,
 };
-pub use repairs::{
-    NamedLater, NamedLlm, NamedModel, RepairGoal, RepairGoalSettings, RepairSettings, Repairs, repairs_heap,
-};
+pub use repairs::{RepairSettings, Repairs};

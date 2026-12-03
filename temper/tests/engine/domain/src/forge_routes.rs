@@ -351,6 +351,8 @@ pub struct StoryLimits {
     pub close_kind: Option<bool>,
     pub head_job: bool,
     pub write_job: bool,
+    /// Expose the stock ways through the world's small scripted charters and templates.
+    pub scripted_ways: bool,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -1458,6 +1460,23 @@ impl World {
             }
             if let Some((_, _, Some(deployment))) = stock {
                 limits = *deployment;
+            }
+            if timing.scripted_ways {
+                for charter in &mut config.core.defaults.charters {
+                    let name: &[u8] = match charter.number {
+                        1 => b"goal",
+                        2 => b"implementer",
+                        4 => b"reviewer",
+                        _ => continue,
+                    };
+                    charter.name = Some(name.into());
+                }
+                let mut shapes = config.core.defaults.templates.into_vec();
+                let mut gathering = shapes.iter().find(|row| row.number == 2).expect("goal shape").clone();
+                gathering.number = 8;
+                gathering.shown = b"milestone".as_slice().into();
+                shapes.push(gathering);
+                config.core.defaults.templates = shapes.into_boxed_slice();
             }
             if standing_roles {
                 let model = walking::charter().policy.model;

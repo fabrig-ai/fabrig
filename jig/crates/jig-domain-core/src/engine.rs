@@ -24,6 +24,11 @@ pub struct Engine {
 }
 
 impl Engine {
+    /// Check an application's making after it reports the resources and before it sends the Make.
+    pub fn check_make(&self, limits: &Limits, make: &procedures::Up) -> Result<(), jig_domain_tasks::Refusal> {
+        self.core.check_make(limits, make)
+    }
+
     #[cfg(test)]
     pub(crate) fn from_core(core: Core) -> Self {
         Self { core }

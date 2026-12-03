@@ -323,7 +323,12 @@ fn repair(call: &Call, more: List<u32>) -> Result<w::FindingRepair, &'static [u8
     if words.is_empty() {
         return Err(b"repair words must not be empty");
     }
-    let repair = w::FindingRepair { more, words: words.into(), answered: jig::call::number(call, 2) };
+    let way = optional_text(call, 3, b"--way must name a way")?;
+    if way.len() > 32 {
+        return Err(b"--way takes a name of 1 to 32 bytes");
+    }
+    let way = if way.is_empty() { None } else { Some(way) };
+    let repair = w::FindingRepair { more, words: words.into(), answered: jig::call::number(call, 2), way };
     repair.measure(&w::CEILINGS).or(Err(b"repair words past 4096 bytes".as_slice()))?;
     Ok(repair)
 }

@@ -1707,13 +1707,14 @@ pub const FINDING_DROP: Tool = Tool {
 };
 pub const FINDING_REPAIR: Tool = Tool {
     name: b"finding repair",
-    line: b"Make one repair goal for findings of one project",
-    prints: b"repair goal G made for P/N, P/M",
+    line: b"Start a repair for findings of one project",
+    prints: b"repair started for P/N, P/M: task G",
     result: b"finding_repaired",
     forms: &[&[
         FINDING_GROUP,
         positional(b"words", b"TEXT", Kind::Text, Required, b"The repair's words, 1 to 4096 bytes"),
         flag(b"answered", b"ESCALATION", Kind::Number, Optional, b"The escalation whose answer chose this repair"),
+        flag(b"way", b"NAME", Kind::Text, Optional, b"The way to start; otherwise the triager's default"),
     ]],
     keyed: Keyed::Required,
     area: 2,

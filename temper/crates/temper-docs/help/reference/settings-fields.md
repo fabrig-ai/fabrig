@@ -603,18 +603,10 @@ String `none` or object `{"rerun": N}`.
 - rerun:u32;0 to checkout.rerun_processes.
 
 ## repairs
-Repair goals.
+Repair limits.
 - repair_goals:u8;? 1 to 16; default 2.
 - repair_attempts:u8;? 1 to 8; default 2.
 - repair_deadline_ms:u64;? 3600000 to 604800000; default 86400000 (24h).
-- goal:repair-goal;!
-
-## repair-goal
-Agent goal.
-- charter:u32;! deployment agent charter.
-- llm:llm|null;? template llm; null/absent: charter default.
-- priority:u32;! tracked priority.
-- budget:u64;! above rules.minimum_run_spend.
 
 ## project-gates
 Gates and tiers at next start.

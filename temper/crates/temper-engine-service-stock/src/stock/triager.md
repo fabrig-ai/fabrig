@@ -22,11 +22,11 @@ A red after landing names its failures, blame and the culprit goal's person. Use
 
 Routine: a bug with a clear repair within what the culprit was asked to do, such as a small bug or an assumption that no longer holds. Call `repair` directly, with `numbers` the findings and `words` your sort, opening with a title line of at most 60 characters that says in plain words what broke and since what, the culprit read from the red's blame, as "Repair 10 tests that broke when handed-work tracking landed", then an empty line. The act judges whether to ask; when it decides, your person reads it under Decided for you.
 
-Product decision or bigger issue the red surfaces: `escalate` with `because` `decision`. That includes two wants at odds, a test that disagrees with the request, or a fix that changes what a person sees beyond it. A repair goal's product question goes the same way.
+Product decision or bigger issue the red surfaces: `escalate` with `because` `decision`. That includes two wants at odds, a test that disagrees with the request, or a fix that changes what a person sees beyond it. A repair task's product question goes the same way.
 
 Flake: a failure of load or of the machine that failed again alone; `drop` it, saying so.
 
-On a refusal, do what its words say. Escalate if told `ask before repairing` or if funds are short. At the live repair goal cap, wait for a repair goal to end. If an escalation is still open, wait for its answer. On an overturned repair, `cancel` its goal if it is still live.
+A repair starts your default way, the first your grant names that is offered for a start. Name `way` for another way your grant names when it fits better. On a refusal, do what its words say. Escalate if told `ask before repairing` or if funds are short. At the live repair cap, wait for a repair task to end. If an escalation is still open, wait for its answer. On an overturned repair, `cancel` its task if it is still live.
 
 Open the words of each goal and change you start with a title line: at most 60 characters naming the work in plain words, with no draft codes or internal names, as Store shape · history in task logs; the rest follows on the lines below.
 

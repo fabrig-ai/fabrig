@@ -558,6 +558,88 @@ impl RepairSeed {
         })
     }
 
+    /// Make a single work root beneath a task, with the start's narrowed authority and named spend
+    /// (jig/docs/design/domain/authority.md, 6.3).
+    pub fn work(
+        self,
+        task: u64,
+        context: &DelegationContext,
+        mut delegate: Delegate,
+        symbols: Box<[crate::recipes::Symbol]>,
+        holdings: Box<[Holding]>,
+        wall: skein_lib::Wall,
+    ) -> Result<Up, TaskRefusal> {
+        if self.project != context.project {
+            return Err(TaskRefusal::Project);
+        }
+        if context.tasks_left == 0 {
+            return Err(TaskRefusal::Tree);
+        }
+        let depth = context.authority.delegation.depth.checked_sub(1).ok_or(TaskRefusal::Depth)?;
+        if delegate.recipe.is_none()
+            || delegate.recipes.is_none()
+            || delegate.budget != Budget::Named
+            || !delegate.dependencies.is_empty()
+            || !delegate.symbolic_grants.is_empty()
+        {
+            return Err(TaskRefusal::Batch);
+        }
+        let available = context
+            .numbers
+            .budget
+            .saturating_sub(context.numbers.spent)
+            .saturating_sub(context.numbers.spent_below)
+            .saturating_sub(context.numbers.reserved);
+        let budget = delegate.authority.budget.spend;
+        if budget > available {
+            return Err(TaskRefusal::Funding);
+        }
+        let kind = match delegate.executor {
+            Executor::Agent { charter } => crate::ops::AuthorityExecutor::Charter(charter),
+            Executor::Procedure { code, .. } => crate::ops::AuthorityExecutor::Procedure(code),
+            Executor::Person(_) | Executor::Job { .. } => return Err(TaskRefusal::Executor),
+        };
+        if !context.authority.delegation.kinds.contains(&kind) {
+            return Err(TaskRefusal::Executor);
+        }
+        delegate.authority.delegation.depth = delegate.authority.delegation.depth.min(depth);
+        if let Deadline::Span(span) = delegate.deadline {
+            delegate.authority.budget.deadline =
+                Some(skein_lib::Wall::from_nanos(wall.as_nanos().saturating_add(span.as_nanos())));
+        }
+        Ok(Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: None,
+            creator: Party::Task(task),
+            batch: Box::new([New {
+                recipe: delegate.recipe,
+                recipes: delegate.recipes,
+                symbols,
+                charter: delegate.charter,
+                charter_scope: delegate.charter_scope,
+                number: self.number,
+                project: self.project,
+                executor: delegate.executor,
+                spec: delegate.spec,
+                contract: delegate.contract,
+                numbers: Numbers { budget, spent: 0, spent_below: 0, reserved: 0 },
+                authority: delegate.authority,
+                funder: Funder::Task(task),
+                deadline: Deadline::Named,
+                label: delegate.label,
+                flags: delegate.flags,
+                llm: delegate.llm,
+                dependencies: Box::new([]),
+                holdings,
+                wake: delegate.wake.unwrap_or(WakePolicy::DEFAULT),
+                recurring: None,
+                tracked: delegate.tracked,
+            }]),
+        })
+    }
+
     /// Ask a person as an application-made delegate (jig/docs/design/domain/authority.md, 6.3).
     pub fn person(
         self,

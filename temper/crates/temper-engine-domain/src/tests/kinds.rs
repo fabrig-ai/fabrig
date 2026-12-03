@@ -2727,87 +2727,11 @@ fn applying_gates_can_change_entries_without_a_last_good_file() {
 fn repairs_setting() -> settings::ProjectLanding {
     settings::ProjectLanding {
         wait: temper_engine_domain_forge_change::Wait::Landed,
-        repairs: Some(settings::RepairSettings {
-            goals: 2,
-            attempts: 2,
-            deadline_ms: 86_400_000,
-            goal: settings::RepairGoalSettings {
-                charter: 1,
-                llm: Some(settings::NamedLlm {
-                    account: Some(9),
-                    main: settings::NamedModel { model: b"scripted".as_slice().into(), effort: None, speed: None },
-                    subagents: Box::new([]),
-                    later: None,
-                }),
-                priority: 42,
-                budget: 2_000_000,
-            },
-        }),
+        repairs: Some(settings::RepairSettings { goals: 2, attempts: 2, deadline_ms: 86_400_000 }),
         ..settings::ProjectLanding::default()
     }
 }
-fn repairs_config() -> crate::Config {
-    let mut config = resume_fixture::config(7);
-    let mut first = resume_fixture::models()[0].clone();
-    first.speeds = Box::new([jig_domain_core::Speed {
-        name: b"fast".as_slice().into(),
-        also: Box::default(),
-        input_price: first.input_price,
-        cached_price: first.cached_price,
-        cache_write_price: first.cache_write_price,
-        output_price: first.output_price,
-    }]);
-    let mut other = first.clone();
-    other.name = b"other".as_slice().into();
-    // Deliberately reordered: a kept name must resolve to the new catalogue index.
-    config.core.settings.models = Box::new([other, first]);
-    config
-}
-fn repairs_root() -> (Domain, Env<RootLimits>) {
-    resume_fixture::root_with_config(repairs_config())
-}
-#[test]
-fn repair_proposals_check_the_deployments_charter_models_efforts_and_budget() {
-    for (charter, model, effort, budget, expected) in [
-        (
-            99,
-            b"scripted".as_slice(),
-            None,
-            2_000_000,
-            Some(b"repairs.goal.charter: not offered by the deployment or charter".as_slice()),
-        ),
-        (1, b"gone", None, 2_000_000, Some(b"repairs.goal.llm: not offered by the deployment or charter")),
-        (1, b"other", None, 2_000_000, Some(b"repairs.goal.llm: not offered by the deployment or charter")),
-        (
-            1,
-            b"scripted",
-            Some(b"unknown".as_slice()),
-            2_000_000,
-            Some(b"repairs.goal.llm: not offered by the deployment or charter"),
-        ),
-        (1, b"scripted", None, 1, Some(b"repairs.goal.budget: must be above minimum_run_spend")),
-        (1, b"scripted", None, 2, None),
-    ] {
-        let (mut domain, env) = repairs_root();
-        let mut value = repairs_setting();
-        let goal = &mut value.repairs.as_mut().unwrap().goal;
-        goal.charter = charter;
-        goal.budget = budget;
-        let llm = goal.llm.as_mut().unwrap();
-        llm.main.model = model.into();
-        llm.main.effort = match effort {
-            Some(effort) => Some(Box::from(effort)),
-            None => None,
-        };
-        let judged = judge_landing_value(&mut domain, &env, 4, PROJECT, settings::Value::Landing(value));
-        if let Some(expected) = expected {
-            let connector::Judged::Refuse { why } = judged else { panic!("incomplete repairs refused") };
-            assert_eq!(why.as_ref(), expected);
-        } else {
-            let connector::Judged::Accept { .. } = judged else { panic!("whole repairs accepted") };
-        }
-    }
-}
+
 fn start_with_landing(landing: Option<settings::ProjectLanding>, spec: u32) -> (Domain, Env<RootLimits>) {
     let mut limits = resume_fixture::limits();
     limits.tasks.spec_bytes = spec;
@@ -2815,7 +2739,7 @@ fn start_with_landing(landing: Option<settings::ProjectLanding>, spec: u32) -> (
     limits.loads.transcript_bytes = limits.loads.transcript_bytes.max(65_536);
     limits.loads.bytes = limits.loads.bytes.max(65_536);
     limits.loads.reply_bytes = limits.loads.reply_bytes.max(limits.loads.bytes);
-    let mut config = repairs_config();
+    let mut config = resume_fixture::config(7);
     config.core.kinds = Box::new([jig_domain_core::settings::Kind {
         number: 4,
         scope: jig_domain_core::settings::KindScope::Project,
@@ -2867,29 +2791,18 @@ fn keep_landing(domain: &mut Domain, env: &Env<RootLimits>, landing: settings::P
     );
 }
 #[test]
-fn a_start_resolves_repairs_or_keeps_the_first_incomplete_field_without_stopping() {
-    for (charter, model, spec, expected) in [
-        (99, b"gone".as_slice(), 8_191, Some(b"repairs are off in project 1: goal.charter".as_slice())),
-        (1, b"gone", 8_191, Some(b"repairs are off in project 1: goal.llm")),
-        (1, b"scripted", 8_191, Some(b"repairs are off in project 1: tasks.spec_bytes")),
-        (1, b"scripted", 8_192, None),
-    ] {
-        let mut landing = repairs_setting();
-        let goal = &mut landing.repairs.as_mut().unwrap().goal;
-        goal.charter = charter;
-        let main = &mut goal.llm.as_mut().unwrap().main;
-        main.model = model.into();
-        main.speed = Some(b"fast".as_slice().into());
+fn a_start_takes_repairs_unless_the_specification_room_is_short() {
+    for spec in [8_191, 8_192] {
+        let landing = repairs_setting();
         let (domain, _) = start_with_landing(Some(landing.clone()), spec);
-        if let Some(expected) = expected {
-            assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), expected);
+        if spec < 8_192 {
+            assert_eq!(
+                domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(),
+                b"repairs are off in project 1: tasks.spec_bytes"
+            );
         } else {
             let held = domain.forge.project_repairs(PROJECT).unwrap();
             assert_eq!((held.goals, held.attempts, held.deadline_ms), (2, 2, 86_400_000));
-            assert_eq!((held.goal.charter, held.goal.priority, held.goal.budget), (1, 42, 2_000_000));
-            assert_eq!(held.goal.llm.as_ref().unwrap().main.model, 1, "resolved by name, not old position");
-            assert_eq!(held.goal.llm.as_ref().unwrap().account, Some(9));
-            assert_eq!(held.goal.llm.as_ref().unwrap().main.speed.unwrap().as_bytes(), b"fast");
         }
         assert_eq!(domain.forge.landing_settings(PROJECT), Some(&landing), "taken setting is kept even when off");
     }
@@ -2942,7 +2855,7 @@ fn temper_dir_sign_off_is_taken_only_at_start_without_a_forge_link() {
 }
 #[test]
 fn accepted_repair_settings_wait_for_the_next_start() {
-    let (mut domain, mut env) = repairs_root();
+    let (mut domain, mut env) = resume_fixture::root();
     env.limits.tasks.spec_bytes = 8_192;
     let landing = repairs_setting();
     let connector::Judged::Accept { .. } =
@@ -2953,7 +2866,7 @@ fn accepted_repair_settings_wait_for_the_next_start() {
     keep_landing(&mut domain, &env, landing.clone());
     assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
     let (mut domain, env) = start_with_landing(Some(landing), 8_192);
-    assert_eq!(domain.forge.project_repairs(PROJECT).unwrap().goal.priority, 42);
+    assert_eq!(domain.forge.project_repairs(PROJECT).unwrap().goals, 2);
     // Saving an off setting does not change this start's resolved repairs either.
     keep_landing(&mut domain, &env, settings::ProjectLanding::default());
     domain.forge.project_repairs(PROJECT).expect("this start still holds its repairs");
