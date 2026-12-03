@@ -99,8 +99,10 @@ belongs in each start, not beside batch: way``, as `change`'s `changes`
   person's own act, made beneath the gathering's root as the party's
   delegate (`../ways/README.md`, 2), which no task makes and no proposal
   carries (`jig/docs/design/domain/tasks/proposals.md`, 5): ``into:
-  adding to task 812's work is its person's; the standing role asks its
-  person to decide or start the work``.
+  adding to task 812's work is its person's; ask your person to add it
+  with `temper ctl work start --into 812` ``
+  (`../../client/ctl/ways.md`, 1). The draft gives a role `into`; this
+  departs from it (`../../draft/ways-only.status.md`).
 
 ## 4. Running work's start
 
