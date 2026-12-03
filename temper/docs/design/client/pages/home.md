@@ -55,8 +55,8 @@
     which Progress finds its pieces and Chats is chosen, no narrower twin
     beside them (`milestone.md`, 1, *`Domain::has_goals`*); the changes'
     watch, which Progress and Latest read (`work.md`, 1, *Its reads*);
-    and the three `tasks` watches of the project, working, held and
-    waiting, which Dashboard's tiles count (*Its tiles*). A move between Home and Work keeps the
+    and the project's `summary` (jig's `client/domain/contract/watches.md`,
+    1.1), which Dashboard's tiles count with the needs watch (*Its tiles*). A move between Home and Work keeps the
     lists both hold open, as the project's needs watch is kept. The look, sent beside the
     batch, is outside the count as kept requests are. A card a delivery
     leaves off its row is read in one more exchange, however many it
@@ -388,45 +388,61 @@
     `--gf-surface`, 14 px 16 px 12 px padding, filling the area's height;
     under 760 px, 2 x 2, 8 px apart. A tile is its label, 12 px mono and
     muted; its number, 500 weight, 34 px, 28 on a phone, tabular, with
-    "+" where a watch it counts is cut; and at its foot its lines, 12.5 px
-    and muted, each one line ending in "…" where it doesn't fit, three at
-    most and In flight's four. In the terminal a tile is one run, its
-    label, number and lines, a link.
-    - *In flight,* to `Work { project, filter: All }`: the agents and jobs
-      running, the rows of a `tasks` watch of the project in the working
-      phase class (jig's `client/domain/contract/watches.md`, 1.1), its
-      number counting them. Its lines name each running agent as the
-      project's ways name it, its count beside the name, so that no plural
-      is needed: "goal 2", "implementer 5". The name is the agent's binding
-      name, its chip's scope where it was bound by a project's charter,
-      else its charter's name in `me`, "agent" for a charter with none
-      (jig's `client/domain/contract/documents.md`, 1, *a chip*); so work
-      started without a way takes its charter's own name. Every job,
-      whatever its kind (`../../domain/worker/jobs.md`), is one `job` line.
-      A procedure, a person or a role running is counted by the agents and
-      jobs under it, never itself. Only names with something running, the
-      most first, a tie by name; past four names, three, then "other N"
-      for the rest.
+    "+" where what it counts is cut, Blocked's needs alone, since the
+    summary is whole; and at its foot its lines, 12.5 px and muted, each
+    one line ending in "…" where it doesn't fit, three at most and
+    Running's six. A tile's ages and spans are `../view.md`, 6's short
+    span, one unit rounded down, so that a line fits its tile: "58 min",
+    "1 h", "3 d". In the terminal a tile is one run, its label, number
+    and lines, a link. Running and Blocked count from the project's
+    summary (jig's `client/domain/contract/watches.md`, 1.1; jig's
+    `domain/engine/views.md`, 7), which counts every live task of the
+    project, whole, and Blocked from the needs watch too: no tile reads a
+    task's line.
+    - *Running,* to `Work { project, filter: All }`: the agents and jobs a
+      worker has now, its number the sum of the summary's names' counts.
+      Its lines name what runs as the project's ways name it, its count
+      beside the name, so that no plural is needed: "goal 2",
+      "implementer 5". The names are the summary's: an agent's binding
+      name, its chip's scope where a project's charter bound it, else its
+      charter's name, "agent" for a charter with none; every job, whatever
+      its kind (`../../domain/worker/jobs.md`), "job"; a procedure, a person
+      or a role counted by the agents and jobs under it, never itself. The
+      most first, a tie by name, as the summary orders them: up to five
+      names, a line each; past five, four, then "other N" for the rest.
+      Then one line, "queued N · idle N", each part only where it isn't 0:
+      the summary's agents and jobs due or backing off, and its agents
+      idle, waiting for a word: "queued 2", "queued 1 · idle 3". With
+      nothing running, queued or idle, no line. At 1366 x 745 the tile is
+      181 x 205 px and holds its six lines. Under 760 px, where the tiles
+      are 2 x 2 at about 219 x 147 px, its name lines take two columns
+      8 px apart, filled row by row, and its last line spans both, so that
+      its lines stay at four rows. It counts the tasks a worker has, not
+      Work's pieces of work, so its number and Work's "In flight" differ.
     - *Blocked,* to *Needs you* filtered to the project, in the signal's
       colours, a `--gf-signal-line` border and its label and number in
       `--gf-signal`: what won't move until someone acts, each task once,
-      counted from what the page reads, since nothing on the wire marks
-      work blocked: the person's open needs in the project, each need's
-      task, from the project's needs watch as the rail counts them; the
-      project's held tasks, a `tasks` watch in the held class; and its
-      tasks waiting on a party, a question or a sign-off, the rows of a
-      `tasks` watch in the waiting class whose `wait` is of those kinds.
-      Its lines, each where it counts one, in this order: "N on you, oldest
-      AGE", the needs; "N held, oldest AGE", the held tasks no need names;
-      "N waiting on others, oldest AGE", the rest. AGE is `../view.md`,
-      6's short span of the oldest: a need's age as its card's from line
-      words it, a wait's from its `since`, a hold's from its row's
-      `changed`: "4 on you, oldest 23 h".
+      its number the sum of its lines' counts. The person's open needs in
+      the project, each need's task, from the project's needs watch as the
+      rail counts them; and the summary's groups of held and waiting tasks
+      (jig's `domain/engine/views.md`, 7), but for the tasks a need of the
+      person's names, which the summary, shared by every viewer, can't
+      leave out itself: a group waiting at the person, or at a role they
+      hold in the project (`me`), is left out whole, its tasks their
+      needs; and a sign-off group counts less the project's approvals the
+      needs take from the forge (`../forge/records.md`), never under 0,
+      keeping its oldest. Its lines, each where it counts one, in this
+      order: "N on you, oldest AGE", the needs; "N held, oldest AGE", the
+      held groups left; "N on others, oldest AGE", the waiting groups
+      left. AGE is the short span of the oldest: a need's age as its
+      card's from line words it, a group's from its oldest, a hold's
+      `changed` or a wait's `since`: "4 on you, oldest 23 h".
     - *Landing queue,* to `Changes`: `queued` (`../forge/records.md`, 11);
       its lines "nothing queued" with none, then "BRANCH moved SPAN ago",
-      SPAN `last_main`'s by `../view.md`, 6's short span, or "nothing has
+      SPAN `last_main`'s short span, "main moved 1 h ago", or "nothing has
       landed yet", and "BRANCH red", in the signal's colour, while `red`;
-      BRANCH is `branch`, "landing" where it is empty.
+      BRANCH is `branch`, "landing" where it is empty. *The foot* keeps the
+      full span: "main last moved 1 h 58 min ago".
     - *Landed today,* to `Changes`, its number in `--gf-good`: the pieces of
       work landed into main in the person's own day, by their clock from
       its midnight, from `recent_main`. Under it the day's hours, 24 bars
