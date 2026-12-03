@@ -126,6 +126,8 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     {
         return None;
     }
+    // Model names, catalogue labels and whole settings permission mappings keep
+    // their ceilings: they carry engine values, not the client's text or rows.
     let mut wire = w::CEILINGS;
     let document_bytes = u32::try_from(client.document_bytes).ok()?;
     let ask_bytes = u32::try_from(client.ask_bytes).ok()?;
@@ -135,7 +137,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     // Opaque pattern and resource segments and placed reasons keep their wire ceilings.
     #[rustfmt::skip]
     narrow(client.text, &mut [
-        &mut wire.task_text_words, &mut wire.model_set_names_names_item,
+        &mut wire.task_text_words,
         &mut wire.call_identity_id, &mut wire.run_work_tool_tool, &mut wire.taken_by_name_some,
         &mut wire.party_name, &mut wire.decision_rejected_reason, &mut wire.decision_left_held_reason,
         &mut wire.attempt_failure_reason, &mut wire.part_key_path_value_item, &mut wire.result_field_name,
@@ -149,11 +151,11 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.make_service_name, &mut wire.read_notes_description_some, &mut wire.word_result_approved_state,
         &mut wire.field_rule_name,
         &mut wire.task_contract_document_approval_state, &mut wire.runtime_running_tool_some,
-        &mut wire.runtime_backing_off_reason, &mut wire.setting_model_name, &mut wire.setting_model_program_some,
+        &mut wire.runtime_backing_off_reason, &mut wire.setting_model_program_some,
         &mut wire.setting_model_effort_some, &mut wire.setting_model_efforts_item,
         &mut wire.setting_model_speed_some, &mut wire.setting_speed_name, &mut wire.setting_speed_also_item,
         &mut wire.worker_setting_name, &mut wire.worker_state_name,
-        &mut wire.catalogue_entry_shown_some, &mut wire.catalogue_entry_description_some,
+        &mut wire.catalogue_entry_description_some,
         &mut wire.charter_document_name_item,
     ]);
     narrow(
@@ -206,7 +208,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.overlay_documents_some, &mut wire.overlay_parts,
         &mut wire.project_charter_document_parts, &mut wire.charter_documents, &mut wire.charter_parts, &mut wire.setting_model_efforts,
         &mut wire.setting_policy_projections, &mut wire.setting_policy_roles,
-        &mut wire.setting_policy_requirements, &mut wire.setting_policy_permissions,
+        &mut wire.setting_policy_requirements,
         &mut wire.setting_policy_templates, &mut wire.rules_implies, &mut wire.rules_requirements,
         &mut wire.settings_document_held, &mut wire.settings_document_pending, &mut wire.revision_row_items,
         &mut wire.revisions_page_rows, &mut wire.refusal_full_tasks, &mut wire.wait_page_rows,
