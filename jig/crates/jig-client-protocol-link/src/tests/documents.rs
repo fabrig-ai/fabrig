@@ -198,11 +198,9 @@ fn a_task_at_its_row_bound_is_admitted() {
     );
 }
 #[test]
-fn a_run_text_one_byte_past_its_text_limit_is_refused() {
-    assert_eq!(
-        live::run_text(fixtures::run_text_one_past_text_limit(), &fixtures::limits()),
-        Err(Undecodable::TooLarge)
-    );
+fn run_text_past_the_text_knob_reads_whole() {
+    let run = live::run_text(fixtures::run_text_past_text_knob(), &fixtures::limits()).unwrap();
+    assert_eq!(run.text.bytes(), fixtures::RUN_TEXT_PAST_TEXT_KNOB);
 }
 #[test]
 fn an_account_later_keeps_its_optional_wall() {
