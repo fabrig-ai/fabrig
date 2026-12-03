@@ -67,12 +67,20 @@ pub struct Script {
 }
 #[must_use]
 pub fn answered_chat(words: &[u8], answer: &[u8]) -> Script {
+    read_answer(Address::NewChat, b"What do you want done?", words, answer)
+}
+
+pub(crate) fn answered_ask(words: &[u8], answer: &[u8]) -> Script {
+    read_answer(Address::Ask { project: 1 }, b"Ask temper, or tell it how you work", words, answer)
+}
+
+fn read_answer(address: Address, entry: &[u8], words: &[u8], answer: &[u8]) -> Script {
     Script {
         begin: Begin::LinkWithKey,
         steps: Box::new([
-            Step::Go { address: Address::NewChat },
-            Step::See { find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"), within: START_WITHIN },
-            Step::Type { find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"), words: words.into() },
+            Step::Go { address },
+            Step::See { find: Find::named(skein_ui::Role::TextArea, entry), within: START_WITHIN },
+            Step::Type { find: Find::named(skein_ui::Role::TextArea, entry), words: words.into() },
             Step::Gone { find: Find::text(b"No model yet"), within: START_WITHIN },
             Step::Press { find: Find::named(skein_ui::Role::Button, b"Send") },
             Step::See { find: Find::text(answer), within: START_WITHIN },
