@@ -63,8 +63,7 @@ fn start(draft: &Draft, me: &c::Me) -> Box<[c::Ask]> {
     let mut chats = Chats::new(1);
     let mut out = Queue::with_capacity(OUTPUTS);
     let mut serial = SERIAL;
-    chats.write(Box::from(*b"Hello"), &limits);
-    chats.start(&fixtures::env(&limits), Some(me), Some(PROJECT), draft, false, &mut serial, &mut out);
+    chats.suggest(&fixtures::env(&limits), Some(me), Some(PROJECT), b"Hello", draft, &mut serial, &mut out);
     fixtures::acts::sent(&mut out)
 }
 #[test]
@@ -85,7 +84,7 @@ fn home_chooses_the_ask_template_and_new_chat_keeps_its_own() {
     ]));
     for (address, template, model) in [
         (Address::Home { project: PROJECT }, ASK, b"asking".as_slice()),
-        (Address::NewChat { draft: false }, jig_client::shapes::CHAT, b"ordinary".as_slice()),
+        (Address::NewChat, jig_client::shapes::CHAT, b"ordinary".as_slice()),
     ] {
         let page = fixtures::chats::Page::new(me.clone(), address);
         let draft = page.pages.choice();
@@ -590,7 +589,7 @@ fn a_speed_on_the_launchpad_is_the_drafts_and_its_chats_take_it() {
     use temper_client_protocol_wire::v1::{self as w, Record};
     let mut me = me_with_speeds();
     preview(&mut me, b"first", None);
-    let mut page = fixtures::chats::Page::new(me.clone(), crate::Address::NewChat { draft: false });
+    let mut page = fixtures::chats::Page::new(me.clone(), crate::Address::NewChat);
     let mut out = Queue::uncapped();
     crate::pages::choice::act(&mut page.pages, &page.client, Act::Speed { index: Some(1) }, &mut out);
     assert!(out.is_empty(), "the launchpad's choice sends nothing");

@@ -11,6 +11,7 @@ mod document;
 mod model_forge;
 mod models;
 mod new_chat;
+mod offers;
 mod shared;
 mod terminal;
 pub use temper_fixtures::client_documents as documents;

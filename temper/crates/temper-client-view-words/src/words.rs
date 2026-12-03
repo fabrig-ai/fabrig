@@ -1869,6 +1869,31 @@ pub enum Word {
     NewChat,
     NewChatIn,
     NewChatNoRepository,
+    OfferLanded,
+    OfferWaits,
+    OfferStarted,
+    OfferThisWork,
+    OfferAfter,
+    OfferFullStop,
+    OfferNoCopy,
+    OfferEnded,
+    OfferNotRequester,
+    OfferNoOffer,
+    OfferSuperseded,
+    OfferRetired,
+    OfferAlreadyLanded,
+    OfferBusy,
+    OfferHeadMoved,
+    OfferWayNotExit,
+    OfferRecipeChanged,
+    OfferDelegateNotAccepted,
+    OfferAlreadyStarted,
+    OfferAgain,
+    OfferNotAccepted,
+    OfferLost,
+    OfferLand,
+    Offers,
+    OfferSeparator,
     NewChatWords,
     ProjectPane,
     NewChatLink,
@@ -2483,7 +2508,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3095;
+const PHRASES: u32 = 3082;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2516,10 +2541,10 @@ const PHRASES: u32 = 3095;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5844;
+const SEGMENTS: u32 = 5837;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71921;
-const ALL: [Word; 2298] = [
+const ENGLISH_BYTES: u32 = 71365;
+const ALL: [Word; 2323] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -4301,6 +4326,31 @@ const ALL: [Word; 2298] = [
     Word::NewChat,
     Word::NewChatIn,
     Word::NewChatNoRepository,
+    Word::OfferLanded,
+    Word::OfferWaits,
+    Word::OfferStarted,
+    Word::OfferThisWork,
+    Word::OfferAfter,
+    Word::OfferFullStop,
+    Word::OfferNoCopy,
+    Word::OfferEnded,
+    Word::OfferNotRequester,
+    Word::OfferNoOffer,
+    Word::OfferSuperseded,
+    Word::OfferRetired,
+    Word::OfferAlreadyLanded,
+    Word::OfferBusy,
+    Word::OfferHeadMoved,
+    Word::OfferWayNotExit,
+    Word::OfferRecipeChanged,
+    Word::OfferDelegateNotAccepted,
+    Word::OfferAlreadyStarted,
+    Word::OfferAgain,
+    Word::OfferNotAccepted,
+    Word::OfferLost,
+    Word::OfferLand,
+    Word::Offers,
+    Word::OfferSeparator,
     Word::NewChatWords,
     Word::ProjectPane,
     Word::NewChatLink,
@@ -6726,6 +6776,31 @@ impl Word {
             Self::NewChat => 286,
             Self::NewChatIn => 3243,
             Self::NewChatNoRepository => 3244,
+            Self::OfferLanded => 10312,
+            Self::OfferWaits => 10313,
+            Self::OfferStarted => 10314,
+            Self::OfferThisWork => 10315,
+            Self::OfferAfter => 10316,
+            Self::OfferFullStop => 10317,
+            Self::OfferNoCopy => 10318,
+            Self::OfferEnded => 10319,
+            Self::OfferNotRequester => 10320,
+            Self::OfferNoOffer => 10321,
+            Self::OfferSuperseded => 10322,
+            Self::OfferRetired => 10323,
+            Self::OfferAlreadyLanded => 10324,
+            Self::OfferBusy => 10325,
+            Self::OfferHeadMoved => 10326,
+            Self::OfferWayNotExit => 10327,
+            Self::OfferRecipeChanged => 10328,
+            Self::OfferDelegateNotAccepted => 10329,
+            Self::OfferAlreadyStarted => 10330,
+            Self::OfferAgain => 10331,
+            Self::OfferNotAccepted => 10332,
+            Self::OfferLost => 10333,
+            Self::OfferLand => 10334,
+            Self::Offers => 10335,
+            Self::OfferSeparator => 10336,
             Self::NewChatWords => 3245,
             Self::ProjectPane => 2192,
             Self::WelcomeContinue => 2194,
@@ -7428,6 +7503,20 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         return Ok(temper_client_protocol_wire::v1::CEILINGS.changes_panel_landing);
     }
 
+    // Offer text keeps the whole wire value, including any UTF-8 replacements.
+    let copies = temper_client_protocol_wire::v1::CEILINGS;
+    if word == Word::OfferWaits {
+        return Ok(copies.standing_offer_prompt_some.saturating_mul(3));
+    }
+    if (word == Word::OfferLanded || word == Word::OfferThisWork) && kind == HoleKind::Name {
+        return Ok(copies.standing_offer_title.saturating_mul(3));
+    }
+    if word == Word::OfferStarted && kind == HoleKind::Name
+        || last && [Word::OfferWayNotExit, Word::OfferRecipeChanged, Word::OfferDelegateNotAccepted].contains(&word)
+    {
+        return Ok(copies.chat_exit_headline.max(copies.chat_exit_name).saturating_mul(3));
+    }
+
     // The branch is a wire name; the activity and its short span are closed words (client/pages/home.md, 1.1).
     if word == Word::HomeTileMoved && !last {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.project_status_branch);
@@ -7698,6 +7787,35 @@ pub(crate) fn english_declarations() -> [(&'static str, u64, u64); 3] {
     ]
 }
 
+/// A whole accept line, including the longest retained offer title, headline and prompt.
+#[must_use]
+pub fn copy_accept_bytes(forge: &temper_client_protocol_wire::v1::Limits) -> Option<u32> {
+    let title = forge.standing_offer_title.checked_mul(3)?;
+    let headline = forge.chat_exit_headline.max(forge.chat_exit_name).checked_mul(3)?;
+    let prompt = forge.standing_offer_prompt_some.checked_mul(3)?;
+    let stop = offer_literals(Word::OfferFullStop)?;
+    let landing = offer_literals(Word::OfferLanded)?
+        .checked_add(20)?
+        .checked_add(title)?
+        .checked_add(offer_literals(Word::OfferWaits)?.checked_add(prompt)?.max(stop))?;
+    let delegate = offer_literals(Word::OfferStarted)?
+        .checked_add(20)?
+        .checked_add(headline)?
+        .checked_add(title)?
+        .checked_add(offer_literals(Word::OfferThisWork)?)?
+        .checked_add(offer_literals(Word::OfferAfter)?.checked_add(20)?.max(stop))?;
+    Some(landing.max(delegate))
+}
+
+fn offer_literals(word: Word) -> Option<u32> {
+    let (literals, _) = english(word, Shell::Browser);
+    let mut bytes = 0_u32;
+    for literal in literals {
+        bytes = bytes.checked_add(u32::try_from(literal.len()).ok()?)?;
+    }
+    Some(bytes)
+}
+
 impl Words {
     /// The shell's minutes east of universal time (temper/docs/design/client/view.md, 6).
     pub fn set_zone_minutes(&mut self, zone_minutes: i32) {
@@ -7853,6 +7971,7 @@ impl Words {
         let mut most = 0;
         for word in ALL {
             if FOLLOW_WORDS.contains(&word)
+                || word == Word::OfferWaits
                 || [Word::ClassesDecide, Word::ClassesAsk, Word::ClassesAskAway, Word::HowReachAwayBut].contains(&word)
             {
                 continue;
@@ -9987,7 +10106,32 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ProjectPane => (&[b"Project"], &[]),
         Word::NewChat => (&[b"New chat"], &[]),
         Word::NewChatIn => (&[b"Say what you want; the agent works in ", b"/", b"."], &[Name, Name]),
-        Word::NewChatNoRepository => (&[b"Say what you want. ", b" has no repository yet, so the agent can talk and plan but not change code."], &[Name]),
+        Word::NewChatNoRepository => (&[b"", b" has no repository yet, so a chat can't start here."], &[Name]),
+        Word::OfferLanded => (&[b"You accepted it: change T", b", ", b""], &[Number, Name]),
+        Word::OfferWaits => (&[b", ", b"."], &[Name]),
+        Word::OfferStarted => (&[b"You accepted ", b": T", b", "], &[Name, Number]),
+        Word::OfferThisWork => (&[b"", b", is this chat's work"], &[Name]),
+        Word::OfferAfter => (&[b" once change T", b" lands."], &[Number]),
+        Word::OfferFullStop => (&[b"."], &[]),
+        Word::OfferNoCopy => (&[b"this chat holds no copy."], &[]),
+        Word::OfferEnded => (&[b"this chat has ended."], &[]),
+        Word::OfferNotRequester => (&[b"only the person who started this chat accepts its offers."], &[]),
+        Word::OfferNoOffer => (&[b"this chat made no such offer."], &[]),
+        Word::OfferSuperseded => (&[b"a newer offer replaced it."], &[]),
+        Word::OfferRetired => (&[b"the copy moved on since it was offered."], &[]),
+        Word::OfferAlreadyLanded => (&[b"it has landed."], &[]),
+        Word::OfferBusy => (&[b"this chat's change T", b" is still landing."], &[Number]),
+        Word::OfferHeadMoved => (&[b"change T", b" moved since it was offered."], &[Number]),
+        Word::OfferWayNotExit => (&[b"", b" no longer offers ", b"."], &[Name, Name]),
+        Word::OfferRecipeChanged => (&[b"", b"'s ", b" changed since it was offered."], &[Name, Name]),
+        Word::OfferDelegateNotAccepted => (&[b"this temper doesn't accept ", b"'s offers yet."], &[Name]),
+        Word::OfferAlreadyStarted => (&[b"it already started T", b"."], &[Number]),
+        Word::OfferAgain => (&[b" Here it is again, as it is now."], &[]),
+        Word::OfferNotAccepted => (&[b"Not accepted: "], &[]),
+        Word::OfferLost => (&[b"no answer came."], &[]),
+        Word::OfferLand => (&[b"Land"], &[]),
+        Word::Offers => (&[b"Offers"], &[]),
+        Word::OfferSeparator => (&[b" \xc2\xb7 "], &[]),
         Word::NewChatWords => (&[b"What do you want done?"], &[]),
         Word::NewChatLink => (&[b"+ New chat"], &[]),
         Word::Ready => (&[b"Ready"], &[]),

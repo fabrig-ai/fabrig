@@ -420,11 +420,6 @@ impl Default for Pages {
 impl Pages {
     pub fn enable_launchpad(&mut self, out: &mut Queue<Request>) {
         self.launchpad = true;
-        if let Address::Chat { .. } = self.address
-            && let Some(chat) = &mut self.chat
-        {
-            chat.watch_copy(out);
-        }
         if let Some(reads) = &mut self.all_home {
             reads.stop_follows(out);
         }
@@ -1030,7 +1025,7 @@ fn step_with_approvals(
                         },
                     },
                     Address::Ask { .. }
-                    | Address::NewChat { .. }
+                    | Address::NewChat
                     | Address::Chats { .. }
                     | Address::Work { .. }
                     | Address::Told
@@ -1136,16 +1131,7 @@ fn step_with_approvals(
         Event::Act { act: Act::ChatFilter { filter } } => chat_filter(pages, filter, out),
         Event::Act { act: Act::Filter { filter } } => out.push(Request::Show { address: Address::Inbox { filter } }),
         Event::Act { act: Act::Mode { mode } } => {
-            if pages.address == (Address::NewChat { draft: true })
-                || pages.address == (Address::NewChat { draft: false })
-            {
-                let address = Address::NewChat { draft: mode != chat::document::Mode::Chat };
-                if pages.address != address {
-                    pages.notes.clear();
-                }
-                pages.address = address;
-                out.push(Request::Replace { address: pages.address.clone() });
-            } else if let Some(chat) = &mut pages.chat {
+            if let Some(chat) = &mut pages.chat {
                 chat.act(env, client, Act::Mode { mode }, &mut pages.serial, out);
             }
         }
@@ -1362,7 +1348,7 @@ fn step_with_approvals(
                     });
                 }
                 Address::Chats { .. }
-                | Address::NewChat { .. }
+                | Address::NewChat
                 | Address::Told
                 | Address::Remembered
                 | Address::Members
@@ -1383,13 +1369,7 @@ fn step_with_approvals(
             if address != pages.address {
                 pages.switcher.supersede();
             }
-            if address == (Address::NewChat { draft: true })
-                && let Address::NewChat { .. } = pages.address
-            {
-                out.push(Request::Replace { address });
-            } else {
-                out.push(Request::Show { address });
-            }
+            out.push(Request::Show { address });
         }
         Event::Told { told: Told::Changed { handle } } if handle == me_handle() => {
             redraw = me_needs_redraw(pages, client);
@@ -1531,7 +1511,7 @@ fn step_with_approvals(
             | Address::AllHome
             | Address::Inbox { .. }
             | Address::Chats { .. }
-            | Address::NewChat { .. }
+            | Address::NewChat
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
@@ -2038,7 +2018,7 @@ fn rail_chats(address: &Address) -> bool {
         | Address::Settings { .. }
         | Address::Ask { .. }
         | Address::Tell { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Chats { .. }
         | Address::Work { .. }
         | Address::Goals { .. }
@@ -2157,16 +2137,13 @@ fn went(
     pages.needs.went(&pages.address, &address, returned);
     pages.switcher.went(&address);
     if !returned
-        && let (
-            Address::Chats { .. } | Address::NewChat { .. },
-            Address::Chats { .. } | Address::NewChat { .. },
-            Some(page),
-        ) = (&pages.address, &address, &mut pages.chats)
+        && let (Address::Chats { .. } | Address::NewChat, Address::Chats { .. } | Address::NewChat, Some(page)) =
+            (&pages.address, &address, &mut pages.chats)
     {
         if let Address::Chats { filter } = address {
             page.filter = filter;
         }
-        if let Address::NewChat { .. } = address {
+        if let Address::NewChat = address {
             page.close_goals(out);
         }
         pages.address = address;
@@ -2231,7 +2208,7 @@ fn went(
             | Address::Rule { .. }
             | Address::Inbox { .. }
             | Address::Chats { .. }
-            | Address::NewChat { .. }
+            | Address::NewChat
             | Address::Told
             | Address::Remembered
             | Address::Members
@@ -2261,7 +2238,7 @@ fn went(
             Address::AllHome
             | Address::Inbox { .. }
             | Address::Chats { .. }
-            | Address::NewChat { .. }
+            | Address::NewChat
             | Address::Work { .. }
             | Address::Told
             | Address::Remembered
@@ -2372,7 +2349,7 @@ fn went(
             let mut chat = chat::Chat::new(task, opening, pages.next, &env.limits, out);
             if let Address::Talk { project, .. } = address {
                 chat.in_talk(project, client, out);
-            } else if pages.launchpad {
+            } else {
                 chat.watch_copy(out);
             }
             if started {
@@ -2394,8 +2371,7 @@ fn went(
                 pages.left_off = Some(launchpad::LeftOff::new(project, &mut pages.next));
             }
         }
-        if let Address::Settings { .. } | Address::Ask { .. } | Address::Tell { .. } | Address::NewChat { .. } = address
-        {
+        if let Address::Settings { .. } | Address::Ask { .. } | Address::Tell { .. } | Address::NewChat = address {
             pages.chats = Some(chats::Chats::new(pages.next));
         }
         if let Address::Settings { .. } = address {
@@ -2431,7 +2407,7 @@ fn went(
             Address::AllHome
             | Address::Inbox { .. }
             | Address::Chats { .. }
-            | Address::NewChat { .. }
+            | Address::NewChat
             | Address::Told
             | Address::Remembered
             | Address::Members
@@ -2995,7 +2971,7 @@ fn address_project(address: &Address) -> Option<u32> {
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Told
         | Address::Remembered
         | Address::Members
@@ -3226,9 +3202,10 @@ fn start_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Q
     if let Some(chats) = &mut pages.chats {
         if let Address::Ask { project } | Address::Home { project } = pages.address {
             chats.ask_chat(env, me, Some(project), false, &pages.choice, &mut pages.serial, out);
-        } else {
-            let draft = pages.address == (Address::NewChat { draft: true });
-            chats.start(env, me, pages.project, &pages.choice, draft, &mut pages.serial, out);
+        } else if pages.address == Address::NewChat
+            && let (Some(me), Some(project)) = (me, pages.project)
+        {
+            chats.start_copy(&env.limits, me, project, &pages.choice, &mut pages.serial, out);
         }
     }
 }
@@ -3267,7 +3244,7 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Told
         | Address::Remembered
         | Address::Members

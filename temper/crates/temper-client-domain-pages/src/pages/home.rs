@@ -1086,7 +1086,7 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     }
     let project = match root.pages().address() {
         crate::Address::Home { project } => *project,
-        crate::Address::NewChat { .. }
+        crate::Address::NewChat
         | crate::Address::AllHome
         | crate::Address::Inbox { .. }
         | crate::Address::Chats { .. }

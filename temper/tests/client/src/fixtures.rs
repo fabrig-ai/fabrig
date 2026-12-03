@@ -2178,6 +2178,14 @@ pub(crate) fn add_gathering_shape(config: &mut engine::Config) {
     config.core.defaults.templates = templates.into_boxed_slice();
 }
 
+/// A short fixture's charter also answers to the stock copy recipe's name.
+pub fn configure_copy_chat(config: &mut engine::Config, limits: &mut engine::Limits) {
+    // The pair of copy refs and the repository's ordinary work ref.
+    limits.tasks.holdings = limits.tasks.holdings.max(3);
+    add_gathering_shape(config);
+    config.core.defaults.charters[0].name = Some(b"chat".as_slice().into());
+}
+
 /// The joined work-start stories hold neither an agent branch nor a review.
 /// Their two ways use the fixture's scripted charter settings.
 pub(crate) fn adopt_work_ways(front: &mut Joint, milestone: bool) {

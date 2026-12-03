@@ -461,8 +461,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             false,
             &[
-                "/draft", "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open", "/tell",
-                "/theme", "/help", "/quit",
+                "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open", "/tell", "/theme", "/help",
+                "/quit",
             ][..],
         ),
         (
@@ -473,7 +473,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/draft", "/ask", "/new", "/chats", "/project", "/open", "/tell", "/theme", "/help", "/quit"][..],
+            &["/ask", "/new", "/chats", "/project", "/open", "/tell", "/theme", "/help", "/quit"][..],
         ),
         ("c prefix", true, true, "/c", false, true, false, &["/chats"][..]),
         ("p prefix with two projects", true, false, "/p", false, true, false, &["/project"][..]),
@@ -501,8 +501,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             true,
             &[
-                "/draft", "/ask", "/new", "/chats", "/project", "/brief", "/needs", "/open", "/web", "/tell", "/theme",
-                "/help", "/log", "/quit",
+                "/ask", "/new", "/chats", "/project", "/brief", "/needs", "/open", "/web", "/tell", "/theme", "/help",
+                "/log", "/quit",
             ][..],
         ),
     ] {
@@ -539,7 +539,6 @@ fn own_commands(words: &crate::words::Words) {
         for (item, expected) in items.iter().filter(|item| !item.disabled).zip(expected) {
             assert_eq!(item.name.as_ref(), expected.as_bytes(), "{name}");
             for (own, description) in [
-                (Own::Draft, "A design session that ends in a draft and a goal"),
                 (Own::Ask, "Ask temper"),
                 (Own::Project, "Open another project"),
                 (Own::Brief, "The brief, whole"),
@@ -581,8 +580,7 @@ fn own_commands(words: &crate::words::Words) {
         assert!(!notes.lines.iter().any(|line| line.as_ref() == b"n walks what needs you"), "help {name}");
         if name == "brief and need" {
             for line in [
-                b"/draft   A design session that ends in a draft and a goal".as_slice(),
-                b"/ask     Ask temper",
+                b"/ask     Ask temper".as_slice(),
                 b"/brief   The brief, whole",
                 b"/needs   Walk what needs you",
                 b"/open    Open this on the web",

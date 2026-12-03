@@ -70,7 +70,7 @@ pub fn answered_chat(words: &[u8], answer: &[u8]) -> Script {
     Script {
         begin: Begin::LinkWithKey,
         steps: Box::new([
-            Step::Go { address: Address::NewChat { draft: false } },
+            Step::Go { address: Address::NewChat },
             Step::See { find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"), within: START_WITHIN },
             Step::Type { find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"), words: words.into() },
             Step::Gone { find: Find::text(b"No model yet"), within: START_WITHIN },
@@ -172,7 +172,7 @@ pub fn demo_chat(task: u64, cue: &[u8], text: &[u8]) -> Script {
             Step::Go { address: Address::Chats { filter: ChatsFilter::All } },
             Step::See { find: Find::exactly_named(Role::Status, b"Ready"), within: START_WITHIN },
             Step::Gone { find: Find::exactly_named(Role::Status, b"Starting"), within: START_WITHIN },
-            Step::Go { address: Address::NewChat { draft: false } },
+            Step::Go { address: Address::NewChat },
             Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: START_WITHIN },
             Step::Press { find: Find::exactly_named(Role::Button, b"Scripted model") },
             Step::Type { find: Find::named(Role::TextArea, b"What do you want done?"), words: cue.into() },
@@ -260,7 +260,7 @@ fn playground_opening(conversation: impl Fn() -> Box<[Target; 1]>) -> [Step<Addr
         Step::Go { address: Address::Chats { filter: ChatsFilter::All } },
         Step::See { find: Find::exactly_named(Role::Status, b"Starting"), within: START_WITHIN },
         Step::See { find: Find::exactly_named(Role::Status, b"Ready"), within: START_WITHIN },
-        Step::Go { address: Address::NewChat { draft: false } },
+        Step::Go { address: Address::NewChat },
         Step::Press { find: Find::exactly_named(Role::Button, b"Scripted model") },
         Step::Go { address: Address::Chats { filter: ChatsFilter::All } },
         // client/forge/family.md, 7: a suggested request starts and opens its chat.
@@ -824,7 +824,7 @@ fn select_project(client: &mut NativeClient, selection: &mut ProjectSelection) -
             return true;
         }
         ProjectStep::Offer => {
-            client.go(Address::NewChat { draft: false });
+            client.go(Address::NewChat);
             *selection = ProjectSelection::Offering;
         }
         ProjectStep::Make { field } => {
@@ -850,7 +850,7 @@ pub fn a_new_project_waits_for_its_applied_home() {
     let mut patches = Queue::with_capacity(limits.tree.patches);
     view.finish(builder, 1, &mut patches);
     assert_eq!(
-        project_step(view.tree(), &Address::NewChat { draft: false }, ProjectSelection::Making),
+        project_step(view.tree(), &Address::NewChat, ProjectSelection::Making),
         ProjectStep::Wait,
         "membership is not the creation's applied navigation"
     );
@@ -858,10 +858,7 @@ pub fn a_new_project_waits_for_its_applied_home() {
     let button =
         view.tree().nodes().iter().find(|node| node.role == skein_ui::Role::Button).expect("project button").id;
     for selection in [ProjectSelection::Pending, ProjectSelection::Offering] {
-        assert_eq!(
-            project_step(view.tree(), &Address::NewChat { draft: false }, selection),
-            ProjectStep::Keep { node: button }
-        );
+        assert_eq!(project_step(view.tree(), &Address::NewChat, selection), ProjectStep::Keep { node: button });
     }
 }
 impl Host for Person {
@@ -950,7 +947,7 @@ pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
     let mut steps = answered_chat(b"Hello", super::ANSWER).steps.into_vec();
     steps.extend(adopt());
     steps.extend([
-        Step::Go { address: Address::NewChat { draft: false } },
+        Step::Go { address: Address::NewChat },
         Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: super::WITHIN },
         Step::Type {
             find: Find::named(Role::TextArea, b"What do you want done?"),

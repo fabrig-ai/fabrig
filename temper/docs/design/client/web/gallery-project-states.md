@@ -200,7 +200,6 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `chat-draft-split` | the same chat in Split: the strip, the pane and a tinted section |
 | `chat-draft-draft` | the same chat in Draft: the composer at the foot on white |
 | `chat-draft-empty` | Split chosen, nothing written: the empty pane and Write it up from this chat |
-| `chat-new-draft` | `NewChat { draft: true }`: the empty pane in Split |
 | `chat-terminal` | the chat with a draft with `terminal::Act::Enter` applied, not through a page control: the terminal, dark, DejaVu Sans Mono (the request's page 02) |
 | `chat-terminal-draft` | the same with the draft beside it (page 03) |
 | `chat-terminal-commands` | the same with "/" in the box: the commands' list (page 04) |

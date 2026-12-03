@@ -57,7 +57,7 @@ pub fn deleting_project() -> skein_ui::Tree {
     )
 }
 pub fn first_run() -> skein_ui::Tree {
-    first_run_page(client::Address::NewChat { draft: false }, true)
+    first_run_page(client::Address::NewChat, true)
 }
 fn first_run_page(address: client::Address, landed: bool) -> skein_ui::Tree {
     first_run_sheet(address, landed, false)

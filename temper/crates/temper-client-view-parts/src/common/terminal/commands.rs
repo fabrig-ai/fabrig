@@ -81,14 +81,8 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
                     }
             } else {
                 match root.pages().address() {
-                    Address::NewChat { draft } => {
-                        *draft
-                            || match root.pages().project() {
-                                Some(project) => temper_client_domain::pages::drafts_offered(root, project),
-                                None => false,
-                            }
-                    }
-                    Address::Chat { .. }
+                    Address::NewChat
+                    | Address::Chat { .. }
                     | Address::Talk { .. }
                     | Address::Ask { .. } | Address::Tell { .. }
                     | Address::AllHome

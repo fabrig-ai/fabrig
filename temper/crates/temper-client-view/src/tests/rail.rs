@@ -65,9 +65,9 @@ fn the_new_box_draws_the_parts_items_descriptions_and_addresses() {
                     (
                         b"Draft".as_slice(),
                         b"A design session that ends in a goal, best had in the terminal.".as_slice(),
-                        Address::NewChat { draft: true },
+                        Address::NewChat,
                     ),
-                    (b"Change".as_slice(), b"Ask for one change.".as_slice(), Address::NewChat { draft: false }),
+                    (b"Change".as_slice(), b"Ask for one change.".as_slice(), Address::NewChat),
                     (
                         b"Ask temper".as_slice(),
                         b"Ask about this project, or change how its work runs.".as_slice(),
@@ -94,7 +94,7 @@ fn the_new_box_draws_the_parts_items_descriptions_and_addresses() {
                 assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/chats/new".as_slice()));
                 assert_eq!(
                     crate::act(&mut view, id, Act::Press),
-                    Some(d::Action::Pages(pages::Act::Go { address: Address::NewChat { draft: false } }))
+                    Some(d::Action::Pages(pages::Act::Go { address: Address::NewChat }))
                 );
             }
         }
@@ -486,7 +486,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, "Work"),
         (Address::Changes { project: f::PROJECT }, "Work"),
         (Address::Chats { filter: ChatsFilter::All }, "Work"),
-        (Address::NewChat { draft: false }, "Work"),
+        (Address::NewChat, "Work"),
         (Address::Chat { task: 9 }, "Work"),
         (Address::Task { task: 9 }, "Work"),
         (Address::Team { project: f::PROJECT, role: None }, "Team"),

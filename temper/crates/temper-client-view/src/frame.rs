@@ -201,7 +201,7 @@ fn all_projects(
         | Address::Waits { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
@@ -429,9 +429,7 @@ pub(crate) fn rail(
     b.style(crate::look::BRAND);
     w.text(b, Word::Brand, &[]);
     b.close();
-    if w.shell == Shell::Browser
-        && (root.pages().chat().is_some() || root.pages().address() == &(Address::NewChat { draft: true }))
-    {
+    if w.shell == Shell::Browser && root.pages().chat().is_some() {
         b.open(Role::Disclosure);
         b.name(&w.say(Word::RailUnfold, &[]));
         b.state(skein_ui::State::FoldsAway);
@@ -667,7 +665,7 @@ fn shown(root: &Domain) -> Shown {
         | Address::Waits { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Task { .. } => (false, false, true, false),
         Address::Chat { .. } | Address::Talk { .. } => (false, false, !crate::pages::chat::asking(root), false),
         Address::Settings { .. }
@@ -833,7 +831,7 @@ fn new_box(
             b,
             Role::Link,
             &w.say(Word::RailNewChange, &[]),
-            PageAct::Go { address: Address::NewChat { draft: false } },
+            PageAct::Go { address: Address::NewChat },
             false,
             bindings,
         ),
@@ -841,8 +839,8 @@ fn new_box(
             b.open(Role::Menu);
             b.name(&w.say(Word::RailNewDraftOrChange, &[]));
             for (name, description, address) in [
-                (Word::DraftDraft, Word::RailDraftDescription, Address::NewChat { draft: true }),
-                (Word::DelegationLineChange, Word::RailChangeDescription, Address::NewChat { draft: false }),
+                (Word::DraftDraft, Word::RailDraftDescription, Address::NewChat),
+                (Word::DelegationLineChange, Word::RailChangeDescription, Address::NewChat),
                 (Word::AskTitle, Word::RailAskDescription, ask_address(root, project)),
             ] {
                 if name == Word::AskTitle && !parts.ask {
@@ -881,7 +879,7 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
         | Address::Waits { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }

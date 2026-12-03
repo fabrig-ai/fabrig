@@ -309,7 +309,7 @@ fn reads(root: &dyn Root) -> Option<&AllHome> {
         crate::Address::Inbox { .. } => root.pages().needs_decided.as_ref(),
         crate::Address::Team { .. }
         | crate::Address::Ask { .. }
-        | crate::Address::NewChat { .. }
+        | crate::Address::NewChat
         | crate::Address::Chats { .. }
         | crate::Address::Work { .. }
         | crate::Address::Told

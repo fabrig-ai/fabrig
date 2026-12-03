@@ -313,7 +313,7 @@ fn more_closed_chats_is_bound_only_under_all_or_closed_with_an_older_page() {
 #[test]
 fn an_accepted_start_draws_no_applied_status() {
     use temper_client_domain::{self as d, Action, Event, pages::Act};
-    let mut root = fixtures::playground_root(d::Address::NewChat { draft: false }, fixtures::PROJECT, true);
+    let mut root = fixtures::playground_root(d::Address::NewChat, fixtures::PROJECT, true);
     let limits = fixtures::domain_limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
@@ -499,7 +499,7 @@ fn the_playgrounds_project_keeps_its_context_instead_of_no_repository() {
     use temper_client_domain as d;
     for start in [false, true] {
         let root = fixtures::playground_root(
-            if start { d::Address::NewChat { draft: false } } else { d::Address::Chats { filter: ChatsFilter::All } },
+            if start { d::Address::NewChat } else { d::Address::Chats { filter: ChatsFilter::All } },
             fixtures::PROJECT,
             true,
         );
@@ -543,7 +543,7 @@ fn no_welcome_and_no_project_says_so() {
     let mut root = no_project_root(Some(false));
     for address in [
         Address::Chats { filter: ChatsFilter::All },
-        Address::NewChat { draft: false },
+        Address::NewChat,
         Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
         Address::Accounts,
         Address::Settings { project: fixtures::PROJECT },

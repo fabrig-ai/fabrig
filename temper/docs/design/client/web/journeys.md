@@ -485,7 +485,8 @@ change, as a test's words change with the control.
 | `welcome-playground` | its `walk`: welcome seen and marked, Try the playground pressed, the banner and New chat seen and marked | `01.html` welcome; `02.html` the playground's New chat. Its [README](journeys/welcome-playground/README.md) describes both marks. |
 | `project-landing` | its `walk`: Forgejo run with the sample, Continue with ChatGPT, Create your project, Home seen, `/projects/1` reloaded, "Hello is ready." seen and marked; the world's tab plays sign-in | `01.html` Home in Hello, with its model plan, forge and To begin. Its [README](journeys/project-landing/README.md) describes the mark. |
 
-Each row is its directory's `walk` and `README.md`: sources read by the world's walker. The pages column
+Each row is its directory's `walk` and `README.md`: sources read by the
+world's walker. The pages column
 names what its marks print, not a promise that main already holds that
 print. Main's pages follow from the writer's run (`../journey-writer.md`,
 4); a new walk needs no page to land.
@@ -565,7 +566,7 @@ render comparisons belong to section 10 and `look-requests.md`, 4.
   the shipped view after landing, at 1440, 1000 and 420 px, with menus
   and disclosures open (`look-requests.md`, sections 4 and 5;
   `README.md`, section 3). Default: the nine gallery states and
-  printed `welcome-playground` pages; they establish
+  the printed `welcome-playground` pages; they establish
   no rendered equality. Real-key checks remain `../README.md`, section
   5's work, distinct from journey replay.
 

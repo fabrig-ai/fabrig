@@ -174,13 +174,7 @@ fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -
     // The delegate lines, the longer confirmation's head, its numbered choices, and the change hint.
     let copy_foot = delegates.checked_mul(close_line)?.checked_add(192)?;
     // Each answered accept is one node, with the longer of the two line forms.
-    let stop = Word::OfferFullStop.capacity(domain)?;
-    let landed = Word::OfferLanded.capacity(domain)?.checked_add(Word::OfferWaits.capacity(domain)?.max(stop))?;
-    let started = Word::OfferStarted
-        .capacity(domain)?
-        .checked_add(Word::OfferThisWork.capacity(domain)?)?
-        .checked_add(Word::OfferAfter.capacity(domain)?.max(stop))?;
-    let accepted = landed.max(started);
+    let accepted = temper_client_view_parts::words::copy_accept_bytes(forge)?.checked_add(4)?;
     Some(skein_ui::Limits {
         nodes: copy_nodes,
         text_per_node: copy_intro.max(close_line).max(accepted),

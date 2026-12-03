@@ -187,36 +187,12 @@ fn the_look_moves_by_its_acts() {
     }
     for (address, expected) in [
         (Address::Chat { task: 9 }, true),
-        (Address::NewChat { draft: false }, true),
+        (Address::NewChat, true),
         (Address::Ask { project: 1 }, true),
         (Address::Chats { filter: ChatsFilter::All }, false),
         (Address::Home { project: 1 }, false),
     ] {
         assert_eq!(terminal::draws(&address), expected, "{address:?}");
-    }
-    for (mode, draft) in [(Mode::Chat, false), (Mode::Split, true)] {
-        let mut pages = Pages::new();
-        let env = fixtures::env(&limits);
-        let mut out = Queue::uncapped();
-        pages::step(
-            &mut pages,
-            &env,
-            root.client(),
-            Event::Went { address: Address::NewChat { draft: !draft } },
-            &mut out,
-        );
-        pages::step(
-            &mut pages,
-            &env,
-            root.client(),
-            Event::Act { act: Act::ChatWords { words: Box::from(b"Keep the opening".as_slice()) } },
-            &mut out,
-        );
-        pages::step(&mut pages, &env, root.client(), Event::Act { act: Act::Terminal(terminal::Act::Enter) }, &mut out);
-        pages::step(&mut pages, &env, root.client(), Event::Act { act: Act::Mode { mode } }, &mut out);
-        assert_eq!(pages.address(), &Address::NewChat { draft });
-        assert_eq!(pages.chats().unwrap().words.as_ref(), b"Keep the opening");
-        assert_eq!(pages.look(), Look { terminal: true, ..dark });
     }
     assert!(
         stale_acts.is_empty()
@@ -295,7 +271,7 @@ fn a_command_runs_the_pages_own_act() {
             Command::New => assert!({
                 let mut found = false;
                 while let Some(r) = out.pop() {
-                    found |= r == (Request::Show { address: Address::NewChat { draft: false } });
+                    found |= r == (Request::Show { address: Address::NewChat });
                 }
                 found
             }),
@@ -466,13 +442,7 @@ fn a_command_runs_the_pages_own_act() {
         assert!(cancelling.chat().unwrap().closing.is_none());
     }
     let mut fresh = Pages::new();
-    pages::step(
-        &mut fresh,
-        &env,
-        root.client(),
-        Event::Went { address: Address::NewChat { draft: false } },
-        &mut Queue::uncapped(),
-    );
+    pages::step(&mut fresh, &env, root.client(), Event::Went { address: Address::NewChat }, &mut Queue::uncapped());
     let mut opening = Queue::uncapped();
     pages::step(
         &mut fresh,
@@ -481,9 +451,9 @@ fn a_command_runs_the_pages_own_act() {
         Event::Act { act: Act::Terminal(terminal::Act::Run { command: Command::Draft }) },
         &mut opening,
     );
-    assert_eq!(opening.pop(), Some(Request::Replace { address: Address::NewChat { draft: true } }));
-    assert_eq!(fresh.address(), &Address::NewChat { draft: false }, "navigation follows the same Go as + Draft");
-    for address in [Address::NewChat { draft: false }, Address::Ask { project: fixtures::PROJECT }] {
+    assert_eq!(opening.pop(), None);
+    assert_eq!(fresh.address(), &Address::NewChat, "/draft does not change New chat");
+    for address in [Address::NewChat, Address::Ask { project: fixtures::PROJECT }] {
         let mut pages = Pages::new();
         let mut out = Queue::uncapped();
         for event in [
@@ -509,7 +479,7 @@ fn a_command_runs_the_pages_own_act() {
         );
     }
     assert_eq!(pages.notes().len(), 8);
-    pages::step(&mut pages, &env, root.client(), Event::Went { address: Address::NewChat { draft: false } }, &mut out);
+    pages::step(&mut pages, &env, root.client(), Event::Went { address: Address::NewChat }, &mut out);
     assert_eq!((pages.notes()).len(), 0);
     pages::step(
         &mut pages,

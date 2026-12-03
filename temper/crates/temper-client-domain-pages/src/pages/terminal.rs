@@ -70,7 +70,7 @@ impl Look {
 pub fn draws(address: &crate::Address) -> bool {
     use crate::Address;
     match address {
-        Address::Chat { .. } | Address::Talk { .. } | Address::NewChat { .. } | Address::Ask { .. } => true,
+        Address::Chat { .. } | Address::Talk { .. } | Address::NewChat | Address::Ask { .. } => true,
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
@@ -326,10 +326,6 @@ impl super::Pages {
                     } else {
                         P::AddDraft
                     }
-                } else if self.address == (crate::Address::NewChat { draft: true }) {
-                    P::Mode { mode: Mode::Chat }
-                } else if self.address == (crate::Address::NewChat { draft: false }) {
-                    P::Go { address: crate::Address::NewChat { draft: true } }
                 } else {
                     return None;
                 }
@@ -337,7 +333,7 @@ impl super::Pages {
             Command::Pause => P::Stop,
             Command::Close => P::Close,
             Command::StartOver => P::StartOver,
-            Command::New => P::Go { address: crate::Address::NewChat { draft: false } },
+            Command::New => P::Go { address: crate::Address::NewChat },
             Command::Theme => {
                 self.look.act(Act::Theme, out);
                 return None;

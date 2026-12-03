@@ -103,7 +103,6 @@ chat-model-open
 chat-model-sign-in-again
 chat-model-two-accounts
 chat-new
-chat-new-draft
 chat-new-first-run-1
 chat-new-no-repository
 chat-paused

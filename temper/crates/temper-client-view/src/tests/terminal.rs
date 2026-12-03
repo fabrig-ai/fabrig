@@ -89,8 +89,7 @@ fn styled(tree: &Tree, token: Style) -> bool {
 fn the_terminal_draws_a_chats_pages_in_the_browser_alone() {
     for address in [
         Address::Chat { task: f::chat::TASK },
-        Address::NewChat { draft: false },
-        Address::NewChat { draft: true },
+        Address::NewChat,
         Address::Ask { project: f::PROJECT },
         Address::Chats { filter: d::ChatsFilter::All },
         Address::Home { project: f::PROJECT },
@@ -105,7 +104,7 @@ fn the_terminal_draws_a_chats_pages_in_the_browser_alone() {
                 act(&mut root, Act::Terminal(terminal::Act::Enter));
             }
             for shell in [Shell::Browser, Shell::Terminal] {
-                let mut view = view(&root, shell);
+                let view = view(&root, shell);
                 let terminal = eligible && on && shell == Shell::Browser;
                 assert_eq!(
                     view.tree()
@@ -129,15 +128,6 @@ fn the_terminal_draws_a_chats_pages_in_the_browser_alone() {
                         .find(|node| node.styles.as_slice().contains(&look::SESSION_RIGHT))
                         .unwrap();
                     assert_eq!(right.size, 1, "Ask's bar has no right-side content");
-                }
-                if terminal && address == (Address::NewChat { draft: true }) {
-                    let id = f::find(view.tree(), Role::Button, b"Draft").unwrap();
-                    assert!(view.tree().find(id).unwrap().states.as_slice().contains(&State::Pressed));
-                    let decoded = crate::act(&mut view, id, skein_ui::Act::Press).unwrap();
-                    let before = root.pages().chats().unwrap().words.clone();
-                    f::root_event(&mut root, Event::Act { action: decoded });
-                    assert_eq!(root.pages().address(), &Address::NewChat { draft: false });
-                    assert_eq!(root.pages().chats().unwrap().words, before);
                 }
                 if terminal {
                     act(&mut root, Act::Terminal(terminal::Act::Theme));
@@ -654,9 +644,7 @@ fn the_commands_list_what_the_page_offers() {
         );
     }
     vocabulary = v.into_words();
-    for address in
-        [Address::Chat { task: f::chat::TASK }, Address::NewChat { draft: false }, Address::Ask { project: f::PROJECT }]
-    {
+    for address in [Address::Chat { task: f::chat::TASK }, Address::NewChat, Address::Ask { project: f::PROJECT }] {
         let (mut root, task_watch) =
             super::choice::provider_byline_root(address.clone(), [c::Readiness::Unavailable; 2], [false; 2], false);
         if let Some(watch) = task_watch {

@@ -1206,6 +1206,10 @@ pub(crate) fn conversation_lines(
             }
             b.close();
         }
+        if words.shell == Shell::Browser {
+            let chat = root.pages().chat().expect("chat page");
+            super::offers::draw(b, root, chat, words, bindings);
+        }
         b.close();
     }
 }

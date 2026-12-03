@@ -55,7 +55,6 @@ pub const PROJECT_INPUT: &[u8] = b"/project ";
 /// The TUI's own commands (temper/docs/design/client/tui/pages/README.md).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Own {
-    Draft,
     Talk,
     Ask,
     Project,
@@ -69,8 +68,7 @@ pub enum Own {
     Theme,
 }
 impl Own {
-    pub const ALL: [Own; 12] = [
-        Own::Draft,
+    pub const ALL: [Own; 11] = [
         Own::Talk,
         Own::Ask,
         Own::Project,
@@ -86,7 +84,6 @@ impl Own {
     #[must_use]
     pub const fn name(self) -> &'static [u8] {
         match self {
-            Self::Draft => b"/draft",
             Self::Talk => b"/talk",
             Self::Ask => b"/ask",
             Self::Project => b"/project",

@@ -2011,14 +2011,6 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "chat-new-draft",
-        heading: "New chat",
-        parts: &[
-            Part::Named { role: Role::Region, name: "untitled.md" },
-            Part::Named { role: Role::TextArea, name: "What should this draft hold?" },
-        ],
-    },
-    Holds {
         name: "models",
         heading: "What the picker offers.",
         parts: &[
@@ -4400,9 +4392,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "chat-new-no-repository",
         heading: "New chat",
         parts: &[
-            Part::Text {
-                text: "Say what you want. Hello has no repository yet, so the agent can talk and plan but not change code.",
-            },
+            Part::Text { text: "Hello has no repository yet, so a chat can't start here." },
             Part::Named { role: Role::TextArea, name: "What do you want done?" },
         ],
     },
@@ -5256,7 +5246,7 @@ fn each_chat_reads_its_allotment(sample: &Sample, view: &temper_client_view::Vie
         return;
     }
     if (sample.name.starts_with("chat-") || matches!(sample.name, "chats-reference" | "chats-solo"))
-        && !matches!(sample.address, temper_client_domain::Address::NewChat { .. })
+        && !matches!(sample.address, temper_client_domain::Address::NewChat)
     {
         let (_, role, spend) =
             SPENDS.iter().find(|row| row.0 == sample.name).unwrap_or_else(|| panic!("{}: allotment row", sample.name));

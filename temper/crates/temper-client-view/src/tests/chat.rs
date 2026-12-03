@@ -2600,9 +2600,7 @@ fn bounded_composers(browser: bool) -> Box<[temper_client_domain::Domain]> {
     let goal_root = fixtures::task::supplied_root(agent, false);
     let mut roots = List::with_capacity(5);
     roots.push(messaging_root()).expect("five composers");
-    roots
-        .push(fixtures::root_at(Address::NewChat { draft: false }, &fixtures::domain_limits()).0)
-        .expect("five composers");
+    roots.push(fixtures::root_at(Address::NewChat, &fixtures::domain_limits()).0).expect("five composers");
     roots.push(agent_root).expect("five composers");
     roots.push(goal_root).expect("five composers");
     if browser {

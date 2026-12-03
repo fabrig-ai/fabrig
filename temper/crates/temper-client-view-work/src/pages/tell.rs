@@ -126,7 +126,7 @@ fn title(w: &Words, about: &About) -> Box<[u8]> {
         Address::Models { .. } => w.say(Word::ModelsTab, &[]),
         Address::Builders { .. } => w.say(Word::SettingsBuildersTab, &[]),
         Address::Chats { .. } => w.say(Word::Chats, &[]),
-        Address::NewChat { .. } => w.say(Word::NewChat, &[]),
+        Address::NewChat => w.say(Word::NewChat, &[]),
         Address::Inbox { .. }
         | Address::Tell { .. }
         | Address::Ask { .. }

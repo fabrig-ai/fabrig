@@ -236,7 +236,7 @@ fn a_model_added_by_name_is_on_the_picker() {
             &mut world,
             owner,
             vec![
-                Step::Go { address: Address::NewChat { draft: false } },
+                Step::Go { address: Address::NewChat },
                 super::model::see(Role::Button, b"Sonnet 5.5"),
                 super::model::press(Role::Button, b"Sonnet 5.5"),
                 super::model::see(Role::Button, b"claude-haiku-5-5"),
@@ -255,7 +255,7 @@ fn a_model_added_by_name_is_on_the_picker() {
             reloaded,
             vec![
                 super::model::see(Role::Text, "claude-haiku-5-5 · added by you · estimated prices".as_bytes()),
-                Step::Go { address: Address::NewChat { draft: false } },
+                Step::Go { address: Address::NewChat },
                 super::model::see(Role::Button, b"Sonnet 5.5"),
                 super::model::press(Role::Button, b"Sonnet 5.5"),
                 super::model::see(Role::Button, b"claude-haiku-5-5"),
@@ -427,7 +427,7 @@ fn a_models_list_arrives_fails_narrows_and_keeps_the_persons_switch() {
                 &mut world,
                 owner,
                 vec![
-                    Step::Go { address: Address::NewChat { draft: false } },
+                    Step::Go { address: Address::NewChat },
                     super::model::see(Role::Button, b"Opus 5.5"),
                     super::model::press(Role::Button, b"Opus 5.5"),
                 ],

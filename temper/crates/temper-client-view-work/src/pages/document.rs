@@ -47,12 +47,9 @@ pub(crate) fn offers_group(root: &Domain, chat: &Chat, task: &c::Task) -> bool {
 }
 
 pub(crate) fn seg(b: &mut Builder, chat: &Chat, words: &Words, bindings: &mut Bindings) {
-    modes(b, Word::DraftGroup, chat.mode, words, bindings, false);
-}
-
-pub(crate) fn modes(b: &mut Builder, name: Word, chosen: Mode, words: &Words, bindings: &mut Bindings, new: bool) {
+    let chosen = chat.mode;
     b.open(Role::Group);
-    b.name(&words.say(name, &[]));
+    b.name(&words.say(Word::DraftGroup, &[]));
     b.style(look::SEG);
     let next = match chosen {
         Mode::Chat => Mode::Split,
@@ -70,12 +67,7 @@ pub(crate) fn modes(b: &mut Builder, name: Word, chosen: Mode, words: &Words, bi
         if mode == chosen {
             b.state(State::Pressed);
         }
-        let act = if new {
-            Act::Go { address: temper_client_domain::Address::NewChat { draft: mode != Mode::Chat } }
-        } else {
-            Act::Mode { mode }
-        };
-        b.bind(bindings.insert(act));
+        b.bind(bindings.insert(Act::Mode { mode }));
         if mode == next {
             b.shortcut(Shortcut { key: b'\\', modifier: Modifier::Primary });
         }
@@ -362,14 +354,7 @@ pub(crate) fn tool_line(b: &mut Builder, call: &c::Call, chat: Option<&Chat>, wo
 }
 
 /// An empty pane keeps its path and offers the write-up only before it is asked.
-pub(crate) fn empty(
-    b: &mut Builder,
-    words: &Words,
-    name: &[u8],
-    path: &[u8],
-    right: &[u8],
-    bindings: Option<&mut Bindings>,
-) {
+fn empty(b: &mut Builder, words: &Words, name: &[u8], path: &[u8], right: &[u8], bindings: Option<&mut Bindings>) {
     b.open(Role::Region);
     b.name(name);
     b.style(look::DOC);

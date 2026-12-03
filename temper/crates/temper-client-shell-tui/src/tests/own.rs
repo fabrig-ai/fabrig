@@ -151,7 +151,6 @@ fn at(screen: Screen) -> Host {
 #[test]
 fn an_own_name_opens_its_empty_place() {
     for (screen, command, prefix) in [
-        (Screen::Home, Own::Draft, None),
         (Screen::Home, Own::Ask, None),
         (Screen::Home, Own::Tell, None),
         (Screen::Chat, Own::Tell, None),
@@ -190,7 +189,7 @@ fn an_own_name_opens_its_empty_place() {
 fn an_offered_name_with_only_whitespace_opens_its_empty_place() {
     for (screen, words) in [
         (Screen::Home, "/ask "),
-        (Screen::Home, "/draft "),
+        (Screen::Home, "/ask\u{2003}"),
         (Screen::Home, "/tell "),
         (Screen::Chat, "/tell "),
         (Screen::Talk, "/tell "),
@@ -278,15 +277,8 @@ fn ask_restores_its_own_words_until_the_start_succeeds() {
 
 #[test]
 fn first_words_start_the_places_chat_and_a_refusal_can_be_sent_again() {
-    for (command, from, label, expected) in [
-        (Own::Ask, Address::Home { project: 3 }, 7, b"fix the README".as_slice()),
-        (
-            Own::Draft,
-            Address::NewChat { draft: true },
-            8,
-            b"fix the README\n\nWrite this up as a draft beside us.".as_slice(),
-        ),
-    ] {
+    for (command, from, label, expected) in [(Own::Ask, Address::Home { project: 3 }, 7, b"fix the README".as_slice())]
+    {
         let mut host = one_chat_host(false);
         give(&mut host, Event::Own { command });
         for character in "fix the README".chars() {
@@ -376,7 +368,7 @@ fn left_goes_back_from_a_place_and_escape_only_closes_its_list() {
     assert_eq!(host.event_of(&Key::Escape), None);
     assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
     // A start's intermediate NewChat, as left by a refused start.
-    host.start_at(Address::NewChat { draft: false });
+    host.start_at(Address::NewChat);
     host.report(Report::Due);
     host.frame();
     assert_eq!(host.event_of(&Key::Left), Some(Event::Back));

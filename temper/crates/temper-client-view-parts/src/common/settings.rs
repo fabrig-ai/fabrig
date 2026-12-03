@@ -133,7 +133,7 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Work { .. }
         | Address::Told
         | Address::Remembered

@@ -22,6 +22,7 @@ pub(crate) mod milestone;
 pub(crate) mod milestones;
 pub mod needs;
 pub mod new_chat;
+mod offers;
 pub mod only_you;
 pub mod session;
 pub mod task;

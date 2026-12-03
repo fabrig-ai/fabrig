@@ -107,7 +107,7 @@ impl Switcher {
             | Address::Waits { .. }
             | Address::Ask { .. }
             | Address::Chats { .. }
-            | Address::NewChat { .. }
+            | Address::NewChat
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }

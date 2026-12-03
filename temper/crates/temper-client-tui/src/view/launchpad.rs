@@ -28,7 +28,6 @@ use temper_client_view_words::words::{TimeForm, Times, Word as Shared};
 )]
 pub(crate) struct Launchpad {
     pub project: Option<Box<[u8]>>,
-    pub drafts: bool,
     pub talk: bool,
     pub web: bool,
     pub address: crate::Origin,
@@ -87,7 +86,7 @@ pub(crate) struct TeamRow {
     pub areas: Box<[u8]>,
     pub line: Box<[u8]>,
 }
-const START: [Own; 4] = [Own::Draft, Own::Talk, Own::Ask, Own::Web];
+const START: [Own; 3] = [Own::Talk, Own::Ask, Own::Web];
 
 impl Launchpad {
     pub(crate) fn rows(&self) -> List<Row> {
@@ -130,7 +129,6 @@ impl Launchpad {
     fn starts(&self, command: Own) -> bool {
         self.project.is_some()
             && match command {
-                Own::Draft => self.drafts,
                 Own::Ask => true,
                 Own::Talk => self.talk,
                 Own::Web => self.web,
@@ -188,7 +186,7 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Ask { .. }
         | Address::Tell { .. }
         | Address::Told
@@ -536,10 +534,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
     };
     let mut part = Launchpad {
         project,
-        drafts: match number {
-            Some(project) => temper_client_domain::pages::drafts_offered(root, project),
-            None => false,
-        },
         talk: match number {
             Some(project) => super::talk::available(root, project),
             None => false,
@@ -852,7 +846,6 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
                 continue;
             }
             let description = match command {
-                Own::Draft => words.say(Word::DraftStart, &[]),
                 Own::Talk => words.say(Word::TalkStart, &[]),
                 Own::Ask => words.say(Word::AskTemper, &[]),
                 Own::Web => words.say(Word::WebCommand, &[]),

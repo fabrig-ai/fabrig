@@ -73,7 +73,7 @@ fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
         assert_eq!(crate::back(&view, view.box_node().unwrap(), 0), Some(expected));
     }
 
-    tui.step(Told::Place { command: Some(Own::Draft) });
+    tui.step(Told::Place { command: Some(Own::Ask) });
     let mut view = f::view();
     f::build(&mut view, &tui, &f::live(Some(f::me(&[b"Hello"]))).0);
     assert_eq!(crate::back(&view, view.box_node().unwrap(), 0), Some(Event::Back));
@@ -82,8 +82,7 @@ fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
 #[test]
 fn the_own_commands_have_their_names() {
     let names = [
-        b"/draft".as_slice(),
-        b"/talk",
+        b"/talk".as_slice(),
         b"/ask",
         b"/project",
         b"/brief",

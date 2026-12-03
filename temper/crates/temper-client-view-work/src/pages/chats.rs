@@ -151,7 +151,7 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
     crate::bindings::link(
         b,
         &words.say(Word::NewChatLink, &[]),
-        bindings.insert(Act::Go { address: Address::NewChat { draft: false } }),
+        bindings.insert(Act::Go { address: Address::NewChat }),
     );
     b.style(crate::look::CHATS_ACT);
     words.text(b, Word::NewChatLink, &[]);

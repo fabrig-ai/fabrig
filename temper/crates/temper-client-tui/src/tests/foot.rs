@@ -383,9 +383,7 @@ fn draw(part: foot::Foot) -> crate::View {
             notes: foot::read_notes(&root, &Tui::new(f::ADDRESS), &f::words()),
         })
     } else {
-        let mut launchpad = view::launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
-        launchpad.drafts = true;
-        view::Body::Launchpad(launchpad)
+        view::Body::Launchpad(view::launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW))
     };
     let mut view = f::view();
     view::signed(&mut view, &view::Signed { body, foot: part }, &mut Queue::uncapped());
@@ -412,14 +410,14 @@ fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
         let text = frame.text();
         let text = core::str::from_utf8(&text).unwrap();
         let chats = text.lines().position(|line| line.starts_with("❯ /chats ")).expect("first match is marked");
-        let draft = text
+        let ask = text
             .lines()
-            .position(|line| line.starts_with("  /draft    A design session"))
+            .position(|line| line.starts_with("  /ask ") && line.contains("Ask temper"))
             .expect("faint command keeps its name and description");
-        assert!(chats > draft);
+        assert!(chats > ask);
         let active = frame.row(u16::try_from(chats).unwrap()).unwrap();
         assert!(active.iter().all(|cell| cell.paint.back == theme.active.back), "active band");
-        let disabled = frame.row(u16::try_from(draft).unwrap()).unwrap();
+        let disabled = frame.row(u16::try_from(ask).unwrap()).unwrap();
         assert_eq!((disabled[0].glyph, disabled[1].glyph), (' ', ' '));
         let faint = Paint { fore: Some(faint), ..Paint::NONE };
         for cell in &disabled[2..] {
@@ -443,7 +441,7 @@ fn active_command_name_is_plain_weight() {
         let theme = crate::theme(scheme, None);
         let mut focus = Focus::default();
         let mut frame = Frame::new(size);
-        for active in [b"/draft".as_slice(), b"/new"] {
+        for active in [b"/ask".as_slice(), b"/new"] {
             if active == b"/new" {
                 focus.active = Some(f::find(view.tree(), Role::MenuItem, active).id);
             }
@@ -485,7 +483,7 @@ fn command_paints(frame: &skein_ui_screen::Frame, active: &[u8], theme: &skein_u
             }
         }
     }
-    assert_eq!(commands, 11);
+    assert_eq!(commands, 10);
 }
 #[expect(clippy::disallowed_methods, reason = "test assertions search the rendered tree")]
 fn has(tree: &skein_ui::Tree, style: skein_ui::Style, words: &[u8]) -> bool {
@@ -1491,7 +1489,7 @@ fn calls_key_is_available_on_the_built_conversation() {
             tui.step(Told::Front { set_up: name == "starting", box_log: Box::default(), site: Box::default() });
         }
         if name == "place not yet started" {
-            tui.step(Told::Place { command: Some(crate::Own::Draft) });
+            tui.step(Told::Place { command: Some(crate::Own::Tell) });
         }
         if !words.is_empty() {
             act(&mut root, d::pages::Act::MessageWords { words: words.into() });
@@ -1803,7 +1801,6 @@ fn note_states() {
     act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Font));
     let notes: foot::Notes = foot::read_notes(&root, &tui, &words);
     let want = [
-        "/draft   A design session that ends in a draft and a goal",
         "/ask     Ask temper",
         "/model   Change the model, from the next turn",
         "/effort  Change the effort",
@@ -3061,14 +3058,6 @@ fn the_places_before_their_first_words_are_empty_chats() {
             Scheme::Dark,
             "not-started-ask-80x24-dark",
             include_bytes!("golden/not-started-ask-80x24-dark.txt").as_slice(),
-        ),
-        (
-            Own::Draft,
-            "Design session",
-            "Say what to design, or ← to go back.",
-            Scheme::Dark,
-            "not-started-draft-80x24-dark",
-            include_bytes!("golden/not-started-draft-80x24-dark.txt").as_slice(),
         ),
         (
             Own::Tell,

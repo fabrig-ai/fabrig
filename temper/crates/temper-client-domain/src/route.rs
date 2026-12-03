@@ -250,7 +250,7 @@ pub(crate) fn route_forge(
                     Address::AllHome
                     | Address::Inbox { .. }
                     | Address::Chats { .. }
-                    | Address::NewChat { .. }
+                    | Address::NewChat
                     | Address::Told
                     | Address::Remembered
                     | Address::Members
@@ -528,7 +528,7 @@ fn playground(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     root.pages.playground_choice = crate::pages::PlaygroundChoice::Waiting;
     forge(root, env, forge::Event::Act { act: forge::Act::StartPlayground }, out);
     playground_facts(root);
-    out.push(Request::Show { address: Address::NewChat { draft: false }, replace: false });
+    out.push(Request::Show { address: Address::NewChat, replace: false });
 }
 
 fn forge_forges(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, out: &mut Queue<Request>) -> bool {
@@ -605,7 +605,7 @@ fn page_needs_model(root: &Domain) -> bool {
     match root.pages.address() {
         Address::Welcome { .. }
         | Address::ConnectModel { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. } => true,
@@ -679,7 +679,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
         | Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
@@ -888,7 +888,7 @@ fn trials(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         | Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Models { .. }
         | Address::Forges
         | Address::ConnectForge { .. }

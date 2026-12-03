@@ -240,6 +240,7 @@ pub(in crate::tests) struct Watches {
     pub task: Option<skein_lib::Token>,
     pub run: Option<skein_lib::Token>,
     pub goal: Option<skein_lib::Token>,
+    pub copy: Option<skein_lib::Token>,
 }
 
 #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture answers its task, activity and run documents alone")]
@@ -330,7 +331,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
     run.call.clone_from(&input.current);
     let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
     let mut activity_answered = false;
-    let mut watches = Watches { task: None, run: None, goal: None };
+    let mut watches = Watches { task: None, run: None, goal: None, copy: None };
     while let Some(request) = out.pop() {
         let up = match request {
             d::Request::Unlinked {
@@ -594,9 +595,9 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
                     UnlinkedRequest::Down {
                         down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
-            } if input.goal.is_some() || input.copy.is_some() => {
+            } => {
                 let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
-                    w::Watch::Forges => wire::forges(&w::Forges {
+                    w::Watch::Forges if input.goal.is_some() || input.copy.is_some() => wire::forges(&w::Forges {
                         forges: match &input.copy {
                             Some(copy) => copy_forges(copy),
                             None => f::goal_forges(true),
@@ -604,15 +605,17 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
                         full: List::with_capacity(0),
                         linked: false,
                     }),
-                    w::Watch::Copy(subject) if input.copy.is_some() => {
+                    w::Watch::Copy(subject) => {
                         assert_eq!(subject.task, TASK);
-                        match &input.copy.as_ref().unwrap().read {
+                        watches.copy = Some(watch);
+                        let Some(copy) = &input.copy else { continue };
+                        match &copy.read {
                             CopyRead::Waiting => continue,
                             CopyRead::None => Box::default(),
                             CopyRead::Held(copy) => w::Record::encode(copy.as_ref(), &w::CEILINGS).unwrap(),
                         }
                     }
-                    w::Watch::Dismissed => {
+                    w::Watch::Dismissed if input.goal.is_some() => {
                         let mut dismissed = List::with_capacity(wire::DISMISSED);
                         if input.goal == Some(true) {
                             dismissed

@@ -69,7 +69,7 @@ fn an_absent_choice_uses_the_unsettled_default() {
 
 #[test]
 fn the_picker_closed_line_names_no_account() {
-    for address in [Address::NewChat { draft: false }, Address::Ask { project: fixtures::PROJECT }] {
+    for address in [Address::NewChat, Address::Ask { project: fixtures::PROJECT }] {
         let (root, _) = provider_byline_root(address, [c::Readiness::Usable, c::Readiness::Usable], [true, true], true);
         for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
             let node = view
@@ -100,7 +100,7 @@ fn catalogue(name: &[u8], efforts: &[&[u8]]) -> d::Domain {
     catalogue_rows(models)
 }
 fn catalogue_rows(models: List<c::MeModel>) -> d::Domain {
-    let (mut root, me_watch, _) = fixtures::root_at(Address::NewChat { draft: false }, &fixtures::limits());
+    let (mut root, me_watch, _) = fixtures::root_at(Address::NewChat, &fixtures::limits());
     let mut me = d::pages::accounts::current_me(root.client()).unwrap().clone();
     let project = me.projects.get_mut(0).unwrap();
     project.templates = List::with_capacity(1);
@@ -712,12 +712,12 @@ fn an_empty_provider_without_a_fix_keeps_readiness_unknown() {
 #[test]
 fn the_playground_provider_disappears_without_offered_rows() {
     let (mut root, watch, _, _, _) = fixtures::root_at_with_playground(
-        Address::NewChat { draft: false },
+        Address::NewChat,
         &fixtures::domain_limits(),
         b"Shop",
         Some((fixtures::PROJECT, true)),
     );
-    let sample = fixtures::playground_root(Address::NewChat { draft: false }, fixtures::PROJECT, true);
+    let sample = fixtures::playground_root(Address::NewChat, fixtures::PROJECT, true);
     let mut me = d::pages::accounts::current_me(sample.client()).unwrap().clone();
     me.projects.get_mut(0).unwrap().models.clear();
     delivered(&mut root, watch, c::Delivery::Me(Box::new(me)));
@@ -1288,7 +1288,7 @@ pub(crate) fn banner(usable: Option<bool>) -> (d::Domain, Token) {
             })),
         );
     }
-    fixtures::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat { draft: false }) });
+    fixtures::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) });
     (root, watch)
 }
 

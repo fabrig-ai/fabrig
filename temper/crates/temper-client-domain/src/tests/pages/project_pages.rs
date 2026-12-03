@@ -224,7 +224,7 @@ fn switching_projects_keeps_home_settings_ask_or_chats() {
         (Address::Role { project: fixtures::PROJECT, charter: 4 }, Some(Address::Settings { project: OTHER })),
         (Address::Rule { project: fixtures::PROJECT, kind: 2, number: 1 }, Some(Address::Settings { project: OTHER })),
         (Address::Chats { filter: ChatsFilter::All }, None),
-        (Address::NewChat { draft: false }, None),
+        (Address::NewChat, None),
     ] {
         let mut f = fixture();
         deliver(&mut f, two_projects());
@@ -582,7 +582,7 @@ fn role_pages_read_the_named_view_once_and_keep_the_answer() {
             Address::AllHome
             | Address::Inbox { .. }
             | Address::Chats { .. }
-            | Address::NewChat { .. }
+            | Address::NewChat
             | Address::Work { .. }
             | Address::Told
             | Address::Remembered

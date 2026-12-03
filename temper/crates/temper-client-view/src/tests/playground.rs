@@ -14,13 +14,10 @@ fn suggestions_show_only_in_the_playground_project() {
         ("no playground", f::PROJECT, true, false, false),
     ] {
         let root = if playground {
-            f::playground_root(Address::NewChat { draft: false }, project, model)
+            f::playground_root(Address::NewChat, project, model)
         } else {
             let mut root = f::chats_root();
-            f::root_event(
-                &mut root,
-                Event::Went { place: temper_client_domain::Place::Address(Address::NewChat { draft: false }) },
-            );
+            f::root_event(&mut root, Event::Went { place: temper_client_domain::Place::Address(Address::NewChat) });
             root
         };
         let view = f::page_view(&root);
@@ -45,7 +42,7 @@ fn suggestions_show_only_in_the_playground_project() {
 #[test]
 fn suggestion_buttons_wait_for_a_start_and_press_their_own_cue() {
     for (row, pending) in [("ready", false), ("start pending", true)] {
-        let mut root = f::playground_root(Address::NewChat { draft: false }, f::PROJECT, true);
+        let mut root = f::playground_root(Address::NewChat, f::PROJECT, true);
         if pending {
             for act in [Act::ChatWords { words: b"My draft".as_slice().into() }, Act::StartChat] {
                 f::root_event(&mut root, Event::Act { action: Action::Pages(act) });
@@ -137,7 +134,7 @@ fn a_chats_banner_precedes_main_and_its_chatbar_in_every_project() {
 
 #[test]
 fn the_playground_chooser_names_the_provider_and_model_but_keeps_the_configured_choice() {
-    let mut root = f::playground_root(Address::NewChat { draft: false }, f::PROJECT, true);
+    let mut root = f::playground_root(Address::NewChat, f::PROJECT, true);
     let mut view = f::page_view(&root);
     assert!(skein_lib::bytes::find(&f::text(view.tree()), b"Playground").is_some());
     assert!(f::find(view.tree(), Role::Button, crate::words::SCRIPTED_MODEL).is_none());
@@ -253,7 +250,7 @@ fn the_accounts_banner_is_hidden_only_in_the_running_or_leaving_playground_proje
 fn the_frame_banner_follows_the_page_and_leaving_rules() {
     for (address, leaving, shown) in [
         (Address::Chats { filter: ChatsFilter::All }, false, true),
-        (Address::NewChat { draft: false }, false, true),
+        (Address::NewChat, false, true),
         (Address::Chat { task: 1 }, false, false),
         (Address::Chat { task: 1 }, true, true),
     ] {

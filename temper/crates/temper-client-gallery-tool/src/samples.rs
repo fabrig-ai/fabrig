@@ -134,7 +134,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 450;
+pub const N: usize = 449;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -868,19 +868,8 @@ pub fn samples() -> [Sample; N] {
             then: Then::DraftEmpty,
         },
         Sample { name: "chat-goal-linked", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-new-draft", world: Solo, address: Address::NewChat { draft: true }, then: Shown },
-        Sample {
-            name: "chat-new",
-            world: FirstRun { step: 7 },
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
-        Sample {
-            name: "chat-new-no-repository",
-            world: FirstRun { step: 7 },
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
+        Sample { name: "chat-new", world: FirstRun { step: 7 }, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-new-no-repository", world: FirstRun { step: 7 }, address: Address::NewChat, then: Shown },
         Sample { name: "chats-no-repository", world: FirstRun { step: 7 }, address: CHATS, then: Shown },
         Sample {
             name: "chats-drafts",
@@ -1088,12 +1077,7 @@ pub fn samples() -> [Sample; N] {
             address: Address::Welcome { step: temper_client_domain::Step::WelcomeAsked },
             then: Shown,
         },
-        Sample {
-            name: "chat-new-first-run-1",
-            world: FirstRun { step: 1 },
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
+        Sample { name: "chat-new-first-run-1", world: FirstRun { step: 1 }, address: Address::NewChat, then: Shown },
         Sample { name: "chats-first-run-1", world: FirstRun { step: 1 }, address: CHATS, then: Shown },
         owned_sample("connect-forge-first-run-6", 6, false),
         Sample { name: "forges-first-run-7", world: FirstRun { step: 7 }, address: Address::Forges, then: Shown },
@@ -1227,22 +1211,12 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "chats-reference", world: Reference, address: CHATS, then: Shown },
         Sample { name: "chat-reference-T1", world: Reference, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-solo-T1", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-model-open", world: Bare, address: Address::NewChat { draft: false }, then: Shown },
-        Sample { name: "chat-model-both", world: Bare, address: Address::NewChat { draft: false }, then: Shown },
-        Sample { name: "chat-model-new", world: Bare, address: Address::NewChat { draft: false }, then: Shown },
-        Sample { name: "chat-model-all", world: Bare, address: Address::NewChat { draft: false }, then: Shown },
-        Sample {
-            name: "chat-model-two-accounts",
-            world: Bare,
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
-        Sample {
-            name: "chat-model-sign-in-again",
-            world: Bare,
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
+        Sample { name: "chat-model-open", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-both", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-new", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-all", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-two-accounts", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-sign-in-again", world: Bare, address: Address::NewChat, then: Shown },
         Sample { name: "chat-model-fixed", world: Bare, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-started-model-open", world: Bare, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-started-model-changing", world: Bare, address: Address::Chat { task: 1 }, then: Shown },
@@ -1635,9 +1609,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         World::Bare | World::WholeStory => return None,
     };
     let (page, task) = match sample.address {
-        Address::NewChat { draft } => {
-            return Some(if draft { "chat.html?id=new&draft=1" } else { "chat.html?id=new" }.to_owned());
-        }
+        Address::NewChat => return Some("chat.html?id=new".to_owned()),
         Address::Chats { .. } => ("chats", None),
         Address::Chat { task } => ("chat", Some(task)),
         Address::AllHome | Address::Inbox { .. } => ("inbox", None),
@@ -1679,7 +1651,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Told
         | Address::Remembered
         | Address::Members
@@ -1967,7 +1939,7 @@ pub fn domain(sample: &Sample) -> Domain {
         let mut root = home_domain(if sample.name == "chat-new" { "home-ready" } else { "home-no-repository" });
         step(
             &mut root,
-            Event::Went { place: temper_client_domain::Place::Address(Address::NewChat { draft: false }) },
+            Event::Went { place: temper_client_domain::Place::Address(Address::NewChat) },
             &mut Queue::uncapped(),
         );
         return root;

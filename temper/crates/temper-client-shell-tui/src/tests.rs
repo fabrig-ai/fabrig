@@ -2960,6 +2960,7 @@ enum LaunchWant {
     Copy,
     Started { label: u32, words: &'static [u8], from: Address },
     Place(Own),
+    Unknown,
     Brief,
     Reply,
     Walk,
@@ -2971,18 +2972,10 @@ enum LaunchWant {
 #[expect(clippy::too_many_lines, reason = "one table checks launchpad commands and the words they send")]
 fn the_launchpad_takes_its_own_words() {
     for (words, at, want) in [
-        (
-            b"/draft Design an export".as_slice(),
-            LaunchAt::Home,
-            LaunchWant::Started {
-                label: 8,
-                words: b"Design an export\n\nWrite this up as a draft beside us.",
-                from: Address::NewChat { draft: true },
-            },
-        ),
-        (b"/draft", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
-        (b"/d", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
-        (b"/", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
+        (b"/draft Plan raft".as_slice(), LaunchAt::Home, LaunchWant::Unknown),
+        (b"/draft", LaunchAt::Home, LaunchWant::Unknown),
+        (b"/d", LaunchAt::Home, LaunchWant::Unknown),
+        (b"/", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/tell", LaunchAt::Home, LaunchWant::Place(Own::Tell)),
         (b"/a", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
@@ -3013,7 +3006,7 @@ fn the_launchpad_takes_its_own_words() {
             one_chat_host(matches!(&want, LaunchWant::Brief))
         };
         if matches!(at, LaunchAt::NewChat) {
-            host.went(Address::NewChat { draft: false });
+            host.went(Address::NewChat);
             let duties = host.report(Report::Due);
             admit(&mut host, duties);
         }
@@ -3054,6 +3047,12 @@ fn the_launchpad_takes_its_own_words() {
             LaunchWant::Place(command) => {
                 assert!(host.words().is_empty(), "{words:?}");
                 assert_eq!(host.state().place(), Some(command), "{words:?}");
+            }
+            LaunchWant::Unknown => {
+                assert!(duties.asked.is_empty(), "the removed command starts nothing");
+                assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
+                assert_eq!(host.state().place(), None);
+                assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::Unknown { words: words.into() }));
             }
             LaunchWant::Brief => assert!(host.state().brief_shown(), "{words:?}"),
             LaunchWant::Walk => {

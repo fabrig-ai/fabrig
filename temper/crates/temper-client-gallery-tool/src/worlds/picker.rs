@@ -17,7 +17,7 @@ pub(super) fn world(name: &str) -> Domain {
     } else if name == "ask-model-open" {
         Address::Ask { project: PROJECT }
     } else {
-        Address::NewChat { draft: false }
+        Address::NewChat
     };
     let (mut root, _) = world_in_layout(World::Bare, address, Then::Shown, false, Some(name), None, false);
     let mut out = Queue::uncapped();

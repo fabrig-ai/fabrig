@@ -8,7 +8,7 @@ pub const QUERY_BYTES: u32 = jig_client_protocol_wire::CEILINGS.authorize_query;
 pub enum Address {
     Inbox { filter: Filter },
     Chats { filter: ChatsFilter },
-    NewChat { draft: bool },
+    NewChat,
     Accounts,
     Forges,
     ConnectForge { forge: Option<Choice> },
@@ -175,9 +175,7 @@ pub fn print(address: &Address) -> Box<[u8]> {
                 ChatsFilter::Closed => b"/chats?state=closed".as_slice().into(),
             };
         }
-        Address::NewChat { draft } => {
-            return if *draft { b"/chats/new?draft=1".as_slice().into() } else { b"/chats/new".as_slice().into() };
-        }
+        Address::NewChat => (b"chats/new".as_slice(), None, b"".as_slice()),
         Address::Talk { project, task } => {
             return concat(&[
                 b"/projects/",
@@ -314,7 +312,7 @@ pub fn parse(path: &[u8]) -> Place {
         (b"accounts", b"connect", b"") => Address::ConnectModel { way: parse_way(fields) },
         (b"welcome", b"", b"") => Address::Welcome { step: welcome_step(fields) },
         (b"chats", b"", b"") => Address::Chats { filter: parse_chats(fields) },
-        (b"chats", b"new", b"") => Address::NewChat { draft: draft_query(fields) },
+        (b"chats", b"new", b"") => Address::NewChat,
         (b"chats", _, b"") => {
             let Some(task) = decimal(number) else {
                 return Place::Missing;
@@ -886,22 +884,6 @@ fn public_digits(id: u64) -> [u8; 16] {
         }
     }
     digits
-}
-
-fn draft_query(query: &[u8]) -> bool {
-    let mut rest = query;
-    for _ in 0..query.len() {
-        if rest.is_empty() {
-            break;
-        }
-        let end = skein_lib::bytes::find(rest, b"&").unwrap_or(rest.len());
-        let field = rest.get(..end).expect("separator in query");
-        if field == b"draft=1" {
-            return true;
-        }
-        rest = rest.get(end..).expect("separator in query").strip_prefix(b"&").unwrap_or(b"");
-    }
-    false
 }
 
 /// The approval page's code as shown (client/web/addresses.md, 1).

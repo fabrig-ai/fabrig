@@ -518,7 +518,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
     let mut items = List::with_capacity(u32::try_from(capacity).expect("commands fit"));
     for command in &own {
         match command {
-            Own::Draft | Own::Talk | Own::Ask => {
+            Own::Talk | Own::Ask => {
                 items.push(own_item(*command, words)).expect("own commands counted");
             }
             Own::Web => {
@@ -568,7 +568,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     | Own::Tell => {
                         items.push(own_item(*command, words)).expect("own commands counted");
                     }
-                    Own::Draft | Own::Talk | Own::Ask | Own::Theme => {}
+                    Own::Talk | Own::Ask | Own::Theme => {}
                 }
             }
         }
@@ -578,7 +578,6 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
 fn own_item(command: Own, words: &Words) -> OptionItem {
     let description = match command {
         Own::Close => copy_of(shared::description(Command::Close)),
-        Own::Draft => words.say(Word::DraftCommand, &[]),
         Own::Talk => words.say(Word::TalkCommand, &[]),
         Own::Ask => words.say(Word::AskTemper, &[]),
         Own::Project => words.say(Word::ProjectCommand, &[]),

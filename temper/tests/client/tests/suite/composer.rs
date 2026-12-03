@@ -76,7 +76,7 @@ fn a_paste_past_the_bound_stays_and_says_how_far_over() {
 #[test]
 fn a_new_chats_paste_stays_with_send_disabled() {
     let mut world = f::long_messages_world(f::SEED);
-    let client = f::long_messages_client(&mut world, Address::NewChat { draft: false });
+    let client = f::long_messages_client(&mut world, Address::NewChat);
     let words = vec![b'p'; 8193];
     follow(
         &mut world,
@@ -154,7 +154,7 @@ fn a_new_chats_kilobyte_reads_back_whole() {
     let mut limits = f::whole_turn_limits();
     limits.client.domain.text = 512;
     world.front().next_client_limits(limits);
-    let client = world.client_with(f::PARTY, Address::NewChat { draft: false }, limits, first_message_root);
+    let client = world.client_with(f::PARTY, Address::NewChat, limits, first_message_root);
     let words = vec![b'w'; 1024];
     follow(
         &mut world,
@@ -202,14 +202,15 @@ fn first_message_world() -> Pages {
     engine_limits.tasks.message_bytes = 8192;
     engine_limits.tasks.inbox_bytes = 8192;
     engine_limits.journal.result_bytes = 8192;
-    let front = Joint::with_engine(
-        f::SEED,
-        &limits,
-        Store::with_limits(&engine_limits),
-        [walking::config(f::SEED), walking::config(f::SEED)],
-        &engine_limits,
-        1,
-    );
+    let configurations = std::array::from_fn(|_| {
+        let mut config = walking::config(f::SEED);
+        f::configure_copy_chat(&mut config, &mut engine_limits);
+        config
+    });
+    let mut front =
+        Joint::with_engine(f::SEED, &limits, Store::with_limits(&engine_limits), configurations, &engine_limits, 1);
+    front.engine.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with(f::REPOSITORIES));
+    f::adopt_change_repository(&mut front);
     let mut world = World::new(
         Settings { seed: f::SEED, words: f::decision_words(), iterations: 4096, ..Settings::default() },
         front,

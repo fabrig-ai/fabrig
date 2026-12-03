@@ -577,7 +577,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::AllHome
                 | Address::Inbox { .. }
                 | Address::Chats { .. }
-                | Address::NewChat { .. }
+                | Address::NewChat
                 | Address::Ask { .. }
                 | Address::Tell { .. }
                 | Address::Told
@@ -1068,7 +1068,6 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
             && !tui.quitting();
         for command in Own::ALL {
             let offered = match command {
-                Own::Draft => temper_client_domain::pages::drafts_offered(root, project),
                 Own::Ask | Own::Open | Own::Tell => true,
                 Own::Rename => rename_target(root, tui).is_some(),
                 Own::Close => picked_closable_chat(root, tui).is_some(),

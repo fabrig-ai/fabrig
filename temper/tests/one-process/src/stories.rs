@@ -80,7 +80,7 @@ pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
         see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
         press(Role::Button, b"Adopt acme/app"),
         see(Find::text(b"acme/app")),
-        Step::Go { address: temper_client_domain::Address::NewChat { draft: false } },
+        Step::Go { address: temper_client_domain::Address::NewChat },
         see(Find::named(Role::TextArea, b"What do you want done?")),
         ty(Role::TextArea, b"What do you want done?", PLAN_REQUEST),
         press(Role::Button, b"Send"),

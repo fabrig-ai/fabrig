@@ -1243,7 +1243,7 @@ pub(crate) fn act(
                 Address::Home { project } => Some(project),
                 Address::AllHome
                 | Address::Inbox { .. }
-                | Address::NewChat { .. }
+                | Address::NewChat
                 | Address::Work { .. }
                 | Address::Goals { .. }
                 | Address::Waits { .. }

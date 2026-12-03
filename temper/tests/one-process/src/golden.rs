@@ -106,7 +106,7 @@ fn see(text: &[u8]) -> Step<Address> {
 fn new_chat(words: &[u8]) -> Vec<Step<Address>> {
     use skein_ui::Role;
     vec![
-        Step::Go { address: Address::NewChat { draft: false } },
+        Step::Go { address: Address::NewChat },
         Step::Type { find: Find::named(Role::TextArea, b"What do you want done?"), words: words.into() },
         Step::Press { find: Find::named(Role::Button, b"Send") },
         see(words),
@@ -115,7 +115,7 @@ fn new_chat(words: &[u8]) -> Vec<Step<Address>> {
 pub(crate) fn person_steps() -> Box<[Step<Address>]> {
     let (mut steps, replies) = stories::playground::person();
     steps.truncate(usize::try_from(replies[0] + 1).expect("first reply step"));
-    steps.insert(7, Step::Go { address: Address::NewChat { draft: false } });
+    steps.insert(7, Step::Go { address: Address::NewChat });
     steps.extend(new_chat(b"Golden coding"));
     steps.into_boxed_slice()
 }

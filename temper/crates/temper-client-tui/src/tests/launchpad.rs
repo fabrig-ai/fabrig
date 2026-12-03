@@ -815,13 +815,10 @@ fn same_words(a: &[u8], b: &[u8]) -> bool {
         .filter(|word| !word.is_empty())
         .eq(b.split(|byte| *byte == b' ').filter(|word| !word.is_empty()))
 }
-fn start_lines(lines: &mut List<&'static [u8]>, project: Option<&[u8]>, drafts: bool) {
+fn start_lines(lines: &mut List<&'static [u8]>, project: Option<&[u8]>) {
     if project.is_some() {
         lines.push(b"Start").unwrap();
-        if drafts {
-            lines.push(b"/draft   a design session that ends in a draft and a goal").unwrap();
-        }
-        lines.push(if drafts { b"/ask     Ask temper" } else { b"/ask   Ask temper" }).unwrap();
+        lines.push(b"/ask   Ask temper").unwrap();
     }
 }
 #[test]
@@ -1016,16 +1013,11 @@ fn the_launchpad_says_each_state() {
         let text = body(view.tree());
         let mut expected = List::with_capacity(LINES);
         let part = launchpad::read(root, tui, view.words(), NOW);
-        if name == "start address" {
-            assert!(!part.drafts, "drafts off");
-        } else if name == "new brief" {
-            assert!(part.drafts, "drafts on");
-        }
         for line in lines {
             expected.push(line.as_bytes()).unwrap();
         }
         if !crate::refused(root, tui) && tick != until {
-            start_lines(&mut expected, part.project.as_deref(), part.drafts);
+            start_lines(&mut expected, part.project.as_deref());
         }
         if tui.notice().is_some() {
             let notice = f::find(view.tree(), Role::Text, "Unknown command /unknown · /help lists them".as_bytes());
@@ -1932,7 +1924,6 @@ fn the_launchpad_keys_move_by_row_and_section() {
     let need = Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } };
     let held = Row::Need { object: c::ObjectKey::Question { task: ENDED_CHAT, message: 1 } };
     let role = Row::Role { project: PROJECT, task: 40 };
-    let draft = Row::Start { command: Own::Draft };
     let talk = Row::Start { command: Own::Talk };
     let ask = Row::Start { command: Own::Ask };
     let mut view = build(&root, &tui);
@@ -1949,7 +1940,6 @@ fn the_launchpad_keys_move_by_row_and_section() {
         (Arrow::Down, Some(need)),
         (Arrow::Down, Some(held)),
         (Arrow::Down, Some(role)),
-        (Arrow::Down, Some(draft)),
         (Arrow::Down, Some(talk)),
         (Arrow::Down, Some(ask)),
         (Arrow::Down, None),
@@ -1999,7 +1989,6 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
             Row::Role { project: PROJECT, task: 40 },
             E::Act { act: Act::Go { address: Address::Talk { project: PROJECT, task: 40 } } },
         ),
-        (Row::Start { command: Own::Draft }, E::Own { command: Own::Draft }),
         (Row::Start { command: Own::Talk }, E::Own { command: Own::Talk }),
         (Row::Start { command: Own::Ask }, E::Own { command: Own::Ask }),
     ] {
@@ -2129,12 +2118,12 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Draft, Own::Ask, Own::Project, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Draft, Own::Ask, Own::Project, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Open, Own::Tell, Own::Theme][..],
         ),
         ("chat", SurfacePage::Chat, &[Own::Open, Own::Tell, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
@@ -2562,7 +2551,7 @@ fn other_projects_alone_do_not_add_a_row_or_walk() {
     assert_eq!(following[1].as_ref(), b"Start");
     assert_eq!(
         crate::arrow(&view, crate::Arrow::Up),
-        Some(crate::Event::Picked { row: Some(crate::Row::Start { command: crate::Own::Draft }) })
+        Some(crate::Event::Picked { row: Some(crate::Row::Start { command: crate::Own::Ask }) })
     );
     assert!(!crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 0);

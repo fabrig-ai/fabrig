@@ -25,7 +25,6 @@ pub(crate) fn ready_to_start(root: &Domain) -> bool {
 }
 
 #[expect(clippy::too_many_arguments, reason = "new chat passes the Home fallback its trial retry bindings")]
-#[expect(clippy::too_many_lines, reason = "the page branches between its browser bar and terminal frame")]
 pub fn main(
     b: &mut Builder,
     root: &Domain,
@@ -49,21 +48,10 @@ pub fn main(
     if terminal {
         super::terminal::style(b, root.pages().look());
     }
-    let draft = root.pages().address() == &(Address::NewChat { draft: true });
-    b.style(if draft { look::MODE_SPLIT } else { look::MAIN });
+    b.style(look::MAIN);
     b.style(look::SESSION);
     if terminal {
         let heading = w.say(Word::NewChat, &[]);
-        let draft = if draft {
-            super::terminal::Draft::Shown
-        } else if match project {
-            Some(project) => temper_client_domain::pages::drafts_offered(root, project),
-            None => false,
-        } {
-            super::terminal::Draft::Add
-        } else {
-            super::terminal::Draft::None
-        };
         super::terminal::top(
             b,
             root,
@@ -76,7 +64,7 @@ pub fn main(
                 hint: None,
                 refused: None,
                 number: None,
-                draft,
+                draft: super::terminal::Draft::None,
             },
         );
     } else {
@@ -90,22 +78,6 @@ pub fn main(
             super::session::Heading::Words(&w.say(Word::NewChat, &[])),
         );
         super::session::right(b);
-        if let Some(project) = project
-            && temper_client_domain::pages::drafts_offered(root, project)
-        {
-            super::document::modes(
-                b,
-                Word::DraftGroup,
-                if draft {
-                    temper_client_domain::pages::chat::document::Mode::Split
-                } else {
-                    temper_client_domain::pages::chat::document::Mode::Chat
-                },
-                w,
-                bindings,
-                true,
-            );
-        }
         b.close();
         b.close();
     }
@@ -126,36 +98,7 @@ pub fn main(
             failure(b, root, playground, w, bindings);
         }
     }
-    let repository = match project {
-        Some(project) => temper_client_domain::pages::home::repository(root, project),
-        None => Repository::None,
-    };
-    let line = if draft {
-        w.say(Word::ChatWrites, &[Hole::Name(w.say(Word::DraftName, &[]))])
-    } else {
-        match repository {
-            Repository::In { owner, name } => w.say(Word::NewChatIn, &[Hole::Name(owner), Hole::Name(name)]),
-            Repository::Unknown
-            | Repository::Copying { .. }
-            | Repository::CopiesIn { .. }
-            | Repository::CopyOffer { .. }
-            | Repository::Add { .. }
-            | Repository::Adopting(_)
-            | Repository::Offer { .. }
-            | Repository::GitHub { .. }
-            | Repository::None => {
-                let name = match project {
-                    Some(project) => match super::project_name(root.pages().me(root.client()), project) {
-                        Some(name) => name,
-                        None => w.say(Word::Project, &[Hole::Number(u64::from(project))]),
-                    },
-                    None => w.say(Word::ProjectPane, &[]),
-                };
-                w.say(Word::NewChatNoRepository, &[Hole::Name(name)])
-            }
-        }
-    };
-    text(b, &line, look::META_LINE);
+    text(b, &repository_line(root, project, w), look::META_LINE);
     if let Some(playground) = playground {
         suggestions(b, root, playground, w, bindings);
     }
@@ -171,24 +114,41 @@ pub fn main(
     }
     composer(b, root, w, bindings, text_limit);
     b.close();
-    if draft {
-        let path = w.say(Word::DraftFile, &[Hole::Name(temper_client_domain::pages::chat::document::slug(b""))]);
-        super::document::empty(b, w, &path, &path, b"", None);
-    }
     b.close();
+}
+
+fn repository_line(root: &Domain, project: Option<u32>, w: &Words) -> Box<[u8]> {
+    let repository = match project {
+        Some(project) => temper_client_domain::pages::home::repository(root, project),
+        None => Repository::None,
+    };
+    match repository {
+        Repository::In { owner, name } => w.say(Word::NewChatIn, &[Hole::Name(owner), Hole::Name(name)]),
+        Repository::Unknown
+        | Repository::Copying { .. }
+        | Repository::CopiesIn { .. }
+        | Repository::CopyOffer { .. }
+        | Repository::Add { .. }
+        | Repository::Adopting(_)
+        | Repository::Offer { .. }
+        | Repository::GitHub { .. }
+        | Repository::None => {
+            let name = match project {
+                Some(project) => match super::project_name(root.pages().me(root.client()), project) {
+                    Some(name) => name,
+                    None => w.say(Word::Project, &[Hole::Number(u64::from(project))]),
+                },
+                None => w.say(Word::ProjectPane, &[]),
+            };
+            w.say(Word::NewChatNoRepository, &[Hole::Name(name)])
+        }
+    }
 }
 
 fn composer(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, text_limit: u32) {
     let Some(chats) = root.pages().chats() else { return };
     let ready = ready_to_start(root);
-    let name = w.say(
-        if root.pages().address() == &(Address::NewChat { draft: true }) {
-            Word::DraftWords
-        } else {
-            Word::NewChatWords
-        },
-        &[],
-    );
+    let name = w.say(Word::NewChatWords, &[]);
     let terminal = super::terminal::shown(root, w);
     super::session::foot(b, &name);
     if terminal {
@@ -221,15 +181,7 @@ fn composer(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         b.close();
         super::terminal::under(b, root, None, w, bindings, super::terminal::Hint::Commands);
     } else {
-        let hint = if match root.pages().project() {
-            Some(project) => temper_client_domain::pages::drafts_offered(root, project),
-            None => false,
-        } {
-            Word::DraftSendHint
-        } else {
-            Word::ChatSendHint
-        };
-        super::session::foot_row(b, root, None, w, bindings, hint);
+        super::session::foot_row(b, root, None, w, bindings, Word::ChatSendHint);
     }
     if let Some(me) = root.pages().me(root.client()) {
         super::session::over(
@@ -237,6 +189,9 @@ fn composer(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
             w,
             temper_client_domain::pages::composer::over(&chats.words, chats.beyond, me.words_bytes),
         );
+    }
+    if chats.copy_refusal.is_some() {
+        super::session::refusals(b, root, w);
     }
     if chats.refusal.is_some() {
         w.refusal(b, &jig_client::contract::Refusal::NotOffered, text_limit);
@@ -301,7 +256,7 @@ fn context(b: &mut Builder, root: &Domain, words: &Words) {
 
 /// The playground whose start `NewChat` shows (temper/docs/design/client/forge/family.md, 7).
 pub(crate) fn playground_start(root: &Domain) -> Option<&temper_client_domain::forge::Playground> {
-    let Address::NewChat { .. } = root.pages().address() else { return None };
+    let Address::NewChat = root.pages().address() else { return None };
     let playground = root.forge().playground()?;
     let selected = match playground.project {
         Some(project) => root.pages().project() == Some(project),
