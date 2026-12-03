@@ -357,7 +357,7 @@ any member it doesn't know.
 
 | Field | From |
 |---|---|
-| `core` | `engine`, by `jig-protocol-config`, with the deployment's id and seed |
+| `core` | `engine`, by `jig-protocol-config`, with the deployment's id and seed; an omitted `agent_kind_marks` takes temper's stock map (below) |
 | `landings` | `application.landing`'s `projects` |
 | `kinds_stock` | not configured: the stock defaults of temper's kinds 1 to 3 (`stock.md`), which the root gives the forge at each start (`settings-kinds.md`, 1); kinds 6 and 7 have none |
 | `forge.writers` | not configured: each forge's writer comes from its connect, its user as the routing tells the root (../credentials.md, section 5) |
@@ -367,6 +367,12 @@ any member it doesn't know.
 | `playground` | the box's scripted provider, 3, with `setup.deadline_ms`; none outside a box (`providers.md`, 4; ../setup/playground.md) |
 | `under_box` | whether `temper-box internal serve` was given `--box` (../setup/box.md, 1) |
 | `forge.push` | `application.push`'s `services`, none for absent or `null`, which `AddDevice` judges an endpoint by (`../../domain/forge/being-told.md`, 1) |
+
+**The stock kind marks** are `chat` and `ask-temper` 1, `goal` 2,
+`implementer` 3, `reviewer` 4 and `triager` 5. The start gives this map
+as stock settings data, not a rule for charter or binding names in code.
+A present `engine.agent_kind_marks` replaces it whole; absent names take
+jig's hash (`jig/docs/design/domain/engine/settings.md`, 1).
 
 Beside the root: the forge component takes each kept forge's number,
 kind, address and transport from its record, and its kind's log

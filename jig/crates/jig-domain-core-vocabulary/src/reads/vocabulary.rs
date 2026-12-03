@@ -736,17 +736,7 @@ pub fn row_bytes(row: &Row) -> Option<u64> {
             None => 0,
         })?
         .checked_add(match &row.summary {
-            Some(summary) => {
-                let words = match &summary.result {
-                    Some(result) => len_u64(result.words.len()),
-                    None => 0,
-                };
-                u64::try_from(size_of::<tasks::TaskSummary>())
-                    .ok()?
-                    .checked_add(len_u64(summary.title.len()))?
-                    .checked_add(len_u64(summary.reason.len()))?
-                    .checked_add(words)?
-            }
+            Some(summary) => tasks::summary_bytes(summary)?,
             None => 0,
         })?
         .checked_add(u64::try_from(size_of_val(row.ancestors.as_ref())).ok()?)?

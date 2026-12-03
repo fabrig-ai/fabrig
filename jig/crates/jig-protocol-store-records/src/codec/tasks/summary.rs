@@ -50,6 +50,12 @@ pub(super) fn encode(row: &d::TaskSummary) -> w::TaskSummary {
         activity: row.activity,
         result_position: row.result_position,
         last_reply: row.last_reply,
+        work: row.work,
+        recipe: row.recipe.clone(),
+        recipes: match &row.kept_recipes {
+            Some(recipes) => Some(mapped::work_recipes_to_record(recipes)),
+            None => None,
+        },
     }
 }
 pub(super) fn decode(row: w::TaskSummary) -> Result<d::TaskSummary, w::Problem> {
@@ -81,6 +87,9 @@ pub(super) fn decode(row: w::TaskSummary) -> Result<d::TaskSummary, w::Problem> 
         activity,
         result_position,
         last_reply,
+        work,
+        recipe,
+        recipes,
     } = row;
     if cuts & !7 != 0 {
         return Err(w::Problem { path: w::paths::TASK_SUMMARY_CUTS, reason: skein_codec::Reason::Bound });
@@ -118,5 +127,11 @@ pub(super) fn decode(row: w::TaskSummary) -> Result<d::TaskSummary, w::Problem> 
         activity,
         result_position,
         last_reply,
+        work,
+        recipe,
+        kept_recipes: match recipes {
+            Some(recipes) => Some(mapped::work_recipes_to_domain(recipes)),
+            None => None,
+        },
     })
 }

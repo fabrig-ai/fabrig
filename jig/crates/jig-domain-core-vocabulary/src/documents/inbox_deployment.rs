@@ -95,7 +95,14 @@ fn inbox_row_with_parts(limits: &crate::Limits, extra_part_bytes: u64) -> Option
         .checked_add(resources)?;
     // A TaskLine with no parts: fixed fields, dependencies, and a possible
     // resource wait. Its other wait variants fit within the fixed room.
-    let reply = 384_u64.checked_add(lines.checked_mul(8)?)?.checked_add(path)?.checked_add(chip)?;
+    // Work number, two option tags, the revision and the four length prefixes.
+    let work_frame = 8 + 2 + 8 + 4 * 4;
+    let reply = 384_u64
+        .checked_add(lines.checked_mul(8)?)?
+        .checked_add(path)?
+        .checked_add(chip)?
+        .checked_add(work_frame)?
+        .checked_add(super::task_tree::work_heap_bound()?)?;
     // The row part count plus four NotServed parts (owner and at most
     // sixteen served ranges). The component may restore these after the core.
     let not_served = 4_u64.checked_add(4_u64.checked_mul(INBOX_NOT_SERVED_BYTES)?)?;

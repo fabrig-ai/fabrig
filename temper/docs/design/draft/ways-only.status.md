@@ -5,7 +5,6 @@
 - **Design lags:**
   - 3.3: `../domain/ways/README.md`, 2 and 10: a start of a template, or a `goal` or `change` call, a role's of the build before among them in a project whose home holds no `ways.toml`, runs with no way.
   - 5.5: `../domain/red-repairs.md`, 4.3 and 7: a repair goal takes kind 4's `repairs.goal` shape; `../domain/forge/follows.md`, 2: a follow's changes take kind 12's `producer`.
-  - 6.3: `../client/ctl/ways.md`, 4: the clients' wire carries a work's way in `task show` alone.
   - 7, 2.4: `../protocol/configuration/settings.md`, 8: the three stock presets; `../protocol/configuration/settings-kinds.md`, 1: kind 7's `way`, `drafts`, `goals` and `changes`, and kind 10; `../client/pages/goal.md`, 3: the start sheet, its ways templates.
   - 2.5, 7: `../domain/forge/drafts.md`, `../client/ctl/areas.md`, 7 and `../client/pages/work.md`, 1: landed drafts and Work's Drafts; `../client/pages/chat/document.md`, 1, `../client/pages/chat/README.md` and `../client/tui/pages/design-session.md`, 1: the design session and its stored draft.
   - 7: `../domain/agent/agents.md`, its opening table: the chats of the old kinds and their `goal` and `change`; `../protocol/setup/playground.md`, 5: the playground's chat delegates its change with `delegate`; `../testing/live-tier.md` and `../testing/process-tier.md`: chat stories started with `chat start --template chat`.

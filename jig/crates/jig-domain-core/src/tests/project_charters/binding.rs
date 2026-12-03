@@ -1,6 +1,6 @@
 //! Creation checks and preparation use the held project charter (jig/docs/design/domain/engine/project-charters.md, 4–6).
 use super::*;
-use crate::documents::task_from_row;
+use crate::documents::{AgentKindMark, task_from_row};
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
@@ -33,7 +33,12 @@ pub(in crate::tests) fn fixture_with_roles(resources: &[u16], roles: &[u32]) -> 
 }
 
 fn fixture_with_room(resources: &[u16], roles: &[u32], room: u32) -> (Core, Env<Limits>) {
+    fixture_with_marks(resources, roles, room, Box::new([]))
+}
+
+fn fixture_with_marks(resources: &[u16], roles: &[u32], room: u32, marks: Box<[AgentKindMark]>) -> (Core, Env<Limits>) {
     let mut cfg = config(17);
+    cfg.settings.agent_kind_marks = marks;
     let mut careful_model = scripted_model();
     careful_model.name = b"careful-model".as_slice().into();
     cfg.settings.models = Box::new([scripted_model(), careful_model.clone()]);
@@ -819,6 +824,7 @@ fn work_recipes(start: tasks::Recipe, child: tasks::Recipe) -> tasks::Recipes {
     start.delegates = Box::new([tasks::recipes::Edge { recipe: child.name.clone(), at_most: Some(2) }]);
     tasks::Recipes {
         name: b"sample".as_slice().into(),
+        shown: b"Change".as_slice().into(),
         source: b"opaque application source".as_slice().into(),
         revision: 1,
         parameters: Box::new([]),
@@ -918,6 +924,31 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     let metadata = doc.recipes.expect("work metadata");
     assert_eq!((doc.work, doc.recipe), (CHILD, Some(b"start".as_slice().into())));
     assert_eq!((metadata.name, metadata.source, metadata.revision), (recipes.name, recipes.source, recipes.revision));
+    assert_eq!(metadata.shown.as_ref(), b"Change");
+}
+
+#[test]
+fn a_work_root_reads_the_moved_shown_name() {
+    const MOVED_REVISION: u64 = 2;
+    let (mut core, mut env) = fixture(&[]);
+    env.limits.documents.executors = 4;
+    let mut root = maker(&core, Executor::Agent { charter: 1 });
+    let mut recipes =
+        work_recipes(recipe(b"start", 1, root.contract.clone()), recipe(b"child", 2, delegate(&core).contract));
+    root.recipe = Some(b"start".as_slice().into());
+    root.recipes = Some(Box::new(recipes.clone()));
+    parent(&mut core, &env, root);
+
+    recipes.revision = MOVED_REVISION;
+    recipes.shown = b"Fix".as_slice().into();
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Application(application::In::MoveRecipes { root: PARENT, recipes: Box::new(recipes) }),
+    ));
+    let row = core.tasks.task(PARENT).expect("live work root");
+    let doc = task_from_row(&core, &env.limits, 1, row, env.wall).expect("party reads its work");
+    assert_eq!(doc.recipes.expect("work metadata").shown.as_ref(), b"Fix");
 }
 
 fn project_facts(facts: &contract::settings::Facts) -> &contract::settings::Project {
@@ -1140,7 +1171,9 @@ fn proposal_admission_checks_the_work_edge_after_a_move() {
 
 #[test]
 fn a_summary_folds_two_preparing_charters_under_their_project_binding_name() {
-    let (mut core, env) = fixture(&[]);
+    const BINDING_MARK: u8 = 3;
+    let marks = Box::new([AgentKindMark { name: PROJECT_ONLY.into(), mark: BINDING_MARK }]);
+    let (mut core, env) = fixture_with_marks(&[], &[0, 1, PROJECT], 2, marks);
     for (task, revision, settings, key, executor) in
         [(CHILD, REVISION, b"careful".as_slice(), 72, CAREFUL), (CHILD + 1, NEXT_SET, NAME, 73, REQUESTED)]
     {
@@ -1172,5 +1205,5 @@ fn a_summary_folds_two_preparing_charters_under_their_project_binding_name() {
     )
     .expect("visible summary");
     let Document::Summary(summary) = document else { panic!("project summary") };
-    assert_eq!(summary.names.as_slice(), [SummaryName { name: PROJECT_ONLY.into(), count: 2 }]);
+    assert_eq!(summary.names.as_slice(), [SummaryName { name: PROJECT_ONLY.into(), count: 2, mark: BINDING_MARK }]);
 }

@@ -66,6 +66,7 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         name: None,
         work: 0,
         recipe: None,
+        kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
         closer: None,

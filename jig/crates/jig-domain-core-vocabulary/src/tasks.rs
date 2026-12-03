@@ -25,8 +25,8 @@ pub use jig_domain_tasks::{
     Subscription, SubscriptionKind, SummaryEnding, SummaryEndings, SummaryResult, SummaryResultKind, SuspendWhy,
     Suspended, Suspension, Symbol, Talk, TaskRecord, TaskResult, TaskSummary, TemplateBudget, TemplateDeadline, Tools,
     Tracking, Tries, Update, UpdateObject, VERDICT_FIELDS, Verdict, WAIT_WORDS, WakePolicy, WakeRule, Was, Why, Word,
-    WorkRecord, Writer, WriterSlot, finish_requested, freeing_count, hold_words, shaped, stored_bytes,
-    subscription_capacity, terminal_bytes, valid_authority, valid_contract, valid_spec,
+    WorkRecipes, WorkRecord, Writer, WriterSlot, finish_requested, freeing_count, hold_words, shaped, stored_bytes,
+    subscription_capacity, summary_bytes, terminal_bytes, valid_authority, valid_contract, valid_spec,
 };
 
 /// Gathering executor classification.

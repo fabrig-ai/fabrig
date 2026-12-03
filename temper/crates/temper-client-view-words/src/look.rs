@@ -1715,16 +1715,16 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-writing",
         b"temper-home-spinner",
         b"temper-home-writing-time",
-        b"temper-reserved-905",
-        b"temper-reserved-906",
-        b"temper-reserved-907",
-        b"temper-reserved-908",
-        b"temper-reserved-909",
-        b"temper-reserved-910",
-        b"temper-reserved-911",
-        b"temper-reserved-912",
-        b"temper-reserved-913",
-        b"temper-reserved-914",
+        b"temper-home-tile-wide-only",
+        b"temper-home-tile-narrow-only",
+        b"temper-home-tile-kind",
+        b"temper-home-tile-kind-1",
+        b"temper-home-tile-kind-2",
+        b"temper-home-tile-kind-3",
+        b"temper-home-tile-kind-4",
+        b"temper-home-tile-kind-5",
+        b"temper-home-tile-faded",
+        b"temper-home-tile-branch-clip",
         b"temper-reserved-915",
         b"temper-reserved-916",
         b"temper-reserved-917",
@@ -2324,6 +2324,18 @@ pub const HOME_TILE_HOUR: Style = Style { owner: owner(), token: 896 };
 pub const HOME_TILE_AFTER_READ: Style = Style { owner: owner(), token: 897 };
 pub const HOME_TILE_RUNNING: Style = Style { owner: owner(), token: 898 };
 pub const HOME_TILE_QUEUED_IDLE: Style = Style { owner: owner(), token: 899 };
+pub const HOME_TILE_WIDE_ONLY: Style = Style { owner: owner(), token: 905 };
+pub const HOME_TILE_NARROW_ONLY: Style = Style { owner: owner(), token: 906 };
+pub const HOME_TILE_KIND: Style = Style { owner: owner(), token: 907 };
+pub const HOME_TILE_KIND_MARKS: [Style; 5] = [
+    Style { owner: owner(), token: 908 },
+    Style { owner: owner(), token: 909 },
+    Style { owner: owner(), token: 910 },
+    Style { owner: owner(), token: 911 },
+    Style { owner: owner(), token: 912 },
+];
+pub const HOME_TILE_FADED: Style = Style { owner: owner(), token: 913 };
+pub const HOME_TILE_BRANCH_CLIP: Style = Style { owner: owner(), token: 914 };
 pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
 pub const HOME_PROGRESS_ROW: Style = Style { owner: owner(), token: 864 };

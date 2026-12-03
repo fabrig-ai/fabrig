@@ -266,6 +266,10 @@ fn touch_record(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored) {
     match record {
         tasks::Stored::Ended(task) => {
             core.ended_index_changed(task.requester, task.project, task.label, task.flags.listed);
+            // A detached last member stops the ended root reading the live recipe names.
+            if task.work != 0 && task.work != task.number && core.tasks.work(task.work).is_none() {
+                core.ended_rows_changed();
+            }
             touch_task(core, &env.limits, task);
         }
         tasks::Stored::PersonProposal(row) | tasks::Stored::DecidedProposal(row) => {

@@ -814,8 +814,23 @@ fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
     row.work = row.number;
     row.recipe = Some(name.clone());
     row.recipe_counts = Box::new([tasks::RecipeCount { recipe: name.clone(), made: 1 }]);
+    let work = work_record(&row, b"Change");
+    let bytes = codec::tasks::encode(&work, &limits, &names).unwrap();
+    assert_eq!(codec::tasks::decode(&bytes, &limits, &names).unwrap(), work);
+    let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
+    let cold = codec::tasks::encode(&cold, &limits, &names).unwrap();
+    let hot = codec::tasks::encode(&tasks::Stored::Live(Box::new(row.clone())), &limits, &names).unwrap();
+    let restored = codec::tasks::decode_live(&hot, &cold, &limits, &names).unwrap();
+    let tasks::Stored::Live(restored) = restored else { panic!("live task") };
+    assert_eq!((restored.work, restored.recipe), (row.work, row.recipe));
+    assert_eq!(restored.recipe_counts, row.recipe_counts);
+}
+
+fn work_record(row: &tasks::TaskRecord, shown: &[u8]) -> tasks::Stored {
+    let name: Box<[u8]> = b"start".as_slice().into();
     let recipes = Box::new(tasks::Recipes {
         name: b"sample".as_slice().into(),
+        shown: shown.into(),
         source: Box::new([255, 0]),
         revision: 7,
         parameters: Box::new([]),
@@ -840,22 +855,39 @@ fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
             },
         }]),
     });
-    let work = tasks::Stored::Work(Box::new(tasks::WorkRecord {
+    tasks::Stored::Work(Box::new(tasks::WorkRecord {
         root: row.work,
         project: row.project,
         charters: 8,
-        start: row.recipe.clone().unwrap(),
+        start: b"start".as_slice().into(),
         recipes,
-    }));
-    let bytes = codec::tasks::encode(&work, &limits, &names).unwrap();
-    assert_eq!(codec::tasks::decode(&bytes, &limits, &names).unwrap(), work);
-    let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
-    let cold = codec::tasks::encode(&cold, &limits, &names).unwrap();
-    let hot = codec::tasks::encode(&tasks::Stored::Live(Box::new(row.clone())), &limits, &names).unwrap();
-    let restored = codec::tasks::decode_live(&hot, &cold, &limits, &names).unwrap();
-    let tasks::Stored::Live(restored) = restored else { panic!("live task") };
-    assert_eq!((restored.work, restored.recipe), (row.work, row.recipe));
-    assert_eq!(restored.recipe_counts, row.recipe_counts);
+    }))
+}
+
+#[test]
+fn a_work_at_the_previous_layout_defaults_its_shown_name() {
+    const DECLARATION: &str = "\nrecord Recipes {";
+    let text = jig_protocol_store_tasks::SCHEMA;
+    let (before, rest) = text.split_once(DECLARATION).expect("recipes declaration");
+    let (_, after) = rest.split_once('\n').expect("rest of the tasks text");
+    let previous = format!(
+        "{before}{DECLARATION} name: bytes 32 source: bytes 256 revision: u64 parameters: list 64 Parameter recipes: list 8 Recipe }}\n{after}"
+    );
+    let old = schema::parse(previous.as_bytes()).expect("previous tasks layout");
+    let current = schema::parse(text.as_bytes()).expect("current tasks layout");
+    let before = old.root(b"Row", Some(b"work")).expect("previous work root");
+    let now = current.root(b"Row", Some(b"work")).expect("current work root");
+    let downgrade = Plan::between(Mode::Read, &current, now, &[], &old, before, &[]).expect("omit shown");
+    let upgrade = Plan::derive(&old, before, &[], &current, now, &[]).expect("shown has an empty default");
+
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let mut row = fixtures::task_record();
+    row.work = row.number;
+    let bytes = codec::tasks::encode(&work_record(&row, b"Change"), &limits, &names).unwrap();
+    let old_bytes = convert_layout(&downgrade, &bytes);
+    let restored = convert_layout(&upgrade, &old_bytes);
+    assert_eq!(codec::tasks::decode(&restored, &limits, &names).unwrap(), work_record(&row, b""));
 }
 
 fn dev_task_layouts() -> (schema::Schema, schema::Schema) {

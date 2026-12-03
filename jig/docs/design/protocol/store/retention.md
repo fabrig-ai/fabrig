@@ -89,9 +89,14 @@ tasks family's `Stored::Summary(Box<TaskSummary>)` at
   - its ended delegates' counts (done, failed), its last attempt, its
     activity's last position;
   - its result's position and its last reply, so its requester's read
-    state can be judged once the full record has gone.
-- **Its size:** at most 1.25 KiB (1,280 bytes) encoded at its texts' bounds;
-  a test holds the bound against the schema. The name is the person's and
+    state can be judged once the full record has gone;
+  - its work and its recipe, and a work's root the names of its
+    recipes it kept (`../../domain/tasks/recipes.md`, 3 and 8), each
+    none where the record holds none.
+- **Its size:** at most 1.75 KiB (1,792 bytes) encoded at its texts' bounds;
+  a test holds the bound against the schema. The work's names took it
+  past 1.25 KiB: a root's recipes' source alone is 256 bytes, and a
+  summary is a task line's whole source once its record has gone. The name is the person's and
   outlives the full record, like the title, so it is kept whole. Only the
   worst case grows: rows are stored at their real length and the restart
   does not load them.
@@ -254,7 +259,8 @@ also puts a `Proposal` row, `since` the decision's time.
   record, or its summary once the record has gone. A row from a summary
   is a task line (`../../client/domain/contract/documents.md`, 1) built
   from it: its chip's title, executor, ended phase and ending from the
-  summary's; its spend and budget from the summary's figures; no
+  summary's; its spend and budget from the summary's figures; its work,
+  its recipe and a root's recipes' names from the summary's; no
   conversation read, since the read position went with the record; no
   live subtree. Its document's other fields are absent, as a stored
   closing row's are. The same holds for an ended delegate listed in a

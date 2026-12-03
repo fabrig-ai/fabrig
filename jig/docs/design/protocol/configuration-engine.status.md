@@ -1,6 +1,7 @@
 # configuration-engine: status
 
-2026-11-27. Where the tree's code lags or departs from [configuration-engine.md](configuration-engine.md).
+2026-12-03. Where the tree's code lags or departs from [configuration-engine.md](configuration-engine.md).
+
 
 
 - **Not yet:** 1: a provider's `direct` endpoint, its checks, and a list read on it [in flight: change 927].

@@ -255,7 +255,8 @@ as well, every time.
   in flight is answered busy.
 - **Its output,** the work's recipes as jig keeps them
   (`jig/docs/design/domain/tasks/recipes.md`, 2):
-  - the way's name; its source, ``acme/shop at 1a2b3c4d5e6f`` as a set's
+  - the way's name; its shown name, the way's `headline`
+    (`../../protocol/way-file.md`, 2); its source, ``acme/shop at 1a2b3c4d5e6f`` as a set's
     (`../agent/project-charters.md`, 4), or ``stock at
     temper-engine VERSION``; and its revision, the repository revision's
     `number`, 0 for the stock;
@@ -331,6 +332,14 @@ as well, every time.
   decision that makes it (`jig/docs/design/domain/tasks/recipes.md`,
   3). Only temper's engine gives recipes: no client's or agent's
   creation carries them.
+- **Named by the way's own words** (`../../draft/ways-only.md`, 6.3):
+  the recipes' name, shown name, source and revision are the way's (4),
+  at a start, an accept and a move alike; a chat's name is `chat`, its
+  source the chat's, with no shown name. jig names them on the root's
+  read and line, and each task's recipe on its own, past the work's end
+  (`jig/docs/design/domain/tasks/recipes.md`, 8), so a client draws a
+  piece of work from its way's words, never from a label. Work of no
+  way names none.
 - **temper's parameters,** stored with the recipes and read by temper
   alone, numbers and texts as a procedure's are, each text written in
   the way file's own form so every later build reads it
@@ -648,6 +657,16 @@ W5).
   (`../agent/tools-start.md`, 7); a run in flight keeps `goal` and
   `change`. No stored value moves; a role with no grant in a project
   with no `ways.toml` starts the stock's default from then on.
+- **The way on the wire** (`../../draft/ways-only.md`, 6.3): jig's
+  recipes gain their shown name, an ended root's record and a summary
+  the work's names, and jig's task line its work, recipe and a root's
+  names, each a member with its default
+  (`jig/docs/design/domain/tasks/recipes.md`, 7): jig's clients' layout
+  moves, so a client of the build before is refused at its hello. Work
+  an earlier build started names its way with no shown name, and keeps
+  its names past its end once its root ends under this build; a work
+  whose root ended before it names none once the work has ended, as
+  work of no way.
 - **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds no
   `ways.toml`, so `temper ctl` starts run as today, its roles hold no
   grant and their calls naming no way run as today, and nothing starts
@@ -671,7 +690,10 @@ temper's world.
 - **The record:** made with the root in one decision; a goal added to a
   milestone, a goal tool's task and a change tool's change made from
   their recipes; a creation along no edge, past `at_most` or naming a
-  recipe no edge reaches, refused naming the way and the recipes.
+  recipe no edge reaches, refused naming the way and the recipes; the
+  root's read naming the way's headline as the recipes' shown name, a
+  stock way's and a project's own, a move's newer headline after it,
+  and a chat's none.
 - **The rule:** a way's approval holding a change the floor would land;
   a way's gate judged by its charter beside the floor's review; the
   stock's `change` in a stock project reviewed once; a default rule by path; a goal's

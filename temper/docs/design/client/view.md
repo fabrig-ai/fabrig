@@ -490,8 +490,11 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
     0; "M min" under an hour; "H h M min" under a day, "H h" on the
     hour; then "N d", in whole days;
   - *short span,* a span in one unit, rounded down, where a line has no
-    room for two: as *span*, but "H h" under a day, in whole hours:
-    "58 min", "1 h" for 1 h 58 min, "3 d";
+    room for two: empty while E is 0; then as *span*, but "H h" under
+    a day, in whole hours: "58 min", "1 h" for 1 h 58 min, "3 d". A
+    line using it omits the span and its joining words when empty, or
+    says "just now" when saying a move. An empty span still ticks at
+    the first minute;
   - *clock,* when a moment of a conversation was: "HH:MM" on now's
     day, the weekday and "HH:MM" ("Tue 07:20") within the six days
     before it, and earlier its date and "HH:MM" ("20 October 07:20"),

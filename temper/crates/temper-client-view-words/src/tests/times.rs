@@ -81,9 +81,9 @@ fn short_spans_round_down_and_tick_in_the_displayed_unit() {
     const AT: u64 = NOON + 20;
     let words = fixtures::words();
     for (now, said, next) in [
-        (AT - 1, "under 1 min", MINUTE),
-        (AT, "under 1 min", MINUTE),
-        (AT + MINUTE - 1, "under 1 min", MINUTE),
+        (AT - 1, "", MINUTE),
+        (AT, "", MINUTE),
+        (AT + MINUTE - 1, "", MINUTE),
         (AT + MINUTE, "1 min", 2 * MINUTE),
         (AT + 59 * MINUTE, "59 min", HOUR),
         (AT + HOUR - 1, "59 min", HOUR),

@@ -7,6 +7,8 @@ mod kinds;
 pub use kinds::kinds;
 mod agents;
 pub use agents::{AGENT_ENDPOINTS, AGENT_FALLBACK, AGENT_PROFILE, agents};
+mod agent_kind_marks;
+pub use agent_kind_marks::agent_kind_marks;
 mod providers;
 pub use providers::{providers, scripted};
 mod ways;
