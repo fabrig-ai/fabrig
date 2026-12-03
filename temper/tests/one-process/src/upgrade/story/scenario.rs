@@ -3,14 +3,13 @@ use super::{CoreRecord, Record, STATE, fixtures, golden, referee};
 // The live upgrade's agent needs the existing issue-write tool, not a
 // tracked goal that would itself publish progress after restart.
 pub(super) fn publish_ways(transport: &temper_fake_git_hosted::Typed, wall: skein_lib::Wall) {
-    const CHANGE: &[u8] =
-        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/temper-protocol-ways/src/stock/change.toml"));
     const RECOVERY: &[u8] = b"headline = 'Recover a write'\nstart = 'check'\ntakes = ['words']\n[tasks.check]\nexecutor = { agent = 'delegating-chat' }\ncontract = 'report'\n";
+    let change = temper_protocol_ways::stock_ways().iter().find(|way| way.name == b"change").expect("stock change way");
     let mut forge = transport.forge.borrow_mut();
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: forge.config.clone() };
     for (path, words) in [
         (b".temper/ways.toml".as_slice(), b"offer = ['change', 'recover']\n".as_slice()),
-        (b".temper/ways/change.toml", CHANGE),
+        (b".temper/ways/change.toml", change.text),
         (b".temper/ways/recover.toml", RECOVERY),
         (b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nOffer work for the owner to accept.\n"),
         (b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nMake the requested change.\n"),
