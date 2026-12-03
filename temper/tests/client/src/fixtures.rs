@@ -626,23 +626,15 @@ pub fn project() -> temper_client_domain::Address {
 }
 /// Start a change from the rail's new box (temper/docs/design/client/view-navigation.md, 1).
 #[must_use]
-pub fn start_change(drafts: bool) -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
+pub fn start_change() -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};
     use skein_ui::Role;
-    if drafts {
-        vec![
-            Step::See { find: Find::exactly_named(Role::Menu, b"New draft or change"), within: WITHIN },
-            // The terminal exposes menu items in the printed tree.
-            Step::See { find: Find::exactly_named(Role::MenuItem, b"Change"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::MenuItem, b"Change") },
-        ]
-    } else {
-        vec![
-            Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
-        ]
-    }
+    vec![
+        Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
+        Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
+    ]
 }
+
 #[must_use]
 pub fn adopt(owner: &[u8], name: &[u8]) -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};
@@ -2176,6 +2168,14 @@ pub(crate) fn add_gathering_shape(config: &mut engine::Config) {
     gathering.label = 4;
     templates.push(gathering);
     config.core.defaults.templates = templates.into_boxed_slice();
+}
+
+/// A short fixture's charter also answers to the stock copy recipe's name.
+pub fn configure_copy_chat(config: &mut engine::Config, limits: &mut engine::Limits) {
+    // The pair of copy refs and the repository's ordinary work ref.
+    limits.tasks.holdings = limits.tasks.holdings.max(3);
+    add_gathering_shape(config);
+    config.core.defaults.charters[0].name = Some(b"chat".as_slice().into());
 }
 
 /// The joined work-start stories hold neither an agent branch nor a review.

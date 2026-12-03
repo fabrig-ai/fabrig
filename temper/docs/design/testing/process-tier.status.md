@@ -1,10 +1,8 @@
 # process-tier: status
 
-2026-11-28. Where the tree's code lags or departs from [process-tier.md](process-tier.md).
+2026-12-03. Where the tree's code lags or departs from [process-tier.md](process-tier.md).
 
-
-
-
+- **Not yet:** 1, *A story's chat is in its own copy*: the ported stories are compiled and have not run; their results come with the next after-landing run.
 
 - **Not yet:** the whole document: the hangup/rebind and Linux killed-box stories in
   `bin/temper-box/tests/suite/box_lifetime.rs` are registered in the
@@ -36,7 +34,6 @@ maintainer-role acceptance. These are scripted worlds on fake Forgejo.
   (`../protocol/setup/testing.status.md`, 4). The stock-purse regression and
   late-handover tests are present; none is a recorded pass of the five
   stories.
-
 
 `process-tier.md`'s *The fake box keeps two walks* has no known gap in its
 stories: the box keeps `here_key` and the browser tab, and each lower

@@ -1232,7 +1232,7 @@ const KEY: u32 = 19;
 
 fn ask_root(offers: &[(u32, &[u32])], held: &[u32], preview: &[u8]) -> d::Domain {
     let (sample, _) = super::choice::provider_byline_root(
-        Address::NewChat { draft: false },
+        Address::NewChat,
         [c::Readiness::Usable, c::Readiness::Usable],
         [true, true],
         true,

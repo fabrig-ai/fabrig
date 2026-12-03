@@ -310,7 +310,7 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   to at most 30 seconds; a successful answer resets the wait. Kinds 7 and 8
   retry while their project is open or its card shown, kind 6 while the tab is
   open; leaving that scope drops its retry. Until first read, or after a lasting refusal, Goals and Changes
-  hide none of Work's filters (`work.md`, 1, *Its filters*); `drafts_offered` is false, with an Ask temper chat's exception (`README.md`).
+  hide none of Work's filters (`work.md`, 1, *Its filters*).
   The tab's live controls draw the stock, disabled; a value of none reads as
   the stock (`../../protocol/configuration/stock.md`).
   How work runs also holds, while it is open: the forge's `follows`
@@ -370,9 +370,7 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   after another, each its title, its words, its lines and its chips'
   words; it all prints.
 - **What the settings change:** the rail and the tab bar (`../view-navigation.md`, 1), `goals` hiding
-  the offer of Goals and not a goal the project holds; `drafts`,
-  `pages::chats::drafts_offered`, the chats' offer of a draft, an Ask temper
-  chat's apart (`README.md`); kind 8, the Away switch, a reason's set names, Stop
+  the offer of Goals and not a goal the project holds; kind 8, the Away switch, a reason's set names, Stop
   asking's offers (`shared-behaviour.md`, 1, *Away*; `needs-you.md`, 1) and What reaches you's columns;
   and nothing else;
   and these open the tab, `Address` having no anchors: Home's "Show goals",

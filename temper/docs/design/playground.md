@@ -185,8 +185,10 @@ desktop browsers are well supported (the user, 10-26).
 ### 5.2 The first: A
 
 - **The box's playground** (`protocol/setup/playground.md`): three
-  suggested requests. "Add CSV export to widget" is delegated, edited,
-  pushed, passed by CI and landed; the dark theme and the empty search
+  suggested requests. "Add CSV export to widget" starts a chat in
+  its own copy, which offers it as a change; the visitor accepts the
+  offer, and the change is edited, pushed, reviewed, passed by CI and
+  landed (`protocol/setup/playground.md`, 5); the dark theme and the empty search
   are answered in text.
 - **One source for its scripts:** `temper-init`'s template, which the
   box writes. The story is derived from it, its `otherwise` worded for

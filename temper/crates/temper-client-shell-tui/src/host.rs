@@ -428,12 +428,6 @@ impl Host {
         self.closed_chat();
         self.launchpad(project);
         self.route(&mut duties);
-        if self.state().start_chat().is_some() && self.root.pages().start().is_none() {
-            if matches!(self.root.pages().needs().toast(), Some(needs::Toasted::Proposed { .. })) {
-                self.notice(tui::Notice::Proposed);
-            }
-            self.tell(Told::Starting { chat: None });
-        }
         if let Some(aside) = self.state().aside()
             && !self.aside_stands(aside)
         {
@@ -936,25 +930,6 @@ impl Host {
                 self.quit(duties);
             }
             tui::Event::Command { command: TuiCommand::New } => self.new_chat(None),
-            tui::Event::Command { command: TuiCommand::Goal } => {
-                if tui::goal_offered(&self.root)
-                    && let Some(chat) = self.root.pages().chat()
-                    && let Some(document) = &chat.draft
-                {
-                    let task = chat.task;
-                    let path = root::pages::chat::sheet::path(&root::pages::chat::document::slug(&document.title));
-                    self.act(Act::OpenStart { draft: Some(path), chat: Some(task) });
-                    if self.root.pages().start().is_some() {
-                        self.tell(Told::Starting { chat: Some(task) });
-                    }
-                }
-                self.act(Act::MessageWords { words: Box::default() });
-                self.tell(Told::Cleared);
-            }
-            tui::Event::Way { template } => {
-                self.act(Act::StartWay { template });
-                self.act(Act::StartGoal);
-            }
             tui::Event::Command { command } => {
                 let picked = self.state().picked();
                 self.act(Act::Terminal(terminal::Act::Run { command }));
@@ -998,7 +973,7 @@ impl Host {
             }
             tui::Event::Leave => self.leave(),
             tui::Event::Back => {
-                if let Address::NewChat { .. } = self.root.pages().address()
+                if let Address::NewChat = self.root.pages().address()
                     && let Some(project) = self.root.pages().project()
                 {
                     self.went(Address::Home { project });
@@ -1044,7 +1019,7 @@ impl Host {
             self.clear_pick();
         }
         match command {
-            tui::Own::Draft | tui::Own::Ask | tui::Own::Tell => {
+            tui::Own::Ask | tui::Own::Tell => {
                 self.pressed(command.name());
                 self.change_place(Some(command));
             }
@@ -1114,9 +1089,6 @@ impl Host {
     }
 
     fn act(&mut self, act: Act) {
-        if act == Act::StartCancel {
-            self.tell(Told::Starting { chat: None });
-        }
         self.step(Event::Act { action: root::Action::Pages(act) });
     }
 
@@ -1171,7 +1143,7 @@ impl Host {
             Address::Talk { .. } => Some(BoxKey::Talk { task: pages.chat()?.task }),
             Address::Home { .. } | Address::AllHome | Address::Inbox { .. } => Some(BoxKey::Launchpad),
             Address::Chats { .. }
-            | Address::NewChat { .. }
+            | Address::NewChat
             | Address::Accounts
             | Address::Forges
             | Address::ConnectForge { .. }
@@ -1344,7 +1316,7 @@ impl Host {
                     .find(|command| tui::command_name(**command).starts_with(words))
                     .copied()
             };
-            if let Some(command @ (tui::Own::Draft | tui::Own::Talk | tui::Own::Ask)) = own {
+            if let Some(command @ (tui::Own::Talk | tui::Own::Ask)) = own {
                 self.event(tui::Event::Own { command }, duties);
             } else if let Some(command) = root {
                 self.event(tui::Event::Command { command }, duties);
@@ -1424,12 +1396,7 @@ impl Host {
 
     fn bare_own(&self) -> Option<tui::Own> {
         tui::offered_own(&self.root, self.state()).iter().copied().find(|command| match command {
-            tui::Own::Draft
-            | tui::Own::Ask
-            | tui::Own::Project
-            | tui::Own::Tell
-            | tui::Own::Rename
-            | tui::Own::Close => self
+            tui::Own::Ask | tui::Own::Project | tui::Own::Tell | tui::Own::Rename | tui::Own::Close => self
                 .words()
                 .strip_prefix(command.name())
                 .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
@@ -1469,14 +1436,10 @@ impl Host {
                     .unwrap_or_default();
                 self.notice(tui::Notice::NoRole { project, words });
             }
-        } else if let Some(words) = words.strip_prefix(b"/draft ").filter(|words| !words.is_empty())
-            && self.root.pages().project().is_some_and(|project| root::pages::drafts_offered(&self.root, project))
+        } else if let Some(tail) = words.strip_prefix(b"/draft")
+            && core::str::from_utf8(tail).is_ok_and(|text| text.chars().next().is_some_and(char::is_whitespace))
         {
-            let words = words.into();
-            self.start_at(Address::NewChat { draft: true });
-            self.act(Act::ChatWords { words });
-            self.act(Act::StartChat);
-            self.tell(Told::Cleared);
+            self.unknown();
         } else if let Some(words) = words.strip_prefix(b"/ask ").filter(|words| !words.is_empty()) {
             let words = words.into();
             if let Some(project) = self.root.pages().project()
@@ -1728,13 +1691,6 @@ impl Host {
     }
 
     fn show(&mut self, address: Address) {
-        if matches!(&address, Address::Task { .. })
-            && let Some(task) = self.state().start_chat()
-        {
-            self.tell(Told::Starting { chat: None });
-            self.act(Act::Go { address: Address::Chat { task } });
-            return;
-        }
         let project = match &address {
             Address::AllHome | Address::Home { .. } | Address::Chat { .. } | Address::Talk { .. } => {
                 self.went(address);
@@ -1760,7 +1716,7 @@ impl Host {
             | Address::Adopt { project } => Some(*project),
             Address::Inbox { filter } => filter.project,
             Address::Chats { .. }
-            | Address::NewChat { .. }
+            | Address::NewChat
             | Address::Told
             | Address::Remembered
             | Address::Members

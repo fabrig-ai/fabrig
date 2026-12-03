@@ -120,7 +120,7 @@ fn a_note_body_is_kept_whole_but_drawn_within_the_small_window() {
         Some(note.body.bytes()),
         Mode::Draft,
         fixture::activity(&[]),
-        fixture::ProposalState::Ordinary,
+        fixture::ProposalState::NotProposed,
         limits,
     );
     let draft = root.pages().chat().expect("chat page").draft.as_ref().expect("note loaded as draft");

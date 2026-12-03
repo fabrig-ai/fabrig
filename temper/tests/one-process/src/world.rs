@@ -43,6 +43,12 @@ pub enum Story {
     HeldChange,
     CodingAtStop,
     PlaygroundA,
+    PlaygroundReply,
+}
+impl Story {
+    pub(crate) const fn is_playground(self) -> bool {
+        matches!(self, Self::PlaygroundA | Self::PlaygroundReply)
+    }
 }
 #[derive(Debug)]
 pub struct Outcome {
@@ -181,6 +187,9 @@ pub(crate) type ServiceHost = temper_playground::service::ServiceHost<OneProcess
 impl Harness for OneProcess {
     type Service = ServiceObserver;
     type Process = HarnessProcess;
+    fn agent_workspace_roots() -> u32 {
+        if stories::playground() { 2 } else { 1 } // the playground's copy and its documents
+    }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         OWNER_SETS.with(std::cell::Cell::get)
     }
@@ -600,14 +609,14 @@ impl Person {
     }
     fn scripted(root: Fd, scenario: Story, landing_read: Option<bool>) -> Self {
         let after_crash = landing_read == Some(true);
-        let (playground_steps, playground_replies) = if matches!(scenario, Story::PlaygroundA) {
-            stories::playground::person()
-        } else {
-            (Vec::new(), Vec::new())
+        let (playground_steps, playground_replies) = match scenario {
+            Story::PlaygroundA => stories::playground::person(),
+            Story::PlaygroundReply => stories::playground::one_reply(),
+            _ => (Vec::new(), Vec::new()),
         };
         let steps = match scenario {
             Story::Chat { words } | Story::ChatReadThenWait { words } => vec![
-                Step::Go { address: temper_client_domain::Address::NewChat { draft: false } },
+                Step::Go { address: temper_client_domain::Address::NewChat },
                 Step::See {
                     find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"),
                     within: CHAT_WITHIN,
@@ -629,7 +638,7 @@ impl Person {
             Story::Adopt | Story::Merge | Story::CodingAtStop => stories::person(),
             Story::HeldChange if stories::first_start() => stories::person(),
             Story::HeldChange => Vec::new(),
-            Story::PlaygroundA => playground_steps,
+            Story::PlaygroundA | Story::PlaygroundReply => playground_steps,
             Story::NoWelcome => vec![
                 Step::Go {
                     address: temper_client_domain::Address::Welcome { step: temper_client_domain::Step::Welcome },
@@ -664,12 +673,15 @@ impl Person {
             root: Some(root),
             actor: skein_fake_person::Person::new(remaining.into_boxed_slice()),
             provision_after: 0,
-            provision: (!after_crash && offset == 0 && !matches!(scenario, Story::PlaygroundA | Story::NoWelcome))
-                .then(|| skein_fake_person::Person::new(fixtures::account_steps())),
+            provision: (!after_crash
+                && offset == 0
+                && !scenario.is_playground()
+                && !matches!(scenario, Story::NoWelcome))
+            .then(|| skein_fake_person::Person::new(fixtures::account_steps())),
             wake: None,
             signed_in: 0,
             finished: false,
-            project_selected: matches!(scenario, Story::PlaygroundA | Story::NoWelcome),
+            project_selected: scenario.is_playground() || matches!(scenario, Story::NoWelcome),
             setup: None,
             printed_link: Box::new([]),
             completions: Queue::with_capacity(512),
@@ -688,8 +700,14 @@ impl Person {
             self.setup = Some(crate::ctl::Caller::new(self.root.expect("client parent"), link));
             return;
         }
+        // Story A presses the web chat page's Accept on the native transport.
+        let surface = if self.story.is_playground() {
+            temper_client_view::words::Shell::Browser
+        } else {
+            temper_client_view::words::Shell::Terminal
+        };
         self.client = Some(
-            NativeClient::new(
+            NativeClient::new_for_view(
                 ClientSettings {
                     engine: skein_io::Addr::Ip(fixtures::CLIENTS),
                     directory: b"private".as_slice().into(),
@@ -699,6 +717,7 @@ impl Person {
                 1000,
                 fixtures::SEED,
                 Start::Link(link.into()),
+                surface,
             )
             .expect("service's printed link"),
         );
@@ -999,7 +1018,7 @@ fn person_failed(step: u32, why: &skein_fake_person::Why, wire: &referee::client
         .iter()
         .filter_map(|event| match event {
             referee::client::Received::ApplicationSent { key } => Some(*key),
-            referee::client::Received::PlaygroundStarted { .. }
+            referee::client::Received::Started { .. }
             | referee::client::Received::SignedIn(_)
             | referee::client::Received::Answer { .. }
             | referee::client::Received::Application { .. }
@@ -1012,7 +1031,7 @@ fn person_failed(step: u32, why: &skein_fake_person::Why, wire: &referee::client
         .iter()
         .filter_map(|event| match event {
             referee::client::Received::Application { key, .. } => Some(*key),
-            referee::client::Received::PlaygroundStarted { .. }
+            referee::client::Received::Started { .. }
             | referee::client::Received::SignedIn(_)
             | referee::client::Received::Answer { .. }
             | referee::client::Received::ApplicationSent { .. }
@@ -1392,7 +1411,7 @@ pub(crate) fn try_run_phase(
     STORE.with(|cell| {
         *cell.borrow_mut() = Some(store.clone());
     });
-    let start = matches!(scenario, Story::PlaygroundA).then(|| {
+    let start = scenario.is_playground().then(|| {
         let mut start = temper_playground::stories::A.start(fixtures::SEED, settings.config.wall);
         start.links = Links::Keep;
         temper_playground::story::prepare(&mut disk, &start.deployment, start.seed);

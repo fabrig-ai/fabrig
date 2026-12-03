@@ -529,61 +529,6 @@ pub fn hand_finding_to_domain(record: temper_client_protocol_wire::v1::HandFindi
 }
 
 #[must_use]
-pub fn draft_change_to_domain(record: temper_client_protocol_wire::v1::DraftChange) -> temper_engine_domain_forge::DraftChange {
-    match record {
-        temper_client_protocol_wire::v1::DraftChange::Ready(held) => {
-            let temper_client_protocol_wire::v1::ReadyDraft { chat: field_000000 } = held;
-            temper_engine_domain_forge::DraftChange::Ready {
-                chat: match field_000000 {
-                    Some(item) => {
-                        let converted = item;
-                        Some(converted)
-                    }
-                    None => None,
-                }
-            }
-        },
-        temper_client_protocol_wire::v1::DraftChange::NotReady => temper_engine_domain_forge::DraftChange::NotReady,
-        temper_client_protocol_wire::v1::DraftChange::Started(held) => {
-            let temper_client_protocol_wire::v1::StartedDraft { goal: field_000000 } = held;
-            temper_engine_domain_forge::DraftChange::Started {
-                goal: field_000000
-            }
-        },
-    }
-}
-
-#[must_use]
-pub fn set_draft_to_domain(record: temper_client_protocol_wire::v1::SetDraft) -> temper_engine_domain_forge::SetDraft {
-    let temper_client_protocol_wire::v1::SetDraft { project: field_000000, repository: field_000001, path: field_000002, change: field_000003 } = record;
-    temper_engine_domain_forge::SetDraft {
-        project: field_000000,
-        repository: match field_000001 {
-            Some(item) => {
-                let converted = draft_repository_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        path: field_000002,
-        change: draft_change_to_domain(field_000003)
-    }
-}
-
-#[must_use]
-pub fn draft_refusal_to_record(value: &temper_engine_domain_forge::DraftRefusal) -> temper_client_protocol_wire::v1::DraftRefusal {
-    match value {
-        temper_engine_domain_forge::DraftRefusal::NoRepository => temper_client_protocol_wire::v1::DraftRefusal::NoRepository,
-        temper_engine_domain_forge::DraftRefusal::Path => temper_client_protocol_wire::v1::DraftRefusal::Path,
-        temper_engine_domain_forge::DraftRefusal::Missing => temper_client_protocol_wire::v1::DraftRefusal::Missing,
-        temper_engine_domain_forge::DraftRefusal::NotAFile => temper_client_protocol_wire::v1::DraftRefusal::NotAFile,
-        temper_engine_domain_forge::DraftRefusal::Unreachable => temper_client_protocol_wire::v1::DraftRefusal::Unreachable,
-        temper_engine_domain_forge::DraftRefusal::Unknown => temper_client_protocol_wire::v1::DraftRefusal::Unknown,
-        temper_engine_domain_forge::DraftRefusal::Full => temper_client_protocol_wire::v1::DraftRefusal::Full,
-    }
-}
-
-#[must_use]
 pub fn follow_act_to_domain(record: temper_client_protocol_wire::v1::FollowAct) -> temper_engine_domain_forge::follows::FollowAct {
     match record {
         temper_client_protocol_wire::v1::FollowAct::Start(held) => {
@@ -4443,23 +4388,6 @@ pub fn checkpoint_why_to_record(value: &temper_engine_domain::CheckpointWhy) -> 
             error: skein_codec::convert::text_to_record(field_000001)
         }),
     }
-}
-
-pub fn drafts_panel_to_record(value: &temper_engine_domain_forge::DraftsView) -> Result<temper_client_protocol_wire::v1::DraftsPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::DraftsView { project: field_000000, rows: field_000001 } = value;
-    Ok(temper_client_protocol_wire::v1::DraftsPanel {
-        project: *field_000000,
-        drafts: {
-            let source = field_000001;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::DRAFTS_PANEL_DRAFTS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = crate::family::landed_draft_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        }
-    })
 }
 
 #[must_use]

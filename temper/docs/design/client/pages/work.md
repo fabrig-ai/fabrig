@@ -8,29 +8,28 @@
   `/projects/<project>/work`, one list of the project's work, under way and
   lately done, a project page in the rail's frame, a column as Home's, at
   most the one column's width (`../web/look.md`, 7) and centred, its parts 60 px apart, 32 on a phone. Its
-  filter, `WorkFilter`, All or Drafts, is in its address (`../web/addresses.md`,
-  1). Goals and Changes are Work's filters at their own addresses,
+  one filter is All: Drafts is gone, with the drafts it listed
+  (`../../draft/ways-only.md`, 2.5 and 7), and a query after Work's path is
+  dropped (`../web/addresses.md`, 1). Goals and Changes are Work's filters at their own addresses,
   `Goals { project, filter }` and `Changes { project }` (1, *Goals*;
   `../forge/pages.md`, *Changes*), and Chats is reached from it (`chats.md`, 1).
   Choosing a filter is a move.
-  - **Its reads** are the four lists it joins, the first three each as its
+  - **Its reads** are the three lists it joins, each as its
     own page reads it: the goals' (*Goals*: the goals' query, its live group
     watched and its ended group read, each row with its goal part, and the
     project's needs);
     the changes' (*Changes*: the subject `changes`, each row naming where it
     came from and who signed it, `../forge/records.md`, *A project's
-    changes*); the person's chats' (*The Chats page*: the chats' query, each
-    row with its chat part); and the project's landed drafts, the subject `drafts`
-    (`../forge/records.md`, *A project's landed drafts*), a watch refused or
-    ended counting as answered with none. No read is made per row
+    changes*); and the person's chats' (*The Chats page*: the chats' query, each
+    row with its chat part). No read is made per row
     (`../forge/parts.md`, 5). Work under each filter, `Goals` and
-    `Changes` open the same four, and a move among them keeps them open, as a
+    `Changes` open the same three, and a move among them keeps them open, as a
     move of Goals' filter keeps its reads; leaving them for any other page
     closes them. With the goals' read, the project's milestones open and
     close, each row with its milestone part (`milestone.md`, 1).
   - **Its budget** (`../../draft/archive/page-round-trips.md`, section 2): a cold
-    open of Work, a reload among them, under each of its filters (All and
-    Drafts, Goals' four, Changes), is drawn whole in two waves and two
+    open of Work, a reload among them, under each of its filters (All,
+    Goals' four, Changes), is drawn whole in two waves and two
     requests after its page and bundle, whatever the project's size: the
     stream, whose hello brings `me` (`../root.md`, 1.4), then one batch
     (jig's `protocol/client/default-http.md`, 6) carrying every read and
@@ -69,8 +68,8 @@
     - *The page's members in the batch* come in its sections' order, the
       same under every filter since the filters share their reads: the
       goals' watch, their ended read and the project's needs watch; the milestones'
-      watch and ended read; the chats' watch and ended read; the
-      changes' watch; then the drafts' watch. The frame's and the
+      watch and ended read; the chats' watch and ended read; then the
+      changes' watch. The frame's and the
       session's come before or after them.
     - *Its test,* focused, in `temper-client-view`'s suite: the linked
       client root (`temper_client_domain::Domain::new`) and the view, with
@@ -79,7 +78,7 @@
       open's waves and requests until it is drawn whole and sends nothing
       more: on a small project and on one at the client's bounds (32
       goals live and ended, 16 chats, 16 milestones with their goals, 64
-      changes queued and landed, 64 landed drafts, or each list's bound
+      changes queued and landed, or each list's bound
       where the client's limits give another), both within `BUDGET` and
       equal; under each filter, Goals' Needs among them; read by the
       deployment's owner with a playground running, the frame's most; and
@@ -122,11 +121,11 @@
       (`../web/shell.md`, 1).
   - **Its head,** on each of its filters: the kicker "PROJECT · Work"; the
     level-1 heading, counted from the list's sections (below): "N in
-    flight", "N drafts" ("One draft") and "N landed this week", the parts at
+    flight" and "N landed this week", the parts at
     zero left out, the rest joined by ", ", the first capitalised, the
     numbers in words from one to nine and in digits from ten, as *Changes*'
-    heading has them: "Four in flight, two drafts, 23 landed this week.";
-    with all three at zero, "Nothing in flight yet.". The heading waits
+    heading has them: "Four in flight, 23 landed this week.";
+    with both at zero, "Nothing in flight yet.". The heading waits
     only for its counts, every list its sections count having answered;
     until then its line is held, empty and named nothing, at the
     heading's height in the browser, so that nothing below it moves when
@@ -138,11 +137,10 @@
     "3 queued · last landed 6 min ago", a branch's "main red" in the signal's
     colour; nothing while the changes' watch hasn't answered.
   - **Its filters:** a navigation named "Work's filters", chips as the
-    mockup's `.chips`, each a link: "All"; "Drafts · N"; "Goals · N";
+    mockup's `.chips`, each a link: "All"; "Goals · N";
     "Changes · N"; "Waits"; "Chats · N". The current one is current, on the signal's
     ground. A filter with nothing under it isn't drawn
-    (`../../draft/surfaces.md`, section 12): Drafts while a draft is listed,
-    Goals while the goals' reads list a goal, live or ended, Changes while
+    (`../../draft/surfaces.md`, section 12): Goals while the goals' reads list a goal, live or ended, Changes while
     a change is queued or landed recently, Chats while a chat started work;
     All always, and the current one always. "Waits" is drawn always and
     counts nothing: it goes to `Waits { project, filter }`, a page that
@@ -152,10 +150,10 @@
     would show and never show one it would hide (`../../draft/surfaces.md`,
     section 12); until kind 7 is read, or with its read refused, neither hides,
     and what they hide stays under All. N is what its list holds:
-    Drafts' cards, the goals' rows read, the changes queued and landed, the
+    the goals' rows read, the changes queued and landed, the
     chats with work. "Chats" goes to `Chats { filter: All }`, the person's
     chats, a page that keeps its own head (`chats.md`, 1).
-  - **All** is three sections, each drawn only while it holds a card or a
+  - **All** is two sections, each drawn only while it holds a card or a
     row, each with its head, the mockup's `.shead`, its title and a quiet
     line at its right. **They draw top down, each as its lists come**
     (`../../draft/archive/page-round-trips.md`, section 6): a section draws once
@@ -165,12 +163,9 @@
     In flight's lists are the goals' (their live watch and ended read, and
     the project's needs watch, which words a goal's wait and state), the
     milestones' and the chats' (each a live watch and an ended read) and
-    the changes'; Drafts' are the chats' and the drafts'; Landed this
+    the changes'; Landed this
     week's the changes' and the milestones'. A list answered refused,
-    ended or failed counts as answered with none, as the drafts' watch
-    does (*Its reads*). So In flight draws without waiting for the
-    drafts' watch, and Drafts and Landed this week once it has answered
-    too. **A row is whole when first drawn:** what its card draws comes
+    ended or failed counts as answered with none. **A row is whole when first drawn:** what its card draws comes
     with its list, a goal's headline, a milestone, a change's provenance
     and its signers' names among them (`../forge/parts.md`, 5;
     `../forge/records.md`, *A project's changes*), so that no part fills
@@ -197,8 +192,6 @@
       (`../forge/parts.md`, 5);
       and for each chat with a change on its way, by the rules below; a
       milestone's card counts once in N and in the heading's "in flight";
-    - "Drafts · N", "a goal starts from each": a card for each draft being
-      written and for each landed draft listed;
     - "Landed this week · N", with "All", to `Changes { project }`, at its
       right: the work that reached a landing branch in the seven days
       before now, by the changes' `landed_default` rows
@@ -239,15 +232,8 @@
       chat's card alone; any other change on its way is a card of its own;
     - a chat is in In flight while a change on its way belongs to it; its card
       holds every listed change that belongs to it, on its way or landed;
-    - a draft being written is a chat of the person's with a document
-      (`chat/document.md`, 1); a draft's chat with a change on its way is in
-      In flight too;
-    - a landed draft is a row of the subject `drafts`, in Drafts while it is
-      listed, ready and with no goal (`../../domain/forge/drafts.md`, 1),
-      whoever wrote it; never in In flight;
     - every live item, a live milestone drawn, a live goal, a change on its
-      way, a chat with one, a draft being written and a landed draft listed,
-      is placed exactly once in each section it belongs to, and at least
+      way and a chat with one, is placed exactly once in each section it belongs to, and at least
       once, a goal's line on its milestone's card being its place;
     - each In flight card carries what needs attention in its piece of
       work, as the reader sees it (`../forge/parts.md`, 5, *What needs
@@ -264,10 +250,7 @@
       card, so a card moves only where what needs attention in it changes
       or new work starts, and the list keeps still while it is watched
       (`../../draft/home-at-a-glance.md`, 6; draft-11, 2026-12-01, for Work
-      as for Home). Drafts' the newest first, a
-      draft being written by its chat's `last_activity`, a landed draft by its
-      `at`; a tie the lower task number first, drafts being written before
-      landed ones, and landed ones by forge, owner, name, then path.
+      as for Home).
     - Landed this week takes the `landed_default` rows whose `at` is in
       the seven days before `wall`, `wall` included, each once by its task:
       a row that belongs to a goal is that goal's row, and a goal has one
@@ -352,29 +335,6 @@
   - **A chat's card:** the tag "chat" in the person's colour, `.who.p`; "with
     you", its start in the clock form (`../view.md`, 6), and its title in quotes, a link
     to its `Chat`; then a row for each change on the card, as a goal's.
-  - **A draft's card:** the tag "draft" in the person's colour; its document's
-    name, as the Chats page's row says what it writes, and "a chat with you",
-    its last activity in the clock form; then its chat's title; then "Open
-    the draft", to its `Chat`.
-  - **A landed draft's card** (`../../domain/forge/drafts.md`), as
-    `work.html`'s witness catch-up: its from line, the tag "draft" in the
-    person's colour, then, joined by " · ", FILE, its path's last segment;
-    "landed in DIR", DIR its path less that segment, ending `/`, or at the
-    repository's root its repository's name and `/`; and "ready since
-    CLOCK", its `at` in the clock form: "FILE · landed in docs/ · ready
-    since Fri 14:10". Then its title, when it has one. Then,
-    while the project has a tracked template (*Ways*), its choices, the
-    mockup's `.choices`:
-    - while kind 7's `way` (`settings.md`, 2) is one of them, "Start a goal:
-      WAY", `.choice.rec`, WAY that way's name (*Ways*), with the `small`
-      "PROJECT’s way", which opens the start sheet for the draft and starts
-      the goal at once, as the sheet's "Start goal" would (`goal.md`, 3, *From
-      a landed draft*); then "Another way", `.choice`, which opens the sheet
-      alone;
-    - otherwise "Start a goal…", `.choice.rec`, which opens the sheet alone.
-
-    It names no repository, commit or chat: `temper ctl draft list` does
-    (`../ctl/areas.md`, area 7).
   - **A landed row:** its landing's time in the mono face, in the clock
     form; then a goal's row its goal's title, its row's `goal`'s title,
     else its change's title (a goal's
@@ -408,17 +368,13 @@
     you, Sam and Kit", "signed by Sam and one other", "signed by two
     others". Work reads no project's people for it. One pure function of the domain's,
     `temper_client_domain::pages::work::signed`, gives the words.
-  - **Under Drafts,** Work's head and filters, then the Drafts section alone.
   - **Before an answer and with nothing:** a section claims nothing until its
     lists have answered (`README.md`'s intro; *All*, above). With every list
     answered and nothing listed, All is its head alone, "Nothing in flight
-    yet."; Drafts reached by its address with none says "None.", once the
-    chats' and the drafts' lists have answered, as Goals' filter does.
+    yet.".
   - **In the terminal** the page prints as lines: its head; the filters as
     numbered links; each card a numbered link with its from line and its
-    headline, its rows under it, but a landed draft's, which opens no page:
-    its from line and its title, then its choices as numbered buttons; each
-    landed row a numbered link.
+    headline, its rows under it; each landed row a numbered link.
   - **What no read gives,** a chat's delegates other than its changes, and
     who made a change, is section 2's (*Work's later parts*).
 - **Goals** (the greenfield mock's `goals.html`), at `/projects/<project>/goals`,
@@ -444,9 +400,7 @@
     case, joined by ", " (*Ways,* below); with no ways named, "A goal turns a
     request or a draft into landed work."
   - **Its filters:** "All", "Needs you", "Under way", "Ended", the chosen one
-    pressed; at the section head's right, the `.link` "Start one",
-    opening `goal.md`, 3's sheet with no draft, while the project has a tracked
-    template. Under them, the rows, or, once its lists have answered (*Its intro*), "None.";
+    pressed, and no "Start one" (`goal.md`, 3). Under them, the rows, or, once its lists have answered (*Its intro*), "None.";
     "Needs you" is state needs,
     "Under way" running, planning, paused, waits and waits for room, "Ended"
     landed, closed and failed.
@@ -519,7 +473,7 @@
     chats' heading's cut (`chat::short_title`, at 72) shares, and which
     every line, row and card naming a task by its title takes
     (`shared-behaviour.md`, 1, *A task's title on a line*): Work's chat cards,
-    landed drafts, nested rows and from lines, and a milestone group's
+    nested rows and from lines, and a milestone group's
     rows, as this row.
 
   **A goal's state** is a pure function, `goals::state`, the first that matches:
@@ -578,7 +532,7 @@
   templates with `tracked` set and not ended by their requester, in number
   order, each with a name and a line: so a milestone's template 8, ended by
   its requester, is never a way (`../../domain/milestones.md`, section 10), and
-  every part that picks a way, the start sheet, the forge's default way,
+  every part that picks a way, the forge's default way,
   the engine's start of a goal and a row's way, takes the same rule.
   A way's words go by its template's name, never its shown words, which a
   deployment may set (`../../protocol/configuration/stock-settings.md`, 1,
@@ -595,10 +549,6 @@
   what a chat's delegates did other than its changes; and who made a
   change. No read gives either. Default: a chat's card holds its changes,
   and a change's card names no maker.
-- **A goal's card from a landed draft** (1, *Work*): `work.html` has a
-  goal's from line say "from your draft, Thursday"; the card names no
-  draft. Default: so; a landed draft's row names its goal, which a later
-  card may read.
 - **A week's landings past the log** (1, *Work*): Landed this week reads the
   landing log (`../../domain/after-landing-storage.md`, section 1), a ring of
   `landings_kept` landings per repository, through `landed_default`'s

@@ -170,7 +170,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Limits
             | temper_client_domain::Address::Accounts
             | temper_client_domain::Address::Chats { .. }
-            | temper_client_domain::Address::NewChat { .. }
+            | temper_client_domain::Address::NewChat
             | temper_client_domain::Address::Chat { .. }
             | temper_client_domain::Address::Talk { .. }
             | temper_client_domain::Address::Task { .. }
@@ -199,7 +199,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             }
         }
         match root.pages().address() {
-            temper_client_domain::Address::Chats { .. } | temper_client_domain::Address::NewChat { .. } => {
+            temper_client_domain::Address::Chats { .. } | temper_client_domain::Address::NewChat => {
                 if !reading && root.approval().is_none() {
                     crate::frame::playground_banner(&mut builder, root, &view.forge_words, &mut view.forge);
                 }
@@ -300,7 +300,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             &mut times,
             &view.forge_sign_in,
         );
-    } else if let temper_client_domain::Address::NewChat { .. } = root.pages().address() {
+    } else if let temper_client_domain::Address::NewChat = root.pages().address() {
         crate::pages::new_chat::main(
             &mut builder,
             root,
@@ -471,9 +471,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     crate::frame::toast(&mut builder, root, &view.forge_words, &mut view.pages, &mut times);
     if let Some(open) = root.pages().hand_area() {
         crate::pages::team::hand_sheet(&mut builder, root, open, &view.forge_words, &mut view.pages);
-    }
-    if let Some(start) = root.pages().start() {
-        crate::pages::start_goal::sheet(&mut builder, root, start, &view.forge_words, &mut view.pages);
     }
     builder.close();
     view.next_change = [times.next, view.pages.model_times.next].into_iter().flatten().min();

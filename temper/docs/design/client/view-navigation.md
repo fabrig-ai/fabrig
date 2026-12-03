@@ -32,22 +32,11 @@ navigation named by the open project, in this order:
   `NewChat`, a `Chat` but an Ask temper chat's, and a `Task`; "Ask temper"
   on `Ask` and an Ask temper chat; "How work runs" on `Settings`,
   `Repositories` and `Adopt`;
-- the new box, `div.temper-rail-new`, one dashed box. While the project
-  offers drafts (`drafts_offered`, `pages/chat/document.md`, 1), it is "+ New draft or change", the
-  button of skein-ui's menu (`Role::Menu`; skein's `ui/web/elements.md`),
-  named "New draft or change", opening a panel under the box 288 pixels
-  wide, past the rail's edge and over the page. Its items, a name and a line
-  each: "Draft", "A design session that ends in a goal, best had in the
-  terminal.", to `NewChat { draft: true }`; "Change", "Ask for one change.",
-  to `NewChat { draft: false }`; and, while the rail shows "Ask temper",
-  "Ask temper", "Ask about this project, or change how its work runs.",
-  where the rail's "Ask temper" goes. With no drafts offered, as at Pair
-  (`../draft/surfaces.md`, section 12), the box is "+ New change", a link
-  named "New change", to `NewChat { draft: false }`, with no menu. The box
-  takes the hover's grey; open, the button keeps it. Skein's keys, arrows
-  and Escape; a press on an item or outside closes it; a focused item
-  takes the hover's grey. A phone doesn't show the box. Which templates it
-  offers is fixed until `../draft/template-places.md` is taken up;
+- the new box, `div.temper-rail-new`, one dashed box, "+ New change", a link
+  named "New change", to `NewChat` (`pages/chat/README.md`, 2), with no
+  menu: the "Draft" door is gone (`../draft/ways-only.md`, 7), and with it
+  "+ New draft or change" and its menu. The box
+  takes the hover's grey. A phone doesn't show the box;
 - at its foot: the Away switch, while `pages/shared-behaviour.md`, 1's *Away* shows it; while the
   playground runs and is not leaving (`forge/family.md`, 7),
   "Set up temper", the playground's way out (`pages/welcome.md`, 2); the link's state, as
@@ -121,9 +110,8 @@ and what is current is the view's. Its rules:
 | "All projects", the switcher's first row | the person is in two projects or more | `me`'s projects |
 | "Needs you"'s count | it is more than zero | `pages().needs().count(..)`, as above; on a page across projects, the count across them (`pages/needs-you.md`, 1, *What the client keeps*) |
 | "Team" | the project has a second member or a standing role | the project's people, from its document, and its live standing roles, from the roles' watch (`pages/team.md`, 1, *Its reads*) |
-| "Ask temper", in the rail, the tab bar and the new box's menu | `me` lists template 5 for the project | `me`'s templates |
+| "Ask temper", in the rail and the tab bar | `me` lists template 5 for the project | `me`'s templates |
 | the Away switch and chip | `pages/shared-behaviour.md`, 1's *Away* shows it; on All projects, it shows for any of the person's projects (`pages/shared-behaviour.md`, 1, *Away*, *On All projects*) | `Domain::away_shown`; on All projects, `pages::away_all::across` |
-| the new box's menu, "+ New draft or change" | the project offers drafts | `drafts_offered`; else "+ New change" alone |
 | To begin's cut, above | `home::beginning` holds | `home::beginning(root, project, wall)` |
 | "Home", the hairline, "How work runs", "Deployment" | always | |
 | "Needs you", "Work" | always, To begin's cut aside | |

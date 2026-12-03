@@ -618,7 +618,7 @@ fn a_key_lands_on_accounts_with_its_line_and_chat_link() {
     let node = fixtures::find(tree, Role::Link, b"Start a chat").unwrap();
     assert_eq!(
         crate::act(&mut view, node, Act::Press),
-        Some(d::Action::Pages(d::pages::Act::Go { address: d::Address::NewChat { draft: false } }))
+        Some(d::Action::Pages(d::pages::Act::Go { address: d::Address::NewChat }))
     );
 }
 #[test]
@@ -758,7 +758,7 @@ fn a_completed_sign_in_lands_with_a_quiet_chat_and_usage_in_its_row() {
     let chat_id = chat.id;
     assert_eq!(
         crate::act(&mut view, chat_id, Act::Press),
-        Some(d::Action::Pages(d::pages::Act::Go { address: d::Address::NewChat { draft: false } }))
+        Some(d::Action::Pages(d::pages::Act::Go { address: d::Address::NewChat }))
     );
     let row = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), crate::look::SETTINGS_ROW));
     assert!(row.iter().any(|n| n.role == Role::Link && n.name.as_deref() == Some(b"Manage usage")));

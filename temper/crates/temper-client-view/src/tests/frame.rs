@@ -103,7 +103,7 @@ fn the_top_bar_switch_is_available_in_every_outside_state() {
 #[test]
 fn the_top_bar_says_the_links_state_and_the_persons_name() {
     use temper_client_domain::{Address, Event, Step, pages::terminal::Look};
-    let mut terminal = fixtures::reading_me_at(Address::NewChat { draft: false });
+    let mut terminal = fixtures::reading_me_at(Address::NewChat);
     fixtures::root_event(&mut terminal, Event::LookKept { look: Look { terminal: true, ..Look::default() } });
     let roots = [
         (Box::new(fixtures::no_project_root()), false),
@@ -111,7 +111,7 @@ fn the_top_bar_says_the_links_state_and_the_persons_name() {
         (Box::new(fixtures::signed_out()), false),
         (Box::new(fixtures::out_of_date()), false),
         (Box::new(fixtures::reading_me_at(Address::Chats { filter: ChatsFilter::All })), true),
-        (Box::new(fixtures::reading_me_at(Address::NewChat { draft: false })), true),
+        (Box::new(fixtures::reading_me_at(Address::NewChat)), true),
         (Box::new(fixtures::reading_me_at(Address::Welcome { step: Step::Welcome })), true),
         (Box::new(terminal), true),
     ];
@@ -1024,11 +1024,7 @@ fn the_offline_rail_keeps_its_choices() {
 fn the_qa_controls_keep_their_accessible_names_with_the_menu_closed() {
     for (root, controls) in [
         (
-            Box::new(fixtures::playground_root(
-                temper_client_domain::Address::NewChat { draft: false },
-                fixtures::PROJECT,
-                true,
-            )),
+            Box::new(fixtures::playground_root(temper_client_domain::Address::NewChat, fixtures::PROJECT, true)),
             &[(Role::Link, b"Chats".as_slice()), (Role::TextArea, b"What do you want done?"), (Role::Button, b"Send")]
                 [..],
         ),
@@ -1491,7 +1487,7 @@ fn switcher_owner(start: bool) -> temper_client_domain::Domain {
     use jig_client::contract as c;
     let (mut root, watch, _) = fixtures::root_at(
         if start {
-            temper_client_domain::Address::NewChat { draft: false }
+            temper_client_domain::Address::NewChat
         } else {
             temper_client_domain::Address::Chats { filter: ChatsFilter::All }
         },
@@ -1850,10 +1846,10 @@ fn assert_rail(view: &crate::View, project: &[u8]) {
 #[expect(clippy::too_many_lines, reason = "one project switch checks its frame and Work's reads in both shells")]
 fn goals_opens_in_its_projects_frame() {
     use temper_client_domain::{Address, Event, GoalsFilter, Place, Request};
-    // Work's drafts, changes and project needs, the rail's people and standing roles,
+    // Work's changes and project needs, the rail's people and standing roles,
     // and the project's ways and classes open without a goal template.
     // temper/docs/design/client/pages/work.md, 1, Its budget; needs-you-state.md, 1, The project's needs.
-    const PROJECT_READS: u32 = 7;
+    const PROJECT_READS: u32 = 6;
     for filter in [GoalsFilter::All, GoalsFilter::Needs, GoalsFilter::Live, GoalsFilter::Ended] {
         for words in [fixtures::words(), fixtures::browser_words()] {
             let address = Address::Goals { project: fixtures::SECOND_PROJECT, filter };
@@ -1917,7 +1913,7 @@ fn goals_opens_in_its_projects_frame() {
             assert_eq!(
                 out.len(),
                 PROJECT_READS,
-                "drafts, changes, needs, people, standing roles and the new project's ways and classes: {out:?}"
+                "changes, needs, people, standing roles and the new project's ways and classes: {out:?}"
             );
             let Some(Request::Unlinked {
                 request:
@@ -1979,13 +1975,6 @@ fn goals_opens_in_its_projects_frame() {
                 Some(subject),
                 temper_client_domain::forge::changes::watch(fixtures::PROJECT, &env.limits.forge)
             );
-            let Some(Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { subject, .. } },
-            }) = out.pop()
-            else {
-                panic!("drafts watch")
-            };
-            assert_eq!(Some(subject), temper_client_domain::forge::drafts::watch(fixtures::PROJECT, &env.limits.forge));
             let mut kinds = skein_lib::List::with_capacity(2);
             while let Some(request) = out.pop() {
                 let Request::Unlinked {

@@ -1,7 +1,7 @@
 //! The native visitor's walk (temper/docs/design/playground.md, 2, 5.2 and 9).
 use super::{press, see};
 use skein_fake_forge_domain::api;
-use skein_fake_person::{Find, Step};
+use skein_fake_person::{Find, Step, Target};
 use skein_ui::Role;
 use temper_client_domain::Address;
 
@@ -30,33 +30,50 @@ pub(crate) fn codec() -> jig_protocol_store::codec::View {
 }
 
 pub(crate) fn person() -> (Vec<Step<Address>>, Vec<u32>) {
+    person_for(None)
+}
+
+/// The store sampler needs one completed copy chat, not a landing.
+pub(crate) fn one_reply() -> (Vec<Step<Address>>, Vec<u32>) {
+    person_for(Some("Add a dark theme to widget"))
+}
+
+fn person_for(only: Option<&str>) -> (Vec<Step<Address>>, Vec<u32>) {
     let scripts = scripts();
     let mut replies = Vec::new();
     let mut steps = vec![
         Step::Go { address: Address::Welcome { step: temper_client_domain::Step::Welcome } },
         see(Find::named(Role::Button, b"Try the playground")),
         press(Role::Button, b"Try the playground"),
-        Step::Go { address: Address::NewChat { draft: false } },
-        see(Find::named(Role::Button, b"Add CSV export to widget")),
+        Step::Go { address: Address::NewChat },
+        see(Find::named(Role::Button, only.unwrap_or("Add CSV export to widget").as_bytes())),
         see(Find::text(REPOSITORY)),
         see(Find::exactly_named(Role::Status, b"Ready")),
     ];
     for (index, script) in scripts["asked"].as_array().expect("three suggested requests").iter().enumerate() {
-        if index > 0 {
-            steps.push(Step::Go { address: Address::NewChat { draft: false } });
-            steps.push(see(Find::named(Role::Button, script["cue"].as_str().expect("suggestion").as_bytes())));
+        let cue = script["cue"].as_str().expect("suggestion");
+        if only.is_some_and(|wanted| wanted != cue) {
+            continue;
         }
-        steps.push(press(Role::Button, script["cue"].as_str().expect("suggestion").as_bytes()));
-        for turn in script["turns"].as_array().expect("scripted turns") {
-            for line in turn["lines"].as_array().expect("reply lines") {
-                if let Some(text) = line["text"].as_str() {
-                    steps.push(Step::See {
-                        find: Find::text(text.as_bytes()),
-                        within: skein_lib::Duration::from_secs(60),
-                    });
-                }
-            }
+        if !replies.is_empty() {
+            steps.push(Step::Go { address: Address::NewChat });
+            steps.push(see(Find::named(Role::Button, cue.as_bytes())));
         }
+        steps.push(press(Role::Button, cue.as_bytes()));
+        let reply = if index == 0 {
+            let offer = || Box::new([Target::Role { role: Role::Region, name: b"Offers".as_slice().into() }]);
+            steps.push(see(Find::text("Change · Export widget's table as CSV".as_bytes()).within(offer())));
+            let accept = Find::exactly_named(Role::Button, b"Accept").within(offer());
+            steps.push(see(accept.clone()));
+            steps.push(Step::Press { find: accept });
+            &scripts["cued"][2]["turns"][3]["lines"][0]["text"]
+        } else {
+            &script["turns"][0]["lines"][0]["text"]
+        };
+        steps.push(Step::See {
+            find: Find::text(reply.as_str().expect("scripted reply").as_bytes()),
+            within: skein_lib::Duration::from_secs(60),
+        });
         replies.push(u32::try_from(steps.len() - 1).expect("reply step"));
     }
     (steps, replies)

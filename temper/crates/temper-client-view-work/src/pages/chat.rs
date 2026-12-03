@@ -60,16 +60,15 @@ pub fn main(
             words.say(Word::ChatTitle, &[Hole::Number(chat.task), Hole::Name(skein_lib::bytes::copy_of(&short))]);
         let hint = if short.as_ref() == title { None } else { Some(title) };
         if terminal {
-            let draft = if chat.draft.is_some() || chat.writing {
+            let draft = if !asking {
+                super::terminal::Draft::None
+            } else if chat.draft.is_some() || chat.writing {
                 if chat.mode == temper_client_domain::pages::chat::document::Mode::Chat {
                     super::terminal::Draft::Hidden
                 } else {
                     super::terminal::Draft::Shown
                 }
-            } else if task.result.is_none()
-                && !super::chats::ended(&task.chip)
-                && temper_client_domain::pages::chat_offers_draft(root, task)
-            {
+            } else if task.result.is_none() && !super::chats::ended(&task.chip) {
                 super::terminal::Draft::Add
             } else {
                 super::terminal::Draft::None
@@ -122,7 +121,7 @@ pub fn main(
                 words.text(b, Word::Asking, &[]);
                 b.close();
             }
-            super::chat_sheet::bar(b, root, words, bindings);
+            super::chat_sheet::goal_refused(b, root, words);
             if asking && task.result.is_none() && !super::chats::ended(&task.chip) {
                 b.open(Role::Button);
                 b.name(&words.say(Word::StartOver, &[]));
@@ -183,7 +182,9 @@ pub fn main(
         }
         session_composer(b, root, chat, task, words, bindings);
         b.close();
-        super::document::pane(b, root, chat, task, words, times, bindings);
+        if asking {
+            super::document::pane(b, root, chat, task, words, times, bindings);
+        }
     } else if let Some(chat) = root.pages().chat()
         && let Some(refused) = chat.task_refusal(root.client())
     {
@@ -1047,6 +1048,13 @@ pub(crate) fn conversation_lines(
         }
     }
     let mut run = super::chat_line::Run::with_capacity(rows.saturating_mul(rows).saturating_mul(thread.limits.lines));
+    let document_chat = if let Some(root) = proposals
+        && asking(root)
+    {
+        root.pages().chat()
+    } else {
+        None
+    };
     let mut started = super::chat_sheet::started(proposals);
     let mut day = None;
     // A chat started with no words opens on its first words line (3.5).
@@ -1119,6 +1127,7 @@ pub(crate) fn conversation_lines(
                     projected,
                     terminal,
                     requester: speakers.requester,
+                    document: document_chat,
                 },
                 (&mut tasks, &mut shown),
                 bindings,
@@ -1205,6 +1214,10 @@ pub(crate) fn conversation_lines(
                 b.close();
             }
             b.close();
+        }
+        if words.shell == Shell::Browser {
+            let chat = root.pages().chat().expect("chat page");
+            super::offers::draw(b, root, chat, words, bindings);
         }
         b.close();
     }
@@ -1592,6 +1605,7 @@ struct Committed<'a> {
     since: Option<skein_lib::Wall>,
     projected: bool,
     requester: bool,
+    document: Option<&'a Chat>,
     terminal: bool,
 }
 #[expect(clippy::too_many_arguments, reason = "the block walk shares its drawing state and run with the conversation")]
@@ -1614,7 +1628,7 @@ fn committed<'a>(
         for (block_at, block) in message.blocks.iter().take(bound).enumerate() {
             if let c::Block::Call(call) = block
                 && (!drawing.projected || message.speaker == c::Speaker::Assistant)
-                && run_call(block, tasks, drawing.delegations)
+                && run_call(call, tasks, drawing.delegations, drawing.document.is_some())
             {
                 if unshown_card(tasks, drawing.delegations, shown) {
                     run.flush(b, None, false, words, drawing.terminal);
@@ -1729,16 +1743,9 @@ fn committed<'a>(
                 c::Block::Opaque { .. } => unreachable!("opaque blocks are hidden"),
                 c::Block::Call(call) => {
                     card_clock(b, clock.as_deref());
-                    super::document::tool_line(
-                        b,
-                        call,
-                        match drawing.delegations {
-                            Some((chat, _)) => Some(chat),
-                            None => None,
-                        },
-                        words,
-                        bindings,
-                    );
+                    if let Some(chat) = drawing.document {
+                        super::document::tool_line(b, call, chat, words, bindings);
+                    }
                     tasks.clear();
                     delegation::delegated(call, tasks);
                     cards(b, tasks, drawing.delegations, shown, words, bindings, drawing.terminal);
@@ -1798,7 +1805,7 @@ fn call_draws(
     tasks: &mut List<u64>,
     shown: &List<u64>,
 ) -> bool {
-    if super::document::write(call).is_some() {
+    if drawing.document.is_some() && super::document::write(call).is_some() {
         return true;
     }
     tasks.clear();
@@ -1857,9 +1864,13 @@ fn first_line(bytes: &[u8]) -> &[u8] {
 }
 
 // Both conversation drawings keep a call's name and outcome as one work line.
-fn run_call(block: &c::Block, tasks: &mut List<u64>, delegations: Option<(&Chat, &jig_client::Client)>) -> bool {
-    let c::Block::Call(call) = block else { return false };
-    if super::document::write(call).is_some() {
+fn run_call(
+    call: &c::Call,
+    tasks: &mut List<u64>,
+    delegations: Option<(&Chat, &jig_client::Client)>,
+    document: bool,
+) -> bool {
+    if document && super::document::write(call).is_some() {
         return false;
     }
     if let Some((chat, _)) = delegations {

@@ -484,10 +484,9 @@ change, as a test's words change with the control.
 | `welcome-set-up` | its `walk`: welcome marked, Set up temper, Forge choices marked, Run on this machine's sheet marked, Run pressed, then marks at fetching, preparing, starting and connected; the world's box peer plays the box's side | `01.html` welcome; `02.html` Forge choices; `03.html` the sheet; `04.html` to `07.html` Model with the progress and connected Forgejo. Its [README](journeys/welcome-set-up/README.md) describes each mark. |
 | `welcome-playground` | its `walk`: welcome seen and marked, Try the playground pressed, the banner and New chat seen and marked | `01.html` welcome; `02.html` the playground's New chat. Its [README](journeys/welcome-playground/README.md) describes both marks. |
 | `project-landing` | its `walk`: Forgejo run with the sample, Continue with ChatGPT, Create your project, Home seen, `/projects/1` reloaded, "Hello is ready." seen and marked; the world's tab plays sign-in | `01.html` Home in Hello, with its model plan, forge and To begin. Its [README](journeys/project-landing/README.md) describes the mark. |
-| `chat-draft` | its `walk`, `after project-landing`, and `scripts.json`: settings seen with drafts on, a chat started, Split's Write it up from this chat, a follow-up, Chat/Split/Draft, Start goal's sheet, the landed goal's report and Draft back to the chat | `01.html` Chat's first reply; `02.html` Split's first revision; `03.html` Chat's second turn; `04.html` and `05.html` Split and Draft's second revision; `06.html` Start goal; `07.html` the goal report; `08.html` the chat. Its [README](journeys/chat-draft/README.md) describes each mark. |
 
-Each row is its directory's `walk`, `README.md` and, for `chat-draft`,
-`scripts.json`: sources read by the world's walker. The pages column
+Each row is its directory's `walk` and `README.md`: sources read by the
+world's walker. The pages column
 names what its marks print, not a promise that main already holds that
 print. Main's pages follow from the writer's run (`../journey-writer.md`,
 4); a new walk needs no page to land.
@@ -499,10 +498,6 @@ chat terminal and the night look. Hand-made request pages remain
 references, read from their request commits with their overlays; none
 is a source for main's pages (section 7).
 
-- `configure-chat-draft`'s document pane and modes are shared with
-  `chat-draft`; the journey's source chooses Split and writes up from
-  its chat (`../pages/chat/document.md`, 1). A flow's fallback in the
-  gallery does not prove its measured rendered look.
 - `chat-work`'s gallery states draw a conversation read by log edges,
   with no Older control (`../pages/chat/conversation.md`, 2). A world's
   mark is not a browser measurement of further history.
@@ -558,7 +553,7 @@ render comparisons belong to section 10 and `look-requests.md`, 4.
   carry the request's trailer.
 
 - **Ask temper's first-run prints** (9): temper/ui compares
-  `project-landing`, `chat-draft` and `welcome-playground` with the
+  `project-landing` and `welcome-playground` with the
   `ask-temper-place` request after landing, at 1440, 1000 and 420 px
   (`look-requests.md`, section 4). Include the rail's "Ask
   temper" row and the phone's "Ask" tab where the page shows navigation;
@@ -571,7 +566,7 @@ render comparisons belong to section 10 and `look-requests.md`, 4.
   the shipped view after landing, at 1440, 1000 and 420 px, with menus
   and disclosures open (`look-requests.md`, sections 4 and 5;
   `README.md`, section 3). Default: the nine gallery states and
-  printed `chat-draft` and `welcome-playground` pages; they establish
+  the printed `welcome-playground` pages; they establish
   no rendered equality. Real-key checks remain `../README.md`, section
   5's work, distinct from journey replay.
 

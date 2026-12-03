@@ -36,7 +36,7 @@ fn a_late_creation_answer_keeps_the_later_applied_page() {
                 },
             },
         });
-        host.go(domain::Address::NewChat { draft: false });
+        host.go(domain::Address::NewChat);
         for act in [switcher::Act::NewWords { words: b"New".as_slice().into() }, switcher::Act::Create] {
             host.event(domain::Event::Act { action: domain::Action::Pages(Act::Switcher(act)) });
         }

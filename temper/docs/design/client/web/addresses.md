@@ -14,7 +14,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `AllHome` | `/home` (`../pages/README.md`, *Home on All projects*) |
   | `Changes { project }` | `/projects/<project>/changes` |
   | `Waits { project, filter }` | `/projects/<project>/waits`, and its filter's query (`../pages/waits.md`, 1) |
-  | `Work { project, filter }` | `/projects/<project>/work`, and its filter's query |
+  | `Work { project, filter }` | `/projects/<project>/work` |
   | `Settings { project }` | `/projects/<project>/settings` |
   | `Repositories { project }` | `/projects/<project>/settings/repositories` |
   | `Models { project }` | `/projects/<project>/settings/models` |
@@ -25,7 +25,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `Goals { project, filter }` | `/projects/<project>/goals`, and its filter's query |
   | `Team { project, role }` | `/projects/<project>/team`, and `?role=N` for `Some(N)` |
   | `Chats { filter }` | `/chats`, and its filter's query |
-  | `NewChat { draft }` | `/chats/new`, and `?draft=1` with a draft |
+  | `NewChat` | `/chats/new`; a query, `?draft=1` among them, dropped |
   | `Accounts` | `/accounts` |
   | `Members` | `/deployment/members` |
   | `Limits` | `/deployment/limits` |
@@ -78,16 +78,15 @@ The browser's addresses and navigation are split from [the browser overview](REA
   `Authorize`'s query, kept as it came and never printed again, alone
   are in an address, and another page's query is dropped, `/chats/7?x=1`
   replaced with `/chats/7`.
-- **Work's filter is its query,** as the chats list's: none for All, so
-  that `/projects/<project>/work` is Work whole, and `?show=drafts` for
-  Drafts. A `show` that doesn't read as Drafts, or a field of another name,
-  is dropped, and the address replaced with the printed one. Work's other
+- **Work's one filter is All,** with no query: `/projects/<project>/work`
+  is Work whole, and a query, `?show=drafts` among them, is dropped, the
+  address replaced with the printed one (`../pages/work.md`, 1). Work's other
   filters are their pages' addresses, Goals' and Changes' (`../pages/README.md`,
   *Work*).
 - **The chats list's filter is its query,**
   as the inbox's (the user's pick, 10-23): none for "All", so that
-  `/chats` is the list whole; `?state=live` for "Live",
-  `?state=drafts` for "Drafts" and `?state=closed` for "Closed". A `state` that
+  `/chats` is the list whole; `?state=live` for "Live"
+  and `?state=closed` for "Closed", `?state=drafts` among those dropped. A `state` that
   doesn't read as one of the page's, or a field of another name, is dropped,
   and the address replaced with the printed one. `/tasks/9?state=live` reads as
   `/tasks/9`. A filter chosen is a move (below).

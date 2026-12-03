@@ -70,8 +70,8 @@
     the line's time place its forge's name. The line itself is no link. The
     playground's project shows its repository from the playground's read
     (`../forge/family.md`, 7), plain. With none, a quiet band:
-    the tag "No repository yet", "Chats in PROJECT talk and plan, but change
-    no code until a repository is in.", and "Add repositories".
+    the tag "No repository yet", "A chat in PROJECT starts once a repository is
+    in, in its own copy of it.", and "Add repositories".
   - *The rows,* on `Forges` and `Accounts`, are the greenfield mock's language
     applied to what the client has, since its tabs draw neither: every fact,
     act, form and state of `../forge/family.md`, 7, `accounts-words.md`, 1 and `../forge/deployment.md` stays, and only its

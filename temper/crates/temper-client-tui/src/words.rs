@@ -158,12 +158,6 @@ pub enum Word {
     ThemeNoticeAutoNone,
     ThemeNoticeLight,
     ThemeNoticeDark,
-    DraftCommand,
-    DraftStart,
-    KindSession,
-    Drafter,
-    GoalHead,
-    ProposedNotice,
     PaneWriting,
     PaneEmpty,
     PaneNew,
@@ -173,8 +167,6 @@ pub enum Word {
     PaneOpens,
     PaneWidens,
     PaneFolds,
-    PaneGoal,
-    PaneLinkedGoal,
     StartingBox,
     FailedBox,
     FailedBoxHint,
@@ -236,10 +228,8 @@ pub enum Word {
     ProjectsAhead,
     ProjectsReading,
     StartingFollowed,
-    DraftTitle,
     TellTitle,
     AskPlaceholder,
-    DraftPlaceholder,
     TellPlaceholder,
     TlsUntrusted,
     TlsExpired,
@@ -277,31 +267,8 @@ pub enum Word {
     OfferStarts,
     OfferAsideOne,
     OfferAsideMany,
-    OfferLanded,
-    OfferWaits,
-    OfferStarted,
-    OfferThisWork,
-    OfferAfter,
-    OfferFullStop,
-    OfferNoCopy,
-    OfferEnded,
-    OfferNotRequester,
-    OfferNoOffer,
-    OfferSuperseded,
-    OfferRetired,
-    OfferAlreadyLanded,
-    OfferBusy,
-    OfferHeadMoved,
-    OfferWayNotExit,
-    OfferRecipeChanged,
-    OfferDelegateNotAccepted,
-    OfferAlreadyStarted,
-    OfferAgain,
-    OfferNotAccepted,
-    OfferLost,
-    OfferLand,
 }
-pub(crate) const ALL: [Word; 290] = [
+pub(crate) const ALL: [Word; 257] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -452,12 +419,6 @@ pub(crate) const ALL: [Word; 290] = [
     Word::ThemeNoticeAutoNone,
     Word::ThemeNoticeLight,
     Word::ThemeNoticeDark,
-    Word::DraftCommand,
-    Word::DraftStart,
-    Word::KindSession,
-    Word::Drafter,
-    Word::GoalHead,
-    Word::ProposedNotice,
     Word::PaneWriting,
     Word::PaneEmpty,
     Word::PaneNew,
@@ -467,8 +428,6 @@ pub(crate) const ALL: [Word; 290] = [
     Word::PaneOpens,
     Word::PaneWidens,
     Word::PaneFolds,
-    Word::PaneGoal,
-    Word::PaneLinkedGoal,
     Word::StartingBox,
     Word::FailedBox,
     Word::FailedBoxHint,
@@ -528,10 +487,8 @@ pub(crate) const ALL: [Word; 290] = [
     Word::ProjectsAhead,
     Word::ProjectsReading,
     Word::StartingFollowed,
-    Word::DraftTitle,
     Word::TellTitle,
     Word::AskPlaceholder,
-    Word::DraftPlaceholder,
     Word::TellPlaceholder,
     Word::TlsUntrusted,
     Word::TlsExpired,
@@ -569,29 +526,6 @@ pub(crate) const ALL: [Word; 290] = [
     Word::OfferStarts,
     Word::OfferAsideOne,
     Word::OfferAsideMany,
-    Word::OfferLanded,
-    Word::OfferWaits,
-    Word::OfferStarted,
-    Word::OfferThisWork,
-    Word::OfferAfter,
-    Word::OfferFullStop,
-    Word::OfferNoCopy,
-    Word::OfferEnded,
-    Word::OfferNotRequester,
-    Word::OfferNoOffer,
-    Word::OfferSuperseded,
-    Word::OfferRetired,
-    Word::OfferAlreadyLanded,
-    Word::OfferBusy,
-    Word::OfferHeadMoved,
-    Word::OfferWayNotExit,
-    Word::OfferRecipeChanged,
-    Word::OfferDelegateNotAccepted,
-    Word::OfferAlreadyStarted,
-    Word::OfferAgain,
-    Word::OfferNotAccepted,
-    Word::OfferLost,
-    Word::OfferLand,
 ];
 
 // HTTPS, a 253-byte name and port, then /terminal?code=CODE.
@@ -613,9 +547,6 @@ enum Slot {
     Label,
     Title,
     LogLine,
-    OfferTitle,
-    OfferPrompt,
-    OfferHeadline,
     End,
 }
 impl Slot {
@@ -635,9 +566,6 @@ impl Slot {
             | Self::Label
             | Self::Title
             | Self::LogLine
-            | Self::OfferTitle
-            | Self::OfferPrompt
-            | Self::OfferHeadline
             | Self::End => HoleKind::Name,
         }
     }
@@ -645,12 +573,6 @@ impl Slot {
         match self {
             Self::Step => crate::limits::STEP,
             Self::LogLine => crate::limits::LOG_LINE.saturating_mul(3),
-            Self::OfferTitle => temper_client_protocol_wire::v1::CEILINGS.standing_offer_title.saturating_mul(3),
-            Self::OfferPrompt => temper_client_protocol_wire::v1::CEILINGS.standing_offer_prompt_some.saturating_mul(3),
-            Self::OfferHeadline => {
-                let forge = &temper_client_protocol_wire::v1::CEILINGS;
-                forge.chat_exit_headline.max(forge.chat_exit_name).saturating_mul(3)
-            }
             Self::End => 40,
             Self::Title => domain.client.domain.text,
             Self::Address => 267,
@@ -806,12 +728,6 @@ impl Word {
             Self::ThemeNoticeAutoNone => 122,
             Self::ThemeNoticeLight => 123,
             Self::ThemeNoticeDark => 124,
-            Self::DraftCommand => 125,
-            Self::DraftStart => 126,
-            Self::KindSession => 127,
-            Self::Drafter => 128,
-            Self::GoalHead => 129,
-            Self::ProposedNotice => 130,
             Self::PaneWriting => 131,
             Self::PaneEmpty => 132,
             Self::PaneNew => 133,
@@ -821,8 +737,6 @@ impl Word {
             Self::PaneOpens => 137,
             Self::PaneWidens => 138,
             Self::PaneFolds => 139,
-            Self::PaneGoal => 140,
-            Self::PaneLinkedGoal => 141,
             Self::StartingBox => 145,
             Self::FailedBox => 146,
             Self::FailedBoxHint => 147,
@@ -884,10 +798,8 @@ impl Word {
             Self::ProjectsReading => 200,
             Self::StartingFollowed => 201,
             Self::ClosedChat => 202,
-            Self::DraftTitle => 204,
             Self::TellTitle => 205,
             Self::AskPlaceholder => 206,
-            Self::DraftPlaceholder => 208,
             Self::TellPlaceholder => 209,
             Self::BuildRefused => 213,
             Self::AnotherBuild => 214,
@@ -937,29 +849,6 @@ impl Word {
             Self::OfferStarts => 324,
             Self::OfferAsideOne => 325,
             Self::OfferAsideMany => 326,
-            Self::OfferLanded => 327,
-            Self::OfferWaits => 328,
-            Self::OfferStarted => 329,
-            Self::OfferThisWork => 330,
-            Self::OfferAfter => 331,
-            Self::OfferFullStop => 332,
-            Self::OfferNoCopy => 333,
-            Self::OfferEnded => 334,
-            Self::OfferNotRequester => 335,
-            Self::OfferNoOffer => 336,
-            Self::OfferSuperseded => 337,
-            Self::OfferRetired => 338,
-            Self::OfferAlreadyLanded => 339,
-            Self::OfferBusy => 340,
-            Self::OfferHeadMoved => 341,
-            Self::OfferWayNotExit => 342,
-            Self::OfferRecipeChanged => 343,
-            Self::OfferDelegateNotAccepted => 344,
-            Self::OfferAlreadyStarted => 345,
-            Self::OfferAgain => 346,
-            Self::OfferNotAccepted => 347,
-            Self::OfferLost => 348,
-            Self::OfferLand => 349,
         }
     }
     const fn id(self) -> PhraseId {
@@ -973,10 +862,8 @@ impl Word {
             Self::TlsNotYetValid => (&[b"Offline: ", b"'s certificate isn't valid yet"], &[Slot::Address]),
             Self::TlsOtherName => (&[b"Offline: ", b"'s certificate is for another name"], &[Slot::Address]),
             Self::TlsFailed => (&[b"Offline: the secure connection to ", b" failed"], &[Slot::Address]),
-            Self::DraftTitle => (&[b"Design session"], &[]),
             Self::TellTitle => (&[b"Tell temper"], &[]),
             Self::AskPlaceholder => (&[b"Ask temper anything, or \xe2\x86\x90 to go back."], &[]),
-            Self::DraftPlaceholder => (&[b"Say what to design, or \xe2\x86\x90 to go back."], &[]),
             Self::TellPlaceholder => (&[b"Tell temper what's off, or \xe2\x86\x90 to go back."], &[]),
             Self::TalkCommand => (&[b"A role, about its area"], &[]),
             Self::TalkStart => (&[b"a role, about its area"], &[]),
@@ -1011,10 +898,6 @@ impl Word {
             Self::FiledNotice => (&[b"Filed as finding ", b" on ", b"."], &[Slot::Number, Slot::Title]),
             Self::TellLost => (&[b"temper couldn't file that. Try again."], &[]),
             Self::TellLong => (&[b"Too long to file: ", b" bytes past 4,096."], &[Slot::Number]),
-            Self::DraftCommand => (&[b"A design session that ends in a draft and a goal"], &[]),
-            Self::DraftStart => (&[b"a design session that ends in a draft and a goal"], &[]),
-            Self::KindSession => (&[b", a design session"], &[]),
-            Self::Drafter => (&[b"drafter"], &[]),
             Self::PaneWriting => (&[b" \xc2\xb7 writing"], &[]),
             Self::PaneEmpty => (&[b"The draft appears here as you write it together."], &[]),
             Self::PaneNew => (&[b"  new"], &[]),
@@ -1024,17 +907,13 @@ impl Word {
             Self::PaneOpens => (&[b"Ctrl-o opens"], &[]),
             Self::PaneWidens => (&[b"Ctrl-o widens"], &[]),
             Self::PaneFolds => (&[b"Ctrl-o folds"], &[]),
-            Self::PaneGoal => (&[b"/goal starts a goal from the draft"], &[]),
             Self::Asked => (&[b"asked ", b""], &[Slot::Span]),
             Self::LendLine => (&[b"temper: Claude Code signs in here. Approve it on Anthropic's page, in the tab it opens; if that page shows a code, paste it here. temper comes back when it's done, or when you press Cancel in the browser."], &[]),
             Self::LoginSignedIn => (&[b"Claude Code signed in"], &[]),
             Self::LoginCancelled => (&[b"Claude Code's sign-in cancelled"], &[]),
             Self::LoginNotFinished => (&[b"Claude Code's sign-in didn't finish"], &[]),
             Self::ThroughClaudeCode => (&[b", through Claude Code"], &[]),
-            Self::PaneLinkedGoal => (&[b"goal ", b" \xc2\xb7 /open opens it"], &[Slot::Title]),
 
-            Self::GoalHead => (&[b"Start a goal from ", b". How should it run?"], &[Slot::Title]),
-            Self::ProposedNotice => (&[b"Proposed: the goal starts once it is accepted."], &[]),
             Self::KindChat => (&[b", a chat"], &[]),
             Self::KindGoal => (&[b", a goal"], &[]),
             Self::ListKeys => (&[b"Enter opens \xc2\xb7 Tab sections \xc2\xb7 Esc back to the box"], &[]),
@@ -1092,29 +971,6 @@ impl Word {
             Self::OfferStarts => (&[b"starts it as this chat's work"], &[]),
             Self::OfferAsideOne => (&[b"an offer stands \xc2\xb7 \xe2\x86\x93 shows it"], &[]),
             Self::OfferAsideMany => (&[b"", b" offers stand \xc2\xb7 \xe2\x86\x93 shows them"], &[Slot::Number]),
-            Self::OfferLanded => (&[b"\xe2\x97\x8f You accepted it: change T", b", ", b""], &[Slot::Number, Slot::OfferTitle]),
-            Self::OfferWaits => (&[b", ", b"."], &[Slot::OfferPrompt]),
-            Self::OfferStarted => (&[b"\xe2\x97\x8f You accepted ", b": T", b", "], &[Slot::OfferHeadline, Slot::Number]),
-            Self::OfferThisWork => (&[b"", b", is this chat's work"], &[Slot::OfferTitle]),
-            Self::OfferAfter => (&[b" once change T", b" lands."], &[Slot::Number]),
-            Self::OfferFullStop => (&[b"."], &[]),
-            Self::OfferNoCopy => (&[b"this chat holds no copy."], &[]),
-            Self::OfferEnded => (&[b"this chat has ended."], &[]),
-            Self::OfferNotRequester => (&[b"only the person who started this chat accepts its offers."], &[]),
-            Self::OfferNoOffer => (&[b"this chat made no such offer."], &[]),
-            Self::OfferSuperseded => (&[b"a newer offer replaced it."], &[]),
-            Self::OfferRetired => (&[b"the copy moved on since it was offered."], &[]),
-            Self::OfferAlreadyLanded => (&[b"it has landed."], &[]),
-            Self::OfferBusy => (&[b"this chat's change T", b" is still landing."], &[Slot::Number]),
-            Self::OfferHeadMoved => (&[b"change T", b" moved since it was offered."], &[Slot::Number]),
-            Self::OfferWayNotExit => (&[b"", b" no longer offers ", b"."], &[Slot::Title, Slot::OfferHeadline]),
-            Self::OfferRecipeChanged => (&[b"", b"'s ", b" changed since it was offered."], &[Slot::Title, Slot::OfferHeadline]),
-            Self::OfferDelegateNotAccepted => (&[b"this temper doesn't accept ", b"'s offers yet."], &[Slot::OfferHeadline]),
-            Self::OfferAlreadyStarted => (&[b"it already started T", b"."], &[Slot::Number]),
-            Self::OfferAgain => (&[b" Here it is again, as it is now."], &[]),
-            Self::OfferNotAccepted => (&[b"Not accepted: "], &[]),
-            Self::OfferLost => (&[b"no answer came."], &[]),
-            Self::OfferLand => (&[b"Land"], &[]),
             Self::WelcomeOpen => (&[b"Welcome. Set temper up in your browser: open this link on this machine."], &[]),
             Self::LinkOnce => (&[b"It signs you in as this temper's owner, once, within 2 hours."], &[]),
             Self::InTheBrowser => (&[b"In the browser"], &[]),
@@ -1359,13 +1215,7 @@ impl Words {
             holes: 2,
             segments: segment_count,
             text_bytes: literal_bytes,
-            hole_bytes: domain
-                .client
-                .domain
-                .text
-                .max(98)
-                .max(Slot::LogLine.bytes(domain))
-                .max(Slot::OfferPrompt.bytes(domain)),
+            hole_bytes: domain.client.domain.text.max(98).max(Slot::LogLine.bytes(domain)),
         };
         let book = Phrasebook::load(shapes.into_boxed(), Box::new([language]), &limits)?;
         Ok(Words { book, view, notice_bytes: domain.client.domain.text })
@@ -1441,7 +1291,6 @@ impl Words {
             crate::Notice::Filed { number, project } => {
                 self.say(Word::FiledNotice, &[Hole::Number(u64::from(*number)), Hole::Name(copy_of(project))])
             }
-            crate::Notice::Proposed => self.say(Word::ProposedNotice, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {
@@ -1470,7 +1319,6 @@ impl Words {
 pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
     match command {
         crate::Own::Ask => Some((Word::AskTemper, Word::AskPlaceholder)),
-        crate::Own::Draft => Some((Word::DraftTitle, Word::DraftPlaceholder)),
         crate::Own::Tell => Some((Word::TellTitle, Word::TellPlaceholder)),
         crate::Own::Talk
         | crate::Own::Project

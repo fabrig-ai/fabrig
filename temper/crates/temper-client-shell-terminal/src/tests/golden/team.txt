@@ -11,13 +11,9 @@ First:
   [8] Needs you
   [9] Work
   [10] How work runs
-  New draft or change:
-    [11] Draft
-      A design session that ends in a goal, best had in the terminal.
-    [12] Change
-      Ask for one change.
-  [13] Away
-  [14] Deployment
+  [11] New change
+  [12] Away
+  [13] Deployment
   * Pat
 First · Team
 One person.

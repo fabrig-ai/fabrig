@@ -144,17 +144,6 @@ impl Bindings {
                         ),
                         skein_ui::Act::Toggle,
                     ) => PageAct::HandArea(act.clone()),
-                    (PageAct::StartWay { template }, skein_ui::Act::Toggle) => {
-                        PageAct::StartWay { template: *template }
-                    }
-                    (PageAct::StartAsks { always }, skein_ui::Act::Toggle) => PageAct::StartAsks { always: *always },
-                    (PageAct::StartRequest { .. }, skein_ui::Act::Input { value }) => {
-                        PageAct::StartRequest { words: value }
-                    }
-                    (PageAct::StartDraft { .. }, skein_ui::Act::Input { value }) => {
-                        PageAct::StartDraft { words: value }
-                    }
-                    (PageAct::StartName { .. }, skein_ui::Act::Input { value }) => PageAct::StartName { words: value },
                     (
                         PageAct::HandArea(temper_client_domain::pages::team::hand::Act::Name(_)),
                         skein_ui::Act::Input { value },

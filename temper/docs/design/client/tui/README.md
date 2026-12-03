@@ -12,7 +12,7 @@
 - `pages/launchpad.md`: the launchpad, its rows and walking what needs you.
 - `pages/chat.md`: a chat's conversation and its question.
 - `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
-- `pages/design-session.md`: the draft pane, reply choices and starting a goal.
+- `pages/design-session.md`: an Ask temper chat's pane and its reply choices.
 
 ## 1. The TUI: `temper [ADDRESS]`
 
@@ -245,7 +245,7 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
 
 - **The TUI's later passes** (`README.md`, 1, and `directory.md`, 1, and `host.md`, 1 and `pages/README.md` and `theme.md` and `README.md`, 4 and `../sign-in.md`, 1.1): beyond the
   launchpad as drawn, its commands, the walk of what needs the person
-  and a chat, a design session among them (`pages/README.md`): talking with a role, `/talk`, `/tell` and the launchpad's team
+  and a chat (`pages/README.md`): talking with a role, `/talk`, `/tell` and the launchpad's team
   lines, T3's (`../../draft/surfaces.md`, 11.1, 11.3 and 11.4); a need
   from elsewhere on a chat, the line above its box; the web's hand-off,
   a page's terminal command to copy; and choosing a project from a

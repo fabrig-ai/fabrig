@@ -108,6 +108,9 @@ pub trait Harness: 'static {
 impl Harness for () {
     type Service = ();
     type Process = Never;
+    fn agent_workspace_roots() -> u32 {
+        2 // the copy and its sibling documents directory
+    }
 }
 /// An uninhabited process when there is no harness.
 pub enum Never {}

@@ -14,8 +14,8 @@ use serve::ReadingSteps;
 /// Sending keeps the focus in the composer, by a press or a key (client/pages/README.md).
 #[test]
 fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
-    let tier = Tier::new("composer").with_model().with_model_picker();
-    let mut owner = tier.project_face();
+    let tier = Tier::demo("composer");
+    let mut owner = tier.playground_face();
     let mut stories = Stories::of_person(1);
     let mut steps = signed_in_steps();
     stories.begin("composer", &steps);
@@ -73,9 +73,9 @@ const HOME: &[u8] = b"/projects/1";
 #[test]
 fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
     const WORDS: &str = "Add CSV export to widget";
-    let tier = Tier::demo_asked(
+    let tier = Tier::demo_cued(
         "history-chat-filter-address",
-        WORDS,
+        "## Task\n\nAdd CSV export to widget\n[Report: at most ",
         serde_json::json!([
             {"lines":[{"call":"read_docs","arguments":{"topic":"hold"}}],"finish":"tool_calls","tokens":8},
             {"lines":[{"call":"read_docs","arguments":{"topic":"chat"}}],"finish":"tool_calls","tokens":8},
@@ -294,15 +294,15 @@ fn rename_steps() -> Vec<Step> {
     let rename = || Find::exactly_named(Role::TextField, b"Rename");
     vec![
         go(HOME),
-        see(summary(b"Project 1")),
-        Step::Person(PersonStep::Press { find: summary(b"Project 1") }),
-        press(Role::Button, b"Rename Project 1"),
+        see(summary(b"Demo")),
+        Step::Person(PersonStep::Press { find: summary(b"Demo") }),
+        press(Role::Button, b"Rename Demo"),
         Step::Focused(rename()),
         Step::Key(Key::Escape),
         gone(rename()),
-        Step::Focused(summary(b"Project 1")),
+        Step::Focused(summary(b"Demo")),
         main_unfocused(),
-        press(Role::Button, b"Rename Project 1"),
+        press(Role::Button, b"Rename Demo"),
         Step::Person(PersonStep::Type { find: rename(), words: b"New name".as_slice().into() }),
         Step::Key(Key::Enter),
         see(summary(b"New name")),

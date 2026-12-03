@@ -201,7 +201,7 @@ fn all_projects(
         | Address::Waits { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
@@ -429,9 +429,7 @@ pub(crate) fn rail(
     b.style(crate::look::BRAND);
     w.text(b, Word::Brand, &[]);
     b.close();
-    if w.shell == Shell::Browser
-        && (root.pages().chat().is_some() || root.pages().address() == &(Address::NewChat { draft: true }))
-    {
+    if w.shell == Shell::Browser && root.pages().chat().is_some() {
         b.open(Role::Disclosure);
         b.name(&w.say(Word::RailUnfold, &[]));
         b.state(skein_ui::State::FoldsAway);
@@ -446,7 +444,7 @@ pub(crate) fn rail(
     b.style(crate::look::RAIL_NAV);
     entries(b, root, w, bindings, project, parts);
     b.close();
-    new_box(b, root, w, bindings, project, parts);
+    new_box(b, w, bindings, parts.new);
     b.open(Role::Slot);
     b.style(crate::look::RAIL_FOOT);
     if parts.away {
@@ -667,7 +665,7 @@ fn shown(root: &Domain) -> Shown {
         | Address::Waits { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Task { .. } => (false, false, true, false),
         Address::Chat { .. } | Address::Talk { .. } => (false, false, !crate::pages::chat::asking(root), false),
         Address::Settings { .. }
@@ -812,51 +810,20 @@ fn ask_link(
     }
     b.close();
 }
-fn new_box(
-    b: &mut Builder,
-    root: &Domain,
-    w: &crate::words::Words,
-    bindings: &mut Bindings,
-    project: u32,
-    parts: rail::Parts,
-) {
-    use crate::words::Word;
-    match parts.new {
-        rail::New::Hidden => return,
-        rail::New::Change | rail::New::DraftOrChange => {}
+fn new_box(b: &mut Builder, w: &crate::words::Words, bindings: &mut Bindings, new: rail::New) {
+    if new == rail::New::Hidden {
+        return;
     }
     b.open(Role::Slot);
     b.style(crate::look::RAIL_NEW);
-    match parts.new {
-        rail::New::Hidden => {}
-        rail::New::Change => action(
-            b,
-            Role::Link,
-            &w.say(Word::RailNewChange, &[]),
-            PageAct::Go { address: Address::NewChat { draft: false } },
-            false,
-            bindings,
-        ),
-        rail::New::DraftOrChange => {
-            b.open(Role::Menu);
-            b.name(&w.say(Word::RailNewDraftOrChange, &[]));
-            for (name, description, address) in [
-                (Word::DraftDraft, Word::RailDraftDescription, Address::NewChat { draft: true }),
-                (Word::DelegationLineChange, Word::RailChangeDescription, Address::NewChat { draft: false }),
-                (Word::AskTitle, Word::RailAskDescription, ask_address(root, project)),
-            ] {
-                if name == Word::AskTitle && !parts.ask {
-                    continue;
-                }
-                b.open(Role::MenuItem);
-                b.name(&w.say(name, &[]));
-                b.description(&w.say(description, &[]));
-                b.bind(bindings.insert(PageAct::Go { address }));
-                b.close();
-            }
-            b.close();
-        }
-    }
+    action(
+        b,
+        Role::Link,
+        &w.say(crate::words::Word::RailNewChange, &[]),
+        PageAct::Go { address: Address::NewChat },
+        false,
+        bindings,
+    );
     b.close();
 }
 fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mut Bindings) {
@@ -881,7 +848,7 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
         | Address::Waits { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
@@ -1041,14 +1008,11 @@ pub(crate) fn toast(
         Toasted::Overturned => (w.say(Word::ToastOverturned, &[]), None),
         Toasted::OverturnEnded => (w.say(Word::ToastOverturnEnded, &[]), None),
         Toasted::OverturnAlready => (w.say(Word::ToastOverturnAlready, &[]), None),
-        Toasted::Proposed { .. } | Toasted::Refused { .. } => (Box::default(), None),
+        Toasted::Refused { .. } => (Box::default(), None),
     };
     b.open(Role::Status);
     b.style(crate::look::TOAST);
     match toast {
-        Toasted::Proposed { to } => {
-            proposed(b, w, to);
-        }
         Toasted::Refused { outcome } => {
             crate::confirm::outcome_words(b, w, outcome);
             if let jig_client::Outcome::Answered(jig_client::Answered::Jig(jig_client::contract::Answer::Refused {
@@ -1114,63 +1078,4 @@ pub(crate) fn toast(
     }
     b.close();
     b.close();
-}
-
-fn proposed(b: &mut Builder, w: &crate::words::Words, to: &jig_client::contract::Recipient) {
-    use crate::{
-        cards::{P, words::say},
-        words::Word,
-    };
-    use jig_client::contract::Recipient;
-    use skein_ui::phrases::Hole;
-    w.text(b, Word::ToastProposed, &[]);
-    match to {
-        Recipient::Party(number) => b.text(Run::Plain, &say(w, P::ToPerson, &[Hole::Number(*number)])),
-        Recipient::Task(number) => b.text(Run::Plain, &say(w, P::ToTask, &[Hole::Number(*number)])),
-        Recipient::Role { project, role } => {
-            b.text(
-                Run::Plain,
-                &say(w, P::ToRole, &[Hole::Number(u64::from(*role)), Hole::Number(u64::from(*project))]),
-            );
-        }
-        Recipient::Roles { project, roles } => {
-            for role in roles {
-                b.text(
-                    Run::Plain,
-                    &say(w, P::ToRole, &[Hole::Number(u64::from(*role)), Hole::Number(u64::from(*project))]),
-                );
-            }
-        }
-    }
-    w.text(b, Word::ToastProposedEnd, &[]);
-}
-
-/// Ask opens the person's newest open conversation, or its first-message page.
-#[cfg(test)]
-mod start_goal_tests {
-    use super::*;
-    use crate::tests::fixtures as f;
-    use jig_client::contract::Recipient;
-    use skein_lib::List;
-    #[test]
-    fn proposed_toast_names_the_recipient_and_waits_for_acceptance() {
-        for w in [f::words(), f::browser_words()] {
-            for (to, expected) in [
-                (Recipient::Party(4), "Proposed to Person 4: it starts once accepted."),
-                (Recipient::Task(4), "Proposed to Task 4: it starts once accepted."),
-                (Recipient::Role { project: 1, role: 2 }, "Proposed to Role 2 in project 1: it starts once accepted."),
-                (
-                    Recipient::Roles { project: 1, roles: List::from_boxed(Box::new([2])) },
-                    "Proposed to Role 2 in project 1: it starts once accepted.",
-                ),
-            ] {
-                let mut b = Builder::new(&f::tree_limits());
-                b.open(Role::Status);
-                proposed(&mut b, &w, &to);
-                b.close();
-                let tree = b.finish();
-                assert_eq!(f::text(&tree).as_ref(), expected.as_bytes());
-            }
-        }
-    }
 }

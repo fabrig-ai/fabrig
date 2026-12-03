@@ -44,7 +44,7 @@ impl Forge {
         std::mem::take(self.ledger.as_mut().expect("ledger enabled"))
     }
     pub(crate) fn hand_hooks(&mut self, bound: std::net::SocketAddr) {
-        if matches!(self.story, Story::PlaygroundA) {
+        if self.story.is_playground() {
             return;
         }
         if self.hooks != Some(bound) {
@@ -108,14 +108,14 @@ impl Forge {
                 }
             }
             let Observation::Moved { repository, branch, from, to, by } = observed else { continue };
-            if by != 1 && !matches!(self.story, Story::PlaygroundA) {
+            if by != 1 && !self.story.is_playground() {
                 continue;
             }
             let metadata = forge.domain.metadata(&repository).map_err(|why| format!("observed repository: {why:?}"))?;
             if branch == metadata.default_branch && !self.merged.iter().any(|&(_, commit)| commit == to) {
                 green(&forge, &repository, to)?;
             }
-            if matches!(self.story, Story::PlaygroundA) {
+            if self.story.is_playground() {
                 // Keep the landing branch's move too: a queue may land the
                 // pushed head as a merge commit (temper/docs/design/domain/forge/change/gates.md, 2).
                 let landed_push = self
@@ -204,7 +204,7 @@ impl Forge {
     }
     /// Completion judged from the forge alone; the terminal person's replies belong to `complete`.
     pub(crate) fn forge_complete(&self) -> bool {
-        if matches!(self.story, Story::PlaygroundA) {
+        if self.story.is_playground() {
             let outcome = crate::stories::playground::outcome(&self.transport);
             let landed = self.pushed.iter().any(|push| {
                 push.commit == outcome.main

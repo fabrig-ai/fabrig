@@ -52,13 +52,14 @@ fn a_rung_recognizes_the_exact_delivered_approval_in_explicit_message_activity()
     use serde_json::json;
     use support::forge_land::rung::approval_at;
     let mut delivered = json!({"position":9,"at":42,"event":{"owner":{"source":{"line":{"words":{
-        "message":3,"by":{"task":1},"kind":{"answer":{"question":1}},
+        "message":3,"by":{"person":1},"kind":{"answer":{"question":1}},
         "words":"Go ahead. The CSV's first line must be the header fruit,count."
     }}}}}});
-    assert_eq!(approval_at(std::slice::from_ref(&delivered), 1), Some(42));
-    assert_eq!(approval_at(std::slice::from_ref(&delivered), 2), None, "the chat must send it");
+    assert_eq!(approval_at(std::slice::from_ref(&delivered), 1, 1), Some(42));
+    assert_eq!(approval_at(std::slice::from_ref(&delivered), 2, 1), None, "the person must send it");
+    assert_eq!(approval_at(std::slice::from_ref(&delivered), 1, 2), None, "answers the chat’s plan question");
     delivered["event"]["owner"]["source"]["line"]["words"]["words"] = "Go ahead.".into();
-    assert_eq!(approval_at(&[delivered], 1), None, "the header condition must reach the work too");
+    assert_eq!(approval_at(&[delivered], 1, 1), None, "the header condition must reach the work too");
 }
 
 #[test]

@@ -57,7 +57,19 @@ fn pump_at(front: &mut Joint, probe: &mut Probe, env: &Env<temper_client_domain:
     }
 }
 fn opened() -> (Joint, u64, Probe) {
-    opened_with_goal(false)
+    let mut front = Joint::with_asking(fixtures::SEED, limits(), false);
+    front.bind(CLIENT, fixtures::PARTY);
+    let root = Root::Person(Box::new(temper_client_domain::unlinked(&limits(), fixtures::SEED)));
+    let mut probe = (root, Queue::uncapped(), Vec::new());
+    let address = temper_client_domain::Address::Ask { project: PROJECT };
+    Temper::step(&mut probe.0, &env(), Temper::start(address, Vec::new(), 0), &mut probe.1);
+    pump(&mut front, &mut probe);
+    act(&mut front, &mut probe, Act::ChatWords { words: b"Write beside us".as_slice().into() });
+    act(&mut front, &mut probe, Act::StartChat);
+    let assignment = front.assignments.last().expect("Ask temper assignment");
+    assert_eq!(assignment.charter, 11);
+    let task = assignment.task;
+    (front, task, probe)
 }
 fn opened_with_goal(goal: bool) -> (Joint, u64, Probe) {
     let mut front = Joint::with_chat_draft(fixtures::SEED, limits());
@@ -109,16 +121,22 @@ fn act(front: &mut Joint, probe: &mut Probe, act: Act) {
 fn write(front: &mut Joint, task: u64, sequence: u32, previous: Option<NoteWrite>, body: &str, probe: &mut Probe) {
     let run = front.assignments.last().expect("running chat assignment").clone();
     assert_eq!(run.task, task);
-    let previous =
-        previous.map_or_else(String::new, |write| format!(",\"name\":{},\"recalled\":{}", write.note, write.revision));
-    let input = format!(
-        "{{\"scope\":{{\"kind\":\"goal\",\"project\":{PROJECT},\"goal\":{task}}},\"description\":\"Our draft\",\"body\":\"{}{previous}}}",
-        body.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n") + "\""
-    );
-    // The real root decides NoteWritten and engine-smith renders its acknowledgement.
+    let escaped = body.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+    let (tool, input) = if run.charter == 11 {
+        (b"document".as_slice(), format!(r#"{{"action":"write","body":"{escaped}"}}"#))
+    } else {
+        let previous = previous
+            .map_or_else(String::new, |write| format!(",\"name\":{},\"recalled\":{}", write.note, write.revision));
+        (
+            b"note".as_slice(),
+            format!(
+                r#"{{"scope":{{"kind":"goal","project":{PROJECT},"goal":{task}}},"description":"Our draft","body":"{escaped}"{previous}}}"#
+            ),
+        )
+    };
     let (words, failed) =
-        temper_engine_domain_world::host_tool::host_tool(&mut front.engine, &run, sequence, b"note", input.as_bytes());
-    assert!(!failed, "note write: {}", String::from_utf8_lossy(&words));
+        temper_engine_domain_world::host_tool::host_tool(&mut front.engine, &run, sequence, tool, input.as_bytes());
+    assert!(!failed, "document write: {}", String::from_utf8_lossy(&words));
     let id = format!("note-{sequence}").into_bytes().into_boxed_slice();
     let mut turn = temper_worker_domain_world::protocol::session_turn(sequence, 0, 0, sequence == 1);
     probe.2.extend([
@@ -126,7 +144,7 @@ fn write(front: &mut Joint, task: u64, sequence: u32, previous: Option<NoteWrite
             role: Role::Assistant,
             content: Box::new([Block::ToolCall(ToolCall {
                 id: id.clone(),
-                name: b"note".as_slice().into(),
+                name: tool.into(),
                 input: input.into_bytes().into_boxed_slice(),
                 call: Decoded::Historical,
                 replay: None,
@@ -174,6 +192,36 @@ fn a_note_call_reads_the_document() {
     );
 }
 #[test]
+fn a_legacy_chat_with_a_note_has_only_its_conversation() {
+    use skein_ui::Role;
+    use temper_client_view::look;
+    let (mut front, task, mut probe) = opened_with_goal(false);
+    write(&mut front, task, 1, None, "# Our draft\nStored by the legacy chat\n", &mut probe);
+    pump(&mut front, &mut probe);
+    for act_to_try in [Act::ShowSection { line: 1 }, Act::Mode { mode: Mode::Draft }, Act::AddDraft] {
+        act(&mut front, &mut probe, act_to_try);
+    }
+    let root = probe.0.person();
+    let chat = chat(&probe);
+    assert!(!temper_client_domain::pages::chat_offers_draft(root, chat.task(root.client()).unwrap()));
+    assert_eq!(chat.mode, Mode::Chat);
+    assert!(chat.draft.is_none() && !chat.writing);
+    assert_eq!(front.note_reads, 0);
+    let (_, mut view) = Temper::new(fixtures::SEED);
+    let mut patches = Queue::with_capacity(Temper::patch_limit(&view));
+    Temper::build(&mut view, &probe.0, &mut patches);
+    let nodes = Temper::tree(&view).nodes();
+    assert!(nodes.iter().any(|node| node.styles.as_slice().contains(&look::CONVO)));
+    assert!(!nodes.iter().any(|node| node.styles.as_slice().contains(&look::DOC)));
+    assert!(!nodes.iter().any(|node| node.role == Role::Group && node.name.as_deref() == Some(b"The draft")));
+    assert!(
+        !nodes
+            .iter()
+            .any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Write it up from this chat"))
+    );
+}
+
+#[test]
 fn a_second_note_call_replaces_it() {
     let (mut front, task, mut probe) = opened();
     write(&mut front, task, 1, None, "# Our draft\nFirst\n", &mut probe);
@@ -196,7 +244,8 @@ fn a_refused_read_leaves_it() {
     pump(&mut front, &mut probe);
     let first = chat(&probe).newest_write().expect("first write");
     let draft = chat(&probe).draft.clone();
-    front.note_read_ends.push_back(jig_client::contract::ReadNone::Refused);
+    // The run leaving the live document call and the committed turn each ask.
+    front.note_read_ends.extend([jig_client::contract::ReadNone::Refused; 2]);
     write(&mut front, task, 2, Some(first), "# Our draft\nSecond\n", &mut probe);
     pump(&mut front, &mut probe);
     assert!(front.note_read_ends.is_empty(), "the read was refused");
@@ -218,48 +267,6 @@ fn a_chat_opened_again_starts_in_chat() {
         pump(&mut front, &mut probe);
     }
     assert_eq!(chat(&probe).mode, Mode::Chat);
-}
-
-const GOAL_DRAFT_BODY: &str = "# Our draft\nFirst\nDraft: other.md\nChat: T99\n";
-
-fn goal_from_document() -> (Joint, u64, u64, Probe) {
-    let (mut front, task, mut probe) = opened_with_goal(true);
-    write(&mut front, task, 1, None, GOAL_DRAFT_BODY, &mut probe);
-    pump(&mut front, &mut probe);
-    act(
-        &mut front,
-        &mut probe,
-        Act::OpenStart { draft: Some(b"docs/design/draft/our-draft.md".as_slice().into()), chat: Some(task) },
-    );
-    assert!(probe.0.person().pages().start().is_some(), "the chat opens the shared sheet");
-    act(&mut front, &mut probe, Act::StartGoal);
-    let goal = probe.0.person().pages().task().expect("the goal page opens").number;
-    (front, task, goal, probe)
-}
-#[test]
-fn a_goal_starts_from_a_document() {
-    let (mut front, task, goal, mut probe) = goal_from_document();
-    let root = probe.0.person();
-    let goal_row = front.engine.task(goal).expect("created goal");
-    let expected = format!(
-        "our-draft\nDraft: docs/design/draft/our-draft.md\nChat: T{task}\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/our-draft.md.\n\n{GOAL_DRAFT_BODY}\n\nYou are a goal: the work your person asked for, yours to plan and to change; you start no goal but an advisor."
-    );
-    assert_eq!(goal_row.spec.words.as_ref(), expected.as_bytes());
-    assert!(root.pages().start().is_none());
-    assert_eq!(root.forge().goals_from(PROJECT, task).collect::<Vec<_>>(), [(goal, env().wall.as_nanos())]);
-    assert!(root.pages().task().unwrap().document(root.client()).is_some());
-    follow_draft(&mut front, &mut probe, "our-draft.md", task);
-    pump(&mut front, &mut probe);
-    let root = probe.0.person();
-    let chat = root.pages().chat().unwrap();
-    assert_eq!(chat.goal_from(root), Some((goal, env().wall.as_nanos())));
-    assert_eq!(chat.goal_chip(root).expect("linked goal chip").task, goal);
-    act(
-        &mut front,
-        &mut probe,
-        Act::OpenStart { draft: Some(b"docs/design/draft/our-draft.md".as_slice().into()), chat: Some(task) },
-    );
-    assert!(probe.0.person().pages().start().is_none(), "a linked goal prevents another start");
 }
 
 fn follow_draft(front: &mut Joint, probe: &mut Probe, file: &str, chat: u64) {
@@ -286,8 +293,7 @@ fn follow_draft(front: &mut Joint, probe: &mut Probe, file: &str, chat: u64) {
     assert_eq!(probe.0.person().pages().address(), &fixtures::chat_page(chat));
 }
 
-#[test]
-fn an_older_goals_page_still_names_its_draft_and_chat() {
+fn older_goal(front: &mut Joint, words: &[u8]) -> u64 {
     use jig_domain_contract::{
         ops::{Batch, Op},
         requests::ApplicationScope,
@@ -295,8 +301,6 @@ fn an_older_goals_page_still_names_its_draft_and_chat() {
     use jig_domain_people as people;
     use temper_client_world::front::account_acts::party_ask;
 
-    let (mut front, _, mut probe) = opened_with_goal(true);
-    let words = b"Away\n\nBuild away.md.\nDraft: away.md\nChat: T4";
     let Some(Op::Create { batch: Batch::People(mut batch) }) =
         front.engine.chat_ask(PROJECT, words).ops.into_boxed().into_iter().next()
     else {
@@ -308,15 +312,25 @@ fn an_older_goals_page_still_names_its_draft_and_chat() {
     batch[0].flags.listed = true;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
     let ask = people::PartyIntent::one(ApplicationScope::Project(PROJECT), Op::Create { batch: Batch::People(batch) });
-    let people::Outcome::Created { first, .. } = party_ask(&mut front, 58, ask) else { panic!("older goal created") };
-    Temper::step(&mut probe.0, &env(), Temper::went(fixtures::task_page(first)), &mut probe.1);
+    let people::Outcome::Created { first, .. } = party_ask(front, 58, ask) else { panic!("older goal created") };
+    first
+}
+
+#[test]
+fn an_older_goals_page_still_names_its_draft_and_chat() {
+    let (mut front, _, mut probe) = opened_with_goal(true);
+    let goal = older_goal(&mut front, b"Away\n\nBuild away.md.\nDraft: away.md\nChat: T4");
+    Temper::step(&mut probe.0, &env(), Temper::went(fixtures::task_page(goal)), &mut probe.1);
     pump(&mut front, &mut probe);
     follow_draft(&mut front, &mut probe, "away.md", 4);
 }
 
 #[test]
-fn a_goal_from_the_sheet_asks_its_person_who_answers_under_needs_you() {
-    let (mut front, _, goal, mut probe) = goal_from_document();
+fn a_goal_asks_its_person_and_the_answer_under_needs_you_wakes_it() {
+    let (mut front, _, mut probe) = opened_with_goal(true);
+    let goal = older_goal(&mut front, b"Ask the person which colour.");
+    // Creation can settle before the placement timer assigns the goal to the worker.
+    front.engine.settle();
     answer_person_task(&mut front, goal, &mut probe);
 }
 
@@ -418,44 +432,4 @@ fn answer_person_task(front: &mut Joint, goal: u64, probe: &mut Probe) {
         "goal wake: {:?}",
         resumed.messages
     );
-}
-
-#[test]
-fn a_goal_from_goals_asks_its_person_and_the_answer_wakes_it() {
-    let (mut front, _, mut probe) = opened_with_goal(true);
-    Temper::step(
-        &mut probe.0,
-        &env(),
-        Temper::went(temper_client_domain::Address::Goals {
-            project: PROJECT,
-            filter: temper_client_domain::GoalsFilter::All,
-        }),
-        &mut probe.1,
-    );
-    pump(&mut front, &mut probe);
-    let limits = limits();
-    let words = fixtures::phrasebooks(&limits);
-    let bounds = fixtures::view_bounds(&limits, &words);
-    let mut view = temper_client_view::View::new(&bounds, &limits, words, fixtures::FORGE);
-    temper_client_view::build(&mut view, probe.0.person(), env().wall, &mut Queue::uncapped());
-    let button = view
-        .tree()
-        .nodes()
-        .iter()
-        .find(|node| node.role == skein_ui::Role::Button && node.name.as_deref() == Some(b"Start one"))
-        .expect("Goals start button")
-        .id;
-    let action = temper_client_view::act(&mut view, button, skein_ui::Act::Press).expect("start action");
-    assert_eq!(action, Action::Pages(Act::OpenStart { draft: None, chat: None }));
-    Temper::step(&mut probe.0, &env(), Event::Act { action }.into(), &mut probe.1);
-    pump(&mut front, &mut probe);
-    assert_eq!(probe.0.person().pages().start().expect("sheet").project, PROJECT);
-    act(&mut front, &mut probe, Act::StartDraft { words: b" docs/design/draft/our-draft.md ".as_slice().into() });
-    act(&mut front, &mut probe, Act::StartGoal);
-    let goal = probe.0.person().pages().task().expect("goal page").number;
-    assert_eq!(
-        front.engine.task(goal).expect("goal").spec.words.as_ref(),
-        b"our-draft\nDraft: docs/design/draft/our-draft.md\n\nBuild docs/design/draft/our-draft.md."
-    );
-    answer_person_task(&mut front, goal, &mut probe);
 }

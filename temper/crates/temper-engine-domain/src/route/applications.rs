@@ -56,7 +56,6 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         Application::AcceptOffer(call) => people::ApplicationScope::Project(call.project),
         Application::StartWork(call) => people::ApplicationScope::Project(call.project),
         Application::StartChat(call) => people::ApplicationScope::Project(call.project),
-        Application::Forge(forge::Ask::SetDraft(call)) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::Adopt(_)) => scope,
         // Checkpoint and tier controls check ownership after authenticating the party.
         Application::Checkpoint
@@ -342,10 +341,6 @@ pub(super) fn admitted(
         Application::Dismiss { what } => {
             domain.work.push(Work::Forge(forge::Event::Dismiss { request, token, party: person, what }));
         }
-        Application::Forge(forge::Ask::SetDraft(call)) => {
-            return_unused(domain, carried);
-            domain.work.push(Work::Forge(forge::Event::SetDraft { request, token, party: person, call }));
-        }
         Application::Forge(ask) => {
             if let forge::Ask::SetUp { forge: forge::Making::New(forge::ForgeAsk::Owned), .. } = &ask {
                 domain.forge.setup_person(request, facts.login);
@@ -478,7 +473,6 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::Dismiss(answer)) => Some(ApplicationAnswer::Dismiss(answer)),
         Some(forge::Answered::Attend(answer)) => Some(ApplicationAnswer::Attend(answer)),
         Some(forge::Answered::Looked(answer)) => Some(ApplicationAnswer::Looked(answer)),
-        Some(forge::Answered::SetDraft(answer)) => Some(ApplicationAnswer::SetDraft(answer)),
         Some(forge::Answered::SetAway(answer)) => Some(ApplicationAnswer::SetAway(answer)),
         Some(forge::Answered::Overturn(answer)) => Some(ApplicationAnswer::Overturn(answer)),
         Some(forge::Answered::Device(answer)) => Some(ApplicationAnswer::Device(answer)),

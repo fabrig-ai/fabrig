@@ -114,7 +114,7 @@ fn root(text: &[u8], shown: &Shown, document: bool) -> d::Domain {
     let mut limits = f::domain_limits();
     limits.client.domain.long_text = 2048;
     limits.client.domain.turn_text = 2048;
-    let (mut root, _, watch, _, _) = f::root_at_with_activity(
+    let (mut root, me_watch, watch, _, _) = f::root_at_with_activity(
         d::Address::Chat { task: f::chat::TASK },
         &limits,
         b"Shop",
@@ -123,7 +123,11 @@ fn root(text: &[u8], shown: &Shown, document: bool) -> d::Domain {
         None,
     );
     let source = f::chat::messaging_root();
-    let task = source.pages().chat().unwrap().task(source.client()).unwrap().clone();
+    // Inline view addresses in both the chat and its document belong to Ask temper.
+    let mut task = source.pages().chat().unwrap().task(source.client()).unwrap().clone();
+    task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
+    let me = f::asking_me(source.pages().me(source.client()).unwrap().clone());
+    f::deliver_me(&mut root, me_watch, me);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     d::step(

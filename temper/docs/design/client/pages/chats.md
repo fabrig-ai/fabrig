@@ -9,19 +9,17 @@
     `.headline` "Talk to an agent about OWNER/NAME.", OWNER/NAME the
     project's home repository, read as Home reads it, or "Talk to an
     agent." with none; `.lede` "A chat answers a question or changes the
-    code.", or, while `drafts_offered`, "A chat answers a question or changes
-    the code, and can write a draft beside it. A draft becomes a goal for bigger
-    work."
+    code."
   - *With no repository* (`home.md`, 1, *A project with no repository*), `.band.quiet-band`:
-    `.tag` "No repository yet", "Chats in PROJECT talk and plan, but change
-    no code until a repository is in." and a `.btn.small` link "Adopt a
+    `.tag` "No repository yet", "A chat in PROJECT starts once a repository
+    is in, in its own copy of it." and a `.btn.small` link "Adopt a
     repository", to `Adopt { project }`.
   - *The list,* `.section`: `.section-head` with `.filters` at its left,
-    "All", "Live", "Drafts" while `drafts_offered`, and "Closed",
+    "All", "Live" and "Closed", no "Drafts" (`../../draft/ways-only.md`, 7),
     pressed-or-not buttons that filter in the page, reading nothing, the filter
     being in the page's address (`../web/addresses.md`, 1), a filter chosen a move, as
     the inbox's; and `.btn.small` "+ New chat" at its right, a link to `NewChat`.
-    Drafts holds the rows whose chat has a document. The chats' query names
+    The chats' query names
     `CHAT_PART`, so each row comes with its document's description, and a
     note written later comes with its row's next delivery
     (`../forge/parts.md`, 5); the page reads no notes, and watches the

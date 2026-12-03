@@ -96,7 +96,7 @@ fn chat_scope() -> rules::Scope {
 
 impl Referee {
     fn story_deadline(&self) -> Time {
-        Time::from_nanos(if matches!(self.story, crate::world::Story::PlaygroundA) {
+        Time::from_nanos(if self.story.is_playground() {
             // The paced story takes 44.8 simulated seconds in the playground world
             // (temper/docs/design/testing/checks.md, 1).
             60_000_000_000
@@ -154,7 +154,7 @@ impl Referee {
             uncertainty_bound: 10_000_000_000,
             story_steps: 100_000,
         };
-        if matches!(scenario, crate::world::Story::PlaygroundA) {
+        if scenario.is_playground() {
             let document = temper_playground::stories::A.configuration();
             let temper_service::stock::Given::Own { jig, .. } = temper_playground::documents::given(&document) else {
                 panic!("the composition supplies story A's defaults")
@@ -468,6 +468,9 @@ impl Referee {
                         .iter()
                         .any(|proc| matches!(proc, Proc::Other(HarnessProcess::Client(person)) if person.finished)),
                     crate::world::Story::Chat { .. } => answered_chats(&self.store.borrow()) > 0,
+                    crate::world::Story::PlaygroundReply => {
+                        crate::world::playground_answers() == 1 && answered_chats(&self.store.borrow()) == 1
+                    }
                     crate::world::Story::ChatReadThenWait { .. } => chat_waited(&self.store.borrow()),
                     crate::world::Story::Adoption => self.adopted > 0,
                     crate::world::Story::Adopt => {
@@ -741,7 +744,7 @@ impl skein_world::Referee<Proc> for Referee {
                                 }
                             }
                         }
-                        client::Received::PlaygroundStarted { .. }
+                        client::Received::Started { .. }
                         | client::Received::SignedIn(_)
                         | client::Received::Answer { .. }
                         | client::Received::Delivery(_)
@@ -956,7 +959,7 @@ fn client_receipts(event: &client::Received, store: &Store, party: Option<u64>) 
                     row.committed_turn().map(|turn| rules::Receipt::Turn(row.source.task, turn.attempt, turn.number))
                 })
                 .collect(),
-            client::Received::Application { key, .. } | client::Received::PlaygroundStarted { key } => {
+            client::Received::Application { key, .. } | client::Received::Started { key } => {
                 vec![rules::Receipt::Party(party.ok_or_else(|| String::from("signed-in forge request"))?, *key)]
             }
             client::Received::ApplicationSent { .. } | client::Received::Delivery(_) | client::Received::Read(_) => {

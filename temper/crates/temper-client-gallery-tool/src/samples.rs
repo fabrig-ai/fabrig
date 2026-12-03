@@ -127,14 +127,13 @@ impl Sample {
     #[must_use]
     pub fn open_menu(&self) -> Option<&[u8]> {
         match self.name {
-            "rail-new-menu" => Some(b"New draft or change"),
             "ask-ways-menu" | "ask-ways-approve-menu" | "ask-ways-yours-menu" | "how-menu" => Some(b"Stock ways"),
             "rail-person-menu" => Some(b"Robin"),
             _ => None,
         }
     }
 }
-pub const N: usize = 456;
+pub const N: usize = 443;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -188,12 +187,6 @@ pub fn samples() -> [Sample; N] {
             name: "work-pair",
             world: Reference,
             address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::All },
-            then: Shown,
-        },
-        Sample {
-            name: "work-drafts",
-            world: Reference,
-            address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::Drafts },
             then: Shown,
         },
         Sample {
@@ -291,7 +284,7 @@ pub fn samples() -> [Sample; N] {
         Sample {
             name: "night-chat-split",
             world: Solo,
-            address: Address::Chat { task: 1 },
+            address: Address::Chat { task: 10 },
             then: Then::Mode(temper_client_domain::pages::chat::document::Mode::Split),
         },
         Sample { name: "approve-typing", world: Bare, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
@@ -322,12 +315,12 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "ask", world: Solo, address: Address::Ask { project: 1 }, then: Shown },
         Sample { name: "chat-terminal-question", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-terminal-proposal", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
-        Sample { name: "chat-terminal-draft", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-terminal-commands", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-terminal-model", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-terminal-light", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
+        Sample { name: "chat-terminal-draft", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
+        Sample { name: "chat-terminal-commands", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
+        Sample { name: "chat-terminal-model", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
+        Sample { name: "chat-terminal-light", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-terminal-closed", world: Solo, address: Address::Chat { task: 6 }, then: Shown },
-        Sample { name: "chat-terminal", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
+        Sample { name: "chat-terminal", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-terminal-working", world: Solo, address: Address::Chat { task: 6 }, then: Then::Working },
         Sample { name: "role-talk", world: Bare, address: Address::Task { task: 52 }, then: Shown },
         Sample { name: "agent-work", world: Bare, address: Address::Task { task: 1 }, then: Shown },
@@ -831,24 +824,6 @@ pub fn samples() -> [Sample; N] {
             address: Address::Chat { task: 10 },
             then: Then::Mode(temper_client_domain::pages::chat::document::Mode::Split),
         },
-        Sample {
-            name: "chat-draft-chat",
-            world: Solo,
-            address: Address::Chat { task: 1 },
-            then: Then::Mode(temper_client_domain::pages::chat::document::Mode::Chat),
-        },
-        Sample {
-            name: "chat-draft-split",
-            world: Solo,
-            address: Address::Chat { task: 1 },
-            then: Then::Mode(temper_client_domain::pages::chat::document::Mode::Split),
-        },
-        Sample {
-            name: "chat-draft-draft",
-            world: Solo,
-            address: Address::Chat { task: 1 },
-            then: Then::Mode(temper_client_domain::pages::chat::document::Mode::Draft),
-        },
         Sample { name: "chat-view-way", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-view-proposal", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-view-charter", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
@@ -866,36 +841,16 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "ask-chat-replaced", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "ask-chat-withdrawn", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "ask-chats-tag", world: Solo, address: CHATS, then: Shown },
-        Sample { name: "chat-draft-empty", world: Solo, address: Address::Chat { task: 1 }, then: Then::DraftEmpty },
         Sample {
             name: "ask-chat-draft-empty",
             world: Solo,
             address: Address::Chat { task: 10 },
             then: Then::DraftEmpty,
         },
-        Sample { name: "chat-start-goal", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-start-goal-refused", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-goal-linked", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-new-draft", world: Solo, address: Address::NewChat { draft: true }, then: Shown },
-        Sample {
-            name: "chat-new",
-            world: FirstRun { step: 7 },
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
-        Sample {
-            name: "chat-new-no-repository",
-            world: FirstRun { step: 7 },
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
+        Sample { name: "chat-new", world: FirstRun { step: 7 }, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-new-no-repository", world: FirstRun { step: 7 }, address: Address::NewChat, then: Shown },
         Sample { name: "chats-no-repository", world: FirstRun { step: 7 }, address: CHATS, then: Shown },
-        Sample {
-            name: "chats-drafts",
-            world: Reference,
-            address: Address::Chats { filter: ChatsFilter::Drafts },
-            then: Shown,
-        },
         Sample { name: "chats-live", world: Solo, address: Address::Chats { filter: ChatsFilter::Live }, then: Shown },
         Sample {
             name: "chats-closed",
@@ -906,12 +861,6 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "chats-solo", world: Solo, address: CHATS, then: Shown },
         Sample { name: "chat-solo-T10", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "inbox-solo", world: Solo, address: Address::Inbox { filter: Filter::ALL }, then: Shown },
-        Sample {
-            name: "rail-new-menu",
-            world: Reference,
-            address: Address::Home { project: 1 },
-            then: Then::Mode(temper_client_domain::pages::chat::document::Mode::Chat),
-        },
         Sample { name: "rail-person-menu", world: Solo, address: Address::Home { project: 1 }, then: Shown },
         Sample { name: "repositories", world: Solo, address: Address::Repositories { project: 1 }, then: Shown },
         Sample {
@@ -1079,14 +1028,6 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "goal-closed", world: Reference, address: task(118), then: Shown },
         Sample { name: "goal-failed", world: Reference, address: task(122), then: Shown },
         Sample { name: "goal-no-report", world: Reference, address: task(108), then: Shown },
-        Sample {
-            name: "start-goal",
-            world: Reference,
-            address: Address::Goals { project: 1, filter: GoalsFilter::All },
-            then: Shown,
-        },
-        Sample { name: "start-goal-draft", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "start-goal-refused", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "settings", world: Solo, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "settings-drafts-off", world: Solo, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "settings-goals-off", world: Solo, address: Address::Settings { project: 1 }, then: Shown },
@@ -1104,12 +1045,7 @@ pub fn samples() -> [Sample; N] {
             address: Address::Welcome { step: temper_client_domain::Step::WelcomeAsked },
             then: Shown,
         },
-        Sample {
-            name: "chat-new-first-run-1",
-            world: FirstRun { step: 1 },
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
+        Sample { name: "chat-new-first-run-1", world: FirstRun { step: 1 }, address: Address::NewChat, then: Shown },
         Sample { name: "chats-first-run-1", world: FirstRun { step: 1 }, address: CHATS, then: Shown },
         owned_sample("connect-forge-first-run-6", 6, false),
         Sample { name: "forges-first-run-7", world: FirstRun { step: 7 }, address: Address::Forges, then: Shown },
@@ -1243,22 +1179,12 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "chats-reference", world: Reference, address: CHATS, then: Shown },
         Sample { name: "chat-reference-T1", world: Reference, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-solo-T1", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-model-open", world: Bare, address: Address::NewChat { draft: false }, then: Shown },
-        Sample { name: "chat-model-both", world: Bare, address: Address::NewChat { draft: false }, then: Shown },
-        Sample { name: "chat-model-new", world: Bare, address: Address::NewChat { draft: false }, then: Shown },
-        Sample { name: "chat-model-all", world: Bare, address: Address::NewChat { draft: false }, then: Shown },
-        Sample {
-            name: "chat-model-two-accounts",
-            world: Bare,
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
-        Sample {
-            name: "chat-model-sign-in-again",
-            world: Bare,
-            address: Address::NewChat { draft: false },
-            then: Shown,
-        },
+        Sample { name: "chat-model-open", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-both", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-new", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-all", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-two-accounts", world: Bare, address: Address::NewChat, then: Shown },
+        Sample { name: "chat-model-sign-in-again", world: Bare, address: Address::NewChat, then: Shown },
         Sample { name: "chat-model-fixed", world: Bare, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-started-model-open", world: Bare, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-started-model-changing", world: Bare, address: Address::Chat { task: 1 }, then: Shown },
@@ -1564,7 +1490,7 @@ fn special_mockup(name: &str) -> Option<String> {
 #[expect(clippy::too_many_lines, reason = "one address table maps the gallery pages to their mockups")]
 pub fn mockup(sample: &Sample) -> Option<String> {
     match sample.name {
-        "work" | "work-drafts" | "work-goals" | "work-changes" | "night-work" => {
+        "work" | "work-goals" | "work-changes" | "night-work" => {
             return Some("../web/whole-story/work.html".to_owned());
         }
         "work-pair" | "rail-new-change" => return Some("../web/whole-story/pair/work.html".to_owned()),
@@ -1651,9 +1577,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         World::Bare | World::WholeStory => return None,
     };
     let (page, task) = match sample.address {
-        Address::NewChat { draft } => {
-            return Some(if draft { "chat.html?id=new&draft=1" } else { "chat.html?id=new" }.to_owned());
-        }
+        Address::NewChat => return Some("chat.html?id=new".to_owned()),
         Address::Chats { .. } => ("chats", None),
         Address::Chat { task } => ("chat", Some(task)),
         Address::AllHome | Address::Inbox { .. } => ("inbox", None),
@@ -1695,7 +1619,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Told
         | Address::Remembered
         | Address::Members
@@ -1794,61 +1718,6 @@ fn goal_domain(sample: &Sample) -> Domain {
     }
     root
 }
-#[must_use]
-fn start_domain(sample: &Sample) -> Domain {
-    let then = if sample.name == "start-goal" {
-        Then::Shown
-    } else {
-        Then::Mode(temper_client_domain::pages::chat::document::Mode::Chat)
-    };
-    let (mut root, _) = crate::worlds::world(sample.world, sample.address.clone(), then);
-    if sample.name == "start-goal" {
-        step(
-            &mut root,
-            Event::Act { action: Action::Pages(Act::OpenStart { draft: None, chat: None }) },
-            &mut Queue::uncapped(),
-        );
-    } else {
-        let mut out = Queue::uncapped();
-        step(
-            &mut root,
-            Event::Act {
-                action: Action::Pages(Act::OpenStart {
-                    draft: Some(b"docs/design/draft/away-mode.md".as_slice().into()),
-                    chat: Some(1),
-                }),
-            },
-            &mut out,
-        );
-        if sample.name.ends_with("-refused") {
-            step(&mut root, Event::Act { action: Action::Pages(Act::StartAsks { always: true }) }, &mut out);
-            step(&mut root, Event::Act { action: Action::Pages(Act::StartGoal) }, &mut out);
-            step(&mut root, Event::Client { event: jig_client::Event::Stored }, &mut out);
-            while let Some(request) = out.pop() {
-                if let Some(jig_client::Down::Send { attempt, .. }) = crate::driver::down(request) {
-                    step(
-                        &mut root,
-                        Event::Client {
-                            event: jig_client::Event::Up {
-                                up: jig_client::Up::Answer {
-                                    attempt,
-                                    envelope: skein_lib::RequestEnvelope::Final,
-                                    why: None,
-                                    answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
-                                        refusal: c::Refusal::NotOffered,
-                                        at: None,
-                                    })),
-                                },
-                            },
-                        },
-                        &mut Queue::uncapped(),
-                    );
-                }
-            }
-        }
-    }
-    root
-}
 /// Kept sign-offs in the Team and Work samples, as the whole story draws them.
 pub(super) fn signoffs(
     parties: &[(u64, &str)],
@@ -1883,7 +1752,7 @@ pub fn domain(sample: &Sample) -> Domain {
         "night-how-reaches" => Some("how-reaches"),
         "night-how-team" => Some("how-team"),
         "night-how-follows" => Some("how-follows"),
-        "night-chat-split" => Some("chat-draft-split"),
+        "night-chat-split" => Some("ask-chat-document-split"),
         "night-work" => Some("work"),
         "night-limits" => Some("limits"),
         "night-told-not-set-up" => Some("told-not-set-up"),
@@ -1916,7 +1785,6 @@ pub fn domain(sample: &Sample) -> Domain {
             | "rail-across"
             | "work"
             | "work-pair"
-            | "work-drafts"
             | "work-goals"
             | "work-changes"
             | "work-empty"
@@ -1961,7 +1829,7 @@ pub fn domain(sample: &Sample) -> Domain {
             })
         } else if sample.name != "chat-terminal-working" {
             let base = Sample {
-                name: if sample.name == "chat-terminal" { "chat-draft-chat" } else { "chat-draft-split" },
+                name: if sample.name == "chat-terminal" { "ask-chat-document" } else { "ask-chat-document-split" },
                 world: sample.world,
                 address: sample.address.clone(),
                 then: Then::Mode(if sample.name == "chat-terminal" {
@@ -2003,9 +1871,6 @@ pub fn domain(sample: &Sample) -> Domain {
     if sample.name.starts_with("chat-work-") || sample.name == "agent-work" || sample.name == "role-talk" {
         return crate::worlds::chat_work_world(sample.name);
     }
-    if sample.name == "chats-drafts" {
-        return crate::worlds::drafts_world();
-    }
     if sample.name == "settings" || sample.name.starts_with("settings-") {
         return crate::worlds::settings_world(sample.name);
     }
@@ -2039,13 +1904,10 @@ pub fn domain(sample: &Sample) -> Domain {
         let mut root = home_domain(if sample.name == "chat-new" { "home-ready" } else { "home-no-repository" });
         step(
             &mut root,
-            Event::Went { place: temper_client_domain::Place::Address(Address::NewChat { draft: false }) },
+            Event::Went { place: temper_client_domain::Place::Address(Address::NewChat) },
             &mut Queue::uncapped(),
         );
         return root;
-    }
-    if sample.name.starts_with("start-goal") || sample.name.starts_with("chat-start-goal") {
-        return start_domain(sample);
     }
     if sample.name == "chat-goal-linked" {
         return crate::worlds::linked_chat_world(sample.world, sample.address.clone());
@@ -2208,15 +2070,6 @@ pub fn domain(sample: &Sample) -> Domain {
         claude(&mut root, sample.name, accounts_watch.expect("Claude accounts watch"), &mut out);
         return root;
     }
-    if sample.name == "chat-draft-empty" {
-        step(
-            &mut root,
-            Event::Act {
-                action: Action::Pages(Act::Mode { mode: temper_client_domain::pages::chat::document::Mode::Split }),
-            },
-            &mut out,
-        );
-    }
     if sample.name == "models-add" {
         step(
             &mut root,
@@ -2231,9 +2084,6 @@ pub fn domain(sample: &Sample) -> Domain {
     match sample.then {
         Then::Mode(mode) => {
             step(&mut root, Event::Act { action: Action::Pages(Act::Mode { mode }) }, &mut out);
-            if sample.name == "chat-draft-split" {
-                step(&mut root, Event::Act { action: Action::Pages(Act::ShowSection { line: 17 }) }, &mut out);
-            }
         }
         Then::Models { .. }
         | Then::Hosts { .. }
@@ -3124,7 +2974,6 @@ fn home_domain(name: &str) -> Domain {
                     | w::Watch::Change(_)
                     | w::Watch::Landing(_)
                     | w::Watch::Landings(_)
-                    | w::Watch::Drafts(_)
                     | w::Watch::Follows(_)
                     | w::Watch::Ways(_)
                     | w::Watch::Trials

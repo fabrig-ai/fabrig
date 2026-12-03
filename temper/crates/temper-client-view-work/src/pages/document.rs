@@ -40,19 +40,14 @@ pub(crate) fn style(mode: Mode) -> skein_ui::Style {
 }
 
 pub(crate) fn offers_group(root: &Domain, chat: &Chat, task: &c::Task) -> bool {
-    chat.draft.is_some()
-        || (task.result.is_none()
-            && !super::chats::ended(&task.chip)
-            && temper_client_domain::pages::chat_offers_draft(root, task))
+    temper_client_domain::pages::chat_offers_draft(root, task)
+        && (chat.draft.is_some() || (task.result.is_none() && !super::chats::ended(&task.chip)))
 }
 
 pub(crate) fn seg(b: &mut Builder, chat: &Chat, words: &Words, bindings: &mut Bindings) {
-    modes(b, Word::DraftGroup, chat.mode, words, bindings, false);
-}
-
-pub(crate) fn modes(b: &mut Builder, name: Word, chosen: Mode, words: &Words, bindings: &mut Bindings, new: bool) {
+    let chosen = chat.mode;
     b.open(Role::Group);
-    b.name(&words.say(name, &[]));
+    b.name(&words.say(Word::DraftGroup, &[]));
     b.style(look::SEG);
     let next = match chosen {
         Mode::Chat => Mode::Split,
@@ -70,12 +65,7 @@ pub(crate) fn modes(b: &mut Builder, name: Word, chosen: Mode, words: &Words, bi
         if mode == chosen {
             b.state(State::Pressed);
         }
-        let act = if new {
-            Act::Go { address: temper_client_domain::Address::NewChat { draft: mode != Mode::Chat } }
-        } else {
-            Act::Mode { mode }
-        };
-        b.bind(bindings.insert(act));
+        b.bind(bindings.insert(Act::Mode { mode }));
         if mode == next {
             b.shortcut(Shortcut { key: b'\\', modifier: Modifier::Primary });
         }
@@ -107,11 +97,7 @@ pub fn pane(
     b.style(look::DOC_INNER);
     b.open(Role::Paragraph);
     b.style(look::DOC_PATH);
-    if super::chat::asking(root) {
-        proposal_line(b, chat, words, times);
-    } else {
-        b.text(Run::Plain, &words.say(Word::DraftPath, &[Hole::Name(document::slug(&draft.title))]));
-    }
+    proposal_line(b, chat, words, times);
     if let Some(doing) = doing(chat, words, times) {
         path_right(b, words, &doing);
     } else if let Some(changed) = draft.changed {
@@ -198,11 +184,7 @@ fn empty_chat(
     bindings: &mut Bindings,
 ) {
     if chat.mode != Mode::Chat {
-        let path = if super::chat::asking(root) {
-            words.say(Word::DraftNotYet, &[Hole::Number(chat.task)])
-        } else {
-            words.say(Word::DraftFile, &[Hole::Name(document::slug(b""))])
-        };
+        let path = words.say(Word::DraftNotYet, &[Hole::Number(chat.task)]);
         let can_write = !chat.writing
             && task.result.is_none()
             && !super::chats::ended(&task.chip)
@@ -312,12 +294,9 @@ pub(crate) fn write(call: &c::Call) -> Option<NoteWrite> {
     document::tool_write(call.tool.bytes(), call.outcome.as_ref()?.bytes())
 }
 
-pub(crate) fn tool_line(b: &mut Builder, call: &c::Call, chat: Option<&Chat>, words: &Words, bindings: &mut Bindings) {
+pub(crate) fn tool_line(b: &mut Builder, call: &c::Call, chat: &Chat, words: &Words, bindings: &mut Bindings) {
     let Some(write) = write(call) else { return };
-    let draft = match chat {
-        Some(chat) => chat.draft.as_ref(),
-        None => None,
-    };
+    let draft = chat.draft.as_ref();
     let name = document::slug(match draft {
         Some(draft) => &draft.title,
         None => b"",
@@ -362,14 +341,7 @@ pub(crate) fn tool_line(b: &mut Builder, call: &c::Call, chat: Option<&Chat>, wo
 }
 
 /// An empty pane keeps its path and offers the write-up only before it is asked.
-pub(crate) fn empty(
-    b: &mut Builder,
-    words: &Words,
-    name: &[u8],
-    path: &[u8],
-    right: &[u8],
-    bindings: Option<&mut Bindings>,
-) {
+fn empty(b: &mut Builder, words: &Words, name: &[u8], path: &[u8], right: &[u8], bindings: Option<&mut Bindings>) {
     b.open(Role::Region);
     b.name(name);
     b.style(look::DOC);

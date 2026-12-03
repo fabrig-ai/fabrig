@@ -43,11 +43,6 @@ pub fn page() -> Tree {
         b.close();
     }
     b.close();
-    b.open(Role::Button);
-    b.style(look::SHEET_LINK);
-    b.name(b"Start one");
-    b.bind(binding());
-    b.close();
     b.close();
     b.open(Role::Slot);
     b.style(look::GOALS_ROWS);
