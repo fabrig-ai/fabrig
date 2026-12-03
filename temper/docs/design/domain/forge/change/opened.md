@@ -128,8 +128,8 @@ while the forge keeps it (`../adoption.md`, 13).
   person as its creator, its requester and its funder. The core's answer
   names the task: the request's `opened`.
 - **Refusals,** nothing made, each carried as `core_refused`'s facts so
-  that the client shows it in jig's words, as `goal start` shows its own
-  (`../../../client/ctl/areas.md`, area 2): the core's, whole (a role
+  that the client shows it in jig's words, as `work start` shows its own
+  (`../../../client/ctl/ways.md`, 1): the core's, whole (a role
   that may not make the change, an executor it does not offer, its task
   allowance, its depth, a budget past the offer); and the builder's,
   before the core sees the member, put in the same facts: an offer

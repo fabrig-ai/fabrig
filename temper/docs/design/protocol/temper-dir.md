@@ -27,8 +27,8 @@ is `way-file.md`, which adds its checks to this judgement.
 - **Names** (4) are jig's: 1 to 32 bytes of lowercase letters, digits
   and `-`, starting with a letter. A way is `ways/NAME.toml`, a charter
   `.temper/charters/NAME.md`.
-- **Links** (5): `offer` names files that exist and `[default]` names
-  offered ways; a symbolic link stands only at a hook's name.
+- **Links** (5): `offer` names files that exist and `default` an
+  offered way; a symbolic link stands only at a hook's name.
 - **Home** (6): the method files sit in the project's home repository
   alone; `hooks/` and `ci.toml` are each repository's own.
 - **Formats** (7): each file's `format`, absent 1; every shipped format
@@ -81,7 +81,7 @@ TOML, at most 65,536 bytes, its keys at format 1:
 |---|---|---|
 | `format` | an integer from 1 (7) | 1 |
 | `offer` | an array of names (4), at least one, none twice: the ways the project offers, for every start; those with `takes` are the chat's exits, in this order (`way-file.md`, 4.4) | a fault |
-| `default` | a table: each key a start command, `change`, `goal` or `milestone`; each value a name `offer` holds; `chat` refused by name, since a chat names no way (`way-file.md`, 9) | no defaults |
+| `default` | a name `offer` holds whose way isn't a landing exit: the way a start naming none takes (`../domain/ways/README.md`, 2; `way-file.md`, 9); a table here is not read, and gives none | the first way `offer` names that isn't a landing exit |
 | `defaults` | the project's defaults across its ways (`way-file.md`, 6) | the stock's |
 | `tasks` | the gate recipes `defaults` names (`way-file.md`, 6) | none |
 | `chat` | the chat's recipe (`way-file.md`, 6.1) | the stock's |
@@ -176,15 +176,14 @@ this judgement's, at its line. Missing, it is silent.
   project's charter of that name.
 - **A fault names the entry:** ``.temper/ways/Hand-over.toml: `Hand-over`
   is no name: 1 to 32 lowercase letters, digits and `-`, from a
-  letter``; in `offer` or `[default]`, its line.
+  letter``; in `offer` or `default`, its line.
 
 ## 5. Links
 
 - **Between files:** each name in `offer` has its file,
   ``.temper/ways.toml:2: `offer` names `pair`, and `.temper/ways/pair.toml`
-  is missing``; each `[default]` value is in `offer`,
-  ``.temper/ways.toml:6: `default.change` names `pair`, which `offer`
-  doesn't``.
+  is missing``; `default` is in `offer`, ``.temper/ways.toml:6:
+  `default` names `pair`, which `offer` doesn't``.
 - **Symbolic links:** a link stands only at a hook's name
   (`hooks.md`, 2.2); at any path of section 2's table, or inside
   `ways/` or `charters/`, it is a fault (2), and its bytes are never
@@ -413,6 +412,18 @@ Focused, with fuzzy where it says, in the judgement's crate.
 - **A charter's `line`** (3.3) joins format 1 the same way: a build
   before it refuses a front matter naming it, so nothing temper ships or
   writes names it until the release after the build that reads it.
+- **`ways.toml`'s `default`** (3.1) is one name at format 1, in place of
+  the `[default]` table keyed by start commands
+  (`../draft/ways-only.md`, 9): this build reads a table there as none,
+  with no fault, so a file written before, the frozen fixtures of 7
+  among them, keeps reading, its default then its first offered way
+  that isn't a landing exit. A build before refuses a name there, as
+  "a table of start commands", so a project landing `default = NAME`
+  keeps its last good revision on that build, and the check before
+  landing (`../domain/forge/temper-dir.md`, 4) refuses it there: fabrig's
+  `.temper/` drops its table and orders `offer` instead, its default its
+  first offered way under both builds, and writes `default` once
+  dev.fabrig.ai runs a build that reads it.
 
 ## 11. Later
 

@@ -1,6 +1,6 @@
 # results: status
 
-2026-12-02. Where the tree's code lags or departs from [results.md](results.md).
+2026-12-03. Where the tree's code lags or departs from [results.md](results.md).
 
 
 - **Not yet:** 1: ctl's amount: text prints spend raw but in `task show`, and argv's AMOUNT takes spend units; 2: a `--call`'s AMOUNT and `help --json`'s type `amount` [in flight: change 7671].
@@ -94,3 +94,4 @@ unknown-proposal explanation; the generated help states the same limit.
   `task amend` prints `task amend 41 --key KEY`, where that request has the act
   and its arguments, as an agent task's `--rev 8 CHANGE... REASON` does:
   `person_call` (`render/document.rs`) gives an answer alone its arguments.  the authority-entry bound remains `bounds.status.md`, 1.
+- **Not yet:** 1: `work start`'s usage line in place of `goal start`'s [in flight: change 31931]

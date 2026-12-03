@@ -1,8 +1,8 @@
 # areas-goals: status
 
-2026-12-02. Where the tree's code lags or departs from [areas-goals.md](areas-goals.md).
+2026-12-03. Where the tree's code lags or departs from [areas-goals.md](areas-goals.md).
 
-
+- **Not yet:** area 2: `work start`, its title's warning and its `--as-allowed` line, in place of `goal start` [in flight: change 31931]
 - **Not yet:** area 2: `goal start`'s and `milestone new`'s `--budget` in ctl's amount, and `--as-allowed`'s help lines saying what it takes [in flight: change 7671].
 - **Not yet:** area 2: a budget or tasks raised by `task amend` is not
   funded by the party who gives it: the engine resizes the task's

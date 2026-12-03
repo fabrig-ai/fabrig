@@ -1,6 +1,6 @@
 # areas: status
 
-2026-11-21. Where the tree's code lags or departs from [areas.md](areas.md).
+2026-12-03. Where the tree's code lags or departs from [areas.md](areas.md).
 
 
 - **Not yet:** area 7: no `draft` group or tool [in flight: change 665].
@@ -20,3 +20,4 @@
   `task hand-back` do so for a person task. The `plainer-panels` request of
   2026-11-06 left the line, saying nothing else changes, so the page's
   `taken by:` stands beside it.
+- **Not yet:** 8: `work start`'s `--into` in place of `milestone new` and `goal start --milestone` [in flight: change 31931]

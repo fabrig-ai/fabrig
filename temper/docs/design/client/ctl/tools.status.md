@@ -1,6 +1,6 @@
 # tools: status
 
-2026-11-27. Where the tree's code lags or departs from [tools.md](tools.md).
+2026-12-03. Where the tree's code lags or departs from [tools.md](tools.md).
 
 
 
@@ -29,3 +29,4 @@
   hold over the task's subtree (`jig/rows.rs` `STOP`), as jig's `Stop`
   does (jig's `domain/people/acts.md`, 1), where its row holds the task;
   `hold lift` is keyed optionally (`Keyed::Optional`).  the question-number omission remains `results.status.md`, 1. the budget-print scaling remains `results.status.md`, 1. the pinned-account wait contradiction remains `results.status.md`, 1. the person-task amendment's missing arguments remain `results.status.md`, 1.  the authority-entry bound remains `bounds.status.md`, 1.
+- **Not yet:** 1: the group `work`, its one tool `work start` [in flight: change 31931]

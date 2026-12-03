@@ -7,83 +7,62 @@ its milestone, then every goal in order with its `--after`s, then says
 whole, and jig starts each goal as what it waits on is done. Whoever runs
 it starts the goals, with the authority they hold, so the approval is
 theirs. The tools are records of the one table (`tools.md`, section 1),
-the acts keyed as `goal start` is (`requests.md`, section 1), their text
+the acts keyed as `work start` is (`requests.md`, section 1), their text
 and JSON as `results.md` says.
 
 ## 1. In one page
 
 | Tool | What it does | jig's | K |
 |---|---|---|---|
-| `milestone new --project PROJECT [--words TEXT] [--priority PRIORITY] [--budget AMOUNT \| --as-allowed] [--deadline TIME] NAME` | makes a milestone from template 8 (2) | `shapes`' fill of template 8 with the gathering's executor, a `Create` | yes |
-| `goal start ... [--milestone TASK] [--after TASK]... [--no-deadline] TEXT` | starts a goal, in a milestone or not, waiting on tasks or not (3) | a `Delegate` beneath the milestone, or a `Create` | yes |
+| `work start --way NAME ... TEXT` | makes a milestone, a way whose start gathers (2) | the engine's start of the way (`ways.md`, 1) | yes |
+| `work start --into TASK [--after TASK]... [--no-deadline] TEXT` | adds a task to a milestone from its way's `gathers` recipe, waiting on tasks or not (3) | the engine's start, `into` the milestone | yes |
 | `milestone whole TASK` | says every goal is in (4) | `Conclude` | yes |
 | `milestone list --project PROJECT [--ended] [--after CURSOR]` | one group of the project's milestones (4) | `tasks{query}` by template 8's label | |
 | `milestone show TASK` | a milestone's facts, totals and goals (4) | `Read::Task`, `tasks{query}` by parent, the forge's `Milestone` | |
 
 Pause, Resume and Close are `task`'s, as for any task.
 
-## 2. `milestone new`
+## 2. A milestone's start
 
-- **NAME** is the milestone's name, 1 to 60 characters on one line
-  (`../../domain/milestones.md`, section 3); another is usage, exit 1,
-  nothing sent: `milestone new: NAME is 1 to 60 characters on one line`.
-  **`--words TEXT`**, optional, its words, TEXT a string or `-` for
-  stdin, as `goal start`'s TEXT is. The spec's words are NAME, or NAME, a
-  blank line and TEXT.
-- **The rest is `goal start`'s** (`areas.md`, area 2): template 8's
-  required controls collected before usage, its budget `--budget` or
-  `--as-allowed` (template 8's is given, so one of them is required:
-  `template 8 needs: --budget AMOUNT or --as-allowed; help milestone
-  new`), `--deadline TIME` optional (template 8 has none), `--priority`
-  replacing its priority, a budget or deadline past the offered ceiling
-  diagnosed as `goal start`'s is, and the fill and authority's or
-  proposal's judgement jig's.
-- **Its executor** is the gathering's, `Procedure { connector: RECURRING,
-  code: GATHERING }`, which the tool fills, as `role start` fills charter
-  13: no `--charter`.
-- **It prints** `done: task N, milestone`, or `proposed: PROPOSAL, to
-  RECIPIENT`, as `goal start` prints; under `--json`, the record
-  `milestone_create`.
+- **`work start --way NAME`** of a way whose start gathers, the stock's
+  `milestone` among them, or with no `--way` where that way is the
+  project's default, makes a milestone (`ways.md`, 1;
+  `../../domain/ways/README.md`, 2): TEXT its words, their first line
+  its name, at most 60 characters as a title is (`areas-goals.md`, area
+  2); its budget `--budget` or `--as-allowed`; `--deadline TIME`
+  optional; `--priority` its priority. The engine makes the gathering
+  from the way's start recipe, and jig judges the creation.
+- **It prints** as any start does, `done: task N` and `way: NAME
+  (SOURCE)`.
 
-## 3. `goal start`'s flags
+## 3. Its tasks: `work start --into`
 
-- **`--milestone TASK`** starts the goal in that milestone: it reads
-  the task's document first and refuses, exit 1, nothing sent, one that
-  is not a milestone of the project (`task N is not a milestone of
-  project P`) or one already whole (`milestone N is whole since TIME`);
-  then fills template 2 as without it, its authority narrowed to what
-  the milestone has left (`../../domain/milestones.md`, section 4), its
-  tasks from the document it read, `tasks_left` less one, and
-  sends a `Delegate { project, task, tasks }` with the one goal. A
-  refusal at admission, a whole milestone's among them (*concluded*,
-  naming when), prints as `goal start`'s refusals do, exit 2, but for
-  one lacking budget: the milestone funds the goal, not the party's
-  pool, so it names the milestone, `goal start: refused: milestone M had
-  LEFT left, NEEDED needed; give each goal in it --budget AMOUNT`, from
-  jig's `Budget { needed, left }`, a second `--as-allowed` goal after a
-  first took all among them (`../../domain/milestones.md`, section 4).
-- **`--after TASK`**, repeatable, adds each task to the goal's
+- **`--into TASK`** adds a task to the milestone TASK, made by the
+  engine from its way's `gathers` recipe (`../../domain/ways/README.md`,
+  2), its authority narrowed to what the milestone has left
+  (`../../domain/milestones.md`, section 4). The engine refuses a task
+  of no way and one whose start gathers nothing, in its words; jig
+  refuses one already whole (*concluded*, naming when) and a budget the
+  milestone hasn't left, a second `--as-allowed` task after a first
+  took all among them; each prints as `work start`'s refusals do, exit
+  2.
+- **`--after TASK`**, repeatable, adds each task to the new task's
   dependencies, in order, once each, `TaskRef::Task`: a goal or a person
   task, in a milestone or not. jig judges each at admission: one done
   adds no wait; one failed or cancelled refuses the start, naming it and
   how it ended, printed as jig's refusal, exit 2. The tool judges none.
-- **`--no-deadline`** gives the goal no deadline: the alternative to
-  `--deadline TIME`, and so meets template 2's given deadline among the
-  required controls. It is usage, exit 1, nothing sent, where the
-  offered bounds need a deadline (`goal start: --no-deadline: the
-  project's role ends every task by its ceiling; give --deadline`), or,
-  with `--milestone`, where the milestone has one (`goal start:
-  --no-deadline: milestone N ends by TIME; give --deadline`).
-- **Its output** is `goal start`'s, `done: task N, goal`, record
-  `goal_create`, whether it is in a milestone or not.
-- **`help goal start`** says each flag in a line, and in its notes that
-  a goal waiting on tasks counts its deadline from when it was made,
+- **`--no-deadline`** gives the task no deadline: the alternative to
+  `--deadline TIME`. It is usage, exit 1, nothing sent, where the
+  offered bounds need a deadline (`work start: --no-deadline: the
+  project's role ends every task by its ceiling; give --deadline`).
+- **`help work start`** says each flag in a line, and in its notes that
+  a task waiting on tasks counts its deadline from when it was made,
   and, after that line:
 
   ```
-  With --milestone, --as-allowed takes all the milestone has left, so
-  a second --as-allowed goal in it is refused for its budget: give each
-  goal in a milestone --budget AMOUNT.
+  With --into, --as-allowed takes all its work has left, so a second
+  --as-allowed task in it is refused for its budget: give each
+  --budget AMOUNT.
   ```
 
 ## 4. Whole, list and show
@@ -152,22 +131,19 @@ Pause, Resume and Close are `task`'s, as for any task.
 ## 5. Its tests
 
 In the tools' step harness (`temper/crates/temper-client-tools`): each
-tool parses and prints back; `help milestone`'s golden files; `milestone
-new` filling template 8 with the gathering, its name refused past 60
-characters or on two lines, its required controls; `goal start
---milestone` sending a `Delegate` with the narrowed authority, its
-tasks from the milestone's `tasks_left`, refused
-locally for a task that is not a milestone or is whole; `--after`'s
+tool parses and prints back; `help milestone`'s golden files; `work
+start --way` sending the start of a gathering's way; `work start
+--into` sending its task; `--after`'s
 dependencies in order; `--no-deadline` sent with none and refused under
 a deadline's bound; `milestone whole` a `Conclude`; `list` and `show`
 printing from fixtures, `show` with the reds its goals owe. In the joined client world (`temper/tests/client`):
-a milestone made, two goals started in it, the second `--after` the
-first, said whole, and `milestone show` printing it; and, under a
+a milestone made with `work start`, two goals started in it with
+`--into`, the second `--after` the first, said whole, and `milestone show` printing it; and, under a
 delegation deep and wide enough that a goal in a milestone gets tasks of
 its own, two goals started in one milestone, each admitted, the second
 with an allowance one less than the first; and a milestone made
 `--as-allowed`, a goal started in it `--as-allowed`, and a second so
-refused for the milestone's budget, naming the milestone, exit 2.
+refused for the milestone's budget, exit 2.
 
 ## 6. Open questions
 

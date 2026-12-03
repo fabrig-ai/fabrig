@@ -108,9 +108,9 @@ The table grows area by area, each with its stories (`testing.md`).
 
 ## 8. Milestones
 8. **Milestones** (`../../domain/milestones.md`): the group
-   `milestone`, `milestone new`, `whole`, `list` and `show`, and `goal
-   start`'s `--milestone`, `--after` and `--no-deadline`, designed in
-   full in `milestones.md`.
+   `milestone`, `whole`, `list` and `show`, and `work start`'s
+   `--into`, `--after` and `--no-deadline`, designed in full in
+   `milestones.md`.
 
 ## 9. Growing the table
 - **Areas 1, 5, 6 and 7 are designed here in full,** and area 8 in

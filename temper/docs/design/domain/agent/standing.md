@@ -128,7 +128,7 @@ the triager first, are charters 14 to 16
   (`tools.md`), under its project's way, so that they are checked,
   reviewed and landed as any work is; in the ways its grant names,
   setting the values it gives, and with no grant, where its project's
-  revision holds `ways.toml`, each in its command's default way, setting
+  revision holds `ways.toml`, in its project's default way, setting
   none; a way starting with a gathering it proposes to its person
   (`../ways/README.md`, 10): a change of a task with no goal
   branch lands on its repository's landing branch
