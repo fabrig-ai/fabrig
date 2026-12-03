@@ -319,9 +319,6 @@ pub enum Toasted {
     Paused,
     Resumed,
     LeftTalk,
-    Proposed {
-        to: contract::Recipient,
-    },
     Refused {
         outcome: Outcome,
     },

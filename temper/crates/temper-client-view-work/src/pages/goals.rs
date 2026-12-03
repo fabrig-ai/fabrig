@@ -131,7 +131,7 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     b.style(look::GOALS);
     super::work::head(b, root, words, bindings, project, times);
     intro(b, root, words, project);
-    list(b, root, words, bindings, project, times);
+    list(b, root, words, bindings, times);
     b.close();
 }
 
@@ -229,7 +229,7 @@ fn ready(root: &Domain) -> bool {
     }
 }
 
-fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
+fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, times: &mut Times) {
     let Some(page) = root.pages().goals() else { return };
     let goals_refused = if page.filter == GoalsFilter::Ended { None } else { page.too_large(root.client()) };
     let milestones_refused = match root.pages().milestones() {
@@ -244,7 +244,7 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
         };
         b.open(Role::Slot);
         b.style(look::GOALS_SECTION);
-        list_head(b, root, words, bindings, project, page.filter);
+        list_head(b, words, bindings, page.filter);
         for refused in [goals_refused, milestones_refused].into_iter().flatten() {
             crate::common::too_large::part(b, words, &words.say(Word::Goals, &[]), refused);
         }
@@ -311,14 +311,7 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
     }
 }
 
-fn list_head(
-    b: &mut Builder,
-    root: &Domain,
-    words: &Words,
-    bindings: &mut Bindings,
-    project: u32,
-    current: GoalsFilter,
-) {
+fn list_head(b: &mut Builder, words: &Words, bindings: &mut Bindings, current: GoalsFilter) {
     b.open(Role::Slot);
     b.style(look::GOALS_SECTION_HEAD);
     b.open(Role::Slot);
@@ -338,16 +331,6 @@ fn list_head(
         b.close();
     }
     b.close();
-    if let Some(me) = root.pages().me(root.client())
-        && !ways(me, project, words).is_empty()
-    {
-        let name = words.say(Word::GoalsStartDraft, &[]);
-        b.open(Role::Button);
-        b.name(&name);
-        b.bind(bindings.insert(Act::OpenStart { draft: None, chat: None }));
-        b.style(look::SHEET_LINK);
-        b.close();
-    }
     b.close();
 }
 

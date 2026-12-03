@@ -24,7 +24,6 @@ pub mod needs;
 pub mod new_chat;
 pub mod only_you;
 pub mod session;
-pub mod start_goal;
 pub mod task;
 pub mod tell;
 pub mod terminal;

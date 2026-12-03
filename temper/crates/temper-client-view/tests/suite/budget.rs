@@ -185,15 +185,7 @@ mod tests {
                         );
                     }
                 }
-                // The chat's draft stays listed even when its change is in flight.
-                for n in 0..project.chats.len() {
-                    main.assert_contains(format!("Draft chat {n}"));
-                    main.assert_contains(format!("draft-document-{n}.md"));
-                }
-                for draft in &project.drafts.drafts {
-                    main.assert_contains(&draft.title);
-                    main.assert_contains(&draft.path);
-                }
+                assert!(skein_lib::bytes::find(&main.text, "Drafts ·".as_bytes()).is_none());
                 let heading = tree
                     .nodes()
                     .iter()
@@ -203,9 +195,9 @@ mod tests {
                 assert_eq!(
                     name.as_ref(),
                     if project.goals.len() == 2 {
-                        b"Five in flight, three drafts, two landed this week.".as_slice()
+                        b"Five in flight, two landed this week.".as_slice()
                     } else {
-                        b"63 in flight, 80 drafts, 32 landed this week.".as_slice()
+                        b"63 in flight, 32 landed this week.".as_slice()
                     },
                     "the heading counts the fixture's cards and landings"
                 );
@@ -384,7 +376,7 @@ mod tests {
         }
         assert_eq!(
             page_members(&page.engine.batches[0]),
-            ["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes", "drafts"]
+            ["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"]
         );
         assert!(
             root.pages().goals().expect("goals").known(root.client()),
@@ -460,10 +452,6 @@ mod tests {
     #[test]
     fn work_all() {
         both(Address::Work { project: PROJECT, filter: WorkFilter::All });
-    }
-    #[test]
-    fn work_drafts() {
-        both(Address::Work { project: PROJECT, filter: WorkFilter::Drafts });
     }
     #[test]
     fn goals_all() {

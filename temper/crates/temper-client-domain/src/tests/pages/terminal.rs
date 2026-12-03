@@ -280,7 +280,6 @@ fn a_command_runs_the_pages_own_act() {
             | Command::Pause
             | Command::Close
             | Command::StartOver
-            | Command::Goal
             | Command::New
             | Command::Theme
             | Command::Font
@@ -307,7 +306,6 @@ fn a_command_runs_the_pages_own_act() {
             | Command::Pause
             | Command::Close
             | Command::StartOver
-            | Command::Goal
             | Command::Chats => {}
         }
         if listing.is_some() {
@@ -388,14 +386,6 @@ fn a_command_runs_the_pages_own_act() {
         (Command::Pause, Act::Stop, false),
         (Command::Close, Act::Close, false),
         (Command::StartOver, Act::StartOver, true),
-        (
-            Command::Goal,
-            Act::OpenStart {
-                draft: Some(b"docs/design/draft/draft.md".as_slice().into()),
-                chat: Some(fixtures::chat::TASK),
-            },
-            false,
-        ),
     ] {
         let (mut commanded, f) = loaded_pages(false, asking);
         let (mut direct, _) = loaded_pages(false, asking);
@@ -421,14 +411,12 @@ fn a_command_runs_the_pages_own_act() {
         assert!(commanded.chat().unwrap().words.is_empty());
         assert_eq!(commanded.chat().unwrap().mode, direct.chat().unwrap().mode, "{command:?}");
         assert_eq!(commanded.confirmation(), direct.confirmation(), "{command:?}");
-        assert_eq!(commanded.start().is_some(), direct.start().is_some(), "{command:?}");
         while let Some(r) = actual.pop() {
             assert_eq!(Some(r), expected.pop(), "{command:?}");
         }
         assert!(expected.is_empty(), "{command:?}");
         match command {
             Command::Close | Command::StartOver => assert!(commanded.confirmation().is_some()),
-            Command::Goal => assert!(commanded.start().is_some()),
             Command::Pause => assert!(!commanded.chat().unwrap().pending.is_empty()),
             Command::Model
             | Command::Effort

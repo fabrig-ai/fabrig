@@ -675,7 +675,6 @@ fn the_foot_says_each_state() {
     assert!(failures.is_empty(), "foot read rows: {failures:?}");
     read_states();
     quiet_states();
-    goal_states();
     notice_states();
     rule_states();
     question_states();
@@ -802,64 +801,6 @@ fn read_states() {
         assert_eq!(focus.node, Some(f::find(view.tree(), Role::TextField, b"Link").id), "{name}");
     }
 }
-fn goal_states() {
-    let words = f::words();
-    for (name, ways, chosen, funds, reserved, send, expected, refusal) in [
-        ("preferred first", true, None, 100, 0, false, &[4, 2, 8][..], None),
-        ("chosen first", true, Some(8), 100, 0, false, &[8, 2, 4][..], None),
-        ("nothing to fund it", true, None, 0, 0, false, &[4, 2, 8][..],
-            Some(b"Nothing is left in your pool to fund a goal.".as_slice())),
-        ("held by chats", true, None, 0, 100, false, &[4, 2, 8][..],
-            Some("Nothing is left in your pool to fund a goal: your open chats hold it. Close one you’ve finished with, and you can start this.".as_bytes())),
-        ("refused", true, None, 100, 0, true, &[4, 2, 8][..], Some(b"Limit reached: words are at most 65 bytes".as_slice())),
-        ("no ways", false, None, 100, 0, false, &[][..], None),
-    ] {
-        let mut root = f::GoalCase { ways, funds, reserved, ..f::GoalCase::READY }.root();
-        open_goal(&mut root);
-        if let Some(template) = chosen { act(&mut root, d::pages::Act::StartWay { template }); }
-        if send { act(&mut root, d::pages::Act::StartGoal); }
-        let part = foot::read(&root, &Tui::new(f::ADDRESS), &words, f::NOW);
-        let list = part.list.as_ref().unwrap();
-        let head = b"Start a goal from plan.md. How should it run?";
-        assert_eq!(list.head.as_deref(), Some(head.as_slice()), "{name}");
-        assert_eq!(list.items.len(), expected.len().checked_add(1).unwrap(), "{name}");
-        for (index, (item, template)) in list.items.iter().zip(expected).enumerate() {
-            let (way, description) = match template {
-                2 => ("Task by task", "The same plan; each task lands on its own once checked."),
-                4 => ("Plan, tasks, land whole", "A plan, its tasks on a goal branch, landed as one change once all are checked."),
-                8 => ("Custom", ""),
-                _ => unreachable!(),
-            };
-            let number = skein_lib::Decimal::of(u64::try_from(index).unwrap().checked_add(1).unwrap());
-            assert_eq!(item.name, skein_lib::bytes::concat(&[number.as_bytes(), b". ", way.as_bytes()]), "{name}");
-            assert_eq!(item.words.as_ref(), description.as_bytes(), "{name}");
-            assert_eq!(item.selected, index == 0, "{name}");
-            assert_eq!(item.event, TuiEvent::Way { template: *template }, "{name}");
-        }
-        let cancel = list.items.last().unwrap();
-        assert_eq!(cancel.name.as_ref(), b"Cancel");
-        assert_eq!(cancel.event, TuiEvent::Act { act: d::pages::Act::StartCancel });
-        assert_eq!(list.escape, cancel.event);
-        assert_eq!(part.composer.as_ref().unwrap().refusal.as_deref(), refusal, "{name}");
-        assert!(root.pages().start().is_some(), "{name}: the sheet stays");
-        let view = draw(part);
-        assert!(has(view.tree(), look::LIST_HEAD, head));
-        assert_eq!(crate::escape(&view), Some(cancel_goal()));
-        for item in view.tree().nodes() {
-            if item.role == Role::MenuItem {
-                assert_eq!(item.styles.as_slice(), &[look::OPTION]);
-            }
-        }
-        if let Some(refusal) = refusal { assert!(has(view.tree(), look::REFUSED, refusal), "{name}"); }
-    }
-}
-fn cancel_goal() -> TuiEvent {
-    TuiEvent::Act { act: d::pages::Act::StartCancel }
-}
-pub(super) fn open_goal(root: &mut Domain) {
-    act(root, d::pages::Act::OpenStart { draft: Some(b"docs/design/draft/plan.md".as_slice().into()), chat: Some(9) });
-    assert!(root.pages().start().is_some());
-}
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the notice's row has a left and right status")]
@@ -976,12 +917,6 @@ fn notice_states() {
     assert!(has(draw(part).tree(), look::SIGNAL, b"Still signing in"));
     let part = foot::read(&f::signed_out(), &tui, &words, f::NOW);
     assert!(!has(draw(part).tree(), look::SIGNAL, b"Still signing in"));
-    tui.step(Told::Notice { notice: Some(crate::Notice::Proposed) });
-    let part = foot::read(&root, &tui, &words, f::NOW);
-    let proposed = b"Proposed: the goal starts once it is accepted.";
-    assert_eq!(part.notice.as_deref(), Some(proposed.as_slice()));
-    assert!(foot::read_notes(&root, &tui, &words).lines.is_empty());
-    assert!(has(draw(part).tree(), look::SIGNAL, proposed));
 }
 #[test]
 fn the_launchpads_quiet_line_names_a_speed_other_than_standard() {
@@ -1202,70 +1137,14 @@ fn quiet_states() {
             "{name}: pane separator is a hint"
         );
     }
-    for (name, case, columns, count, right, goal) in [
-        (
-            "goal offered",
-            f::GoalCase::READY,
-            120,
-            1,
-            "pane: half · Ctrl-o widens · /goal starts a goal from the draft · 1 needs you",
-            Some("/goal starts a goal from the draft"),
-        ),
-        (
-            "linked goal",
-            f::GoalCase { linked: true, ..f::GoalCase::READY },
-            120,
-            0,
-            "pane: half · Ctrl-o widens · goal Farewell line for… · /open opens it",
-            Some("goal Farewell line for… · /open opens it"),
-        ),
-        (
-            "goal fits exactly",
-            f::GoalCase::READY,
-            105,
-            0,
-            "pane: half · Ctrl-o widens · /goal starts a goal from the draft",
-            Some("/goal starts a goal from the draft"),
-        ),
-        ("goal one column short", f::GoalCase::READY, 104, 0, "pane: half · Ctrl-o widens", None),
-        (
-            "linked goal fits exactly",
-            f::GoalCase { linked: true, ..f::GoalCase::READY },
-            111,
-            0,
-            "pane: half · Ctrl-o widens · goal Farewell line for… · /open opens it",
-            Some("goal Farewell line for… · /open opens it"),
-        ),
-        (
-            "linked goal one column short",
-            f::GoalCase { linked: true, ..f::GoalCase::READY },
-            110,
-            0,
-            "pane: half · Ctrl-o widens",
-            None,
-        ),
-        ("goal at eighty", f::GoalCase::READY, 80, 0, "pane: half · Ctrl-o widens", None),
-        (
-            "linked goal at eighty",
-            f::GoalCase { linked: true, ..f::GoalCase::READY },
-            80,
-            0,
-            "pane: half · Ctrl-o widens",
-            None,
-        ),
-        (
-            "neither offered nor linked",
-            f::GoalCase { body: Some(b"Words\n"), ..f::GoalCase::READY },
-            110,
-            0,
-            "pane: half · Ctrl-o widens",
-            None,
-        ),
-        ("no pane", f::GoalCase { body: None, linked: true, ..f::GoalCase::READY }, 110, 0, "", None),
+    for (name, case, count, right) in [
+        ("draft", f::GoalCase::READY, 1, "pane: half · Ctrl-o widens · 1 needs you"),
+        ("linked goal", f::GoalCase { linked: true, ..f::GoalCase::READY }, 0, "pane: half · Ctrl-o widens"),
+        ("no pane", f::GoalCase { body: None, linked: true, ..f::GoalCase::READY }, 0, ""),
     ] {
         let root = case.root();
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Size { columns });
+        tui.step(Told::Size { columns: 120 });
         let mut part = foot::read(&root, &tui, &words, f::NOW);
         part.closed = Some("model · high".as_bytes().into());
         part.needs = d::pages::needs::Count { count, cut: false };
@@ -1275,9 +1154,6 @@ fn quiet_states() {
         let first = &tree.nodes()[f::index(tree, bottom.id).checked_add(1).unwrap()];
         let second = &tree.nodes()[f::index(tree, first.id).checked_add(usize::try_from(first.size).unwrap()).unwrap()];
         assert_eq!(f::text(tree, second).as_ref(), right.as_bytes(), "{name}");
-        if let Some(goal) = goal {
-            assert!(has(tree, look::HINT, goal.as_bytes()), "{name}: goal is a hint");
-        }
         assert_eq!(
             tree.nodes()
                 .iter()
@@ -1285,7 +1161,7 @@ fn quiet_states() {
                     |node| node.styles.as_slice() == [look::HINT] && f::text(tree, node).as_ref() == " · ".as_bytes()
                 )
                 .count(),
-            usize::from(!right.is_empty()).checked_add(usize::from(goal.is_some())).unwrap(),
+            usize::from(!right.is_empty()),
             "{name}: pane separators are hints",
         );
     }
@@ -1646,23 +1522,16 @@ fn calls_key_is_available_on_the_built_conversation() {
 }
 
 #[test]
-fn the_calls_hint_yields_before_the_pane_goal() {
-    const PANE: &str = "pane: half · Ctrl-o widens · /goal starts a goal from the draft";
-    const FIT: u16 = 144;
+fn the_calls_hint_yields_before_the_pane_key() {
+    const PANE: &str = "pane: half · Ctrl-o widens";
+    const FIT: u16 = 107;
     let root = f::GoalCase::READY.root();
     let words = f::words();
     let mut tui = Tui::new(f::ADDRESS);
     for (name, columns, flip, notice, right) in [
         ("hidden", FIT, false, false, PANE),
-        (
-            "shown",
-            FIT,
-            true,
-            false,
-            "pane: half · Ctrl-o widens · /goal starts a goal from the draft · every call shown · Ctrl-t hides them",
-        ),
+        ("shown", FIT, true, false, "pane: half · Ctrl-o widens · every call shown · Ctrl-t hides them"),
         ("one column short", FIT.checked_sub(1).unwrap(), false, false, PANE),
-        ("pane goal goes next", 104, false, false, "pane: half · Ctrl-o widens"),
         ("notice", FIT, false, true, "Still signing in"),
     ] {
         if flip {
@@ -1729,8 +1598,7 @@ const CALLS_COLUMNS: u16 = 150; // The wide quiet line in chat.md, 1, Every call
 const FOLDED_CALLS: &str = "Ctrl-t shows every call";
 const CALLS_AND_NEED: &str = "Ctrl-t shows every call · 1 needs you";
 const ONE_NEED: &str = "1 needs you";
-const DRAFT_CALLS: &str =
-    "pane: half · Ctrl-o widens · /goal starts a goal from the draft · Ctrl-t shows every call · 1 needs you";
+const DRAFT_CALLS: &str = "pane: half · Ctrl-o widens · Ctrl-t shows every call · 1 needs you";
 
 fn calls_run() -> c::Block {
     f::conversation::call(1, b"see", br#"{"address":"goals"}"#, false)
@@ -1779,13 +1647,9 @@ fn the_folded_calls_hint_precedes_what_needs_you() {
 fn the_folded_calls_hint_follows_the_pane_parts() {
     use d::pages::chat::document::Mode;
     const WIDE_DRAFT: u16 = 160; // Room for the model, drafter, goal, hint and need.
-    for (mode, right) in [
-        (Mode::Split, DRAFT_CALLS),
-        (
-            Mode::Draft,
-            "pane: all · Ctrl-o folds · /goal starts a goal from the draft · Ctrl-t shows every call · 1 needs you",
-        ),
-    ] {
+    for (mode, right) in
+        [(Mode::Split, DRAFT_CALLS), (Mode::Draft, "pane: all · Ctrl-o folds · Ctrl-t shows every call · 1 needs you")]
+    {
         let mut view = f::view();
         f::build(&mut view, &calls_tui(WIDE_DRAFT), &design_session_with_calls(mode));
         assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{mode:?}");
@@ -1869,14 +1733,13 @@ fn the_folded_calls_hint_yields_before_the_quiet_line() {
 }
 
 #[test]
-fn the_folded_calls_hint_yields_before_the_pane_goal() {
-    // Left half (44), right half (103), two spaces and two columns of padding.
-    const FIT: u16 = 151;
+fn the_folded_calls_hint_yields_before_the_pane_key() {
+    // Left half (44), right half (66), two spaces and two columns of padding.
+    const FIT: u16 = 114;
     let root = design_session_with_calls(d::pages::chat::document::Mode::Split);
-    for (columns, right) in [
-        (FIT, DRAFT_CALLS),
-        (FIT.checked_sub(1).unwrap(), "pane: half · Ctrl-o widens · /goal starts a goal from the draft · 1 needs you"),
-    ] {
+    for (columns, right) in
+        [(FIT, DRAFT_CALLS), (FIT.checked_sub(1).unwrap(), "pane: half · Ctrl-o widens · 1 needs you")]
+    {
         let mut view = f::view();
         f::build(&mut view, &calls_tui(columns), &root);
         assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{columns}");
@@ -2047,14 +1910,6 @@ fn the_foots_are_their_goldens() {
             3,
             include_bytes!("golden/foot-walk-110x32-dark.txt").as_slice(),
         ),
-        ("foot-goal-80x24-dark", Scheme::Dark, full, 7, include_bytes!("golden/foot-goal-80x24-dark.txt").as_slice()),
-        (
-            "foot-goal-80x24-light",
-            Scheme::Light,
-            full,
-            7,
-            include_bytes!("golden/foot-goal-80x24-light.txt").as_slice(),
-        ),
         ("foot-theme-80x24-dark", Scheme::Dark, full, 4, include_bytes!("golden/foot-theme-80x24-dark.txt").as_slice()),
         (
             "foot-theme-answered-80x24-dark",
@@ -2071,13 +1926,7 @@ fn the_foots_are_their_goldens() {
             views.push(walk_golden(*size)).unwrap();
             continue;
         }
-        let mut root = if *kind == 7 {
-            let mut root = f::GoalCase::READY.root();
-            open_goal(&mut root);
-            root
-        } else {
-            root(true, true, *kind == 2, false, false)
-        };
+        let mut root = root(true, true, *kind == 2, false, false);
         if *kind == 1 {
             act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/") });
         }
@@ -2100,14 +1949,6 @@ fn the_foots_are_their_goldens() {
         }
         part.needs = d::pages::needs::Count { count: 1, cut: false };
         part.columns = size.columns;
-        if *kind == 7 {
-            part.rule = Some(foot::Rule {
-                project: b"Demo".as_slice().into(),
-                title: b"Plan".as_slice().into(),
-                task: Some(9),
-                place: b"box".as_slice().into(),
-            });
-        }
         if *kind == 2 {
             part.rule = Some(foot::Rule {
                 project: b"Hello".as_slice().into(),

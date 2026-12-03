@@ -69,7 +69,7 @@
     request `chat-bar`), and this look, kept as it is, does not decide that
     (*Entered*, above);
     otherwise none. Nothing else of the bar draws: its status, Pause or Resume,
-    Close, Start over, "Start goal…", the mode group and the spend are commands
+    Close, Start over, the mode group and the spend are commands
     and the quiet line's.
   - *The conversation:* the page's own, every line as the browser draws it, in the
     terminal's look (`../../web/look.md`, *A chat's terminal*): the person's words on
@@ -112,7 +112,6 @@
     | `/pause` | Pause this chat; a message resumes it | `Act::Stop` | where Pause is |
     | `/close` | Close this chat; it stays in Chats | `Act::Close`, its confirmation as a list | where Close is |
     | `/start-over` | Start a new Ask temper chat | `Act::StartOver`, its confirmation as a list | where Start over is |
-    | `/goal` | Start a goal from the draft | "Start goal…", its sheet | where "Start goal…" is |
     | `/new` | Start a new chat | `Act::Go` to `NewChat` | always |
     | `/chats` | Open another chat | its list (below) | always |
     | `/theme` | Dark or light | the other theme | always |

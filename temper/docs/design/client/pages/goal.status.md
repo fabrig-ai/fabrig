@@ -2,8 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [goal.md](goal.md).
 
-- **Not yet:** 3: the start sheet, its acts, every "Start goal…", Goals' "Start one" and Work's "Start a goal…" stand [in flight: change 32092].
-
 - **Design departs:** 2, from the request `ui-goal-page` of 2026-11-05, decided
   by its plan's cut and its proof. A goal's bar is `figure.bar` in the browser
   and `Role::Image` in the terminal, where the request has `div.bar` and

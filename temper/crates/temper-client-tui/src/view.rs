@@ -867,7 +867,6 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
             Command::StartOver => chat && no_delegate && !in_copy,
             Command::New | Command::Chats => project,
             Command::Help | Command::Exit => true,
-            Command::Goal => goal_offered(root),
             Command::Font | Command::Theme => false,
         };
         if screen && temper_client_view_parts::shared::offered(root, task, command) {
@@ -875,23 +874,6 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
         }
     }
     commands.into_boxed()
-}
-
-/// Whether /goal is offered on this chat (client/tui/pages/README.md, Offered).
-#[must_use]
-pub fn goal_offered(root: &Domain) -> bool {
-    use temper_client_domain::pages::{chat::document, terminal::Command};
-    let Some(chat) = root.pages().chat() else { return false };
-    if !temper_client_view_parts::shared::offered(root, chat.task(root.client()), Command::Goal) {
-        return false;
-    }
-    let Some(draft) = &chat.draft else { return false };
-    for section in document::sections(&draft.body) {
-        if !section.heading.is_empty() {
-            return true;
-        }
-    }
-    false
 }
 
 /// The launchpad's selection keys (temper/docs/design/client/tui/pages/launchpad.md).

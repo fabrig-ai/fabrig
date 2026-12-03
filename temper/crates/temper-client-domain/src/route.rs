@@ -149,7 +149,7 @@ pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::E
         | crate::pages::Event::Told { .. }
         | crate::pages::Event::Link { .. } => false,
     };
-    crate::pages::chat::sheet::step(&mut Routed { root, out }, env, event, &mut child);
+    crate::pages::routed_step(&mut Routed { root, out }, env, event, &mut child);
     route_pages(root, env, &mut child, out);
     let subject = match root.pages.task() {
         Some(task) => task.panel(&root.client, root.forge_number()),

@@ -129,7 +129,6 @@ fn piece_figure(w: &Words, row: &ProgressPiece) -> Box<[u8]> {
         Item::Goal(_) => Word::HomeProgressChanges,
         Item::Milestone(_) => Word::HomeProgressGoals,
         Item::Change(_) | Item::Chat(_) => return Box::default(),
-        Item::Draft(_) | Item::Landed(_) => unreachable!("only In flight cards have Progress rows"),
     };
     w.say(word, &[Hole::Number(row.shares.done), Hole::Number(row.shares.total)])
 }
@@ -150,7 +149,6 @@ fn piece_headline(w: &Words, root: &Domain, row: &ProgressPiece) -> Option<Box<[
             Some(work::milestone::quote(root, w, line, milestone, row.attention.as_ref(), &names))
         }
         Item::Change(_) | Item::Chat(_) => None,
-        Item::Draft(_) | Item::Landed(_) => unreachable!("only In flight cards have Progress rows"),
     }
 }
 

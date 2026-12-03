@@ -1,4 +1,4 @@
-//! A chat's entry to the shared goal sheet and its start fact (client/pages/README.md).
+//! A chat's start fact (temper/docs/design/client/pages/goal.md, 3).
 use crate::{
     bindings::Bindings,
     look,
@@ -6,56 +6,16 @@ use crate::{
 };
 use jig_client::{contract as c, thread::Line};
 use skein_lib::Wall;
-use skein_ui::{Builder, Role, Run, phrases::Hole};
-use temper_client_domain::{
-    Address, Domain,
-    pages::{Act, chat::document, home},
-};
+use skein_ui::{Builder, Role, Run};
+use temper_client_domain::{Address, Domain, pages::Act};
 
-pub(crate) fn bar(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings) {
-    if super::chat::asking(root) {
-        return;
-    }
-    let Some(chat) = root.pages().chat() else { return };
-    if goal_refused(b, root, words) {
-        return;
-    }
-    if chat.goal_from(root).is_some() {
-        if let Some(chip) = chat.goal_chip(root) {
-            let name = words.say(Word::ChatGoalLink, &[Hole::Name(crate::common::chat::row_title(chip.title.bytes()))]);
-            crate::bindings::link(b, &name, bindings.insert(Act::Go { address: Address::Task { task: chip.task } }));
-            b.style(look::CHAT_GOAL);
-            b.text(Run::Plain, &name);
-            b.close();
-        }
-        return;
-    }
-    let Some(task) = chat.task(root.client()) else { return };
-    let Some(draft) = &chat.draft else { return };
-    if draft.body.trim_ascii().is_empty() || !temper_client_domain::pages::drafts_offered(root, task.project) {
-        return;
-    }
-    let home::Repository::In { .. } = home::repository(root, task.project) else { return };
-    b.open(Role::Button);
-    b.name(&words.say(Word::ChatStartGoal, &[]));
-    b.style(look::CHAT_GOAL);
-    b.style(look::GOAL_PRIMARY);
-    b.bind(bindings.insert(Act::OpenStart {
-        draft: Some(temper_client_domain::pages::chat::sheet::path(&document::slug(&draft.title))),
-        chat: Some(chat.task),
-    }));
-    b.close();
-}
-
-pub(super) fn goal_refused(b: &mut Builder, root: &Domain, words: &Words) -> bool {
+pub(super) fn goal_refused(b: &mut Builder, root: &Domain, words: &Words) {
     if !super::chat::asking(root)
         && let Some(chat) = root.pages().chat()
         && let Some(refused) = chat.goal_refusal(root.client())
     {
         crate::common::too_large::part(b, words, &words.say(Word::Goal, &[]), refused);
-        return true;
     }
-    false
 }
 
 pub(crate) fn started(root: Option<&Domain>) -> Option<(u64, &c::Chip)> {

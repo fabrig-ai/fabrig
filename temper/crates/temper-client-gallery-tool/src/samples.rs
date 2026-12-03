@@ -134,7 +134,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 456;
+pub const N: usize = 450;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -188,12 +188,6 @@ pub fn samples() -> [Sample; N] {
             name: "work-pair",
             world: Reference,
             address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::All },
-            then: Shown,
-        },
-        Sample {
-            name: "work-drafts",
-            world: Reference,
-            address: Address::Work { project: 1, filter: temper_client_domain::WorkFilter::Drafts },
             then: Shown,
         },
         Sample {
@@ -873,8 +867,6 @@ pub fn samples() -> [Sample; N] {
             address: Address::Chat { task: 10 },
             then: Then::DraftEmpty,
         },
-        Sample { name: "chat-start-goal", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "chat-start-goal-refused", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-goal-linked", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "chat-new-draft", world: Solo, address: Address::NewChat { draft: true }, then: Shown },
         Sample {
@@ -1079,14 +1071,6 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "goal-closed", world: Reference, address: task(118), then: Shown },
         Sample { name: "goal-failed", world: Reference, address: task(122), then: Shown },
         Sample { name: "goal-no-report", world: Reference, address: task(108), then: Shown },
-        Sample {
-            name: "start-goal",
-            world: Reference,
-            address: Address::Goals { project: 1, filter: GoalsFilter::All },
-            then: Shown,
-        },
-        Sample { name: "start-goal-draft", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
-        Sample { name: "start-goal-refused", world: Solo, address: Address::Chat { task: 1 }, then: Shown },
         Sample { name: "settings", world: Solo, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "settings-drafts-off", world: Solo, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "settings-goals-off", world: Solo, address: Address::Settings { project: 1 }, then: Shown },
@@ -1564,7 +1548,7 @@ fn special_mockup(name: &str) -> Option<String> {
 #[expect(clippy::too_many_lines, reason = "one address table maps the gallery pages to their mockups")]
 pub fn mockup(sample: &Sample) -> Option<String> {
     match sample.name {
-        "work" | "work-drafts" | "work-goals" | "work-changes" | "night-work" => {
+        "work" | "work-goals" | "work-changes" | "night-work" => {
             return Some("../web/whole-story/work.html".to_owned());
         }
         "work-pair" | "rail-new-change" => return Some("../web/whole-story/pair/work.html".to_owned()),
@@ -1794,61 +1778,6 @@ fn goal_domain(sample: &Sample) -> Domain {
     }
     root
 }
-#[must_use]
-fn start_domain(sample: &Sample) -> Domain {
-    let then = if sample.name == "start-goal" {
-        Then::Shown
-    } else {
-        Then::Mode(temper_client_domain::pages::chat::document::Mode::Chat)
-    };
-    let (mut root, _) = crate::worlds::world(sample.world, sample.address.clone(), then);
-    if sample.name == "start-goal" {
-        step(
-            &mut root,
-            Event::Act { action: Action::Pages(Act::OpenStart { draft: None, chat: None }) },
-            &mut Queue::uncapped(),
-        );
-    } else {
-        let mut out = Queue::uncapped();
-        step(
-            &mut root,
-            Event::Act {
-                action: Action::Pages(Act::OpenStart {
-                    draft: Some(b"docs/design/draft/away-mode.md".as_slice().into()),
-                    chat: Some(1),
-                }),
-            },
-            &mut out,
-        );
-        if sample.name.ends_with("-refused") {
-            step(&mut root, Event::Act { action: Action::Pages(Act::StartAsks { always: true }) }, &mut out);
-            step(&mut root, Event::Act { action: Action::Pages(Act::StartGoal) }, &mut out);
-            step(&mut root, Event::Client { event: jig_client::Event::Stored }, &mut out);
-            while let Some(request) = out.pop() {
-                if let Some(jig_client::Down::Send { attempt, .. }) = crate::driver::down(request) {
-                    step(
-                        &mut root,
-                        Event::Client {
-                            event: jig_client::Event::Up {
-                                up: jig_client::Up::Answer {
-                                    attempt,
-                                    envelope: skein_lib::RequestEnvelope::Final,
-                                    why: None,
-                                    answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
-                                        refusal: c::Refusal::NotOffered,
-                                        at: None,
-                                    })),
-                                },
-                            },
-                        },
-                        &mut Queue::uncapped(),
-                    );
-                }
-            }
-        }
-    }
-    root
-}
 /// Kept sign-offs in the Team and Work samples, as the whole story draws them.
 pub(super) fn signoffs(
     parties: &[(u64, &str)],
@@ -1916,7 +1845,6 @@ pub fn domain(sample: &Sample) -> Domain {
             | "rail-across"
             | "work"
             | "work-pair"
-            | "work-drafts"
             | "work-goals"
             | "work-changes"
             | "work-empty"
@@ -2043,9 +1971,6 @@ pub fn domain(sample: &Sample) -> Domain {
             &mut Queue::uncapped(),
         );
         return root;
-    }
-    if sample.name.starts_with("start-goal") || sample.name.starts_with("chat-start-goal") {
-        return start_domain(sample);
     }
     if sample.name == "chat-goal-linked" {
         return crate::worlds::linked_chat_world(sample.world, sample.address.clone());

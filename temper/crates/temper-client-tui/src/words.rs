@@ -162,8 +162,6 @@ pub enum Word {
     DraftStart,
     KindSession,
     Drafter,
-    GoalHead,
-    ProposedNotice,
     PaneWriting,
     PaneEmpty,
     PaneNew,
@@ -173,8 +171,6 @@ pub enum Word {
     PaneOpens,
     PaneWidens,
     PaneFolds,
-    PaneGoal,
-    PaneLinkedGoal,
     StartingBox,
     FailedBox,
     FailedBoxHint,
@@ -301,7 +297,7 @@ pub enum Word {
     OfferLost,
     OfferLand,
 }
-pub(crate) const ALL: [Word; 290] = [
+pub(crate) const ALL: [Word; 286] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -456,8 +452,6 @@ pub(crate) const ALL: [Word; 290] = [
     Word::DraftStart,
     Word::KindSession,
     Word::Drafter,
-    Word::GoalHead,
-    Word::ProposedNotice,
     Word::PaneWriting,
     Word::PaneEmpty,
     Word::PaneNew,
@@ -467,8 +461,6 @@ pub(crate) const ALL: [Word; 290] = [
     Word::PaneOpens,
     Word::PaneWidens,
     Word::PaneFolds,
-    Word::PaneGoal,
-    Word::PaneLinkedGoal,
     Word::StartingBox,
     Word::FailedBox,
     Word::FailedBoxHint,
@@ -810,8 +802,6 @@ impl Word {
             Self::DraftStart => 126,
             Self::KindSession => 127,
             Self::Drafter => 128,
-            Self::GoalHead => 129,
-            Self::ProposedNotice => 130,
             Self::PaneWriting => 131,
             Self::PaneEmpty => 132,
             Self::PaneNew => 133,
@@ -821,8 +811,6 @@ impl Word {
             Self::PaneOpens => 137,
             Self::PaneWidens => 138,
             Self::PaneFolds => 139,
-            Self::PaneGoal => 140,
-            Self::PaneLinkedGoal => 141,
             Self::StartingBox => 145,
             Self::FailedBox => 146,
             Self::FailedBoxHint => 147,
@@ -1024,17 +1012,13 @@ impl Word {
             Self::PaneOpens => (&[b"Ctrl-o opens"], &[]),
             Self::PaneWidens => (&[b"Ctrl-o widens"], &[]),
             Self::PaneFolds => (&[b"Ctrl-o folds"], &[]),
-            Self::PaneGoal => (&[b"/goal starts a goal from the draft"], &[]),
             Self::Asked => (&[b"asked ", b""], &[Slot::Span]),
             Self::LendLine => (&[b"temper: Claude Code signs in here. Approve it on Anthropic's page, in the tab it opens; if that page shows a code, paste it here. temper comes back when it's done, or when you press Cancel in the browser."], &[]),
             Self::LoginSignedIn => (&[b"Claude Code signed in"], &[]),
             Self::LoginCancelled => (&[b"Claude Code's sign-in cancelled"], &[]),
             Self::LoginNotFinished => (&[b"Claude Code's sign-in didn't finish"], &[]),
             Self::ThroughClaudeCode => (&[b", through Claude Code"], &[]),
-            Self::PaneLinkedGoal => (&[b"goal ", b" \xc2\xb7 /open opens it"], &[Slot::Title]),
 
-            Self::GoalHead => (&[b"Start a goal from ", b". How should it run?"], &[Slot::Title]),
-            Self::ProposedNotice => (&[b"Proposed: the goal starts once it is accepted."], &[]),
             Self::KindChat => (&[b", a chat"], &[]),
             Self::KindGoal => (&[b", a goal"], &[]),
             Self::ListKeys => (&[b"Enter opens \xc2\xb7 Tab sections \xc2\xb7 Esc back to the box"], &[]),
@@ -1441,7 +1425,6 @@ impl Words {
             crate::Notice::Filed { number, project } => {
                 self.say(Word::FiledNotice, &[Hole::Number(u64::from(*number)), Hole::Name(copy_of(project))])
             }
-            crate::Notice::Proposed => self.say(Word::ProposedNotice, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {

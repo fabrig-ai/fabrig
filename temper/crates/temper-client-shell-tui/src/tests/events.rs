@@ -67,7 +67,7 @@ fn open_uses_the_selected_chat_or_linked_goal() {
         (true, true, false, true, Some(b"http://127.0.0.1:8367/tasks/25".as_slice())),
     ] {
         let mut host = if linked {
-            goal::host(true, false)
+            goal::host(true)
         } else if projects {
             left_off_host()
         } else {

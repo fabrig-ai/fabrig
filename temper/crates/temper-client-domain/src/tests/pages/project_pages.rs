@@ -195,8 +195,8 @@ fn switching_projects_keeps_home_settings_ask_or_chats() {
             Some(Address::Work { project: OTHER, filter: WorkFilter::All }),
         ),
         (
-            Address::Work { project: fixtures::PROJECT, filter: WorkFilter::Drafts },
-            Some(Address::Work { project: OTHER, filter: WorkFilter::Drafts }),
+            Address::Work { project: fixtures::PROJECT, filter: WorkFilter::All },
+            Some(Address::Work { project: OTHER, filter: WorkFilter::All }),
         ),
         (Address::Home { project: fixtures::PROJECT }, Some(Address::Home { project: OTHER })),
         (Address::AllHome, Some(Address::Home { project: OTHER })),
@@ -317,10 +317,9 @@ fn choosing_a_project_keeps_the_builders_tab_or_team() {
     }
 }
 
-fn work_addresses(project: u32) -> [Address; 5] {
+fn work_addresses(project: u32) -> [Address; 4] {
     [
         Address::Work { project, filter: WorkFilter::All },
-        Address::Work { project, filter: WorkFilter::Drafts },
         Address::Goals { project, filter: GoalsFilter::All },
         Address::Goals { project, filter: GoalsFilter::Needs },
         Address::Changes { project },
@@ -503,7 +502,7 @@ fn works_addresses_open_and_keep_the_three_reads() {
         event(&mut f, Event::Went { address });
         requests(&mut f);
         let goals = f.pages.goals().unwrap().live;
-        event(&mut f, Event::Went { address: Address::Work { project: OTHER, filter: WorkFilter::Drafts } });
+        event(&mut f, Event::Went { address: Address::Work { project: OTHER, filter: WorkFilter::All } });
         assert_eq!(f.pages.changes().unwrap().project, OTHER);
         assert!(requests(&mut f).as_slice().contains(&Request::Client(jig_client::Event::Unwatch { handle: goals })));
     }

@@ -122,7 +122,7 @@ pub fn main(
                 words.text(b, Word::Asking, &[]);
                 b.close();
             }
-            super::chat_sheet::bar(b, root, words, bindings);
+            super::chat_sheet::goal_refused(b, root, words);
             if asking && task.result.is_none() && !super::chats::ended(&task.chip) {
                 b.open(Role::Button);
                 b.name(&words.say(Word::StartOver, &[]));

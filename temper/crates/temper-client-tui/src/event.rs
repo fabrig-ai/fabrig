@@ -30,7 +30,6 @@ pub enum Event {
     EndWalk,
     Calls,
     Theme { choice: Option<crate::theme::ThemeChoice> },
-    Way { template: u32 },
 }
 
 /// A selectable row of the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7).
@@ -114,7 +113,6 @@ pub fn command_name(command: Command) -> &'static [u8] {
         | Command::Pause
         | Command::Close
         | Command::StartOver
-        | Command::Goal
         | Command::New
         | Command::Chats
         | Command::Theme

@@ -45,7 +45,7 @@ the foot and the commands (`../box.md`).
   not yet started, if one stands (`README.md`, section 2, *Not yet started*); the row picked in the
   launchpad's list and whether the list holds the focus (`launchpad.md`, 7, *The list*); the
   boxes' words kept (`README.md`, section 1, *Its words kept*); the reply whose choices
-  were set aside, and the chat a goal's start was asked from (`design-session.md`, section 1); and whether it is on a
+  were set aside; and whether it is on a
   box (`../directory.md`, 1, *On a box*). The root stays the one source of the
   link's state, of `me`, of the pages and their reads, of the box's
   words with a project and of the terminal's look, lists and notes.
@@ -94,7 +94,7 @@ the foot and the commands (`../box.md`).
 - `chat.md`: a chat's conversation and its question.
 - `copy.md`: a chat in its own copy: its start, first line, offers,
   attending and close.
-- `design-session.md`: the draft pane, reply choices and starting a goal.
+- `design-session.md`: the draft pane and reply choices.
 - `talk.md`: talking with a standing role, its head, leaving and a
   proposal accepted in place.
 
@@ -297,7 +297,7 @@ chat, a design session and a talk, the working row above them.
   (section 3); then, where the quiet line's two halves, two spaces between them and its
   padding are wider than the window's columns, it leaves out "/needs"
   and its " · ", on a chat or a talk "every call shown" and "Ctrl-t
-  hides them" together, or "Ctrl-t shows every call", on a chat the pane's goal part and then its Ctrl-o
+  hides them" together, or "Ctrl-t shows every call", on a chat the pane's Ctrl-o
   words, each with its " · " (`design-session.md`, section 1), then the closed line
   and its " · ", and skein cuts what
   still does not fit from the left half's end, so the link's state, at
@@ -482,7 +482,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     the picked row's page, a chat's (`/chats/T`) or the goal's
     (`/tasks/T`), else the project's Home (`/projects/P`); on a chat
     its page, or, where a goal was started from its draft, that goal's
-    (`/tasks/T`, `design-session.md`, section 1, *A linked goal*). Only the page's address: never a link, a code or a
+    (`/tasks/T`, `../../pages/goal.md`, 3). Only the page's address: never a link, a code or a
     secret. Where no browser opened (no opener, or it failed), the TUI
     notes "Open ADDRESS in your browser." until the next send or screen.
   - *`/web`,* in front of a box alone, opens temper in the browser: the

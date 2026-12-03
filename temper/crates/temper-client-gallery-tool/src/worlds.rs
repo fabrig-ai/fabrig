@@ -5045,11 +5045,9 @@ pub(super) fn sample_now(world: World, name: &str) -> Wall {
         name if name.starts_with("all-home") || name == "night-all-home" || name.starts_with("home-step-") => {
             whole_story::now(name)
         }
-        "rail-new-change" | "rail-all-projects" | "rail-across" | "work" | "work-pair" | "work-drafts"
-        | "work-goals" | "work-changes" | "work-empty" | "members" | "members-refused" | "limits"
-        | "limits-not-owner" | "night-work" | "night-limits" | "team-role" | "night-team-role" | "team-hand" => {
-            rail_work::NOW
-        }
+        "rail-new-change" | "rail-all-projects" | "rail-across" | "work" | "work-pair" | "work-goals"
+        | "work-changes" | "work-empty" | "members" | "members-refused" | "limits" | "limits-not-owner"
+        | "night-work" | "night-limits" | "team-role" | "night-team-role" | "team-hand" => rail_work::NOW,
         name if name.starts_with("approve-") => Wall::from_nanos(120_000_000_000),
         name if name.starts_with("chat-work-") || name == "agent-work" || name == "role-talk" => {
             Wall::from_nanos(chat_work::AT + 60_000_000_000)

@@ -112,8 +112,6 @@ chat-rejecting
 chat-solo-T1
 chat-solo-T10
 chat-solo-T6
-chat-start-goal
-chat-start-goal-refused
 chat-started-model-changing
 chat-started-model-open
 chat-started-model-refused
@@ -374,9 +372,6 @@ sheet-from-home
 sheet-none
 sheet-searching
 signed-out
-start-goal
-start-goal-draft
-start-goal-refused
 task-closing
 task-held
 task-paused
@@ -450,7 +445,6 @@ welcome-sheet-copies-refused
 welcome-sheet-nothing
 work
 work-changes
-work-drafts
 work-empty
 work-goals
 work-pair

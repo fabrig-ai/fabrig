@@ -497,10 +497,6 @@ chat terminal and the night look. Hand-made request pages remain
 references, read from their request commits with their overlays; none
 is a source for main's pages (section 7).
 
-- `configure-chat-draft`'s document pane and modes are shared with
-  `chat-draft`; the journey's source chooses Split and writes up from
-  its chat (`../pages/chat/document.md`, 1). A flow's fallback in the
-  gallery does not prove its measured rendered look.
 - `chat-work`'s gallery states draw a conversation read by log edges,
   with no Older control (`../pages/chat/conversation.md`, 2). A world's
   mark is not a browser measurement of further history.
@@ -556,7 +552,7 @@ render comparisons belong to section 10 and `look-requests.md`, 4.
   carry the request's trailer.
 
 - **Ask temper's first-run prints** (9): temper/ui compares
-  `project-landing`, `chat-draft` and `welcome-playground` with the
+  `project-landing` and `welcome-playground` with the
   `ask-temper-place` request after landing, at 1440, 1000 and 420 px
   (`look-requests.md`, section 4). Include the rail's "Ask
   temper" row and the phone's "Ask" tab where the page shows navigation;
@@ -569,7 +565,7 @@ render comparisons belong to section 10 and `look-requests.md`, 4.
   the shipped view after landing, at 1440, 1000 and 420 px, with menus
   and disclosures open (`look-requests.md`, sections 4 and 5;
   `README.md`, section 3). Default: the nine gallery states and
-  printed `chat-draft` and `welcome-playground` pages; they establish
+  printed `welcome-playground` pages; they establish
   no rendered equality. Real-key checks remain `../README.md`, section
   5's work, distinct from journey replay.
 

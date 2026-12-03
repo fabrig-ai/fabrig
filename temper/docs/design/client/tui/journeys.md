@@ -504,7 +504,7 @@ pages (`../journey-writer.md`, 7). The suites are:
   native stream, stopping and restarting, and reproducible frames.
 - **`temper-client-walk-tool`, integration binary `suite`:** small
   walks of its own hold TUI marks, key links and bounds, printed assets,
-  exact page counts, and the longer change and design-session flows
+  exact page counts, and the longer change flow
   (`../journey-walks.md`, 7). No test walks main's journeys to their end.
 - **`temper-client-journeys-tool`, library binary
   `temper_client_journeys_tool`:** `tests` holds empty overlays and

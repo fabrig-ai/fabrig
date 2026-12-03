@@ -1382,7 +1382,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
 // Four epoch days leave room for the table's three-day previous sitting.
 
 const MOVED_118_MINUTES_AGO: u64 = STATUS_NOW - 118 * STATUS_MINUTE;
-const CHAT_SENTENCE: &str = "A chat suits one change. For bigger work, a chat can write a draft beside it and start a goal from it: a plan, its tasks, landing.";
+const CHAT_SENTENCE: &str = "A chat suits one change. For bigger work, a chat can write a draft beside it.";
 
 fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: bool) -> d::Domain {
     let fixture = StatusFixture {

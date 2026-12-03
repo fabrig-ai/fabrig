@@ -172,7 +172,7 @@ an open need on it, whether it has a report, and its direct delegates' total.
   first, then the pending one, "Being sent". No "Its agent:" line: a goal's
   answer is its next report.
 - **The composer,** `task.md`, 4's, last, under a `max-width: 720px` box.
-- **The goal's words,** which Start goal writes (3) and the page reads back
+- **The goal's words,** which the page reads back
   in `goal::draft_of(words) -> (Option<path>, Option<chat>)`, pure and the
   domain's: the first `Draft: PATH` and the first `Chat: T4`, by the one
   reading the closer and late-red filing share

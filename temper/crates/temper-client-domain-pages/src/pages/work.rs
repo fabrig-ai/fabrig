@@ -14,13 +14,11 @@ use temper_client_protocol_wire::v1 as w;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
     pub known: Known,
-    pub drafts_only: bool,
     pub milestones: List<Milestone>,
     pub goals: List<Goal>,
     pub changes: List<Change>,
     pub attending: List<Attending>,
-    pub chats: List<Chat>,
-    pub landed: List<LandedDraft>,
+    pub chats: List<u64>,
     pub landed_default: List<Landing>,
     pub part_attention: List<(u64, w::Attention)>,
     pub needs: List<attention::Need>,
@@ -35,52 +33,17 @@ pub struct Known {
     pub milestones: bool,
     pub chats: bool,
     pub changes: bool,
-    pub drafts: bool,
 }
 impl Known {
     #[must_use]
-    pub const fn in_flight(self) -> bool {
-        self.goals && self.needs && self.milestones && self.chats && self.changes
-    }
-    #[must_use]
-    pub const fn drafts(self) -> bool {
-        self.chats && self.drafts
-    }
-    #[must_use]
     pub const fn all(self) -> bool {
-        self.in_flight() && self.drafts
+        self.goals && self.needs && self.milestones && self.chats && self.changes
     }
 }
 #[expect(clippy::derivable_impls, reason = "the strict subset forbids deriving Default")]
 impl Default for Known {
     fn default() -> Self {
-        Self { goals: false, needs: false, milestones: false, chats: false, changes: false, drafts: false }
-    }
-}
-
-/// A landed draft's identity, card and listing facts (client/pages/work.md, 1).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LandedDraft {
-    pub forge: u16,
-    pub owner: Box<[u8]>,
-    pub name: Box<[u8]>,
-    pub path: Box<[u8]>,
-    pub at: Wall,
-    pub title: Box<[u8]>,
-    pub listed: bool,
-}
-impl LandedDraft {
-    #[must_use]
-    pub fn row(row: &temper_client_protocol_wire::v1::LandedDraft) -> Self {
-        Self {
-            forge: row.forge,
-            owner: row.owner.clone(),
-            name: row.name.clone(),
-            path: row.path.clone(),
-            at: Wall::from_nanos(row.at),
-            title: row.title.clone(),
-            listed: row.ready && row.goal.is_none(),
-        }
+        Self { goals: false, needs: false, milestones: false, chats: false, changes: false }
     }
 }
 
@@ -134,23 +97,13 @@ pub enum Belongs {
     Nothing,
 }
 
-/// A person's chat, with its last activity and whether it has a draft.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Chat {
-    pub task: u64,
-    pub activity: Wall,
-    pub draft: bool,
-}
-
-/// The live milestone, goal, change, chat or draft a card opens.
+/// The live milestone, goal, change or chat a card opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
     Milestone(u64),
     Goal(u64),
     Change(u64),
     Chat(u64),
-    Draft(u64),
-    Landed(u32),
 }
 
 /// A card's changes by queue place then newest landing, or a milestone's live goal lines.
@@ -207,13 +160,11 @@ pub struct Landed {
     pub milestone: Option<LandedMilestone>,
 }
 
-/// Work's In flight, Drafts and Landed this week sections and its filters' counts.
+/// Work's In flight and Landed this week sections and its filters' counts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Work {
     pub known: bool,
-    pub drafts_known: bool,
     pub in_flight: List<Card>,
-    pub drafts: List<Card>,
     pub landed: List<Landed>,
     pub goal_branches: u32,
     pub filters: Filters,
@@ -222,7 +173,6 @@ pub struct Work {
 /// What each of Work's filters holds; a filter is drawn while its count is more than zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Filters {
-    pub drafts: u32,
     pub goals: u32,
     pub changes: u32,
     pub chats: u32,
@@ -232,13 +182,11 @@ impl Default for Facts {
     fn default() -> Self {
         Self {
             known: Known::default(),
-            drafts_only: false,
             milestones: List::uncapped(),
             goals: List::uncapped(),
             changes: List::uncapped(),
             attending: List::uncapped(),
             chats: List::uncapped(),
-            landed: List::uncapped(),
             landed_default: List::uncapped(),
             part_attention: List::uncapped(),
             needs: List::uncapped(),
@@ -250,9 +198,7 @@ impl Default for Work {
     fn default() -> Self {
         Self {
             known: false,
-            drafts_known: false,
             in_flight: List::uncapped(),
-            drafts: List::uncapped(),
             landed: List::uncapped(),
             goal_branches: 0,
             filters: Filters::default(),
@@ -263,47 +209,29 @@ impl Default for Work {
 #[expect(clippy::derivable_impls, reason = "the strict subset forbids deriving Default")]
 impl Default for Filters {
     fn default() -> Self {
-        Self { drafts: 0, goals: 0, changes: 0, chats: 0 }
+        Self { goals: 0, changes: 0, chats: 0 }
     }
 }
 
 const LANDED_THIS_WEEK: Duration = Duration::from_secs(604_800);
 
-#[derive(Debug)]
-struct DraftCard {
-    activity: Wall,
-    task: u64,
-    card: Card,
-}
-
 /// Place each item by its own facts, never by the project's settings or its way.
 #[must_use]
 pub fn place(facts: &Facts, wall: Wall) -> Work {
+    if !facts.known.all() {
+        return Work::default();
+    }
     let mut work = placements(facts, wall);
-    work.known = facts.known.all();
-    work.drafts_known = facts.known.drafts() && (facts.drafts_only || facts.known.in_flight());
-    if !facts.known.in_flight() {
-        work.in_flight.clear();
-    }
-    if !work.drafts_known {
-        work.drafts.clear();
-    }
-    if !work.known {
-        work.landed.clear();
-        work.goal_branches = 0;
-        work.filters = Filters::default();
-    }
+    work.known = true;
     work
 }
 
 /// The places of the rows read so far. Home's Progress can use them before a whole
-/// Work section has answered, and does not read Work's Drafts.
-#[expect(clippy::too_many_lines, reason = "one placement over the rows held for Work")]
+/// Work section has answered.
 pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
     let changes = ordered_changes(&facts.changes);
     let mut work = Work::default();
     work.filters.changes = changes.len();
-    let mut drafts = List::uncapped();
     milestone_cards(facts, &changes, &mut work.in_flight);
     let mut goals = Set::with_capacity(facts.goals.len());
     let mut live_goals = Set::with_capacity(facts.goals.len());
@@ -327,44 +255,17 @@ pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
     }
     work.filters.goals = goals.len();
     let mut chats = Set::with_capacity(facts.chats.len());
-    for chat in &facts.chats {
-        if !chats.insert(chat.task).expect("one key per chat row") {
+    for &task in &facts.chats {
+        if !chats.insert(task).expect("one key per chat row") {
             continue;
         }
-        let held = belonging(&changes, Belongs::Chat(chat.task));
+        let held = belonging(&changes, Belongs::Chat(task));
         if !held.is_empty() {
             work.filters.chats = work.filters.chats.saturating_add(1);
         }
-        if has_queued(&changes, Belongs::Chat(chat.task)) {
-            let card =
-                Card { item: Item::Chat(chat.task), changes: held, goals: List::with_capacity(0), attention: None };
+        if has_queued(&changes, Belongs::Chat(task)) {
+            let card = Card { item: Item::Chat(task), changes: held, goals: List::with_capacity(0), attention: None };
             insert_in_flight(facts, &mut work.in_flight, card);
-        }
-        if chat.draft {
-            let card = Card {
-                item: Item::Draft(chat.task),
-                changes: List::with_capacity(0),
-                goals: List::with_capacity(0),
-                attention: None,
-            };
-            insert_draft(facts, &mut drafts, DraftCard { activity: chat.activity, task: chat.task, card });
-        }
-    }
-    let mut landed = Set::with_capacity(facts.landed.len());
-    for (index, draft) in facts.landed.iter().enumerate() {
-        let key = (draft.forge, draft.owner.clone(), draft.name.clone(), draft.path.clone());
-        if !landed.insert(key).expect("one key per landed draft row") {
-            continue;
-        }
-        if draft.listed {
-            let index = u32::try_from(index).expect("landed facts fit");
-            let card = Card {
-                item: Item::Landed(index),
-                changes: List::with_capacity(0),
-                goals: List::with_capacity(0),
-                attention: None,
-            };
-            insert_draft(facts, &mut drafts, DraftCard { activity: draft.at, task: 0, card });
         }
     }
     let week_start = Wall::from_nanos(wall.as_nanos().saturating_sub(LANDED_THIS_WEEK.as_nanos()));
@@ -398,10 +299,6 @@ pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
     }
     work.goal_branches = goal_branches(&facts.changes, week_start, wall);
     work.landed = landed_this_week(&facts.landed_default, week_start, wall);
-    work.filters.drafts = drafts.len();
-    for draft in drafts.into_boxed() {
-        work.drafts.push(draft.card).expect("one card per draft");
-    }
     work
 }
 
@@ -545,40 +442,11 @@ fn insert_in_flight(facts: &Facts, cards: &mut List<Card>, mut card: Card) {
 fn flight_order(card: &Card) -> ((u8, bool, Wall), Reverse<u64>) {
     let task = match card.item {
         Item::Milestone(task) | Item::Goal(task) | Item::Change(task) | Item::Chat(task) => task,
-        Item::Draft(_) | Item::Landed(_) => unreachable!("drafts have their own order"),
     };
     // The deployment numbers tasks in the order it makes them.
     (attention::order(card.attention.as_ref()), Reverse(task))
 }
 
-fn insert_draft(facts: &Facts, cards: &mut List<DraftCard>, mut draft: DraftCard) {
-    for next in cards.iter_mut() {
-        if draft_before(facts, &draft, next) {
-            core::mem::swap(next, &mut draft);
-        }
-    }
-    cards.push(draft).expect("one card per draft");
-}
-
-fn draft_before(facts: &Facts, left: &DraftCard, right: &DraftCard) -> bool {
-    if left.activity != right.activity {
-        return left.activity > right.activity;
-    }
-    match (landed_card(facts, left.card.item), landed_card(facts, right.card.item)) {
-        (Some(left), Some(right)) => {
-            (left.forge, &left.owner, &left.name, &left.path) < (right.forge, &right.owner, &right.name, &right.path)
-        }
-        (Some(_), None) => false,
-        (None, Some(_)) => true,
-        (None, None) => left.task < right.task,
-    }
-}
-fn landed_card(facts: &Facts, item: Item) -> Option<&LandedDraft> {
-    match item {
-        Item::Landed(index) => facts.landed.get(index),
-        Item::Milestone(_) | Item::Goal(_) | Item::Change(_) | Item::Chat(_) | Item::Draft(_) => None,
-    }
-}
 fn ordered_changes(changes: &List<Change>) -> List<Change> {
     let mut seen = Set::with_capacity(changes.len());
     let mut ordered = List::with_capacity(changes.len());
@@ -650,9 +518,7 @@ impl Default for Overrides {
 
 /// The nonempty filters that no override hides; the view also keeps the current one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(clippy::struct_excessive_bools, reason = "one switch per filter")]
 pub struct Shown {
-    pub drafts: bool,
     pub goals: bool,
     pub changes: bool,
     pub chats: bool,
@@ -662,7 +528,6 @@ pub struct Shown {
 #[must_use]
 pub fn shown(filters: &Filters, overrides: Overrides) -> Shown {
     Shown {
-        drafts: filters.drafts > 0,
         goals: filters.goals > 0 && !overrides.goals,
         changes: filters.changes > 0 && !overrides.changes,
         chats: filters.chats > 0,
@@ -730,7 +595,6 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
     let milestones = root.pages().milestones()?;
     let changes = root.pages().changes()?;
     let chats = root.pages().chats()?;
-    let drafts = root.pages().drafts();
     if root.pages().project() != Some(project) || changes.project != project {
         return None;
     }
@@ -749,27 +613,11 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                 State::Loading => changes_refused,
                 State::Shown(_) | State::Ended => true,
             },
-            drafts: match drafts {
-                Some(drafts) => match drafts.state() {
-                    super::drafts::State::Loading => drafts.too_large(root.client()).is_some(),
-                    super::drafts::State::Shown(_) | super::drafts::State::Ended => true,
-                },
-                None => false,
-            },
         },
         needs: attention::needs(root, project),
-        drafts_only: root.pages().address() == &(crate::Address::Work { project, filter: crate::WorkFilter::Drafts }),
         ..Facts::default()
     };
     let reader = root.pages().me(root.client())?.party.number;
-    if let Some(drafts) = drafts
-        && drafts.too_large(root.client()).is_none()
-        && let super::drafts::State::Shown(panel) = drafts.state()
-    {
-        for row in &panel.drafts {
-            facts.landed.push(LandedDraft::row(row)).expect("one fact per landed draft");
-        }
-    }
     if let Some(live) = goals.live(root.client()) {
         for line in &live.rows {
             gather_goal(&mut facts, milestones, goals, line, !super::chats::ended(&line.chip), None);
@@ -939,22 +787,13 @@ fn milestone_line(root: &dyn Root, task: u64) -> Option<&c::TaskLine> {
 }
 
 fn gather_chat(facts: &mut Facts, chats: &super::chats::Chats, line: &jig_client::contract::TaskLine) {
-    for chat in &facts.chats {
-        if chat.task == line.chip.task {
-            return;
-        }
+    if facts.chats.as_slice().contains(&line.chip.task) {
+        return;
     }
     if let Some(part) = chats.attention(line.chip.task) {
         facts.part_attention.push((line.chip.task, part.clone())).expect("one part per chat");
     }
-    facts
-        .chats
-        .push(Chat {
-            task: line.chip.task,
-            activity: line.last_activity,
-            draft: chats.documents.contains_key(&line.chip.task),
-        })
-        .expect("one fact per chat row");
+    facts.chats.push(line.chip.task).expect("one fact per chat row");
 }
 
 fn origins(goal: Option<&w::ChangeFrom>, chat: Option<&w::ChangeFrom>) -> Belongs {

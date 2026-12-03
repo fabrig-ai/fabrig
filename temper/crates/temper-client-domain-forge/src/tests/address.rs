@@ -4,9 +4,8 @@ use crate::address::{
 
 #[test]
 fn each_page_round_trips_through_its_path() {
-    let pages: [(Address, &[u8]); 42] = [
+    let pages: [(Address, &[u8]); 41] = [
         (Address::Work { project: 3, filter: WorkFilter::All }, b"/projects/3/work"),
-        (Address::Work { project: 3, filter: WorkFilter::Drafts }, b"/projects/3/work?show=drafts"),
         (Address::Members, b"/deployment/members"),
         (Address::Remembered, b"/remembered"),
         (Address::Limits, b"/deployment/limits"),
@@ -578,18 +577,18 @@ fn the_approval_page_reads_its_code_and_prints_it_shown() {
 }
 
 #[test]
-fn work_filter_is_its_query() {
-    for (path, filter, canonical) in [
-        (b"/projects/3/work?show=drafts".as_slice(), WorkFilter::Drafts, b"/projects/3/work?show=drafts".as_slice()),
-        (b"/projects/3/work?show=other", WorkFilter::All, b"/projects/3/work"),
-        (b"/projects/3/work?x=1", WorkFilter::All, b"/projects/3/work"),
-        (b"/projects/3/work/?show=drafts", WorkFilter::Drafts, b"/projects/3/work?show=drafts"),
-        (b"/projects/3/work?show=other&x=1&show=drafts", WorkFilter::Drafts, b"/projects/3/work?show=drafts"),
+fn work_ignores_queries() {
+    let address = Address::Work { project: 3, filter: WorkFilter::All };
+    for path in [
+        b"/projects/3/work?show=drafts".as_slice(),
+        b"/projects/3/work?show=other",
+        b"/projects/3/work?x=1",
+        b"/projects/3/work/?show=drafts",
+        b"/projects/3/work?show=other&x=1&show=drafts",
     ] {
-        let address = Address::Work { project: 3, filter };
         assert_eq!(parse(path), Place::Address(address.clone()), "{path:?}");
-        assert_eq!(print(&address).as_ref(), canonical);
     }
+    assert_eq!(print(&address).as_ref(), b"/projects/3/work");
 }
 
 #[test]

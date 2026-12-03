@@ -2719,7 +2719,6 @@ fn sent_ask(duties: &Duties) -> Vec<(skein_lib::Token, w::Ask)> {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table holds the host's look, navigation and closing rules")]
 fn the_host_goes_to_the_launchpad_and_follows_the_root() {
-    goal::navigation();
     let mut failures = Vec::new();
     for row in [
         "first project once",

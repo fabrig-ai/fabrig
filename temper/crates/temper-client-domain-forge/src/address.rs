@@ -93,7 +93,6 @@ pub enum GoalsFilter {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorkFilter {
     All,
-    Drafts,
 }
 /// A project's live waits (temper/docs/design/client/pages/waits.md, 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -254,11 +253,6 @@ pub fn print(address: &Address) -> Box<[u8]> {
             GoalsFilter::Live => b"?state=live".as_slice(),
             GoalsFilter::Ended => b"?state=ended".as_slice(),
         }
-    } else if let Address::Work { filter, .. } = address {
-        match filter {
-            WorkFilter::All => b"".as_slice(),
-            WorkFilter::Drafts => b"?show=drafts".as_slice(),
-        }
     } else {
         b"".as_slice()
     };
@@ -339,7 +333,7 @@ pub fn parse(path: &[u8]) -> Place {
         }
         (b"projects", _, b"work") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Work { project, filter: parse_work(fields) }
+            Address::Work { project, filter: WorkFilter::All }
         }
         (b"projects", _, b"goals") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
@@ -516,22 +510,6 @@ fn parse_waits(query: &[u8]) -> WaitsFilter {
         }
     }
     filter
-}
-
-fn parse_work(query: &[u8]) -> WorkFilter {
-    let mut rest = query;
-    for _ in 0..query.len() {
-        if rest.is_empty() {
-            break;
-        }
-        let end = skein_lib::bytes::find(rest, b"&").unwrap_or(rest.len());
-        let field = rest.get(..end).expect("separator in query");
-        rest = rest.get(end..).expect("separator in query").strip_prefix(b"&").unwrap_or(b"");
-        if field == b"show=drafts" {
-            return WorkFilter::Drafts;
-        }
-    }
-    WorkFilter::All
 }
 
 fn parse_team(query: &[u8]) -> Option<u64> {

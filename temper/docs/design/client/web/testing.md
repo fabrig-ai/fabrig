@@ -481,12 +481,6 @@ Not in the tier, each in the lowest world that shows it:
   `suite::call_line::opened_it_holds_one_row_a_call` holds one row a call, its
   first line alone. Test 2 keeps the closed line hiding them and the open line
   across a reply.
-- **Goals' link to a draft:** the view's
-  `tests::goals::the_link_shows_with_a_tracked_template` holds its button
-  opening the Start goal sheet with no draft. The client world's
-  `suite::chat_draft::a_goal_from_goals_asks_its_person_and_the_answer_wakes_it`
-  starts by a typed Draft path and answers its person task. Test 2 holds
-  what a browser's history does with a link.
 - **A procedure's plan, agent and lineage, and a fresh client at its address:**
   the client world's `suite::b2::roadmap_b2_through_the_task_pages` and
   `suite::task::a_delegates_page_shows_its_brief_run_and_report`.

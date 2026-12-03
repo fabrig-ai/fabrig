@@ -3,7 +3,6 @@
 2026-12-03. Where the tree's code lags or departs from [README.md](README.md).
 
 - **Not yet:** 2: the TUI's own `/draft`, its Start row and its place not yet started stand [in flight: change 32091].
-- **Not yet:** 1 and 2: `/goal` and its prompt stand [in flight: change 32092].
 - **Not yet:** 1 and 2: a chat's `/draft` is offered, and a design session draws "drafter" [in flight: change 32094].
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:

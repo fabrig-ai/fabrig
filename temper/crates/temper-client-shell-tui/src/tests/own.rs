@@ -173,7 +173,6 @@ fn an_own_name_opens_its_empty_place() {
             }
             assert_eq!(host.state().place(), Some(command), "{screen:?}, sent={sent}");
             assert_eq!(host.root.pages().address(), &address);
-            assert!(host.root.pages().start().is_none());
             assert!(host.root.pages().tell().is_none());
             assert_eq!(host.words(), []);
             assert_eq!(host.state().picked(), None);
@@ -209,7 +208,6 @@ fn an_offered_name_with_only_whitespace_opens_its_empty_place() {
         assert_eq!(host.event_of(&Key::Enter), Some(Event::Send));
         empty(&host.report(Report::Key(Key::Enter)));
         assert_eq!(host.root.pages().address(), &address, "{screen:?}, {words:?}: no navigation");
-        assert!(host.root.pages().start().is_none(), "no StartChat");
         assert!(host.root.pages().tell().is_none(), "no Tell");
         assert!(host.words().is_empty(), "{screen:?}, {words:?}");
         assert!(host.state().place().is_some());
@@ -421,7 +419,7 @@ fn a_places_empty_box_has_no_launchpad_or_pane_keys() {
     for screen in [Screen::Home, Screen::Chat] {
         let mut host = match screen {
             Screen::Home => waiting_at(false),
-            Screen::Chat => goal::host(true, false),
+            Screen::Chat => goal::host(true),
             Screen::Talk => unreachable!(),
         };
         give(&mut host, Event::Own { command: Own::Tell });

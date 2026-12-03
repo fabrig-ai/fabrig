@@ -42,7 +42,6 @@ mod public;
 mod rail;
 mod remembered;
 mod settings;
-mod start_goal;
 mod task;
 mod tell;
 mod times;

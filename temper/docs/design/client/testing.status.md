@@ -4,17 +4,15 @@
 
 
 
-- **Not yet:** the whole document: a walk from the sheet through planning, a live report and
+- **Not yet:** the whole document: a walk through planning, a live report and
   delegate tasks, Pause, Resume, a message and Close, which the request
   `ui-goal-page` of 2026-11-05 asks of the browser tier and of a box. The
-  view holds Goals' link to `/chats` (`the_link_shows_with_a_tracked_template`),
-  and the joint world's story reaches an
-  ended goal's report from its chat through Home's Goals link and its Goals row
-  (`tests/client/tests/suite/task.rs`, `a_chats_goal_shows_its_report_from_its_goals_row`). The fake
-  box's model (`temper-fake/src/backends.rs`, `model_document`) writes a report
-  only for the first chat's goal, task 2, and has it ask, wait or finish with no
-  delegates, so it can show no planning and no delegate task: the journey
-  `chat-draft` walks a chat's sheet to that goal's page and back to the chat alone.
+  joint world's story reaches an ended goal's report from its chat through
+  Home's Goals link and its Goals row (`tests/client/tests/suite/task.rs`,
+  `a_chats_goal_shows_its_report_from_its_goals_row`). The fake box's model
+  (`temper-fake/src/backends.rs`, `model_document`) writes a report only for
+  the first chat's goal, task 2, and has it ask, wait or finish with no
+  delegates, so it can show no planning and no delegate task.
   The request `ui-final-walk` of 2026-11-05 walked a live report, Pause, Resume and
   Close there by hand, which no test keeps. Of Ask temper, that model scripts
   one proposal, the cue "Show drafts and goals for this project.", and no document,

@@ -20,7 +20,6 @@ pub mod calls;
 pub mod changes;
 pub mod chat;
 pub mod chat_name;
-pub mod drafts;
 mod ended;
 pub mod members;
 pub mod remembered;
@@ -76,7 +75,6 @@ pub mod parts;
 pub mod rail;
 pub mod report;
 mod signing;
-pub mod start_goal;
 pub mod stock_ways;
 pub mod stop_asking;
 pub mod switcher;
@@ -144,8 +142,6 @@ pub struct Pages {
     ask_with: Option<(u32, Box<[u8]>)>,
     changes: Option<changes::Changes>,
     waits: Option<waits::Waits>,
-    drafts: Option<drafts::Drafts>,
-    draft_starts: skein_lib::Set<jig_client::Key>,
     stock_ways: Option<stock_ways::StockWays>,
     how: Option<how::Open>,
     chats: Option<chats::Chats>,
@@ -153,7 +149,6 @@ pub struct Pages {
     goals: Option<goals::Goals>,
     milestones: Option<milestones::Milestones>,
     has_goals: goals::HasGoals,
-    start: Option<start_goal::StartGoal>,
     chat: Option<chat::Chat>,
     chat_name: Option<Box<chat_name::ChatName>>,
     task: Option<task::Task>,
@@ -206,31 +201,6 @@ pub enum Act {
         words: Box<[u8]>,
     },
     Terminal(terminal::Act),
-    OpenStart {
-        draft: Option<Box<[u8]>>,
-        chat: Option<u64>,
-    },
-    OpenLanded {
-        draft: work::LandedDraft,
-        start: bool,
-    },
-    StartRequest {
-        words: Box<[u8]>,
-    },
-    StartDraft {
-        words: Box<[u8]>,
-    },
-    StartName {
-        words: Box<[u8]>,
-    },
-    StartWay {
-        template: u32,
-    },
-    StartAsks {
-        always: bool,
-    },
-    StartCancel,
-    StartGoal,
     /// Ready's Create, or its name field's Enter.
     MakeDefault,
     /// Home adopts the first repository again.
@@ -506,8 +476,6 @@ impl Pages {
             ask_with: None,
             changes: None,
             waits: None,
-            drafts: None,
-            draft_starts: skein_lib::Set::with_capacity(u32::MAX),
             stock_ways: None,
             how: None,
             chats: None,
@@ -515,7 +483,6 @@ impl Pages {
             goals: None,
             milestones: None,
             has_goals: goals::HasGoals::new(),
-            start: None,
             chat: None,
             chat_name: None,
             task: None,
@@ -559,10 +526,6 @@ impl Pages {
             confirm: None,
             deleting: None,
         }
-    }
-    #[must_use]
-    pub const fn start(&self) -> Option<&start_goal::StartGoal> {
-        self.start.as_ref()
     }
     #[must_use]
     pub const fn switcher(&self) -> &switcher::Switcher {
@@ -707,10 +670,6 @@ impl Pages {
         self.stock_ways.as_ref()
     }
     #[must_use]
-    pub const fn drafts(&self) -> Option<&drafts::Drafts> {
-        self.drafts.as_ref()
-    }
-    #[must_use]
     pub const fn changes(&self) -> Option<&changes::Changes> {
         self.changes.as_ref()
     }
@@ -824,6 +783,30 @@ pub fn acted(pages: &mut Pages) {
 pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event, out: &mut Queue<Request>) {
     step_with_approvals(pages, env, client, &crate::forge::approvals::Approvals::default(), event, out);
 }
+/// Route page acts with the project facts they need.
+pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
+    if let Event::Act { act: Act::Needs(act) } = event {
+        let parts = root.parts();
+        needs::act(parts.pages, env, parts.client, parts.forge.approvals(), act, out);
+        root.pages_mut().shown = root.pages().shown.checked_add(1).expect("pages shown count fits");
+        return;
+    }
+    if let Event::Act { act: Act::AddDraft } = &event
+        && let Some(chat) = root.pages().chat()
+        && let Some(task) = chat.task(root.client())
+        && !chat_offers_draft(&*root, task)
+    {
+        return;
+    }
+    let parts = root.parts();
+    step_with_approvals(parts.pages, env, parts.client, parts.forge.approvals(), event, out);
+    chats::refresh(root, out);
+    let parts = root.parts();
+    if let Some(chat) = &mut parts.pages.chat {
+        chat.goal_watch(parts.client, parts.forge, out);
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one ordered dispatch routes page events and refreshes shared facts")]
 fn step_with_approvals(
     pages: &mut Pages,
@@ -863,44 +846,7 @@ fn step_with_approvals(
         | Event::Link { .. } => false,
     };
     match event {
-        Event::Act { act: Act::OpenStart { draft, chat } } => start_goal::open(pages, client, draft, chat),
-        Event::Act { act: Act::OpenLanded { draft, start } } => {
-            start_goal::open_landed(pages, env, client, draft, start, out);
-        }
-        Event::Act { act: Act::StartRequest { words } } => {
-            if let Some(start) = &mut pages.start {
-                start.request_field(words, env.limits.client.domain.long_text);
-            }
-        }
-        Event::Act { act: Act::StartDraft { words } } => {
-            if let Some(start) = &mut pages.start {
-                start.draft_field(words);
-            }
-        }
         Event::Act { act: Act::Away(_) } => {}
-        Event::Act { act: Act::StartName { words } } => {
-            if let Some(start) = &mut pages.start {
-                start.name(words);
-            }
-        }
-        Event::Act { act: Act::StartWay { template } } => {
-            let me = pages.me(client);
-            if let Some(start) = &mut pages.start {
-                start.way(me, template);
-            }
-        }
-        Event::Act { act: Act::StartAsks { always } } => {
-            if let Some(start) = &mut pages.start {
-                start.asks(always);
-            }
-        }
-        Event::Act { act: Act::StartCancel } => pages.start = None,
-        Event::Act { act: Act::StartGoal } => {
-            let me = pages.me(client);
-            if let Some(start) = &mut pages.start {
-                start.send(env, me, &mut pages.serial, out);
-            }
-        }
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
         Event::Root => {
@@ -1004,7 +950,6 @@ fn step_with_approvals(
             needs::select(pages, None);
             team::hand::leave(pages, out);
             pages.rail_handles = RailHandles::None;
-            pages.start = None;
             pages.switcher.close();
             pages.chat_name = None;
             leave_project_needs(pages, out);
@@ -1016,9 +961,6 @@ fn step_with_approvals(
             }
             if let Some(page) = pages.stock_ways.take() {
                 page.leave(out);
-            }
-            if let Some(drafts) = pages.drafts.take() {
-                drafts.leave(out);
             }
             if let Some(changes) = pages.changes.take() {
                 changes.leave(out);
@@ -1667,13 +1609,11 @@ fn step_with_approvals(
         chats.configure(me, project, &env.limits, out);
         chats.reconcile(client);
     }
-    if me.is_some() && client.link().state == Link::Live {
-        if let Some(changes) = &mut pages.changes {
-            changes.configure(&mut pages.next, env.limits.forge, out);
-        }
-        if let Some(drafts) = &mut pages.drafts {
-            drafts.configure(&mut pages.next, env.limits.forge, out);
-        }
+    if me.is_some()
+        && client.link().state == Link::Live
+        && let Some(changes) = &mut pages.changes
+    {
+        changes.configure(&mut pages.next, env.limits.forge, out);
     }
     pages.has_goals.configure(
         me,
@@ -1833,9 +1773,6 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if away::told(pages, env, client, &told, out) {
         return true;
     }
-    if start_goal::told(pages, env, client, &told, out) {
-        return true;
-    }
     if let Some(members) = &mut pages.members
         && members.told(&told)
     {
@@ -1878,11 +1815,6 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         if let Some(toasted) = page.toasted() {
             pages.needs.say(toasted, env.now);
         }
-        return true;
-    }
-    if let Some(drafts) = &mut pages.drafts
-        && drafts.told(&told, client, env.limits.forge, out)
-    {
         return true;
     }
     if let Some(changes) = &mut pages.changes
@@ -1957,7 +1889,6 @@ fn started(pages: &mut Pages, out: &mut Queue<Request>) {
     if let Some(page) = pages.how.take() {
         page.leave(out);
     }
-    pages.start = None;
     pages.accounts.leave(out);
     pages.builders.leave(out);
     pages.members = None;
@@ -2219,7 +2150,6 @@ fn went(
     }
     if changing {
         pages.forges_opened = None;
-        pages.start = None;
     }
     if changing {
         pages.stop_asking = None;
@@ -2266,7 +2196,6 @@ fn went(
         && !pages.roles_open
         && !pages.team_open
         && pages.changes.is_none()
-        && pages.drafts.is_none()
         && pages.stock_ways.is_none()
         && pages.home.is_none()
         && pages.all_home.is_none()
@@ -2396,9 +2325,6 @@ fn went(
         if let Address::Welcome { .. } = address {
             pages.welcome = Some(welcome::Welcome::new());
         }
-        if let Some(drafts) = pages.drafts.take() {
-            drafts.leave(out);
-        }
         if !keep_work_lists && let Some(changes) = pages.changes.take() {
             changes.leave(out);
         }
@@ -2420,9 +2346,6 @@ fn went(
         }
         leave_conversations(pages, out);
         pages.rail_handles = if rail_chats(&address) { RailHandles::Pending } else { RailHandles::None };
-        if let Some(project) = work_project(&address) {
-            pages.drafts = Some(drafts::Drafts::new(project));
-        }
         if let Some(project) = milestones_project(&address) {
             // Home and Work keep the same work lists for the project.
             if pages.goals.is_none() {
@@ -2944,16 +2867,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         act @ (Act::CardWords { .. } | Act::Again { .. } | Act::Confirm) => {
             crate::acts::step(pages, env, act, out);
         }
-        Act::OpenStart { .. }
-        | Act::OpenLanded { .. }
-        | Act::StartRequest { .. }
-        | Act::StartDraft { .. }
-        | Act::StartName { .. }
-        | Act::StartWay { .. }
-        | Act::StartAsks { .. }
-        | Act::StartCancel
-        | Act::StartGoal
-        | Act::LeaveTalk
+        Act::LeaveTalk
         | Act::CloseRow { .. }
         | Act::Pause
         | Act::Resume
@@ -3185,7 +3099,6 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             }));
         }
         if pages.party != Some(me.party.number) {
-            pages.start = None;
             pages.seen = 0;
             pages.seeing = None;
             pages.choice = choice::Draft::default();
@@ -3249,7 +3162,6 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             }
             pages.listing = None;
             pages.notes.clear();
-            pages.start = None;
             pages.has_goals.leave(out);
             if pages.watching {
                 out.push(Request::Client(jig_client::Event::Unwatch { handle: me_handle() }));

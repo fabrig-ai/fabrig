@@ -16,7 +16,6 @@ mod milestones;
 mod needs;
 mod playground;
 mod rail;
-mod start_goal;
 mod task;
 mod tell;
 mod watch_refusals;

@@ -6,7 +6,6 @@ pub use copy::{ACCEPTS, Accept, Accepted, Copy};
 pub mod document;
 pub mod doing;
 mod request;
-pub mod sheet;
 mod talking;
 mod views;
 use super::{Act, Request, activity::Asking, delegation};
@@ -83,7 +82,6 @@ pub struct Chat {
     copy: Option<copy::Watching>,
     goal_watched: Option<u64>,
     goal_task: GoalRead,
-    pub proposed: Option<c::Recipient>,
     draft_asking: Asking,
     draft_project: Option<u32>,
     draft_out: bool,
@@ -187,7 +185,6 @@ impl Chat {
             copy: None,
             goal_watched: None,
             goal_task: GoalRead::Unasked,
-            proposed: None,
             draft_asking: Asking::new(),
             draft_project: None,
             draft_out: false,
@@ -1456,16 +1453,7 @@ impl Chat {
             }
             Act::Stop => self.send(env, client, Sending::Stop, None, serial, out),
             Act::Resume => self.send(env, client, Sending::Resume, None, serial, out),
-            Act::OpenStart { .. }
-            | Act::OpenLanded { .. }
-            | Act::StartRequest { .. }
-            | Act::StartDraft { .. }
-            | Act::StartName { .. }
-            | Act::StartWay { .. }
-            | Act::StartAsks { .. }
-            | Act::StartCancel
-            | Act::StartGoal
-            | Act::Switcher(_)
+            Act::Switcher(_)
             | Act::ChatName(_)
             | Act::Away(_)
             | Act::Terminal(_)

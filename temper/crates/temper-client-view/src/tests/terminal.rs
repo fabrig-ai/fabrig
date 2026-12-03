@@ -49,7 +49,7 @@ fn a_talk_uses_chat_layout_without_chat_commands_request_draft_or_picker() {
         },
     );
     let task = root.pages().chat().unwrap().task(root.client()).unwrap();
-    for command in [C::Pause, C::Close, C::StartOver, C::Model, C::Effort, C::Draft, C::Goal] {
+    for command in [C::Pause, C::Close, C::StartOver, C::Model, C::Effort, C::Draft] {
         assert!(!crate::shared::offered(&root, Some(task), command), "{command:?}");
     }
     let view = view(&root, Shell::Browser);
@@ -481,7 +481,6 @@ fn the_commands_list_what_the_page_offers() {
                     C::Pause => b"Pause this chat; a message resumes it",
                     C::Close => b"Close this chat; it stays in Chats",
                     C::StartOver => b"Start a new Ask temper chat",
-                    C::Goal => b"Start a goal from the draft",
                     C::New => b"Start a new chat",
                     C::Chats => b"Open another chat",
                     C::Theme => b"Dark or light",

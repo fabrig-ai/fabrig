@@ -87,8 +87,7 @@ choices under the box):
   stands (`chat.md`, section 2): its head the card's line
   (`shared::proposal_line`), then "1. Accept it" and "2. Not now".
   - *Accept it:* the root's `Act::Decide { object, revision, act:
-    Accept }` then `Act::Confirm` for the confirmation it raises, two acts
-    as `/goal`'s way chosen sends (`design-session.md`, section 1), so that
+    Accept }` then `Act::Confirm` for the confirmation it raises, so that
     the role takes the rule at its next run (`../../pages/talk.md`, 1, *A
     proposal accepted in place*); a refusal is drawn under the box in the
     view's words, and the prompt goes once the card leaves the talk.

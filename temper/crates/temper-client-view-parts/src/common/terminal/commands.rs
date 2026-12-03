@@ -4,7 +4,7 @@ use jig_client::contract as c;
 use temper_client_domain::{
     Address, Domain,
     pages::{
-        chat, chats, home,
+        chat, chats,
         terminal::{self, Command, Note},
     },
 };
@@ -18,7 +18,6 @@ pub(crate) fn description(command: Command) -> &'static [u8] {
         Command::Pause => b"Pause this chat; a message resumes it",
         Command::Close => b"Close this chat; it stays in Chats",
         Command::StartOver => b"Start a new Ask temper chat",
-        Command::Goal => b"Start a goal from the draft",
         Command::New => b"Start a new chat",
         Command::Chats => b"Open another chat",
         Command::Theme => b"Dark or light",
@@ -49,10 +48,6 @@ fn speeds(root: &Domain) -> bool {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one command match keeps chat permissions and the talk's exclusions together"
-)]
 pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -> bool {
     if let Some(chat) = root.pages().chat()
         && chat.talk().is_some()
@@ -64,8 +59,7 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
             | Command::Draft
             | Command::Pause
             | Command::Close
-            | Command::StartOver
-            | Command::Goal => false,
+            | Command::StartOver => false,
             Command::New | Command::Chats | Command::Theme | Command::Font | Command::Help | Command::Exit => true,
         };
     }
@@ -145,30 +139,6 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
             }
             (Some(_), None) | (None, _) => false,
         },
-        Command::Goal => {
-            if crate::common::chat::asking(root) {
-                return false;
-            }
-            let Some(chat) = root.pages().chat() else { return false };
-            let Some(task) = task else { return false };
-            let Some(draft) = &chat.draft else { return false };
-            let repository = match home::repository(root, task.project) {
-                home::Repository::In { .. } => true,
-                home::Repository::Unknown
-                | home::Repository::Copying { .. }
-                | home::Repository::CopiesIn { .. }
-                | home::Repository::CopyOffer { .. }
-                | home::Repository::Add { .. }
-                | home::Repository::Adopting(_)
-                | home::Repository::Offer { .. }
-                | home::Repository::GitHub { .. }
-                | home::Repository::None => false,
-            };
-            chat.goal_from(root).is_none()
-                && !draft.body.trim_ascii().is_empty()
-                && temper_client_domain::pages::drafts_offered(root, task.project)
-                && repository
-        }
         Command::New | Command::Chats | Command::Theme | Command::Font | Command::Help | Command::Exit => true,
     }
 }

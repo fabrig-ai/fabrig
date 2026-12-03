@@ -481,11 +481,6 @@ committed journeys is the repository step's (`tools/repository-step/design.md`, 
   Ready offers it, Home's "work/hello is in Hello" seen, `/projects/1`
   reloaded, and Home marked once it says "Hello is ready.", the words
   a fresh project's Home draws while To begin shows. One page.
-- **`chat-draft`,** `after project-landing`, with its `scripts.json`:
-  eight pages, a chat through its draft to a goal and back. Its scripts
-  are the fake model's turns for its chat, its draft's two revisions
-  and its goal's report, with the world's task and note numbers; its
-  goal starts in the world on the bounds a box holds (`journey-walks-world.md`, 1.1).
 - **The TUI's longer journeys** are each `after project-landing`, with
   their own `scripts.json` with the world's task and note numbers.
   Each walk prints exactly its marks, and a mark's key
@@ -505,17 +500,7 @@ committed journeys is the repository step's (`tools/repository-step/design.md`, 
     marked, Enter taking Comma and linking to the launchpad, marked once
     it says "Nothing else needs you.". Five pages. Its scripts supply the
     chat's offer and the producer's question, wait and finish.
-  - **`design-session`:** Hello's launchpad marked; `/draft Plan a
-    farewell line for hello.` typed and marked, Enter its key; the
-    session marked at half, at all and folded, each linked by Ctrl-o
-    (`tui/pages/design-session.md`, 1); half with "1" typed and marked,
-    Enter its key; the reply saying nothing blocks the work marked;
-    `/goal` typed and marked, Enter its key; its ways' prompt marked,
-    Enter, taking Task by task, its key; the returned chat marked with
-    its goal linked, once `/goal`, typed and cleared, is no longer
-    offered. Ten pages. Its scripts are the drafter's turns, cued by the
-    opening words and by the answer, and the started goal's report and
-    finish.
+
 
 ## 7. Its tests
 
@@ -580,17 +565,6 @@ its own process.
   each with a `scripts.json`, the walked one `after` the other, a chat
   answered from each one's script; a cue in both stopping the walk by
   the journey whose scripts did not join.
-- **A goal from a draft,** simulated: a walk of the tests' own in the
-  playground's project, its own `scripts.json`: a chat, Split, "Write it
-  up from this chat" and its scripted document, "Start goal…", the
-  sheet's "Start goal", the goal's page with its report and its
-  "Draft" link, and that link back to the chat. In an owned project,
-  another walk sets up Hello on `work/hello`, signs in with ChatGPT,
-  reloads Home and Chats, then starts a chat answered from an `asked`
-  cue. Its new chat waits for the repository's line before marking;
-  its second turn revises the draft, its goal prints a report and
-  lands, and its Draft link returns to both replies. Printed twice,
-  the same bytes, including after those reloads.
 - **The TUI's longer walks,** simulated, in the program's suite, each a
   TUI journey of the tests' own after a walk of its own that reaches a
   project, with its own `scripts.json`: a chat started by the launchpad's

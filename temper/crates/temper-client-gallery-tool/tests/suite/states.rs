@@ -683,7 +683,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "work",
-        heading: "Four in flight, two drafts, three landed this week.",
+        heading: "Four in flight, three landed this week.",
         parts: &[
             Part::Cards {
                 section: "In flight · 4",
@@ -694,16 +694,6 @@ static HOLDS: [Holds; samples::N] = [
                     "chatwith you · “the comment on vsr_step_many is stale”",
                 ],
             },
-            Part::Cards {
-                section: "Drafts · 2",
-                from: &[
-                    "draftread-barriers.md · a chat with you · 07:21",
-                    "draft · witness-catch-up.md · landed in docs/design/draft/ · ready since Fri 14:10",
-                ],
-            },
-            Part::Named { role: Role::Button, name: "Start a goal: Draft first" },
-            Part::Named { role: Role::Button, name: "Another way" },
-            Part::Text { text: "vsr’s way" },
             Part::Named { role: Role::Region, name: "Landed this week · 3" },
             Part::CardChanges {
                 title: "membership-handoff",
@@ -722,7 +712,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Paragraph, name: "Written by the goal at 06:55" },
             Part::Links {
                 style: temper_client_view::look::WORK_FILTERS,
-                names: &["All", "Drafts · 2", "Goals · 2", "Changes · 7", "Waits", "Chats · 1"],
+                names: &["All", "Goals · 2", "Changes · 7", "Waits", "Chats · 1"],
             },
             Part::Named {
                 role: Role::Paragraph,
@@ -754,32 +744,10 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "work-drafts",
-        heading: "Four in flight, two drafts, three landed this week.",
-        parts: &[
-            Part::Cards {
-                section: "Drafts · 2",
-                from: &[
-                    "draftread-barriers.md · a chat with you · 07:21",
-                    "draft · witness-catch-up.md · landed in docs/design/draft/ · ready since Fri 14:10",
-                ],
-            },
-            Part::Named { role: Role::Button, name: "Start a goal: Draft first" },
-            Part::Named { role: Role::Button, name: "Another way" },
-            Part::Text { text: "vsr’s way" },
-            Part::Absent { role: Role::Region, name: "In flight · 4" },
-            Part::Absent { role: Role::Region, name: "Landed this week · 3" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
-        ],
-    },
-    Holds {
         name: "work-goals",
         heading: "2 goals, 2 under way.",
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Four in flight, two drafts, three landed this week.",
-            },
+            Part::Named { role: Role::Heading { level: 1 }, name: "Four in flight, three landed this week." },
             Part::Named { role: Role::Navigation, name: "Work's filters" },
             Part::Goals { rows: &["membership-handoff", "fuzz-corpus"] },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
@@ -789,10 +757,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "work-changes",
         heading: "Three changes are on the way to main.",
         parts: &[
-            Part::Named {
-                role: Role::Heading { level: 1 },
-                name: "Four in flight, two drafts, three landed this week.",
-            },
+            Part::Named { role: Role::Heading { level: 1 }, name: "Four in flight, three landed this week." },
             Part::Named { role: Role::Navigation, name: "Work's filters" },
             Part::Named { role: Role::Link, name: "Witness rejoin test" },
             Part::Named { role: Role::Text, name: "checking" },
@@ -860,7 +825,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-work",
-        heading: "Four in flight, two drafts, three landed this week.",
+        heading: "Four in flight, three landed this week.",
         parts: &[
             Part::Cards {
                 section: "In flight · 4",
@@ -1918,39 +1883,6 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "start-goal",
-        heading: "6 goals, 4 under way.",
-        parts: &[
-            Part::Named { role: Role::Dialog, name: "Start a goal" },
-            Part::Value { role: Role::TextField, name: "Draft", value: "" },
-            Part::Value { role: Role::TextField, name: "Name", value: "" },
-        ],
-    },
-    Holds {
-        name: "start-goal-draft",
-        heading: "T1 · Away mode, draft",
-        parts: &[
-            Part::Named { role: Role::Dialog, name: "Start a goal from away-mode.md" },
-            Part::Value { role: Role::TextField, name: "Name", value: "away-mode" },
-            Part::Named { role: Role::ChoiceGroup, name: "How it runs" },
-            Part::Named { role: Role::ChoiceGroup, name: "When it needs you" },
-            Part::Named { role: Role::Choice, name: "As the project says" },
-            Part::Text {
-                text: "Decides what the project’s settings let agents decide, Away included, and tells you; asks you the rest.",
-            },
-            Part::Named { role: Role::Choice, name: "Always ask" },
-            Part::Named { role: Role::Button, name: "Start goal" },
-        ],
-    },
-    Holds {
-        name: "start-goal-refused",
-        heading: "T1 · Away mode, draft",
-        parts: &[
-            Part::Named { role: Role::Dialog, name: "Start a goal from away-mode.md" },
-            Part::Text { text: "This act is not offered" },
-        ],
-    },
-    Holds {
         name: "goal-sending",
         heading: "Six of nine tasks landed. The store task is split in two after two size failures, and needs about 8 more to finish.",
         parts: &[
@@ -2844,7 +2776,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Nothing has landed yet.",
         parts: &[Part::Named {
             role: Role::Paragraph,
-            name: "A chat suits one change. For bigger work, a chat can write a draft beside it and start a goal from it: a plan, its tasks, landing.",
+            name: "A chat suits one change. For bigger work, a chat can write a draft beside it.",
         }],
     },
     Holds {
@@ -4320,29 +4252,10 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "chat-start-goal",
-        heading: "T1 · Away mode, draft",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Start goal…" },
-            Part::Named { role: Role::Dialog, name: "Start a goal from away-mode.md" },
-            Part::Value { role: Role::TextField, name: "Name", value: "away-mode" },
-            Part::Named { role: Role::Button, name: "Start goal" },
-        ],
-    },
-    Holds {
-        name: "chat-start-goal-refused",
-        heading: "T1 · Away mode, draft",
-        parts: &[
-            Part::Named { role: Role::Dialog, name: "Start a goal from away-mode.md" },
-            Part::Text { text: "This act is not offered" },
-            Part::Named { role: Role::Button, name: "Start goal" },
-        ],
-    },
-    Holds {
         name: "chat-goal-linked",
         heading: "T1 · Away mode, draft",
         parts: &[
-            Part::Named { role: Role::Link, name: "Goal Away mode →" },
+            Part::Absent { role: Role::Link, name: "Goal Away mode →" },
             Part::Named { role: Role::Paragraph, name: "Started goal" },
             Part::Named { role: Role::Link, name: "Open" },
             Part::Absent { role: Role::Button, name: "Start goal…" },
@@ -5279,7 +5192,7 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
 ];
-const SPENDS: [(&str, Role, &str); 55] = [
+const SPENDS: [(&str, Role, &str); 53] = [
     ("chat-view-way", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-proposal", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-charter", Role::Paragraph, "0 spent · of 40"),
@@ -5319,8 +5232,6 @@ const SPENDS: [(&str, Role, &str); 55] = [
     ("chat-draft-empty", Role::Paragraph, "1 spent · of 40"),
     ("chat-draft-split", Role::Paragraph, "1 spent · of 40"),
     ("chat-draft-draft", Role::Paragraph, "1 spent · of 40"),
-    ("chat-start-goal", Role::Paragraph, "1 spent · of 40"),
-    ("chat-start-goal-refused", Role::Paragraph, "1 spent · of 40"),
     ("chat-goal-linked", Role::Paragraph, "1 spent · of 40"),
     ("chat-solo-T6", Role::Paragraph, "1 spent · of 40"),
     ("chat-working", Role::Paragraph, "1 spent · of 40"),
@@ -5379,8 +5290,6 @@ fn no_named_control_draws_a_text_child_in_any_state(sample: &Sample, view: &temp
         }
         let mut text = Vec::new();
         let mut tagged = Vec::new();
-        let mut way = Vec::new();
-        let mut way_end = 0;
         let mut tag_end = 0;
         for (offset, inner) in
             nodes.iter().enumerate().skip(index).take(usize::try_from(node.size).expect("control span"))
@@ -5388,14 +5297,8 @@ fn no_named_control_draws_a_text_child_in_any_state(sample: &Sample, view: &temp
             if inner.styles.as_slice().contains(&temper_client_view::look::MODEL_TAG) {
                 tag_end = offset + usize::try_from(inner.size).expect("child span");
             }
-            if inner.styles.as_slice().contains(&temper_client_view::look::WORK_WAY) {
-                way_end = offset + usize::try_from(inner.size).expect("child span");
-            }
             for run in &inner.text {
                 text.extend_from_slice(&run.text);
-                if offset < way_end {
-                    way.extend_from_slice(&run.text);
-                }
                 if offset < tag_end {
                     tagged.extend_from_slice(&run.text);
                 }
@@ -5408,10 +5311,6 @@ fn no_named_control_draws_a_text_child_in_any_state(sample: &Sample, view: &temp
                 || tagged == b"defaultnew"
                 || (node.styles.as_slice().contains(&temper_client_view::look::MODEL_ALL)
                     && tagged.iter().all(u8::is_ascii_digit)));
-        let project_way = node.role == Role::Button
-            && node.styles.as_slice().contains(&temper_client_view::look::WORK_CHOICE)
-            && !way.is_empty()
-            && text == way;
         let path_stop = node.role == Role::Button
             && node.name.as_deref() == Some(text.as_slice())
             && nodes[..index].iter().enumerate().any(|(start, ancestor)| {
@@ -5419,7 +5318,7 @@ fn no_named_control_draws_a_text_child_in_any_state(sample: &Sample, view: &temp
                     && index < start + usize::try_from(ancestor.size).expect("drawing span")
             });
         assert!(
-            text.is_empty() || text == b"recommended" || model_tag || project_way || path_stop,
+            text.is_empty() || text == b"recommended" || model_tag || path_stop,
             "{}: {:?} {:?} also draws the text {:?}",
             sample.name,
             node.role,

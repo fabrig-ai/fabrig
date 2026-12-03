@@ -130,7 +130,6 @@ pub enum Command {
     Pause,
     Close,
     StartOver,
-    Goal,
     New,
     Chats,
     Theme,
@@ -139,7 +138,7 @@ pub enum Command {
     Exit,
 }
 impl Command {
-    pub const ALL: [Command; 14] = [
+    pub const ALL: [Command; 13] = [
         Self::Model,
         Self::Effort,
         Self::Speed,
@@ -147,7 +146,6 @@ impl Command {
         Self::Pause,
         Self::Close,
         Self::StartOver,
-        Self::Goal,
         Self::New,
         Self::Chats,
         Self::Theme,
@@ -165,7 +163,6 @@ impl Command {
             Self::Pause => b"/pause",
             Self::Close => b"/close",
             Self::StartOver => b"/start-over",
-            Self::Goal => b"/goal",
             Self::New => b"/new",
             Self::Chats => b"/chats",
             Self::Theme => b"/theme",
@@ -340,14 +337,6 @@ impl super::Pages {
             Command::Pause => P::Stop,
             Command::Close => P::Close,
             Command::StartOver => P::StartOver,
-            Command::Goal => {
-                let Some(chat) = &self.chat else { return None };
-                let Some(draft) = &chat.draft else { return None };
-                P::OpenStart {
-                    draft: Some(super::chat::sheet::path(&super::chat::document::slug(&draft.title))),
-                    chat: Some(chat.task),
-                }
-            }
             Command::New => P::Go { address: crate::Address::NewChat { draft: false } },
             Command::Theme => {
                 self.look.act(Act::Theme, out);

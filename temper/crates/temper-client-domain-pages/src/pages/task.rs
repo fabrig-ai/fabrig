@@ -475,15 +475,6 @@ impl Task {
             | Act::DefaultName { .. }
             | Act::OpenProject { .. }
             | Act::Project { .. }
-            | Act::OpenStart { .. }
-            | Act::OpenLanded { .. }
-            | Act::StartRequest { .. }
-            | Act::StartDraft { .. }
-            | Act::StartName { .. }
-            | Act::StartWay { .. }
-            | Act::StartAsks { .. }
-            | Act::StartCancel
-            | Act::StartGoal
             | Act::Switcher(_)
             | Act::ChatName(_)
             | Act::Away(_)
@@ -635,15 +626,6 @@ impl Task {
             | Act::DefaultName { .. }
             | Act::OpenProject { .. }
             | Act::Project { .. }
-            | Act::OpenStart { .. }
-            | Act::OpenLanded { .. }
-            | Act::StartRequest { .. }
-            | Act::StartDraft { .. }
-            | Act::StartName { .. }
-            | Act::StartWay { .. }
-            | Act::StartAsks { .. }
-            | Act::StartCancel
-            | Act::StartGoal
             | Act::Switcher(_)
             | Act::ChatName(_)
             | Act::Away(_)

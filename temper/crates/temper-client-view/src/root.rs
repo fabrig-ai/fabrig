@@ -472,9 +472,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     if let Some(open) = root.pages().hand_area() {
         crate::pages::team::hand_sheet(&mut builder, root, open, &view.forge_words, &mut view.pages);
     }
-    if let Some(start) = root.pages().start() {
-        crate::pages::start_goal::sheet(&mut builder, root, start, &view.forge_words, &mut view.pages);
-    }
     builder.close();
     view.next_change = [times.next, view.pages.model_times.next].into_iter().flatten().min();
     view.render.finish(builder, shown, out);
