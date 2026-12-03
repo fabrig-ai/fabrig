@@ -1,7 +1,8 @@
 # live-tier: status
 
-2026-11-26. Where the tree's code lags or departs from [live-tier.md](live-tier.md).
+2026-12-03. Where the tree's code lags or departs from [live-tier.md](live-tier.md).
 
+- **Not yet:** 2, 3 and 4: the stories' chats in their own copy, their `change` offers accepted, are compiled and have not run live; their results come with the next after-landing run.
 
 - **Not yet:** 2 and 3: the documents' ref stories
   (`documents_refs_on_owned_forgejo`, `documents_refs_on_github_com`)
@@ -81,7 +82,6 @@
   a sitting can end its box; and a `stat` of the record's path settles
   it, where the draft has an explicit export, because a record back at
   its path owes nothing whichever return brought it.
-
 
 - **Not yet:** the whole document: the managed sitting's driver lags its test.
   `scripts/proof-live-github-managed.py`'s `configure` still renders

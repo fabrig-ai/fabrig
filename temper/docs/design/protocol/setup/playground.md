@@ -209,9 +209,9 @@ them as it does any Forgejo.
   client's phrasebook, `../../client/pages/welcome.md`, 2): one `asked` script
   for each request the client suggests in the playground's project
   (`../client/mockups/first-run.html`), "Add CSV export to widget", "Add
-  a dark theme to widget" and "Fix widget's empty search state"; one
-  `cued` script, for the coding agent of the change the first
-  delegates; and an
+  a dark theme to widget" and "Fix widget's empty search state"; three
+  `cued` scripts, the CSV chat's in its own copy and the build and review
+  agents' of the change it offers; and an
   `otherwise` that says it is the scripted model, the playground's,
   which answers only the
   suggested requests, and that setting temper up, from the banner,
@@ -219,46 +219,48 @@ them as it does any Forgejo.
   tokens its lines' bytes divided by 4, rounded up. Their content is the
   first run's follow-up
   (`../../draft/archive/first-run.md`, section 8).
-  - *"Add CSV export to widget",* the chat's, three turns, each
-    finishing `tool_calls`:
-    1. the text "I’ll delegate this change in playground/widget. It
-       will push a branch, open a pull request, check CI and land into
-       main on Playground forge.", then `delegate`, one item: the change procedure,
-       `{"kind": "procedure", "connector": 1, "code": 2}`; its spec's words
-       `Export widget's table as CSV`, and its parameters the repository,
-       `{"kind": "resource", "connector": 1, "resource": 1}`, the fake's
-       `playground/widget` (below), and the bytes `main`; its contract a
-       change on connector 1, kind 1, in at most 128 words; its
-       authority the one the real loop's landing story gives its change
-       (`tests/real-loop`'s `landing.rs`), its grants on the project's
-       pattern (`init.md`, 6) and its delegation to the coding charter's agents,
-       `{"kind": "agent", "number": 2}`;
-    2. `{"call": "wait", "arguments": {}}`;
-    3. once the change's result wakes the chat, the text "CSV export is
-       available from widget’s table. The change landed on Playground
-       forge. This was a scripted change.", then the same `wait`.
+  - *"Add CSV export to widget",* the suggestion: a suggested request
+    starts a chat in its own copy of `playground/widget`
+    (`../../client/pages/chat/README.md`, 2, *A suggested request*), never
+    a chat of a template, so the chat that plays the CSV is the `cued`
+    script below, its brief opening its task with the request; this
+    `asked` entry names the suggestion, and its one turn, a text line
+    finishing `stop`, plays only where the words reach a chat with no such
+    brief.
+  - *The CSV chat's,* `cued` by `## Task`, a blank line, `Add CSV export
+    to widget`, a line feed and `[Report: at most `, the brief's opening of
+    a chat in its own copy (`../../domain/copies/README.md`), each turn
+    finishing `tool_calls`: it writes its plan beside it in its copy's
+    documents; it offers the stock way `change` with smith's `deliver`,
+    `{"fields": {"way": "change", "title": "Export widget's table as
+    CSV", "body": "Add a --csv option to widget."}}`, the offer's words
+    `title`, a blank line and `body`
+    (`../../domain/copies/offers.md`, 2); then `wait`; once the accepted
+    work's result wakes it, the text "CSV export is available from
+    widget’s table. The change landed on Playground forge. This was a
+    scripted change.", then the same `wait`. The person accepts the offer
+    on the chat's page (`../../client/pages/chat/README.md`, 1, *A chat in
+    its own copy*): its work, the stock `change` way's
+    (`../../domain/ways/README.md`, 4), is the chat's delegate, funded by
+    the person (`../../domain/copies/offers.md`, 3.2).
 
-    The two texts are the mockups' first run's
-    (`../client/mockups/world-first-run.js`), with their typographic
-    apostrophes. The first
-    goes with the `delegate` it announces, since the chat's page shows a
-    message's text beside its calls (`temper-client-view`'s chat page).
-
-    It never calls `finish`: the chat stays open, its composer with it,
-    and the chat's 32-byte report bound (`engine.templates`' `chat`)
-    never applies.
-  - *`Export widget's table as CSV`,* the coding agent's, cued by the
-    delegate's words, which are the change's title and so its agent's
-    brief; the chat's request never reaches that agent's system text,
-    nor do these words reach the chat's, so the two cues match apart.
-    Three turns, each finishing `tool_calls`: `read` of `src/main.rs`;
-    `edit` of it, `{"path", "edits": [{"old", "new"}]}`, its `main`
-    printing the table as CSV when run with `--csv`, a header line
-    `name,count`, then a line for each row; and `{"call": "finish",
+    It never calls `finish`: the chat stays open, its composer with it.
+  - *`Export widget's table as CSV`,* the change's build agent's, the
+    stock `change` way's implementer, cued by the offer's words, which are
+    its title and so its agent's brief; the chat's request never reaches
+    that agent's system text, nor do these words reach the chat's, so the
+    two cues match apart. Three turns, each finishing `tool_calls`: `read`
+    of `src/main.rs`; `edit` of it, `{"path", "edits": [{"old", "new"}]}`,
+    its `main` printing the table as CSV when run with `--csv`, a header
+    line `name,count`, then a line for each row; and `{"call": "finish",
     "arguments": {"form": "change", "fields": {"title": "Add CSV export
     to widget", "body": …}}}`. The worker commits and pushes what it
-    left, and the procedure opens, checks and lands the change
-    (`../../domain/forge/README.md`); the coding charter's agent writes no git.
+    left, and the change is opened and checked (`../../domain/forge/README.md`);
+    the agent writes no git.
+  - *`Review this change at the named head`,* the review gate's agent's,
+    the stock `change` way's reviewer, cued by its brief: one turn, the
+    verdict that passes the change, `{"call": "finish", "arguments":
+    {"form": "verdict", …}}`, so that the change lands.
   - *The dark theme, the empty search, and `otherwise`,* one turn each:
     its text line, answering what it would change and why, finishing
     `stop`. The chat is ended by its requester (`../../domain/agent/charter.md`,
@@ -270,7 +272,7 @@ them as it does any Forgejo.
 
   What the scripts cannot know, they do not say: the task's number,
   which the client's card for the change shows; and how the change
-  ended, so the CSV's third turn says it landed even when the task's own
+  ended, so the CSV chat's last turn says it landed even when the task's own
   row says otherwise. A message the person sends while the CSV's chat
   waits answers its wait and plays its third turn early, and one more
   is past its turns, answered "done", nudged once, and fails the run. A
@@ -281,9 +283,9 @@ them as it does any Forgejo.
   request and an agent's in its system text, and absent from the
   others',
   within `temper-fake`'s bounds; the real loop's playground stories
-  play them (`testing.md`, 4). The real loop's landing story already plays a cued
-  chat's `delegate` to its landing on skein's peers, so the playground
-  adds no story there.
+  play them (`testing.md`, 4). No chat's script calls `delegate`: the
+  CSV is offered and accepted, as every chat's work starts
+  (`../../draft/ways-only.md`, 5.1).
 
 ## 6. Running the fake peers
 

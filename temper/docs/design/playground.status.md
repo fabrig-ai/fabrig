@@ -1,7 +1,8 @@
 # playground: status
 
-2026-11-29. Where temper's code lags or departs from [playground.md](playground.md).
+2026-12-03. Where temper's code lags or departs from [playground.md](playground.md).
 
+- **Not yet:** 5.2: story A's CSV chat delegates its change, where it offers it and the visitor accepts [in flight: change 32105].
 
 Section 9's walk of story A in the one-process world, by the terminal
 client, from the welcome to the CSV change landed and the three replies
