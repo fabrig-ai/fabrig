@@ -12,6 +12,7 @@ fn seed() -> forge::LandingRow {
         gate_hold: None,
         last_event: None,
         turn_since: None,
+        step_since: None,
         waiting: None,
         follows: None,
         flake_reruns: Box::new([]),
@@ -265,6 +266,7 @@ fn landing_waits_and_clocks_round_trip_and_default_on_older_rows() {
     let mut row = seed();
     row.last_event = Some(Wall::from_nanos(17));
     row.turn_since = Some(Wall::from_nanos(11));
+    row.step_since = Some(Wall::from_nanos(13));
     row.landing.last_prepare = Some(landing::LastPrepare {
         member: 1,
         head: [3; 32],
@@ -301,6 +303,7 @@ fn landing_waits_and_clocks_round_trip_and_default_on_older_rows() {
     for field in [
         "last_event: option u64 = none ",
         "turn_since: option u64 = none ",
+        " step_since: option u64 = none",
         "waiting: option LandingAwaited = none ",
         "last_prepare: option LandingLastPrepare = none ",
     ] {
@@ -321,6 +324,7 @@ fn landing_waits_and_clocks_round_trip_and_default_on_older_rows() {
     up.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
     row.last_event = None;
     row.turn_since = None;
+    row.step_since = None;
     row.waiting = None;
     row.landing.last_prepare = None;
     assert_eq!(records::decode(current.as_slice(), &bounds), Ok(forge::Stored::Landing(row)));

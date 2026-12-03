@@ -89,6 +89,7 @@ pub fn landing_row(change: &top::ChangeRow) -> top::LandingRow {
         gate_hold: None,
         last_event: None,
         turn_since: None,
+        step_since: None,
         waiting: None,
         follows: None,
         flake_reruns: Box::new([]),

@@ -48,17 +48,45 @@ impl Members {
 impl Domain {
     pub(crate) fn changes_view(&self, project: u32, now: Wall, limits: &Limits) -> Option<ChangesView> {
         let branches = self.queue_branches(project, limits)?;
-        let mut queues = List::with_capacity(QUEUES);
-        let mut left = limits.changes_rows;
+        let home_branch = self.changes_home(project);
+        // When the groups are cut, reserve the last slot for the home queue.
+        let mut home = None;
+        if branches.len() > QUEUES {
+            for (key @ (_, branch, repository), task) in &branches {
+                if home_branch == Some((*repository, branch.as_ref())) {
+                    home = Some((key, task));
+                    break;
+                }
+            }
+        }
+        let other_limit = QUEUES.checked_sub(u32::from(home.is_some()))?;
+        let mut selected = List::with_capacity(QUEUES);
         let mut more = 0_u32;
-        for ((repository, branch, _), task) in &branches {
+        for (key, task) in &branches {
+            if let Some((_, home_task)) = home
+                && task == home_task
+            {
+                continue;
+            }
+            if selected.len() < other_limit {
+                selected.push((key, task)).ok()?;
+            } else {
+                more = more.checked_add(self.branch_members(self.changes.get(task)?, limits)?.count()?)?;
+            }
+        }
+        if let Some(home) = home {
+            selected.push(home).ok()?;
+        }
+        let mut queues = List::with_capacity(selected.len());
+        let mut left = limits.changes_rows;
+        for ((repository, branch, provider), task) in selected.into_boxed() {
             let row = self.changes.get(task)?;
             let ordered = self.changes_order(row, now, limits)?;
+            let waiting = ordered.len();
             let mut changes = List::with_capacity(left);
             for task in &ordered {
-                if left == 0 || queues.room() == 0 {
-                    more = more.checked_add(1)?;
-                    continue;
+                if left == 0 {
+                    break;
                 }
                 let row = self.changes.get(task)?;
                 let ready_since = match crate::panel::ready(row) {
@@ -80,20 +108,19 @@ impl Domain {
                     .ok()?;
                 left = left.checked_sub(1)?;
             }
-            if queues.room() > 0 {
-                queues
-                    .push(ChangesQueue {
-                        waiting: 0,
-                        home: false,
-                        repository: repository.clone(),
-                        branch: branch.clone(),
-                        red: self.branch_red(row.repository, &row.base),
-                        changes: changes.into_boxed(),
-                        way: row.change.way,
-                        in_flight: self.train_landing(row),
-                    })
-                    .ok()?;
-            }
+            more = more.checked_add(waiting.checked_sub(changes.len())?)?;
+            queues
+                .push(ChangesQueue {
+                    waiting,
+                    home: home_branch == Some((*provider, branch.as_ref())),
+                    repository: repository.clone(),
+                    branch: branch.clone(),
+                    red: self.branch_red(row.repository, &row.base),
+                    changes: changes.into_boxed(),
+                    way: row.change.way,
+                    in_flight: self.train_landing(row),
+                })
+                .ok()?;
         }
         let mut view = ChangesView {
             catching_up: self.project_catching_up(project),
@@ -136,6 +163,16 @@ impl Domain {
             .ok()?;
         }
         Some(rows.into_boxed())
+    }
+
+    // Match the repository and landing branch selected by `status`.
+    fn changes_home(&self, project: u32) -> Option<(Repository, &[u8])> {
+        for (_, adopted) in &self.repositories {
+            if adopted.project == project && adopted.home {
+                return Some((adopted.provider, &adopted.landing));
+            }
+        }
+        None
     }
 
     fn queue_branches(&self, project: u32, limits: &Limits) -> Option<Branches> {
@@ -191,9 +228,15 @@ impl Domain {
 
     fn train_landing(&self, change: &ChangeRow) -> Option<TrainLanding> {
         let (row, member) = self.train_member(change)?;
+        let mut members = 0_u16;
+        for member in &row.landing.members {
+            if member.left.is_none() {
+                members = members.checked_add(1)?;
+            }
+        }
         Some(TrainLanding {
-            members: 0,
-            since: Wall::EPOCH,
+            members,
+            since: row.step_since.unwrap_or(Wall::EPOCH),
             goal: None,
             chat: None,
             milestone: None,

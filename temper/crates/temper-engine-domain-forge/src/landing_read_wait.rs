@@ -228,6 +228,7 @@ pub(super) fn changed(old: &LandingRow, row: &LandingRow) -> bool {
         room: _,
         last_event: _,
         turn_since: _,
+        step_since: _,
         read_hold: _,
         gate_hold: _,
     } = row;

@@ -221,6 +221,7 @@ impl Domain {
             return Err(*failure);
         }
         self.join_changes();
+        crate::landing::restore_steps(self);
         if let Err(failure) = self.landing.restore_memberships() {
             self.restore_fit = Some(Box::new(failure));
             return Err(failure);

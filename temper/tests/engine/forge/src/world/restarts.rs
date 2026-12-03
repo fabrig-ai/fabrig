@@ -249,6 +249,7 @@ pub fn synthetic_cancelled_landing(entries: &[u64]) -> top::LandingRow {
         gate_hold: None,
         last_event: None,
         turn_since: None,
+        step_since: None,
         waiting: None,
         room: None,
         job: None,

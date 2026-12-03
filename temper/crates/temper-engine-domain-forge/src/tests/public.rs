@@ -297,6 +297,10 @@ fn member(task: u64) -> policy::Member {
 fn setup() -> Domain {
     setup_with_limits(&LIMITS)
 }
+#[expect(
+    clippy::too_many_lines,
+    reason = "one shared fixture keeps the repository, changes, landing and receipt together"
+)]
 fn setup_with_limits(limits: &Limits) -> Domain {
     let mut d = domain_with_limits(limits);
     d.repositories.insert(REPO, Box::new(adopted())).expect("repository");
@@ -358,6 +362,7 @@ fn setup_with_limits(limits: &Limits) -> Domain {
         gate_hold: None,
         last_event: None,
         turn_since: None,
+        step_since: None,
         waiting: None,
         follows: None,
         flake_reruns: Box::new([]),
@@ -826,6 +831,7 @@ fn maximal() -> (Domain, Limits, Box<[PublicTask]>) {
             gate_hold: None,
             last_event: None,
             turn_since: None,
+            step_since: None,
             waiting: None,
             follows: None,
             flake_reruns: Box::new([]),

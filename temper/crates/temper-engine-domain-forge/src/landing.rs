@@ -51,6 +51,8 @@ type ProjectLanding = (change::Way, Box<[RepositoryGates]>, crate::AfterLanding,
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u64, LandingRow>,
+    // Judging can change outside the row; compare with the step at its last save.
+    saved_steps: Map<u64, crate::LandingStep>,
     pub(crate) unmade: Map<u64, crate::unmade::Recovery>,
     memberships: Map<u64, u64>,
     memberships_unbuilt: bool,
@@ -290,6 +292,7 @@ impl State {
         let slots = slots(l).expect("landing bounds checked");
         Self {
             rows: Map::with_capacity(l.landings),
+            saved_steps: Map::with_capacity(l.landings),
             unmade: Map::with_capacity(l.landings),
             memberships: Map::with_capacity(l.changes),
             memberships_unbuilt: false,
@@ -1184,6 +1187,34 @@ fn proof_key(proof: policy::Proof) -> Option<policy::Key> {
         | policy::Proof::Failed { key } => Some(key),
     }
 }
+fn keep_step_start(d: &mut Domain, wall: Wall, row: &mut LandingRow) {
+    let task = row.landing.task;
+    let step = crate::views::landing_step(d, &row.landing);
+    row.step_since = match d.landing.rows.get(&task) {
+        Some(prior) => {
+            let before = match d.landing.saved_steps.get(&task) {
+                Some(step) => *step,
+                None => crate::views::landing_step(d, &prior.landing),
+            };
+            if before == step { prior.step_since } else { Some(wall) }
+        }
+        None => Some(wall),
+    };
+    d.landing.saved_steps.insert(task, step).expect("one saved step per landing row");
+}
+
+pub(crate) fn restore_steps(d: &mut Domain) {
+    if !d.landing.memberships_unbuilt {
+        return;
+    }
+    for (task, row) in &d.landing.rows {
+        if !d.landing.saved_steps.contains_key(task) {
+            let step = crate::views::landing_step(d, &row.landing);
+            d.landing.saved_steps.insert(*task, step).expect("one saved step per restored landing row");
+        }
+    }
+}
+
 pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: LandingRow, out: &mut Queue<Request>) {
     let advances = match d.landing.rows.get(&row.landing.task) {
         Some(prior) => read_wait::changed(prior, &row),
@@ -1195,11 +1226,11 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: LandingRow, out: &mut
     if row.waiting.is_some() {
         crate::waits::changed(d, row.landing.task);
     }
-    save_row(d, row, out);
+    save_row(d, env.wall, row, out);
 }
 
-// History only writes a timestamp, never an advance.
-pub(crate) fn save_row(d: &mut Domain, mut row: LandingRow, out: &mut Queue<Request>) {
+// Also used by history, which does not advance the landing's read wait.
+pub(crate) fn save_row(d: &mut Domain, wall: Wall, mut row: LandingRow, out: &mut Queue<Request>) {
     if matches_terminal(&row.landing.phase) {
         leave_room(d, &mut row);
     }
@@ -1237,6 +1268,7 @@ pub(crate) fn save_row(d: &mut Domain, mut row: LandingRow, out: &mut Queue<Requ
     if !crate::views::matches_turn(&row.landing.phase) {
         row.turn_since = None;
     }
+    keep_step_start(d, wall, &mut row);
     if let Some(prior) = d.landing.rows.get(&task) {
         row.last_event = prior.last_event.or(row.last_event);
     }

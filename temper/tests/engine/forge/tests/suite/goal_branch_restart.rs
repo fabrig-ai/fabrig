@@ -41,6 +41,7 @@ pub(super) fn held_landing() -> top::LandingRow {
         gate_hold: None,
         last_event: None,
         turn_since: None,
+        step_since: None,
         waiting: Some(landing::Awaited::Release),
         room: None,
         job: None,
