@@ -224,6 +224,8 @@ fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
         4 => ForgeBriefKind::Home,
         5 => ForgeBriefKind::Exits,
         6 => ForgeBriefKind::Documents,
+        7 => ForgeBriefKind::Ways,
+        8 => ForgeBriefKind::Recipes,
         _ => unreachable!("unknown fixed forge section kind"),
     }
 }
@@ -326,7 +328,7 @@ fn plan_forge_section(
     limit: u32,
     plan: &mut List<parts::Section>,
 ) -> Token {
-    let kind = forge_kind_number(&forge_brief_kind(source));
+    let kind = forge_kind_number(&forge_brief_kind(&source));
     // An owner can work without the guide, but a change needs to know its pinned input.
     let required = if let forge::BriefSource::Documents { from, .. } = source {
         match from {
@@ -359,6 +361,7 @@ pub(crate) fn finish_brief_plan(
     workspace: parts::Workspace,
     design: Option<forge::DotGoal>,
     documents: Option<(u64, forge::DocumentsBrief)>,
+    start: Option<forge::BriefSource>,
 ) {
     let parent = match context.requester {
         ops::Party::Task(parent) => Some(parent),
@@ -371,6 +374,9 @@ pub(crate) fn finish_brief_plan(
         if domain.forge.copy(context.task).is_some() {
             let limit = forge_brief_budget(&ForgeBriefKind::Exits, &domain.limits.brief);
             let source = forge::BriefSource::Exits { project: context.project };
+            plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
+        } else if let Some(source) = start {
+            let limit = forge_brief_budget(&forge_brief_kind(&source), &domain.limits.brief);
             plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
         }
         let mut home_documents = None;
@@ -426,7 +432,7 @@ fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64,
     let mut pull_limit = domain.limits.brief.budgets.pull;
     let mut reason = None;
     if let Some(why) = why {
-        let limit = forge_brief_budget(&forge_brief_kind(why), &domain.limits.brief);
+        let limit = forge_brief_budget(&forge_brief_kind(&why), &domain.limits.brief);
         let mut left = context.budget.saturating_sub(limit);
         for claim in &context.core {
             left = left.saturating_sub(claim.size.min(claim.limit));

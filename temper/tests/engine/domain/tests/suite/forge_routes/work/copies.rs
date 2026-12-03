@@ -86,7 +86,7 @@ fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
     )
 }
 
-fn say(world: &mut World, task: u64, key: u8) -> engine::Assignment {
+pub(super) fn say(world: &mut World, task: u64, key: u8) -> engine::Assignment {
     let run = assigned_chat(
         world,
         key,
@@ -99,7 +99,7 @@ fn say(world: &mut World, task: u64, key: u8) -> engine::Assignment {
     run
 }
 
-fn reply(world: &mut World, run: &engine::Assignment, parts: engine::Parts) {
+pub(super) fn reply(world: &mut World, run: &engine::Assignment, parts: engine::Parts) {
     park_after_reply(world, run, b"Here is the work", tasks::End::Parked, parts);
 }
 
@@ -620,7 +620,7 @@ fn assert_named_offer_view(world: &mut World, task: u64) {
     assert_eq!(view.way.as_deref(), Some(b"land".as_slice()));
 }
 
-fn observe_revision(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
+pub(super) fn observe_revision(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
     let tip = translate::commit(put_files(world, files));
     goal_branch::hint_goal_branch(world, b"main");
     for _ in 0..BOUND {
@@ -828,8 +828,8 @@ fn accept_refuses_a_missing_exit_and_only_reoffers_for_a_landing_exit() {
     }
 }
 
-const EXIT_FILE: &[u8] = b".temper/ways/land.toml";
-const LAND_AT_ONCE: &[u8] = br"headline = 'Land it'
+pub(super) const EXIT_FILE: &[u8] = b".temper/ways/land.toml";
+pub(super) const LAND_AT_ONCE: &[u8] = br"headline = 'Land it'
 start = 'accept'
 takes = ['diff']
 [tasks.accept]
@@ -1571,7 +1571,7 @@ fn change_copy_bounds(world: &mut World, key: u8, seconds: u32, copies: u16) {
     assert_eq!(kinds::revision(&world.store.rows), against + 1);
 }
 
-fn chat_request() -> StartChat {
+pub(super) fn chat_request() -> StartChat {
     StartChat {
         project: PROJECT,
         words: b"Fix a typo in the docs".as_slice().into(),

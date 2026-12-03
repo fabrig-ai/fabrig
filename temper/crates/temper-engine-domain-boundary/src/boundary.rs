@@ -83,6 +83,8 @@ pub enum ForgeBriefKind {
     Home,
     Exits,
     Documents,
+    Ways,
+    Recipes,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.

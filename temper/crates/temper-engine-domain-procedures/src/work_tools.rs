@@ -10,6 +10,9 @@ use temper_engine_domain_ways::work::{Refusal, offers};
 use temper_protocol_ways::{Fault, Grant, GrantValue, read_grant};
 pub const OUTSIDE: &[u8] = b"recipe: this task has no work with a way";
 
+mod brief;
+pub use brief::start_brief;
+
 #[must_use]
 pub fn role(task: &tasks::RunContext) -> bool {
     task.ended_by == tasks::EndedBy::Standing

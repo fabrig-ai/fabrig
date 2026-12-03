@@ -8,6 +8,8 @@ use temper_engine_domain::ways::RECIPE_CHANGE;
 
 #[path = "use_tools/branch_base.rs"]
 mod branch_base;
+#[path = "use_tools/briefs.rs"]
+mod briefs;
 #[path = "use_tools/milestones.rs"]
 mod milestones;
 #[path = "use_tools/role_control.rs"]

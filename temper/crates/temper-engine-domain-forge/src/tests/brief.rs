@@ -1575,7 +1575,7 @@ fn landing_repairs_without_their_failure_answer_at_gather() {
 fn a_deferred_section_requires_its_own_read() {
     let (mut d, owner) = pending_checks();
     let mut out = Queue::uncapped();
-    brief::require_read(&mut d, SECTION, landing_ci(), &mut out);
+    brief::require_read(&mut d, SECTION, &landing_ci(), &mut out);
     assert!(out.is_empty(), "a section with its read stays pending");
     d.brief_fetches.remove(&owner).expect("section's checks read");
     outputs(
@@ -1588,7 +1588,7 @@ fn a_deferred_section_requires_its_own_read() {
             max_job_bytes: 512,
         },
     );
-    brief::require_read(&mut d, SECTION, landing_ci(), &mut out);
+    brief::require_read(&mut d, SECTION, &landing_ci(), &mut out);
     assert_eq!(
         out.pop(),
         Some(Request::BriefReadRefused {
