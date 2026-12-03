@@ -4,7 +4,7 @@ pub mod dashboard;
 mod latest;
 pub use latest::{LATEST_ROWS, LatestEvents, LatestKind, LatestRow};
 mod progress;
-pub use progress::{Progress, progress};
+pub use progress::{Progress, progress, progress_too_large};
 
 use super::{Request, welcome};
 use crate::pages::{Root, Routing};
@@ -236,18 +236,7 @@ impl Home {
         }
         match told {
             Told::Changed { handle } if self.status == StatusWatch::Watching(*handle) => {
-                self.document = match client.document(*handle) {
-                    Some(document) if document.state == jig_client::State::Ended => None,
-                    Some(document) => match document.latest {
-                        Some(Latest::Family(record)) => match forge::status::document(record, limits) {
-                            Some(document) if document.project == self.project => Some(Box::new(document)),
-                            Some(_) | None => None,
-                        },
-                        Some(Latest::Jig(_)) | None => None,
-                    },
-                    None => None,
-                };
-                self.status_delivered();
+                self.receive_status(client.document(*handle), limits);
                 true
             }
             Told::Ended { handle, .. } if self.status == StatusWatch::Watching(*handle) => {
@@ -298,6 +287,20 @@ impl Home {
             Look::Out(ours) => ours == key,
             Look::NotSent | Look::ToBegin | Look::Answered => false,
         }
+    }
+    fn receive_status(&mut self, document: Option<jig_client::Document<'_>>, limits: forge::Limits) {
+        self.document = match document {
+            Some(document) if document.too_large.is_some() => return,
+            Some(document) if document.state != jig_client::State::Ended => match document.latest {
+                Some(Latest::Family(record)) => match forge::status::document(record, limits) {
+                    Some(document) if document.project == self.project => Some(Box::new(document)),
+                    Some(_) | None => None,
+                },
+                Some(Latest::Jig(_)) | None => None,
+            },
+            Some(_) | None => None,
+        };
+        self.status_delivered();
     }
     fn status_delivered(&mut self) {
         let Some(document) = &self.document else { return };
@@ -354,6 +357,10 @@ impl Home {
             },
             Look::NotSent | Look::ToBegin | Look::Out(_) => Status::Unknown,
         }
+    }
+    pub(super) fn status_too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        let StatusWatch::Watching(handle) = self.status else { return None };
+        client.document(handle)?.too_large
     }
     pub(super) const fn status_answered(&self) -> bool {
         if let Look::ToBegin = self.look {
@@ -550,6 +557,7 @@ pub struct Facts {
 pub enum Status {
     Unknown,
     Shown(Box<w::ProjectStatus>),
+    TooLarge(jig_client::TooLarge),
 }
 #[derive(Debug, PartialEq, Eq)]
 pub enum Repository {
@@ -628,7 +636,7 @@ impl Facts {
     pub fn landed_since(&self) -> u64 {
         match &self.status {
             Status::Shown(document) => landed_since(document),
-            Status::Unknown => 0,
+            Status::Unknown | Status::TooLarge(_) => 0,
         }
     }
     /// The brief that covers new landings or was written since the previous sitting.
@@ -636,7 +644,7 @@ impl Facts {
     pub fn brief(&self) -> Option<&w::StatusBrief> {
         match &self.status {
             Status::Shown(document) if self.refreshing_from.is_none() => fresh_brief(document),
-            Status::Shown(_) | Status::Unknown => None,
+            Status::Shown(_) | Status::Unknown | Status::TooLarge(_) => None,
         }
     }
 
@@ -645,7 +653,7 @@ impl Facts {
     pub fn unpaid(&self) -> bool {
         match &self.status {
             Status::Shown(document) => document.unpaid,
-            Status::Unknown => false,
+            Status::Unknown | Status::TooLarge(_) => false,
         }
     }
 
@@ -657,7 +665,7 @@ impl Facts {
                 Some(at) => Some(Wall::from_nanos(*at)),
                 None => None,
             },
-            Status::Shown(_) | Status::Unknown => None,
+            Status::Shown(_) | Status::Unknown | Status::TooLarge(_) => None,
         }
     }
 
@@ -738,13 +746,16 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
     if !facts.to_begin()
         && let Some(home) = home
     {
-        facts.status = home.shown_status();
+        facts.status = match home.status_too_large(root.client()) {
+            Some(refused) => Status::TooLarge(refused),
+            None => home.shown_status(),
+        };
         facts.mode = home.mode();
         if home.document.is_some() {
             facts.refreshing_from = home.refreshing_from;
         }
         facts.decided = root.pages().decided(Some(project), wall);
-        facts.latest = latest::facts(root.pages(), project, wall);
+        facts.latest = latest::facts(root, project, wall);
         if let Some(row) = root.forge().away(project) {
             let end = row.ended(wall);
             let recent = match end {
@@ -754,7 +765,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
             if recent {
                 let landed = match &facts.status {
                     Status::Shown(status) => Some(status.main.saturating_sub(row.main)),
-                    Status::Unknown => None,
+                    Status::Unknown | Status::TooLarge(_) => None,
                 };
                 facts.spell = Some(Spell { since: row.since, end, landed });
             }

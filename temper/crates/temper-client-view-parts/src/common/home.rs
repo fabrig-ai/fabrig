@@ -171,7 +171,7 @@ pub fn top_line(w: &Words, facts: &Facts, times: &mut Times, mode: Mode) -> TopL
 
 #[must_use]
 pub fn landed_sentence(w: &Words, facts: &Facts, times: &mut Times) -> Box<[u8]> {
-    if facts.status == Status::Unknown {
+    if let Status::Unknown | Status::TooLarge(_) = facts.status {
         return Box::default();
     }
     match facts.landed_since() {

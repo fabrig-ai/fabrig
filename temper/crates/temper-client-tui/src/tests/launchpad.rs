@@ -197,6 +197,7 @@ struct Loading {
     staged: Option<Staged>,
     hold_findings: bool,
     findings: Option<Up>,
+    project_inbox: Option<skein_lib::Token>,
 }
 struct Staged {
     view: crate::View,
@@ -428,6 +429,10 @@ fn read_home(
                 }
                 if project.is_none() {
                     rail = Some(watch);
+                } else if project == Some(PROJECT)
+                    && let Some(loading) = &mut loading
+                {
+                    loading.project_inbox = Some(watch);
                 }
                 inbox_delivery(watch, matching_needs(needs, project))
             }
@@ -687,7 +692,7 @@ fn start_home(loading: &mut Loading) -> Domain {
     .0
 }
 fn all_start_reads() -> Domain {
-    start_home(&mut Loading { staged: None, hold_findings: false, findings: None })
+    start_home(&mut Loading { staged: None, hold_findings: false, findings: None, project_inbox: None })
 }
 
 #[expect(clippy::disallowed_methods, reason = "the frame print is validated UTF-8 for its row assertions")]
@@ -717,6 +722,7 @@ fn the_start_draws_all_sections_after_its_last_answer() {
         staged: Some(Staged { view: f::view(), tui: live_at(NOW), last: LoadRead::Other }),
         hold_findings: false,
         findings: None,
+        project_inbox: None,
     };
     start_home(&mut loading);
     let staged = loading.staged.unwrap();
@@ -733,7 +739,7 @@ fn the_start_draws_all_sections_after_its_last_answer() {
 
 #[test]
 fn the_start_draws_at_its_bound_then_takes_late_reads() {
-    let mut loading = Loading { staged: None, hold_findings: true, findings: None };
+    let mut loading = Loading { staged: None, hold_findings: true, findings: None, project_inbox: None };
     let mut root = start_home(&mut loading);
     let mut tui = live_at(NOW);
     let mut view = f::view();
@@ -758,7 +764,7 @@ fn returning_to_home_never_restarts_the_wait() {
         let mut root = if end == NOW {
             all_start_reads()
         } else {
-            start_home(&mut Loading { staged: None, hold_findings: true, findings: None })
+            start_home(&mut Loading { staged: None, hold_findings: true, findings: None, project_inbox: None })
         };
         let mut tui = live_at(NOW);
         let mut view = f::view();
@@ -2614,4 +2620,78 @@ fn named_launchpad_places_and_open_pages_follow_the_origin() {
         let url = skein_lib::bytes::concat(&[origin, b"/chats/9"]);
         assert_eq!(crate::focus(&view), Some(url.as_ref()));
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks adjacent lines on the terminal screen")]
+fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
+    use skein_ui_screen::{Focus, Frame, Size, render};
+    let mut loading = Loading { staged: None, hold_findings: false, findings: None, project_inbox: None };
+    let rows = project_needs(true, false);
+    let (mut root, rail) = read_home(
+        Some(true),
+        &[line(CHAT, b"Away mode", BRIEF_AT, false)],
+        &[],
+        &rows,
+        None,
+        Address::Home { project: PROJECT },
+        LEDE.as_bytes(),
+        false,
+        None,
+        Some(&mut loading),
+    );
+    let watch = loading.project_inbox.expect("project watch");
+    let tui = Tui::new(f::ADDRESS);
+    let print = |view: &crate::View| {
+        let size = Size { columns: 100, rows: 35 };
+        let mut frame = Frame::new(size);
+        render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut Focus::default(), &mut frame);
+        frame.print()
+    };
+    assert!(str::from_utf8(&print(&build(&root, &tui))).unwrap().contains("comma or semicolon?"));
+    for watch in [watch, rail.expect("standing inbox watch")] {
+        f::client(
+            &mut root,
+            jig_client::Event::Up {
+                up: Up::Watched {
+                    watch,
+                    event: c::WatchEvent::TooLarge {
+                        refused: jig_client::TooLarge { field: "Charter.alternatives", bound: 16 },
+                        digest: Some([1; 32]),
+                    },
+                },
+            },
+        );
+    }
+    let printed = print(&build(&root, &tui));
+    let frame = str::from_utf8(&printed).unwrap();
+    let lines: Box<[_]> = frame.lines().map(str::trim).collect();
+    let notice = "This couldn't be shown: it's too large to read.";
+    assert!(
+        lines
+            .windows(3)
+            .any(|lines| lines == ["Needs you", notice, "Needs you: Charter.alternatives passes its bound of 16.",]),
+        "{frame}"
+    );
+    for still_shown in [SENTENCE, "Away mode", "Start", "Live"] {
+        assert!(frame.contains(still_shown), "missing {still_shown}: {frame}");
+    }
+    assert!(!frame.contains("comma or semicolon?"));
+    assert!(!frame.contains("1 need you"));
+    let mut document = inbox();
+    document.needs = matching_needs(&rows, Some(PROJECT));
+    document.cached_needs = document.needs.len();
+    f::client(
+        &mut root,
+        jig_client::Event::Up {
+            up: Up::Watched {
+                watch,
+                event: c::WatchEvent::Document { value: c::Delivery::Inbox(Box::new(document)), digest: [2; 32] },
+            },
+        },
+    );
+    let printed = print(&build(&root, &tui));
+    let healed = str::from_utf8(&printed).unwrap();
+    assert!(healed.contains("comma or semicolon?"));
+    assert!(!healed.contains(notice));
 }

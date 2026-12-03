@@ -41,7 +41,19 @@ pub fn main(
         None => None,
     };
     let lines = recent(session, times, project);
-    if parts.list
+    let too_large = match inbox {
+        Some(inbox) => inbox.too_large(root.client()),
+        None => None,
+    };
+    if let Some(refused) = too_large {
+        let heading = w.say(Word::NeedsYou, &[]);
+        b.open(Role::Region);
+        b.name(&heading);
+        ask::text(b, Role::Heading { level: 1 }, &heading, look::HOME_HEAD);
+        crate::common::too_large::part(b, w, &heading, refused);
+        b.close();
+        ask::answered_lines(b, &lines, w, bindings);
+    } else if parts.list
         && let Some(inbox) = inbox
     {
         flow(b, root, w, bindings, times, inbox, &lines, rows, sign_in);
@@ -62,34 +74,45 @@ pub fn main(
             b.close();
         }
     }
+    if let Some(inbox) = inbox {
+        super::findings::refused_list(b, root, w, inbox.filter);
+    }
     if parts.only {
         super::only_you::main(b, root, w, bindings);
     }
-    if parts.decided {
-        decided(b, root, w, bindings, times);
-    }
-    if parts.tell
-        && let Some(project) = match inbox {
-            Some(inbox) => inbox.filter.project,
-            None => None,
+    decided(b, root, w, bindings, times);
+    if let Some(project) = project {
+        if let Some(refused) = session.findings().project_too_large(project) {
+            let heading = w.say(Word::TellTitle, &[]);
+            b.open(Role::Region);
+            b.name(&heading);
+            ask::text(b, Role::Heading { level: 2 }, &heading, look::HOME_HEAD);
+            crate::common::too_large::part(b, w, &heading, refused);
+            b.close();
+        } else if parts.tell {
+            super::tell::region(b, root, w, bindings, project);
         }
-    {
-        super::tell::region(b, root, w, bindings, project);
     }
     crate::confirm::main(b, root, w, bindings, rows);
     b.close();
 }
 
 pub(crate) fn decided(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, times: &mut Times) {
-    let facts = parts::needs_facts(root, times.now);
-    if !parts::needs(&facts).decided {
-        return;
-    }
     let project = match root.pages().inbox() {
         Some(inbox) => inbox.filter.project,
         None => None,
     };
-    if let Some(shown) = root.pages().decided(project, times.now) {
+    let refused = root.pages().decided_too_large(project);
+    let heading = w.say(Word::AllHomeDecidedTitle, &[]);
+    for refused in refused {
+        b.open(Role::Region);
+        b.name(&heading);
+        crate::common::too_large::part(b, w, &heading, refused);
+        b.close();
+    }
+    if parts::needs(&parts::needs_facts(root, times.now)).decided
+        && let Some(shown) = root.pages().decided(project, times.now)
+    {
         super::decided::main(b, root, w, bindings, project, &shown, times);
     }
 }
@@ -396,6 +419,9 @@ fn card_main(
     }
     if let Some(group) = &group {
         super::findings::group_rows(b, group, w, bindings, times);
+    } else {
+        let need = temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card));
+        super::findings::group_refused(b, root, w, need);
     }
     context(b, root, &asked, w, rows);
     ask::whole_parts(b, &asked, w, bindings);

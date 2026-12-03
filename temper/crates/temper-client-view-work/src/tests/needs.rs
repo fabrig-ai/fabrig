@@ -453,3 +453,87 @@ fn a_follow_survives_only_its_project_or_unfiltered_needs() {
         assert_eq!(session.all(inbox, root.forge().approvals()).len(), count, "{filter:?}");
     }
 }
+
+#[test]
+fn opening_inbox_names_its_refusal_in_both_shells_and_heals() {
+    use crate::{bindings::Bindings, forge_sign_in::Forges, pages::inbox, words::Times};
+    use jig_client::{TooLarge, Up, contract as c};
+    use skein_lib::Wall;
+    use skein_ui::{Builder, Role};
+
+    let mut page = f::ReadPage::new(d::Address::Inbox { filter: d::address::Filter::ALL });
+    let watch = page.inbox.expect("inbox watch");
+    let entries = page.root.pages().inbox().unwrap().entries;
+    assert!(page.root.client().document(entries).unwrap().latest.is_none());
+    page.up(Up::Watched {
+        watch,
+        event: c::WatchEvent::TooLarge {
+            refused: TooLarge { field: "Charter.alternatives", bound: 16 },
+            digest: Some([1; 32]),
+        },
+    });
+    let draw = |root: &d::Domain, words: &crate::words::Words| {
+        let mut b = Builder::new(&f::tree_limits());
+        inbox::main(&mut b, root, words, &mut Bindings::new(128), 32, &mut Times::new(Wall::EPOCH), &Forges::new());
+        b.finish()
+    };
+    let line = b"This couldn't be shown: it's too large to read.";
+    let details = b"Needs you: Charter.alternatives passes its bound of 16.";
+    let browser = draw(&page.root, &f::browser_words());
+    assert!(f::find(&browser, Role::Status, line).is_some());
+    let at = browser
+        .nodes()
+        .iter()
+        .position(|node| node.role == Role::Disclosure && node.name.as_deref() == Some(b"Details"))
+        .expect("refusal disclosure");
+    let held = super::inbox::subtree(&browser, at);
+    assert_eq!(f::nodes_text(held).as_ref(), details);
+    let term = draw(&page.root, &f::words());
+    let mut printed = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
+    skein_ui_text::render(&term, b"temper", None, &mut printed);
+    let lines: Vec<_> = printed.text.as_slice().split(|byte| *byte == b'\n').collect();
+    assert!(lines.windows(2).any(|pair| pair == [line.as_slice(), details.as_slice()]));
+    assert!(f::find(&term, Role::Disclosure, b"Details").is_none());
+    assert!(f::find(&term, Role::Paragraph, b"Updates: Charter.alternatives passes its bound of 16.").is_some());
+
+    let entry = super::documents::entry(
+        c::ObjectKey::Question { task: f::INBOX_TASK, message: f::INBOX_QUESTION },
+        f::PROJECT,
+        1,
+        Wall::EPOCH,
+        None,
+    );
+    let inbox = super::documents::inbox(
+        skein_lib::List::from_boxed(Box::new([entry])),
+        1,
+        c::Count { value: 0, limited: false },
+        0,
+        false,
+    );
+    page.up(Up::Watched {
+        watch,
+        event: c::WatchEvent::Document { value: c::Delivery::Inbox(Box::new(inbox)), digest: [2; 32] },
+    });
+    page.collect();
+    let read = page
+        .reads
+        .iter()
+        .find(|(_, read)| *read == c::Read::Question { task: f::INBOX_TASK, message: f::INBOX_QUESTION })
+        .expect("question read")
+        .0;
+    let question = c::Question {
+        task: f::task::document().chip,
+        from: None,
+        message: f::INBOX_QUESTION,
+        words: c::DocumentText::complete(c::Text::new(b"Which path?".as_slice().into(), 32).unwrap()),
+        since: Wall::EPOCH,
+        acts: skein_lib::List::with_capacity(0),
+        ending: None,
+    };
+    page.answer(read, c::ReadResult::Value(c::ReadValue::Question(Box::new(question))));
+    for (words, role) in [(f::browser_words(), Role::Status), (f::words(), Role::Paragraph)] {
+        let tree = draw(&page.root, &words);
+        assert!(f::find(&tree, role, line).is_none());
+        assert!(skein_lib::bytes::find(&f::text(&tree), b"Which path?").is_some());
+    }
+}

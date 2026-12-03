@@ -212,6 +212,9 @@ fn text(b: &mut Builder, role: Role, bytes: &[u8], style: Option<Style>) {
     b.text(Run::Plain, bytes);
     b.close();
 }
+pub(crate) fn too_large(b: &mut Builder, words: &Words, subject: &[u8], refused: jig_client::TooLarge) {
+    temper_client_view_parts::common::too_large::part(b, words.view(), subject, refused);
+}
 fn sign_in_line(tui: &Tui, root: &Domain, words: &Words) -> Option<(Box<[u8]>, Style)> {
     match tui.signing() {
         Signing::Idle => None,
@@ -996,7 +999,9 @@ fn page_address(origin: &crate::Origin, page: &Address) -> Box<[u8]> {
 fn has_needs(root: &Domain) -> bool {
     let Address::Home { project } = *root.pages().address() else { return false };
     let Some(inbox) = root.pages().inbox() else { return false };
-    inbox.filter.project == Some(project) && !root.pages().needs().needs(inbox, root.forge().approvals()).is_empty()
+    inbox.filter.project == Some(project)
+        && inbox.too_large(root.client()).is_none()
+        && !root.pages().needs().needs(inbox, root.forge().approvals()).is_empty()
 }
 /// The whole web address of the displayed focus (client/tui/pages/README.md).
 #[must_use]

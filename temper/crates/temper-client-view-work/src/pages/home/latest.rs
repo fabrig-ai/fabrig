@@ -24,6 +24,9 @@ pub(super) fn draw(
             None => expires,
         });
     }
+    for refused in latest.refused.into_iter().flatten() {
+        crate::common::too_large::part(b, w, &heading, refused);
+    }
     for row in &latest.rows {
         draw_row(b, w, row, times);
     }

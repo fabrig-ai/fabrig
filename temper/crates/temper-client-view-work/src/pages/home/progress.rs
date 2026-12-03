@@ -5,7 +5,7 @@ use skein_lib::{List, Wall};
 use skein_ui::{Builder, Fraction, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::home::{Progress, progress},
+    pages::home::{Progress, progress, progress_too_large},
 };
 
 const ROWS: u32 = 4;
@@ -16,6 +16,17 @@ pub(super) fn draw(b: &mut Builder, w: &Words, root: &Domain, status: &Status, t
     b.style(look::HOME_PROGRESS);
     b.name(&heading);
     open_section_head(b, &heading);
+    let too_large = match status {
+        Status::TooLarge(refused) => Some(*refused),
+        Status::Shown(status) if status.brief.is_some() => progress_too_large(root, status.project),
+        Status::Shown(_) | Status::Unknown => None,
+    };
+    if let Some(refused) = too_large {
+        b.close();
+        crate::common::too_large::part(b, w, &heading, refused);
+        b.close();
+        return;
+    }
     let mut filled = 0;
     if let Status::Shown(status) = status
         && let Some(brief) = &status.brief

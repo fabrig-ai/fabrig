@@ -21,10 +21,10 @@ pub fn answered(root: &dyn Root, project: u32) -> bool {
         && inbox.needs_answered(client)
         && approvals.known()
         && left_off.answered(client)
-        && home.status_answered()
+        && (home.status_answered() || home.status_too_large(client).is_some())
         && team::launchpad_answered(root, project)
         && root.forge().ways(project).is_some()
-        && pages.needs().launchpad_answered(inbox, approvals)
+        && (inbox.too_large(client).is_some() || pages.needs().launchpad_answered(inbox, approvals))
 }
 
 /// The selected project's open needs, once its inbox watch has delivered.
@@ -34,6 +34,7 @@ pub fn needs(root: &dyn Root, project: u32) -> super::home::Needs {
     if let Some(inbox) = pages.inbox()
         && inbox.filter.project == Some(project)
         && inbox.known()
+        && inbox.too_large(root.client()).is_none()
     {
         return pages.needs().counted(inbox, root.forge().approvals());
     }
@@ -259,9 +260,15 @@ impl LeftOff {
     pub fn goals<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
         tasks(client, self.goals)
     }
+    /// These two watches contribute independent rows to Left off.
+    #[must_use]
+    pub fn too_large(&self, client: &Client) -> [Option<jig_client::TooLarge>; 2] {
+        [task_refusal(client, self.chats), task_refusal(client, self.goals)]
+    }
     fn answered(&self, client: &Client) -> bool {
-        (self.chat_query.is_none() || self.chats(client).is_some())
-            && (self.goal_query.is_none() || self.goals(client).is_some())
+        let [chats, goals] = self.too_large(client);
+        (self.chat_query.is_none() || self.chats(client).is_some() || chats.is_some())
+            && (self.goal_query.is_none() || self.goals(client).is_some() || goals.is_some())
     }
     pub(super) fn configure(&mut self, me: Option<&c::Me>, limits: &Limits, out: &mut Queue<Request>) {
         let Some(me) = me else { return };
@@ -319,9 +326,12 @@ impl LeftOff {
         }
     }
 }
+fn task_refusal(client: &Client, handle: Handle) -> Option<jig_client::TooLarge> {
+    client.document(handle)?.too_large
+}
 fn tasks(client: &Client, handle: Handle) -> Option<&c::Tasks> {
     let document = client.document(handle)?;
-    if document.state == jig_client::State::Ended {
+    if document.state == jig_client::State::Ended || document.too_large.is_some() {
         return None;
     }
     match document.latest {

@@ -209,6 +209,11 @@ fn brief(
 ) {
     b.open(Role::Slot);
     b.style(look::HOME_BRIEF);
+    if let Status::TooLarge(refused) = facts.status {
+        crate::common::too_large::part(b, w, &w.say(Word::HomeBrief, &[]), refused);
+        b.close();
+        return;
+    }
     let headline = match away {
         Some(away) => away.headline,
         None => landed_sentence(w, facts, times),
@@ -247,7 +252,7 @@ fn brief(
     b.close();
     let writing = match &facts.status {
         Status::Shown(status) => status.writing,
-        Status::Unknown => false,
+        Status::Unknown | Status::TooLarge(_) => false,
     };
     let byline = if let Some(brief) = brief {
         let at = times.say(w, TimeForm::Clock, skein_lib::Wall::from_nanos(brief.at));
@@ -361,7 +366,15 @@ fn row_words(b: &mut Builder, w: &Words, title: &[u8], when: &[u8]) {
 fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
     use jig_client::contract::EndedGroup;
     let chats = root.pages().chats();
+    let refused = match chats {
+        Some(chats) => match root.client().document(chats.live) {
+            Some(document) => document.too_large,
+            None => None,
+        },
+        None => None,
+    };
     let (live, page) = match chats {
+        Some(chats) if refused.is_some() => (None, chats.page.as_ref()),
         Some(chats) => (chats.live(root.client()), chats.page.as_ref()),
         None => (None, None),
     };
@@ -394,9 +407,13 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
         b.close();
     }
     b.close();
+    if let Some(refused) = refused {
+        crate::common::too_large::part(b, w, &w.say(Word::Chats, &[]), refused);
+    }
     if count == 0 {
         if let Some(chats) = chats
             && chats.known(root.client())
+            && refused.is_none()
         {
             text(b, Role::Paragraph, &w.say(Word::NoChats, &[]), Some(look::HOME_EMPTY));
         }
@@ -437,7 +454,14 @@ fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, facts
     if facts.to_begin() {
         return;
     }
-    let Status::Shown(status) = &facts.status else { return };
+    let status = match &facts.status {
+        Status::Shown(status) => status,
+        Status::TooLarge(refused) => {
+            crate::common::too_large::part(b, w, &w.say(Word::RailHome, &[]), *refused);
+            return;
+        }
+        Status::Unknown => return,
+    };
     let branch = status.branch.as_ref();
     let branch = if branch.is_empty() { None } else { Some(branch) };
     let red = [branch.unwrap_or(b"")];

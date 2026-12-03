@@ -17,6 +17,16 @@ use temper_client_domain::{
     },
 };
 
+/// A watch's refused field and bound, with the part's own heading as its subject.
+#[must_use]
+pub fn too_large_details(w: &Words, subject: &[u8], too_large: jig_client::TooLarge) -> Box<[u8]> {
+    use skein_ui::phrases::Hole;
+    w.say(
+        crate::words::Word::PartTooLargeReason,
+        &[Hole::Name(subject.into()), Hole::Name(too_large.field.as_bytes().into()), Hole::Number(too_large.bound)],
+    )
+}
+
 /// A chat's whole name, or its short heading, for the rename field.
 #[must_use]
 pub fn name_to_edit(chip: &c::Chip) -> Box<[u8]> {

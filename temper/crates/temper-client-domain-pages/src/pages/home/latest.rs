@@ -1,5 +1,5 @@
 //! Dashboard's newest events (temper/docs/design/client/pages/home.md, 1.1, Latest).
-use super::super::{Pages, changes, decided};
+use super::super::{Root, changes, decided};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
 use skein_lib::{List, Map, Set, Wall};
@@ -10,12 +10,13 @@ pub const LATEST_ROWS: u32 = 5;
 pub struct LatestEvents {
     pub rows: Box<[LatestRow]>,
     pub expires: Option<Wall>,
+    pub refused: [Option<jig_client::TooLarge>; 2],
 }
 
 impl LatestEvents {
     #[must_use]
     pub fn empty() -> Self {
-        Self { rows: Box::default(), expires: None }
+        Self { rows: Box::default(), expires: None, refused: [None, None] }
     }
 }
 
@@ -39,18 +40,24 @@ struct Candidate<'a> {
     landed_goal: Option<u64>,
 }
 
-pub(super) fn facts(pages: &Pages, project: u32, wall: Wall) -> LatestEvents {
-    let landings = match pages.changes() {
-        Some(changes) if changes.project == project => match changes.state() {
-            changes::State::Shown(panel) => panel.landed_default.as_slice(),
-            changes::State::Loading | changes::State::Ended => &[],
-        },
-        Some(_) | None => &[],
+pub(super) fn facts(root: &dyn Root, project: u32, wall: Wall) -> LatestEvents {
+    let pages = root.pages();
+    let (landings, changes_too_large) = match pages.changes() {
+        Some(changes) if changes.project == project => {
+            let refused = changes.too_large(root.client());
+            let rows = match changes.state() {
+                changes::State::Shown(panel) if refused.is_none() => panel.landed_default.as_slice(),
+                changes::State::Loading | changes::State::Shown(_) | changes::State::Ended => &[],
+            };
+            (rows, refused)
+        }
+        Some(_) | None => (&[][..], None),
     };
     // Read the document, not Decided for you's seven rows: non-starts do not count here.
-    let decisions = match pages.decisions(project) {
-        decided::Document::Delivered(document) => document.rows.as_slice(),
-        decided::Document::Unwatched | decided::Document::Unknown | decided::Document::Ended => &[],
+    let (decisions, decided_too_large) = match pages.decisions(project) {
+        decided::Document::Delivered(document) => (document.rows.as_slice(), None),
+        decided::Document::TooLarge(refused) => (&[][..], Some(refused)),
+        decided::Document::Unwatched | decided::Document::Unknown | decided::Document::Ended => (&[][..], None),
     };
     let bound = u32::try_from(landings.len().saturating_add(decisions.len())).expect("two bounded documents fit");
     let mut candidates = Map::with_capacity(bound);
@@ -91,5 +98,5 @@ pub(super) fn facts(pages: &Pages, project: u32, wall: Wall) -> LatestEvents {
             break;
         }
     }
-    LatestEvents { rows: rows.into_boxed(), expires }
+    LatestEvents { rows: rows.into_boxed(), expires, refused: [changes_too_large, decided_too_large] }
 }

@@ -100,6 +100,9 @@ impl Changes {
     pub const fn state(&self) -> &State {
         &self.state
     }
+    pub(super) fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.handle?)?.too_large
+    }
     /// The goal named by a listed change's row.
     #[must_use]
     pub fn goal(&self, task: u64) -> Option<u64> {

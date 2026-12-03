@@ -45,6 +45,9 @@ pub enum NeedAct {
 #[must_use]
 pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
     let Some(inbox) = root.pages().inbox() else { return Box::default() };
+    if inbox.too_large(root.client()).is_some() {
+        return Box::default();
+    }
     let needs = root.pages().needs().needs(inbox, root.forge().approvals());
     let mut prompts = List::with_capacity(u32::try_from(needs.len()).expect("needs fit"));
     let forges = Forges::new();

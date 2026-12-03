@@ -2318,6 +2318,7 @@ fn home_watches_decided_while_open() {
             let watched = match f.root.pages().decisions(project) {
                 Document::Unwatched => false,
                 Document::Unknown | Document::Delivered(_) => true,
+                Document::TooLarge(_) => panic!("wanted project {project} was too large"),
                 Document::Ended => panic!("wanted project {project} was refused"),
             };
             assert_eq!(watched, expected.contains(&project), "{address:?}: project {project}");

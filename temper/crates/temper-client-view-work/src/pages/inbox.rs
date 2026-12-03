@@ -33,6 +33,10 @@ fn control(b: &mut Builder, bindings: &mut Bindings, role: Role, name: &[u8], ac
     }
     b.close();
 }
+#[expect(
+    clippy::too_many_lines,
+    reason = "the two inbox sections keep their counts, filters, rows and refusal in order"
+)]
 pub fn main(
     b: &mut Builder,
     root: &Domain,
@@ -57,11 +61,20 @@ pub fn main(
         b.close();
         return;
     };
+    let refused = inbox.too_large(root.client());
     for heading in [Word::NeedsYou, Word::InboxUpdates] {
         b.open(Role::Slot);
         b.style(look::HEADING);
         text(b, Role::Heading { level: 2 }, &words.say(heading, &[]));
         let updates = heading == Word::InboxUpdates;
+        if let Some(refused) = refused {
+            if !updates {
+                filters(b, root, inbox.filter, words, bindings);
+            }
+            b.close();
+            crate::common::too_large::part(b, words, &words.say(heading, &[]), refused);
+            continue;
+        }
         let mut count = 0_u64;
         for card in &inbox.cards {
             if updates && (card.group == InboxGroup::Results || card.group == InboxGroup::Replies) {
@@ -135,6 +148,7 @@ pub fn main(
             b.close();
         }
     }
+    super::findings::refused_list(b, root, words, inbox.filter);
     recent_answers(b, root, words, bindings, times, inbox.filter.project);
     super::needs::decided(b, root, words, bindings, times);
     crate::confirm::main(b, root, words, bindings, rows);

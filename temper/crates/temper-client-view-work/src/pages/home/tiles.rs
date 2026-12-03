@@ -38,7 +38,7 @@ pub(super) fn draw(
             flight.line(w.say(Word::HomeTileOther, &[Hole::Number(u64::from(counts.other))]));
         }
     }
-    flight.draw(b, w, bindings);
+    flight.draw(b, w, bindings, facts.flight_too_large);
 
     let mut blocked = Tile::new(
         w,
@@ -60,8 +60,12 @@ pub(super) fn draw(
             }
         }
     }
-    blocked.draw(b, w, bindings);
+    blocked.draw(b, w, bindings, facts.blocked_too_large);
 
+    let status_too_large = match status {
+        Status::TooLarge(refused) => Some(*refused),
+        Status::Unknown | Status::Shown(_) => None,
+    };
     let mut queue = Tile::new(w, Word::HomeLandingQueue, Address::Changes { project });
     if let Status::Shown(status) = status {
         queue.number(status.queued, false);
@@ -81,7 +85,7 @@ pub(super) fn draw(
             queue.add(w.say(Word::ChangesRed, &[Hole::Name(branch)]), true);
         }
     }
-    queue.draw(b, w, bindings);
+    queue.draw(b, w, bindings, status_too_large);
 
     let mut landed = Tile::new(w, Word::HomeLandedToday, Address::Changes { project });
     if let Some(today) = facts.today {
@@ -94,7 +98,7 @@ pub(super) fn draw(
             landed.hours = Some(today);
         }
     }
-    landed.draw(b, w, bindings);
+    landed.draw(b, w, bindings, status_too_large);
     b.close();
 }
 
@@ -138,14 +142,22 @@ impl Tile {
         self.lines.push(Line { words, red }).expect("at most four tile lines");
     }
 
-    fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings) {
+    fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings, refused: Option<jig_client::TooLarge>) {
+        if refused.is_some() {
+            b.open(Role::Slot);
+        }
         let binding = bindings.insert(Act::Go { address: self.address.clone() });
         crate::bindings::link(b, &self.label, binding);
         match w.shell {
-            Shell::Browser => self.browser(b, w),
+            Shell::Browser if refused.is_none() => self.browser(b, w),
+            Shell::Browser => super::text(b, Role::Text, &self.label, Some(look::HOME_TILE_LABEL)),
             Shell::Terminal => b.text(Run::Plain, &self.terminal()),
         }
         b.close();
+        if let Some(refused) = refused {
+            crate::common::too_large::part(b, w, &self.label, refused);
+            b.close();
+        }
     }
 
     fn browser(&self, b: &mut Builder, w: &Words) {

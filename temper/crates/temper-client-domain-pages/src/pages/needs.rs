@@ -443,7 +443,7 @@ impl Session {
     #[must_use]
     pub fn count(&self, client: &Client, approvals: &Approvals, project: u32) -> Count {
         let Some(document) = client.document(handle()) else { return Count::default() };
-        if !self.watching || document.state == State::Ended {
+        if !self.watching || document.state == State::Ended || document.too_large.is_some() {
             return Count::default();
         }
         let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = document.latest else { return Count::default() };
@@ -461,10 +461,20 @@ impl Session {
                 || self.findings.cut(Some(project)),
         }
     }
+    pub(super) fn project_too_large(&self, client: &Client, project: u32) -> Option<jig_client::TooLarge> {
+        let held = self.project.as_ref()?;
+        if held.number != project || held.ended {
+            return None;
+        }
+        client.document(held.handle)?.too_large
+    }
     /// On Home the project's watch gives the full count, without reading cards left off its window.
     pub(super) fn project_count(&self, client: &Client, approvals: &Approvals, project: u32) -> Option<Count> {
         let held = self.project.as_ref()?;
         if held.number != project {
+            return None;
+        }
+        if client.document(held.handle)?.too_large.is_some() {
             return None;
         }
         let inbox = held.latest(client)?;
@@ -485,7 +495,7 @@ impl Session {
     #[must_use]
     pub fn count_across(&self, client: &Client, approvals: &Approvals) -> Count {
         let Some(document) = client.document(handle()) else { return Count::default() };
-        if !self.watching || document.state == State::Ended {
+        if !self.watching || document.state == State::Ended || document.too_large.is_some() {
             return Count::default();
         }
         let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = document.latest else { return Count::default() };
