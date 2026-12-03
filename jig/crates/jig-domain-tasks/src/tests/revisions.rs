@@ -1803,6 +1803,87 @@ fn a_move_sets_the_newest_for_those_that_may_and_counts_those_that_stay() {
     assert_eq!(h.domain.holders(3), 2);
 }
 
+const ABSENCE_TASK: u64 = 1;
+const REORDERED_TASK: u64 = 2;
+const LATER_TASK: u64 = 3;
+const MOVE_HELD: u32 = 1;
+const MOVE_NEWEST: u32 = 2;
+
+fn bound_move_cohort(conversation: bool) -> (Harness, Box<[crate::CharterModels]>) {
+    use crate::tests::effort_names;
+
+    let mut h = Harness::new();
+    let mut charters = versions(&[(EFFORT_CHARTER, MOVE_HELD, Some(&[OTHER_MODEL, EFFORT_MODEL]))]);
+    charters[0].efforts = Box::new([Box::default(), effort_names(&[b"high", b"low", b"medium"])]);
+    h.send(Event::Charters { newest: MOVE_HELD, efforts: charters[0].efforts.clone(), charters: charters.clone() });
+    let absent = settings_agent(ABSENCE_TASK, OTHER_MODEL);
+    let mut reordered = settings_agent(REORDERED_TASK, EFFORT_MODEL);
+    let choice = reordered.llm.as_mut().expect("explicit choice");
+    choice.main.effort = Some(0); // high
+    let mut later = reordered.clone();
+    later.number = LATER_TASK;
+    let choice = later.llm.as_mut().expect("explicit choice");
+    choice.later = Some(crate::LlmLater {
+        main: choice.main,
+        subagents: Box::new([crate::ModelEffort { effort: Some(1), ..choice.main }]), // low
+    });
+    h.make(
+        [absent, reordered, later]
+            .into_iter()
+            .map(|mut member| {
+                member.flags.conversation = conversation;
+                member
+            })
+            .collect(),
+    );
+    let mut newest = charters[0].clone();
+    newest.revision = MOVE_NEWEST;
+    newest.efforts = Box::new([effort_names(&[b"low"]), effort_names(&[b"medium", b"high"])]);
+    (h, Box::new([charters[0].clone(), newest]))
+}
+
+#[test]
+fn bound_effort_moves_predict_the_same_holders_and_keep_prepared_work() {
+    let (mut h, charters) = bound_move_cohort(false);
+    let retained = [selected_effort(0, b"high")];
+    assert_eq!(h.domain.task(ABSENCE_TASK).unwrap().effort_names(), Some(&[][..]));
+    assert_eq!(h.domain.task(REORDERED_TASK).unwrap().effort_names(), Some(retained.as_slice()));
+    let saved = [selected_effort(0, b"high"), selected_effort(1, b"low")];
+    assert_eq!(h.domain.task(LATER_TASK).unwrap().effort_names(), Some(saved.as_slice()));
+    h.send(Event::Prepare { reply_to: to(), task: REORDERED_TASK });
+    let mut held = skein_lib::Map::with_capacity(crate::tests::KEPT.revisions + 1);
+    h.domain.held_after_moves(None, MOVE_NEWEST, &charters, None, &mut held);
+    assert_eq!(held.iter().map(|(&revision, ())| revision).collect::<Vec<_>>(), [MOVE_HELD]);
+    assert_eq!(h.domain.incompatible_charters(&charters, 2), (Box::from([ABSENCE_TASK, LATER_TASK]), 0));
+    h.send(Event::Charters { newest: MOVE_NEWEST, efforts: charters[1].efforts.clone(), charters });
+    let out = h.send(Event::MoveToNewest { from: None });
+    assert!(out.contains(&Request::MovedToNewest { moved: 1, stayed: 2 }), "{out:?}");
+    for number in [ABSENCE_TASK, LATER_TASK] {
+        assert_eq!(h.domain.task(number).unwrap().settings, crate::SettingsRevision { task: MOVE_HELD, run: None });
+    }
+    let row = h.domain.task(REORDERED_TASK).unwrap();
+    assert_eq!(row.settings, crate::SettingsRevision { task: MOVE_NEWEST, run: Some(MOVE_HELD) });
+    assert_eq!(row.effort_names(), Some(retained.as_slice()));
+    assert_eq!(h.domain.holders(MOVE_HELD), 3);
+    assert_eq!(h.domain.holders(MOVE_NEWEST), 1);
+    let out = h.send(Event::MoveToNewest { from: Some(MOVE_HELD) });
+    assert!(out.contains(&Request::MovedToNewest { moved: 0, stayed: 2 }), "{out:?}");
+}
+
+#[test]
+fn conversation_preparation_checks_absence_and_the_later_subagents_bound_name() {
+    let (mut h, charters) = bound_move_cohort(true);
+    h.send(Event::Charters { newest: MOVE_NEWEST, efforts: charters[1].efforts.clone(), charters });
+    for (number, revision) in [(ABSENCE_TASK, MOVE_HELD), (REORDERED_TASK, MOVE_NEWEST), (LATER_TASK, MOVE_HELD)] {
+        let out = h.send(Event::Prepare { reply_to: to(), task: number });
+        assert!(out.contains(&Request::Done { reply_to: to() }), "{out:?}");
+        assert_eq!(
+            h.domain.task(number).unwrap().settings,
+            crate::SettingsRevision { task: revision, run: Some(revision) }
+        );
+    }
+}
+
 #[test]
 fn move_from_one_revision_leaves_the_others() {
     let mut h = Harness::new();

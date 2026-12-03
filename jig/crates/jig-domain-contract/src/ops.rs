@@ -1357,6 +1357,8 @@ pub struct ModelMove {
     /// The effort a choice naming none takes: the stock model's default,
     /// or `None` when it declares no efforts.
     pub unset: Option<u8>,
+    /// The stock model's declared effort names, in the order its tokens use.
+    pub stock_efforts: Box<[skein_lib::Name<32>]>,
     /// The faster speeds the stock model declares, by name.
     pub speeds: Box<[skein_lib::Name<32>]>,
 }
@@ -1381,25 +1383,30 @@ impl ModelMoves {
         Models::Named((bits & !removed) | added)
     }
 
-    /// Move the choice to the stock number, taking its mapped effort and retaining available speeds.
+    /// The stock return for a source model, including a return at the same number.
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step code scans the bounded return table without a closure")]
+    pub fn returning(&self, model: u8) -> Option<&ModelMove> {
+        for moved in &self.moves {
+            if model == moved.from {
+                return Some(moved);
+            }
+        }
+        None
+    }
+
+    /// Remap a positional intention across a number change. At the same number it
+    /// remains positional until admission, including across repeated completion of an edit.
     #[must_use]
     pub fn choice(&self, mut value: ModelEffort) -> ModelEffort {
-        for moved in &self.moves {
-            if value.model != moved.from {
-                continue;
-            }
-            value.model = moved.to;
+        if let Some(moved) = self.returning(value.model)
+            && moved.from != moved.to
+        {
+            value = moved.stock_model(value);
             value.effort = match value.effort {
                 Some(at) => moved.efforts.get(usize::from(at)).copied().unwrap_or(moved.unset),
                 None => moved.unset,
             };
-            if let Some(speed) = value.speed
-                && speed.as_bytes() != STANDARD_SPEED
-                && !moved.speeds.contains(&speed)
-            {
-                value.speed = None;
-            }
-            break;
         }
         value
     }
@@ -1416,6 +1423,41 @@ impl ModelMoves {
                 *choice = self.choice(*choice);
             }
         }
+    }
+}
+
+impl ModelMove {
+    fn stock_model(&self, mut value: ModelEffort) -> ModelEffort {
+        value.model = self.to;
+        if let Some(speed) = value.speed
+            && speed.as_bytes() != STANDARD_SPEED
+            && !self.speeds.contains(&speed)
+        {
+            value.speed = None;
+        }
+        value
+    }
+
+    /// Rekey an admitted selection by name, or take the stock default if that name is absent.
+    #[must_use]
+    pub fn bound_choice(
+        &self,
+        value: ModelEffort,
+        name: Option<skein_lib::Name<32>>,
+    ) -> (ModelEffort, Option<skein_lib::Name<32>>) {
+        let mut stock = self.stock_model(value);
+        stock.effort = self.unset;
+        if let Some(name) = name {
+            for (at, level) in self.stock_efforts.iter().enumerate() {
+                if *level == name {
+                    stock.effort = Some(u8::try_from(at).expect("bounded stock effort position"));
+                    return (stock, Some(name));
+                }
+            }
+        }
+        let Some(at) = stock.effort else { return (stock, None) };
+        let name = *self.stock_efforts.get(usize::from(at)).expect("declared stock default");
+        (stock, Some(name))
     }
 }
 

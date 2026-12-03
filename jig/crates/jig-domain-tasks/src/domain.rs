@@ -207,8 +207,8 @@ impl Domain {
         crate::escalation::project_contexts(self, limits, project)
     }
 
-    /// One bounded walk returning the first tasks incompatible with prospective charters,
-    /// plus the exact count omitted (domain/engine/settings.md, 2).
+    /// The first live agent tasks that cannot move to the latest prospective
+    /// charter versions, without a stock return, plus the exact count omitted.
     #[must_use]
     pub fn incompatible_charters(&self, charters: &[crate::CharterModels], limit: u32) -> (Box<[u64]>, u32) {
         let mut tasks = List::with_capacity(limit);
@@ -219,34 +219,13 @@ impl Domain {
                 Phase::Ended(_) => continue,
                 Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } => {}
             }
-            let charter = match row.executor() {
-                crate::Executor::Agent { charter } => charter,
+            match row.executor() {
+                crate::Executor::Agent { .. } => {}
                 crate::Executor::Procedure { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => {
                     continue;
                 }
-            };
-            let mut models = None;
-            let mut revision = 0;
-            for offered in charters {
-                if offered.number == charter && offered.revision >= revision {
-                    revision = offered.revision;
-                    models = offered.models.as_deref();
-                }
             }
-            let incompatible = match models {
-                None => true,
-                Some(models) => match row.llm() {
-                    None => !crate::llm::any_allowed(models, row.authority.models),
-                    Some(choice) => {
-                        let mut fits = models.contains(&choice.main.model);
-                        for model in &choice.subagents {
-                            fits &= models.contains(&model.model);
-                        }
-                        !fits
-                    }
-                },
-            };
-            if incompatible {
+            if !crate::settings_moves::may(row, u32::MAX, charters, None) {
                 if tasks.room() != 0 {
                     tasks.push(*number).expect("bounded named tasks");
                 } else {

@@ -599,6 +599,7 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
                     to: STOCK,
                     efforts: Box::new([Some(STOCK_DEFAULT), Some(STOCK_DEFAULT)]),
                     unset: Some(STOCK_DEFAULT),
+                    stock_efforts: Box::new([skein_lib::Name::from_checked(b"medium").expect("fixture effort")]),
                     speeds: Box::default(),
                 }]),
             }),

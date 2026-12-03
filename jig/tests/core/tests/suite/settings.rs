@@ -1846,7 +1846,7 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
     assert_eq!(world.domain.settings().newest(), 1);
 }
 
-fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item: settings::Item) {
+pub(super) fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item: settings::Item) {
     world.send(root::Event::Engine({
         let change = Box::new(settings::Change { against, items: Box::new([item]), running: settings::Running::Moves });
         jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {

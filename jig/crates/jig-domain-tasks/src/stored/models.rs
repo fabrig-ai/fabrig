@@ -24,7 +24,7 @@ impl Mapping {
         match self {
             Self::Stored(_) => false, // The store reads choices by number, as written.
             Self::Returning(moved) => match choice {
-                Some(choice) if names_move(choice, moved) => {
+                Some(choice) if names_move(choice, moved, true) => {
                     moved.llm(choice);
                     true
                 }
@@ -106,13 +106,13 @@ impl Mapping {
     }
 }
 
-pub(crate) fn names_move(choice: &crate::LlmChoice, moved: &ModelMoves) -> bool {
+pub(crate) fn names_move(choice: &crate::LlmChoice, moved: &ModelMoves, positions_only: bool) -> bool {
     for group in choice.groups().into_iter().flatten() {
         for chosen in group.selections() {
-            for movement in &moved.moves {
-                if chosen.model == movement.from {
-                    return true;
-                }
+            if let Some(movement) = moved.returning(chosen.model)
+                && (!positions_only || movement.from != movement.to)
+            {
+                return true;
             }
         }
     }

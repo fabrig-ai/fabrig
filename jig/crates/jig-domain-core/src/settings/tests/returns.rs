@@ -128,10 +128,25 @@ fn stock_moves_preserve_unmoved_bits_and_remap_effort_and_speed() {
 }
 
 #[test]
-fn a_same_number_return_yields_no_number_moves() {
+fn a_same_number_return_can_replace_the_bound_effort() {
     let (mut current, settings, _, _) = numbered_defaults();
-    omitted_stock(&mut current, settings.models[0].clone(), RETURN_STOCK);
+    let mut model = settings.models[0].clone();
+    model.efforts = Box::new([b"high".as_slice().into(), b"medium".as_slice().into()]);
+    model.effort = Some(b"medium".as_slice().into());
+    omitted_stock(&mut current, model, RETURN_STOCK);
+    let Some(Value::Model(own)) = &mut current.changes.get_mut(&STOCK).unwrap().value else { panic!("own model") };
+    own.model.efforts = Box::new([b"low".as_slice().into()]);
+    own.model.effort = Some(b"low".as_slice().into());
     let items = returns::complete(&current, Box::new([model_item(STOCK, Edit::Reset)]));
+    assert_eq!(returns::complete(&current, items.clone()), items);
     let (_, moves) = apply(&mut current, &items, 2);
-    assert_eq!(moves, None);
+    let moves = moves.expect("same number is still a stock return");
+    let movement = moves.returning(STOCK_POSITION).expect("stock return");
+    assert_eq!((movement.from, movement.to), (STOCK_POSITION, STOCK_POSITION));
+    let low = ModelEffort { model: STOCK_POSITION, effort: Some(0), speed: None };
+    assert_eq!(moves.choice(low), low, "positional intentions have not changed numbers");
+    assert_eq!(
+        movement.bound_choice(low, Name::from_checked(b"low")),
+        (ModelEffort { effort: Some(1), ..low }, Name::from_checked(b"medium"))
+    );
 }

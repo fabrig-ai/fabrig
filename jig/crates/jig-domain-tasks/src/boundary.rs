@@ -1102,8 +1102,8 @@ pub enum Event {
     MoveToNewest {
         from: Option<u32>,
     },
-    /// Remap the live rows after a stock return. If `moving`, the ensuing whole-deployment
-    /// `MoveToNewest` saves the eligible live rows instead (domain/engine/settings-catalogue.md, 1).
+    /// Remap live rows after a stock return and, if `moving`, advance compatible tasks
+    /// in the same step (domain/engine/settings-catalogue.md, 1).
     ModelsMoved {
         moves: Box<jig_domain_contract::ModelMoves>,
         moving: bool,
