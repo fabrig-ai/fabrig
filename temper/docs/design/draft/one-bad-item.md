@@ -20,10 +20,13 @@ draft fixes those two, and two smaller cases beside the second.
   live engine that answers nothing that needs its store, with nothing to
   say so. A row past a limit lowered at a redeploy, a conversion's
   fault or a writer's bug is enough.
-- **A start meets the same row and stops,** naming the first row it
-  couldn't read, and every restart meets it again. The ways out are a
-  limit that reads it, the previous build, or a checkpoint, which loses
-  everything since.
+- **A row past a read's bound looks absent.** A read that meets one is
+  answered with an empty page, which a walk such as a task's erasure can
+  take as no rows left.
+- **A start meets an unreadable row and stops,** naming the first, and
+  every restart meets it again. A rehearsal finds one per run. The ways
+  out are a limit that reads it, the previous build, or a checkpoint,
+  which loses everything since.
 - **A worker's channel replays its own refusal.** A record the engine
   can't decode or convert closes the worker's channel. The worker dials
   again and resends what the engine hasn't acknowledged, the same record
@@ -38,10 +41,10 @@ draft fixes those two, and two smaller cases beside the second.
   made. What still stops a whole store, start or channel is what makes
   the rest untrustworthy: a failed write or sync, a store's files, a
   start that can't build its state, a frame whose identity can't be read.
-- **Four parts:** a row fails only its own read (2); a start names every
-  row it can't read, and one can be set aside (3); a worker's record is
-  refused alone (4); a bad part drops only itself (5). The client's
-  seams wait for client-bounds' goals (6).
+- **Four parts:** a row fails only its own read, and is never taken as
+  absent (2); a start names every row it can't read (3); a worker's
+  record is refused alone (4); a bad part drops only itself (5). The
+  client's seams wait for client-bounds' goals (6).
 
 ## 2. A row that doesn't read fails only its own read
 
@@ -57,17 +60,27 @@ draft fixes those two, and two smaller cases beside the second.
   (`temper/crates/temper-engine-service-component/src/engine.rs`), and
   nothing tells an operator why.
 - **Now: the read alone is refused.** A get, a scan, a join or a load
-  that meets a row it can't decode, its typed value or its key, or a row
-  past the reader's bound, answers its own reader *unreadable*, naming
-  the row's family and key and the decoder's cause, as the start's
-  diagnostic already does (`jig/crates/jig-protocol-store/src/restore/diagnostic.rs`).
-  The store stays open and serves every other read and commit. The row
-  stays where it is, untouched.
+  that meets one row whose bytes the store read whole, but whose typed
+  value or key doesn't decode, or which is past the reader's bound,
+  answers its own reader *unreadable*, naming the row's family and key
+  and the cause, as the start's diagnostic already does
+  (`jig/crates/jig-protocol-store/src/restore/diagnostic.rs`). The store
+  stays open and serves every other read and commit. The row stays where
+  it is, untouched. A commit that copies it copies its bytes as they
+  are (`jig/crates/jig-protocol-store/src/commits.rs`, its `copy`), and
+  the copy is refused as the original is.
+- **Never absent.** Today a read past its bound is answered with an
+  empty page (`jig/crates/jig-protocol-store/src/view.rs`, its `fail`),
+  and a task's erasure takes an empty last page as its rows gone
+  (`jig/crates/jig-domain-core/src/routing/task/erase.rs`). Now every
+  such read is *unreadable* too, carried as itself through every
+  decision's continuation, the erasure's walk included: a decision whose
+  load meets it isn't made, and a walk stops there, saying why.
 - **Why serving on is safe.** Such a row is a fault of what wrote it or
   of what reads it now, not of the store's files: skein-kv replays only
   whole, checked frames (`skein/crates/skein-kv/src/store.rs`), so a cut
-  write never leaves half a row. No write reads it. And *unreadable* is
-  never *not found*: a decision whose load meets it isn't made.
+  write never leaves half a row. No write reads it. What does say the
+  files are wrong stays fatal (below).
 - **What the reader does with it:**
   - *a person's read* ends with an answer saying the item couldn't be
     read, which the client shows in the item's place. It is not busy,
@@ -85,24 +98,30 @@ draft fixes those two, and two smaller cases beside the second.
   are counted where the store's census is, which `temper ctl` reads.
 - **What still stops the store:** a failed or refused commit, a write or
   sync that fails or stalls (`jig/docs/design/protocol/store/commits.md`,
-  1), and a store whose files can't be opened. Then every request
-  waiting on it, queued or arriving later, is answered *stopped*, and
-  the process ends, as `commits.md` says. A stopped store under a live
-  process is a bug, asserted.
+  1), a store whose files can't be opened, and what says the files
+  themselves are wrong: a task's history missing its place, a log frame
+  that doesn't read, extents that disagree
+  (`jig/crates/jig-protocol-store/src/view/fetch.rs`). Then every
+  request waiting on it, queued or arriving later, is answered
+  *stopped*, and the process ends, as `commits.md` says. A stopped store
+  under a live process is a bug, asserted.
 - **temper's own rows likewise.** A live load of temper's application
-  rows that meets one it can't decode answers its reader alone
-  (`temper/crates/temper-engine-service-vocabulary/src/store/route.rs`);
-  it already leaves jig's store serving.
+  rows that meets one it can't decode stops temper's routes today
+  (`temper/crates/temper-engine-service-vocabulary/src/store/route.rs`,
+  its `page_failed`). Now it answers its reader alone, as above; a
+  starting load still refuses the start (3).
 - **Tested,** in focused, in the store's fixtures
   (`jig/crates/jig-protocol-store/src/tests/gets.rs`,
   `jig/crates/jig-protocol-store/src/tests/readers.rs`): one row that
   doesn't decode between two good ones, and one past a lowered bound. A
-  read of it is answered *unreadable*, naming it. A good read and a
-  commit queued behind it are answered; later reads and commits work;
-  the store never stops. A failed commit still stops the store, answers
-  every waiting request *stopped* and ends the process.
+  read of each is answered *unreadable*, naming it, never an empty page.
+  A good read and a commit queued behind it are answered; later reads
+  and commits work; the store never stops. A task's erasure that meets
+  one stops, saying why, and erases nothing past it. A failed commit
+  still stops the store, answers every waiting request *stopped* and
+  ends the process.
 
-## 3. A start names every row it can't read, and one can be set aside
+## 3. A start names every row it can't read
 
 - **Today.** A restore page that meets a row it can't decode is refused,
   the store stops (`jig/crates/jig-protocol-store/src/restore.rs`), and
@@ -118,25 +137,22 @@ draft fixes those two, and two smaller cases beside the second.
   restores (`jig/docs/design/domain/engine/restart.md`); a start that
   skipped one would run on a state that isn't the one it wrote.
 - **Now: it names them all.** A start, or a rehearsal, that meets a row
-  it can't decode reads on and lists every such row it meets, up to 32,
-  each with its family, key, cause and what would read it, then refuses.
-  One rehearsal finds them all, not one per run.
-- **Now: one row can be set aside.** For a row no limit and no build
-  reads, an offline command, with the engine stopped as for restoring a
-  checkpoint, sets one named row aside: `temper-engine store set-aside
-  --data DIR FAMILY KEY`. The row leaves the store in one commit and is
-  kept, its bytes, family, key, cause and time, in a file beside the
-  store that the engine never reads or deletes. `store put-back` returns
-  it. The next start runs its checks as ever: a row that needed the one
-  set aside is refused by name, so the operator sees what depends on it,
-  and can put it back. Nothing is deleted, and a checkpoint is no longer
-  the only way past one row.
+  it can't decode then walks the rest of the ranges it restores, as a
+  diagnostic, by the store's own cursor rather than the restore's typed
+  one: every row whose bytes it can read and whose value or key it
+  can't decode, up to 32, each with its family, key, cause and what
+  would read it, and the count past 32 where there are more. A fault in
+  the files themselves (2) ends the walk where it is met, named. The
+  start then refuses as today: the walk only reports, and the restore
+  and its link checks stay what decides. The rehearsal's own scan,
+  which runs before its restore
+  (`jig/crates/jig-protocol-store/src/rehearsal/decode.rs`), reports the
+  same way, so one rehearsal finds them all, not one per run.
 - **Tested,** in focused, in the start's fixtures
-  (`temper/crates/temper-engine-service-vocabulary/src/tests/store_route.rs`):
-  a store with two rows that don't decode; the start's refusal and the
-  rehearsal's report name both. Setting both aside starts the engine;
-  putting them back refuses again, the same way. A row set aside that
-  another row needs is refused by the start, naming both.
+  (`temper/crates/temper-engine-service-vocabulary/src/tests/store_route.rs`)
+  and the rehearsal's: a store with two rows that don't decode, in two
+  families; the start's refusal and the rehearsal's report name both.
+  With 33, they name 32 and say one more.
 
 ## 4. A worker's record is refused alone
 
@@ -152,53 +168,84 @@ draft fixes those two, and two smaller cases beside the second.
   (`jig/crates/jig-domain-fleet/src/turn.rs`, `attempt.rs`), so the same
   bytes close the next channel, without end. Graces and fences end the
   runs, not the resending.
-- **Now: a record whose identity reads is refused alone.** When a
-  record's kind and identity read (its run or job, its attempt, and its
-  place among the attempt's turns, parts or answers) but the rest of its
-  body doesn't decode or convert:
-  - *the fleet acknowledges it as refused,* so the worker's hub retires
-    it and never sends it again;
-  - *its attempt ends,* failed with the engine's diagnostic, `cannot
-    read KIND from worker NAME: ...` (`channel/layouts.md`, 5.3), by the
-    paths a host's failure takes today: the run retries from the last
-    turn the engine kept, or is held, saying why
-    (`jig/crates/jig-domain-tasks/src/run.rs`). The engine tells the
-    worker to stop that run, as it stops any;
+- **The identity comes first.** The frame names the record's kind. A
+  turn, a part, a run's answer and a job's answer each begin with
+  fixed-width identities in the worker's layout: the run or job, the
+  attempt, and the place among the attempt's turns, parts or answers
+  (`jig/crates/jig-protocol-worker-wire/schema/worker-wire-v22.schema`).
+  Today the whole record is converted from the worker's layout before
+  it is handed up, and a failure loses all of it
+  (`jig/crates/jig-protocol-worker-wire/src/convert.rs`). Now the engine
+  reads that prefix first, in the layout the channel agreed, and keeps
+  it through a decode or conversion that fails past it.
+- **Now: a record whose identity reads is refused alone.** When the rest
+  of its body doesn't decode or convert:
+  - *its attempt ends first,* failed with the engine's diagnostic,
+    `cannot read KIND from worker NAME: ...` (`channel/layouts.md`,
+    5.3), and is fenced, by the paths a host's failure takes today: the
+    run retries from the last turn the engine kept, or is held, saying
+    why (`jig/crates/jig-domain-tasks/src/run.rs`). The engine cancels it
+    on the worker, as it cancels any run or job
+    (`jig/crates/jig-domain-host/src/hosted.rs`);
+  - *then the record is retired,* by the message that retires its kind
+    today: `TurnKept` a turn, `PartKept` the attempt's parts up to it,
+    all already read or refused, and `Acknowledge` an answer
+    (`jig/crates/jig-domain-host/src/turns.rs`, `answers.rs`). The hub
+    never sends it again. If the retirement is lost and the record comes
+    again, it is a fenced attempt's and retired as stale;
   - *the channel stays,* and every other run and job on the worker goes
     on.
+- **No new message.** Ending, fencing, cancelling and retiring are
+  today's. A layout whose records lack the identity prefix, or a worker
+  that predates this, closes the channel as today; the engine and
+  workers of one build talk to the previous build's as
+  `channel/layouts.md` says.
 - **What still closes the channel:** a record whose kind or identity
   can't be read, since nothing could be refused by name; and what closes
-  it today at its opening, its terms and its liveness. The engine and
-  workers of one build talk to the previous build's as `channel/layouts.md`
-  says; where one end predates this, it closes as today.
+  it today at its opening, its terms and its liveness.
 - **Tested,** in focused, in the worker link's suite
   (`jig/tests/worker-link/tests/suite/layouts.rs`, beside its
   rejected-turn fixture): a worker hosting two runs sends a turn whose
-  body the engine refuses. The channel stays open, the other run's turns
-  go on, the refused run's attempt ends with the engine's words, and a
-  redial resends nothing refused. A record whose identity can't be read
-  still closes the channel.
+  body the engine refuses, then a part and an answer likewise, each
+  past its identity, both in the engine's layout and in the previous
+  build's. The channel stays open, the other run's turns go on, each
+  refused attempt ends with the engine's words before its record is
+  retired, and a redial resends nothing refused. A retirement lost and
+  the record resent is retired as stale. A record whose identity can't
+  be read still closes the channel.
 
 ## 5. A bad part drops only itself
 
 - **Kept parts, at a resume.** A run resumed with the parts its last
   attempt kept drops every one of them when one doesn't decode or is past
-  its bound, on the worker's side
-  (`jig/crates/jig-protocol-worker-agents/src/route.rs`) and the agent's
-  (`smith/crates/smith-protocol-channel/src/component/receive.rs`).
-  Now only that part is dropped: the run resumes with the rest, and
-  plans afresh the work the dropped one held, as it does for a whole
-  set today (`smith/docs/design/domain/turn-parts.md`).
+  its bound, at each stage that reads them: the worker link's assignment
+  (`jig/crates/jig-protocol-worker-link/src/translate.rs`), the worker's
+  route (`jig/crates/jig-protocol-worker-agents/src/route.rs`) and the
+  agent's (`smith/crates/smith-protocol-channel/src/component/receive.rs`).
+  Now, where each part is framed on its own, only the bad one is dropped,
+  at whichever stage meets it. The run keeps the others that pass smith's
+  checks as it rebuilds the cut turn
+  (`smith/crates/smith-domain/src/resuming.rs`), and plans afresh the
+  work the dropped one held, as it does for a whole set today
+  (`smith/docs/design/domain/turn-parts.md`). If the dropped one is the
+  cut turn's own answer, which the rest hang on, the turn starts afresh,
+  as today.
 - **An answer's parts.** An answer whose one checkout, saved state or
-  preparation part doesn't decode loses all its parts
-  (`temper/crates/temper-engine-service-component/src/workers.rs`).
-  Now only that part is lost, named in the engine's log line with its
-  cause; the answer keeps the others.
+  preparation part doesn't decode loses all its parts, at three stages:
+  the conversion from the worker's layout
+  (`jig/crates/jig-protocol-worker-wire/src/convert/up.rs`), temper's
+  bounds check and its decoders
+  (`temper/crates/temper-engine-service-component/src/workers.rs`). Now
+  each of those optional parts is read on its own at each stage: only
+  the bad one is lost, named in the engine's log line with its cause,
+  and the answer keeps the others. An answer whose outcome doesn't read
+  is refused whole, as today.
 - **Tested,** in focused, beside the existing fixtures
   (`jig/crates/jig-protocol-worker-agents/src/tests/parts.rs`,
   `temper/crates/temper-engine-service-component/src/tests/workers.rs`):
   one bad part among good ones; the good ones arrive, the bad one is
-  named.
+  named. A resume whose cut turn's answer is the bad one starts the turn
+  afresh.
 
 ## 6. Out
 
@@ -214,13 +261,17 @@ draft fixes those two, and two smaller cases beside the second.
   worker's build.
 - **Cut writes:** the store's checked frames and the channel's framing
   already keep them whole or refused.
+- **Setting a row aside, to let a start past it.** It is a repair of the
+  store, not a command: removing a row moves the store's commit number
+  past the deployment's header (`jig/crates/jig-protocol-store/src/open.rs`),
+  some rows live in a task's log rather than the map
+  (`jig/docs/design/protocol/store/logs.md`), and a kept copy beside the
+  store needs its own rules for a crash midway. The ways out stay a limit
+  that reads the row, the previous build, or a checkpoint; a repair, if
+  one is ever needed, is the family's that owns the row.
 
 ## 7. Open questions
 
-- **A family that others need.** Setting aside a row that other rows
-  depend on is refused at the next start, by name (3). Whether some
-  families are never offered for setting aside, or say so up front, is
-  left to the goal that builds it.
 - **The client's words for *unreadable*.** Whether a person's read
   carries it as an existing answer or a new one is the goal's, within
   the client's layouts (`skein/docs/design/data/codec/layouts.md`).
