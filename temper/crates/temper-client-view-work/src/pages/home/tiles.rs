@@ -55,7 +55,10 @@ pub(super) fn draw(
             if let Some(group) = group {
                 blocked.line(w.say(
                     word,
-                    &[Hole::Number(u64::from(group.count)), Hole::Name(times.say(w, TimeForm::Span, group.oldest))],
+                    &[
+                        Hole::Number(u64::from(group.count)),
+                        Hole::Name(times.say(w, TimeForm::ShortSpan, group.oldest)),
+                    ],
                 ));
             }
         }
@@ -76,7 +79,7 @@ pub(super) fn draw(
         let moved = match status.last_main {
             Some(at) => w.say(
                 Word::HomeTileMoved,
-                &[Hole::Name(branch.clone()), Hole::Name(times.say(w, TimeForm::Span, Wall::from_nanos(at)))],
+                &[Hole::Name(branch.clone()), Hole::Name(times.say(w, TimeForm::ShortSpan, Wall::from_nanos(at)))],
             ),
             None => w.say(Word::ChangesNothingLanded, &[]),
         };

@@ -10314,12 +10314,14 @@ pub enum TimeForm {
     Ago,
     Looked,
     Span,
+    ShortSpan,
     Clock,
     Dated,
     Weekday,
     Day,
 }
 const MINUTE: u64 = 60_000_000_000;
+const HOUR: u64 = 3_600_000_000_000;
 const DAY: u64 = 86_400_000_000_000;
 
 /// A build accumulates only the times it actually draws.
@@ -10405,6 +10407,7 @@ impl Times {
             }
             TimeForm::Ago
             | TimeForm::Looked
+            | TimeForm::ShortSpan
             | TimeForm::Clock
             | TimeForm::Dated
             | TimeForm::Weekday
@@ -10425,14 +10428,16 @@ impl Words {
         let minutes = elapsed / MINUTE;
         let unit = match form {
             TimeForm::Ago if minutes < 720 => Some(MINUTE),
-            TimeForm::Span | TimeForm::Looked if elapsed < DAY => Some(MINUTE),
-            TimeForm::Span | TimeForm::Looked => Some(DAY),
+            TimeForm::ShortSpan if (HOUR..DAY).contains(&elapsed) => Some(HOUR),
+            TimeForm::Span | TimeForm::ShortSpan | TimeForm::Looked if elapsed < DAY => Some(MINUTE),
+            TimeForm::Span | TimeForm::ShortSpan | TimeForm::Looked => Some(DAY),
             TimeForm::Ago | TimeForm::Clock | TimeForm::Dated | TimeForm::Day | TimeForm::Weekday => None,
         };
         let next = next_tick(at, now, elapsed, unit, self.zone_minutes);
         let said = match form {
             TimeForm::Looked => self.looked_span(minutes),
-            TimeForm::Span => self.time_span(minutes),
+            TimeForm::ShortSpan if unit == Some(HOUR) => self.say(Word::TimeHours, &[Hole::Number(elapsed / HOUR)]),
+            TimeForm::Span | TimeForm::ShortSpan => self.time_span(minutes),
             TimeForm::Ago if minutes == 0 => self.say(Word::TimeJustNow, &[]),
             TimeForm::Ago if minutes < 720 => self.say(Word::TimeAgo, &[Hole::Name(self.time_span(minutes))]),
             TimeForm::Ago | TimeForm::Clock | TimeForm::Dated | TimeForm::Day | TimeForm::Weekday => {
@@ -10529,7 +10534,7 @@ impl Words {
                     _ => date,
                 }
             }
-            TimeForm::Span | TimeForm::Looked => unreachable!("spans have no calendar words"),
+            TimeForm::Span | TimeForm::ShortSpan | TimeForm::Looked => unreachable!("spans have no calendar words"),
         }
     }
     /// A turn under a day line has a fixed clock and needs no wake of its own.

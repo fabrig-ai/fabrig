@@ -1381,6 +1381,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
 
 // Four epoch days leave room for the table's three-day previous sitting.
 
+const MOVED_118_MINUTES_AGO: u64 = STATUS_NOW - 118 * STATUS_MINUTE;
 const CHAT_SENTENCE: &str = "A chat suits one change. For bigger work, a chat can write a draft beside it and start a goal from it: a plan, its tasks, landing.";
 
 fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: bool) -> d::Domain {
@@ -1569,6 +1570,13 @@ fn the_foot_says_what_is_queued() {
             false,
             b"main".as_slice(),
             "Landing: main last moved 1 h ago · nothing queued · Work · Changes",
+        ),
+        (
+            0,
+            Some(MOVED_118_MINUTES_AGO),
+            false,
+            b"main".as_slice(),
+            "Landing: main last moved 1 h 58 min ago · nothing queued · Work · Changes",
         ),
         (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Work · Changes"),
         (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Work · Changes"),
@@ -3112,6 +3120,8 @@ fn dashboard_links_each_blocked_group_with_its_oldest_age() {
     const NEEDS: u32 = 4;
     const HELD: u32 = 3;
     const WAITING: u32 = 2;
+    const OLDEST_WAIT_MINUTES: u64 = 5;
+    const LATER: u64 = TILE_NOW + (90 - OLDEST_WAIT_MINUTES) * STATUS_MINUTE;
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
     let mut needs = List::with_capacity(NEEDS);
@@ -3140,7 +3150,9 @@ fn dashboard_links_each_blocked_group_with_its_oldest_age() {
             task,
             kind: c::WaitKind::SignOff,
             object: c::WaitObject::Task(task),
-            since: skein_lib::Wall::from_nanos(TILE_NOW - 5 * STATUS_MINUTE + u64::from(n) * STATUS_MINUTE),
+            since: skein_lib::Wall::from_nanos(
+                TILE_NOW - OLDEST_WAIT_MINUTES * STATUS_MINUTE + u64::from(n) * STATUS_MINUTE,
+            ),
             bound: c::waits::Bound::None(c::Unbounded::NoDeadline),
             hears: None,
             deferral: None,
@@ -3160,16 +3172,21 @@ fn dashboard_links_each_blocked_group_with_its_oldest_age() {
     );
     tile_rows(&mut page.root, page.held, held, true);
     tile_rows(&mut page.root, page.waiting, waiting, false);
-    for browser in [true, false] {
-        let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(TILE_NOW));
-        check_tile(
-            &mut view,
-            "Blocked",
-            "9+",
-            &["4 on you, oldest 23 h", "3 held, oldest 4 d", "2 waiting on others, oldest 5 min"],
-            Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
-            browser,
-        );
+    for (now, lines) in [
+        (TILE_NOW, ["4 on you, oldest 23 h", "3 held, oldest 4 d", "2 waiting on others, oldest 5 min"]),
+        (LATER, ["4 on you, oldest 1 d", "3 held, oldest 4 d", "2 waiting on others, oldest 1 h"]),
+    ] {
+        for browser in [true, false] {
+            let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(now));
+            check_tile(
+                &mut view,
+                "Blocked",
+                "9+",
+                &lines,
+                Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
+                browser,
+            );
+        }
     }
 }
 
@@ -3178,6 +3195,7 @@ fn dashboard_links_the_queue_with_recent_movement_and_red() {
     let moved = STATUS_NOW - 5 * STATUS_MINUTE;
     for (queued, branch, at, red, count, lines) in [
         (3, b"main".as_slice(), Some(moved), true, "3", &["main moved 5 min ago", "main red"][..]),
+        (3, b"main", Some(MOVED_118_MINUTES_AGO), true, "3", &["main moved 1 h ago", "main red"][..]),
         (0, b"", None, false, "0", &["nothing queued", "nothing has landed yet"][..]),
         (0, b"", Some(moved), true, "0", &["nothing queued", "landing moved 5 min ago", "landing red"][..]),
     ] {
