@@ -2,9 +2,21 @@
 
 Kind: reference
 
-Temper tools: effects and inputs. Call only listed tools. Optional unless required; bounds inclusive.
+Every tool temper adds to its runs' own: what it does, as a run reads it,
+whether it reads or writes, and the members of its input.
 
-File, pull-file and compare replies fit the lesser of core.call_answer_bytes minus tool name and agents' declared.tool_payload. Oversized compares give size and recovery. Refusals give the bound (an unnamed bound for unknown checks, a forge bound where figureless), exact size or bytes read at least, and recovery. File prefixes retain [file truncated], size and recovery as room permits; max_bytes sets a raw prefix without offset. Cuts are incomplete. If metadata won't fit, shorten the path or raise the allowance. Oversized pull-file pages keep paths as room permits, distinguishing omitted from absent contents. For missing paths list head/base dirs; read files at head/base commits, resolving base separately. Later pages list other files.
+Use only tools in your run's list. Optional unless required; bounds inclusive.
+
+File, pull-file and compare replies fit the smaller of `core.call_answer_bytes`
+less tool name and agents' `declared.tool_payload`. Oversized compares refuse.
+Refusals give the bound (unnamed for unknown checks, forge if figureless), exact
+size or bytes read so far, and recovery.
+
+File cuts keep `[file truncated]`, size and recovery if room. `max_bytes`: raw
+prefix, no offset. Cuts are incomplete. Shorten paths or raise limits if
+metadata won't fit. Oversized pull-file pages keep paths if room, marking
+omitted vs absent contents. List head/base dirs for missing paths. Read at
+head/base commits; resolve base separately. Page for more files.
 
 ## finding
 

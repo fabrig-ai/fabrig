@@ -3,7 +3,32 @@ use super::*;
 use crate::forge_routes::questions::next_producer;
 
 const CHANGE: &str = "Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Starts with a change; takes repository, priority.";
-const GOAL_WAY: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../.temper/ways/goal.toml"));
+const GOAL_WAY: &[u8] = br"
+headline = 'Goal'
+line = 'Build one goal on its own branch and land it when done.'
+start = 'goal'
+takes = ['words', 'documents']
+
+[tasks.goal]
+executor = { agent = 'goal' }
+contract = 'report'
+holds = ['branch']
+lands = 'whole'
+into = 'base'
+gates = []
+landing = { ci = true, up_to_date = true }
+delegates = { change = {} }
+
+[tasks.change]
+executor = 'change'
+into = 'parent'
+producer = 'build'
+landing = { ci = false, up_to_date = false }
+
+[tasks.build]
+executor = { agent = 'implementer' }
+contract = 'change'
+";
 const GOAL_PATH: &[u8] = b".temper/ways/goal.toml";
 const NEST_PATH: &[u8] = b".temper/ways/nest.toml";
 
