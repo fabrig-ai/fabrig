@@ -1,5 +1,5 @@
 # chats: status
 
-2026-11-17. Where the tree's code lags or departs from [chats.md](chats.md).
+2026-12-03. Where the tree's code lags or departs from [chats.md](chats.md).
 
-No gap.
+- **Not yet:** 1: the Drafts filter and the drafts' lede stand, and the no-repository band keeps its old words [in flight: change 32094].

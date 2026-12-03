@@ -1,7 +1,10 @@
 # addresses: status
 
-2026-11-26. Where the tree's code lags or departs from [addresses.md](addresses.md).
+2026-12-03. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
+- **Not yet:** 1: `NewChat { draft }` and `?draft=1` stand [in flight: change 32091].
+- **Not yet:** 1: Work's `?show=drafts` stands [in flight: change 32092].
+- **Not yet:** 1: the chats list's `?state=drafts` stands [in flight: change 32094].
 
 - **Departs:** 1: `?forge=elsewhere` still reads, as A Forgejo
   elsewhere's Details (`temper-client-domain`'s `address.rs`

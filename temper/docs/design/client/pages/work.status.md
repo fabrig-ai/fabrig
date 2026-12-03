@@ -1,14 +1,12 @@
 # work: status
 
-2026-12-01. Where the tree's code lags or departs from [work.md](work.md).
+2026-12-03. Where the tree's code lags or departs from [work.md](work.md).
 
-
-
+- **Not yet:** 1: Work's Drafts, its cards, its count in the heading, `?show=drafts` and its read of the subject `drafts` stand, and Goals' "Start one" [in flight: change 32092].
 
 - **Not yet:** 1, *Work*: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].
-
 
 - **Not yet:** 1, *Its budget*: no constant or focused test holds a cold
   open to its budget, and it takes more: Team's `Project` read leaves
@@ -16,8 +14,6 @@
   owner's `deployment` watch each open a wave past the batch [in flight:
   change 7925].
 
-- **Not yet:** 1, *Work*: no landed draft is read, placed or drawn, and
-  no goal starts from one [in flight: change 664].
 - **Not yet:** 1, *Its title*: Work's chat cards, landed drafts, nested
   rows, from lines and a milestone group's rows draw titles whole [in
   flight: change 6222].
