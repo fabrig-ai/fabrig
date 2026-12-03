@@ -2246,8 +2246,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::ParkCloser { task, wait } => crate::closer::park(d, task, wait, out),
         Event::ReadCloserSelection { task, repository } => crate::closer::read_selection(d, env, task, repository, out),
-        Event::CheckCloser { task, step, repository, branch, base } => {
-            crate::closer::check(d, env, task, step, repository, branch, base, out);
+        Event::CheckCloser { task, step, repository, branch, base, repair } => {
+            crate::closer::check(d, env, task, step, repository, branch, base, repair, out);
         }
         Event::ChangeEnding { task, ending } => {
             crate::room::owner_ended(d, task, env.wall);

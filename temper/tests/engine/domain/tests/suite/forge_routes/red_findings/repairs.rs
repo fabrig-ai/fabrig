@@ -73,9 +73,9 @@ pub(super) fn with_questions() -> (World, engine::Assignment) {
 }
 
 fn configured(closer_kind: bool, prior: bool, seeded_findings: u32, questions: bool) -> (World, engine::Assignment) {
-    let mut world = repair_world(1, questions, None);
+    let mut world = repair_world(1, questions, None, None);
     seed_findings(&mut world, prior, seeded_findings, questions);
-    start_triager(world, 1, closer_kind, b"Triage the project's findings")
+    start_triager(world, 1, closer_kind, true, b"Triage the project's findings")
 }
 
 pub(super) fn project_two(
@@ -83,7 +83,7 @@ pub(super) fn project_two(
     findings: Vec<forge::Finding>,
     existing: Option<forge::Decided>,
 ) -> (World, engine::Assignment) {
-    let mut world = repair_world(2, true, existing.as_ref().map(|_| 1));
+    let mut world = repair_world(2, true, existing.as_ref().map(|_| 1), None);
     let mut rows = vec![landing_row(2, landing())];
     rows.extend(
         findings
@@ -94,10 +94,10 @@ pub(super) fn project_two(
         rows.push(Record::Forge { row: Box::new(forge::Stored::Decided(row)) });
     }
     world.store.seed(rows.into(), Box::new([]));
-    start_triager(world, 2, true, words)
+    start_triager(world, 2, true, false, words)
 }
 
-fn repair_world(project: u32, questions: bool, decided_per_project: Option<u32>) -> World {
+fn repair_world(project: u32, questions: bool, decided_per_project: Option<u32>, close_kind: Option<bool>) -> World {
     World::configured_limits(
         true,
         true,
@@ -111,8 +111,9 @@ fn repair_world(project: u32, questions: bool, decided_per_project: Option<u32>)
             kinds: true,
             person_executor: questions,
             goal_closer: true,
+            close_kind,
             delegation_depth: Some(5),
-            tier: Some(tier_runs::Tier {
+            tier: close_kind.is_none().then_some(tier_runs::Tier {
                 wait: temper_engine_domain_forge_change::Wait::Landed,
                 ..tier_runs::Tier::default()
             }),
@@ -132,7 +133,13 @@ fn repair_world(project: u32, questions: bool, decided_per_project: Option<u32>)
     )
 }
 
-fn start_triager(mut world: World, project: u32, closer_kind: bool, words: &[u8]) -> (World, engine::Assignment) {
+fn start_triager(
+    mut world: World,
+    project: u32,
+    closer_kind: bool,
+    tier_baseline: bool,
+    words: &[u8],
+) -> (World, engine::Assignment) {
     world.adopt_in(project);
     if project == 2 {
         world.send(engine::Event::Party(engine::PartyInput::Period { project, period: 1, budget: 1000, next: None }));
@@ -175,7 +182,7 @@ fn start_triager(mut world: World, project: u32, closer_kind: bool, words: &[u8]
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         ),
     );
-    if project == 1 {
+    if tier_baseline {
         tiers::baseline(&mut world);
     }
     save_in(
@@ -582,7 +589,9 @@ pub(super) fn assignment(world: &mut World, goal: u64) -> engine::Assignment {
     world.assigned.iter().find(|run| run.task == goal).expect("repair goal assignment").clone()
 }
 
-fn report_repair_goal(world: &mut World, goal: &engine::Assignment) {
+const REPAIR_REPORT: &[u8] = b"Ran the reported tests; none required a change.";
+
+fn report_repair_goal(world: &mut World, goal: &engine::Assignment, report: &[u8]) {
     // Read the offered news and holding before reporting.
     world.scripted_read_inbox(goal);
     let mut event = world.protocol.answer(
@@ -590,10 +599,7 @@ fn report_repair_goal(world: &mut World, goal: &engine::Assignment) {
         goal.task,
         goal.attempt,
         5,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Done".as_slice().into() },
-            cancel_delegates: false,
-        },
+        tasks::End::Finished { result: tasks::TaskResult::Report { words: report.into() }, cancel_delegates: false },
         engine::Parts::none(),
     );
     let engine::Event::Worker(engine::WorkerInput::Link {
@@ -607,20 +613,24 @@ fn report_repair_goal(world: &mut World, goal: &engine::Assignment) {
     world.send(event);
 }
 
-fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
-    report_repair_goal(world, goal);
+fn start_repair_close(world: &mut World, goal: &engine::Assignment, report: &[u8]) -> u64 {
+    report_repair_goal(world, goal, report);
     until(world, LANDING_TICKS, "closer or first holding reminder", |world| {
         let row = task(world, goal.task);
         row.closer.is_some() || row.connector_holdings().iter().any(|kept| kept.state.reminder.is_some())
     });
     let closer = task(world, goal.task).closer;
     if let Some(run) = super::reminded_run(world, goal) {
-        report_repair_goal(world, &run);
+        report_repair_goal(world, &run, report);
     }
-    let closer = closer.unwrap_or_else(|| {
+    closer.unwrap_or_else(|| {
         until(world, LANDING_TICKS, "repair goal made its closer", |world| task(world, goal.task).closer.is_some());
         task(world, goal.task).closer.expect("repair goal closer")
-    });
+    })
+}
+
+fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
+    let closer = start_repair_close(world, goal, b"Done");
     until(world, LANDING_TICKS, "repair goal ended by its closer", |world| {
         goal_landing::ended(world, goal.task).is_some()
     });
@@ -628,6 +638,41 @@ fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
     assert!(matches!(phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
     assert_eq!(phase, &goal_landing::ended(world, closer).expect("closer ended").phase);
     settle(world);
+}
+
+const REPAIR_FINDING: u32 = 1;
+const REPAIR_CALL: u64 = 180;
+
+#[test]
+fn an_unchanged_repair_closes_without_a_close_job_or_landing() {
+    let mut world = repair_world(1, false, None, Some(true));
+    seed_findings(&mut world, false, REPAIR_FINDING, false);
+    let (mut world, triager) = start_triager(world, 1, true, false, b"Triage the project's findings");
+    let number = made(&repair(&mut world, &triager, REPAIR_CALL, REPAIR_FINDING));
+    let goal = assignment(&mut world, number);
+    let branch = goal.workspace.repositories[0].push.clone().expect("repair goal branch");
+    let starting = goal_branch::branch_tip(&mut world, &branch);
+    let main = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"unrelated", b"edit", 1)
+        .expect("main advances past the repair's starting commit");
+
+    let closer = start_repair_close(&mut world, &goal, REPAIR_REPORT);
+    until(&mut world, LANDING_TICKS, "repair ends or asks for a close change", |world| {
+        close_attempted(world, closer) || goal_landing::ended(world, goal.task).is_some()
+    });
+    assert!(!close_attempted(&world, closer), "an unchanged repair must not request the close hook");
+    settle(&mut world);
+
+    let report = goal_closer::result_words(&world, goal.task);
+    assert!(report.windows(REPAIR_REPORT.len()).any(|part| part == REPAIR_REPORT));
+    assert_eq!(row(&world, REPAIR_FINDING).repair.as_ref().expect("the repair record").until, None);
+    assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::OpenPull { .. })));
+    assert_eq!(goal_branch::branch_tip(&mut world, &branch), starting);
+    assert_eq!(goal_branch::branch_tip(&mut world, b"main"), main);
+    world.close();
+}
+
+fn close_attempted(world: &World, closer: u64) -> bool {
+    goal_closer::closer_row(world, closer).is_some_and(|row| !row.close_changes.is_empty())
 }
 
 fn repair(world: &mut World, triager: &engine::Assignment, name: u64, number: u32) -> engine::CallAnswer {
