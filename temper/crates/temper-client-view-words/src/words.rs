@@ -1207,12 +1207,15 @@ pub enum Word {
     HomeReadLandedMany,
     HomeLandedNone,
     HomeWriting,
-    HomeInFlight,
+    HomeRunning,
     HomeBlocked,
     HomeLandingQueue,
     HomeLandedToday,
     HomeTileNamedCount,
     HomeTileOther,
+    HomeTileQueued,
+    HomeTileIdle,
+    HomeTileQueuedIdle,
     HomeTileOnYou,
     HomeTileHeld,
     HomeTileOnOthers,
@@ -2499,7 +2502,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
-const PHRASES: u32 = 3074;
+const PHRASES: u32 = 3077;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2532,10 +2535,10 @@ const PHRASES: u32 = 3074;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5799;
+const SEGMENTS: u32 = 5810;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71725;
-const ALL: [Word; 2315] = [
+const ENGLISH_BYTES: u32 = 71743;
+const ALL: [Word; 2318] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3677,12 +3680,15 @@ const ALL: [Word; 2315] = [
     Word::HomeReadLandedMany,
     Word::HomeLandedNone,
     Word::HomeWriting,
-    Word::HomeInFlight,
+    Word::HomeRunning,
     Word::HomeBlocked,
     Word::HomeLandingQueue,
     Word::HomeLandedToday,
     Word::HomeTileNamedCount,
     Word::HomeTileOther,
+    Word::HomeTileQueued,
+    Word::HomeTileIdle,
+    Word::HomeTileQueuedIdle,
     Word::HomeTileOnYou,
     Word::HomeTileHeld,
     Word::HomeTileOnOthers,
@@ -6044,12 +6050,15 @@ impl Word {
             Self::HomeReadLandedMany => 10209,
             Self::HomeLandedNone => 10210,
             Self::HomeWriting => 10211,
-            Self::HomeInFlight => 10212,
+            Self::HomeRunning => 10212,
             Self::HomeBlocked => 10213,
             Self::HomeLandingQueue => 10214,
             Self::HomeLandedToday => 10215,
             Self::HomeTileNamedCount => 10243,
             Self::HomeTileOther => 10244,
+            Self::HomeTileQueued => 10251,
+            Self::HomeTileIdle => 10252,
+            Self::HomeTileQueuedIdle => 10253,
             Self::HomeTileOnYou => 10245,
             Self::HomeTileHeld => 10246,
             Self::HomeTileOnOthers => 10247,
@@ -6059,9 +6068,9 @@ impl Word {
             Self::HomeProgress => 10216,
             Self::HomeProgressCount => 10240,
             Self::HomeProgressGoals => 10241,
-            Self::HomeProgressChanges => 10251,
-            Self::HomeProgressNothing => 10252,
-            Self::HomeProgressMore => 10253,
+            Self::HomeProgressChanges => 10257,
+            Self::HomeProgressNothing => 10258,
+            Self::HomeProgressMore => 10259,
             Self::HomeProgressClosing => 10256,
             Self::HomeProgressRepairing => 10254,
             Self::HomeProgressRedsOwed => 10255,
@@ -8779,15 +8788,18 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeReadLandedMany => (&[b"", b" pieces of work landed since you read the brief at ", b"."], &[Name, Name]),
         Word::HomeLandedNone => (&[b"Nothing has landed yet."], &[]),
         Word::HomeWriting => (&[b"The status agent is writing a brief."], &[]),
-        Word::HomeInFlight => (&[b"In flight"], &[]),
+        Word::HomeRunning => (&[b"Running"], &[]),
         Word::HomeBlocked => (&[b"Blocked"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedToday => (&[b"Landed today"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
         Word::HomeTileOther => (&[b"other ", b""], &[Number]),
+        Word::HomeTileQueued => (&[b"queued ", b""], &[Number]),
+        Word::HomeTileIdle => (&[b"idle ", b""], &[Number]),
+        Word::HomeTileQueuedIdle => (&[b"queued ", b" \xc2\xb7 idle ", b""], &[Number, Number]),
         Word::HomeTileOnYou => (&[b"", b" on you, oldest ", b""], &[Number, Name]),
         Word::HomeTileHeld => (&[b"", b" held, oldest ", b""], &[Number, Name]),
-        Word::HomeTileOnOthers => (&[b"", b" waiting on others, oldest ", b""], &[Number, Name]),
+        Word::HomeTileOnOthers => (&[b"", b" on others, oldest ", b""], &[Number, Name]),
         Word::HomeTileMoved => (&[b"", b" moved ", b" ago"], &[Name, Name]),
         Word::HomeTileSinceRead => (&[b"", b" since you read it"], &[Number]),
         Word::HomeTileHour => (&[b"Hour ", b""], &[Number]),
@@ -10338,12 +10350,14 @@ pub enum TimeForm {
     Ago,
     Looked,
     Span,
+    ShortSpan,
     Clock,
     Dated,
     Weekday,
     Day,
 }
 const MINUTE: u64 = 60_000_000_000;
+const HOUR: u64 = 3_600_000_000_000;
 const DAY: u64 = 86_400_000_000_000;
 
 /// A build accumulates only the times it actually draws.
@@ -10429,6 +10443,7 @@ impl Times {
             }
             TimeForm::Ago
             | TimeForm::Looked
+            | TimeForm::ShortSpan
             | TimeForm::Clock
             | TimeForm::Dated
             | TimeForm::Weekday
@@ -10449,14 +10464,16 @@ impl Words {
         let minutes = elapsed / MINUTE;
         let unit = match form {
             TimeForm::Ago if minutes < 720 => Some(MINUTE),
-            TimeForm::Span | TimeForm::Looked if elapsed < DAY => Some(MINUTE),
-            TimeForm::Span | TimeForm::Looked => Some(DAY),
+            TimeForm::ShortSpan if (HOUR..DAY).contains(&elapsed) => Some(HOUR),
+            TimeForm::Span | TimeForm::ShortSpan | TimeForm::Looked if elapsed < DAY => Some(MINUTE),
+            TimeForm::Span | TimeForm::ShortSpan | TimeForm::Looked => Some(DAY),
             TimeForm::Ago | TimeForm::Clock | TimeForm::Dated | TimeForm::Day | TimeForm::Weekday => None,
         };
         let next = next_tick(at, now, elapsed, unit, self.zone_minutes);
         let said = match form {
             TimeForm::Looked => self.looked_span(minutes),
-            TimeForm::Span => self.time_span(minutes),
+            TimeForm::ShortSpan if unit == Some(HOUR) => self.say(Word::TimeHours, &[Hole::Number(elapsed / HOUR)]),
+            TimeForm::Span | TimeForm::ShortSpan => self.time_span(minutes),
             TimeForm::Ago if minutes == 0 => self.say(Word::TimeJustNow, &[]),
             TimeForm::Ago if minutes < 720 => self.say(Word::TimeAgo, &[Hole::Name(self.time_span(minutes))]),
             TimeForm::Ago | TimeForm::Clock | TimeForm::Dated | TimeForm::Day | TimeForm::Weekday => {
@@ -10553,7 +10570,7 @@ impl Words {
                     _ => date,
                 }
             }
-            TimeForm::Span | TimeForm::Looked => unreachable!("spans have no calendar words"),
+            TimeForm::Span | TimeForm::ShortSpan | TimeForm::Looked => unreachable!("spans have no calendar words"),
         }
     }
     /// A turn under a day line has a fixed clock and needs no wake of its own.

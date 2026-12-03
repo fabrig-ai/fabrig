@@ -436,6 +436,20 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
     );
     assert_eq!(property_values(grid, "gap"), ["12px", "8px"]);
     assert_eq!(property_values(grid, "block-size"), ["100%"]);
+    for (selector, property, value) in [
+        (".temper-home-tile-running", "display", "grid"),
+        (".temper-home-tile-running", "grid-template-columns", "repeat(2, minmax(0, 1fr))"),
+        (".temper-home-tile-running", "column-gap", "8px"),
+        (".temper-home-tile-queued-idle", "grid-column", "1 / -1"),
+    ] {
+        assert_eq!(property_values(selector, property), [value]);
+        assert!(
+            media_blocks("@media (max-width: 760px)")
+                .into_iter()
+                .any(|body| { property_values_in(body, selector, property) == [value] }),
+            "{selector}: {property} applies at phone widths only"
+        );
+    }
     let tile = ".temper-home-tiles > a";
     for (property, value) in [
         ("padding", "14px 16px 12px"),

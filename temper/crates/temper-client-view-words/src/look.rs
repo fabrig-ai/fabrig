@@ -1708,8 +1708,8 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-hours",
         b"temper-home-tile-hour",
         b"temper-home-tile-after-read",
-        b"temper-reserved-898",
-        b"temper-reserved-899",
+        b"temper-home-tile-running",
+        b"temper-home-tile-queued-idle",
         b"temper-reserved-900",
         b"temper-reserved-901",
         b"temper-reserved-902",
@@ -2322,6 +2322,8 @@ pub const HOME_TILE_RED: Style = Style { owner: owner(), token: 894 };
 pub const HOME_TILE_HOURS: Style = Style { owner: owner(), token: 895 };
 pub const HOME_TILE_HOUR: Style = Style { owner: owner(), token: 896 };
 pub const HOME_TILE_AFTER_READ: Style = Style { owner: owner(), token: 897 };
+pub const HOME_TILE_RUNNING: Style = Style { owner: owner(), token: 898 };
+pub const HOME_TILE_QUEUED_IDLE: Style = Style { owner: owner(), token: 899 };
 pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
 pub const HOME_PROGRESS_ROW: Style = Style { owner: owner(), token: 864 };

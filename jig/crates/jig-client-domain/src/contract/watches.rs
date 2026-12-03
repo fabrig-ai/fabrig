@@ -48,6 +48,10 @@ pub enum Subject {
     Terminal {
         terminal: u64,
     },
+    /// A project's whole live task census.
+    Summary {
+        project: u32,
+    },
 }
 
 /// A whole current watch value, except the run text stream.
@@ -79,6 +83,37 @@ pub enum Delivery {
     /// Whole party account facts.
     Accounts(Box<super::Accounts>),
     Terminal(Box<super::Terminal>),
+    Summary(ProjectSummary),
+}
+
+/// A project's whole live task census (client/domain/contract/documents.md, 1).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProjectSummary {
+    pub names: List<SummaryName>,
+    pub queued: u32,
+    pub idle: u32,
+    pub groups: List<SummaryGroup>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SummaryName {
+    pub name: Box<[u8]>,
+    pub count: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SummaryGroup {
+    pub held: bool,
+    pub on: SummaryOn,
+    pub count: u32,
+    pub oldest: Wall,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum SummaryOn {
+    Whom(super::Whom),
+    SignOff,
+    Other,
 }
 
 /// Current owner run state; absent writing does not assert a call ended.

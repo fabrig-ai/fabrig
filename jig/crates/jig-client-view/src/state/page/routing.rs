@@ -339,6 +339,7 @@ pub(crate) fn delivery(
         Delivery::Me(_)
         | Delivery::Project(_)
         | Delivery::Terminal(_)
+        | Delivery::Summary(_)
         | Delivery::Accounts(_)
         | Delivery::Settings(_) => {}
         Delivery::Run(_) | Delivery::RunState(_) => {
@@ -911,6 +912,7 @@ fn owner_tree_delivery(
         | Subject::Tasks { .. }
         | Subject::Run { .. }
         | Subject::Terminal { .. }
+        | Subject::Summary { .. }
         | Subject::Accounts
         | Subject::Settings
         | Subject::Deployment => return,

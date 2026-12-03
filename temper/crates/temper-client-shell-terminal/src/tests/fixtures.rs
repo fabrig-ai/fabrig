@@ -443,6 +443,7 @@ fn populate_page(
                     Subject::Deployment => Some(Delivery::Deployment(Box::new(workers_deployment()))),
                     Subject::Me
                     | Subject::Terminal { .. }
+                    | Subject::Summary { .. }
                     | Subject::Tree { .. }
                     | Subject::Chips { .. }
                     | Subject::Inbox { .. }

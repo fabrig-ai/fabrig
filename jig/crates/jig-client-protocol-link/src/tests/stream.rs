@@ -119,6 +119,47 @@ fn task_deliveries_return_the_asked_parts_and_the_ended_mark() {
 }
 
 #[test]
+fn summary_watch_translates_its_project_and_delivers_whole_counts() {
+    let subject = c::Subject::Summary { project: 17 };
+    assert_eq!(translate::watches::subject(&subject), w::Subject::Summary(w::SubjectSummary { project: 17 }));
+    let mut h = fixtures::Harness::streaming(Watchable::Jig(subject));
+    let (_, name) = h.opening();
+    h.clear();
+    let value = w::ProjectSummary {
+        names: skein_lib::List::from_boxed(Box::new([w::SummaryName { name: b"agent".as_slice().into(), count: 6 }])),
+        queued: 3,
+        idle: 1,
+        groups: skein_lib::List::from_boxed(Box::new([w::SummaryGroup {
+            held: true,
+            on: w::SummaryOn::Whom(w::SummaryWhom { value: w::Whom::Role(w::WhomRole { project: 17, role: 3 }) }),
+            count: 2,
+            oldest: 5_000_000_007,
+        }])),
+    };
+    h.stream_record(&fixtures::jig_delivery(&w::DeliveryValue::Summary(value), name));
+    let expected = c::ProjectSummary {
+        names: skein_lib::List::from_boxed(Box::new([c::SummaryName { name: b"agent".as_slice().into(), count: 6 }])),
+        queued: 3,
+        idle: 1,
+        groups: skein_lib::List::from_boxed(Box::new([c::SummaryGroup {
+            held: true,
+            on: c::SummaryOn::Whom(c::Whom::Role { project: 17, role: 3 }),
+            count: 2,
+            oldest: skein_lib::Wall::from_nanos(5_000_000_007),
+        }])),
+    };
+    let mut delivered = None;
+    for request in &h.out {
+        if let Request::Watch { event: c::WatchEvent::Document { value: c::Delivery::Summary(summary), .. }, .. } =
+            request
+        {
+            delivered = Some(summary);
+        }
+    }
+    assert_eq!(delivered, Some(&expected));
+}
+
+#[test]
 fn mismatched_row_parts_drop_deliveries_as_malformed_records() {
     for (parts, asks) in fixtures::malformed_row_parts() {
         let mut query = fixtures::part_query();

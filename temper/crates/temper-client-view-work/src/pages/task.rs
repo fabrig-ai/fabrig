@@ -806,6 +806,7 @@ pub(super) fn plan_with_refusal(
             | c::Delivery::Run(_)
             | c::Delivery::Deployment(_)
             | c::Delivery::Terminal(_)
+            | c::Delivery::Summary(_)
             | c::Delivery::Accounts(_),
         )
         | None => {}
@@ -866,6 +867,7 @@ impl<'a> EndedRows<'a> {
                 | c::Delivery::Run(_)
                 | c::Delivery::Deployment(_)
                 | c::Delivery::Terminal(_)
+                | c::Delivery::Summary(_)
                 | c::Delivery::Accounts(_),
             )
             | None => {}

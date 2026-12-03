@@ -81,6 +81,7 @@ pub(super) fn admit(
         documents::Subject::Terminal { .. }
         | documents::Subject::Accounts { .. }
         | documents::Subject::Query { .. }
+        | documents::Subject::Summary { .. }
         | documents::Subject::Note { .. }
         | documents::Subject::Application { .. }
         | documents::Subject::Tree { .. }

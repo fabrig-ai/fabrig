@@ -4,6 +4,8 @@ mod issuer;
 mod provider;
 use alloc::boxed::Box;
 pub use issuer::{ProviderUrls, provider_issuer};
+use jig_client_protocol_wire::{ProjectSummary, Record as _};
+use jig_domain_core_vocabulary::documents::{summary::NAME_BYTES, summary_task_bound};
 use jig_protocol_engine_clients as kit;
 pub use provider::{Provider, ProviderClient, provider_key};
 use skein_json::Document;
@@ -180,6 +182,27 @@ pub(crate) fn check_settings(limits: &crate::Limits, problems: &mut Problems) {
     if core.documents.inbox_bytes > u64::from(inbox) {
         problems.push(path.member(b"core.documents.inbox_bytes"), crate::What::Bound);
     }
+    let summary_tasks = summary_task_bound(core);
+    if summary_tasks > wire.project_summary_names.min(wire.project_summary_groups)
+        || (summary_tasks != 0 && wire.summary_name_name < NAME_BYTES)
+    {
+        problems.push(path.member(b"tasks.project_tasks"), crate::What::Bound);
+    } else {
+        // Price both whole lists at the live bound, plus the DeliveryValue tag.
+        // The codec validates every limit, so use ceilings for fields outside the summary.
+        let summary_wire = jig_client_protocol_wire::Limits {
+            project_summary_names: summary_tasks,
+            project_summary_groups: summary_tasks,
+            summary_name_name: NAME_BYTES,
+            ..jig_client_protocol_wire::CEILINGS
+        };
+        if match ProjectSummary::encoded_bound(&summary_wire) {
+            Some(bound) => bound >= u64::from(wire.owned_record),
+            None => true,
+        } {
+            problems.push(path.member(b"tasks.project_tasks"), crate::What::Bound);
+        }
+    }
     // settings-v1 bounds a proposal to 128 item heads; its review shares the document envelope.
     if wire.proposal_action_settings_items < 128 || wire.retained_action_settings_items < 128 {
         problems.push(path.member(b"clients.wire.proposal_heads"), crate::What::Bound);
@@ -267,6 +290,50 @@ mod settings_tests {
         assert_eq!(problems.problems.len(), 1, "one past: {name:?}: {problems:?}");
         assert_eq!(problems.problems.get(0).unwrap().path, Path::root().member(b"limits").member(name));
     }
+    #[test]
+    fn the_effective_live_task_bound_fits_the_whole_summary_wire() {
+        let mut limits = crate::stock();
+        limits.core.tasks.tasks = 4;
+        limits.core.tasks.project_tasks = 5;
+        limits.core.documents.inbox_bytes = 16;
+        let wire = &mut limits.clients.wire;
+        wire.project_summary_names = 4;
+        wire.project_summary_groups = 4;
+        wire.summary_name_name = NAME_BYTES;
+        // Tag, four fixed u32 fields, four 40-byte names and four 23-byte groups.
+        wire.owned_record = 1 + 16 + 4 * (40 + 23);
+        let mut problems = Problems::empty();
+        check_settings(&limits, &mut problems);
+        assert!(problems.is_empty(), "the smaller live limit fits exactly: {problems:?}");
+        for wire in [
+            jig_client_protocol_wire::Limits { project_summary_names: 3, ..limits.clients.wire },
+            jig_client_protocol_wire::Limits { project_summary_groups: 3, ..limits.clients.wire },
+            jig_client_protocol_wire::Limits { summary_name_name: NAME_BYTES - 1, ..limits.clients.wire },
+            jig_client_protocol_wire::Limits {
+                owned_record: limits.clients.wire.owned_record - 1,
+                ..limits.clients.wire
+            },
+        ] {
+            limits.clients.wire = wire;
+            check_settings(&limits, &mut problems);
+            assert_eq!(problems.problems.len(), 1, "one short summary bound: {problems:?}");
+            assert_eq!(
+                problems.problems.get(0).unwrap().path,
+                Path::root().member(b"limits").member(b"tasks.project_tasks")
+            );
+            problems = Problems::empty();
+        }
+    }
+
+    #[test]
+    fn summary_bound_ignores_an_unrelated_wire_ceiling() {
+        let mut limits = crate::stock();
+        limits.clients.wire.subscriptions_entries = jig_client_protocol_wire::CEILINGS.subscriptions_entries + 1;
+        let mut problems = Problems::empty();
+        check_settings(&limits, &mut problems);
+        assert!(problems.is_empty(), "the subscription ceiling does not bound the summary: {problems:?}");
+    }
+
     #[test]
     fn settings_proposal_reasons_fit_the_wire() {
         let mut limits = crate::stock();

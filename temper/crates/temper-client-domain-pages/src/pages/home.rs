@@ -114,9 +114,9 @@ impl Home {
             StatusWatch::Ended
         };
     }
-    pub(super) fn watch_dashboard(&mut self, next: &mut u64, window: u32, out: &mut Queue<Request>) {
+    pub(super) fn watch_dashboard(&mut self, next: &mut u64, out: &mut Queue<Request>) {
         if self.dashboard.is_none() {
-            self.dashboard = Some(dashboard::Reads::open(self.project, next, window, out));
+            self.dashboard = Some(dashboard::Reads::open(self.project, next, out));
         }
     }
     pub(super) fn leave(&self, out: &mut Queue<Request>) {

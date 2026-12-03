@@ -241,7 +241,7 @@ fn bound(kind: u32) -> JobBound {
     JobBound { kind: JobKind(kind), spec: 64, result: 32, deadline: Duration::from_secs(60) }
 }
 
-fn start(seed: u64) -> (World, u64, u64) {
+pub(super) fn start(seed: u64) -> (World, u64, u64) {
     let (mut world, procedure) = job_world(seed, true);
     let child = job(&world, 7, 64, 60);
     let event = step(&world, procedure, child);

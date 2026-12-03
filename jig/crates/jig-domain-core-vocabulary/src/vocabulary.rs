@@ -286,7 +286,7 @@ impl ToolKind {
 pub enum Timer {
     /// Begin preparation for the next eligible due task.
     Activate,
-    /// Sign-in and retained keyed-answer expiration.
+    /// Sign-in and retained keyed-answer expiration, and paced project summaries.
     People,
     /// Bounds of a task's own waits.
     WaitBounds,

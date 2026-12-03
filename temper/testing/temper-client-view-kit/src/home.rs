@@ -98,9 +98,7 @@ pub struct DashboardEntry {
     pub root: d::Domain,
     pub status: Token,
     pub needs: Token,
-    pub working: Token,
-    pub held: Token,
-    pub waiting: Token,
+    pub summary: Token,
 }
 
 #[must_use]
@@ -110,9 +108,7 @@ pub fn home_dashboard_entry() -> DashboardEntry {
         root,
         status: traffic.watch.expect("Home opens status"),
         needs: traffic.needs.expect("Home opens needs"),
-        working: traffic.working.expect("Home opens working tasks"),
-        held: traffic.held.expect("Home opens held tasks"),
-        waiting: traffic.waiting.expect("Home opens waiting tasks"),
+        summary: traffic.summary.expect("Home opens the project summary"),
     }
 }
 
@@ -266,6 +262,7 @@ fn home_documents(
                 | c::Subject::Run { .. }
                 | c::Subject::Deployment
                 | c::Subject::Terminal { .. }
+                | c::Subject::Summary { .. }
                 | c::Subject::Accounts => {}
             }
         }
@@ -431,9 +428,7 @@ pub fn settle_home(
 
 #[derive(Default)]
 struct StatusTraffic {
-    working: Option<Token>,
-    waiting: Option<Token>,
-    held: Option<Token>,
+    summary: Option<Token>,
     needs: Option<Token>,
     changes: Option<Token>,
     watch: Option<Token>,
@@ -669,15 +664,10 @@ fn settle_home_traffic(
 
             jig_client::Down::Open {
                 watch,
-                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                subject: jig_client::Watchable::Jig(c::Subject::Summary { project: f::PROJECT }),
                 ..
-            } if query.project == Some(f::PROJECT) && query.label.is_none() => {
-                match query.phase {
-                    Some(c::PhaseClass::Working) => traffic.working = Some(watch),
-                    Some(c::PhaseClass::Held) => traffic.held = Some(watch),
-                    Some(c::PhaseClass::Waiting) => traffic.waiting = Some(watch),
-                    _ => {}
-                }
+            } => {
+                traffic.summary = Some(watch);
                 continue;
             }
             jig_client::Down::Open {

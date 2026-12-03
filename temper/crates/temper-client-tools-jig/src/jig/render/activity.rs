@@ -258,6 +258,7 @@ pub(super) fn run(delivery: &c::Delivery, text: Option<&c::RunText>, out: &mut T
         | c::Delivery::Settings(_)
         | c::Delivery::Deployment(_)
         | c::Delivery::Terminal(_)
+        | c::Delivery::Summary(_)
         | c::Delivery::Accounts(_) => unreachable!("run watch delivers a run"),
     }
     if let Some(text) = text {

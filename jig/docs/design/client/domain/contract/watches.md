@@ -12,6 +12,7 @@
 | `chips` | a bounded set of tasks the client names, as chips | likewise, each |
 | `inbox` | the party's own, across projects or in the one it names, within a window, each row with its card and its parts (`cards.md`) | the party; naming a project, with a role in it |
 | `tasks{query}` | the live task lines a query selects (`reads.md`, 1.1), in its order, within the watch's window, saying whether there are more | a party with a role in the project it names; a query naming no project, only the party, for tasks whose requester they are |
+| `summary{project}` | the project's summary (`documents.md`, 1): its live tasks counted, whole, never within a window; one snapshot for every watch of it, made at its pace (1.2) | a party with a role in the project |
 | `run{n}` | a task's live run: its attempt, its provisional text and current call (1.3) | a party who may see the task |
 | `deployment` | hosts, accounts, capacity | a party with a deployment role |
 | `settings` | the settings (`documents.md`, 1) | a party with a deployment role; a project's items, a party with a role there |
@@ -37,7 +38,20 @@ new `me` watch, including after restart.
 - **A delivery is a whole document,** the subject's current state within
   the watch's window, computed when the delivery is made, not when the
   change happened, and held until every commit it reflects is durable,
-  as a read's answer is (`reads.md`, section 1).
+  as a read's answer is (`reads.md`, section 1). A project's summary is
+  the one subject whose delivery is its last snapshot (below).
+- **A project's summary is shared and paced**
+  (`../../../domain/engine/views.md`, 7): the engine makes one snapshot
+  of it for every watch of it, whatever their number, and each delivery
+  of it, an admission's first among them, is that snapshot. A mark
+  (below) makes a new one at once after a quiet spell; a mark within
+  2 s of the last making waits until 2 s after it, and every mark
+  meanwhile folds into that one making, and so on while marks keep
+  coming. So it is live when quiet, made at most once every 2 s per
+  project when busy, and its counts move no faster, so they don't
+  flicker. The rules below hold for each watch of it as for any: one
+  delivery in flight, equal not sent, nothing missed, since the next
+  snapshot has every change.
 - **One delivery in flight per watch.** A change while one is in flight
   marks the watch changed; when the client has taken that delivery, the
   next is computed from the state as it is then. Changes in between are
@@ -126,7 +140,10 @@ new `me` watch, including after restart.
   watches of that task, of every tree along its lineage, of chips naming
   it, and of every task query whose keys it matched before the decision
   or matches after it, so a task that leaves a query's set changes it
-  too; a party's entries, role or pool touched mark their inbox and
+  too; a task of a project entering, leaving or moving between its
+  summary's counts and groups marks that project's `summary`, at its pace,
+  and any other change of a task, a running agent's turn among them,
+  does not; a party's entries, role or pool touched mark their inbox and
   their `me`; a project's name or policy changed marks the `me` of every
   party with a role in it; an account's source, state, order or uses
   touched, a program's login reported on a host, a host connecting or

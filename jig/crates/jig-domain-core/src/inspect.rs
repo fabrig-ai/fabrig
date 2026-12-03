@@ -4,6 +4,12 @@ use jig_domain_tasks::New;
 use skein_lib::{Map, ReplyTo, Time, Token, Wall};
 
 impl Core {
+    /// Number of project-summary snapshots made since this core started, across all watched projects.
+    #[must_use]
+    pub fn inspection_summary_makings(&self) -> u64 {
+        self.watches.summary_makings()
+    }
+
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_read_loads(&self) -> u32 {

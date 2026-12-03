@@ -345,6 +345,7 @@ fn tracked(part: &Part) -> bool {
             | documents::Document::Note(_)
             | documents::Document::Inbox(_)
             | documents::Document::Terminal { .. }
+            | documents::Document::Summary(_)
             | documents::Document::Accounts(_)
             | documents::Document::Deployment(_)
             | documents::Document::Settings(_) => false,

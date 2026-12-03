@@ -1137,3 +1137,40 @@ fn proposal_admission_checks_the_work_edge_after_a_move() {
     assert_eq!(&*problem.words(), b"Work sample, creator recipe start, requested recipe child: no such edge");
     assert!(core.tasks.task(CHILD).is_none());
 }
+
+#[test]
+fn a_summary_folds_two_preparing_charters_under_their_project_binding_name() {
+    let (mut core, env) = fixture(&[]);
+    for (task, revision, settings, key, executor) in
+        [(CHILD, REVISION, b"careful".as_slice(), 72, CAREFUL), (CHILD + 1, NEXT_SET, NAME, 73, REQUESTED)]
+    {
+        named_sets(&mut core, &env, revision, settings, PROJECT_WORDS);
+        let mut member = fixtures::member(b"child", 10);
+        member.executor = people::TaskExecutor::Agent { charter: UNAVAILABLE };
+        member.charter = Some(named_scope());
+        let out = party(
+            &mut core,
+            &env,
+            key,
+            jig_domain_people::PartyIntent::one(
+                contract::requests::ApplicationScope::Project(PROJECT),
+                ops::Op::Create { batch: ops::Batch::People(Box::new([member])) },
+            ),
+        );
+        let Some(row) = core.tasks.task(task) else { panic!("bound task: {out:?}") };
+        assert_eq!(row.executor(), executor);
+        send_task(&mut core, &env.limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(task)), task });
+        assert_eq!(core.tasks.task(task).expect("bound task").phase, tasks::Phase::Active(tasks::Active::Preparing));
+    }
+    let document = crate::documents::make(
+        &core,
+        &env.limits,
+        1,
+        &Subject::Summary { project: PROJECT },
+        &Window { rows: 0, after: None },
+        env.wall,
+    )
+    .expect("visible summary");
+    let Document::Summary(summary) = document else { panic!("project summary") };
+    assert_eq!(summary.names.as_slice(), [SummaryName { name: PROJECT_ONLY.into(), count: 2 }]);
+}

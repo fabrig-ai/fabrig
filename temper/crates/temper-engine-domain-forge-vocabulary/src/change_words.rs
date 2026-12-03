@@ -1077,24 +1077,12 @@ fn repair_failure_lines(
         return Some(words.into_boxed());
     };
     let prefix = commit_text(&failure.prefix);
-    let base = match failure.base {
-        Some(base) => commit_text(&base),
-        None => Box::from(b"unknown".as_slice()),
-    };
     let run = skein_lib::Decimal::of(failure.run.id);
-    let gate = skein_lib::bytes::concat(&[
-        b"\nGate run: ",
-        run.as_bytes(),
-        b" at ",
-        &prefix,
-        b", base ",
-        &base,
-        b": ",
-        &failure.run.url,
-    ]);
-    if skein_lib::len_u64(gate.len()) > u64::from(words.room()) {
+    let gate = gate_run_line(&failure.run, &prefix, failure.base);
+    if skein_lib::len_u64(gate.len()) >= u64::from(words.room()) {
         return None;
     }
+    append(&mut words, b"\n");
     append(&mut words, &gate);
     let mut lines = report_lines(&failure.report);
     for job in &failure.jobs {
@@ -1136,6 +1124,64 @@ fn repair_failure_lines(
         left = left.checked_sub(1)?;
     }
     Some(words.into_boxed())
+}
+
+fn gate_run_line(run: &forge::ReceiptRun, checked: &[u8], base: Option<skein_forge::api::Commit>) -> Box<[u8]> {
+    let base = match base {
+        Some(base) => commit_text(&base),
+        None => Box::from(b"unknown".as_slice()),
+    };
+    let separator = if run.url.is_empty() { b"".as_slice() } else { b": ".as_slice() };
+    skein_lib::bytes::concat(&[
+        b"Gate run: ",
+        skein_lib::Decimal::of(run.id).as_bytes(),
+        b" at ",
+        checked,
+        b", base ",
+        &base,
+        separator,
+        &skein_lib::bytes::utf8_replaced(&run.url),
+    ])
+}
+
+/// Identity at the front of a landing's retained job-log snapshot.
+#[must_use]
+pub fn landing_log_header(gate: &[u8], url: &[u8], checked: &[u8], base: &[u8]) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[b"Gate: ", gate, b"\nRun: ", url, b"\nCandidate: ", checked, b"\nBase: ", base, b"\n"])
+}
+
+/// The CI section names the evidence from the receipt, before its captured job logs.
+#[must_use]
+pub fn landing_ci_words(why: &forge_change::Repair, gate: &[u8], receipt: &forge::Receipt) -> Box<[u8]> {
+    let mut words = List::uncapped();
+    let checked = commit_text(&receipt.candidate);
+    append(&mut words, b"Gate: ");
+    append(&mut words, &skein_lib::bytes::utf8_replaced(gate));
+    append(&mut words, b"\n");
+    append(&mut words, &gate_run_line(&receipt.run, &checked, receipt.base));
+    if let forge_change::Repair::LandingAt { candidate, .. } = why
+        && *candidate != receipt.candidate
+    {
+        append(&mut words, b"\nGate result reused for landing candidate ");
+        append(&mut words, &commit_text(candidate));
+        append(&mut words, b".");
+    }
+    for line in &report_lines(&receipt.report) {
+        append(&mut words, line);
+    }
+    // Only skip a header we can reconstruct exactly; keep any other snapshot intact.
+    let logs = match receipt.base {
+        Some(base) => {
+            let header = landing_log_header(gate, &receipt.run.url, &checked, &commit_text(&base));
+            receipt.logs.strip_prefix(header.as_ref()).unwrap_or(&receipt.logs)
+        }
+        None => &receipt.logs,
+    };
+    if !logs.is_empty() {
+        append(&mut words, b"\n\n");
+        append(&mut words, logs);
+    }
+    words.into_boxed()
 }
 
 fn report_lines(report: &forge::ReceiptReport) -> List<Box<[u8]>> {

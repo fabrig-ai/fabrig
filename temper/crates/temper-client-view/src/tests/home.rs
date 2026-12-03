@@ -1381,6 +1381,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
 
 // Four epoch days leave room for the table's three-day previous sitting.
 
+const MOVED_118_MINUTES_AGO: u64 = STATUS_NOW - 118 * STATUS_MINUTE;
 const CHAT_SENTENCE: &str = "A chat suits one change. For bigger work, a chat can write a draft beside it and start a goal from it: a plan, its tasks, landing.";
 
 fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: bool) -> d::Domain {
@@ -1569,6 +1570,13 @@ fn the_foot_says_what_is_queued() {
             false,
             b"main".as_slice(),
             "Landing: main last moved 1 h ago · nothing queued · Work · Changes",
+        ),
+        (
+            0,
+            Some(MOVED_118_MINUTES_AGO),
+            false,
+            b"main".as_slice(),
+            "Landing: main last moved 1 h 58 min ago · nothing queued · Work · Changes",
         ),
         (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Work · Changes"),
         (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Work · Changes"),
@@ -2567,7 +2575,7 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         assert_action(
             &mut view,
             Role::Link,
-            b"In flight",
+            b"Running",
             PageAct::Go { address: Address::Work { project: f::PROJECT, filter: d::WorkFilter::All } },
         );
         let terminal = home_view_at(&root, false, wall);
@@ -2578,12 +2586,12 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
             contains(&printed, BRIEF_SENTENCE);
             contains(&printed, "Progress");
             absent(&printed, "Latest");
-            absent(&printed, "In flight");
+            absent(&printed, "Running");
         } else {
             absent(&printed, BRIEF_SENTENCE);
             absent(&printed, "Progress");
             contains(&printed, "Latest");
-            contains(&printed, "In flight");
+            contains(&printed, "Running");
         }
     }
 }
@@ -3263,14 +3271,22 @@ fn dashboard_status() -> w::ProjectStatus {
     status
 }
 
-fn tile_task(task: u64) -> c::TaskLine {
-    let mut row = f::chats::line();
-    row.chip.task = task;
-    row
-}
-
-fn tile_rows(root: &mut d::Domain, watch: Token, rows: List<c::TaskLine>, more: bool) {
-    deliver(root, watch, c::Delivery::Tasks(Box::new(c::Tasks { rows, more, ended_mark: 0 })));
+fn tile_summary(
+    page: &mut f::home::DashboardEntry,
+    names: &[(&[u8], u32)],
+    queued: u32,
+    idle: u32,
+    groups: List<c::SummaryGroup>,
+) {
+    let mut ranked = List::uncapped();
+    for (name, count) in names {
+        ranked.push(c::SummaryName { name: (*name).into(), count: *count }).unwrap();
+    }
+    deliver(
+        &mut page.root,
+        page.summary,
+        c::Delivery::Summary(c::ProjectSummary { names: ranked, queued, idle, groups }),
+    );
 }
 
 #[expect(
@@ -3304,34 +3320,50 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
 }
 
 #[test]
-fn dashboard_links_the_ranked_and_cut_running_work() {
-    const IMPLEMENTERS: u32 = 5;
-    const GOALS: u32 = 2;
-    const CHARTER: u32 = 7;
+#[expect(clippy::disallowed_methods, reason = "the fixture finds the spanning line in Running’s foot")]
+fn dashboard_links_running_with_ranked_names_and_a_spanning_queue_idle_line() {
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
-    let mut rows = List::uncapped();
-    for (name, count) in [(b"implementer".as_slice(), IMPLEMENTERS), (b"goal", GOALS), (b"status", 1), (b"reviewer", 1)]
-    {
-        for _ in 0..count {
-            let mut row = tile_task(TILE_WORK + u64::from(rows.len()));
-            row.chip.executor = c::ChipExecutor::Agent { charter: CHARTER, scope: Some(name.into()) };
-            rows.push(row).unwrap();
+    let names =
+        [(b"implementer".as_slice(), 5), (b"goal", 2), (b"agent", 1), (b"job", 1), (b"review", 1), (b"triager", 1)];
+    for (names, count, queued, idle, lines) in [
+        (&names[..], "11", 2, 0, &["implementer 5", "goal 2", "agent 1", "job 1", "other 2", "queued 2"][..]),
+        (
+            &names[..5],
+            "10",
+            1,
+            3,
+            &["implementer 5", "goal 2", "agent 1", "job 1", "review 1", "queued 1 · idle 3"][..],
+        ),
+        (&[][..], "0", 0, 3, &["idle 3"][..]),
+        (&[][..], "0", 0, 0, &[][..]),
+    ] {
+        tile_summary(&mut page, names, queued, idle, List::with_capacity(0));
+        for browser in [true, false] {
+            let mut view = status_view(&page.root, browser);
+            check_tile(
+                &mut view,
+                "Running",
+                count,
+                lines,
+                Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
+                browser,
+            );
+            if browser {
+                let tile = subtree(view.tree(), main_find(view.tree(), Role::Link, b"Running"));
+                let foot = styled(view.tree(), crate::look::HOME_TILE_RUNNING);
+                assert!(tile.contains(foot), "Running owns the responsive grid");
+                let marked = subtree(view.tree(), foot.id)
+                    .iter()
+                    .find(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_QUEUED_IDLE));
+                if queued != 0 || idle != 0 {
+                    let line = marked.expect("queue and idle line spans the grid");
+                    assert_eq!(line.text.get(0).unwrap().text.as_ref(), lines.last().unwrap().as_bytes());
+                } else {
+                    assert!(marked.is_none());
+                }
+            }
         }
-    }
-    let mut job = tile_task(TILE_WORK + u64::from(rows.len()));
-    job.chip.executor = c::ChipExecutor::Job { kind: 1 };
-    rows.push(job).unwrap();
-    tile_rows(&mut page.root, page.working, rows, true);
-    for browser in [true, false] {
-        check_tile(
-            &mut status_view(&page.root, browser),
-            "In flight",
-            "10+",
-            &["implementer 5", "goal 2", "job 1", "other 2"],
-            Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
-            browser,
-        );
     }
 }
 
@@ -3340,11 +3372,11 @@ fn dashboard_links_each_blocked_group_with_its_oldest_age() {
     const NEEDS: u32 = 4;
     const HELD: u32 = 3;
     const WAITING: u32 = 2;
+    const OLDEST_WAIT_MINUTES: u64 = 5;
+    const LATER: u64 = TILE_NOW + (90 - OLDEST_WAIT_MINUTES) * STATUS_MINUTE;
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
     let mut needs = List::with_capacity(NEEDS);
-    let mut held = List::with_capacity(HELD);
-    let mut waiting = List::with_capacity(WAITING);
     for n in 0..NEEDS {
         needs
             .push(temper_fixtures::client_documents::entry(
@@ -3356,48 +3388,52 @@ fn dashboard_links_each_blocked_group_with_its_oldest_age() {
             ))
             .unwrap();
     }
-    for n in 0..HELD {
-        let mut row = tile_task(TILE_WORK + u64::from(NEEDS + n));
-        row.changed = skein_lib::Wall::from_nanos(TILE_NOW - 4 * TILE_DAY + u64::from(n) * STATUS_MINUTE);
-        held.push(row).unwrap();
-    }
-    for n in 0..WAITING {
-        let task = TILE_WORK + u64::from(NEEDS + HELD + n);
-        let mut row = tile_task(task);
-        row.wait = Some(c::Wait {
-            task,
-            kind: c::WaitKind::SignOff,
-            object: c::WaitObject::Task(task),
-            since: skein_lib::Wall::from_nanos(TILE_NOW - 5 * STATUS_MINUTE + u64::from(n) * STATUS_MINUTE),
-            bound: c::waits::Bound::None(c::Unbounded::NoDeadline),
-            hears: None,
-            deferral: None,
-        });
-        waiting.push(row).unwrap();
-    }
     deliver(
         &mut page.root,
         page.needs,
         c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
             needs,
-            NEEDS,
+            NEEDS + 1,
             c::Count { value: 0, limited: false },
             0,
-            false,
+            true,
         ))),
     );
-    tile_rows(&mut page.root, page.held, held, true);
-    tile_rows(&mut page.root, page.waiting, waiting, false);
-    for browser in [true, false] {
-        let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(TILE_NOW));
-        check_tile(
-            &mut view,
-            "Blocked",
-            "9+",
-            &["4 on you, oldest 23 h", "3 held, oldest 4 d", "2 waiting on others, oldest 5 min"],
-            Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
-            browser,
-        );
+    tile_summary(
+        &mut page,
+        &[],
+        0,
+        0,
+        List::from_boxed(Box::new([
+            c::SummaryGroup {
+                held: false,
+                on: c::SummaryOn::SignOff,
+                count: WAITING,
+                oldest: skein_lib::Wall::from_nanos(TILE_NOW - OLDEST_WAIT_MINUTES * STATUS_MINUTE),
+            },
+            c::SummaryGroup {
+                held: true,
+                on: c::SummaryOn::Other,
+                count: HELD,
+                oldest: skein_lib::Wall::from_nanos(TILE_NOW - 4 * TILE_DAY),
+            },
+        ])),
+    );
+    for (now, lines) in [
+        (TILE_NOW, ["4 on you, oldest 23 h", "3 held, oldest 4 d", "2 on others, oldest 5 min"]),
+        (LATER, ["4 on you, oldest 1 d", "3 held, oldest 4 d", "2 on others, oldest 1 h"]),
+    ] {
+        for browser in [true, false] {
+            let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(now));
+            check_tile(
+                &mut view,
+                "Blocked",
+                "9+",
+                &lines,
+                Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
+                browser,
+            );
+        }
     }
 }
 
@@ -3406,6 +3442,7 @@ fn dashboard_links_the_queue_with_recent_movement_and_red() {
     let moved = STATUS_NOW - 5 * STATUS_MINUTE;
     for (queued, branch, at, red, count, lines) in [
         (3, b"main".as_slice(), Some(moved), true, "3", &["main moved 5 min ago", "main red"][..]),
+        (3, b"main", Some(MOVED_118_MINUTES_AGO), true, "3", &["main moved 1 h ago", "main red"][..]),
         (0, b"", None, false, "0", &["nothing queued", "nothing has landed yet"][..]),
         (0, b"", Some(moved), true, "0", &["nothing queued", "landing moved 5 min ago", "landing red"][..]),
     ] {
@@ -3485,9 +3522,7 @@ fn refuse_watch(root: &mut d::Domain, watch: Token, field: &'static str) {
 fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
-    let mut job = tile_task(TILE_WORK);
-    job.chip.executor = c::ChipExecutor::Job { kind: 1 };
-    tile_rows(&mut page.root, page.working, List::from_boxed(Box::new([job])), false);
+    tile_summary(&mut page, &[(b"job", 1)], 0, 0, List::with_capacity(0));
     let entry = super::documents::entry(QUESTIONS[0], f::PROJECT, 1, f::NOW, None);
     let inbox = super::documents::inbox(
         List::from_boxed(Box::new([entry])),
@@ -3519,7 +3554,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     assert_eq!(f::nodes_text(subtree(view.tree(), foot.id)), landing);
     check_tile(
         &mut view,
-        "In flight",
+        "Running",
         "1",
         &["job 1"],
         Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },

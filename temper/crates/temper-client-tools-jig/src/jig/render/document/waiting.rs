@@ -130,6 +130,7 @@ fn subject_text(wait: &Waiting<'_>, book: &Phrasebook, limits: &Limits, vocabula
         | c::Delivery::Chips(_)
         | c::Delivery::Settings(_)
         | c::Delivery::Terminal(_)
+        | c::Delivery::Summary(_)
         | c::Delivery::Accounts(_) => unreachable!("wait subject"),
     }
     if let Some(result) = wait.result {

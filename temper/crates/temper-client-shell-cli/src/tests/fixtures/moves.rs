@@ -22,6 +22,7 @@ impl Frame {
             | w::Subject::Chips(_)
             | w::Subject::Inbox(_)
             | w::Subject::Tasks(_)
+            | w::Subject::Summary(_)
             | w::Subject::Run(_)
             | w::Subject::Terminal(_)
             | w::Subject::Settings => panic!("move watches only accounts and deployment"),

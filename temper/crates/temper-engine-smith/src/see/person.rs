@@ -590,6 +590,7 @@ fn inbox_words(entry: &d::InboxEntry, words: &[SeeWords]) -> Option<Box<[u8]>> {
                 | d::Document::Note(_)
                 | d::Document::Inbox(_)
                 | d::Document::Terminal { .. }
+                | d::Document::Summary(_)
                 | d::Document::Accounts(_)
                 | d::Document::Deployment(_)
                 | d::Document::Settings(_)
@@ -661,6 +662,7 @@ fn task_document(answer: &Answer) -> Option<&d::Task> {
             | d::Document::Note(_)
             | d::Document::Inbox(_)
             | d::Document::Terminal { .. }
+            | d::Document::Summary(_)
             | d::Document::Accounts(_)
             | d::Document::Deployment(_)
             | d::Document::Settings(_) => None,

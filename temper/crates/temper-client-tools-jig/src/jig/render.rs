@@ -97,6 +97,7 @@ impl<'a> Part<'a> {
             | Delivery::Chips(_)
             | Delivery::Settings(_)
             | Delivery::Terminal(_)
+            | Delivery::Summary(_)
             | Delivery::Accounts(_) => None,
         }
     }

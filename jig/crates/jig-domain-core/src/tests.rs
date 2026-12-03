@@ -2979,6 +2979,7 @@ fn watch_admission_checks_each_subjects_project_or_owner() {
             | Watched::Tree { .. }
             | Watched::Chips { .. }
             | Watched::Query { .. }
+            | Watched::Summary { .. }
             | Watched::Run { .. }
             | Watched::Settings
             | Watched::Deployment

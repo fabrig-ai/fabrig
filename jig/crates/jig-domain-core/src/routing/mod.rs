@@ -984,6 +984,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Ou
             return decide_work(core, env, Work::Activate(context));
         }
         Timer::People => {
+            core.watches.release_summary_pace(env.now);
             let mut out = Queue::uncapped();
             step::fire_people(core, env, &mut out);
             let mut work = Queue::uncapped();

@@ -28,7 +28,7 @@ fn a_placed_stop_reads_as_held_without_a_generic_escalation() {
     assert!(matches!(value.hold.as_ref().map(|hold| hold.reason), Some(tasks::Hold::Placed { .. })));
 }
 
-fn delegate_question(world: &mut jig_core_world::world::World, parent: u64) {
+pub(super) fn delegate_question(world: &mut jig_core_world::world::World, parent: u64) {
     let mut authority = world.assigned.as_ref().expect("parent run").run.authority.clone();
     authority.budget.spend = 20;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };

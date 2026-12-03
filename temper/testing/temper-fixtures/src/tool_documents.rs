@@ -808,6 +808,7 @@ pub fn changed_delivery(mut delivery: c::Delivery, long_words: u32) -> c::Delive
         | c::Delivery::Deployment(_)
         | c::Delivery::Run(_)
         | c::Delivery::Terminal(_)
+        | c::Delivery::Summary(_)
         | c::Delivery::Accounts(_) => panic!("fixture subject"),
     }
     delivery
