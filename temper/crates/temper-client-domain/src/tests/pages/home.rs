@@ -3594,26 +3594,132 @@ fn dashboard_summary_follows_home_and_stays_ended_until_return() {
     assert!(tile_facts(&f, Wall::EPOCH).running.is_none(), "an ended watch cannot supply a late count");
 }
 
-#[test]
-#[expect(clippy::disallowed_methods, reason = "the fixture compares summary names in delivery order")]
-fn dashboard_keeps_the_summarys_running_order_and_counts() {
-    let names =
-        [(b"implementer".as_slice(), 5), (b"goal", 2), (b"agent", 1), (b"job", 1), (b"review", 1), (b"triager", 1)];
-    let mut f = fixture();
-    for (delivered, shown, count, other, queued, idle) in [(0, 0, 0, 0, 0, 0), (5, 5, 10, 0, 1, 3), (6, 4, 11, 2, 2, 0)]
-    {
-        let mut rows = List::uncapped();
-        for (name, count) in &names[..delivered] {
-            rows.push(c::SummaryName { name: Box::from(*name), count: *count, mark: 0 }).unwrap();
-        }
-        deliver_summary(&mut f, c::ProjectSummary { names: rows, queued, idle, groups: List::with_capacity(0) });
-        let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
-        let drawn: Box<[_]> = running.names.iter().map(|name| (name.name.as_ref(), name.count)).collect();
-        assert_eq!(
-            (running.count, drawn.as_ref(), running.other, running.queued, running.idle),
-            (count, &names[..shown], other, queued, idle)
-        );
+fn running_summary(names: &[(&str, u32, u8)], queued: u32, idle: u32) -> c::ProjectSummary {
+    let mut rows = List::uncapped();
+    for (name, count, mark) in names {
+        rows.push(c::SummaryName { name: name.as_bytes().into(), count: *count, mark: *mark }).unwrap();
     }
+    c::ProjectSummary { names: rows, queued, idle, groups: List::with_capacity(0) }
+}
+
+fn summary_event(f: &mut Fixture, now: Time, delivery: c::WatchEvent) -> Queue<Request> {
+    let up = Up::Watched { watch: f.summary, event: delivery };
+    event_at(&mut f.root, now, Event::Client { event: jig_client::Event::Up { up } })
+}
+
+fn running_at(f: &mut Fixture, now: Time, names: &[(&str, u32, u8)]) {
+    summary_event(f, now, c::WatchEvent::Delivered(c::Delivery::Summary(running_summary(names, 0, 0))));
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture compares the names of each cut in display order")]
+fn dashboard_selects_ranked_running_names_but_displays_them_in_fixed_order() {
+    let names = [("job", 9, 0), ("zed", 5, 5), ("goal", 4, 1), ("agent", 2, 3), ("review", 2, 2), ("triager", 1, 4)];
+    let mut f = fixture();
+    for (delivered, count, wide, narrow, wide_other, narrow_other, queued, idle) in [
+        (0, 0, &[][..], &[][..], 0, 0, 0, 0),
+        (3, 18, &[2, 1, 0][..], &[2, 1, 0][..], 0, 0, 0, 0),
+        (4, 20, &[3, 2, 1, 0][..], &[1, 0][..], 0, 6, 0, 3),
+        (5, 22, &[3, 2, 4, 1, 0][..], &[1, 0][..], 0, 8, 1, 3),
+        (6, 23, &[3, 2, 1, 0][..], &[1, 0][..], 3, 9, 2, 0),
+    ] {
+        deliver_summary(&mut f, running_summary(&names[..delivered], queued, idle));
+        let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
+        assert_eq!(
+            (running.count, running.wide_other, running.narrow_other, running.queued, running.idle),
+            (count, wide_other, narrow_other, queued, idle),
+        );
+        let drawn = |row: &home::dashboard::NameRow| {
+            (core::str::from_utf8(&row.name.name).unwrap().to_owned(), row.name.count, row.name.mark)
+        };
+        let indices = |order: &[usize]| {
+            order.iter().map(|&i| (names[i].0.to_owned(), names[i].1, names[i].2)).collect::<Box<[_]>>()
+        };
+        assert_eq!(running.names.iter().map(drawn).collect::<Box<[_]>>(), indices(wide));
+        assert_eq!(running.names.iter().filter(|row| !row.wide_only).map(drawn).collect::<Box<[_]>>(), indices(narrow));
+    }
+}
+
+#[test]
+fn dashboard_running_rows_expire_without_another_delivery() {
+    let mut f = fixture();
+    running_at(&mut f, Time::ZERO, &[("agent", 3, 2)]);
+    fire_at(&mut f.root, minute(1));
+    assert_eq!(tile_facts(&f, Wall::EPOCH).running.unwrap().count, 3, "a live name has no timeout");
+    running_at(&mut f, minute(2), &[]);
+    running_at(&mut f, Time::from_nanos(minute(2).as_nanos() + 1), &[]);
+    let expires = minute(3);
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(expires), "an unchanged absence cannot restart linger");
+    let before = pages::shown(f.root.pages());
+    fire_at(&mut f.root, Time::from_nanos(expires.as_nanos() - 1));
+    assert_eq!(pages::shown(f.root.pages()), before);
+    let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
+    assert_eq!(running.count, 0);
+    let row = running.names.get(0).unwrap();
+    assert_eq!(row.name, c::SummaryName { name: b"agent".as_slice().into(), count: 0, mark: 2 });
+    assert!(!row.wide_only);
+    assert!(fire_at(&mut f.root, expires).is_empty(), "expiry does not request anything");
+    assert!(pages::shown(f.root.pages()) > before, "expiry wakes the view");
+    assert!(tile_facts(&f, Wall::EPOCH).running.unwrap().names.is_empty());
+    assert_ne!(pages::next_deadline(f.root.pages()), Some(expires));
+}
+
+#[test]
+fn dashboard_running_zeros_yield_to_live_names_and_recover() {
+    let mut f = fixture();
+    let live = [("beta", 8, 2), ("gamma", 7, 3), ("zeta", 6, 1), ("job", 5, 0), ("review", 3, 4)];
+    running_at(&mut f, Time::ZERO, &[("job", 2, 0), ("alpha", 1, 5)]);
+    running_at(&mut f, minute(1), &live[..3]);
+    let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
+    assert_eq!(running.count, 21);
+    assert_eq!(running.names.len(), 5);
+    let alpha = running.names.get(0).unwrap();
+    let job = running.names.get(4).unwrap();
+    assert_eq!((alpha.name.name.as_ref(), alpha.name.count, alpha.name.mark), (b"alpha".as_slice(), 0, 5));
+    assert_eq!((job.name.name.as_ref(), job.name.count), (b"job".as_slice(), 0));
+    assert!(alpha.wide_only && job.wide_only, "all three narrow slots are claimed by live names");
+
+    let before_expiry = Time::from_nanos(minute(2).as_nanos() - 1);
+    running_at(&mut f, before_expiry, &live);
+    let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
+    assert_eq!(running.names.len(), 5);
+    assert_eq!(running.names.get(0).unwrap().name.name.as_ref(), b"beta", "no spare wide slot for alpha");
+    assert_eq!(running.names.get(4).unwrap().name.count, 5, "job is current again");
+    running_at(&mut f, before_expiry, &[("alpha", 2, 4), ("job", 1, 0)]);
+    assert_ne!(pages::next_deadline(f.root.pages()), Some(minute(2)), "the return cancelled alpha's old expiry");
+    fire_at(&mut f.root, minute(2));
+    let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
+    let alpha = running.names.get(0).unwrap();
+    assert_eq!(alpha.name, c::SummaryName { name: b"alpha".as_slice().into(), count: 2, mark: 4 });
+    assert!(!alpha.wide_only);
+    assert!(!running.names.get(1).unwrap().wide_only, "the first spare narrow slot takes the first zero");
+}
+
+#[test]
+fn dashboard_running_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
+    let mut f = fixture();
+    let name = [("agent", 6, 3)];
+    running_at(&mut f, Time::ZERO, &name);
+    let refused = jig_client::TooLarge { field: "Summary.names", bound: 16 };
+    summary_event(&mut f, minute(1), c::WatchEvent::TooLarge { refused, digest: None });
+    let tiles = tile_facts(&f, Wall::EPOCH);
+    assert_eq!(tiles.running_too_large, Some(refused));
+    assert!(tiles.running.is_none());
+    assert_ne!(pages::next_deadline(f.root.pages()), Some(minute(2)), "a refusal is not an empty census");
+
+    running_at(&mut f, minute(2), &[]);
+    let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
+    assert_eq!(running.names.get(0).unwrap().name.count, 0, "start the linger on the next usable summary");
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(3)));
+    let home = Place::Address(Address::Home { project: f::PROJECT });
+    event_at(&mut f.root, minute(2), Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    let returned = event_at(&mut f.root, minute(2), Event::Went { place: home });
+    let watch = opened(&returned, &Watchable::Jig(c::Subject::Summary { project: f::PROJECT })).unwrap();
+    assert_ne!(watch, f.summary);
+    f.summary = watch;
+    running_at(&mut f, minute(2), &[]);
+    assert!(tile_facts(&f, Wall::EPOCH).running.unwrap().names.is_empty());
+    assert_ne!(pages::next_deadline(f.root.pages()), Some(minute(3)));
 }
 
 #[test]

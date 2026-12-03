@@ -1259,6 +1259,10 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
   --gf-line: #e7e7e3; --gf-line-2: #d4d4cf; --gf-hover: #ececea; --gf-signal: #c2410c; --gf-signal-pale: #fff7ed; --gf-signal-ink: #9a3412; --gf-signal-line: #f1d5bd; --gf-hint: #8a8a93; --gf-good: #15803d;
   --gf-sans: 'IBM Plex Sans', 'Noto Sans', system-ui, sans-serif;
   --gf-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace;
+  --gf-kind-1: #16b09b; --gf-kind-2: #ba93fb; --gf-kind-3: #305eb7; --gf-kind-4: #a82571; --gf-kind-5: #e19b1b;
+}
+:root[data-night]:has(#app > .temper-rail) {
+  --gf-kind-1: #16b09b; --gf-kind-2: #ab79f5; --gf-kind-3: #286cab; --gf-kind-4: #ae2c77; --gf-kind-5: #a36e09;
 }
 :root:has(#app > .temper-rail) body { background: var(--gf-paper); color: var(--gf-ink); font: 15px/1.6 var(--gf-sans); letter-spacing: normal; -webkit-font-smoothing: antialiased; }
 #app:has(> .temper-rail) { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-content: start; min-height: 100vh; --temper-mono: var(--gf-sans); }
@@ -1553,15 +1557,25 @@ a.temper-repository-link:hover { text-decoration: underline; }
 
 /* Dashboard tiles. */
 .temper-home-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 12px; block-size: 100%; }
-.temper-home-tiles > a { display: flex; flex-direction: column; min-inline-size: 0; box-sizing: border-box; padding: 14px 16px 12px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); text-decoration: none; }
+.temper-home-tiles > a { display: flex; flex-direction: column; min-inline-size: 0; box-sizing: border-box; padding: 14px 14px 12px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); text-decoration: none; }
 .temper-home-tiles > a:hover { background: var(--gf-hover); }
-.temper-home-tile-label { color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); }
+.temper-home-tile-label { color: var(--gf-muted); font: 12.5px/1.5 var(--gf-mono); }
 .temper-home-tile-number { min-block-size: 1.2em; color: var(--gf-ink); font: 500 34px/1.2 var(--gf-sans); font-variant-numeric: tabular-nums; }
 .temper-home-tile-foot { margin-block-start: auto; }
-.temper-home-tile-line { display: block; color: var(--gf-muted); font: 12.5px/1.2 var(--gf-sans); }
+.temper-home-tile-line { display: block; color: var(--gf-muted); font: 13.5px/1.2 var(--gf-sans); }
 .temper-home-tile-label,
 .temper-home-tile-number,
-.temper-home-tile-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.temper-home-tile-line { white-space: nowrap; overflow: hidden; }
+.temper-home-tile-branch-clip { text-overflow: ellipsis; }
+.temper-home-tile-running { display: flex; flex-direction: column; }
+.temper-home-tile-narrow-only { display: none; }
+.temper-home-tile-kind::before { content: ""; display: inline-block; inline-size: 7px; block-size: 7px; margin-inline-end: 7px; border-radius: 50%; vertical-align: 1px; background: var(--temper-home-kind, var(--gf-line-2)); }
+.temper-home-tile-kind-1 { --temper-home-kind: var(--gf-kind-1); }
+.temper-home-tile-kind-2 { --temper-home-kind: var(--gf-kind-2); }
+.temper-home-tile-kind-3 { --temper-home-kind: var(--gf-kind-3); }
+.temper-home-tile-kind-4 { --temper-home-kind: var(--gf-kind-4); }
+.temper-home-tile-kind-5 { --temper-home-kind: var(--gf-kind-5); }
+.temper-home-tile-faded { opacity: 0.5; }
 .temper-home-tiles > a:nth-child(2) { border-color: var(--gf-signal-line); }
 .temper-home-tiles > a:nth-child(2) > .temper-home-tile-label,
 .temper-home-tiles > a:nth-child(2) > .temper-home-tile-number,
@@ -1589,8 +1603,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
   .temper-home-area { min-block-size: 302px; }
   .temper-home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .temper-home-tile-number { font-size: 28px; }
-  .temper-home-tile-running { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
-  .temper-home-tile-queued-idle { grid-column: 1 / -1; }
+  .temper-home-tile-wide-only { display: none; }
+  .temper-home-tile-narrow-only { display: block; }
   .temper-home-empty-row,
   .temper-home-latest-row { min-block-size: 52px; }
 }

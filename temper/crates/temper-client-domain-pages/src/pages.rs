@@ -1891,17 +1891,17 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         return true;
     }
     if let Some(home) = &mut pages.home
-        && home.told(&told, client, env.limits.forge, out)
+        && home.told(&told, client, env.limits.forge, env.now, out)
     {
         return true;
     }
     if let Some(reads) = &mut pages.all_home
-        && reads.told(&told, client, env.limits.forge, out)
+        && reads.told(&told, client, env.limits.forge, env.now, out)
     {
         return true;
     }
     if let Some(reads) = &mut pages.needs_decided
-        && reads.told(&told, client, env.limits.forge, out)
+        && reads.told(&told, client, env.limits.forge, env.now, out)
     {
         return true;
     }
