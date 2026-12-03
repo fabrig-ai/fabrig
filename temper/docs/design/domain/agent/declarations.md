@@ -88,9 +88,9 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
   - the goal's, charter 5 (every family but settings and asking, 1,023),
     under policy 1's authority, which leaves out decide, propose and
     effect: the delegate family's six, the message family's three, the
-    control family's four, the subscribe family's three, `note`, `recall`,
-    the read family's four and `read_docs`, 23 tools; in a way's work,
-    `start` in `goal`'s and `change`'s place, 22;
+    control family's five, the subscribe family's three, `note`, `recall`,
+    the read family's four and `read_docs`, 24 tools; in a way's work,
+    `start` in `goal`'s and `change`'s place, 23;
   - the chat's, charter 1, as the goal's; the drafter's, charter 12, as
     the chat's but the delegate family's; a standing role's, charters 13
     to 16, as the chat's and the settings family's; Ask temper's, charter
