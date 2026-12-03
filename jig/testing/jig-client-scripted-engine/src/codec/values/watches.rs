@@ -19,6 +19,7 @@ pub(in crate::codec) fn wire_delivery_value(
             rows: try_pieces((value).iter().map(|item| facts::chip(item, limits)), limits)?,
         }),
         c::Delivery::Inbox(value) => w::DeliveryValue::Inbox(wire_inbox(value, limits)?),
+        c::Delivery::Summary(value) => w::DeliveryValue::Summary(wire_summary(value)),
         c::Delivery::Tasks(value) => w::DeliveryValue::Tasks(wire_tasks(value, limits)?),
         c::Delivery::Run(_) => return Err(problem()),
         c::Delivery::RunState(value) => w::DeliveryValue::RunState(wire_run_state(value)?),
@@ -26,6 +27,25 @@ pub(in crate::codec) fn wire_delivery_value(
         c::Delivery::Terminal(value) => w::DeliveryValue::Terminal(super::wire_terminal(value)),
         c::Delivery::Accounts(value) => w::DeliveryValue::Accounts(wire_accounts(value, limits)?),
     })
+}
+
+fn wire_summary(value: &c::ProjectSummary) -> w::ProjectSummary {
+    let mut names = skein_lib::List::with_capacity(value.names.len());
+    let mut groups = skein_lib::List::with_capacity(value.groups.len());
+    for name in &value.names {
+        names.push(w::SummaryName { name: name.name.clone(), count: name.count }).expect("one wire name per name");
+    }
+    for group in &value.groups {
+        let on = match &group.on {
+            c::SummaryOn::Whom(whom) => w::SummaryOn::Whom(w::SummaryWhom { value: super::wire_whom(whom) }),
+            c::SummaryOn::SignOff => w::SummaryOn::SignOff,
+            c::SummaryOn::Other => w::SummaryOn::Other,
+        };
+        groups
+            .push(w::SummaryGroup { held: group.held, on, count: group.count, oldest: group.oldest.as_nanos() })
+            .expect("one wire group per group");
+    }
+    w::ProjectSummary { names, queued: value.queued, idle: value.idle, groups }
 }
 
 pub(in crate::codec) fn wire_run_state(value: &c::RunState) -> Result<w::RunState, w::Problem> {

@@ -151,6 +151,7 @@ pub(crate) fn delivery(
         | Delivery::Settings(_)
         | Delivery::Deployment(_)
         | Delivery::Terminal(_)
+        | Delivery::Summary(_)
         | Delivery::Accounts(_) => {}
     }
 }

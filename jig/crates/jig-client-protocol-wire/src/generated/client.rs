@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x48, 0xe0, 0xec, 0x4e, 0xa1, 0xb5, 0xed, 0x2c, 0xf4, 0x08, 0xcd, 0x1a, 0xfb, 0x34, 0x21, 0x2b, 0x53, 0xf3, 0x99,
-    0xb1, 0xf8, 0xce, 0x44, 0x1d, 0xfb, 0xef, 0x27, 0x18, 0xb1, 0x4f, 0xe8, 0xad,
+    0x6f, 0xe8, 0x18, 0x59, 0xaa, 0x3c, 0x9f, 0x56, 0x07, 0x93, 0x6a, 0x69, 0x99, 0x99, 0x7e, 0xec, 0x03, 0xa7, 0xf6,
+    0x6f, 0x10, 0x95, 0xe5, 0x6e, 0x43, 0x38, 0xd3, 0xfa, 0x51, 0xb0, 0x43, 0x06,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -445,6 +445,9 @@ pub struct Limits {
     pub me_project_models: u32,
     pub me_project_defaults: u32,
     pub restore_reason: u32,
+    pub summary_name_name: u32,
+    pub project_summary_names: u32,
+    pub project_summary_groups: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -876,6 +879,9 @@ pub const CEILINGS: Limits = Limits {
     me_project_models: 64,
     me_project_defaults: 64,
     restore_reason: 65_536,
+    summary_name_name: 32,
+    project_summary_names: 266_304,
+    project_summary_groups: 266_304,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -1307,6 +1313,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "me_project_models",
     "me_project_defaults",
     "restore_reason",
+    "summary_name_name",
+    "project_summary_names",
+    "project_summary_groups",
 ];
 
 impl Limits {
@@ -1742,6 +1751,9 @@ impl Limits {
             self.me_project_models,
             self.me_project_defaults,
             self.restore_reason,
+            self.summary_name_name,
+            self.project_summary_names,
+            self.project_summary_groups,
         ].into())
     }
 
@@ -2178,6 +2190,9 @@ impl Limits {
             me_project_models: self.me_project_models.min(most),
             me_project_defaults: self.me_project_defaults.min(most),
             restore_reason: self.restore_reason.min(most),
+            summary_name_name: self.summary_name_name.min(most),
+            project_summary_names: self.project_summary_names.min(most),
+            project_summary_groups: self.project_summary_groups.min(most),
         }
     }
 
@@ -2622,6 +2637,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::ME_PROJECT_MODELS,
     paths::ME_PROJECT_DEFAULTS,
     paths::RESTORE_REASON,
+    paths::SUMMARY_NAME_NAME,
+    paths::PROJECT_SUMMARY_NAMES,
+    paths::PROJECT_SUMMARY_GROUPS,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -5231,6 +5249,8 @@ pub mod paths {
     pub const SUBJECT_RUN_TAIL: Path = Path::new("SubjectRun (tail)");
     pub const SUBJECT_TERMINAL_TERMINAL: Path = Path::new("SubjectTerminal.terminal");
     pub const SUBJECT_TERMINAL_TAIL: Path = Path::new("SubjectTerminal (tail)");
+    pub const SUBJECT_SUMMARY_PROJECT: Path = Path::new("SubjectSummary.project");
+    pub const SUBJECT_SUMMARY_TAIL: Path = Path::new("SubjectSummary (tail)");
     pub const SUBJECT_TAG: Path = Path::new("Subject (tag)");
     pub const STORE_FILL_BYTES: Path = Path::new("StoreFill.bytes");
     pub const STORE_FILL_MARK: Path = Path::new("StoreFill.mark");
@@ -6237,6 +6257,22 @@ pub mod paths {
     pub const REISSUE_SERVICE_TAIL: Path = Path::new("ReissueService (tail)");
     pub const ASK_TAG: Path = Path::new("Ask (tag)");
     pub const READ_VALUE_TAG: Path = Path::new("ReadValue (tag)");
+    pub const SUMMARY_NAME_NAME: Path = Path::new("SummaryName.name");
+    pub const SUMMARY_NAME_COUNT: Path = Path::new("SummaryName.count");
+    pub const SUMMARY_NAME_TAIL: Path = Path::new("SummaryName (tail)");
+    pub const SUMMARY_WHOM_VALUE: Path = Path::new("SummaryWhom.value");
+    pub const SUMMARY_WHOM_TAIL: Path = Path::new("SummaryWhom (tail)");
+    pub const SUMMARY_ON_TAG: Path = Path::new("SummaryOn (tag)");
+    pub const SUMMARY_GROUP_HELD: Path = Path::new("SummaryGroup.held");
+    pub const SUMMARY_GROUP_ON: Path = Path::new("SummaryGroup.on");
+    pub const SUMMARY_GROUP_COUNT: Path = Path::new("SummaryGroup.count");
+    pub const SUMMARY_GROUP_OLDEST: Path = Path::new("SummaryGroup.oldest");
+    pub const SUMMARY_GROUP_TAIL: Path = Path::new("SummaryGroup (tail)");
+    pub const PROJECT_SUMMARY_NAMES: Path = Path::new("ProjectSummary.names");
+    pub const PROJECT_SUMMARY_QUEUED: Path = Path::new("ProjectSummary.queued");
+    pub const PROJECT_SUMMARY_IDLE: Path = Path::new("ProjectSummary.idle");
+    pub const PROJECT_SUMMARY_GROUPS: Path = Path::new("ProjectSummary.groups");
+    pub const PROJECT_SUMMARY_TAIL: Path = Path::new("ProjectSummary (tail)");
     pub const DELIVERY_VALUE_TAG: Path = Path::new("DeliveryValue (tag)");
     pub const ORIGIN_REVISION_REVISION: Path = Path::new("OriginRevision.revision");
     pub const ORIGIN_REVISION_TAIL: Path = Path::new("OriginRevision (tail)");
@@ -55954,6 +55990,56 @@ impl Record for SubjectTerminal {
     }
 }
 
+// Type: SubjectSummary.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SubjectSummary {
+    pub project: u32,
+}
+
+// Record: SubjectSummary.
+impl SubjectSummary {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for SubjectSummary {
+    type Limits = Limits;
+    const TAIL: Path = paths::SUBJECT_SUMMARY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SubjectSummary")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SubjectSummary")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::SUBJECT_SUMMARY_PROJECT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::SUBJECT_SUMMARY_PROJECT)?,
+        })
+    }
+}
+
 // Type: Subject.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Subject {
@@ -55968,6 +56054,7 @@ pub enum Subject {
     Accounts,
     Settings,
     Terminal(SubjectTerminal),
+    Summary(SubjectSummary),
 }
 
 // Record: Subject.
@@ -55984,7 +56071,8 @@ impl Subject {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("SubjectTerminal"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+        skein_codec::bounds::Node::Named("SubjectSummary"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -56025,6 +56113,7 @@ impl Record for Subject {
             Self::Accounts => field::put(out, &[8], paths::SUBJECT_TAG),
             Self::Settings => field::put(out, &[9], paths::SUBJECT_TAG),
             Self::Terminal(value) => { field::put(out, &[10], paths::SUBJECT_TAG)?; value.write(limits, out) },
+            Self::Summary(value) => { field::put(out, &[11], paths::SUBJECT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -56042,7 +56131,8 @@ impl Record for Subject {
             8 => Ok(Self::Accounts),
             9 => Ok(Self::Settings),
             10 => Ok(Self::Terminal(SubjectTerminal::read(limits, reader)?)),
-            11..=u8::MAX => Err(Problem { path: paths::SUBJECT_TAG, reason: skein_codec::Reason::Tag }),
+            11 => Ok(Self::Summary(SubjectSummary::read(limits, reader)?)),
+            12..=u8::MAX => Err(Problem { path: paths::SUBJECT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -75395,6 +75485,297 @@ impl Record for ReadValue {
     }
 }
 
+// Type: SummaryName.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SummaryName {
+    pub name: Box<[u8]>,
+    pub count: u32,
+}
+
+// Record: SummaryName.
+impl SummaryName {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, summary_name_name) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for SummaryName {
+    type Limits = Limits;
+    const TAIL: Path = paths::SUMMARY_NAME_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryName")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryName")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.summary_name_name.min(CEILINGS.summary_name_name) }, &self.name, limits, out, paths::SUMMARY_NAME_NAME)?;
+        field::write(field::U32, &self.count, limits, out, paths::SUMMARY_NAME_COUNT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.summary_name_name.min(CEILINGS.summary_name_name) }, limits, reader, paths::SUMMARY_NAME_NAME)?,
+            count: field::read(field::U32, limits, reader, paths::SUMMARY_NAME_COUNT)?,
+        })
+    }
+}
+
+// Type: SummaryWhom.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SummaryWhom {
+    pub value: Whom,
+}
+
+// Record: SummaryWhom.
+impl SummaryWhom {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Whom"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for SummaryWhom {
+    type Limits = Limits;
+    const TAIL: Path = paths::SUMMARY_WHOM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryWhom")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryWhom")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.value, limits, out, paths::SUMMARY_WHOM_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::Nested, limits, reader, paths::SUMMARY_WHOM_VALUE)?,
+        })
+    }
+}
+
+// Type: SummaryOn.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum SummaryOn {
+    Whom(SummaryWhom),
+    SignOff,
+    Other,
+}
+
+// Record: SummaryOn.
+impl SummaryOn {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("SummaryWhom"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for SummaryOn {
+    type Limits = Limits;
+    const TAIL: Path = paths::SUMMARY_ON_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryOn")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryOn")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Whom(value) => { field::put(out, &[0], paths::SUMMARY_ON_TAG)?; value.write(limits, out) },
+            Self::SignOff => field::put(out, &[1], paths::SUMMARY_ON_TAG),
+            Self::Other => field::put(out, &[2], paths::SUMMARY_ON_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::SUMMARY_ON_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Whom(SummaryWhom::read(limits, reader)?)),
+            1 => Ok(Self::SignOff),
+            2 => Ok(Self::Other),
+            3..=u8::MAX => Err(Problem { path: paths::SUMMARY_ON_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: SummaryGroup.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SummaryGroup {
+    pub held: bool,
+    pub on: SummaryOn,
+    pub count: u32,
+    pub oldest: u64,
+}
+
+// Record: SummaryGroup.
+impl SummaryGroup {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("SummaryOn"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 23;
+}
+
+impl Record for SummaryGroup {
+    type Limits = Limits;
+    const TAIL: Path = paths::SUMMARY_GROUP_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryGroup")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SummaryGroup")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.held, limits, out, paths::SUMMARY_GROUP_HELD)?;
+        field::write(field::Nested, &self.on, limits, out, paths::SUMMARY_GROUP_ON)?;
+        field::write(field::U32, &self.count, limits, out, paths::SUMMARY_GROUP_COUNT)?;
+        field::write(field::U64, &self.oldest, limits, out, paths::SUMMARY_GROUP_OLDEST)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            held: field::read(field::Boolean, limits, reader, paths::SUMMARY_GROUP_HELD)?,
+            on: field::read(field::Nested, limits, reader, paths::SUMMARY_GROUP_ON)?,
+            count: field::read(field::U32, limits, reader, paths::SUMMARY_GROUP_COUNT)?,
+            oldest: field::read(field::U64, limits, reader, paths::SUMMARY_GROUP_OLDEST)?,
+        })
+    }
+}
+
+// Type: ProjectSummary.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProjectSummary {
+    pub names: List<SummaryName>,
+    pub queued: u32,
+    pub idle: u32,
+    pub groups: List<SummaryGroup>,
+}
+
+// Record: ProjectSummary.
+impl ProjectSummary {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("SummaryName"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_summary_names), item: 0, size: size_of::<SummaryName>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("SummaryGroup"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_summary_groups), item: 4, size: size_of::<SummaryGroup>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for ProjectSummary {
+    type Limits = Limits;
+    const TAIL: Path = paths::PROJECT_SUMMARY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProjectSummary")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProjectSummary")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.project_summary_names.min(CEILINGS.project_summary_names), minimum: 8, item: field::Nested }, &self.names, limits, out, paths::PROJECT_SUMMARY_NAMES)?;
+        field::write(field::U32, &self.queued, limits, out, paths::PROJECT_SUMMARY_QUEUED)?;
+        field::write(field::U32, &self.idle, limits, out, paths::PROJECT_SUMMARY_IDLE)?;
+        field::write(field::Sequence { limit: limits.project_summary_groups.min(CEILINGS.project_summary_groups), minimum: 14, item: field::Nested }, &self.groups, limits, out, paths::PROJECT_SUMMARY_GROUPS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            names: field::read(field::Sequence { limit: limits.project_summary_names.min(CEILINGS.project_summary_names), minimum: 8, item: field::Nested }, limits, reader, paths::PROJECT_SUMMARY_NAMES)?,
+            queued: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_QUEUED)?,
+            idle: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_IDLE)?,
+            groups: field::read(field::Sequence { limit: limits.project_summary_groups.min(CEILINGS.project_summary_groups), minimum: 14, item: field::Nested }, limits, reader, paths::PROJECT_SUMMARY_GROUPS)?,
+        })
+    }
+}
+
 // Type: DeliveryValue.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum DeliveryValue {
@@ -75411,6 +75792,7 @@ pub enum DeliveryValue {
     Accounts(Accounts),
     Settings(SettingsDocument),
     Terminal(Terminal),
+    Summary(ProjectSummary),
 }
 
 // Record: DeliveryValue.
@@ -75430,7 +75812,8 @@ impl DeliveryValue {
         skein_codec::bounds::Node::Named("Accounts"),
         skein_codec::bounds::Node::Named("SettingsDocument"),
         skein_codec::bounds::Node::Named("Terminal"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
+        skein_codec::bounds::Node::Named("ProjectSummary"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -75473,6 +75856,7 @@ impl Record for DeliveryValue {
             Self::Accounts(value) => { field::put(out, &[10], paths::DELIVERY_VALUE_TAG)?; value.write(limits, out) },
             Self::Settings(value) => { field::put(out, &[11], paths::DELIVERY_VALUE_TAG)?; value.write(limits, out) },
             Self::Terminal(value) => { field::put(out, &[12], paths::DELIVERY_VALUE_TAG)?; value.write(limits, out) },
+            Self::Summary(value) => { field::put(out, &[13], paths::DELIVERY_VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -75492,7 +75876,8 @@ impl Record for DeliveryValue {
             10 => Ok(Self::Accounts(Accounts::read(limits, reader)?)),
             11 => Ok(Self::Settings(SettingsDocument::read(limits, reader)?)),
             12 => Ok(Self::Terminal(Terminal::read(limits, reader)?)),
-            13..=u8::MAX => Err(Problem { path: paths::DELIVERY_VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            13 => Ok(Self::Summary(ProjectSummary::read(limits, reader)?)),
+            14..=u8::MAX => Err(Problem { path: paths::DELIVERY_VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -76501,6 +76886,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ProjectResource", nodes: ProjectResource::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectResourceRole", nodes: ProjectResourceRole::SHAPE },
     skein_codec::bounds::Declaration { name: "ProjectSpend", nodes: ProjectSpend::SHAPE },
+    skein_codec::bounds::Declaration { name: "ProjectSummary", nodes: ProjectSummary::SHAPE },
     skein_codec::bounds::Declaration { name: "Proposal", nodes: Proposal::SHAPE },
     skein_codec::bounds::Declaration { name: "ProposalAction", nodes: ProposalAction::SHAPE },
     skein_codec::bounds::Declaration { name: "ProposalActionAmend", nodes: ProposalActionAmend::SHAPE },
@@ -76769,6 +77155,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "SubjectChips", nodes: SubjectChips::SHAPE },
     skein_codec::bounds::Declaration { name: "SubjectInbox", nodes: SubjectInbox::SHAPE },
     skein_codec::bounds::Declaration { name: "SubjectRun", nodes: SubjectRun::SHAPE },
+    skein_codec::bounds::Declaration { name: "SubjectSummary", nodes: SubjectSummary::SHAPE },
     skein_codec::bounds::Declaration { name: "SubjectTask", nodes: SubjectTask::SHAPE },
     skein_codec::bounds::Declaration { name: "SubjectTasks", nodes: SubjectTasks::SHAPE },
     skein_codec::bounds::Declaration { name: "SubjectTerminal", nodes: SubjectTerminal::SHAPE },
@@ -76779,6 +77166,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "SubscriptionKindTimer", nodes: SubscriptionKindTimer::SHAPE },
     skein_codec::bounds::Declaration { name: "SubscriptionKindTopic", nodes: SubscriptionKindTopic::SHAPE },
     skein_codec::bounds::Declaration { name: "Subscriptions", nodes: Subscriptions::SHAPE },
+    skein_codec::bounds::Declaration { name: "SummaryGroup", nodes: SummaryGroup::SHAPE },
+    skein_codec::bounds::Declaration { name: "SummaryName", nodes: SummaryName::SHAPE },
+    skein_codec::bounds::Declaration { name: "SummaryOn", nodes: SummaryOn::SHAPE },
+    skein_codec::bounds::Declaration { name: "SummaryWhom", nodes: SummaryWhom::SHAPE },
     skein_codec::bounds::Declaration { name: "SuspendWhy", nodes: SuspendWhy::SHAPE },
     skein_codec::bounds::Declaration { name: "Symbol", nodes: Symbol::SHAPE },
     skein_codec::bounds::Declaration { name: "TableEntry", nodes: TableEntry::SHAPE },
@@ -77372,6 +77763,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.me_project_models,
     CEILINGS.me_project_defaults,
     CEILINGS.restore_reason,
+    CEILINGS.summary_name_name,
+    CEILINGS.project_summary_names,
+    CEILINGS.project_summary_groups,
 ];
 
 #[must_use]

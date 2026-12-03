@@ -248,7 +248,7 @@ impl Parties {
                     shown_in_inbox(last_delivered.map(|(_, _, document)| document), row.number)
                         || query_subject(&consumer.subject, row)
                         || task_subject(&consumer.subject, row.number)
-                        || matches!(&consumer.subject, Watched::Jig(Subject::Project { project }) if *project == row.project)
+                        || matches!(&consumer.subject, Watched::Jig(Subject::Project { project } | Subject::Summary { project }) if *project == row.project)
                         || match row.requester {
                             tasks::Party::Person(party) => party_subject(&consumer.subject, party),
                             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => false,
@@ -346,6 +346,7 @@ impl Parties {
                         self.task_projects.insert(row.task.chip.number, row.task.project);
                     }
                     Document::Lines(_)
+                    | Document::Summary(_)
                     | Document::Frame(_)
                     | Document::Tree(_)
                     | Document::Chips(_)
@@ -475,6 +476,7 @@ fn task_subject(watched: &Watched, task: u64) -> bool {
         Subject::Frame { .. }
         | Subject::Inbox { .. }
         | Subject::Query { .. }
+        | Subject::Summary { .. }
         | Subject::Settings
         | Subject::Deployment
         | Subject::Proposal { proposer: core::documents::Proposer::Party(_), .. }
@@ -497,7 +499,7 @@ fn project_subject(
         Subject::Terminal { .. } | Subject::Accounts { .. } => {
             unreachable!("Parties open no accounts watch; the accounts story uses the client peer")
         }
-        Subject::Project { project: owned } => *owned == project,
+        Subject::Project { project: owned } | Subject::Summary { project: owned } => *owned == project,
         Subject::Query { query } => query.project == Some(project),
         Subject::Note { .. } => true,
         Subject::Task { task }
@@ -549,6 +551,7 @@ fn party_subject(watched: &Watched, party: u64) -> bool {
         | Subject::Run { .. }
         | Subject::Chips { .. }
         | Subject::Query { .. }
+        | Subject::Summary { .. }
         | Subject::Settings
         | Subject::Deployment
         | Subject::Proposal { .. }
@@ -641,6 +644,7 @@ pub(crate) fn named_subject(value: &core::documents::Watched, party: u64) -> Sub
         W::Accounts | W::Terminal { .. } => {
             unreachable!("Parties open no accounts watch; the accounts story uses the client peer")
         }
+        W::Summary { project } => Subject::Summary { project: *project },
         W::Query { query } => Subject::Query { query: query.clone() },
         W::Run { task } => Subject::Run { task: *task },
         W::Settings => Subject::Settings,

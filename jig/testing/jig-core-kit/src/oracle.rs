@@ -548,6 +548,7 @@ fn durable(document: &mut Document) {
         | Document::Run(_)
         | Document::Tree(_)
         | Document::Lines(_)
+        | Document::Summary(_)
         | Document::Proposal(_)
         | Document::Escalation(_)
         | Document::Words(_)

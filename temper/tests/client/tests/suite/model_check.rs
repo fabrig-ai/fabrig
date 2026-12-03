@@ -137,7 +137,7 @@ fn an_answered_trial_leaves_home_and_work_empty() {
     let home = shown(&root);
     assert!(has(&root, Role::Link, b"Needs you"), "an uncounted Needs you link: {home}");
     assert!(home.contains("Blocked\n0"), "the Dashboard shows no blocked work: {home}");
-    assert!(home.contains("In flight\n0"), "the Dashboard shows no work in flight: {home}");
+    assert!(home.contains("Running\n0"), "the Dashboard shows no running work: {home}");
     assert!(home.contains("No chats yet."), "{home}");
 
     press(&mut front, &mut root, Role::Link, b"Work");

@@ -25,6 +25,7 @@ pub mod project_note;
 pub mod settings;
 pub mod settings_review;
 pub mod small;
+pub mod summary;
 pub mod task_lines;
 pub mod task_query;
 pub mod task_tree;
@@ -59,6 +60,7 @@ pub use project_note::{
 pub use settings::{Follows, HeldRevision, SettingLine, Settings, SettingsProposal};
 pub use settings_review::{ApplicationReview, ReviewItem, SettingsReview, settings_heads};
 pub use small::text as bounded_text;
+pub use summary::{ProjectSummary, SummaryGroup, SummaryName, SummaryOn, summary_task_bound};
 pub use task_lines::{ConversationRead, TaskLine};
 pub use task_query::{Lines, PhaseClass, QueryOrder, TaskQuery};
 pub use task_tree::{
@@ -182,6 +184,10 @@ pub enum Subject {
     Project {
         project: u32,
     },
+    /// A project’s whole live task census.
+    Summary {
+        project: u32,
+    },
     /// A note retained by its owning child.
     Note {
         note: u64,
@@ -226,6 +232,7 @@ impl Subject {
             | Self::Terminal { .. }
             | Self::Accounts { .. }
             | Self::Query { .. }
+            | Self::Summary { .. }
             | Self::Settings
             | Self::Deployment
             | Self::Proposal { .. }
@@ -268,6 +275,7 @@ impl Subject {
             | Self::Run { .. }
             | Self::Chips { .. }
             | Self::Query { .. }
+            | Self::Summary { .. }
             | Self::Proposal { .. }
             | Self::Escalation { .. }
             | Self::Question { .. }
@@ -292,6 +300,7 @@ impl Subject {
             | Self::Terminal { .. }
             | Self::Accounts { .. }
             | Self::Query { .. }
+            | Self::Summary { .. }
             | Self::Settings
             | Self::Deployment
             | Self::Proposal { .. }
@@ -318,6 +327,7 @@ pub enum Watched {
     Accounts,
     Terminal { terminal: u64 },
     Query { query: TaskQuery },
+    Summary { project: u32 },
     Run { task: u64 },
     Deployment,
     Settings,
@@ -427,6 +437,7 @@ pub enum Document {
     /// A filtered live project task list.
     /// A query window over live tasks.
     Lines(Lines),
+    Summary(ProjectSummary),
     /// A pending immutable proposal.
     Proposal(Box<Proposal>),
     /// A held task and its preserved story.
@@ -501,6 +512,7 @@ pub fn document_bound(limits: &DocumentLimits) -> Option<u64> {
 pub fn document_with_context_bound(limits: &Limits, kinds: &[crate::settings::Kind]) -> Option<u64> {
     document_bound(&limits.documents)?
         .max(project_note::note_bound(limits)?)
+        .max(summary::heap_bound(limits)?)
         .checked_add(List::<WorkerState>::price(limits.fleet.configured_workers)?)?
         .checked_add(
             u64::from(limits.fleet.configured_workers).checked_mul(u64::from(limits.fleet.worker_name_bytes))?,

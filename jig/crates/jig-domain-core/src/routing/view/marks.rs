@@ -1,13 +1,12 @@
 //! Bounded subject marks gathered while a decision routes.
 //! `client/domain/contract/watches.md`, 1.2. Task saves gather the affected watched
-//! subjects; party-entry updates gather frame and inbox subjects. Marks hold
-//! no state snapshots and coalesce in a set. Once projection handoffs finish,
-//! the views child asks for documents from the decision's final live state.
+//! subjects; party-entry updates gather frame and inbox subjects. Marks coalesce
+//! until projection handoffs finish. Summary marks refresh one shared snapshot
+//! at its pace (jig/docs/design/domain/engine/views.md, 7).
 
 use crate::{
     Core, Limits, Output,
     documents::{self, Proposer, Subject, Touch},
-    routing::Work,
 };
 use jig_domain_people as people;
 use jig_domain_people::ApplicationScope;
@@ -104,6 +103,8 @@ fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
             tasks::Party::Person(_) | tasks::Party::Deployment { .. } => break,
         };
     }
+    // A delegate can change an ancestor's first wait as well as its own.
+    core.watches.touch_summary(row.project, trees.as_slice());
     for (_, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let subject = core.watches.subject(binding.subject).expect("bound subject");
@@ -133,7 +134,8 @@ fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
                 }
                 shown
             }
-            Subject::Terminal { .. }
+            Subject::Summary { .. }
+            | Subject::Terminal { .. }
             | Subject::Accounts { .. }
             | Subject::Frame { .. }
             | Subject::Settings
@@ -344,6 +346,7 @@ pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output
             assert!(quiet.is_empty(), "ending writing emits no output");
         }
     }
+    mark_summary_moves(core, env);
     let (changed, watched) = core.watches.take_marks(env.limits.views.watchers);
     for watcher in &watched {
         let Some(binding) = core.flights.watch_binding(*watcher) else { continue };
@@ -353,11 +356,32 @@ pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output
         }
     }
     for name in &changed {
+        if let Some(Subject::Summary { project }) = core.watches.subject(*name) {
+            if !core.open_project(*project) {
+                continue;
+            }
+            let snapshot = documents::summary::make(core, &env.limits, *project, env.now);
+            core.watches.keep_summary(*name, snapshot);
+        }
         let mut subjects = List::with_capacity(1);
         subjects.push(name.token()).expect("one opaque subject mark");
         append(super::routes::route_view(core, env, views::Event::Changed { subjects }), &mut out);
     }
     out
+}
+
+// Compare after task saves, party-wait projection and connector handoffs have settled.
+fn mark_summary_moves(core: &mut Core, env: &Env<Limits>) {
+    for (&(name, task), ()) in &core.watches.take_summary_touches() {
+        let Some(snapshot) = core.watches.summary(name) else { continue };
+        let current = match core.tasks.task(task) {
+            Some(row) => documents::summary::contribution(core, &env.limits, row),
+            None => None,
+        };
+        if current.as_ref() != snapshot.counted.get(&task) {
+            core.watches.request_summary(name, env.now);
+        }
+    }
 }
 
 pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
@@ -502,7 +526,9 @@ fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) ->
                 Some(views::End::NotAllowed)
             }
         }
-        Subject::Inbox { project: Some(project), .. } => inbox_visibility(core, binding.party, *project),
+        Subject::Inbox { project: Some(project), .. } | Subject::Summary { project } => {
+            inbox_visibility(core, binding.party, *project)
+        }
         Subject::Frame { .. }
         | Subject::Inbox { project: None, .. }
         | Subject::Terminal { .. }
@@ -519,9 +545,17 @@ fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) ->
 
 /// A revision moves the settings watch; all documents derived from templates or
 /// future-project policies see one mark.
-pub(crate) fn settings_revised(core: &mut Core, _work: &mut Queue<Work>, templates_changed: bool) {
+pub(crate) fn settings_revised(core: &mut Core, frames_changed: bool, charters_changed: bool) {
     core.touch_settings();
-    if templates_changed {
+    if frames_changed {
         core.touch_frames();
+    }
+    if charters_changed && core.watches.summaries_watched() {
+        for candidate in core.tasks.view_tasks().as_ref() {
+            let row = core.tasks.task(candidate.number).expect("live task view");
+            if documents::summary::uses_current_charter_name(row) {
+                core.watches.touch_summary(row.project, &[row.number]);
+            }
+        }
     }
 }

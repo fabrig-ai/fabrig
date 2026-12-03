@@ -863,7 +863,8 @@ record SubjectInbox { window: u32 project: option u32 = none parts: list 4 PartA
 record SubjectTasks { query: TaskQuery window: u32 }
 record SubjectRun { task: u64 turn: option ProvisionalTurnName offset: u32 }
 record SubjectTerminal { terminal: u64 }
-enum Subject { me, task: SubjectTask, tree: SubjectTree, chips: SubjectChips, inbox: SubjectInbox, tasks: SubjectTasks, run: SubjectRun, deployment, accounts, settings, terminal: SubjectTerminal }
+record SubjectSummary { project: u32 }
+enum Subject { me, task: SubjectTask, tree: SubjectTree, chips: SubjectChips, inbox: SubjectInbox, tasks: SubjectTasks, run: SubjectRun, deployment, accounts, settings, terminal: SubjectTerminal, summary: SubjectSummary }
 record StoreFill { bytes: u64 mark: u64 }
 record CensusHead { head: option u16 rows: u64 }
 record CensusKeyspace { prefix: bytes 8 name: text 48 rows: u64 keys: u64 values: u64 heads: list 8 CensusHead puts: u64 erases: u64 written: u64 }
@@ -1181,7 +1182,13 @@ record ReadLists { provider: u32 }
 record ReissueService { party: u64 }
 enum Ask { message: Message, answer: Answer, take: Take, hand_back: HandBack, decide: Decide, release: Release, amend: boxed Amend, stop: Stop, cancel: Cancel, move_task: Move, seen: Seen, edit_note: EditNote, delete_note: DeleteNote, change_policy: ChangePolicy, set_roles: SetRoles, make_service: MakeService, set_pool: SetPool, compound: Compound, create: Create, propose: Propose, withdraw: Withdraw, sign_in: AskSignIn, sign_out: AskSignOut, account_change: AskAccountChange, rename: Rename, make_project: MakeProject, change_settings: ChangeSettings, move_to_newest: MoveToNewest, lift: Lift, remove_project: RemoveProject, restore: Restore, set_visibility: SetVisibility, change_model: ChangeModel, read_lists: ReadLists, talk: Message, leave: Leave, conclude: Conclude, delegate: Delegate, pause_worker: PauseWorker, reissue_service: ReissueService, measure: Measure }
 enum ReadValue { tasks: TaskPage, project: Project, ended: boxed Ended, me: Me, task: Task, proposal: Proposal, escalation: Escalation, question: Question, person_task: PersonTask, result: ResultDocument, ended_page: EndedPage, history: HistoryPage, activity: ActivityPage, inbox: InboxPage, spend: SpendPage, notes: NotePage, deployment: Deployment, turn: ArchivedTurn, settings: SettingsDocument, setting: SettingDocument, revision: ReadRevisionAnswer, revisions: RevisionsPage, task_text: TaskText, waits: WaitPage, words: Words }
-enum DeliveryValue { project: Project, me: Me, task: boxed Task, proposal: Proposal, tree: Tree, chips: Chips, inbox: Inbox, tasks: Tasks, run_state: RunState, deployment: Deployment, accounts: Accounts, settings: SettingsDocument, terminal: Terminal }
+record SummaryName { name: bytes 32 count: u32 }
+record SummaryWhom { value: Whom }
+enum SummaryOn { whom: SummaryWhom, sign_off, other }
+record SummaryGroup { held: bool on: SummaryOn count: u32 oldest: u64 }
+# Worst-case names and groups each count every live task in the project; the whole delivery fits Owned.record.
+record ProjectSummary { names: list 266304 SummaryName queued: u32 idle: u32 groups: list 266304 SummaryGroup }
+enum DeliveryValue { project: Project, me: Me, task: boxed Task, proposal: Proposal, tree: Tree, chips: Chips, inbox: Inbox, tasks: Tasks, run_state: RunState, deployment: Deployment, accounts: Accounts, settings: SettingsDocument, terminal: Terminal, summary: ProjectSummary }
 record OriginRevision { revision: u32 }
 enum SettingOrigin { default: OriginRevision, change: OriginRevision, not_offered }
 enum ReviewValue { value: SettingSet, too_large: Size, none }

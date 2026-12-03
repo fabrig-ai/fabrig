@@ -1,5 +1,5 @@
 use super::fixtures;
-use crate::words::TimeForm::{Ago, Clock, Day, Span};
+use crate::words::TimeForm::{Ago, Clock, Day, ShortSpan, Span};
 use skein_lib::Wall;
 
 const SECOND: u64 = 1_000_000_000;
@@ -72,6 +72,33 @@ fn the_four_time_forms_and_their_next_changes_at_each_bound() {
         let (text, tick) = words.time(form, wall(at), wall(now));
         assert_eq!(text.as_ref(), said.as_bytes(), "{form:?} at {at}, now {now}");
         assert_eq!(tick, Some(wall(next)), "{form:?} at {at}, now {now}");
+    }
+}
+
+#[test]
+fn short_spans_round_down_and_tick_in_the_displayed_unit() {
+    // The tick is relative to the event, not to the wall's minute, hour or day.
+    const AT: u64 = NOON + 20;
+    let words = fixtures::words();
+    for (now, said, next) in [
+        (AT - 1, "under 1 min", MINUTE),
+        (AT, "under 1 min", MINUTE),
+        (AT + MINUTE - 1, "under 1 min", MINUTE),
+        (AT + MINUTE, "1 min", 2 * MINUTE),
+        (AT + 59 * MINUTE, "59 min", HOUR),
+        (AT + HOUR - 1, "59 min", HOUR),
+        (AT + HOUR, "1 h", 2 * HOUR),
+        (AT + 118 * MINUTE, "1 h", 2 * HOUR),
+        (AT + 2 * HOUR, "2 h", 3 * HOUR),
+        (AT + 1439 * MINUTE, "23 h", DAY),
+        (AT + DAY - 1, "23 h", DAY),
+        (AT + DAY, "1 d", 2 * DAY),
+        (AT + 3 * DAY - 1, "2 d", 3 * DAY),
+        (AT + 3 * DAY + 5 * HOUR, "3 d", 4 * DAY),
+    ] {
+        let (text, tick) = words.time(ShortSpan, wall(AT), wall(now));
+        assert_eq!(text.as_ref(), said.as_bytes(), "now {now}");
+        assert_eq!(tick, Some(wall(AT + next)), "now {now}");
     }
 }
 

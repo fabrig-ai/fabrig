@@ -1644,7 +1644,7 @@ fn step_with_approvals(
     if signed_in && let Some(home) = &mut pages.home {
         home.watch_status(&mut pages.next, env.limits.forge, out);
         if pages.left_off.is_none() {
-            home.watch_dashboard(&mut pages.next, env.limits.client.domain.rows, out);
+            home.watch_dashboard(&mut pages.next, out);
         }
     }
     launchpad::configure_projects(pages, env, client, out);

@@ -250,6 +250,7 @@ fn a_passed_up_plan_counts_once_on_home_and_work() {
             see(Find::exactly_named(Role::Button, b"Skip")),
             Step::Press { find: Find::exactly_named(Role::Button, b"Skip") },
             see(Find::exactly_named(Role::Link, b"Needs you 1")),
+            see(Find::exactly_named(Role::Link, b"Running")),
             // One need names the goal and its chat; the tile counts tasks, not cards.
             see(Find::text("Blocked 2 · 2 on you, oldest".as_bytes())),
             Step::Press { find: Find::exactly_named(Role::Link, b"Blocked") },

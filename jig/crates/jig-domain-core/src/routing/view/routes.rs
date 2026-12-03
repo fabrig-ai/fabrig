@@ -1,8 +1,9 @@
 //! Watch admission and construction in the core's vocabulary.
 //! Closed at once (jig/docs/design/domain/people/acts.md, 2).
 //! `client/domain/contract/requests.md`, section 2, and `client/domain/contract/watches.md`, section 1. Documents are made when
-//! views asks and moved into held outputs; query documents wait in Pending while parts are made.
-//! The child owns pacing and provisional text, and knows no concrete subject.
+//! views asks and moved into held outputs, taking the bound snapshot for project summaries.
+//! Query documents wait in Pending while parts are made.
+//! The child owns per-watch delivery and provisional text, and knows no concrete subject.
 //!
 //! | Event | State change | Emits |
 //! | --- | --- | --- |
@@ -33,7 +34,7 @@ fn subject_project(core: &Core, subject: &Subject) -> Option<u32> {
             jig_domain_people::ApplicationScope::Project(project) => Some(*project),
             jig_domain_people::ApplicationScope::Own | jig_domain_people::ApplicationScope::Deployment => None,
         },
-        Subject::Project { project } => Some(*project),
+        Subject::Project { project } | Subject::Summary { project } => Some(*project),
         Subject::Task { task }
         | Subject::Tree { task }
         | Subject::Run { task }
@@ -89,6 +90,7 @@ fn closed_subject(core: &Core, party: u64, subject: &Subject) -> bool {
         | Subject::Result { .. }
         | Subject::Proposal { .. }
         | Subject::Query { .. }
+        | Subject::Summary { .. }
         | Subject::Chips { .. }
         | Subject::Frame { .. }
         | Subject::Inbox { .. }
@@ -192,7 +194,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                     )));
                     continue;
                 }
-                let outcome = match watch_document(core, &env.limits, watcher, env.now, env.wall) {
+                let outcome = match watch_document(core, env, watcher) {
                     Ok(documents::Document::Lines(lines)) if !lines.query.parts.is_empty() => {
                         append_stream(crate::reads::parts::watch(core, env, watcher, lines), &mut out);
                         continue;
@@ -346,6 +348,7 @@ pub(crate) fn open(
         | Watched::Accounts
         | Watched::Inbox { .. }
         | Watched::Query { .. }
+        | Watched::Summary { .. }
         | Watched::Settings
         | Watched::Deployment
         | Watched::Application { .. } => None,
@@ -396,6 +399,7 @@ fn open_follow(
             | Watched::Accounts
             | Watched::Inbox { .. }
             | Watched::Query { .. }
+            | Watched::Summary { .. }
             | Watched::Run { .. }
             | Watched::Settings
             | Watched::Deployment => refused(watcher, WatchRefusal::SignedOut),
@@ -466,6 +470,14 @@ fn admission(core: &Core, env: &Env<Limits>, party: u64, subject: &Subject, wind
     if closed_subject(core, party, subject) {
         return Some(WatchRefusal::NotAllowed);
     }
+    if let Subject::Summary { project } = subject {
+        // Unlike a query window, a census is always makeable at the admitted task limit.
+        return match documents::summary::admission(core, party, *project) {
+            Ok(()) => None,
+            Err(Missing::NotAllowed) => Some(WatchRefusal::NotAllowed),
+            Err(Missing::Unknown | Missing::Ended | Missing::TooLarge) => Some(WatchRefusal::Unknown),
+        };
+    }
     match subject.shape() {
         SubjectShape::Application { scope, connector, .. } => {
             if !core.config.connectors().contains(&connector) {
@@ -499,6 +511,7 @@ fn named_subject(subject: Watched, party: u64) -> Subject {
         Watched::Inbox { project, parts } => Subject::Inbox { party, project, parts },
         Watched::Accounts => Subject::Accounts { party },
         Watched::Terminal { terminal } => Subject::Terminal { party, terminal },
+        Watched::Summary { project } => Subject::Summary { project },
         Watched::Query { query } => Subject::Query { query },
         Watched::Run { task } => Subject::Run { task },
         Watched::Settings => Subject::Settings,
@@ -566,20 +579,26 @@ fn watch_closed(core: &Core, watcher: Token) -> bool {
     }
 }
 
-fn watch_document(
-    core: &Core,
-    limits: &Limits,
-    watcher: Token,
-    now: skein_lib::Time,
-    wall: skein_lib::Wall,
-) -> Result<documents::Document, views::End> {
+fn watch_document(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Result<documents::Document, views::End> {
     let binding = core.flights.watch_binding(watcher).ok_or(views::End::Gone)?;
-    if core.people.person(binding.sign_in, now, wall) != Some(binding.party) {
+    if core.people.person(binding.sign_in, env.now, env.wall) != Some(binding.party) {
         return Err(views::End::SignedOut);
     }
     let subject = core.watches.subject(binding.subject).expect("bound watched subject");
     if closed_subject(core, binding.party, subject) {
         return Err(views::End::Gone);
+    }
+    if let Subject::Summary { project } = subject {
+        if let Err(missing) = documents::summary::admission(core, binding.party, *project) {
+            return Err(watch_missing(missing));
+        }
+        let name = binding.subject;
+        if core.watches.summary(name).is_none() {
+            let snapshot = documents::summary::make(core, &env.limits, *project, env.now);
+            core.watches.keep_summary(name, snapshot);
+        }
+        let snapshot = core.watches.summary(name).expect("summary snapshot made");
+        return Ok(documents::Document::Summary(snapshot.document.clone()));
     }
     let filtered = match subject.chips() {
         Some(named) => {
@@ -604,15 +623,21 @@ fn watch_document(
     };
     match documents::make_with_clock(
         core,
-        limits,
+        &env.limits,
         binding.party,
         subject,
         &binding.window,
-        documents::DocumentClock { now, wall },
+        documents::DocumentClock { now: env.now, wall: env.wall },
     ) {
         Ok(document) => Ok(document),
-        Err(Missing::NotAllowed) => Err(views::End::NotAllowed),
-        Err(Missing::Unknown | Missing::Ended | Missing::TooLarge) => Err(views::End::Gone),
+        Err(missing) => Err(watch_missing(missing)),
+    }
+}
+
+fn watch_missing(missing: Missing) -> views::End {
+    match missing {
+        Missing::NotAllowed => views::End::NotAllowed,
+        Missing::Unknown | Missing::Ended | Missing::TooLarge => views::End::Gone,
     }
 }
 

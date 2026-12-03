@@ -10,7 +10,7 @@ computes for them is said below (1 to 6).
 - **Watches:** jig's subjects (`../../client/domain/contract/watches.md`, 1.1):
   `me`, the signed-in party's own document (1); a task; a task's
   tree; chips, a bounded set of tasks; the party's inbox, across
-  projects; a task query's live lines (2); a task's live run; the
+  projects; a task query's live lines (2); a project's summary (7); a task's live run; the
   party's LLM accounts (../accounts.md, section 5); the deployment; and an application's own subjects, through the root to the
   connector that owns them. The other objects a client shows (a
   proposal, an escalation, a question, a person task, a result, a task's
@@ -45,7 +45,9 @@ computes for them is said below (1 to 6).
   connector through the root. A watch has one delivery in flight; a
   change meanwhile marks it, and the next delivery, once the watcher has
   taken the last, is made from the state as it is then. Changes in
-  between are coalesced, never queued. A watch ended with a delivery in
+  between are coalesced, never queued. A project's summary is the one
+  subject made once for all its watches and delivered as that snapshot,
+  at its pace (7). A watch ended with a delivery in
   flight ends once that delivery is taken or dropped
   (`../../protocol/client/README.md`, section 5). A delivery equal to the
   one its watcher last took is made and compared, and the clients'
@@ -86,6 +88,8 @@ computes for them is said below (1 to 6).
     after it (2);
   - *what a task waits on moving:* the same watches of the tasks along
     its lineage (3);
+  - *a task moving between its project's summary's counts and groups:*
+    that project's summary, at its pace (7);
   - *a party touched,* their entries, a turn of a conversation they
     requested, their read positions, their roles or pools, or a policy's
     templates in a project of theirs: their `me` and their inbox watches,
@@ -438,7 +442,82 @@ section 3):
   its form as it is (`RunState.call`): `began` now says when the call
   began to run.
 
-## 7. Later
+## 7. A project's summary
+
+What a project's work is doing now, in counts, for a page that says how
+much runs, waits and is stuck without listing it: the subject
+`summary{project}` (`../../client/domain/contract/watches.md`, 1.1), its
+document a summary (`../../client/domain/contract/documents.md`, 1). It is
+jig's, since only the core holds the live tasks, their phases, their
+waits and the charters that name them. An application's connector sees
+tasks only as the lines a part is handed (2), so a summary made there
+would need every live line of the project handed to it, the cost the
+summary saves, and a page of jig's own could not have it.
+
+- **Made in one pass** over the live tasks (2, *Live tasks are scanned*),
+  keeping the project's. A task counts in at most one of these:
+  - *running:* an agent or a job a worker has now, active and preparing,
+    claimed or running (`../tasks/lifecycle.md`), counted under its name:
+    an agent's binding name, its chip's scope where a project's charter
+    bound it, else its charter's name, "agent" for a charter with none;
+    every job "job". A procedure, a person or a role is never counted
+    itself, only the agents and jobs under it, which are tasks of their
+    own;
+  - *queued:* an agent or a job due or backing off;
+  - *idle:* an agent idle, waiting for a word;
+
+  and in at most one group of blocked tasks, whatever its executor:
+  - *held:* a held task, its time its `changed`;
+  - *waiting:* a task not held whose line's first wait (`waits.md`, 4) is
+    its own and a `party`, a `question` or a `sign-off` wait (`waits.md`,
+    3), its time that wait's *since*. A wait of a delegate's names its
+    ancestors' first wait too, and counts once, on the task it is of.
+
+  A group is its tasks' class, held or waiting, and what their first
+  wait is on: the person or the role a wait at one waits at, a sign-off,
+  or other; it carries their number and the oldest's time. Its names are
+  every name with something running, the most first, a tie by name in
+  byte order, and its groups are in a fixed order, so that the same
+  tasks make the same document. Every count is whole: no window cuts it,
+  and the document's bound is derived from the live tasks' limits
+  (`../tasks/README.md`, section 6), so it is never too large.
+- **The reader leaves out its own needs.** A party's needs are their own
+  (`../../client/domain/contract/cards.md`), and the summary is one
+  document for every viewer, so it leaves none out: it names the person
+  or role a group waits at, and a client leaves out the groups waiting at
+  its party or at a role they hold, which their inbox counts.
+- **One snapshot per project:** the core keeps, for each project whose
+  summary is watched, the document it last made, and gives it to every
+  watch of it, whatever their number. A watch admitted takes it as it is,
+  making it only where there is none, and each watch's next delivery
+  takes it, so a delivery is that snapshot, not the state when the
+  delivery is made, and still waits for the commits it reflects (1,
+  *Durable before shown*). It goes with the project's last watch.
+- **Paced:** a mark (below) asks for a new snapshot. The first mark after
+  a quiet spell makes it at once; a mark within 2 s of the last making
+  waits until 2 s after it, and every mark meanwhile folds into that one
+  making, and so on while marks keep coming. So the summary is live when
+  quiet and made at most once every 2 s per project when busy, whatever
+  the number of its watches, and its counts move no faster, so they
+  don't flicker. The pace is on the core's monotonic clock, a timer of
+  the core's holding the making it waits for
+  (`skein/docs/foundation/programming-model.md`, 9); 2 s is the core's
+  constant. A pace that grows with load was weighed and left out, as
+  policy with no measurement yet. Nothing of it is stored: a restart
+  starts with none, as with watches (1).
+- **Marked by a move:** a task of the project entering, leaving or moving
+  between the counts and groups above, its name or its group's time
+  among them, marks its project's summary; any other change of a task, a
+  running agent's turn committed among them, does not. The core tells a
+  move by the count or group its last making put the task in, which it
+  keeps beside the snapshot, bounded by the project's live tasks and
+  kept nowhere. A task of a project with no summary watched costs one
+  comparison of its project.
+- **On the client's wire** the subject and its document are a new layout
+  of jig's client family (`../../protocol/client/versions.md`), no version
+  moved; nothing stored changes.
+
+## 8. Later
 
 - **A call the agent runs in its own process,** one of smith's own tools,
   a sub-agent, or a save or delivery its hub serves, reaches the engine

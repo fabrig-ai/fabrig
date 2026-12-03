@@ -520,6 +520,7 @@ impl Front<Test> for Scripted {
                 | Subject::Settings
                 | Subject::Deployment
                 | Subject::Terminal { .. }
+                | Subject::Summary { .. }
                 | Subject::Accounts => unreachable!("only runs continue"),
             },
             Down::Close { watch } => self.engine.close(now, watch),

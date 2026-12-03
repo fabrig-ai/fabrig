@@ -86,6 +86,7 @@ pub(crate) fn watch(
                     | documents::Watched::Chips { .. }
                     | documents::Watched::Accounts
                     | documents::Watched::Terminal { .. }
+                    | documents::Watched::Summary { .. }
                     | documents::Watched::Run { .. }
                     | documents::Watched::Deployment
                     | documents::Watched::Settings => (),

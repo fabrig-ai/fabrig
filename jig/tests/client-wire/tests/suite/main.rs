@@ -14,6 +14,7 @@ mod remove_project;
 mod set_visibility;
 mod settings;
 mod settings_proposals;
+mod summary;
 mod task_settings;
 mod terminal_login;
 mod test_client_wire;

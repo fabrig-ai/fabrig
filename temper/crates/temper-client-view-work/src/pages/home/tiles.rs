@@ -3,7 +3,7 @@ use super::{Bindings, Shell, TimeForm, Times, Word, Words, look};
 use crate::accounts::words::join;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Wall, bytes::copy_of};
-use skein_ui::{Builder, Fraction, Role, Run, phrases::Hole};
+use skein_ui::{Builder, Fraction, Role, Run, Style, phrases::Hole};
 use temper_client_domain::{
     Address, WorkFilter,
     address::Filter,
@@ -11,7 +11,7 @@ use temper_client_domain::{
         Act,
         home::{
             Status,
-            dashboard::{Tiles, Today},
+            dashboard::{Running, Tiles, Today},
         },
     },
 };
@@ -28,17 +28,7 @@ pub(super) fn draw(
     b.open(Role::Slot);
     b.style(look::HOME_TILES);
 
-    let mut flight = Tile::new(w, Word::HomeInFlight, Address::Work { project, filter: WorkFilter::All });
-    if let Some(counts) = facts.flight {
-        flight.number(counts.count, counts.more);
-        for (name, count) in &counts.names {
-            flight.line(w.say(Word::HomeTileNamedCount, &[Hole::Name(name.clone()), Hole::Number(u64::from(*count))]));
-        }
-        if counts.other > 0 {
-            flight.line(w.say(Word::HomeTileOther, &[Hole::Number(u64::from(counts.other))]));
-        }
-    }
-    flight.draw(b, w, bindings, facts.flight_too_large);
+    running(b, w, bindings, project, facts.running, facts.running_too_large);
 
     let mut blocked = Tile::new(
         w,
@@ -55,7 +45,7 @@ pub(super) fn draw(
             if let Some(group) = group {
                 blocked.line(w.say(
                     word,
-                    &[Hole::Number(u64::from(group.count)), Hole::Name(times.say(w, TimeForm::Span, group.oldest))],
+                    &[Hole::Number(group.count), Hole::Name(times.say(w, TimeForm::ShortSpan, group.oldest))],
                 ));
             }
         }
@@ -68,7 +58,7 @@ pub(super) fn draw(
     };
     let mut queue = Tile::new(w, Word::HomeLandingQueue, Address::Changes { project });
     if let Status::Shown(status) = status {
-        queue.number(status.queued, false);
+        queue.number(u64::from(status.queued), false);
         if status.queued == 0 {
             queue.line(w.say(Word::ChangesNothingQueued, &[]));
         }
@@ -76,20 +66,20 @@ pub(super) fn draw(
         let moved = match status.last_main {
             Some(at) => w.say(
                 Word::HomeTileMoved,
-                &[Hole::Name(branch.clone()), Hole::Name(times.say(w, TimeForm::Span, Wall::from_nanos(at)))],
+                &[Hole::Name(branch.clone()), Hole::Name(times.say(w, TimeForm::ShortSpan, Wall::from_nanos(at)))],
             ),
             None => w.say(Word::ChangesNothingLanded, &[]),
         };
         queue.line(moved);
         if status.red {
-            queue.add(w.say(Word::ChangesRed, &[Hole::Name(branch)]), true);
+            queue.add(w.say(Word::ChangesRed, &[Hole::Name(branch)]), Some(look::HOME_TILE_RED));
         }
     }
     queue.draw(b, w, bindings, status_too_large);
 
     let mut landed = Tile::new(w, Word::HomeLandedToday, Address::Changes { project });
     if let Some(today) = facts.today {
-        landed.number(today.count, false);
+        landed.number(u64::from(today.count), false);
         if let Some(read) = &today.read {
             landed.line(w.say(Word::HomeTileSinceRead, &[Hole::Number(u64::from(read.since))]));
         }
@@ -102,44 +92,81 @@ pub(super) fn draw(
     b.close();
 }
 
-const MAX_LINES: u32 = 4;
+fn running(
+    b: &mut Builder,
+    w: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    counts: Option<Running>,
+    refused: Option<jig_client::TooLarge>,
+) {
+    let mut tile = Tile::new(w, Word::HomeRunning, Address::Work { project, filter: WorkFilter::All });
+    if let Some(counts) = counts {
+        tile.number(counts.count, false);
+        for name in &counts.names {
+            tile.line(
+                w.say(Word::HomeTileNamedCount, &[Hole::Name(name.name.clone()), Hole::Number(u64::from(name.count))]),
+            );
+        }
+        if counts.other > 0 {
+            tile.line(w.say(Word::HomeTileOther, &[Hole::Number(counts.other)]));
+        }
+        let queued = Hole::Number(u64::from(counts.queued));
+        let idle = Hole::Number(u64::from(counts.idle));
+        let tail = match (counts.queued, counts.idle) {
+            (0, 0) => None,
+            (_, 0) => Some(w.say(Word::HomeTileQueued, &[queued])),
+            (0, _) => Some(w.say(Word::HomeTileIdle, &[idle])),
+            (_, _) => Some(w.say(Word::HomeTileQueuedIdle, &[queued, idle])),
+        };
+        if let Some(tail) = tail {
+            tile.add(tail, Some(look::HOME_TILE_QUEUED_IDLE));
+        }
+    }
+    tile.draw(b, w, bindings, refused);
+}
+
+const MAX_LINES: u32 = 6;
 
 struct Tile {
     address: Address,
     label: Box<[u8]>,
     number: Box<[u8]>,
     lines: List<Line>,
+    running: bool,
     hours: Option<Today>,
 }
 
 #[derive(Debug)]
 struct Line {
     words: Box<[u8]>,
-    red: bool,
+    style: Option<Style>,
 }
 
 impl Tile {
     fn new(w: &Words, word: Word, address: Address) -> Self {
+        let running = word == Word::HomeRunning;
         Self {
             address,
             label: w.say(word, &[]),
             number: Box::default(),
-            lines: List::with_capacity(MAX_LINES),
+            lines: List::with_capacity(if running { MAX_LINES } else { 3 }),
+            running,
             hours: None,
         }
     }
 
-    fn number(&mut self, count: u32, more: bool) {
-        let digits = Decimal::of(u64::from(count));
+    fn number(&mut self, count: u64, more: bool) {
+        let digits = Decimal::of(count);
         self.number = if more { join(&[digits.as_bytes(), b"+"]) } else { copy_of(digits.as_bytes()) };
     }
 
     fn line(&mut self, words: Box<[u8]>) {
-        self.add(words, false);
+        self.add(words, None);
     }
 
-    fn add(&mut self, words: Box<[u8]>, red: bool) {
-        self.lines.push(Line { words, red }).expect("at most four tile lines");
+    fn add(&mut self, words: Box<[u8]>, style: Option<Style>) {
+        self.lines.push(Line { words, style }).expect("at most three tile lines, six for Running");
     }
 
     fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings, refused: Option<jig_client::TooLarge>) {
@@ -165,14 +192,17 @@ impl Tile {
         super::text(b, Role::Text, &self.number, Some(look::HOME_TILE_NUMBER));
         b.open(Role::Slot);
         b.style(look::HOME_TILE_FOOT);
+        if self.running {
+            b.style(look::HOME_TILE_RUNNING);
+        }
         if let Some(today) = &self.hours {
             hours(b, w, today);
         }
         for line in &self.lines {
             b.open(Role::Text);
             b.style(look::HOME_TILE_LINE);
-            if line.red {
-                b.style(look::HOME_TILE_RED);
+            if let Some(style) = line.style {
+                b.style(style);
             }
             b.run(Run::Plain, &line.words);
             b.close();

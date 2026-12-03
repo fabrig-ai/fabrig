@@ -148,6 +148,7 @@ fn check_delivery(
         | Delivery::RunState(_)
         | Delivery::Deployment(_)
         | Delivery::Accounts(_)
-        | Delivery::Terminal(_) => Ok(()),
+        | Delivery::Terminal(_)
+        | Delivery::Summary(_) => Ok(()),
     }
 }

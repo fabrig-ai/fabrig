@@ -1,31 +1,29 @@
 //! Dashboard's reads and counts (temper/docs/design/client/pages/home.md, 1.1, Its tiles and Its budget).
 use super::Status;
 use crate::owner::Owner;
-use crate::pages::{Request, Root, attention};
-use alloc::boxed::Box;
-use core::cmp::Reverse;
-use jig_client::{Client, Handle, Latest, State, Told, Watchable, contract as c};
-use skein_lib::{List, Map, Queue, Set, Wall};
+use crate::pages::{Request, Root, attention, task};
+use jig_client::{Handle, Latest, State, Told, Watchable, contract as c};
+use skein_lib::{List, Queue, Set, Wall};
 use temper_client_protocol_wire::v1::ProjectStatus;
 
 #[derive(Debug)]
 pub(super) struct Reads {
-    working: Option<Handle>,
-    held: Option<Handle>,
-    waiting: Option<Handle>,
+    summary: Option<Handle>,
 }
 
 impl Reads {
-    pub(super) fn open(project: u32, next: &mut u64, window: u32, out: &mut Queue<Request>) -> Self {
-        Self {
-            working: Some(watch(project, c::PhaseClass::Working, next, window, out)),
-            held: Some(watch(project, c::PhaseClass::Held, next, window, out)),
-            waiting: Some(watch(project, c::PhaseClass::Waiting, next, window, out)),
-        }
+    pub(super) fn open(project: u32, next: &mut u64, out: &mut Queue<Request>) -> Self {
+        let handle = Handle { asker: Owner::Pages.asker(), number: *next };
+        *next = next.checked_add(1).expect("page handles fit");
+        out.push(Request::Client(jig_client::Event::Watch {
+            handle,
+            subject: Watchable::Jig(c::Subject::Summary { project }),
+        }));
+        Self { summary: Some(handle) }
     }
 
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
-        for handle in [self.working, self.held, self.waiting].into_iter().flatten() {
+        if let Some(handle) = self.summary {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
     }
@@ -42,75 +40,49 @@ impl Reads {
             | Told::Page { .. }
             | Told::Text { .. } => return false,
         };
-        for held in [&mut self.working, &mut self.held, &mut self.waiting] {
-            if *held == Some(handle) {
-                if ended {
-                    *held = None;
-                    out.push(Request::Client(jig_client::Event::Unwatch { handle }));
-                }
-                return true;
-            }
+        if self.summary != Some(handle) {
+            return false;
         }
-        false
+        if ended {
+            self.leave(out);
+            self.summary = None;
+        }
+        true
     }
 }
 
-fn watch(project: u32, phase: c::PhaseClass, next: &mut u64, window: u32, out: &mut Queue<Request>) -> Handle {
-    let handle = Handle { asker: Owner::Pages.asker(), number: *next };
-    *next = next.checked_add(1).expect("page handles fit");
-    let query = c::TaskQuery {
-        project: Some(project),
-        requester: None,
-        root: None,
-        parent: None,
-        label: None,
-        phase: Some(phase),
-        executor: None,
-        tracked: None,
-        order: c::QueryOrder::Changed,
-        parts: List::with_capacity(0),
-    };
-    out.push(Request::Client(jig_client::Event::Watch {
-        handle,
-        subject: Watchable::Jig(c::Subject::Tasks { query, window }),
-    }));
-    handle
-}
-
-fn refusal(client: &Client, handle: Option<Handle>) -> Option<jig_client::TooLarge> {
-    client.document(handle?)?.too_large
-}
-
-fn tasks(client: &Client, handle: Option<Handle>) -> Option<&c::Tasks> {
-    let document = client.document(handle?)?;
+fn summary(document: Option<jig_client::Document<'_>>) -> Option<&c::ProjectSummary> {
+    let document = document?;
     if document.state != State::Ended
-        && let Some(Latest::Jig(c::Delivery::Tasks(tasks))) = document.latest
+        && document.too_large.is_none()
+        && let Some(Latest::Jig(c::Delivery::Summary(summary))) = document.latest
     {
-        return Some(tasks);
+        return Some(summary);
     }
     None
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Tiles {
-    pub flight: Option<Flight>,
-    pub flight_too_large: Option<jig_client::TooLarge>,
+    pub running: Option<Running>,
+    pub running_too_large: Option<jig_client::TooLarge>,
     pub blocked_too_large: Option<jig_client::TooLarge>,
     pub blocked: Option<Blocked>,
     pub today: Option<Today>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Flight {
-    pub count: u32,
-    pub more: bool,
-    pub names: List<(Box<[u8]>, u32)>,
-    pub other: u32,
+pub struct Running {
+    pub count: u64,
+    pub names: List<c::SummaryName>,
+    pub other: u64,
+    pub queued: u32,
+    pub idle: u32,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Blocked {
-    pub count: u32,
+    pub count: u64,
     pub more: bool,
     pub on_you: Option<Group>,
     pub held: Option<Group>,
@@ -119,7 +91,7 @@ pub struct Blocked {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Group {
-    pub count: u32,
+    pub count: u64,
     pub oldest: Wall,
 }
 
@@ -146,20 +118,22 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
         Some(_) | None => None,
     };
     let client = root.client();
-    let (flight_too_large, blocked_tasks) = match reads {
-        Some(reads) => (refusal(client, reads.working), refusal(client, reads.held).or(refusal(client, reads.waiting))),
-        None => (None, None),
+    let document = if let Some(reads) = reads
+        && let Some(handle) = reads.summary
+    {
+        client.document(handle)
+    } else {
+        None
     };
-    let blocked_too_large = root.pages().needs().project_too_large(client, project).or(blocked_tasks);
-    let (working, held, waiting) = match reads {
-        Some(reads) => {
-            (tasks(root.client(), reads.working), tasks(root.client(), reads.held), tasks(root.client(), reads.waiting))
-        }
-        None => (None, None, None),
+    let running_too_large = match &document {
+        Some(document) => document.too_large,
+        None => None,
     };
-    let flight = match working {
-        Some(rows) if flight_too_large.is_none() => Some(flight(rows, root.pages().me(root.client()))),
-        Some(_) | None => None,
+    let blocked_too_large = root.pages().needs().project_too_large(client, project).or(running_too_large);
+    let summary = summary(document);
+    let running = match summary {
+        Some(summary) => Some(running(summary)),
+        None => None,
     };
     let inbox = match &root.pages().needs().project {
         Some(watch) if watch.number == project && !watch.ended => watch.latest(root.client()),
@@ -171,112 +145,90 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
         None => false,
     };
     let needs_cut = inbox_cut || root.forge().approvals().more() > 0;
-    let blocked = if blocked_too_large.is_none()
-        && (inbox.is_some() || !needs.is_empty() || held.is_some() || waiting.is_some() || needs_cut)
-    {
-        Some(blocked(&needs, held, waiting, needs_cut))
-    } else {
-        None
-    };
+    let blocked =
+        if blocked_too_large.is_none() && (inbox.is_some() || !needs.is_empty() || summary.is_some() || needs_cut) {
+            Some(blocked(root, project, &needs, summary, needs_cut))
+        } else {
+            None
+        };
     let today = match status {
         Status::Shown(status) => Some(today(status, now, root.zone_minutes())),
         Status::Unknown | Status::TooLarge(_) => None,
     };
-    Tiles { flight, flight_too_large, blocked_too_large, blocked, today }
+    Tiles { running, running_too_large, blocked_too_large, blocked, today }
 }
 
-fn flight(tasks: &c::Tasks, me: Option<&c::Me>) -> Flight {
-    let mut counts: Map<&[u8], u32> = Map::with_capacity(tasks.rows.len());
-    let mut count = 0_u32;
-    for row in &tasks.rows {
-        let name = match &row.chip.executor {
-            c::ChipExecutor::Agent { charter, scope } => match scope {
-                Some(name) => name.as_ref(),
-                None => charter_name(me, *charter),
-            },
-            c::ChipExecutor::Job { .. } => b"job",
-            c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
-                continue;
-            }
-        };
-        count = count.checked_add(1).expect("working rows fit");
-        if let Some(n) = counts.get_mut(name) {
-            *n = n.checked_add(1).expect("working rows fit");
-        } else {
-            counts.insert(name, 1).expect("at most one name per row");
-        }
-    }
-    let mut ranked = Set::with_capacity(counts.len());
-    for (name, count) in &counts {
-        ranked.insert((Reverse(*count), *name)).expect("one rank per name");
-    }
-    let take = if ranked.len() > 4 { 3 } else { ranked.len() };
+fn running(summary: &c::ProjectSummary) -> Running {
+    let take = if summary.names.len() > 5 { 4 } else { summary.names.len() };
     let mut names = List::with_capacity(take);
-    let mut other = 0_u32;
-    for (Reverse(count), name) in &ranked {
+    let mut count = 0_u64;
+    let mut other = 0_u64;
+    for name in &summary.names {
+        let n = u64::from(name.count);
+        count = count.checked_add(n).expect("summary names' counts fit u64");
         if names.len() < take {
-            names.push((Box::from(*name), *count)).expect("only the first names");
+            names.push(name.clone()).expect("only the first names");
         } else {
-            other = other.checked_add(*count).expect("working rows fit");
+            other = other.checked_add(n).expect("summary names' counts fit u64");
         }
     }
-    Flight { count, more: tasks.more, names, other }
-}
-
-fn charter_name(me: Option<&c::Me>, charter: u32) -> &[u8] {
-    if let Some(me) = me {
-        for named in &me.charters {
-            if named.number == charter && !named.name.is_empty() {
-                return &named.name;
-            }
-        }
-    }
-    b"agent"
+    Running { count, names, other, queued: summary.queued, idle: summary.idle }
 }
 
 fn blocked(
+    root: &dyn Root,
+    project: u32,
     needs: &List<attention::Need>,
-    held: Option<&c::Tasks>,
-    waiting: Option<&c::Tasks>,
-    needs_cut: bool,
+    summary: Option<&c::ProjectSummary>,
+    more: bool,
 ) -> Blocked {
     let mut seen = Set::with_capacity(u32::MAX);
     let mut on_you = None;
-    let mut held_group = None;
+    let mut held = None;
     let mut on_others = None;
-    let mut more = needs_cut;
     for need in needs {
         for task in &need.tasks {
-            include(&mut on_you, need.at, seen.insert(*task).expect("tasks fit"));
+            let new = seen.insert(*task).expect("tasks fit");
+            include(&mut on_you, need.at, u64::from(new));
         }
     }
-    if let Some(held) = held {
-        more |= held.more;
-        for row in &held.rows {
-            if seen.insert(row.chip.task).expect("tasks fit") {
-                include(&mut held_group, row.changed, true);
+    if let Some(summary) = summary {
+        let me = root.pages().me(root.client());
+        let mut approvals = 0_u32;
+        for row in root.forge().approvals().rows() {
+            if row.project == project {
+                approvals = approvals.checked_add(1).expect("approval rows fit");
+            }
+        }
+        for group in &summary.groups {
+            let count = match group.on {
+                c::SummaryOn::Whom(whom) => {
+                    if let Some(me) = me
+                        && task::reader(whom, project, me)
+                    {
+                        continue;
+                    }
+                    group.count
+                }
+                c::SummaryOn::SignOff => group.count.saturating_sub(approvals),
+                c::SummaryOn::Other => group.count,
+            };
+            if count > 0 {
+                let line = if group.held { &mut held } else { &mut on_others };
+                include(line, group.oldest, u64::from(count));
             }
         }
     }
-    if let Some(waiting) = waiting {
-        more |= waiting.more;
-        for row in &waiting.rows {
-            if let Some(wait) = &row.wait
-                && let c::WaitKind::Party | c::WaitKind::Question | c::WaitKind::SignOff = wait.kind
-                && seen.insert(row.chip.task).expect("tasks fit")
-            {
-                include(&mut on_others, wait.since, true);
-            }
-        }
+    let mut count = 0_u64;
+    for group in [&on_you, &held, &on_others].into_iter().flatten() {
+        count = count.checked_add(group.count).expect("blocked counts fit u64");
     }
-    Blocked { count: seen.len(), more, on_you, held: held_group, on_others }
+    Blocked { count, more, on_you, held, on_others }
 }
 
-fn include(group: &mut Option<Group>, at: Wall, new: bool) {
+fn include(group: &mut Option<Group>, at: Wall, count: u64) {
     let group = group.get_or_insert(Group { count: 0, oldest: at });
-    if new {
-        group.count = group.count.checked_add(1).expect("tasks fit");
-    }
+    group.count = group.count.checked_add(count).expect("blocked counts fit u64");
     group.oldest = group.oldest.min(at);
 }
 
@@ -321,4 +273,24 @@ fn hour(at: u64, start: i128) -> Option<usize> {
         return usize::try_from(since.checked_div(HOUR).expect("hour is nonzero")).ok();
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Reads, Request};
+    use jig_client::{Event, Told, Why};
+    use skein_lib::Queue;
+
+    #[test]
+    fn an_ended_summary_releases_its_handle_once() {
+        let mut out = Queue::uncapped();
+        let mut reads = Reads::open(1, &mut 0, &mut out);
+        let Some(Request::Client(Event::Watch { handle, .. })) = out.pop() else {
+            panic!("the dashboard opened a summary");
+        };
+        assert!(reads.told(&Told::Ended { handle, why: Why::SubjectEnded }, &mut out));
+        assert_eq!(out.pop(), Some(Request::Client(Event::Unwatch { handle })));
+        reads.leave(&mut out);
+        assert!(out.is_empty(), "leaving does not unwatch it again");
+    }
 }

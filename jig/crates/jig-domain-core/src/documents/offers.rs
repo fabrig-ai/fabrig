@@ -158,6 +158,7 @@ pub(super) fn subject(
         | Subject::Terminal { .. }
         | Subject::Accounts { .. }
         | Subject::Query { .. }
+        | Subject::Summary { .. }
         | Subject::Run { .. }
         | Subject::Settings
         | Subject::Deployment
@@ -231,6 +232,7 @@ fn effect(core: &Core, limits: &Limits, act: Act, subject: &Subject) -> Option<a
         | Subject::Terminal { .. }
         | Subject::Accounts { .. }
         | Subject::Query { .. }
+        | Subject::Summary { .. }
         | Subject::Run { .. }
         | Subject::Settings
         | Subject::Deployment

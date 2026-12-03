@@ -533,7 +533,7 @@ fn decide_with(
         core.touch_deployment();
         core.touch_run_waits();
     }
-    crate::routing::view::marks::settings_revised(core, &mut routed.work, templates || charters || rules || models);
+    crate::routing::view::marks::settings_revised(core, templates || charters || rules || models, charters);
     s::facts::revision(core, &env.limits, &mut routed.out);
     Ok(number)
 }

@@ -475,8 +475,9 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
   time of the shell's iteration (`line.md`, 2; `web/shell.md`, 1) and says each
   time the domain's documents carry against it, both nanoseconds since
   the epoch. The same documents at the same time give the same words.
-- **Five forms, the mockups' own** (`web/mockups/pages.js`, and the TUI's,
-  `tui/whole-story/`). For a time T,
+- **Six forms:** the mockups' five (`web/mockups/pages.js`, and the TUI's,
+  `tui/whole-story/`), and a short span for a line with no room for two
+  units. For a time T,
   E is the whole minutes from T to now, and 0 when T is ahead of now,
   as a machine's clock behind the engine's makes it:
   - *ago,* when something last happened: "just now" while E is 0;
@@ -488,6 +489,9 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
   - *span,* how long something has waited: "under 1 min" while E is
     0; "M min" under an hour; "H h M min" under a day, "H h" on the
     hour; then "N d", in whole days;
+  - *short span,* a span in one unit, rounded down, where a line has no
+    room for two: as *span*, but "H h" under a day, in whole hours:
+    "58 min", "1 h" for 1 h 58 min, "3 d";
   - *clock,* when a moment of a conversation was: "HH:MM" on now's
     day, the weekday and "HH:MM" ("Tue 07:20") within the six days
     before it, and earlier its date and "HH:MM" ("20 October 07:20"),
@@ -508,14 +512,17 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
   name no zone, as the mockups' don't.
 - **The tick.** With each build, the view keeps the instant at which a
   word it drew next changes: the next whole minute of an ago under 12
-  hours or of a span under a day, a longer span's next whole day, and
+  hours, of a span under a day or of a short span under an hour, a short
+  span's next whole hour under a day, a longer span's next whole day, and
   the next midnight while it drew a word of the calendar's (a later
   ago, a clock, a dated, a day's rule). The shell wakes at that instant, and the
   view builds again although the domain's shown count has not moved
   (`line.md`, 2; `web/shell.md`, 1). A page that draws no time asks for no wake.
 - **Where they are said:** a chats line's last activity or end, an ago
   (`pages/README.md`); a chat's turns and its end, clocks under the day's rules
-  (`pages/README.md`); a card's wait, a span, in the inbox and on a chat's page; an
+  (`pages/README.md`); a card's wait, a span, in the inbox and on a chat's page; the
+  ages and spans of a project's Home's tiles, short spans (`pages/home.md`,
+  1.1, *Its tiles*); an
   update's arrival in the inbox, an ago (`pages/README.md`); the approval page's ask,
   an ago (`pages/shared-behaviour.md`, 1, *The approval page*); a remembered line's change, the
   day's rule's words (`pages/remembered.md`); on the TUI's launchpad a

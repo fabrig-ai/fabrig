@@ -517,6 +517,7 @@ fn run_position(subject: &jig_client_domain::contract::Subject) -> SubjectRun {
         | jig_client_domain::contract::Subject::Chips { .. }
         | jig_client_domain::contract::Subject::Inbox { .. }
         | jig_client_domain::contract::Subject::Tasks { .. }
+        | jig_client_domain::contract::Subject::Summary { .. }
         | jig_client_domain::contract::Subject::Settings
         | jig_client_domain::contract::Subject::Deployment
         | jig_client_domain::contract::Subject::Terminal { .. }

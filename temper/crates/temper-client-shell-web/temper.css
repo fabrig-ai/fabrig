@@ -1567,6 +1567,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
   .temper-home-area { min-block-size: 302px; }
   .temper-home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .temper-home-tile-number { font-size: 28px; }
+  .temper-home-tile-running { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+  .temper-home-tile-queued-idle { grid-column: 1 / -1; }
   .temper-home-empty-row,
   .temper-home-latest-row { min-block-size: 52px; }
 }
