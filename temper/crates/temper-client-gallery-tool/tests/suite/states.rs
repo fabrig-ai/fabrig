@@ -5703,11 +5703,12 @@ fn states(project_home: bool) {
                     let menu = descendants(tree, Role::Menu, "Stock ways", sample.name);
                     let items: Vec<_> = menu.iter().filter(|node| node.role == Role::MenuItem).collect();
                     let ways = root.pages().stock_ways().expect("ways shown");
-                    let shown = usize::try_from(ways.shown().expect("shown way")).unwrap();
+                    let shown = usize::try_from(ways.shown().expect("shown way")).expect("shown way index fits usize");
                     let mut names =
                         vec!["You approve".to_string(), "Agents review".to_string(), "Draft first".to_string()];
                     if current.is_none() {
-                        let project = root.pages().me(root.client()).unwrap().projects.get(0).unwrap();
+                        let me = root.pages().me(root.client()).expect("signed-in person's document");
+                        let project = me.projects.get(0).expect("first project for the project's own way");
                         names.insert(0, format!("{}'s own", String::from_utf8_lossy(project.name.bytes())));
                     }
                     assert_eq!(items.len(), names.len(), "{}: own first, then stock", sample.name);
@@ -5738,8 +5739,8 @@ fn states(project_home: bool) {
                         .nodes()
                         .iter()
                         .position(|n| n.styles.as_slice().contains(&temper_client_view::look::WAYS_FOOT))
-                        .unwrap();
-                    let end = foot + usize::try_from(tree.nodes()[foot].size).unwrap();
+                        .expect("ways footer");
+                    let end = foot + usize::try_from(tree.nodes()[foot].size).expect("ways footer span");
                     let buttons: Vec<_> = tree.nodes()[foot..end]
                         .iter()
                         .filter(|n| n.role == Role::Button)
@@ -5763,9 +5764,10 @@ fn states(project_home: bool) {
                         assert!(html.contains(&format!("aria-expanded=\"true\">{name}")), "{}: menu open", sample.name);
                         assert!(html.contains(&format!("aria-label=\"Way shown: {name}\"")));
                         for item in &items {
-                            let start = html.find(&format!("<div data-node=\"{}\"", item.id.0)).unwrap();
-                            let printed = html[start..].split_once("</div>").unwrap().0;
-                            let (attributes, body) = printed.split_once('>').unwrap();
+                            let start =
+                                html.find(&format!("<div data-node=\"{}\"", item.id.0)).expect("printed menu item");
+                            let printed = html[start..].split_once("</div>").expect("menu item's closing tag").0;
+                            let (attributes, body) = printed.split_once('>').expect("end of menu item's opening tag");
                             assert_eq!(
                                 attributes.contains("aria-selected=\"true\""),
                                 item.states.as_slice().contains(&skein_ui::State::Selected)
@@ -5775,7 +5777,9 @@ fn states(project_home: bool) {
                                     body,
                                     format!(
                                         "<span>{}</span><span id=\"skein-ui-description-{}\">current</span>",
-                                        String::from_utf8_lossy(item.name.as_deref().unwrap()),
+                                        String::from_utf8_lossy(
+                                            item.name.as_deref().expect("described menu item's name")
+                                        ),
                                         item.id.0
                                     ),
                                     "{}: name then description span",
