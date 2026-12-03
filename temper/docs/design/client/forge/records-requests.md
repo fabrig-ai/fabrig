@@ -219,12 +219,13 @@ This document holds the forge's request records, split from [`records.md`](recor
   u32; `number`, u32; `act`, a `Triage`: `route`, the goal's task (u64);
   `backlog`, no fields; `drop`, its reason, 1 to 400 bytes
   (`../../domain/findings.md`, section 6); `repair`, `more`, the
-  findings after `number`, at most 15 u32s, and `words`, 1 to 4,096
-  bytes (`../../domain/red-repairs.md`, section 4); or `blame`,
+  findings after `number`, at most 15 u32s, `words`, 1 to 4,096
+  bytes, and `way`, option, a way's name of 1 to 32 bytes, an added
+  field (`../../domain/red-repairs.md`, section 4); or `blame`,
   `landing`, option, a commit of 20 or 32 bytes, none for no landing,
   and `why`, 1 to 200 bytes (`../../domain/red-repairs.md`, section
   3). Its outcome: *triaged*, `triaged`, with `goal`, option u64, the
-  goal a `repair` made, none for the other acts, once committed;
+  root of the work a `repair` started, none for the other acts, once committed;
   *finding refused*; or *unknown*. `repair`, `blame` and `goal` came
   with the wire's next layout, unbridged (`../../protocol/wires.md`,
   section 9).
