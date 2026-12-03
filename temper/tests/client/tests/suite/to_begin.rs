@@ -1,6 +1,6 @@
 //! Home's Skip crosses the client and engine (temper/docs/design/client/pages/README.md
 //! , To begin, and 10; temper/docs/design/testing/tiers.md, 1.1).
-use jig_client_kit::harness::{App, ClientId, Settings, Until, World};
+use jig_client_kit::harness::{ClientId, Settings, Until, World};
 use skein_lib::Duration;
 use skein_world::domain::Verdict;
 use temper_client_domain::{
@@ -10,11 +10,7 @@ use temper_client_domain::{
         home::{self, Facts, Skip},
     },
 };
-use temper_client_world::{
-    app::{Root, Temper, View},
-    fixtures,
-    front::Joint,
-};
+use temper_client_world::{app::Temper, fixtures, front::Joint};
 use temper_engine_domain::{Key, Record};
 use temper_engine_domain_forge as forge;
 
@@ -29,38 +25,14 @@ const OFFLINE: Duration = Duration::from_millis(30);
 
 type Clients = World<Temper, Joint>;
 
-// Navigation opens a Home before the old page's handle retirements return.
-// The session also holds trials and a running trial task.
-fn limits() -> temper_client_domain::Limits {
-    let mut limits = fixtures::domain_limits();
-    limits.client.domain.handles = 18;
-    limits.client.domain.watches = 18;
-    limits
-}
-
-fn root(seed: u64) -> (Root, View) {
-    let (_, view) = Temper::new(seed);
-    (Root::Person(Box::new(temper_client_domain::unlinked(&limits(), seed))), view)
-}
-
 fn client(world: &mut Clients, party: u64, project: u32) -> ClientId {
-    world.front().next_client_limits(limits());
-    let who = world.client_with(party, Address::Home { project }, limits(), root);
-    // To begin uses neither accounts nor status; leave room for both devices' Away and decided watches.
-    let status = jig_client::Handle {
-        asker: temper_client_domain::owner::Owner::Pages.asker(),
-        number: world.root(who).person().pages().chats().expect("Home holds its chats").live.number - 1,
-    };
-    for handle in [temper_client_domain::pages::accounts::handle(), status] {
-        world.event(who, Event::Client { event: jig_client::Event::Unwatch { handle } }.into());
-    }
-    who
+    world.client(party, Address::Home { project })
 }
 
 fn world() -> Clients {
     let mut world = World::new(
         Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
-        Joint::with_to_begin_people(fixtures::SEED, limits()),
+        Joint::with_to_begin_people(fixtures::SEED, fixtures::domain_limits()),
     );
     world.randomness(0, 0, 0);
     world
@@ -134,8 +106,7 @@ fn skip_on_home_hides_to_begin_on_every_device() {
     settle(&mut world);
     hidden(&world, first);
     hidden(&world, second);
-    // End the first two sessions before a third Home: settings is session-long,
-    // and the engine shares its stream watch room across devices.
+    // Sign out both devices before opening a fresh session with no local dismissal.
     for who in [first, second] {
         world.event(who, Event::Act { action: Action::Pages(Act::SignOut) }.into());
     }

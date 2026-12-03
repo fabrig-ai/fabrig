@@ -80,7 +80,7 @@ fn an_owner_ends_live_work_deletes_the_project_and_reads_its_old_address() {
                 words: b"Survivor".as_slice().into(),
             },
             press(b"Create"),
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"Survivor")),
+            see(Find::exactly_named(Role::Heading { level: 1 }, b"Survivor is ready.")),
             Step::Go { address: Address::Settings { project: PROJECT } },
             see(Find::exactly_named(Role::Button, b"Delete project")),
             press(b"Delete project"),

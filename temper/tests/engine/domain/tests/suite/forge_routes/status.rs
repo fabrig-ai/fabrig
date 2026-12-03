@@ -396,13 +396,14 @@ fn a_stock_project_with_its_owners_pool_open_writes_its_brief() {
 #[test]
 fn a_look_after_a_landing_runs_the_agent_and_saves_its_brief() {
     let (mut world, requester) = opened_chat(true, true);
-    let change = land_and_look(&mut world, &requester);
+    land_and_look(&mut world, &requester);
+    let goal = requester.task; // The fixture requests its change from a tracked goal.
     let agent = run(&world);
     let parent = live_task(&world, agent.task).requester;
     let tasks::Party::Task(parent) = parent else { panic!("procedure parent") };
     assert_eq!(live_task(&world, parent).executor(), tasks::Executor::Procedure { connector: 1, code: 5 });
     let words = core::str::from_utf8(&live_task(&world, agent.task).spec.words).expect("status words are UTF-8");
-    assert!(words.contains(&format!("\n- {change}: Small fix\n")), "{words}");
+    assert!(words.contains(&format!("\n- {goal}: Small fix\n")), "{words}");
     assert!(!words.contains("Make the widget fix"), "{words}");
     assert!(!words.contains("Milestones:"));
     assert!(!words.contains("Standing roles:"));
@@ -944,11 +945,12 @@ fn status_words_trim_roles_from_the_end() {
     seed_note(&mut world, 1, 41, b"now", &vec![b'a'; 1024]);
     seed_note(&mut world, 2, 42, b"now", &vec![b'b'; 1024]);
     restart_status_world(&mut world);
-    let change = land(&mut world, &requester);
+    land(&mut world, &requester);
+    let goal = requester.task;
     next_sitting(&mut world, 171);
     let words = status_words(&world);
     assert_eq!(words.len(), usize::try_from(BOUND).expect("spec bound"));
-    assert!(words.contains(&format!("\n- {change}: Small fix\n")), "{words}");
+    assert!(words.contains(&format!("\n- {goal}: Small fix\n")), "{words}");
     assert!(words.contains("Open findings: none\nStanding roles:\nRole 41:\n"), "{words}");
     assert!(!words.contains("Role 42:"));
     assert!(words.ends_with("aaa..."));
@@ -961,7 +963,8 @@ fn status_words_trim_roles_from_the_end() {
 fn its_words_name_the_people_who_signed() {
     for has_signers in [false, true] {
         let (mut world, requester) = opened_chat(true, true);
-        let change = land(&mut world, &requester);
+        land(&mut world, &requester);
+        let goal = requester.task;
         let mut saves = Vec::new();
         for (person, login, name) in [
             (4, b"sam".as_slice(), b"Sam".as_slice()),
@@ -1031,7 +1034,7 @@ fn its_words_name_the_people_who_signed() {
         let words = core::str::from_utf8(&live_task(&world, agent.task).spec.words).expect("status words are UTF-8");
         if has_signers {
             assert!(
-                words.contains(&format!("\n- {change}: Small fix (signed by person 4, person 7 and person 9)\n")),
+                words.contains(&format!("\n- {goal}: Small fix (signed by person 4, person 7 and person 9)\n")),
                 "{words}"
             );
             assert!(
