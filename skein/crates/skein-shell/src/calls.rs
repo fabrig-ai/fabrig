@@ -263,17 +263,22 @@ pub(crate) fn file_error(kind: &Op, errno: i32) -> Error {
     named.unwrap_or(Error::Other(errno))
 }
 
-/// Path-only descriptors never enter an operation other than Stat or Close (runtime/kernel-files.md, 1).
+/// Path-only entries from `OpenHow` take only Stat and Close (runtime/kernel-files.md, 1).
 pub(crate) fn check_path_access(operation: &Op) {
     for descriptor in path_descriptors(operation).into_iter().flatten() {
-        check_path_flags(status_flags(descriptor.raw()));
+        assert!(
+            permits_path_flags(operation, status_flags(descriptor.raw())),
+            "only Stat and Close may use a path-only descriptor"
+        );
     }
 }
 
-fn check_path_flags(flags: Result<i32, i32>) {
-    if let Ok(flags) = flags {
-        assert_eq!(flags & system::PATH_ONLY, 0, "only Stat and Close may use a path-only descriptor");
-    }
+fn permits_path_flags(operation: &Op, flags: Result<i32, i32>) -> bool {
+    let Ok(flags) = flags else { return true };
+    // Linux's open_path_root sets O_DIRECTORY, unlike path-only entries.
+    // Open resolves beneath this anchor and checks access to the target.
+    flags & system::PATH_ONLY == 0
+        || (cfg!(target_os = "linux") && flags & libc::O_DIRECTORY != 0 && matches!(operation, Op::Open { .. }))
 }
 
 fn path_descriptors(operation: &Op) -> [Option<Fd>; 2] {

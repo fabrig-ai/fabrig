@@ -134,7 +134,7 @@ impl Fake {
     /// Takes the invocation's arguments (without argv[0]), `NAME=value`
     /// environment entries and owned startup descriptors.
     pub fn new(arguments: &[Box<[u8]>], environment: &[Box<[u8]>], faces: Faces) -> Self {
-        Self::new_in(arguments, environment, faces, std::path::Path::new("."))
+        Self::new_in(arguments, environment, faces, std::path::Path::new("."), None)
     }
 
     pub(crate) fn new_in(
@@ -142,6 +142,7 @@ impl Fake {
         environment: &[Box<[u8]>],
         faces: Faces,
         directory: &std::path::Path,
+        relay_directory: Option<Fd>,
     ) -> Self {
         let directory = if directory.as_os_str().is_empty() { std::path::Path::new(".") } else { directory };
         let command_arguments = crate::faces::file_arguments(arguments, directory).map(|files| files.arguments);
@@ -158,8 +159,13 @@ impl Fake {
         } else {
             FILE_BYTES
         };
-        let file_limits =
-            file_layer::Limits { files: 2, read: FILE_BYTES, entries: 1, whole: story_bytes, timeout: FILE_TIMEOUT };
+        let file_limits = file_layer::Limits {
+            files: if relay_directory.is_some() { 3 } else { 2 },
+            read: FILE_BYTES,
+            entries: 1,
+            whole: story_bytes,
+            timeout: FILE_TIMEOUT,
+        };
         let mut files = FileIo::with_limits(&file_limits);
         files.seed_randomness(7);
         let config = Config {
@@ -167,6 +173,7 @@ impl Fake {
             directory: faces.config,
             mcp_directory: faces.mcp,
             mcp: faces.mcp.map(|fd| files.adopt_root(fd).expect("MCP root slot")),
+            relay: relay_directory.map(|fd| (files.adopt_root(fd).expect("MCP working directory slot"), fd)),
         };
         let arguments: Vec<_> = arguments.iter().map(|bytes| String::from_utf8_lossy(bytes).into_owned()).collect();
         let observed = Observation {
@@ -294,13 +301,13 @@ impl Fake {
                     self.delayed_init = Some((self.now.saturating_add(Duration::from_millis(after_ms)), bytes));
                 }
                 Effect::ReadCode => self.input_requested = true,
-                Effect::McpStart { configuration, directory } => self.mcp.start(
-                    configuration,
-                    self.config.mcp_directory.expect("MCP root"),
-                    directory.as_bytes(),
-                    &self.environment,
-                    &mut self.io_requests,
-                ),
+                Effect::McpStart { configuration, directory } => {
+                    let (root, path) = match self.config.relay {
+                        Some((_, root)) => (root, b"".as_slice()),
+                        None => (self.config.mcp_directory.expect("MCP root"), directory.as_bytes()),
+                    };
+                    self.mcp.start(configuration, root, path, &self.environment, &mut self.io_requests);
+                }
                 Effect::McpCall { id, tool, input } => self.mcp.call(id, tool, input),
                 Effect::McpCancel => self.mcp.cancel(),
                 Effect::Bash(command) => {
@@ -486,7 +493,12 @@ impl Fake {
             if let Some(request) = self.file_request.take() {
                 step::down(&mut self.files, &env, request, &mut self.file_events, &mut self.file_submissions);
             } else if self.code.is_some()
-                && let Some(root) = self.config.root.take().or_else(|| self.config.mcp.take())
+                && let Some(root) = self
+                    .config
+                    .root
+                    .take()
+                    .or_else(|| self.config.mcp.take())
+                    .or_else(|| self.config.relay.take().map(|(root, _)| root))
             {
                 self.root_closing = true;
                 step::down(
@@ -576,7 +588,7 @@ impl Host for Fake {
             || !self.io_events.is_empty()
             || self.file_request.is_some()
             || (self.input_requested && self.code.is_none())
-            || (self.code.is_some() && (self.config.root.is_some() || self.config.mcp.is_some()) && self.files.takes())
+            || (self.code.is_some() && self.files.open_files() > 0 && self.files.takes())
     }
 
     fn next_mechanism_deadline(&self) -> Option<Time> {
