@@ -736,13 +736,17 @@ pair = "default"
 package = "temper-service"
 filter = "kind(lib)"
 
-# fabrig's project charters, judged by the service's room and wake tests.
+# fabrig's project charters, read by the service's room and wake tests and the engine's home ways story.
 [[fixture]]
 paths = [".temper/charters/**"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-service"
 filter = "kind(lib) & test(/::fabrig_charters::/)"
+[[fixture.reader]]
+pair = "default"
+package = "temper-engine-domain-world"
+filter = "binary(=suite) & test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)"
 
 # Synthetic keys for the service's push and provider-admission unit tests.
 [[fixture]]

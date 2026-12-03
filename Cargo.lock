@@ -7534,6 +7534,7 @@ dependencies = [
  "skein-fork",
  "skein-kv",
  "skein-lib",
+ "skein-scratch",
  "skein-world",
  "smith-agent-world",
  "smith-charter",

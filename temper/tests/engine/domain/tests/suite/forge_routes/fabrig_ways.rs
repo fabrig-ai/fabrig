@@ -2,17 +2,16 @@
 use super::{World, forge_top, live_task, request_cancel, tasks, ways, work};
 use temper_client_protocol_wire::v1 as w;
 
-// Read the repository's files at compile time, rather than copying the method into a fixture.
-const HOME: &[(&[u8], &[u8])] = &[
-    (b".temper/ways.toml", include_bytes!("../../../../../../../.temper/ways.toml")),
-    (b".temper/ways/goal.toml", include_bytes!("../../../../../../../.temper/ways/goal.toml")),
-    (b".temper/ways/milestone.toml", include_bytes!("../../../../../../../.temper/ways/milestone.toml")),
-    (b".temper/ways/change.toml", include_bytes!("../../../../../../../.temper/ways/change.toml")),
-    (b".temper/ways/land.toml", include_bytes!("../../../../../../../.temper/ways/land.toml")),
-    (b".temper/charters/chat.md", include_bytes!("../../../../../../../.temper/charters/chat.md")),
-    (b".temper/charters/goal.md", include_bytes!("../../../../../../../.temper/charters/goal.md")),
-    (b".temper/charters/implementer.md", include_bytes!("../../../../../../../.temper/charters/implementer.md")),
-    (b".temper/charters/reviewer.md", include_bytes!("../../../../../../../.temper/charters/reviewer.md")),
+const HOME_PATHS: [&str; 9] = [
+    ".temper/ways.toml",
+    ".temper/ways/goal.toml",
+    ".temper/ways/milestone.toml",
+    ".temper/ways/change.toml",
+    ".temper/ways/land.toml",
+    ".temper/charters/chat.md",
+    ".temper/charters/goal.md",
+    ".temper/charters/implementer.md",
+    ".temper/charters/reviewer.md",
 ];
 const PROJECT: u32 = 1;
 const BUDGET: u64 = 10_000;
@@ -27,9 +26,15 @@ fn start(world: &mut World, key: u8, request: w::StartWork, expected_way: &[u8])
 #[test]
 fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
     const HOME_FILE_BYTES: u32 = 64 * 1024;
+    let root = skein_scratch::paths::workspace();
+    let home = HOME_PATHS.map(|path| {
+        let bytes = std::fs::read(root.join(path)).unwrap_or_else(|why| panic!("read {path}: {why}"));
+        (path.as_bytes(), bytes)
+    });
+    let files = home.each_ref().map(|(path, bytes)| (*path, bytes.as_slice()));
     let mut world = work::unadopted();
     world.fake_env.limits.limits.content_bytes = HOME_FILE_BYTES;
-    let mut world = work::method_world(world, HOME);
+    let mut world = work::method_world(world, &files);
     let home = world.root.project_temper_revision(PROJECT).expect("fabrig's home revision");
     assert!(home.method && home.refused.is_none(), "fabrig's method was not accepted: {:?}", home.refused);
 
