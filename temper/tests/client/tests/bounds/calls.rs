@@ -1,6 +1,7 @@
 //! Live call inputs through the engine and link (temper/docs/design/client/testing.md, 5).
+use super::kit;
 use jig_client_kit::harness::{ClientId, Until, World};
-use jig_client_protocol_link::{Limits, translate::live};
+use jig_client_protocol_link::translate::live;
 use jig_client_protocol_wire::{self as wire, Record as _};
 use jig_domain_host::{LinkUp, LiveKind, Piece};
 use jig_domain_views as views;
@@ -128,15 +129,6 @@ fn a_call_being_written_keeps_its_whole_input_live() {
     assert_eq!((call.from, call.through, call.cut), (0, u32::try_from(PAST_FIELD).expect("input bytes"), false));
 }
 
-fn shells() -> [(&'static str, temper_client_domain::Limits); 4] {
-    [
-        ("terminal", temper_client_shell_terminal::limits::native().client),
-        ("web", temper_client_shell_web::limits::client_for(false)),
-        ("web small window", temper_client_shell_web::limits::client_for(true)),
-        ("tools", temper_client_tools::limits::client()),
-    ]
-}
-
 fn writing() -> views::Writing {
     views::Writing {
         turn: views::TurnName { attempt: 1, turn: TURN, retry: 0 },
@@ -156,12 +148,8 @@ fn encode(writing: &views::Writing, stock: &jig_protocol_config::profile::Limits
         .expect("engine encodes retained input")
 }
 
-fn link_limits(preset: temper_client_domain::Limits) -> Limits {
-    Limits::new(preset.client.domain, preset.client.exchanges).expect("shell link limits")
-}
-
 fn receive(bytes: &[u8], shell: &str, preset: temper_client_domain::Limits) -> jig_client::contract::RunText {
-    let limits = link_limits(preset);
+    let limits = kit::link(&preset);
     let mut reader = Reader::new(bytes);
     let event = wire::StreamEvent::read(limits.receiving(), &mut reader)
         .unwrap_or_else(|problem| panic!("{shell}: stream decode: {problem:?}"));
@@ -173,8 +161,8 @@ fn receive(bytes: &[u8], shell: &str, preset: temper_client_domain::Limits) -> j
 #[test]
 fn live_call_members_keep_their_wire_ceilings() {
     let ceilings = &wire::CEILINGS;
-    for (shell, preset) in shells() {
-        let limits = link_limits(preset);
+    for (shell, preset) in kit::shells() {
+        let limits = kit::link(&preset);
         let receive = limits.receiving();
         let moved: Vec<_> = [
             ("Call.tool", receive.call_tool, ceilings.call_tool),
@@ -196,7 +184,7 @@ fn live_call_members_keep_their_wire_ceilings() {
 
 #[test]
 fn shells_receive_current_call_input_at_the_engine_bound() {
-    let stock = jig_protocol_config::profile::stock();
+    let stock = kit::jig_stock();
     // The engine spends the shared views budget on id, tool, and input in that order.
     let input = vec![b'x'; skein_lib::usize_of(stock.core.views.text_bytes) - CALL_ID.len() - READ.len()];
     let bytes = encode(
@@ -212,7 +200,7 @@ fn shells_receive_current_call_input_at_the_engine_bound() {
         },
         &stock,
     );
-    for (shell, preset) in shells() {
+    for (shell, preset) in kit::shells() {
         let text = receive(&bytes, shell, preset);
         let Some(jig_client::contract::LiveCall::Raw(call)) = text.call else { panic!("{shell}: current call") };
         assert_eq!(call.input.bytes(), input.as_slice(), "{shell}: whole current call input");
@@ -221,7 +209,7 @@ fn shells_receive_current_call_input_at_the_engine_bound() {
 
 #[test]
 fn shells_receive_writing_call_input_at_the_engine_bound() {
-    let stock = jig_protocol_config::profile::stock();
+    let stock = kit::jig_stock();
     let input = vec![b'x'; skein_lib::usize_of(stock.core.views.text_bytes) - CALL_ID.len() - READ.len()];
     let bytes = encode(
         &views::Writing {
@@ -237,7 +225,7 @@ fn shells_receive_writing_call_input_at_the_engine_bound() {
         },
         &stock,
     );
-    for (shell, preset) in shells() {
+    for (shell, preset) in kit::shells() {
         let text = receive(&bytes, shell, preset);
         let call = text.writing.expect("call being written");
         assert_eq!(call.input.bytes(), input.as_slice(), "{shell}: whole written call input");

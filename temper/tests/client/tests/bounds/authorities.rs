@@ -1,7 +1,7 @@
+use super::kit;
 use jig_client::contract as c;
-use jig_client_protocol_link::{Limits, translate};
+use jig_client_protocol_link::translate;
 use jig_client_protocol_wire::{self as w, Record as _};
-use jig_core_kit::stories::instructions;
 use jig_domain_contract::ops::party::HoldOwner;
 use jig_domain_core::{self as core, documents as d, reads};
 use jig_domain_tasks as tasks;
@@ -15,8 +15,6 @@ const PATTERN_BYTES: usize = 4_000;
 const RESOURCE_BYTES: usize = 1_000;
 // Standard's document text bound; both people.words and tasks.message_bytes admit this.
 const PLACED_REASON_BYTES: usize = 8_192;
-const SEED: u64 = 181;
-const READ: u64 = 70_001;
 const CONNECTOR: u16 = 1;
 const GRANT_KIND: u16 = 1;
 const PROJECT: u32 = 1;
@@ -28,7 +26,7 @@ const REVISION: u64 = 1;
 
 #[test]
 fn a_task_authority_keeps_all_wire_delegation_kinds() {
-    let mut task = task_document();
+    let mut task = kit::task_document();
     task.authority.executors = List::from_boxed(kinds());
     let wire = stock_wire();
     check_round_trips([("task authority", task_record(&task, &wire), expected_kinds())], &wire, |expected, value| {
@@ -67,7 +65,7 @@ fn a_proposed_goal_keeps_all_wire_delegation_kinds() {
 
 #[test]
 fn grants_keep_whole_pattern_segments_and_both_end_forms() {
-    let mut task = task_document();
+    let mut task = kit::task_document();
     let long = vec![b'x'; PATTERN_BYTES].into_boxed_slice();
     let short: Box<[u8]> = b"leaf".as_slice().into();
     let wire = stock_wire();
@@ -104,7 +102,7 @@ fn grants_keep_whole_pattern_segments_and_both_end_forms() {
 
 #[test]
 fn a_resource_wait_keeps_its_whole_path_segment() {
-    let mut task = task_document();
+    let mut task = kit::task_document();
     let segment = vec![b'x'; RESOURCE_BYTES].into_boxed_slice();
     task.wait = Some(core::Wait {
         task: task.chip.number,
@@ -129,7 +127,7 @@ fn a_resource_wait_keeps_its_whole_path_segment() {
 
 #[test]
 fn a_placed_hold_keeps_its_whole_projected_reason() {
-    let mut task = task_document();
+    let mut task = kit::task_document();
     let reason = vec![b'x'; PLACED_REASON_BYTES].into_boxed_slice();
     task.hold = Some(d::HoldPhaseLine {
         placed: Some(d::PlacedLine {
@@ -169,29 +167,12 @@ fn expected_kinds() -> Box<[c::AuthorityExecutor]> {
     (1..=EXECUTOR_KINDS).map(c::AuthorityExecutor::Job).collect()
 }
 
-fn task_document() -> d::Task {
-    let mut engine = instructions::world(SEED);
-    let task = engine.assigned.as_ref().expect("assigned task").task;
-    let mut task = instructions::task_document(&mut engine, task, READ);
-    task.llm = None; // There is no model catalogue in these read round trips.
-    task
-}
-
 fn stock_wire() -> w::Limits {
-    jig_protocol_config::stock().clients.wire
+    kit::jig_stock().clients.wire
 }
 
 fn task_record(task: &d::Task, wire: &w::Limits) -> w::ReadValue {
     w::ReadValue::Task(engine::task::document(task, &[], wire).expect("engine task document"))
-}
-
-fn shells() -> [(&'static str, temper_client_domain::Limits); 4] {
-    [
-        ("terminal", temper_client_shell_terminal::limits::native().client),
-        ("web", temper_client_shell_web::limits::client_for(false)),
-        ("web small window", temper_client_shell_web::limits::client_for(true)),
-        ("tools", temper_client_tools::limits::client()),
-    ]
 }
 
 fn check_round_trips<Expected>(
@@ -199,9 +180,7 @@ fn check_round_trips<Expected>(
     wire: &w::Limits,
     preserves: impl Fn(&Expected, &c::ReadValue) -> bool,
 ) {
-    let shells = shells().map(|(name, preset)| {
-        (name, Limits::new(preset.client.domain, preset.client.exchanges).expect("shipped link limits"))
-    });
+    let shells = kit::links();
     let mut problems = Vec::new();
     for (field, record, expected) in records {
         let mut writer = Writer::new(usize_of(record.measure(wire).expect("stock wire bound")));

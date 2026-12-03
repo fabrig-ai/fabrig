@@ -1,4 +1,5 @@
 //! Contracts and results keep their owner's receiving bounds (jig/docs/design/client/domain/client/README.md, 11).
+use super::kit;
 use jig_client::contract as c;
 use jig_client_protocol_link::{Limits, translate::reads as client};
 use jig_client_protocol_wire::{self as w, Record as _};
@@ -20,26 +21,7 @@ struct Trips {
 
 impl Trips {
     fn new() -> Self {
-        let bytes = temper_config_shell::init_document(true);
-        let document =
-            config::document(&bytes, &config::DocumentLimits { bytes: 1_048_576, tokens: 65_536, depth: 32 })
-                .expect("init document");
-        let engine = temper_service::startup::engine_with(
-            &document,
-            document.member(0, b"engine").expect("engine"),
-            &config::Directories::working(),
-            &temper_service::stock::Given::Stock,
-        )
-        .expect("stock engine")
-        .limits;
-        let shells = [
-            ("terminal", temper_client_shell_terminal::limits::native().client.client),
-            ("web", temper_client_shell_web::limits::client_for(false).client),
-            ("web small window", temper_client_shell_web::limits::client_for(true).client),
-            ("tools", temper_client_tools::limits::client().client),
-        ]
-        .map(|(name, client)| (name, Limits::new(client.domain, client.exchanges).expect("shipped client limits")));
-        Self { engine, shells, failures: Vec::new() }
+        Self { engine: kit::init_engine(true).limits, shells: kit::links(), failures: Vec::new() }
     }
 
     fn accepts(&mut self, case: &str, record: &w::ReadValue, keeps: impl Fn(&c::ReadValue) -> bool) {

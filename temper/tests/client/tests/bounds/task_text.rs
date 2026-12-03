@@ -1,4 +1,5 @@
 //! Task source text at the shells' receiving bounds (jig/docs/design/client/domain/contract/reads.md, 1).
+use super::kit;
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, contract as c};
 use jig_client_kit::harness::{ClientId, Front, Settings, Until, World};
 use skein_lib::{Time, Token, Wall};
@@ -120,14 +121,9 @@ fn a_goal_page_reads_its_specification_whole_in_order() {
 
 #[test]
 fn a_stock_task_text_piece_round_trips_at_each_shells_limits() {
-    let stock = jig_protocol_config::stock();
+    let stock = kit::jig_stock();
     let words = vec![b'x'; skein_lib::length::usize_of(STOCK_CHUNK)];
-    for (name, shell) in [
-        ("terminal", temper_client_shell_terminal::limits::native().client),
-        ("web", temper_client_shell_web::limits::client_for(false)),
-        ("web small window", temper_client_shell_web::limits::client_for(true)),
-        ("tools", temper_client_tools::limits::client()),
-    ] {
+    for (name, shell) in kit::shells() {
         let (mut front, task) = goal(&words, stock.core.documents.text_bytes, shell);
         front.trace_reads();
         let what = Readable::Jig(c::Read::TaskText { task, field: c::TaskTextField::Specification, from: START });
@@ -152,8 +148,7 @@ fn a_stock_task_text_piece_round_trips_at_each_shells_limits() {
         assert!(piece.text.bytes() == words.as_slice(), "{name}: all stock piece bytes are kept");
         assert!(trace.undecodable_documents.is_empty(), "{name}: the included task text is decodable");
 
-        let limits = jig_client_protocol_link::Limits::new(shell.client.domain, shell.client.exchanges)
-            .expect("shell link bounds");
+        let limits = kit::link(&shell);
         let ceiling = jig_client_protocol_wire::CEILINGS.task_text_words;
         assert_eq!(
             (limits.wire().task_text_words, limits.receiving().task_text_words),

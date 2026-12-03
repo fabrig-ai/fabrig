@@ -1,9 +1,10 @@
+use super::kit;
 use jig_client::contract as c;
 use jig_client_protocol_link::{Limits, translate};
 use jig_client_protocol_wire::{self as w, Record as _};
 use jig_domain_core::reads;
 use jig_domain_tasks as t;
-use jig_protocol_config::{Directories, DocumentLimits, Engine};
+use jig_protocol_config::Engine;
 use jig_protocol_engine_clients::{Private, translate as engine};
 use jig_tasks_kit::{PERSON, PERSON_PARTY, PROJECT, TASK};
 use skein_lib::{Reader, Wall, Writer};
@@ -22,20 +23,6 @@ const REJECTION_MESSAGE: u64 = 1;
 const DECISION_TIME: Wall = Wall::from_nanos(1);
 const PROPOSED_AT: Wall = Wall::EPOCH;
 const PENDING: t::PersonProposalState = t::PersonProposalState::Pending { since: PROPOSED_AT };
-
-fn stock() -> Engine {
-    // The setup document's parser envelope, as in temper-box-shell's init check.
-    const DOCUMENT: DocumentLimits = DocumentLimits { bytes: 1_048_576, tokens: 65_536, depth: 32 };
-    let bytes = temper_config_shell::init_document(true);
-    let document = jig_protocol_config::document(&bytes, &DOCUMENT).expect("init document");
-    temper_service::startup::engine_with(
-        &document,
-        document.member(0, b"engine").expect("engine"),
-        &Directories::working(),
-        &temper_service::stock::Given::Stock,
-    )
-    .expect("stock engine")
-}
 
 fn rejected(reason: &[u8]) -> t::PersonProposalState {
     t::PersonProposalState::Rejected {
@@ -74,16 +61,6 @@ fn encode_proposal(stock: &Engine, words: &[u8], parameter: Option<&[u8]>, state
     writer.finish()
 }
 
-fn shell_limits() -> [(&'static str, Limits); 4] {
-    [
-        ("terminal", temper_client_shell_terminal::limits::native().client.client),
-        ("web", temper_client_shell_web::limits::client_for(false).client),
-        ("web (small window)", temper_client_shell_web::limits::client_for(true).client),
-        ("tools", temper_client_tools::limits::client().client),
-    ]
-    .map(|(shell, preset)| (shell, Limits::new(preset.domain, preset.exchanges).expect("shell limits")))
-}
-
 fn read_proposal(bytes: &[u8], shell: &str, limits: &Limits) -> Box<c::PersonProposal> {
     let value = translate::reads::value(bytes, limits).unwrap_or_else(|problem| {
         let wire = w::ReadValue::decode(limits.receiving(), &mut Reader::new(bytes));
@@ -112,8 +89,8 @@ fn check_rejection(state: &c::PersonProposalState, shell: &str) {
 
 #[test]
 fn a_pending_person_proposals_specification_words_arrive_whole() {
-    let bytes = encode_proposal(&stock(), &GOAL_WORDS, None, PENDING);
-    for (shell, limits) in shell_limits() {
+    let bytes = encode_proposal(&kit::init_engine(true), &GOAL_WORDS, None, PENDING);
+    for (shell, limits) in kit::links() {
         let proposal = read_proposal(&bytes, shell, &limits);
         assert_eq!(proposal.goal.spec.words.bytes(), GOAL_WORDS, "{shell}");
     }
@@ -121,8 +98,8 @@ fn a_pending_person_proposals_specification_words_arrive_whole() {
 
 #[test]
 fn a_pending_person_proposals_bytes_parameter_arrives_whole() {
-    let bytes = encode_proposal(&stock(), b"A goal", Some(&PARAMETER), PENDING);
-    for (shell, limits) in shell_limits() {
+    let bytes = encode_proposal(&kit::init_engine(true), b"A goal", Some(&PARAMETER), PENDING);
+    for (shell, limits) in kit::links() {
         check_parameter(&read_proposal(&bytes, shell, &limits).goal.spec, shell);
         let ceiling = w::CEILINGS.parameter_bytes_value;
         assert_eq!(
@@ -135,8 +112,8 @@ fn a_pending_person_proposals_bytes_parameter_arrives_whole() {
 
 #[test]
 fn a_rejected_person_proposals_reason_arrives_whole() {
-    let bytes = encode_proposal(&stock(), b"A goal", None, rejected(&REASON));
-    for (shell, limits) in shell_limits() {
+    let bytes = encode_proposal(&kit::init_engine(true), b"A goal", None, rejected(&REASON));
+    for (shell, limits) in kit::links() {
         check_rejection(&read_proposal(&bytes, shell, &limits).state, shell);
         let ceiling = w::CEILINGS.person_proposal_state_rejected_reason;
         assert_eq!(
@@ -152,8 +129,8 @@ fn a_rejected_person_proposals_reason_arrives_whole() {
 
 #[test]
 fn a_person_proposal_keeps_its_whole_specification_in_both_states() {
-    let stock = stock();
-    let shells = shell_limits();
+    let stock = kit::init_engine(true);
+    let shells = kit::links();
     for (state, expected) in [
         (PENDING, c::PersonProposalState::Pending { since: PROPOSED_AT }),
         (

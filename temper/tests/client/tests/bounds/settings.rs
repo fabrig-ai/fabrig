@@ -1,5 +1,6 @@
 //! Whole setting values at the engine's admission (jig/docs/design/client/domain/client/README.md, 11).
 
+use super::kit;
 use jig_client::contract as c;
 use jig_client_protocol_link::{Limits, translate::reads};
 use jig_client_protocol_wire::{self as w, Record as _};
@@ -16,35 +17,6 @@ const FIRST_MODEL: authority::Models = authority::Models::Named(1);
 const MODEL_BYTES: usize = MODEL_NAME_BYTES as usize;
 const CONFIGURED_NAME: &[u8] = &[b'm'; MODEL_BYTES];
 const SHOWN_NAME: &[u8] = &[b'S'; MODEL_BYTES];
-
-fn stock_engine() -> config::Engine {
-    let document = config::document(
-        &temper_config_shell::init_document(false),
-        &config::DocumentLimits { bytes: 1_048_576, tokens: 16_384, depth: 32 },
-    )
-    .expect("bare init document");
-    let at = document.member(0, b"engine").expect("engine member");
-    temper_engine_service_startup::startup::engine_with(
-        &document,
-        at,
-        &config::Directories::working(),
-        &temper_engine_service_startup::stock::Given::Stock,
-    )
-    .expect("stock engine")
-}
-
-fn clients() -> [(&'static str, Limits); 4] {
-    [
-        ("terminal/TUI", temper_client_shell_terminal::limits::native().client),
-        ("web", temper_client_shell_web::limits::client_for(false)),
-        ("web small window", temper_client_shell_web::limits::client_for(true)),
-        ("tools", temper_client_tools::limits::client()),
-    ]
-    .map(|(shell, preset)| {
-        let client = preset.client;
-        (shell, Limits::new(client.domain, client.exchanges).expect("shipped client limits"))
-    })
-}
 
 fn encoded_setting(engine: &config::Engine, models: &[Model], setting: s::Setting, value: s::Value) -> Box<[u8]> {
     let document = SettingDocument {
@@ -76,12 +48,12 @@ fn received_setting(shell: &str, limits: &Limits, bytes: &[u8], member: &str) ->
 
 #[test]
 fn a_charter_keeps_the_whole_configured_model_name() {
-    let engine = stock_engine();
+    let engine = kit::init_engine(false);
     let mut charter = engine.charters.first().expect("stock charter").clone();
     charter.policy.model.name = CONFIGURED_NAME.into();
     let bytes =
         encoded_setting(&engine, &[], s::Setting::Charter(charter.number), s::Value::Charter(Box::new(charter)));
-    for (shell, limits) in clients() {
+    for (shell, limits) in kit::links() {
         let c::SettingValue::Charter(charter) = received_setting(shell, &limits, &bytes, "SettingModel.name") else {
             panic!("{shell}: expected a charter")
         };
@@ -95,9 +67,9 @@ fn encoded_catalogue_entry(engine: &config::Engine, entry: s::CatalogueModel) ->
 
 #[test]
 fn a_catalogue_entry_keeps_the_whole_configured_model_name() {
-    let engine = stock_engine();
+    let engine = kit::init_engine(false);
     let bytes = encoded_catalogue_entry(&engine, configured_model(&engine));
-    for (shell, limits) in clients() {
+    for (shell, limits) in kit::links() {
         let c::SettingValue::Model(entry) = received_setting(shell, &limits, &bytes, "SettingModel.name") else {
             panic!("{shell}: expected a catalogue entry")
         };
@@ -113,13 +85,13 @@ fn configured_model(engine: &config::Engine) -> s::CatalogueModel {
 
 #[test]
 fn a_model_set_keeps_the_whole_configured_model_name() {
-    let engine = stock_engine();
+    let engine = kit::init_engine(false);
     let models = translate::llm::catalogue(&[configured_model(&engine)]);
     let mut rules = engine.rules.clone();
     rules.ceiling.models = FIRST_MODEL;
     let bytes = encoded_setting(&engine, &models, s::Setting::Rules, s::Value::Rules(Box::new(rules)));
     let expected = Some(c::AuthorityModels::Named(List::from_boxed(Box::new([Box::from(CONFIGURED_NAME)]))));
-    for (shell, limits) in clients() {
+    for (shell, limits) in kit::links() {
         let c::SettingValue::Rules(rules) = received_setting(shell, &limits, &bytes, "ModelSetNames.names[]") else {
             panic!("{shell}: expected rules")
         };
@@ -129,11 +101,11 @@ fn a_model_set_keeps_the_whole_configured_model_name() {
 
 #[test]
 fn a_catalogue_entry_keeps_the_whole_shown_name() {
-    let engine = stock_engine();
+    let engine = kit::init_engine(false);
     let mut entry = engine.llm.models.first().expect("stock model").clone();
     entry.shown = Some(SHOWN_NAME.into());
     let bytes = encoded_catalogue_entry(&engine, entry);
-    for (shell, limits) in clients() {
+    for (shell, limits) in kit::links() {
         let c::SettingValue::Model(entry) = received_setting(shell, &limits, &bytes, "CatalogueEntry.shown") else {
             panic!("{shell}: expected a catalogue entry")
         };
@@ -143,7 +115,7 @@ fn a_catalogue_entry_keeps_the_whole_shown_name() {
 
 #[test]
 fn a_policy_keeps_every_permission_the_stock_admits() {
-    let engine = stock_engine();
+    let engine = kit::init_engine(false);
     let policy = engine.policies.first().expect("stock policy");
     let role = policy.roles.first().expect("stock permission mapping");
     let count = u16::try_from(engine.limits.core.settings.permissions).expect("stock permissions fit u16");
@@ -155,7 +127,7 @@ fn a_policy_keeps_every_permission_the_stock_admits() {
         permissions: permissions.clone(),
     };
     let bytes = encoded_setting(&engine, &[], s::Setting::Policy(policy.number), s::Value::Policy(Box::new(value)));
-    for (shell, limits) in clients() {
+    for (shell, limits) in kit::links() {
         let c::SettingValue::Policy(policy) = received_setting(shell, &limits, &bytes, "SettingPolicy.permissions")
         else {
             panic!("{shell}: expected a policy")

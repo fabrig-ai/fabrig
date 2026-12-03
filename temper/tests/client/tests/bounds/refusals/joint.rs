@@ -1,4 +1,5 @@
 use super::task_list;
+use crate::kit;
 use jig_client::{Answered, Ask, Asker, Down, Key, Link, UnlinkedRequest, Up, contract as c};
 use jig_client_kit::harness::{ClientId, Front, FrontFault, Observed, Settings, Until, World};
 use jig_domain_contract::{
@@ -28,7 +29,7 @@ const GOAL_LABEL: u32 = 2;
 
 #[test]
 fn a_wide_circle_refuses_the_amendment_once_at_terminal_limits() {
-    let mut front = signed_engine(&fixtures::terminal::limits(), &live_room(CHAIN, 1));
+    let mut front = signed_engine(&kit::terminal(), &live_room(CHAIN, 1));
     let names = create_chain(&mut front.engine, CHAIN);
     // Each new task waits on its predecessor. The oldest has no dependency, and
     // adding one on the newest closes the circle in this order.
@@ -77,7 +78,7 @@ fn a_wide_full_refusal_names_the_oldest_revisions_holders_at_terminal_limits() {
     // Besides the creations: the setup change, Home's Seen, and the refused change.
     let mut bounds = live_room(HOLDERS + 1, 3);
     bounds.settings.revisions = 1;
-    let mut front = signed_engine(&fixtures::terminal::limits(), &bounds);
+    let mut front = signed_engine(&kit::terminal(), &bounds);
     let driver = &mut front.engine;
     assert_eq!(driver.root.settings_revision(), REVISION_ONE);
     let names = create_chain(driver, HOLDERS);
@@ -137,8 +138,7 @@ fn change_settings(driver: &mut Driver, key: u8, against: u32, value: s::Value) 
 }
 
 fn client_setting(value: &s::Value) -> c::SettingItem {
-    let limits = fixtures::terminal::limits().client;
-    let link = jig_client_protocol_link::Limits::new(limits.domain, limits.exchanges).expect("terminal link limits");
+    let link = kit::link(&kit::terminal());
     let wire = jig_protocol_engine_clients::translate::settings::value(value, &[], &jig_client_protocol_wire::CEILINGS)
         .expect("engine's wire charter");
     let value =
@@ -156,7 +156,7 @@ fn joined(front: Joint, address: temper_client_domain::Address) -> (ClientWorld,
         Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
         RecordingJoint { joint: front, attempts: Vec::new(), answers: Vec::new() },
     );
-    let limits = fixtures::terminal::limits();
+    let limits = kit::terminal();
     world.front().joint.next_client_limits(limits);
     let person = world.client_with(fixtures::PARTY, address, limits, terminal_person);
     (world, person)
@@ -172,7 +172,7 @@ fn refused_once(world: &mut ClientWorld, person: ClientId, ask: c::Ask, refusal:
         }
         .into(),
     );
-    let retry = fixtures::terminal::limits().client.domain.requests.first;
+    let retry = kit::terminal().client.domain.requests.first;
     let after_retry = world.now().saturating_add(retry).saturating_add(fixtures::WITHIN);
     let outcome = world.try_run(Until::Time(after_retry));
     let front = world.front();
@@ -274,14 +274,14 @@ fn amend(task: u64, revision: c::Revision, dependency: u64) -> c::Ask {
         }),
         reason: c::Text::new(
             b"Wait for the other end of the chain".as_slice().into(),
-            fixtures::terminal::limits().client.domain.text,
+            kit::terminal().client.domain.text,
         )
         .expect("bounded reason"),
     }
 }
 
 fn terminal_person(seed: u64) -> (Root, View) {
-    let limits = fixtures::terminal::limits();
+    let limits = kit::terminal();
     let words = fixtures::phrasebooks(&limits);
     let bounds = fixtures::view_bounds(&limits, &words);
     (

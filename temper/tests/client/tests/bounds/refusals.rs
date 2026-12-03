@@ -1,7 +1,8 @@
 //! Task names in final refusals are not window rows
 //! (jig/docs/design/client/domain/client/README.md, 11).
+use super::kit;
 use jig_client::contract as c;
-use jig_client_protocol_link::{self as link, translate::answers};
+use jig_client_protocol_link::translate::answers;
 use jig_client_protocol_wire::{self as w, Record as _};
 use jig_domain_people as people;
 use jig_engine_clients_kit::{Peer, fixtures as peer};
@@ -33,7 +34,7 @@ fn a_stock_full_refusal_keeps_all_names_at_each_shell() {
 }
 
 fn stock() -> (w::Limits, Box<[u64]>) {
-    let limits = jig_protocol_config::stock();
+    let limits = kit::jig_stock();
     let names = (1..=u64::from(limits.core.tasks.circle)).rev().collect();
     (limits.clients.wire, names)
 }
@@ -61,13 +62,7 @@ fn encoded_refusal(why: people::Refusal, wire: &w::Limits) -> Box<[u8]> {
 
 fn each_shell(bytes: &[u8], refusal: &c::Refusal, field: &str, bound: fn(&w::Limits) -> u32) {
     let ceiling = bound(&w::CEILINGS);
-    for (shell, limits) in [
-        ("terminal", temper_client_shell_terminal::limits::native().client),
-        ("web", temper_client_shell_web::limits::client_for(false)),
-        ("web small window", temper_client_shell_web::limits::client_for(true)),
-        ("tools", temper_client_tools::limits::client()),
-    ] {
-        let limits = link::Limits::new(limits.client.domain, limits.client.exchanges).expect("shipped shell limits");
+    for (shell, limits) in kit::links() {
         let record = w::KeyedAnswer::decode(limits.wire(), &mut Reader::new(bytes)).expect("keyed answer envelope");
         assert_eq!(
             answers::answer(record, &limits),

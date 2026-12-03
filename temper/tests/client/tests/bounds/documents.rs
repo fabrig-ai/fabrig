@@ -1,10 +1,11 @@
+use super::kit;
 use jig_client::{
     Asker, Client, Event, Handle, Link, Message, Readable, Readout, Request, Streamed, Told, With, contract as c,
 };
-use jig_client_protocol_link::{Limits, translate};
+use jig_client_protocol_link::translate;
 use jig_client_protocol_wire::{self as w, Record as _};
 use jig_domain_core::{reads, settings as s};
-use jig_protocol_config::{Directories, DocumentLimits, Engine};
+use jig_protocol_config::Engine;
 use jig_protocol_engine_clients::translate as engine;
 use skein_lib::{Duration, List, Queue, Reader, Secret, Time, Wall};
 use temper_client_world::fixtures;
@@ -16,19 +17,6 @@ const INSTRUCTIONS: usize = 65_536;
 const VALUE_BYTES: u64 = 131_072;
 const REVISION: u32 = 25;
 const MIB: usize = 1_048_576;
-
-fn stock() -> Engine {
-    const DOCUMENT: DocumentLimits = DocumentLimits { bytes: 1_048_576, tokens: 65_536, depth: 32 };
-    let bytes = temper_config_shell::init_document(true);
-    let document = jig_protocol_config::document(&bytes, &DOCUMENT).expect("init document");
-    temper_service::startup::engine_with(
-        &document,
-        document.member(0, b"engine").expect("engine"),
-        &Directories::working(),
-        &temper_service::stock::Given::Stock,
-    )
-    .expect("stock engine")
-}
 
 fn letter(number: u32) -> u8 {
     b'a' + u8::try_from(number - 1).expect("24 charter letters")
@@ -93,18 +81,12 @@ fn owned(record: Box<[u8]>) -> w::Owned {
 
 #[test]
 fn a_large_settings_revision_round_trips_at_each_shell_bound() {
-    let stock = stock();
+    let stock = kit::init_engine(true);
     let bytes = encode_revision(&stock);
     let size = bytes.len();
     let envelope = w::ReadAnswer::Value(owned(bytes)).encode(&stock.limits.clients.wire).expect("engine read answer");
     let mut failures = Vec::new();
-    for (shell, preset) in [
-        ("terminal", fixtures::terminal::limits().client),
-        ("web", temper_client_shell_web::limits::client_for(false).client),
-        ("web (small window)", temper_client_shell_web::limits::client_for(true).client),
-        ("tools", temper_client_tools::limits::client().client),
-    ] {
-        let limits = Limits::new(preset.domain, preset.exchanges).expect("shell limits");
+    for (shell, limits) in kit::links() {
         match w::ReadAnswer::decode(limits.receiving(), &mut Reader::new(&envelope)) {
             Ok(w::ReadAnswer::Value(record)) => match translate::reads::value(&record.record, &limits) {
                 Ok(value) => check_revision(value),
@@ -126,9 +108,9 @@ fn step(client: &mut Client, event: Event, out: &mut Queue<Request>) {
 fn the_terminal_client_finishes_a_large_settings_revision_read_whole() {
     // There is no temper page issuing Read::Revision. Run the linked Client,
     // from Event::Read to Told::Page, with the terminal fixture's preset.
-    let stock = stock();
+    let stock = kit::init_engine(true);
     let wire = &stock.limits.clients.wire;
-    let mut client = Client::new(&fixtures::terminal::limits().client, fixtures::SEED).expect("terminal client");
+    let mut client = Client::new(&kit::terminal().client, fixtures::SEED).expect("terminal client");
     let mut out = Queue::uncapped();
     step(&mut client, Event::Start { kept: List::with_capacity(0) }, &mut out);
     step(&mut client, Event::SignIn { with: With::Held(Secret::new(Box::new([7; 40]))) }, &mut out);
@@ -181,8 +163,8 @@ fn the_terminal_client_finishes_a_large_settings_revision_read_whole() {
 #[test]
 fn chat_windows_keep_their_draw_bounds() {
     use temper_client_domain::pages::chat::thread_limits;
-    let terminal = thread_limits(&fixtures::terminal::limits());
+    let terminal = thread_limits(&kit::terminal());
     assert_eq!((terminal.bytes, terminal.lines), (1_048_576, 16_384));
-    let small = thread_limits(&temper_client_shell_web::limits::client_for(true));
+    let small = thread_limits(&kit::web(true));
     assert_eq!((small.bytes, small.lines), (32_768, 512));
 }

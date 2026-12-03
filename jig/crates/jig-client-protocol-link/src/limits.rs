@@ -138,17 +138,13 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     // Opaque pattern and resource segments and placed reasons keep their wire ceilings.
     #[rustfmt::skip]
     narrow(client.text, &mut [
-        &mut wire.call_identity_id, &mut wire.run_work_tool_tool, &mut wire.taken_by_name_some,
-        &mut wire.party_name, &mut wire.decision_rejected_reason, &mut wire.decision_left_held_reason,
-        &mut wire.attempt_failure_reason, &mut wire.ending_failed_fields_reason_some,
-        &mut wire.ending_cancelled_fields_reason_some, &mut wire.ending_withdrawn_fields_reason,
-        &mut wire.hold_reason_stalled_fields_waiting,
+        &mut wire.call_identity_id, &mut wire.decision_rejected_reason, &mut wire.decision_left_held_reason,
         &mut wire.person_answer_choice_reason, &mut wire.person_answer_approved_words_some,
         &mut wire.person_answer_words_value, &mut wire.person_answer_cannot_reason,
         &mut wire.amendment_instructions_some,
         &mut wire.amend_reason, &mut wire.cancel_reason, &mut wire.move_reason, &mut wire.edit_note_description,
-        &mut wire.make_service_name, &mut wire.read_notes_description_some, &mut wire.runtime_running_tool_some,
-        &mut wire.runtime_backing_off_reason, &mut wire.setting_model_program_some,
+        &mut wire.make_service_name, &mut wire.read_notes_description_some,
+        &mut wire.setting_model_program_some,
         &mut wire.setting_model_effort_some, &mut wire.setting_model_efforts_item,
         &mut wire.setting_model_speed_some, &mut wire.setting_speed_name, &mut wire.setting_speed_also_item,
         &mut wire.worker_setting_name, &mut wire.worker_state_name,
@@ -192,15 +188,13 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.chip_details_fields_dependencies, &mut wire.task_dependency_facts, &mut wire.circle_tasks,
         &mut wire.refusal_kept_pending, &mut wire.activity_kept_pending,
         &mut wire.waits_on_dependencies_pending, &mut wire.recipient_roles_roles,
-        &mut wire.closing_fields_connectors_some, &mut wire.hold_reason_tries_fields_failures,
         &mut wire.chip_details_fields_closing_connectors_some, &mut wire.result_value_owner_verdict_fields_fields,
-        &mut wire.result_value_verdict_fields_fields, &mut wire.result_value_verdict_fields_tasks,
         &mut wire.new_task_dependencies, &mut wire.contract_verdict_choices, &mut wire.specification_parameters,
         &mut wire.specification_inputs, &mut wire.amendment_dependencies_some,
         &mut wire.policy_edit_permissions_mappings, &mut wire.policy_edit_templates_overrides,
-        &mut wire.edit_note_references, &mut wire.set_roles_holdings, &mut wire.made_tasks_tasks,
+        &mut wire.edit_note_references, &mut wire.set_roles_holdings,
         &mut wire.spend_page_rows,
-        &mut wire.bounds_create_charters, &mut wire.bounds_create_procedures, &mut wire.hold_spend,
+        &mut wire.bounds_create_charters, &mut wire.bounds_create_procedures,
         &mut wire.document_specification_parameters, &mut wire.document_specification_inputs,
         &mut wire.proposed_task_dependencies, &mut wire.retained_amendment_dependencies_some,
         &mut wire.amendment_state_dependencies, &mut wire.note_tasks, &mut wire.subject_chips_tasks,
@@ -225,7 +219,8 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
 fn receiving(mut wire: w::Limits, client: &jig_client_domain::Limits) -> Option<w::Limits> {
     let document_bytes = wire.owned_record;
     // A worker's tool fits the text class; its input spends the engine's live views budget.
-    narrow(client.text, &mut [&mut wire.current_call_tool, &mut wire.escalation_decision_reject_reason]);
+    // A retained escalation decision keeps its own admission for its rejection reason.
+    narrow(client.text, &mut [&mut wire.current_call_tool]);
     #[rustfmt::skip]
     narrow(client.rows, &mut [
         &mut wire.deployment_projects, &mut wire.deployment_hello_refusals,
@@ -233,7 +228,7 @@ fn receiving(mut wire: w::Limits, client: &jig_client_domain::Limits) -> Option<
         &mut wire.deployment_connectors, &mut wire.project_members, &mut wire.project_pools,
         &mut wire.project_configured_pools, &mut wire.project_policy_permissions_some,
         &mut wire.subscriptions_entries, &mut wire.task_lineage, &mut wire.task_proposals,
-        &mut wire.task_context_spend, &mut wire.person_proposal_goal_dependencies, &mut wire.proposal_funding,
+        &mut wire.person_proposal_goal_dependencies, &mut wire.proposal_funding,
         &mut wire.tree_folded, &mut wire.tree_row_proposals,
     ]);
     #[rustfmt::skip]

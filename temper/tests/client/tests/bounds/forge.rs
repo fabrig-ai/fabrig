@@ -1,3 +1,4 @@
+use super::kit;
 use skein_forge::api;
 use temper_client_domain::{Limits, forge as client};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -11,15 +12,6 @@ const NAME: &[u8] = b"shop";
 const LANDING: &[u8] = b"main";
 const INSTALLATION: u64 = 7;
 const ACCOUNT: u64 = 11;
-
-fn shells() -> [(&'static str, Limits); 4] {
-    [
-        ("terminal", temper_client_shell_terminal::limits::native().client),
-        ("web", temper_client_shell_web::limits::client_for(false)),
-        ("web small window", temper_client_shell_web::limits::client_for(true)),
-        ("tools", temper_client_tools::limits::client()),
-    ]
-}
 
 fn adopted(protection: engine::Protection) -> engine::AdoptedRepository {
     engine::AdoptedRepository {
@@ -46,7 +38,7 @@ fn adopted(protection: engine::Protection) -> engine::AdoptedRepository {
 
 fn adoption_answer(adoption: engine::AdoptedRepository) -> jig_client::Answered {
     let answer = ApplicationAnswer::Adopt(engine::ApplicationOutcome::Adopted(adoption));
-    let bytes = family::answer(Some(answer), &w::CEILINGS, &jig_protocol_config::stock().clients.wire)
+    let bytes = family::answer(Some(answer), &w::CEILINGS, &kit::jig_stock().clients.wire)
         .expect("engine encodes the adopted repository");
     jig_client::Answered::Family(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes })
 }
@@ -80,7 +72,7 @@ fn read_protection(branch: &[u8], contexts: &[Box<[u8]>]) {
         bypass: api::Bypass::Never,
     });
     let answer = adoption_answer(adopted(protection));
-    for (shell, limits) in shells() {
+    for (shell, limits) in kit::shells() {
         let got = client::answer(&limits, &answer);
         let Some(client::Answer::Adopted(adoption)) = got else {
             panic!("{shell}: expected an adopted outcome, got {got:?}");
@@ -155,7 +147,7 @@ fn every_shell_reads_whole_first_repository_names() {
         }),
         ..forge_row(engine::Kind::Forgejo, engine::Mode::Managed)
     });
-    for (shell, limits) in shells() {
+    for (shell, limits) in kit::shells() {
         let first = read_forge_row(shell, &limits, &document).first.expect("first repository");
         assert_eq!(first.org, org, "{shell}: whole first org");
         assert_eq!(first.repository, repository, "{shell}: whole first repository name");
@@ -178,7 +170,7 @@ fn every_shell_reads_a_made_repositorys_whole_default_branch() {
         ..forge_row(engine::Kind::Forgejo, engine::Mode::Owned)
     });
     let expected = w::MakingState::Made(w::MakingMade { id, branch });
-    for (shell, limits) in shells() {
+    for (shell, limits) in kit::shells() {
         let makings = read_forge_row(shell, &limits, &document).makings;
         assert_eq!(makings.first().expect("made repository").state, expected, "{shell}: whole default branch");
     }
@@ -195,7 +187,7 @@ fn every_shell_reads_a_whole_installation_account_login() {
         ..forge_row(engine::Kind::GitHub, engine::Mode::Managed)
     });
     let expected = Some(client::forges::Account { id: ACCOUNT, login });
-    for (shell, limits) in shells() {
+    for (shell, limits) in kit::shells() {
         let installations = read_forge_row(shell, &limits, &document).installations;
         assert_eq!(installations.first().expect("installation").account, expected, "{shell}: whole login");
     }

@@ -83,6 +83,8 @@ disallowed_methods = "deny"
 
 [dev-dependencies]
 jig-engine-clients-kit.workspace = true
+jig-protocol-worker-wire.workspace = true
+temper-protocol-worker-wire.workspace = true
 jig-tasks-kit.workspace = true
 serde_json.workspace = true
 settings-form.workspace = true
