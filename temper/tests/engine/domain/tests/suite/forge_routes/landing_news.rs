@@ -6,15 +6,15 @@ pub(super) fn produced_goal() -> (World, u64, u64) {
     produced_goal_with_checks(1000, None)
 }
 fn produced_goal_with_checks(passes: u32, message_bytes: Option<u32>) -> (World, u64, u64) {
-    let world = World::configured_limits(
-        true,
-        true,
-        false,
-        1000,
-        Gate::default(),
-        None,
-        StoryLimits { turn: true, dispatch_passes: Some(passes), message_bytes, ..StoryLimits::default() },
-    );
+    produced_goal_in(StoryLimits { turn: true, dispatch_passes: Some(passes), message_bytes, ..StoryLimits::default() })
+}
+
+const GATE_TESTS: &str = "test suite first\ntest suite second\n";
+
+fn produced_goal_in(limits: StoryLimits) -> (World, u64, u64) {
+    let message_bytes = limits.message_bytes;
+    let report_path = limits.dispatch_tests;
+    let world = World::configured_limits(true, true, false, 1000, Gate::default(), None, limits);
     let (mut world, goal, producer, _) = change_world_in(world, Change { tracked: true, ..Change::default() });
     let hello = if let Some(message_bytes) = message_bytes {
         protocol::hello_with(
@@ -30,6 +30,10 @@ fn produced_goal_with_checks(passes: u32, message_bytes: Option<u32>) -> (World,
     world.send(hello);
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change requester") };
     push_change(&mut world, &producer, b"org/repo");
+    if let Some(path) = report_path {
+        let branch = producer.workspace.repositories[0].push.as_ref().expect("producer branch");
+        world.run_push_edit(&producer, branch, path, GATE_TESTS.as_bytes(), 1);
+    }
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"other", b"base moved", 2)
         .expect("base moves");
     finish_producer(&mut world, &producer, forge_world::REPO);
@@ -196,9 +200,7 @@ fn a_real_candidate_failure_delegates_an_own_head_repair_with_its_run_and_jobs()
     let (world, change, repair) = candidate_repair();
     assert!(live_task(&world, repair.task).spec.words.starts_with(b"Repair landing gate 0 at "));
     let context = std::str::from_utf8(ci_words(&repair)).expect("failure context");
-    for words in
-        ["Gate: gate", "Run: ", "Candidate: ", "Base: ", "Failed job: test", "Failed step: ", "End of its log:"]
-    {
+    for words in ["Gate: gate", "Gate run: ", ", base ", "Failed job: test", "Failed step: ", "End of its log:"] {
         assert!(context.contains(words), "{words}: {context}");
     }
     let row = super::super::light_rules::change_row(&world, change);
@@ -209,6 +211,96 @@ fn a_real_candidate_failure_delegates_an_own_head_repair_with_its_run_and_jobs()
     assert!(
         matches!(&repair.workspace.repositories[0].start, engine::ForgeStart::Branch(branch) if *branch == row.branch)
     );
+}
+
+fn reported_failure() -> (World, u64, engine::Assignment, forge_top::Receipt) {
+    let (mut world, _, change) = produced_goal_in(StoryLimits {
+        turn: true,
+        dispatch_by_test: true,
+        dispatch_tests: Some(b"failures"),
+        ..StoryLimits::default()
+    });
+    let repair = wait_for_landing_repair(&mut world, change, None);
+    let receipt = world
+        .store
+        .rows
+        .values()
+        .find_map(|record| {
+            let Record::Forge { row } = record else { return None };
+            let forge_top::Stored::Receipt { receipt, .. } = row.as_ref() else { return None };
+            (!receipt.passed).then(|| receipt.clone())
+        })
+        .expect("failed receipt");
+    (world, change, repair, receipt)
+}
+
+fn wait_for_landing_repair(world: &mut World, change: u64, after: Option<u64>) -> engine::Assignment {
+    for _ in 0..1200 {
+        world.prepare_tick();
+        if let Some((child, temper_engine_domain_forge_change::Delegate::Repair(_))) =
+            super::light_rules::change_row(world, change).delegate
+            && Some(child) != after
+            && let Some(run) = world.assigned.iter().find(|run| run.task == child)
+        {
+            return run.clone();
+        }
+    }
+    panic!(
+        "expected a landing repair after {after:?}: {:?}",
+        super::light_rules::change_row(world, change).change.state
+    );
+}
+
+fn assert_gate_evidence(brief: &str, receipt: &forge_top::Receipt) {
+    let link = std::str::from_utf8(&receipt.run.url).expect("run link");
+    let run = format!(
+        "Gate run: {} at {}, base {}: {link}",
+        receipt.run.id,
+        hex(&receipt.candidate),
+        hex(&receipt.base.expect("run base"))
+    );
+    assert!(brief.lines().any(|line| line == run), "missing {run}: {brief}");
+    for key in GATE_TESTS.lines() {
+        assert!(brief.lines().any(|line| line == format!("Failed test: {key}")), "missing {key}: {brief}");
+    }
+}
+
+#[test]
+fn a_landing_repair_brief_names_the_checked_commit_and_failed_tests() {
+    let (world, change, repair, receipt) = reported_failure();
+    let row = super::light_rules::change_row(&world, change);
+    assert_ne!(row.change.last_head, Some(receipt.candidate), "the check ran on the landing candidate");
+    let brief = std::str::from_utf8(ci_words(&repair)).expect("the recipient's CI section");
+    assert_gate_evidence(brief, &receipt);
+    assert!(!brief.contains("reused"), "direct run: {brief}");
+}
+
+#[test]
+fn a_landing_repair_brief_distinguishes_a_reused_failure_from_the_new_candidate() {
+    let (mut world, change, first, receipt) = reported_failure();
+    let branch = first.workspace.repositories[0].push.as_ref().expect("repair branch");
+    // The gate ignores docs, so this delivery makes a new commit but not a new check key.
+    world.run_push_edit(&first, branch, b"docs/guide.md", b"Explain the change", 1);
+    finish_producer(&mut world, &first, forge_world::REPO);
+    let second = wait_for_landing_repair(&mut world, change, Some(first.task));
+    let row = super::light_rules::change_row(&world, change);
+    let Some((
+        _,
+        temper_engine_domain_forge_change::Delegate::Repair(temper_engine_domain_forge_change::Repair::LandingAt {
+            candidate,
+            ..
+        }),
+    )) = row.delegate
+    else {
+        panic!("candidate repair: {:?}", row.delegate);
+    };
+    assert_ne!(candidate, receipt.candidate);
+    let dispatches = world.writes.iter().filter(|write| matches!(write, api::Write::Dispatch { .. })).count();
+    assert_eq!(dispatches, 1, "the later landing reused the failure, without a new dispatch");
+    let brief = std::str::from_utf8(ci_words(&second)).expect("the recipient's CI section");
+    let reused = format!("Gate result reused for landing candidate {}.", hex(&candidate));
+    assert!(brief.lines().any(|line| line == reused), "missing {reused}: {brief}");
+    assert_gate_evidence(brief, &receipt);
 }
 
 #[test]
@@ -645,7 +737,7 @@ fn a_blamed_top_by_test_briefs_both_sentences_before_and_after_restart() {
         assert!(words.contains("Repair the failed landing gate. Its failing tests passed at"), "{words}");
         assert!(words.contains(" They passed at every probed prefix below it: they may fail only with this change's unit on the others, or be flaky."), "{words}");
         let context = String::from_utf8_lossy(ci_words(repair));
-        for word in ["Candidate: ", "Base: ", "Run: ", "Failed job: ", "Failed step: "] {
+        for word in ["Gate run: ", ", base ", "Failed job: ", "Failed step: "] {
             assert!(context.contains(word), "{word}: {context}");
         }
     }

@@ -95,7 +95,7 @@ fn gate_repair(world: &mut World, sweep: &Sweep) -> u64 {
         task,
         PULL_FILES,
         &brief,
-        &["Gate: gate", "Run: ", "Candidate: ", "Base: ", "Failed job: test", "Failed step:", "End of its log:"],
+        &["Gate: gate", "Gate run: ", ", base ", "Failed job: test", "Failed step:", "End of its log:"],
     );
     assert!(
         !world.take_calls().iter().any(|call| matches!(call, api::Op::Read(api::Read::PullFiles { .. }))),
