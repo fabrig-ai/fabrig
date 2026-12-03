@@ -494,9 +494,10 @@
       - *Its figure,* the first that holds: where its card needs
         attention (`../forge/parts.md`, 5, *What needs attention,
         joined*), the fact's word, "held" for a hold, the forge's too,
-        "failed", "repairing", "waits on you" or "reds owed"; "landing"
-        for a goal whose changes are all built and which waits to land
-        (2, *A goal waiting to land*); "D of N changes" for a goal, "D of
+        "failed", "repairing", "waits on you" or "reds owed"; "closing"
+        for a goal whose closer settles it and runs its close's checks,
+        and "landing" once those have passed and its branch lands, as its
+        goal part's `closing` says (`../forge/parts.md`, 3); "D of N changes" for a goal, "D of
         N goals" for a milestone, D the done units and N all of them;
         none for a change or a chat, or where N is 0.
       - *Opened,* its headline as Work's card quotes it: a goal's, its
@@ -688,12 +689,3 @@
   (`../../domain/forge/attention.md`, 3), so a brief may still name
   none. Default: the first three pieces and "N more in flight · Work";
   asking every brief for purposes would be the status agent's change.
-- **A goal waiting to land** (1, *Progress*, *A piece's row*): "landing"
-  is a goal's figure once its changes are all built and its closer
-  settles and lands its branch (`../../domain/forge/branches-closer.md`,
-  1). No fact the client is given says so: a live closer is a delegate
-  like any change, the changes' rows name its goal as they name any of
-  the goal's, and no queue says whether its branch is a landing branch.
-  The engine's forge knows it from its closer's row; giving it to the
-  client is a new fact of a protocol, the user's. Default: no goal says
-  "landing", and such a goal says "D of N changes".
