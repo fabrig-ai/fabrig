@@ -218,6 +218,11 @@ pub enum Note {
         sign_in: u64,
         why: StreamFailure,
     },
+    /// A client watch ended on a translation refusal (jig/docs/design/protocol/client/README.md, 5).
+    ClientWatchFailed {
+        sign_in: u64,
+        why: jig_client_protocol_wire::Problem,
+    },
     /// A configured charter may differ from the store's settings (protocol/configuration/worker.md, 1).
     StartupWarning {
         line: Box<[u8]>,

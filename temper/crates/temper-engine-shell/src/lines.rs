@@ -576,6 +576,13 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
         temper_engine_service::Note::ClientStreamFailed { sign_in, why } => {
             format!("{binary} serve: client stream closed: sign_in={sign_in} reason={why:?}\n")
         }
+        temper_engine_service::Note::ClientWatchFailed { sign_in, why } => {
+            format!(
+                "{binary} serve: client watch ended: sign_in={sign_in} path={} reason={:?}\n",
+                why.path.name(),
+                why.reason
+            )
+        }
         temper_engine_service::Note::StartWaiting { line } => start_wait_line(binary, &line),
         temper_engine_service::Note::CoreWaiting { why } => temper_service_shell::core_wait_line(binary, &why.words()),
         temper_engine_service::Note::CoreAnswers => temper_service_shell::core_answers_line(binary),

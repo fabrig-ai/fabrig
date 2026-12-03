@@ -1,5 +1,5 @@
 //! Public project identifiers in me (jig/docs/design/domain/people/public-reading.md, 8).
-use super::{Box, Component, Env, Limits, Queue, Request, Token, Waiting, core, routes, w};
+use super::{Component, Env, Limits, Queue, Request, Token, Waiting, core, routes, w};
 use crate::translate;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::documents::{Document, Frame};
@@ -92,26 +92,11 @@ impl Component {
         frame: &Frame,
         out: &mut Queue<Request>,
     ) {
-        let mut owner = None;
-        for (name, stream) in &self.streams {
-            if stream.watches.contains_key(&watcher) {
-                owner = Some(*name);
-                break;
-            }
-        }
-        let Some(owner) = owner else {
-            if watcher.raw() != 0 && watcher.raw() < self.next {
-                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
-                    watcher,
-                })));
-            }
+        let Some(owner) = self.delivery_owner(watcher, None, out) else {
             return;
         };
-        let stream = self.streams.get_mut(&owner).expect("watch stream");
-        let watch = stream.watches.get_mut(&watcher).expect("watch binding");
-        if watch.family.is_some() || watch.delivery_pending {
-            return;
-        }
+        let stream = self.streams.get(&owner).expect("watch stream");
+        let watch = stream.watches.get(&watcher).expect("watch binding");
         let value = delivery(
             frame,
             stream.sign_in_expires,
@@ -120,7 +105,7 @@ impl Component {
             self.public.names(),
             &env.limits.wire,
         );
-        self.queue_delivery(env, owner, watcher, value, out);
+        self.queue_delivery(env, owner, watcher, value, true, out);
     }
 }
 fn read(

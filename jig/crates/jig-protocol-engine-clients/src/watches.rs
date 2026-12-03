@@ -374,12 +374,13 @@ impl Component {
             self.streams.get_mut(&owner).expect("watch stream").watches.remove(&watcher);
         }
     }
-    pub(crate) fn queue_packet(
+    fn queue_packet(
         &mut self,
         env: &Env<Limits>,
         watcher: Token,
         value: Result<w::StreamEvent, w::Problem>,
         taken: Taken,
+        me: bool,
         out: &mut Queue<Request>,
     ) {
         let Some(owner) = self.watcher_owner(watcher) else {
@@ -389,43 +390,84 @@ impl Component {
         if stream.closing() {
             return;
         }
-        let value = if stream.me == Some(watcher) {
-            match value {
-                Ok(w::StreamEvent::Delivery(delivery)) => match stream.hello.take() {
-                    Some(hello) => Ok(w::StreamEvent::Opened(w::Opened {
+        let implicit_me = stream.me == Some(watcher);
+        let (bytes, ends_watch) = match value {
+            Ok(w::StreamEvent::Delivery(delivery)) if implicit_me => {
+                let value = match stream.hello.take() {
+                    Some(hello) => w::StreamEvent::Opened(w::Opened {
                         hello,
                         layouts: translate::layouts(&self.settings),
                         me: delivery.document,
-                    })),
-                    None => Ok(w::StreamEvent::Delivery(delivery)),
-                },
-                value @ (Ok(
-                    w::StreamEvent::Hello(_)
-                    | w::StreamEvent::Opened(_)
-                    | w::StreamEvent::Text(_)
-                    | w::StreamEvent::Ended(_)
-                    | w::StreamEvent::Unchanged(_),
-                )
-                | Err(_)) => value,
+                    }),
+                    None => w::StreamEvent::Delivery(delivery),
+                };
+                (value.encode(&env.limits.wire), false)
             }
-        } else {
-            value
-        };
-        let bytes = match value {
-            Ok(value) => value.encode(&env.limits.wire),
-            Err(problem) => Err(problem),
-        };
-        let why = match bytes {
-            Ok(event) => {
-                if stream.queue(stream::Packet { event, taken }, env.limits.queued_bytes) {
-                    return;
-                }
-                crate::StreamFailure::QueueBound { queued_bytes: env.limits.queued_bytes }
+            Ok(value @ (w::StreamEvent::Delivery(_) | w::StreamEvent::Text(_))) => {
+                (value.encode(&env.limits.wire), !me && !implicit_me)
             }
-            Err(problem) => crate::StreamFailure::Translation(problem),
+            Ok(
+                value @ (w::StreamEvent::Hello(_)
+                | w::StreamEvent::Opened(_)
+                | w::StreamEvent::Ended(_)
+                | w::StreamEvent::Unchanged(_)),
+            ) => (value.encode(&env.limits.wire), false),
+            Err(problem) => (Err(problem), !me && !implicit_me),
         };
-        stream.phase = stream::Phase::Closing;
-        out.push(Request::StreamFailed { sign_in: stream.sign_in, why });
+        match bytes {
+            Err(problem) if ends_watch => self.fail_watch(env, owner, watcher, taken, problem, out),
+            bytes => queue_stream_packet(env, stream, bytes, taken, out),
+        }
+    }
+    fn fail_watch(
+        &mut self,
+        env: &Env<Limits>,
+        owner: Token,
+        watcher: Token,
+        taken: Taken,
+        why: w::Problem,
+        out: &mut Queue<Request>,
+    ) {
+        let stream = self.streams.get_mut(&owner).expect("watch stream");
+        out.push(Request::WatchFailed { sign_in: stream.sign_in, why });
+        let watch = stream.watches.get_mut(&watcher).expect("watch binding");
+        // Unwatch before settling the dropped record, so settlement cannot release another.
+        if !watch.unwatch {
+            watch.unwatch = true;
+            out.push(Request::Party(Box::new(core::engine::party::In::Unwatch { watcher })));
+        }
+        match taken {
+            Taken::Delivery(_) => {
+                watch.delivery_pending = false;
+                watch.digest.discard();
+            }
+            Taken::Text(_) => watch.text_pending = false,
+            Taken::None | Taken::Ended { .. } => unreachable!("only a delivery or text can fail a watch"),
+        }
+        if let Some(ack) = stream::taken(taken) {
+            out.push(Request::Party(Box::new(ack)));
+        }
+        self.watch_ended(env, watcher, core::views::End::Gone, out);
+    }
+    pub(crate) fn delivery_owner(
+        &self,
+        watcher: Token,
+        family: Option<u16>,
+        out: &mut Queue<Request>,
+    ) -> Option<Token> {
+        if let Some(owner) = self.watcher_owner(watcher) {
+            let watch = self.streams.get(&owner).expect("watch stream").watches.get(&watcher).expect("watch binding");
+            if watch.family != family || watch.delivery_pending {
+                return None;
+            }
+            if watch.end.is_none() {
+                return Some(owner);
+            }
+        }
+        if self.issued_name(watcher) {
+            out.push(Request::Party(Box::new(core::engine::party::In::Delivered { watcher })));
+        }
+        None
     }
     pub(super) fn delivery(
         &mut self,
@@ -434,22 +476,13 @@ impl Component {
         document: &core::documents::Document,
         out: &mut Queue<Request>,
     ) {
-        let Some(owner) = self.watcher_owner(watcher) else {
-            if self.issued_name(watcher) {
-                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
-                    watcher,
-                })));
-            }
+        let Some(owner) = self.delivery_owner(watcher, None, out) else {
             return;
         };
-        let stream = self.streams.get_mut(&owner).expect("watch stream");
-        let watch = stream.watches.get_mut(&watcher).expect("watch binding");
-        if watch.family.is_some() || watch.delivery_pending {
-            return;
-        }
+        let watch = self.streams.get(&owner).expect("watch stream").watches.get(&watcher).expect("watch binding");
         let limits = &env.limits.wire;
         let value = translate::prepared(document, watch, &self.settings.models, limits);
-        self.queue_delivery(env, owner, watcher, value, out);
+        self.queue_delivery(env, owner, watcher, value, false, out);
     }
     pub(super) fn application_delivery(
         &mut self,
@@ -459,23 +492,14 @@ impl Component {
         record: Box<[u8]>,
         out: &mut Queue<Request>,
     ) {
-        let Some(owner) = self.watcher_owner(watcher) else {
-            if self.issued_name(watcher) {
-                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Delivered {
-                    watcher,
-                })));
-            }
+        let Some(owner) = self.delivery_owner(watcher, Some(family), out) else {
             return;
         };
-        let watch =
-            self.streams.get_mut(&owner).expect("watch stream").watches.get_mut(&watcher).expect("watch binding");
-        if watch.family != Some(family) || watch.delivery_pending {
-            return;
-        }
+        let watch = self.streams.get(&owner).expect("watch stream").watches.get(&watcher).expect("watch binding");
         let document =
             w::Owned { owner: w::Owner::Family(w::Family { number: family }), version: watch.version, record };
         let value = watch.digest.whole(document);
-        self.queue_delivery(env, owner, watcher, Ok(value), out);
+        self.queue_delivery(env, owner, watcher, Ok(value), false, out);
     }
     pub(crate) fn queue_delivery(
         &mut self,
@@ -483,6 +507,7 @@ impl Component {
         owner: Token,
         watcher: Token,
         value: Result<digest::Prepared, w::Problem>,
+        me: bool,
         out: &mut Queue<Request>,
     ) {
         let stream = self.streams.get_mut(&owner).expect("watch stream");
@@ -513,7 +538,7 @@ impl Component {
             }
             Err(problem) => Err(problem),
         };
-        self.queue_packet(env, watcher, value, Taken::Delivery(watcher), out);
+        self.queue_packet(env, watcher, value, Taken::Delivery(watcher), me, out);
     }
     pub(super) fn run_text(
         &mut self,
@@ -535,9 +560,13 @@ impl Component {
         if watch.family.is_some() || watch.text_pending {
             return;
         }
+        if watch.end.is_some() {
+            out.push(Request::Party(Box::new(core::engine::party::In::StreamDelivered { watcher })));
+            return;
+        }
         watch.text_pending = true;
         let value = translate::text_packet(&writing, watch.name);
-        self.queue_packet(env, watcher, value, Taken::Text(watcher), out);
+        self.queue_packet(env, watcher, value, Taken::Text(watcher), false, out);
     }
     pub(super) fn watch_ended(
         &mut self,
@@ -577,13 +606,17 @@ impl Component {
             self.pending.exchanges.remove(&exchange);
             self.respond(exchange, routes::close_answer(why == jig_domain_core_vocabulary::views::End::SignedOut));
         }
-        self.queue_packet(
-            env,
-            watcher,
-            Ok(translate::end_packet(why, name)),
-            Taken::Ended { watcher, signed_out: why == jig_domain_core_vocabulary::views::End::SignedOut },
-            out,
-        );
+        let stream = self.streams.get_mut(&owner).expect("watch stream");
+        if !stream.closing() {
+            let bytes = translate::end_packet(why, name).encode(&env.limits.wire);
+            queue_stream_packet(
+                env,
+                stream,
+                bytes,
+                Taken::Ended { watcher, signed_out: why == jig_domain_core_vocabulary::views::End::SignedOut },
+                out,
+            );
+        }
     }
     pub(super) fn end_streams(&mut self, sign_in: Option<u64>) {
         for _ in 0..self.streams.capacity() {
@@ -670,4 +703,24 @@ impl Component {
         }
         self.streams.insert(owner, stream).expect("same stream slot");
     }
+}
+
+fn queue_stream_packet(
+    env: &Env<Limits>,
+    stream: &mut Stream,
+    bytes: Result<Box<[u8]>, w::Problem>,
+    taken: Taken,
+    out: &mut Queue<Request>,
+) {
+    let why = match bytes {
+        Ok(event) => {
+            if stream.queue(stream::Packet { event, taken }, env.limits.queued_bytes) {
+                return;
+            }
+            crate::StreamFailure::QueueBound { queued_bytes: env.limits.queued_bytes }
+        }
+        Err(problem) => crate::StreamFailure::Translation(problem),
+    };
+    stream.phase = stream::Phase::Closing;
+    out.push(Request::StreamFailed { sign_in: stream.sign_in, why });
 }

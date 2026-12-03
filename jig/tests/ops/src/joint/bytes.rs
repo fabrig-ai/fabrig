@@ -539,6 +539,7 @@ impl Bytes {
                 panic!("Ops fixture mints no sign-ins")
             }
             clients::Request::StreamFailed { .. }
+            | clients::Request::WatchFailed { .. }
             | clients::Request::LocalLink { .. }
             | clients::Request::LinkSignedIn
             | clients::Request::Closed => {}

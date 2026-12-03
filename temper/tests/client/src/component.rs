@@ -954,7 +954,7 @@ impl Composition {
                     self.linked_changed = true;
                 }
             }
-            Request::StreamFailed { .. } | Request::Closed => {}
+            Request::StreamFailed { .. } | Request::WatchFailed { .. } | Request::Closed => {}
             Request::Redeemed { .. } | Request::Claimed { .. } => panic!("world has no OAuth issuer"),
         }
     }

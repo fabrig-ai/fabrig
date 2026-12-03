@@ -632,6 +632,9 @@ impl Clients {
                 kit::Request::StreamFailed { sign_in, why } => {
                     self.notes.push(crate::Note::ClientStreamFailed { sign_in, why });
                 }
+                kit::Request::WatchFailed { sign_in, why } => {
+                    self.notes.push(crate::Note::ClientWatchFailed { sign_in, why });
+                }
                 kit::Request::LinkSignedIn => {
                     if !self.linked {
                         self.linked = true;

@@ -5,6 +5,7 @@ use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary as core;
 use skein_lib::{Reader, Token};
 const ENDED_WATCH: u64 = 17;
+const SIBLING_WATCH: u64 = 18;
 fn stream_world() -> (fixtures::Exchange, [u8; 16]) {
     let mut world = fixtures::Exchange::new();
     let stream = world.open_stream();
@@ -72,21 +73,7 @@ fn a_late_application_document_after_stream_loss_is_acknowledged() {
 fn a_late_run_text_after_stream_loss_is_acknowledged() {
     let subject = w::Subject::Run(w::SubjectRun { task: 7, turn: None, offset: 0 });
     let (mut world, watcher) = gone_watch(fixtures::owned_subject(&subject));
-    let writing = fixtures::writing();
-    world.component.down(
-        &world.env,
-        Event::RunText {
-            watcher,
-            turn: writing.turn,
-            from: writing.from,
-            to: writing.to,
-            text: writing.text,
-            cut: writing.cut,
-            call: writing.call,
-            writing: writing.writing,
-        },
-        &mut world.out,
-    );
+    world.component.down(&world.env, run_text(watcher), &mut world.out);
     let Some(Request::Party(event)) = world.out.pop() else { panic!("late text acknowledgement") };
     let jig_domain_core_vocabulary::engine::party::In::StreamDelivered { watcher: got } = *event else {
         panic!("text acknowledgement")
@@ -98,23 +85,13 @@ fn a_late_run_text_after_stream_loss_is_acknowledged() {
 fn a_delivery_for_a_name_the_component_never_issued_is_ignored() {
     let mut world = fixtures::Exchange::new();
     let watcher = Token::new(u64::MAX);
-    let writing = fixtures::writing();
     for event in [
         Event::Delivery {
             watcher,
             document: Box::new(core::documents::Document::Frame(fixtures::frame_two_projects())),
         },
         Event::Application(FromApplication::Delivery { watcher, family: 9, record: Box::new([77]) }),
-        Event::RunText {
-            watcher,
-            turn: writing.turn,
-            from: writing.from,
-            to: writing.to,
-            text: writing.text,
-            cut: writing.cut,
-            call: writing.call,
-            writing: writing.writing,
-        },
+        run_text(watcher),
     ] {
         world.component.down(&world.env, event, &mut world.out);
         assert!(world.out.is_empty(), "a foreign name settles no watch");
@@ -549,25 +526,122 @@ fn a_stream_queue_includes_the_in_flight_record_at_its_exact_bound() {
         assert!(world.out.is_empty());
     }
 }
+fn assert_watch_failure(world: &mut fixtures::Exchange, watcher: Token, path: w::Path) {
+    let Some(Request::WatchFailed { sign_in, why }) = world.out.pop() else { panic!("watch diagnostic") };
+    assert_eq!(sign_in, fixtures::NUMBER);
+    assert_eq!(why, path.problem(skein_codec::Reason::Bound));
+    let Some(Request::Party(event)) = world.out.pop() else { panic!("failed watch is unwatched") };
+    let core::engine::party::In::Unwatch { watcher: got } = *event else { panic!("unwatch before settlement") };
+    assert_eq!(got, watcher);
+
+    assert!(!world.stream().closing());
+    let watch = world.stream().watches.get(&watcher).expect("ending watch");
+    assert!(watch.delivery.is_none() && watch.text.is_none(), "only the ending was queued");
+    let record = &watch.ended.as_ref().expect("ending queued in place of the failed record").event;
+    assert_eq!(
+        w::StreamEvent::decode(&world.env.limits.wire, &mut Reader::new(record)),
+        Ok(w::StreamEvent::Ended(w::WatchEnded { watch: ENDED_WATCH, why: w::WatchEnd::SubjectEnded }))
+    );
+}
+
 #[test]
 fn an_untranslatable_document_names_its_path_and_closes_only_once() {
     let (mut world, stream) = stream_world();
-    let first = application_watch(&mut world, stream, 1);
-    let second = application_watch(&mut world, stream, 2);
-    for watcher in [first, second] {
-        world.component.down(&world.env, family_delivery(watcher, 257), &mut world.out);
+    let first = application_watch(&mut world, stream, ENDED_WATCH);
+    let sibling = application_watch(&mut world, stream, SIBLING_WATCH);
+    let bound = usize::try_from(world.env.limits.wire.owned_record).expect("fixture bound");
+    world.component.down(&world.env, family_delivery(first, bound + 1), &mut world.out);
+    assert_watch_failure(&mut world, first, w::paths::OWNED_RECORD);
+    assert_delivery_taken(&mut world, first);
+    assert!(world.out.is_empty(), "one diagnostic and no stream failure");
+
+    world.component.down(&world.env, family_delivery(first, bound + 1), &mut world.out);
+    assert_delivery_taken(&mut world, first);
+    assert!(world.out.is_empty(), "the ended watch's late delivery is only acknowledged");
+    world.component.down(&world.env, family_delivery(sibling, bound), &mut world.out);
+    assert!(world.stream().watches.get(&sibling).expect("sibling watch").delivery.is_some());
+}
+
+#[test]
+fn a_jig_document_past_its_list_bound_ends_its_watch() {
+    let (mut world, stream) = stream_world();
+    let chip = fixtures::chip();
+    let subject = w::Subject::Chips(w::SubjectChips { tasks: skein_lib::List::from_boxed(Box::new([chip.number])) });
+    world.open_record(stream, ENDED_WATCH, fixtures::owned_subject(&subject));
+    let watcher = world.take_watch();
+    world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
+    world.env.limits.wire.chips_rows = 0;
+    let document = core::documents::Document::Chips(skein_lib::List::from_boxed(Box::new([chip])));
+    world.component.down(&world.env, Event::Delivery { watcher, document: Box::new(document) }, &mut world.out);
+    assert_watch_failure(&mut world, watcher, w::paths::CHIPS_ROWS);
+    assert_delivery_taken(&mut world, watcher);
+    assert!(world.out.is_empty());
+}
+
+fn run_text(watcher: Token) -> Event {
+    let writing = fixtures::writing();
+    Event::RunText {
+        watcher,
+        turn: writing.turn,
+        from: writing.from,
+        to: writing.to,
+        text: writing.text,
+        cut: writing.cut,
+        call: writing.call,
+        writing: writing.writing,
     }
-    assert!(world.stream().closing());
-    let Some(Request::StreamFailed { sign_in, why }) = world.out.pop() else { panic!("translation diagnostic") };
-    assert_eq!(sign_in, fixtures::NUMBER);
+}
+
+#[test]
+fn run_text_past_its_wire_bound_ends_its_watch() {
+    let (mut world, stream) = stream_world();
+    let task = fixtures::chip().number;
+    let subject = w::Subject::Run(w::SubjectRun { task, turn: None, offset: 0 });
+    world.open_record(stream, ENDED_WATCH, fixtures::owned_subject(&subject));
+    let watcher = world.take_watch();
+    world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
+    let text_bytes = u32::try_from(fixtures::writing().text.len()).expect("fixture text length");
+    world.env.limits.wire.run_text_text = text_bytes - 1;
+    world.component.down(&world.env, run_text(watcher), &mut world.out);
+    assert_watch_failure(&mut world, watcher, w::paths::RUN_TEXT_TEXT);
+    let Some(Request::Party(event)) = world.out.pop() else { panic!("dropped text settled") };
+    let core::engine::party::In::StreamDelivered { watcher: got } = *event else { panic!("text acknowledgement") };
+    assert_eq!(got, watcher);
+    assert!(world.out.is_empty());
+}
+
+#[test]
+fn a_failed_watches_slot_is_reusable_when_its_ending_leaves() {
+    const ONE_WATCH: u32 = 1;
+    let mut env = fixtures::env();
+    env.limits.watches_per_stream = ONE_WATCH;
+    let mut world = fixtures::Exchange::with_env(env);
+    let stream = world.open_stream();
+    let stream_owner = *world.component.streams.first().expect("stream").0;
+    let taken = crate::FromTransport::StreamTaken { stream: stream_owner };
+    let watcher = application_watch(&mut world, stream, ENDED_WATCH);
+    let bound = usize::try_from(world.env.limits.wire.owned_record).expect("fixture bound");
+    world.component.down(&world.env, family_delivery(watcher, bound + 1), &mut world.out);
+    world.out.clear();
+    world.component.down(&world.env, Event::WatchEnded { watcher, why: core::views::End::Unwatched }, &mut world.out);
+
+    let owner = world.open_record(stream, SIBLING_WATCH, fixtures::family_subject());
     assert_eq!(
-        why,
-        crate::StreamFailure::Translation(w::Problem {
-            path: w::paths::OWNED_RECORD,
-            reason: skein_codec::Reason::Bound
-        })
+        w::OpenAnswer::decode(&fixtures::wire(), &mut Reader::new(world.response(owner).1)),
+        Ok(w::OpenAnswer::Refused(w::OpenAnswerRefused { why: w::WatchRefusal::Busy }))
     );
-    assert!(world.out.is_empty(), "one diagnostic per stream");
+    world.component.down(&world.env, Event::Transport(taken), &mut world.out);
+    while world.component.up(&world.env, &mut world.out) {}
+    world.out.clear();
+    world.component.down(
+        &world.env,
+        Event::Transport(crate::FromTransport::StreamTaken { stream: stream_owner }),
+        &mut world.out,
+    );
+
+    let next = application_watch(&mut world, stream, SIBLING_WATCH);
+    assert!(!world.stream().watches.contains_key(&watcher));
+    assert!(world.stream().watches.contains_key(&next));
 }
 
 #[test]

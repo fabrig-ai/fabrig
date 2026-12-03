@@ -595,6 +595,7 @@ impl Composition {
                 self.event(Event::MovedTaken { exchange, record });
             }
             Request::StreamFailed { .. }
+            | Request::WatchFailed { .. }
             | Request::Link { .. }
             | Request::LocalLink { .. }
             | Request::LinkSignedIn
