@@ -94,7 +94,11 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(need.checked_mul(5)?)?;
     // The TUI owns its form and command menu even with no supplied page bound.
     // The browser page bound covers model, effort, chat and question lists.
-    let foot_nodes = 68_u32.checked_add(choices)?.checked_add(offers)?;
+    let projects = domain.client.domain.projects;
+    let project_name = domain.client.domain.text.checked_add(u32::try_from(crate::PROJECT_INPUT.len()).ok()?)?;
+    let project_count = Word::Needing.capacity(domain)?.max(Word::NeedingCut.capacity(domain)?);
+    let project_text = projects.checked_mul(project_name.checked_add(project_count)?)?;
+    let foot_nodes = 68_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
     // Up to eight help notes, and the TUI's unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
     let nodes = foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?;
@@ -102,7 +106,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     // /log and the stopping note can each draw the retained log.
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;
     let front_nodes = 192_u32.checked_add(BOX_LOG.checked_mul(2)?)?;
-    let foot_text = field.checked_add(line.checked_mul(16)?)?.checked_add(offer_text)?;
+    let foot_text = field.checked_add(line.checked_mul(16)?)?.checked_add(offer_text)?.checked_add(project_text)?;
     let copy = copy_room(domain, &forge)?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
@@ -114,7 +118,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,
         patches: nodes.checked_mul(4)?,
-        bindings: 14_u32.max(choices),
+        bindings: 14_u32.max(choices).max(projects),
         ..skein_ui::Limits::EMPTY
     };
     let limits = skein_ui::Limits {

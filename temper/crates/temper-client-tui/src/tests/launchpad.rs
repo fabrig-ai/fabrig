@@ -2136,12 +2136,12 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Draft, Own::Ask, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Draft, Own::Ask, Own::Project, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Draft, Own::Ask, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Draft, Own::Ask, Own::Project, Own::Open, Own::Tell, Own::Theme][..],
         ),
         ("chat", SurfacePage::Chat, &[Own::Open, Own::Tell, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
@@ -2425,6 +2425,72 @@ fn needs_and_the_quiet_line_cross_projects_only_on_the_launchpad() {
     }
     let chat = home_projects(Some(false), &[], &[], true, None, Address::Chat { task: CHAT }, LEDE.as_bytes(), true);
     assert_eq!(foot::read(&chat, &Tui::new(f::ADDRESS), &f::words(), NOW).needs.count, 1);
+}
+
+fn project_words(root: &mut Domain, value: &[u8]) {
+    f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: value.into() }) });
+}
+
+#[test]
+fn the_project_list_shows_needs_and_keeps_nonmatches() {
+    use skein_ui::State;
+    use skein_ui_screen::options;
+    const ME: skein_lib::Token = skein_lib::Token::new(0);
+    // Only Demo: Hello, the current project, is not a choice.
+    const OTHER_PROJECTS: usize = 1;
+    let tui = Tui::new(f::ADDRESS);
+    let words = f::words();
+    for (value, needs, enabled, description) in [
+        (b"/project ".as_slice(), true, true, b"2 need you".as_slice()),
+        (b"/project ", false, true, b""),
+        (b"/project De", true, true, b"2 need you"),
+        (b"/project x", true, false, b"2 need you"),
+    ] {
+        let mut root = home_projects(
+            Some(false),
+            &[],
+            &[],
+            needs,
+            None,
+            Address::Home { project: PROJECT },
+            LEDE.as_bytes(),
+            true,
+        );
+        // Keep the needs on the other project, now named Demo.
+        f::deliver(&mut root, ME, f::me(&[b"Hello", b"Demo"]));
+        project_words(&mut root, value);
+        let list = foot::read(&root, &tui, &words, NOW).list.expect("project picker");
+        assert_eq!(list.head, None);
+        let view = build(&root, &tui);
+        let tree = view.tree();
+        let menu = options::menu(tree, view.box_node()).expect("options under the box");
+        assert_eq!(menu.name.as_deref(), Some(b"Projects".as_slice()));
+        assert_eq!(f::count(tree, Role::MenuItem), OTHER_PROJECTS);
+        let item = f::find(tree, Role::MenuItem, b"/project Demo");
+        assert_eq!(item.description.as_deref().unwrap_or_default(), description);
+        assert_eq!(item.states.as_slice().contains(&State::Disabled), !enabled);
+        assert_eq!(item.styles.as_slice(), [if enabled { look::COMMAND } else { look::FAINT }]);
+        assert_eq!(options::active(tree, menu.id, None), enabled.then_some(item.id));
+    }
+}
+
+#[test]
+fn project_options_stand_only_after_the_project_space() {
+    use skein_ui_screen::options;
+    let mut root = home_read(Some(false), &[], false, None);
+    let tui = Tui::new(f::ADDRESS);
+    for (words, name) in [
+        (b"/project".as_slice(), Some(b"Commands".as_slice())),
+        (b"/project ", Some(b"Projects".as_slice())),
+        (b"/proje Demo", None),
+        (b"A different question", None),
+    ] {
+        project_words(&mut root, words);
+        let view = build(&root, &tui);
+        let found =
+            if let Some(menu) = options::menu(view.tree(), view.box_node()) { menu.name.as_deref() } else { None };
+        assert_eq!(found, name);
+    }
 }
 
 #[test]

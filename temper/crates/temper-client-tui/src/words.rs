@@ -192,6 +192,9 @@ pub enum Word {
     TalkCommand,
     TalkStart,
     TalkHead,
+    ProjectCommand,
+    Projects,
+    ProjectNotFound,
     TalkingWith,
     RoleNumber,
     StandingRole,
@@ -288,7 +291,7 @@ pub enum Word {
     OfferLost,
     OfferLand,
 }
-pub(crate) const ALL: [Word; 277] = [
+pub(crate) const ALL: [Word; 280] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -473,6 +476,9 @@ pub(crate) const ALL: [Word; 277] = [
     Word::TalkCommand,
     Word::TalkStart,
     Word::TalkHead,
+    Word::ProjectCommand,
+    Word::Projects,
+    Word::ProjectNotFound,
     Word::TalkingWith,
     Word::RoleNumber,
     Word::StandingRole,
@@ -814,6 +820,9 @@ impl Word {
             Self::TalkCommand => 163,
             Self::TalkStart => 164,
             Self::TalkHead => 165,
+            Self::ProjectCommand => 364,
+            Self::Projects => 365,
+            Self::ProjectNotFound => 366,
             Self::TalkingWith => 166,
             Self::RoleNumber => 167,
             Self::StandingRole => 168,
@@ -942,6 +951,9 @@ impl Word {
             Self::TalkCommand => (&[b"A role, about its area"], &[]),
             Self::TalkStart => (&[b"a role, about its area"], &[]),
             Self::TalkHead => (&[b"Talk with a role on ", b""], &[Slot::Title]),
+            Self::ProjectCommand => (&[b"Open another project"], &[]),
+            Self::Projects => (&[b"Projects"], &[]),
+            Self::ProjectNotFound => (&[b"No other project is named ", b" \xc2\xb7 /project lists them"], &[Slot::Title]),
             Self::TalkingWith => (&[b"talking with "], &[]),
             Self::RoleNumber => (&[b"role T", b""], &[Slot::Number]),
             Self::StandingRole => (&[b" \xc2\xb7 a standing role"], &[]),
@@ -1375,6 +1387,13 @@ impl Words {
                 );
                 self.say(Word::NoRole, &[Hole::Name(project.clone()), Hole::Name(copy_of(bounded))])
             }
+            crate::Notice::NoProject { words } => {
+                let bounded = skein_lib::bytes::utf8_prefix(
+                    words,
+                    usize::try_from(self.notice_bytes).expect("notice hole fits memory"),
+                );
+                self.say(Word::ProjectNotFound, &[Hole::Name(copy_of(bounded))])
+            }
             crate::Notice::SigningIn => self.say(Word::SigningInNotice, &[]),
             crate::Notice::LoginSignedIn => self.say(Word::LoginSignedIn, &[]),
             crate::Notice::LoginCancelled => self.say(Word::LoginCancelled, &[]),
@@ -1414,6 +1433,7 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         crate::Own::Draft => Some((Word::DraftTitle, Word::DraftPlaceholder)),
         crate::Own::Tell => Some((Word::TellTitle, Word::TellPlaceholder)),
         crate::Own::Talk
+        | crate::Own::Project
         | crate::Own::Brief
         | crate::Own::Needs
         | crate::Own::Open

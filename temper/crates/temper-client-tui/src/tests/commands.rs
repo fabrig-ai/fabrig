@@ -313,6 +313,7 @@ fn the_tui_offers_its_commands() {
     }
     goal_commands(&words);
     own_commands(&words);
+    project_offers();
     front_commands(&words);
     assert!(failures.is_empty(), "command rows: {failures:?}");
 }
@@ -462,6 +463,24 @@ fn the_brief_prefix_keeps_all_offered_command_rows() {
     assert!(before.next().is_none(), "every offered command keeps its row");
 }
 
+fn project_offers() {
+    use crate::{Own, Tui};
+    const HELLO: u32 = 1;
+    const TASK: u64 = 9;
+    let tui = Tui::new(f::ADDRESS);
+    for (names, address, offered) in [
+        (&[b"Hello".as_slice(), b"Demo"][..], Address::Home { project: HELLO }, true),
+        (&[b"Hello".as_slice()][..], Address::Home { project: HELLO }, false),
+        (&[b"Hello".as_slice(), b"Demo"][..], Address::Chat { task: TASK }, false),
+        (&[b"Hello".as_slice(), b"Demo"][..], Address::Talk { project: HELLO, task: TASK }, false),
+        (&[][..], Address::Inbox { filter: d::address::Filter::ALL }, false),
+    ] {
+        let (mut root, _) = f::live(Some(f::me(names)));
+        f::event(&mut root, Event::Went { place: Place::Address(address.clone()) });
+        assert_eq!(crate::offered_own(&root, &tui).contains(&Own::Project), offered, "{address:?} {names:?}");
+    }
+}
+
 #[expect(clippy::disallowed_methods, reason = "command rows inspect help names, padding and key order")]
 #[expect(clippy::too_many_lines, reason = "one table checks commands, their availability, bindings and help")]
 fn own_commands(words: &crate::words::Words) {
@@ -488,9 +507,10 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/draft", "/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"][..],
+            &["/draft", "/ask", "/new", "/chats", "/project", "/open", "/tell", "/theme", "/help", "/quit"][..],
         ),
         ("c prefix", true, true, "/c", false, true, false, &["/chats"][..]),
+        ("p prefix with two projects", true, false, "/p", false, true, false, &["/project"][..]),
         ("b prefix", true, true, "/b", false, true, false, &["/brief"][..]),
         ("no brief", false, true, "/b", false, true, false, &[][..]),
         ("no needs", true, false, "/n", false, true, false, &["/new"][..]),
@@ -515,8 +535,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             true,
             &[
-                "/draft", "/ask", "/new", "/chats", "/brief", "/needs", "/open", "/web", "/tell", "/theme", "/help",
-                "/log", "/quit",
+                "/draft", "/ask", "/new", "/chats", "/project", "/brief", "/needs", "/open", "/web", "/tell", "/theme",
+                "/help", "/log", "/quit",
             ][..],
         ),
     ] {
@@ -555,6 +575,7 @@ fn own_commands(words: &crate::words::Words) {
             for (own, description) in [
                 (Own::Draft, "A design session that ends in a draft and a goal"),
                 (Own::Ask, "Ask temper"),
+                (Own::Project, "Open another project"),
                 (Own::Brief, "The brief, whole"),
                 (Own::Needs, "Walk what needs you"),
                 (Own::Open, "Open this on the web"),

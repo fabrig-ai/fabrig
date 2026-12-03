@@ -31,6 +31,8 @@ mod lending;
 mod named;
 #[path = "tests/playground.rs"]
 mod playground;
+#[path = "tests/project.rs"]
+mod project;
 #[path = "tests/refused.rs"]
 mod refused;
 #[path = "tests/rename.rs"]

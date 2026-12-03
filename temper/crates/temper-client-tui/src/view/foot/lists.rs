@@ -1,6 +1,6 @@
 //! The first standing list (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
 use super::{Binds, Event, OptionItem, Options, Words, look, text};
-use crate::{Own, Scheme, Tui, WalkStep, theme::ThemeChoice, view::front, words::Word};
+use crate::{Own, PROJECT_INPUT, Scheme, Tui, WalkStep, theme::ThemeChoice, view::front, words::Word};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
@@ -100,6 +100,9 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
             items: items.into_boxed(),
             escape: Event::Dismiss,
         });
+    }
+    if let Some(projects) = projects(root, tui, words, value) {
+        return Some(projects);
     }
     if let Some(commands) = commands(root, tui, words, value) {
         return Some(commands);
@@ -364,6 +367,76 @@ pub(crate) fn proposal(root: &Domain, tui: &Tui, words: &Words) -> Option<Option
     None
 }
 
+// Another project (temper/docs/design/client/tui/pages/launchpad.md, 7).
+pub(crate) fn other_projects<'a>(root: &'a Domain, tui: &Tui) -> Option<(u32, &'a [c::MeProject])> {
+    let Address::Home { project } = *root.pages().address() else { return None };
+    if tui.place().is_some() || crate::landing(root) {
+        return None;
+    }
+    let me = root.pages().me(root.client())?;
+    if me.projects.len() < 2 {
+        return None;
+    }
+    Some((project, me.projects.as_slice()))
+}
+
+fn project_matches(name: &[u8], prefix: &[u8]) -> bool {
+    match name.get(..prefix.len()) {
+        Some(start) => start.eq_ignore_ascii_case(prefix),
+        None => false,
+    }
+}
+
+/// The first other project matching a whole `/project WORDS` send, or the unmatched words.
+#[must_use]
+pub fn project_choice(root: &Domain, tui: &Tui, value: &[u8]) -> Option<Result<u32, Box<[u8]>>> {
+    let prefix = value.strip_prefix(PROJECT_INPUT)?;
+    let (current, projects) = other_projects(root, tui)?;
+    for project in projects {
+        if project.project != current && project_matches(project.name.bytes(), prefix) {
+            return Some(Ok(project.project));
+        }
+    }
+    Some(Err(copy_of(prefix)))
+}
+
+fn projects(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
+    let prefix = value.strip_prefix(PROJECT_INPUT)?;
+    let (current, projects) = other_projects(root, tui)?;
+    let mut items = List::with_capacity(u32::try_from(projects.len()).expect("projects fit"));
+    for project in projects {
+        if project.project == current {
+            continue;
+        }
+        let count = root.pages().needs().count(root.client(), root.forge().approvals(), project.project);
+        let description = if count.count == 0 {
+            Box::default()
+        } else {
+            words.say(if count.cut { Word::NeedingCut } else { Word::Needing }, &[Hole::Number(u64::from(count.count))])
+        };
+        let name = project.name.bytes();
+        items
+            .push(OptionItem {
+                name: concat(&[PROJECT_INPUT, name]),
+                words: description,
+                side: Box::default(),
+                selected: false,
+                disabled: !project_matches(name, prefix),
+                event: Event::Act { act: Act::Go { address: Address::Home { project: project.project } } },
+            })
+            .expect("projects counted");
+    }
+    Some(Options {
+        style: look::COMMAND,
+        close_work: Box::default(),
+        why: None,
+        head: None,
+        name: words.say(Word::Projects, &[]),
+        items: items.into_boxed(),
+        escape: Event::Dismiss,
+    })
+}
+
 fn theme(tui: &Tui, words: &Words) -> Options {
     let mut items = List::with_capacity(3);
     for choice in ThemeChoice::ALL {
@@ -477,7 +550,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     items.push(own_item(*command, words)).expect("web counted");
                 }
             }
-            Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => {}
+            Own::Project | Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => {}
         }
     }
     for command in commands {
@@ -509,7 +582,14 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
         if command == Command::Chats {
             for command in &own {
                 match command {
-                    Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Web | Own::Tell => {
+                    Own::Project
+                    | Own::Brief
+                    | Own::Needs
+                    | Own::Open
+                    | Own::Rename
+                    | Own::Close
+                    | Own::Web
+                    | Own::Tell => {
                         items.push(own_item(*command, words)).expect("own commands counted");
                     }
                     Own::Draft | Own::Talk | Own::Ask | Own::Theme => {}
@@ -525,6 +605,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Draft => words.say(Word::DraftCommand, &[]),
         Own::Talk => words.say(Word::TalkCommand, &[]),
         Own::Ask => words.say(Word::AskTemper, &[]),
+        Own::Project => words.say(Word::ProjectCommand, &[]),
         Own::Brief => words.say(Word::BriefCommand, &[]),
         Own::Needs => words.say(Word::NeedsCommand, &[]),
         Own::Open => words.say(Word::OpenCommand, &[]),

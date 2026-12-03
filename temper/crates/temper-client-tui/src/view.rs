@@ -1077,6 +1077,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
                 Own::Rename => rename_target(root, tui).is_some(),
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
+                Own::Project => foot::lists::other_projects(root, tui).is_some(),
                 Own::Theme => false,
                 Own::Web => web,
                 Own::Brief => brief,

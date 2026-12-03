@@ -111,6 +111,7 @@ fn the_own_commands_have_their_names() {
         b"/draft".as_slice(),
         b"/talk",
         b"/ask",
+        b"/project",
         b"/brief",
         b"/needs",
         b"/open",

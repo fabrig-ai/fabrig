@@ -943,12 +943,8 @@ impl Host {
             }
             tui::Event::Send => self.send(duties),
             tui::Event::Act { act: Act::Confirm } => self.confirm(),
-            tui::Event::Act { act } => {
-                if let Act::Go { .. } = act {
-                    self.clear_pick();
-                }
-                self.act(act);
-            }
+            tui::Event::Act { act: Act::Go { address } } => self.choose_address(address),
+            tui::Event::Act { act } => self.act(act),
             tui::Event::Aside { object } => {
                 if matches!(object, jig_client::contract::ObjectKey::Proposal(_))
                     && self.root.pages().chat().is_some_and(|chat| chat.talk().is_some())
@@ -997,6 +993,16 @@ impl Host {
         self.tell(Told::Cleared);
     }
 
+    fn choose_address(&mut self, address: Address) {
+        self.clear_pick();
+        if let Address::Home { .. } = address
+            && self.words().starts_with(tui::PROJECT_INPUT)
+        {
+            self.composer_words(Box::default());
+        }
+        self.act(Act::Go { address });
+    }
+
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
         if !matches!(command, tui::Own::Rename | tui::Own::Close) {
             self.clear_pick();
@@ -1016,6 +1022,13 @@ impl Host {
                 self.act(Act::Terminal(terminal::Act::Dismiss));
                 self.tell(Told::Cleared);
                 self.tell(Told::TalkList { open: true });
+                self.focus.active = None;
+            }
+            tui::Own::Project => {
+                self.act(Act::Terminal(terminal::Act::Dismiss));
+                self.tell(Told::Cleared);
+                self.composer_words(tui::PROJECT_INPUT.into());
+                self.tell(Told::FocusBox);
                 self.focus.active = None;
             }
             tui::Own::Theme => {
@@ -1375,7 +1388,12 @@ impl Host {
 
     fn bare_own(&self) -> Option<tui::Own> {
         tui::offered_own(&self.root, self.state()).iter().copied().find(|command| match command {
-            tui::Own::Draft | tui::Own::Ask | tui::Own::Tell | tui::Own::Rename | tui::Own::Close => self
+            tui::Own::Draft
+            | tui::Own::Ask
+            | tui::Own::Project
+            | tui::Own::Tell
+            | tui::Own::Rename
+            | tui::Own::Close => self
                 .words()
                 .strip_prefix(command.name())
                 .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
@@ -1386,7 +1404,12 @@ impl Host {
     }
 
     fn launchpad_words(&mut self, words: &[u8]) -> bool {
-        if let Some(words) = words.strip_prefix(b"/talk ").filter(|words| !words.is_empty()) {
+        if let Some(choice) = tui::project_choice(&self.root, self.state(), words) {
+            match choice {
+                Ok(project) => self.choose_address(Address::Home { project }),
+                Err(words) => self.notice(tui::Notice::NoProject { words }),
+            }
+        } else if let Some(words) = words.strip_prefix(b"/talk ").filter(|words| !words.is_empty()) {
             let words: Box<[u8]> = words.into();
             let project = self.root.pages().project().expect("launchpad project");
             let team = root::pages::team::shown_at(&self.root, project, self.env.wall);
@@ -2168,7 +2191,36 @@ fn list_command(
             return Command::Nothing;
         }
     }
+    if *key == Key::Tab
+        && let Some(completed) = complete_project(view, focus, bounds)
+    {
+        return completed;
+    }
     command(key, view.tree(), focus, deleted, bounds)
+}
+
+// Skein's Tab completes literal prefixes. The project picker also admits ASCII-case variants.
+fn complete_project(view: &tui::View, focus: &mut Focus, bounds: &skein_ui::Limits) -> Option<Command> {
+    use skein_ui_screen::options;
+    let tree = view.tree();
+    let field = tree.find(focus.node?)?;
+    let value = field.value.as_ref()?.text.as_ref();
+    let prefix = value.strip_prefix(tui::PROJECT_INPUT)?;
+    let menu = options::menu(tree, focus.node)?;
+    let active = options::active(tree, menu.id, focus.active)?;
+    let name = tree.find(active)?.name.as_deref()?;
+    let project = name.strip_prefix(tui::PROJECT_INPUT)?;
+    let start = project.get(..prefix.len())?;
+    if start == prefix || !start.eq_ignore_ascii_case(prefix) {
+        return None;
+    }
+    let other = skein_lib::usize_of(field.text_bytes()).saturating_sub(value.len());
+    if name.len().saturating_add(other) > skein_lib::usize_of(bounds.text_per_node) {
+        return Some(Command::Nothing);
+    }
+    focus.active = Some(active);
+    focus.caret = u32::try_from(name.len()).expect("item name fits node text bound");
+    Some(Command::Act { node: field.id, act: skein_ui::Act::Input { value: name.into() } })
 }
 
 fn same_origin(origin: &tui::Origin, authority: &[u8]) -> bool {

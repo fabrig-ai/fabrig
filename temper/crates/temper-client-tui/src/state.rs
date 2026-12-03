@@ -165,6 +165,7 @@ pub enum Notice {
     CloseFailed { outcome: jig_client::Outcome },
     RenameFailed { outcome: jig_client::Outcome },
     NoRole { project: Box<[u8]>, words: Box<[u8]> },
+    NoProject { words: Box<[u8]> },
     Filed { number: u32, project: Box<[u8]> },
     Theme { choice: ThemeChoice, terminal: Option<Scheme> },
 }
@@ -900,7 +901,15 @@ impl Tui {
             }
             Told::Place { command } => {
                 if let Some(
-                    Own::Talk | Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Web | Own::Theme,
+                    Own::Talk
+                    | Own::Project
+                    | Own::Brief
+                    | Own::Needs
+                    | Own::Open
+                    | Own::Rename
+                    | Own::Close
+                    | Own::Web
+                    | Own::Theme,
                 ) = command
                 {
                     return;

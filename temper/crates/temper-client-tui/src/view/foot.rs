@@ -42,6 +42,7 @@ pub(crate) struct Foot {
     pub launchpad: bool,
     pub needs: Count,
     pub notice: Option<Box<[u8]>>,
+    pub notice_in_list: bool,
     pub offer_hint: Option<(u64, Box<[u8]>)>,
     pub offer_refusal: Option<Box<[u8]>>,
     pub box_start: Option<Box<[u8]>>,
@@ -291,6 +292,11 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     } else {
         (words.view().say(state, &[]), style)
     };
+    let notice_in_list = if let Some(crate::Notice::NoProject { words }) = tui.notice() {
+        value.strip_prefix(crate::PROJECT_INPUT) == Some(words.as_ref())
+    } else {
+        false
+    };
     Foot {
         row_close: root.pages().row_close_prepared(),
         renaming: rename.is_some(),
@@ -339,6 +345,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             Some(notice) => Some(words.notice(notice)),
             None => None,
         },
+        notice_in_list,
         offer_hint: if in_chat && rename.is_none() { copy::hint(root, tui, words) } else { None },
         offer_refusal: if in_chat && rename.is_none() { copy::refusal(root, tui, words) } else { None },
         box_start: if super::welcome::shown(root, tui)
@@ -696,7 +703,8 @@ pub(crate) fn draw(
     }
     b.close();
     let escape = if let Some(list) = &part.list {
-        lists::draw(b, list, binds, part.offer_refusal.as_deref());
+        let signal = if part.notice_in_list { &part.notice } else { &part.offer_refusal };
+        lists::draw(b, list, binds, signal.as_deref());
         Some(list.escape.clone())
     } else {
         if let Some(line) = &part.offer_refusal {
