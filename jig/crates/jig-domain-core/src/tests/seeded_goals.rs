@@ -146,6 +146,7 @@ fn a_seeded_work_is_admitted_as_its_own_root_under_a_task() {
     };
     let recipes = tasks::Recipes {
         name: Box::from(*b"work"),
+        shown: Box::new([]),
         source: Box::from(*b"application"),
         revision: 1,
         parameters: Box::new([]),
