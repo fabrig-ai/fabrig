@@ -8,8 +8,12 @@ use jig_domain_contract::{
 };
 use skein_lib::{Decimal, List, Queue, ReplyTo, Token, bytes};
 use temper_engine_domain_translate::offered_goals::{amount, short_budget};
+use temper_engine_domain_ways::work::accept::{
+    DelegateExit,
+    milestone::{failure_words, goal_dependencies, place, request_for, same_request},
+    offer_inputs,
+};
 use temper_engine_domain_ways::work::{party, tool_refusal_words};
-use temper_protocol_temper_dir::Take;
 
 /// The original application identity, passed only between trusted engine parts.
 #[derive(Clone, Copy, Hash, Debug)]
@@ -17,15 +21,6 @@ pub(crate) struct Caller {
     pub sign_in: u64,
     pub key: [u8; 16],
     pub digest: [u8; 32],
-}
-
-pub(super) fn gathering(exit: &work::DelegateExit) -> bool {
-    let recipe = exit.resolved.recipes.named(&exit.resolved.start).expect("resolved start recipe");
-    if let tasks::RecipeExecutor::Procedure { connector, code } = recipe.template.executor {
-        tasks::gathering::executor(tasks::Executor::Procedure { connector, code })
-    } else {
-        false
-    }
 }
 
 #[expect(
@@ -41,7 +36,7 @@ pub(super) fn start(
     call: forge::AcceptOffer,
     offer: forge::HandedOffer,
     after: Option<u64>,
-    exit: work::DelegateExit,
+    exit: DelegateExit,
     creating: Option<&work::CreatingOffer>,
     out: &mut Queue<forge::Request>,
 ) {
@@ -78,12 +73,7 @@ pub(super) fn start(
         );
         return;
     };
-    let words = if exit.takes.contains(&Take::Words) {
-        bytes::concat(&[&offer.offer.title, b"\n\n", &offer.offer.body])
-    } else {
-        offer.offer.title.clone()
-    };
-    let documents = if exit.takes.contains(&Take::Documents) { offer.offer.documents } else { None };
+    let (words, documents) = offer_inputs(&offer.offer, &exit.takes);
     let call_start = temper_engine_domain_ways::work::creation(call.project, words);
     let member = work::delegate_exit_member(
         domain,
@@ -177,21 +167,6 @@ pub(super) fn resume_admitted(
     true
 }
 
-pub(crate) fn same_request(
-    holder: u64,
-    start: &forge::MilestoneStart,
-    digest: [u8; 32],
-    call: forge::AcceptOffer,
-) -> bool {
-    digest == start.digest && call == request_for(holder, start)
-}
-
-fn request_for(holder: u64, start: &forge::MilestoneStart) -> forge::AcceptOffer {
-    let budget =
-        if let Some(amount) = start.budget { forge::OpenBudget::Amount(amount) } else { forge::OpenBudget::AsAllowed };
-    forge::AcceptOffer { project: start.project, task: holder, offer: start.offer, budget }
-}
-
 /// Called for one stored checkpoint at a time, after Jig has opened its restored sessions.
 pub(crate) fn restore(domain: &mut Domain, _env: &Env<Limits>, holder: u64, offer: u32) {
     let Some(start) = checkpoint(domain, holder, offer) else { return };
@@ -207,14 +182,6 @@ pub(crate) fn restore(domain: &mut Domain, _env: &Env<Limits>, holder: u64, offe
     };
     assert!(domain.milestone_replies.insert(token).expect("bounded restoring accepts"), "fresh internal reply");
     super::super::applications::start(domain, admission, crate::Application::AcceptOffer(call));
-}
-
-fn place(start: &forge::MilestoneStart) -> u8 {
-    if start.refusal.is_some() {
-        return u8::MAX;
-    }
-    // The gathering occupies place zero; following it are each goal and the Conclude.
-    u8::try_from(start.made.len().checked_add(1).expect("bounded steps")).expect("bounded steps")
 }
 
 fn again(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, request: Token, why: people::Again) {
@@ -325,19 +292,7 @@ fn goal_member(
     };
     delegate.authority.budget.spend = goal.budget;
     delegate.budget = people::Budget::Named;
-    let mut dependencies = List::with_capacity(17);
-    for name in &goal.after {
-        for (earlier, &task) in start.goals.iter().zip(&start.made) {
-            if &earlier.name == name {
-                dependencies.push(jig_domain_core::Dependency::Existing(task)).expect("bounded waits");
-                break;
-            }
-        }
-    }
-    if let Some(task) = start.after {
-        dependencies.push(jig_domain_core::Dependency::Existing(task)).expect("the chat's live change");
-    }
-    delegate.dependencies = dependencies.into_boxed();
+    delegate.dependencies = goal_dependencies(start, goal);
     match party(delegate, symbols) {
         Ok(member) => Ok(member),
         Err(why) => Err(GoalError::Refused(work_refusal(why))),
@@ -435,14 +390,7 @@ fn failed(
     mut start: forge::MilestoneStart,
     why: Box<[u8]>,
 ) {
-    let number = Decimal::of(u64::from(start.offer));
-    let words = if let Some(goal) = start.goals.get(start.made.len()) {
-        bytes::concat(&[b"offer ", number.as_bytes(), b"'s goal `", &goal.name, b"` was refused: ", &why])
-    } else {
-        bytes::concat(&[b"offer ", number.as_bytes(), b"'s milestone could not be concluded: ", &why])
-    };
-    let text = bytes::utf8_replaced(&words);
-    start.refusal = Some(bytes::copy_of(bytes::utf8_prefix(&text, 1024)));
+    start.refusal = Some(failure_words(&start, &why));
     advance(domain, env, decision, request, holder, start);
 }
 

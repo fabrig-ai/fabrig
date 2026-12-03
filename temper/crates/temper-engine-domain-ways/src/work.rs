@@ -95,11 +95,14 @@ pub fn creation(project: u32, words: Box<[u8]>) -> StartWork {
     }
 }
 
+pub mod accept;
 pub mod change;
+mod copies;
 mod members;
 pub mod models;
 pub mod offers;
 mod texts;
 
+pub use copies::cap_words;
 pub use members::*;
 pub use texts::*;

@@ -19,6 +19,7 @@ use temper_protocol_temper_dir::{self as method, Way};
 use temper_protocol_ways::Grant;
 
 use temper_engine_domain_procedures::work_members::{check_inputs, takes_repository};
+use temper_engine_domain_ways::work::accept::{DelegateExit, offered_branch, pin_branch};
 use temper_engine_domain_ways::work::offers::{Origin, StartExecutor, recipe_executor};
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
@@ -305,11 +306,6 @@ pub(super) struct CapturedExit {
     pub delegate: Option<Box<DelegateExit>>,
 }
 
-pub(super) struct DelegateExit {
-    pub resolved: Resolved,
-    pub takes: Box<[method::Take]>,
-}
-
 /// Delivery, re-offering and accepting resolve the exit with the same current project inputs.
 #[expect(clippy::too_many_arguments, reason = "the admission's kept goals accompany the chosen exit")]
 pub(super) fn capture_exit(
@@ -390,35 +386,6 @@ pub(super) fn delegate_exit_member(
     let mut member = members::fill(domain, wall, values, None, &resolved.recipes, recipe)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));
     Ok(member)
-}
-
-// Only acceptance adds this work parameter. The start's task spec stays unchanged,
-// including the empty task parameters required of a gathering.
-const WORK_START_COMMIT: u32 = 3;
-
-fn pin_branch(recipes: &mut tasks::Recipes, commit: skein_forge::api::Commit) {
-    let mut parameters = List::uncapped();
-    for parameter in ::core::mem::replace(&mut recipes.parameters, Box::new([])) {
-        parameters.push(parameter).expect("the resolved work parameters");
-    }
-    parameters
-        .push(tasks::Parameter::Bytes { name: WORK_START_COMMIT, value: forge::commit_text(&commit) })
-        .expect("one offered start commit");
-    recipes.parameters = parameters.into_boxed();
-}
-
-/// The pin comes from the application's work record, never from a task spec.
-pub(super) fn offered_branch(row: &tasks::RunContext) -> Option<skein_forge::api::Commit> {
-    if row.work_root != Some(row.task) {
-        return None;
-    }
-    let work = row.recipes.as_ref()?;
-    for parameter in &work.parameters {
-        if let tasks::Parameter::Bytes { name: WORK_START_COMMIT, value } = parameter {
-            return forge::routing::catch_up_commit(value);
-        }
-    }
-    None
 }
 
 pub(super) fn questions(domain: &Domain, project: u32) -> method::Questions {

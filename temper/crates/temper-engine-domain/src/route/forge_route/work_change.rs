@@ -6,6 +6,7 @@ use crate::{ChangeCall, ChangeLlm, StartWork};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use temper_engine_domain_procedures::recipe_terms::{self, Binding, Setup};
+use temper_engine_domain_ways::work::accept::offered_branch;
 use temper_engine_domain_ways::work::offers::{StartExecutor, check_start, start_executor, start_recipe};
 use temper_protocol_temper_dir as dir;
 
@@ -251,7 +252,7 @@ pub(super) fn goal_base(
     row: &tasks::RunContext,
     name: &forge::Name,
 ) -> Option<forge::GoalBase> {
-    if let Some(commit) = work::offered_branch(row) {
+    if let Some(commit) = offered_branch(row) {
         return Some(forge::GoalBase::Offered(commit));
     }
     catch_up::goal_base(&domain.forge, env, row, name)

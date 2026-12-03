@@ -9,13 +9,10 @@ fn selected(
     busy: bool,
     repairs: Option<forge::CopyRepair>,
 ) -> Result<Selected, Why> {
-    let executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
-    let (mut domain, env, _) = crate::tests::live_task(None, executor);
-    let task = crate::tests::make_task(&mut domain, &env, None, executor, tasks::Party::Person(1));
-    let project =
-        jig_domain_core::test_access::core(&domain.engine).tasks.task(task).expect("live holder fixture").project;
-    let task = if live { task } else { task.checked_add(1).expect("fixture task") };
-    if let Some(state) = state {
+    let project = 1;
+    let task = 2;
+    let holder = if live { Some(Holder { project, claimed: false, closed: false, requester: Some(1) }) } else { None };
+    let copy = if let Some(state) = state {
         let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
         row.next_offer = 3;
         row.offer = Some(forge::CopyOffer {
@@ -41,18 +38,12 @@ fn selected(
         if busy {
             row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });
         }
-        domain.forge.restore_begin(env.wall);
-        forge::step(
-            &mut domain.forge,
-            &env.with(env.limits.forge),
-            forge::Event::Restore { record: forge::Stored::Copy(Box::new(row)) },
-            &mut Queue::uncapped(),
-        );
-    }
+        Some(row)
+    } else {
+        None
+    };
     let call = forge::AcceptOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
-    // Decide names the holder even when its executor has no run.
-    let context = jig_domain_core::test_access::core(&domain.engine).tasks.task_context(call.task);
-    select(&domain, &env, person, call, context.as_deref())
+    select(person, call, copy.as_ref(), holder.as_ref(), None)
 }
 
 fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, busy: bool, why: Why) {
