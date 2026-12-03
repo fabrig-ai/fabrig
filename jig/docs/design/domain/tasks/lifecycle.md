@@ -114,10 +114,13 @@ nothing left to await, past its N run tries.`, N the run tries its
 class allows, cut as a hold's reason is (`REASON_BYTES`). It is not
 failed: whoever its hold reaches decides what follows (`stuck.md`, 5). A task ended by its requester may remain idle (9), and so may a standing one (`standing.md`, section 2), and so may a conversation ended by its result (`../hosts/charters.md`, 4): its park waits for its requester's words, so it is never due by this rule, numbers no notice and spends no try. A task ended by its closer is
 not due by this rule: where it would be, jig makes its closer instead,
-and numbers no notice (11). For its closer, a connector's holding it
-holds is not awaited: the holding ends with the task, its owner hearing
-`ended` (`holdings.md`, 2), so an owner may keep a holding at such a task
-until its end.
+and numbers no notice (11). For its closer, what ends with the task is
+not awaited: a connector's holding it holds, the holding ending with the
+task, its owner hearing `ended` (`holdings.md`, 2), so an owner may keep
+a holding at such a task until its end; and a watch of the task's own
+end that hears no hold, as a deferral until that end installs
+(`deferrals.md`, 3), since only the end its closer brings can meet it.
+A hold watch of itself, and a watch of any other task, still count.
 
 **A heard question left open is reminded.** After the ordinary
 unread-message wake rules, an agent task whose run parks idle while a
