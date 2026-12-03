@@ -84,6 +84,7 @@ fn keep_panel(world: &World<Temper, Joint>, person: ClientId, panels: &mut Vec<w
                     panels.push(value.as_ref().clone());
                 }
             }
+            State::TooLarge(refused) => panic!("change panel could not be read: {refused:?}"),
             State::Unknown | State::Ended(_) => panic!("change watch ended: {panel:?}"),
         }
     }

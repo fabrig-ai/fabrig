@@ -62,6 +62,7 @@ fn facts(rng: &mut Rng) -> Facts {
                 budget: amount(rng),
             })
             .collect(),
+        standing_too_large: None,
         roles: false,
         asking: rng.chance(500),
         read: match rng.below(4) {
@@ -102,6 +103,7 @@ fn check_parts(facts: &Facts, seed: u64, step: u32) {
     let (head, path) = match facts.read {
         Read::Reading => (Head::Reading, Path::Reading),
         Read::Ended => (Head::Reading, Path::Ended),
+        Read::TooLarge(refused) => (Head::Reading, Path::TooLarge(refused)),
         Read::Shown { current: None } => (Head::Own, Path::Shown),
         Read::Shown { current: Some(index) } => (Head::Way(index), Path::Shown),
     };
@@ -218,6 +220,7 @@ fn combination(facts: &Facts) -> Combination {
     let read = match facts.read {
         Read::Reading => 0,
         Read::Ended => 1,
+        Read::TooLarge(_) => 4,
         Read::Shown { current: None } => 2,
         Read::Shown { current: Some(_) } => 3,
     };

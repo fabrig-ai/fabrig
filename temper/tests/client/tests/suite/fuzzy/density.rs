@@ -745,7 +745,7 @@ impl World {
 
 fn fresh(status: &home::Status) -> bool {
     match status {
-        home::Status::Unknown => false,
+        home::Status::Unknown | home::Status::TooLarge(_) => false,
         home::Status::Shown(document) => document.brief.as_ref().is_some_and(|brief| {
             brief.landed > document.seen || document.previous.is_some_and(|previous| brief.at > previous)
         }),
@@ -852,7 +852,7 @@ fn check_unpaid_line(world: &mut World, view: &temper_client_view::View) {
             let page = home::facts(&world.root, project, world.env.wall);
             let unpaid = match &page.status {
                 home::Status::Shown(document) => document.unpaid,
-                home::Status::Unknown => false,
+                home::Status::Unknown | home::Status::TooLarge(_) => false,
             };
             !page.to_begin() && !fresh(&page.status) && unpaid
         }
