@@ -36,6 +36,8 @@ pub struct CharterModels {
     pub revision: u32,
     /// Its configured model indices, at most `MODELS`; none marks a removal.
     pub models: Option<Box<[u8]>>,
+    /// Models that declare no efforts in this charter version.
+    pub models_without_efforts: Box<[u8]>,
     /// The declared speed names for those models, without aliases.
     pub speeds: Box<[DeclaredSpeed]>,
 }

@@ -47,7 +47,14 @@ fn charter(revision: u32, model: u8, speed: Option<Name<32>>) -> CharterModels {
         Some(name) => Box::from([DeclaredSpeed { model, name }].as_slice()),
         None => Box::default(),
     };
-    CharterModels { number: CHARTER, revision, resumes: false, models: Some(Box::new([OTHER, model])), speeds }
+    CharterModels {
+        number: CHARTER,
+        revision,
+        resumes: false,
+        models: Some(Box::new([OTHER, model])),
+        models_without_efforts: Box::default(),
+        speeds,
+    }
 }
 
 fn home() -> Harness {

@@ -674,7 +674,7 @@ fn model(
     }
     let fits = match chosen.effort {
         Some(effort) => effort < *efforts,
-        None => *efforts == 0,
+        None => *efforts == 0 || version.models_without_efforts.contains(&chosen.model),
     };
     if !fits {
         return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort });

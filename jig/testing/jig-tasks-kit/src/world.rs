@@ -103,9 +103,17 @@ pub fn charters() -> Box<[CharterModels]> {
             number: 1,
             revision: 1,
             models: Some(Box::new([0, 1, 2])),
+            models_without_efforts: Box::default(),
             speeds: Box::default(),
         },
-        CharterModels { resumes: false, number: 2, revision: 1, models: Some(Box::new([3])), speeds: Box::default() },
+        CharterModels {
+            resumes: false,
+            number: 2,
+            revision: 1,
+            models: Some(Box::new([3])),
+            models_without_efforts: Box::default(),
+            speeds: Box::default(),
+        },
     ])
 }
 

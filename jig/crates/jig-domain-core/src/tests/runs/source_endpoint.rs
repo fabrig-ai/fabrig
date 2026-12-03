@@ -568,6 +568,7 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
         revision: HELD,
         resumes: false,
         models: Some(Box::new([0, OWN])),
+        models_without_efforts: Box::default(),
         speeds: Box::default(),
     };
     send_task(

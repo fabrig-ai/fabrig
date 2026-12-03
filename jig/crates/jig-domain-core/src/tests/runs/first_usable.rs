@@ -558,6 +558,7 @@ fn a_move_requires_an_authorized_model_and_counts_incompatibility() {
         number: 1,
         revision: 2,
         models: Some(Box::new([0, 1])),
+        models_without_efforts: Box::default(),
         speeds: Box::default(),
     }]);
     assert_eq!(core.tasks.incompatible_charters(&charters, 1), (Box::<[u64]>::from([TASK]), 0));
