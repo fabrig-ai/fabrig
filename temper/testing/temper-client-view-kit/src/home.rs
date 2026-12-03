@@ -266,6 +266,7 @@ fn home_documents(
                 | c::Subject::Run { .. }
                 | c::Subject::Deployment
                 | c::Subject::Terminal { .. }
+                | c::Subject::Summary { .. }
                 | c::Subject::Accounts => {}
             }
         }

@@ -301,6 +301,7 @@ pub fn agent_root_for(
                     | c::Subject::Deployment
                     | c::Subject::Settings
                     | c::Subject::Terminal { .. }
+                    | c::Subject::Summary { .. }
                     | c::Subject::Accounts => None,
                 };
                 let Some(value) = value else { continue };

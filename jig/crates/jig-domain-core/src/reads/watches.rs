@@ -275,7 +275,7 @@ impl Watches {
             }
             let subject = &watched.subject;
             let touched = match subject {
-                Subject::Project { project: owned } => *owned == project,
+                Subject::Project { project: owned } | Subject::Summary { project: owned } => *owned == project,
                 // Store-only note names do not retain their scope in this core.
                 Subject::Query { query } => query.project == Some(project),
                 Subject::Note { .. } => true,
@@ -425,6 +425,7 @@ fn from_store(
         | Subject::Terminal { .. }
         | Subject::Accounts { .. }
         | Subject::Query { .. }
+        | Subject::Summary { .. }
         | Subject::Run { .. }
         | Subject::Settings
         | Subject::Deployment

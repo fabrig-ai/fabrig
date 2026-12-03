@@ -123,6 +123,7 @@ mod store;
 mod store_checks;
 mod store_peer;
 mod stories;
+mod summaries;
 mod switch_step;
 mod task_queries;
 mod templates;

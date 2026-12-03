@@ -82,6 +82,7 @@ pub fn delivery(bytes: &[u8], limits: &Limits) -> Result<c::Delivery, Undecodabl
         w::DeliveryValue::Proposal(value) => c::Delivery::Proposal(Box::new(objects::proposal(value, limits)?)),
         w::DeliveryValue::Tree(value) => c::Delivery::Tree(Box::new(tree(value, limits)?)),
         w::DeliveryValue::Inbox(value) => c::Delivery::Inbox(Box::new(inbox(value, limits)?)),
+        w::DeliveryValue::Summary(value) => c::Delivery::Summary(client::project_summary_to_domain(value)),
         w::DeliveryValue::Tasks(value) => c::Delivery::Tasks(Box::new(documents::tasks(value, limits)?)),
         w::DeliveryValue::RunState(value) => c::Delivery::RunState(Box::new(live::run_state(value, limits)?)),
         w::DeliveryValue::Deployment(value) => c::Delivery::Deployment(Box::new(documents::deployment(value, limits)?)),

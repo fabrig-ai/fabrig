@@ -237,6 +237,7 @@ fn first_run_words(
                     | c::Subject::Tasks { .. }
                     | c::Subject::Run { .. }
                     | c::Subject::Terminal { .. }
+                    | c::Subject::Summary { .. }
                     | c::Subject::Accounts => None,
                 };
                 let Some(delivery) = delivery else { continue };

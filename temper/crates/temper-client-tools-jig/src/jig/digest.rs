@@ -49,6 +49,7 @@ pub(crate) fn inbox(delivery: &jig_client::contract::Delivery) -> Part<'_> {
         | Delivery::Settings(_)
         | Delivery::Deployment(_)
         | Delivery::Terminal(_)
+        | Delivery::Summary(_)
         | Delivery::Accounts(_) => unreachable!("inbox watch form"),
     }
 }

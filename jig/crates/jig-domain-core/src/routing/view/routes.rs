@@ -33,7 +33,7 @@ fn subject_project(core: &Core, subject: &Subject) -> Option<u32> {
             jig_domain_people::ApplicationScope::Project(project) => Some(*project),
             jig_domain_people::ApplicationScope::Own | jig_domain_people::ApplicationScope::Deployment => None,
         },
-        Subject::Project { project } => Some(*project),
+        Subject::Project { project } | Subject::Summary { project } => Some(*project),
         Subject::Task { task }
         | Subject::Tree { task }
         | Subject::Run { task }
@@ -89,6 +89,7 @@ fn closed_subject(core: &Core, party: u64, subject: &Subject) -> bool {
         | Subject::Result { .. }
         | Subject::Proposal { .. }
         | Subject::Query { .. }
+        | Subject::Summary { .. }
         | Subject::Chips { .. }
         | Subject::Frame { .. }
         | Subject::Inbox { .. }
@@ -346,6 +347,7 @@ pub(crate) fn open(
         | Watched::Accounts
         | Watched::Inbox { .. }
         | Watched::Query { .. }
+        | Watched::Summary { .. }
         | Watched::Settings
         | Watched::Deployment
         | Watched::Application { .. } => None,
@@ -396,6 +398,7 @@ fn open_follow(
             | Watched::Accounts
             | Watched::Inbox { .. }
             | Watched::Query { .. }
+            | Watched::Summary { .. }
             | Watched::Run { .. }
             | Watched::Settings
             | Watched::Deployment => refused(watcher, WatchRefusal::SignedOut),
@@ -466,6 +469,14 @@ fn admission(core: &Core, env: &Env<Limits>, party: u64, subject: &Subject, wind
     if closed_subject(core, party, subject) {
         return Some(WatchRefusal::NotAllowed);
     }
+    if let Subject::Summary { project } = subject {
+        // Unlike a query window, a census is always makeable at the admitted task limit.
+        return match documents::summary::admission(core, party, *project) {
+            Ok(()) => None,
+            Err(Missing::NotAllowed) => Some(WatchRefusal::NotAllowed),
+            Err(Missing::Unknown | Missing::Ended | Missing::TooLarge) => Some(WatchRefusal::Unknown),
+        };
+    }
     match subject.shape() {
         SubjectShape::Application { scope, connector, .. } => {
             if !core.config.connectors().contains(&connector) {
@@ -499,6 +510,7 @@ fn named_subject(subject: Watched, party: u64) -> Subject {
         Watched::Inbox { project, parts } => Subject::Inbox { party, project, parts },
         Watched::Accounts => Subject::Accounts { party },
         Watched::Terminal { terminal } => Subject::Terminal { party, terminal },
+        Watched::Summary { project } => Subject::Summary { project },
         Watched::Query { query } => Subject::Query { query },
         Watched::Run { task } => Subject::Run { task },
         Watched::Settings => Subject::Settings,

@@ -45,6 +45,7 @@ mod settings;
 mod settings_review;
 pub(crate) mod small;
 pub(crate) mod store;
+pub(crate) mod summary;
 mod task_lines;
 pub mod task_query;
 pub(crate) mod task_tree;
@@ -116,6 +117,7 @@ pub fn make(
             let tree = task_tree::tree(core, limits, party, *task, window)?;
             Ok(Document::Tree(tree))
         }
+        Subject::Summary { project } => Ok(Document::Summary(summary::make(core, limits, party, *project)?)),
         Subject::Query { query } => Ok(Document::Lines(lines(core, limits, party, query, window)?)),
         Subject::Inbox { party: owner, project, .. } => {
             if *owner != party {

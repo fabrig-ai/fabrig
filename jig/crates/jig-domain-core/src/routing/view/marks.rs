@@ -115,7 +115,7 @@ fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
             | Subject::PersonTask { task }
             | Subject::Result { task }
             | Subject::Proposal { proposer: Proposer::Task(task), .. } => *task == row.number,
-            Subject::Project { project } => *project == row.project,
+            Subject::Project { project } | Subject::Summary { project } => *project == row.project,
             Subject::Query { query } => {
                 let mut matches = documents::task_query::may_touch(query, row);
                 for number in &trees {
@@ -502,7 +502,9 @@ fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) ->
                 Some(views::End::NotAllowed)
             }
         }
-        Subject::Inbox { project: Some(project), .. } => inbox_visibility(core, binding.party, *project),
+        Subject::Inbox { project: Some(project), .. } | Subject::Summary { project } => {
+            inbox_visibility(core, binding.party, *project)
+        }
         Subject::Frame { .. }
         | Subject::Inbox { project: None, .. }
         | Subject::Terminal { .. }

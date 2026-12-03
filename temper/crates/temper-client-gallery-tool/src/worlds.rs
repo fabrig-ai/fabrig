@@ -980,7 +980,10 @@ fn world_in_layout(
                                 goals.filter(|name| name.starts_with("chat-work-")).map(chat_work::run)
                             }
                         }
-                        c::Subject::Me | c::Subject::Terminal { .. } | c::Subject::Chips { .. } => None,
+                        c::Subject::Me
+                        | c::Subject::Terminal { .. }
+                        | c::Subject::Chips { .. }
+                        | c::Subject::Summary { .. } => None,
                     };
                     if let Some(document) = document {
                         deliver(&mut root, watch, document, &mut out);

@@ -186,6 +186,7 @@ impl<A: crate::Application> Engine<A> {
                     None => (query.requester != Some(Requester::Person(party))).then_some(hidden),
                 };
             }
+            Subject::Summary { project } => return (!self.truth.visible(party, *project)).then_some(hidden),
             Subject::Terminal { .. } | Subject::Accounts | Subject::Me => {
                 return (!self.truth.frames.contains_key(&party)).then_some(hidden);
             }
@@ -324,6 +325,12 @@ impl<A: crate::Application> Engine<A> {
                     call: None,
                 }))
             }
+            Subject::Summary { .. } => Delivery::Summary(jig_client_domain::contract::ProjectSummary {
+                names: list(&[]),
+                queued: 0,
+                idle: 0,
+                groups: list(&[]),
+            }),
             Subject::Terminal { .. } => {
                 Delivery::Terminal(Box::new(jig_client_domain::contract::Terminal { login: None }))
             }
@@ -387,6 +394,7 @@ impl<A: crate::Application> Engine<A> {
                 | Delivery::Settings(_)
                 | Delivery::Deployment(_)
                 | Delivery::Terminal(_)
+                | Delivery::Summary(_)
                 | Delivery::Accounts(_) => return Err(WatchEnd::Busy),
             }
         }

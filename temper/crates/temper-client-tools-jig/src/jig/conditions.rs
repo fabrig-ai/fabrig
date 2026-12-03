@@ -84,6 +84,7 @@ pub fn holds(condition: &Condition, facts: &Facts<'_>) -> Option<bool> {
         | c::Delivery::Chips(_)
         | c::Delivery::Tasks(_)
         | c::Delivery::Run(_)
+        | c::Delivery::Summary(_)
         | c::Delivery::Settings(_) => None,
     }
 }

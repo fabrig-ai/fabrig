@@ -689,6 +689,7 @@ record SubjectInbox
 record SubjectTasks
 record SubjectRun
 record SubjectTerminal
+record SubjectSummary
 enum Subject = c::Subject to record
 record StoreFill = c::StoreFill
 record CensusHead = c::CensusHead
@@ -957,6 +958,11 @@ record MoveToNewest = c::MoveToNewest both ways
 record Restore by hand
 enum Ask by hand
 enum ReadValue by hand
+record SummaryName = c::SummaryName
+record SummaryWhom stands for value
+enum SummaryOn = c::SummaryOn { whom tuple }
+record SummaryGroup = c::SummaryGroup { oldest via s::wall }
+record ProjectSummary = c::ProjectSummary
 enum DeliveryValue by hand
 record OriginRevision = c::OriginRevision
 enum SettingOrigin = c::SettingOrigin { default tuple, change tuple }

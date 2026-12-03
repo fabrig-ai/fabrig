@@ -248,6 +248,7 @@ pub(crate) fn request(
         | documents::Subject::Terminal { .. }
         | documents::Subject::Accounts { .. }
         | documents::Subject::Query { .. }
+        | documents::Subject::Summary { .. }
         | documents::Subject::Run { .. }
         | documents::Subject::Settings
         | documents::Subject::Deployment

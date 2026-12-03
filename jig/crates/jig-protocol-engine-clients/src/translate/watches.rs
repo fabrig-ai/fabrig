@@ -39,6 +39,7 @@ pub(crate) fn watch(
         w::Subject::Deployment => (d::Watched::Deployment, rows),
         w::Subject::Settings => (d::Watched::Settings, rows),
         w::Subject::Terminal(value) => (d::Watched::Terminal { terminal: value.terminal }, rows),
+        w::Subject::Summary(value) => (d::Watched::Summary { project: value.project }, rows),
         w::Subject::Run(_) => return None,
     };
     Some(jig_domain_core_vocabulary::engine::party::In::Watch {
@@ -122,6 +123,7 @@ pub(crate) fn delivery(
             w::DeliveryValue::Chips(w::Chips { rows })
         }
         d::Document::Inbox(value) => w::DeliveryValue::Inbox(inbox::document(value, models, limits)?),
+        d::Document::Summary(value) => w::DeliveryValue::Summary(mapped::project_summary_to_record(value)),
         d::Document::Lines(value) => w::DeliveryValue::Tasks(super::queries::lines(value, slots, limits)?),
         d::Document::Run(value) => w::DeliveryValue::RunState(live::run(value)?),
         d::Document::Accounts(value) => w::DeliveryValue::Accounts(super::accounts::document(value, limits)?),
@@ -165,6 +167,7 @@ pub(crate) fn prepared(
             d::Document::Inbox(inbox) => return inbox::digested(inbox, watch, models, limits),
             d::Document::Frame(_)
             | d::Document::Chips(_)
+            | d::Document::Summary(_)
             | d::Document::Run(_)
             | d::Document::Task(_)
             | d::Document::Tree(_)

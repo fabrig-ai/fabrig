@@ -702,6 +702,7 @@ ProjectPolicySetting: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded
 ProjectResource: ceilings encoded=2097290 decoded=2097664; at_most(3) encoded=31 decoded=57
 ProjectResourceRole: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ProjectSpend: ceilings encoded=16777273 decoded=16777216; at_most(3) encoded=60 decoded=3
+ProjectSummary: ceilings encoded=16777168 decoded=23434752; at_most(3) encoded=118 decoded=177
 Proposal: ceilings encoded=105779617 decoded=105784128; at_most(3) encoded=832 decoded=1692
 ProposalAction: ceilings encoded=88935177 decoded=88938944; at_most(3) encoded=617 decoded=1458
 ProposalActionAmend: ceilings encoded=88935176 decoded=88937984; at_most(3) encoded=616 decoded=498
@@ -970,6 +971,7 @@ Subject: ceilings encoded=261 decoded=256; at_most(3) encoded=84 decoded=36
 SubjectChips: ceilings encoded=260 decoded=256; at_most(3) encoded=28 decoded=24
 SubjectInbox: ceilings encoded=53 decoded=48; at_most(3) encoded=43 decoded=36
 SubjectRun: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
+SubjectSummary: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 SubjectTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 SubjectTasks: ceilings encoded=93 decoded=48; at_most(3) encoded=83 decoded=36
 SubjectTerminal: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -980,6 +982,10 @@ SubscriptionKindTask: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decod
 SubscriptionKindTimer: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 SubscriptionKindTopic: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 Subscriptions: ceilings encoded=836 decoded=1024; at_most(3) encoded=82 decoded=96
+SummaryGroup: ceilings encoded=23 decoded=0; at_most(3) encoded=23 decoded=0
+SummaryName: ceilings encoded=40 decoded=32; at_most(3) encoded=11 decoded=3
+SummaryOn: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+SummaryWhom: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 SuspendWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Symbol: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TableEntry: ceilings encoded=1114328 decoded=1114240; at_most(3) encoded=91 decoded=3
