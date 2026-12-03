@@ -1,17 +1,20 @@
 //! Whole pages and single documents (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
-use super::{Limits, List, Reader, Wall, c, carried_turn_fields, cursor_fields, long_text, text, too_large, w};
+use super::{Limits, List, Reader, Wall, c, carried_turn_fields, cursor_fields, long_text, too_large, w};
 use crate::generated::client;
 use jig_client_protocol_wire::Record as _;
 
 pub(crate) fn word_result_fields(value: &w::WordResult, limits: &Limits) -> Result<c::WordResult, w::Problem> {
     Ok(match value {
         w::WordResult::Approved(row) => {
-            c::WordResult::Approved { state: text(&row.state, limits)?, words_present: row.words_present }
+            let Ok(state) = c::Text::new(row.state.clone(), limits.receiving().word_result_approved_state) else {
+                return Err(w::paths::WORD_RESULT_APPROVED_STATE.problem(skein_codec::Reason::Bound));
+            };
+            c::WordResult::Approved { state, words_present: row.words_present }
         }
         w::WordResult::Report => c::WordResult::Report,
         w::WordResult::Verdict(row) => {
-            if row.fields.len() > limits.client().rows {
-                return Err(too_large());
+            if row.fields.len() > limits.receiving().word_result_verdict_fields {
+                return Err(w::paths::WORD_RESULT_VERDICT_FIELDS.problem(skein_codec::Reason::Bound));
             }
             let mut list0 = List::with_capacity(row.fields.len());
             for item in &row.fields {

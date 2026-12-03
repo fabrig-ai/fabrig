@@ -2,6 +2,7 @@
 
 mod authorities;
 mod calls;
+mod contracts;
 mod forge;
 mod proposals;
 mod refusals;

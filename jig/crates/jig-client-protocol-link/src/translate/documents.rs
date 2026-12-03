@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_client_domain::contract as c;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use skein_lib::{List, Reader, Wall, bytes, length::len_u64};
+use skein_lib::{List, Reader, Wall, bytes};
 #[path = "accounts.rs"]
 mod accounts;
 #[path = "catalogue.rs"]
@@ -52,12 +52,6 @@ fn text(value: &[u8], limits: &Limits) -> Result<c::Text, w::Problem> {
         Ok(value) => Ok(value),
         Err(_) => Err(too_large()),
     }
-}
-fn raw(value: &[u8], limits: &Limits) -> Result<Box<[u8]>, w::Problem> {
-    if len_u64(value.len()) > u64::from(limits.client().text) {
-        return Err(too_large());
-    }
-    Ok(bytes::copy_of(value))
 }
 
 pub fn frame(record: w::Me, limits: &Limits) -> Result<c::Me, Undecodable> {

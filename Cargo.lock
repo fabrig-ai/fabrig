@@ -6881,6 +6881,7 @@ dependencies = [
  "jig-engine-clients-kit",
  "jig-protocol-config",
  "jig-protocol-engine-clients",
+ "jig-protocol-store-kit",
  "jig-protocol-transcript",
  "jig-tasks-kit",
  "jig-test-domain",

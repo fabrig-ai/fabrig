@@ -21,7 +21,7 @@ pub(crate) fn proposed_task(
     words.text(b, JigPhrase::BatchTask, &[Hole::Number(task.number)]);
     crate::tree::fragments::specification::document(b, &task.spec, words);
     crate::tree::fragments::proposed_task::executor(b, task.executor, words);
-    crate::tree::fragments::proposed_task::contract(b, &task.contract, words, bindings);
+    crate::tree::fragments::proposed_task::contract(b, &task.contract, words, bindings, rows);
     crate::tree::fragments::proposed_task::authority(b, task, words, text_limit, rows);
     words.text(b, JigPhrase::Budget, &[Hole::Amount(task.budget)]);
     crate::tree::fragments::proposed_task::funder(b, task.funder, words);

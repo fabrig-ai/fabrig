@@ -135,22 +135,21 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     wire.owned_record = document_bytes;
     // Hold explanations fit beside text previews (domain/tasks/lifecycle-holds.md, 3).
     wire.document_text_bytes = client.long_text.clamp(HOLD_WORDS, w::CEILINGS.document_text_bytes);
+    // Verdict field names and values, approval states and part path items keep their wire ceilings:
+    // the engine can fill them past a client's text bound.
     // Opaque pattern and resource segments and placed reasons keep their wire ceilings.
     #[rustfmt::skip]
     narrow(client.text, &mut [
         &mut wire.call_identity_id, &mut wire.run_work_tool_tool, &mut wire.taken_by_name_some,
         &mut wire.party_name, &mut wire.decision_rejected_reason, &mut wire.decision_left_held_reason,
-        &mut wire.attempt_failure_reason, &mut wire.part_key_path_value_item, &mut wire.result_field_name,
-        &mut wire.result_field_value, &mut wire.ending_failed_fields_reason_some,
+        &mut wire.attempt_failure_reason, &mut wire.ending_failed_fields_reason_some,
         &mut wire.ending_cancelled_fields_reason_some, &mut wire.ending_withdrawn_fields_reason,
-        &mut wire.hold_reason_stalled_fields_waiting, &mut wire.result_value_approved_fields_state,
+        &mut wire.hold_reason_stalled_fields_waiting,
         &mut wire.person_answer_choice_reason, &mut wire.person_answer_approved_words_some,
         &mut wire.person_answer_words_value, &mut wire.person_answer_cannot_reason,
         &mut wire.amendment_instructions_some,
         &mut wire.amend_reason, &mut wire.cancel_reason, &mut wire.move_reason, &mut wire.edit_note_description,
-        &mut wire.make_service_name, &mut wire.read_notes_description_some, &mut wire.word_result_approved_state,
-        &mut wire.field_rule_name,
-        &mut wire.task_contract_document_approval_state, &mut wire.runtime_running_tool_some,
+        &mut wire.make_service_name, &mut wire.read_notes_description_some, &mut wire.runtime_running_tool_some,
         &mut wire.runtime_backing_off_reason, &mut wire.setting_model_program_some,
         &mut wire.setting_model_effort_some, &mut wire.setting_model_efforts_item,
         &mut wire.setting_model_speed_some, &mut wire.setting_speed_name, &mut wire.setting_speed_also_item,
@@ -187,6 +186,8 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.settings_review_items, &mut wire.overlay_instructions, &mut wire.charter_instructions, &mut wire.charter_part_instructions, &mut wire.revision_document_items,
         &mut wire.settings_document_settings, &mut wire.project_charter_document_instructions,
     ]);
+    // Notices and retained goal choices keep the wire's field count; the
+    // engine projects owner result fields at documents.lines.
     // A held task's Circle.tasks is projected at documents.lines. Final refusal
     // task lists bounded by tasks.circle keep their wire ceilings instead.
     #[rustfmt::skip]
@@ -202,7 +203,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.specification_inputs, &mut wire.amendment_dependencies_some,
         &mut wire.policy_edit_permissions_mappings, &mut wire.policy_edit_templates_overrides,
         &mut wire.edit_note_references, &mut wire.set_roles_holdings, &mut wire.made_tasks_tasks,
-        &mut wire.spend_page_rows, &mut wire.word_result_verdict_fields, &mut wire.verdict_choice_fields,
+        &mut wire.spend_page_rows,
         &mut wire.bounds_create_charters, &mut wire.bounds_create_procedures, &mut wire.hold_spend,
         &mut wire.document_specification_parameters, &mut wire.document_specification_inputs,
         &mut wire.proposed_task_dependencies, &mut wire.retained_amendment_dependencies_some,

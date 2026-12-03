@@ -73,15 +73,16 @@ pub fn value_nodes(
     words: &Words,
     bindings: &mut JigBindings,
 ) {
+    let bound = bindings.text_limit();
     match value {
         ResultValue::Report(text) | ResultValue::Words(text) => {
             crate::tree::fragments::document_text::markdown(b, text, words);
         }
         ResultValue::OwnerVerdict { verdict, words: explanation, fields } => {
-            verdict_payload(b, *verdict, explanation, fields, words);
+            verdict_payload(b, *verdict, explanation, fields, words, bound);
         }
         ResultValue::Verdict { verdict, words: explanation, fields, tasks, proposal } => {
-            verdict_payload(b, *verdict, explanation, fields, words);
+            verdict_payload(b, *verdict, explanation, fields, words, bound);
             for task in tasks {
                 super::chip::chip(b, client, task, words, bindings);
             }
@@ -110,7 +111,7 @@ pub fn value_nodes(
         }
         ResultValue::Approved { state, words: explanation } => {
             words.text(b, JigPhrase::ApprovalExpected, &[]);
-            b.text(Run::Plain, state);
+            plain_field(b, state, bound);
             if let Some(explanation) = explanation {
                 crate::tree::fragments::document_text::markdown(b, explanation, words);
             }
@@ -123,12 +124,24 @@ fn verdict_payload(
     explanation: &jig_client::contract::DocumentText,
     fields: &skein_lib::List<jig_client::contract::ResultField>,
     words: &Words,
+    bound: u32,
 ) {
     words.text(b, JigPhrase::Verdict, &[Hole::Number(u64::from(verdict))]);
     crate::tree::fragments::document_text::markdown(b, explanation, words);
     for field in fields {
-        b.text(Run::Plain, &field.name);
-        skein_ui::markdown::read(&field.value, 2, b);
+        plain_field(b, &field.name, bound);
+        if field.value.len() <= skein_lib::length::usize_of(bound) {
+            skein_ui::markdown::read(&field.value, 2, b);
+        } else {
+            crate::words::literal_segment::render_bounded(b, &field.value, bound);
+        }
+    }
+}
+fn plain_field(b: &mut Builder, field: &[u8], bound: u32) {
+    if field.len() <= skein_lib::length::usize_of(bound) {
+        b.text(Run::Plain, field);
+    } else {
+        crate::words::literal_segment::render_bounded(b, field, bound);
     }
 }
 /// A reply opens the chat at its domain-kept first unread reply position.

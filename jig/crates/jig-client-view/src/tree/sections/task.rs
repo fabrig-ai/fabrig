@@ -258,7 +258,13 @@ pub(crate) fn overview(b: &mut Builder, client: &Borrowed<'_>, doc: &Task, words
     crate::tree::fragments::specification::document(b, &doc.spec, words);
     crate::tree::fragments::instructions::document(b, doc.instructions.as_ref(), words);
     words.text(b, JigPhrase::ResultExpected, &[]);
-    crate::tree::fragments::proposed_task::contract(b, &doc.result_contract, words, bindings);
+    crate::tree::fragments::proposed_task::contract(
+        b,
+        &doc.result_contract,
+        words,
+        bindings,
+        client.client.domain_limits().rows,
+    );
     crate::tree::fragments::result::requester(b, doc.requester, words);
     if doc.cut {
         words.text(b, JigPhrase::TaskListsCut, &[]);

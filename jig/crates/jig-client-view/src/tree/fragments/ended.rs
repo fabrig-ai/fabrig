@@ -58,7 +58,7 @@ fn goal(b: &mut Builder, value: &PersonProposalGoal, words: &Words, bindings: &m
     number(b, words, P::Project, u64::from(value.project));
     crate::tree::fragments::proposed_task::executor(b, value.executor, words);
     crate::tree::fragments::specification::specification(b, &value.spec, words, text_limit);
-    crate::tree::fragments::proposed_task::contract(b, &value.contract, words, bindings);
+    crate::tree::fragments::proposed_task::contract(b, &value.contract, words, bindings, rows);
     crate::tree::fragments::authority::render_words(b, &value.authority, words, text_limit, rows);
     for (phrase, amount) in [
         (P::Budget, value.numbers.budget),
@@ -85,7 +85,12 @@ fn goal(b: &mut Builder, value: &PersonProposalGoal, words: &Words, bindings: &m
             b,
             path.as_slice(),
             words,
-            crate::words::literal_segment::PathDisplay { text: bindings.text_limit(), reserved: 0, keep_last: true },
+            crate::words::literal_segment::PathDisplay {
+                text: bindings.text_limit(),
+                reserved: 0,
+                keep_last: true,
+                bound_items: false,
+            },
         );
         b.close();
     }
@@ -222,7 +227,7 @@ pub fn render(b: &mut Builder, client: &Borrowed<'_>, value: &Ended, words: &Wor
                 words.ending(b, how);
             }
             match answer {
-                Some(value) => crate::tree::fragments::activity::render(b, value, words),
+                Some(value) => crate::tree::fragments::activity::render(b, value, words, client.client.domain_limits()),
                 None => label(b, words, P::AnswerAbsent),
             }
             match ending {

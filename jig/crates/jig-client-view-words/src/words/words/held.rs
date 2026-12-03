@@ -148,7 +148,12 @@ impl Words {
                     b,
                     path.as_slice(),
                     self,
-                    crate::words::literal_segment::PathDisplay { text: text_limit, reserved, keep_last: true },
+                    crate::words::literal_segment::PathDisplay {
+                        text: text_limit,
+                        reserved,
+                        keep_last: true,
+                        bound_items: false,
+                    },
                 );
             }
             ApplicationPart::Kind { kind, .. } => self.text(b, JigPhrase::PartKind, &[Hole::Number(u64::from(*kind))]),

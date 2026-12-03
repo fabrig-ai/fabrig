@@ -17,7 +17,7 @@ pub(super) fn activity(
     let conversation = client.conversation();
 
     let DecodedActivityLine { source, decoded } = value;
-    crate::tree::fragments::activity::render(b, source, words);
+    crate::tree::fragments::activity::render(b, source, words, client.client.domain_limits());
     if let Some(archive) = decoded {
         words.text(b, JigPhrase::ArchiveCumulativeSpend, &[Hole::Amount(archive.cumulative)]);
         words.text(b, JigPhrase::ArchiveAcceptedAt, &[Hole::Wall(words.adjusted_wall(archive.at))]);

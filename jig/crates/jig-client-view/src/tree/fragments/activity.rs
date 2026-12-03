@@ -63,23 +63,26 @@ fn news(b: &mut Builder, value: NewsClass, words: &Words) {
     };
     caption(b, words, phrase);
 }
-fn result(b: &mut Builder, value: &WordResult, words: &Words) {
+fn result(b: &mut Builder, value: &WordResult, words: &Words, limits: &jig_client::DomainLimits) {
     match value {
         WordResult::Approved { state, words_present } => {
             caption(b, words, P::Approved);
             caption(b, words, P::State);
-            crate::words::literal_segment::render(b, state.bytes());
+            crate::words::literal_segment::render_bounded(b, state.bytes(), limits.text);
             caption(b, words, if *words_present { P::WordsPresent } else { P::WordsAbsent });
         }
         WordResult::Report => caption(b, words, P::Report),
         WordResult::Verdict { code, fields } => {
             caption(b, words, P::Verdict);
             number(b, words, P::Code, u64::from(*code));
-            for field in fields {
+            for field in fields.iter().take(skein_lib::length::usize_of(limits.rows)) {
                 caption(b, words, P::FieldName);
-                crate::words::literal_segment::render(b, &field.name);
+                crate::words::literal_segment::render_bounded(b, &field.name, limits.text);
                 caption(b, words, P::FieldValue);
-                crate::words::literal_segment::render(b, &field.value);
+                crate::words::literal_segment::render_bounded(b, &field.value, limits.text);
+            }
+            if fields.len() > limits.rows {
+                super::authority::more_held(b, words);
             }
         }
         WordResult::Change { connector, kind, resource } => {
@@ -93,7 +96,7 @@ fn result(b: &mut Builder, value: &WordResult, words: &Words) {
         WordResult::Job => caption(b, words, P::ResultJob),
     }
 }
-fn kind(b: &mut Builder, value: &MessageKind, words: &Words) {
+fn kind(b: &mut Builder, value: &MessageKind, words: &Words, limits: &jig_client::DomainLimits) {
     match value {
         MessageKind::Escalation { task, revision } => {
             caption(b, words, P::Escalation);
@@ -174,17 +177,17 @@ fn kind(b: &mut Builder, value: &MessageKind, words: &Words) {
         }
         MessageKind::Result(value) => {
             caption(b, words, P::Result);
-            result(b, value, words);
+            result(b, value, words, limits);
         }
     }
 }
-/// Render every whole admitted message field. Absence of cut is not a fabricated loss flag.
-pub fn word(b: &mut Builder, value: &Word, words: &Words) {
+/// Render the supplied message, excerpting its result details at the view bound.
+pub fn word(b: &mut Builder, value: &Word, words: &Words, limits: &jig_client::DomainLimits) {
     region(b, words, P::Word);
     number(b, words, P::Message, value.number);
     caption(b, words, P::From);
     identity(b, value.from, words);
-    kind(b, &value.kind, words);
+    kind(b, &value.kind, words, limits);
     caption(b, words, P::WholeWords);
     crate::words::literal_segment::render(b, value.words.bytes());
     say(b, words, P::At, &[Hole::Wall(words.adjusted_wall(value.at))]);
@@ -249,26 +252,26 @@ pub(super) fn end(b: &mut Builder, value: &RunEnd, attempt: u64, words: &Words) 
         }
     }
 }
-fn line(b: &mut Builder, value: &Activity, words: &Words) {
+fn line(b: &mut Builder, value: &Activity, words: &Words, limits: &jig_client::DomainLimits) {
     match value {
         Activity::Words { message, by, kind: value, words: text } => {
             caption(b, words, P::Words);
             number(b, words, P::Message, *message);
             caption(b, words, P::From);
             identity(b, *by, words);
-            kind(b, value, words);
+            kind(b, value, words, limits);
             caption(b, words, P::WholeWords);
             crate::words::literal_segment::render(b, text.bytes());
         }
         Activity::Heard(value) => {
             caption(b, words, P::Heard);
-            word(b, value, words);
+            word(b, value, words, limits);
         }
         Activity::Notified { recipient, word: value } => {
             caption(b, words, P::Notified);
             caption(b, words, P::Recipient);
             identity(b, *recipient, words);
-            word(b, value, words);
+            word(b, value, words, limits);
         }
         Activity::RunBegan { attempt, why: value, resumed, fresh } => {
             caption(b, words, P::RunBegan);
@@ -363,11 +366,11 @@ fn fresh_cause(b: &mut Builder, value: Option<RunFresh>, words: &Words) {
     }
 }
 /// Whole supplied task, commit position and clock plus its closed activity line.
-pub fn render(b: &mut Builder, value: &ActivityLine, words: &Words) {
+pub fn render(b: &mut Builder, value: &ActivityLine, words: &Words, limits: &jig_client::DomainLimits) {
     region(b, words, P::Activity);
     number(b, words, P::Task, value.task);
     number(b, words, P::Position, value.position);
     say(b, words, P::At, &[Hole::Wall(words.adjusted_wall(value.at))]);
-    line(b, &value.line, words);
+    line(b, &value.line, words, limits);
     b.close();
 }

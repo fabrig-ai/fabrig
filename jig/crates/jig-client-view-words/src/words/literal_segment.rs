@@ -2,7 +2,7 @@
 //! Their text bound belongs to the words (jig/docs/design/client/domain/view-crates.md, 3.3).
 use alloc::boxed::Box;
 use skein_lib::List;
-use skein_ui::{Builder, Run};
+use skein_ui::{Builder, Role, Run};
 
 /// Display byte count without changing the supplied segment.
 #[must_use]
@@ -30,8 +30,30 @@ pub fn render(b: &mut Builder, bytes: &[u8]) {
         b.text(Run::Code, bytes);
         return;
     }
-    let capacity = display_bytes(bytes).expect("escaped segment fits");
-    let mut display = List::with_capacity(capacity);
+    b.text(Run::Code, escaped(bytes).as_slice());
+}
+
+/// The view's excerpt of an owner value, leaving its held bytes alone.
+pub fn render_bounded(b: &mut Builder, bytes: &[u8], bound: u32) {
+    let bound = skein_lib::length::usize_of(bound);
+    if bytes.len() <= bound {
+        render(b, bytes);
+        return;
+    }
+    b.open(Role::Text);
+    if skein_lib::bytes::is_utf8(bytes) {
+        b.run(Run::Code, skein_lib::bytes::utf8_prefix(bytes, bound));
+    } else {
+        let prefix = bytes.get(..bound).expect("excerpt fits owner bytes");
+        b.run(Run::Code, escaped(prefix).as_slice());
+    }
+    b.run(Run::Plain, "…".as_bytes());
+    b.close();
+}
+
+fn escaped(bytes: &[u8]) -> List<u8> {
+    let count = u32::try_from(bytes.len()).expect("bounded segment");
+    let mut display = List::with_capacity(max_bytes(count).expect("escaped segment fits"));
     let digits = b"0123456789ABCDEF";
     for byte in bytes {
         for escaped in [
@@ -43,7 +65,7 @@ pub fn render(b: &mut Builder, bytes: &[u8]) {
             display.push(escaped).expect("four bytes per input byte fit");
         }
     }
-    b.text(Run::Code, display.as_slice());
+    display
 }
 
 /// The words beside a displayed path share its finite node-text allowance.
@@ -52,6 +74,8 @@ pub struct PathDisplay {
     pub text: u32,
     pub reserved: u32,
     pub keep_last: bool,
+    /// A part's individual segments can exceed the view's text allowance.
+    pub bound_items: bool,
 }
 pub trait Segment {
     fn bytes(&self) -> &[u8];
@@ -99,6 +123,10 @@ pub fn path<S: Segment>(b: &mut Builder, path: &[S], words: &crate::words::Words
         b.text(Run::Plain, &mark);
     }
     for segment in path.get(first..).expect("suffix lies inside path") {
-        render(b, segment.bytes());
+        if space.bound_items {
+            render_bounded(b, segment.bytes(), space.text);
+        } else {
+            render(b, segment.bytes());
+        }
     }
 }
