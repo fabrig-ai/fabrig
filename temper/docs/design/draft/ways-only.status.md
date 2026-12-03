@@ -13,4 +13,4 @@
   - 2.5, 7: `../domain/forge/drafts.md`, `../client/ctl/areas.md`, 7 and `../client/pages/work.md`, 1: landed drafts and Work's Drafts; `../client/pages/chat/document.md`, 1, `../client/pages/chat/README.md` and `../client/tui/pages/design-session.md`, 1: the design session and its stored draft.
   - 7: `../domain/agent/agents.md`, its opening table: the chats of the old kinds and their `goal` and `change`; `../protocol/setup/playground.md`, 5: the playground's chat delegates its change with `delegate`; `../testing/live-tier.md` and `../testing/process-tier.md`: chat stories started with `chat start --template chat`.
 - **Design departs:** none.
-- **Open:** section 11's point: one default.
+- **Open:** none.
