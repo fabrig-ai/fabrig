@@ -3604,7 +3604,7 @@ fn dashboard_keeps_the_summarys_running_order_and_counts() {
     {
         let mut rows = List::uncapped();
         for (name, count) in &names[..delivered] {
-            rows.push(c::SummaryName { name: Box::from(*name), count: *count }).unwrap();
+            rows.push(c::SummaryName { name: Box::from(*name), count: *count, mark: 0 }).unwrap();
         }
         deliver_summary(&mut f, c::ProjectSummary { names: rows, queued, idle, groups: List::with_capacity(0) });
         let running = tile_facts(&f, Wall::EPOCH).running.unwrap();

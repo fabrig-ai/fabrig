@@ -3444,7 +3444,7 @@ fn tile_summary(
 ) {
     let mut ranked = List::uncapped();
     for (name, count) in names {
-        ranked.push(c::SummaryName { name: (*name).into(), count: *count }).unwrap();
+        ranked.push(c::SummaryName { name: (*name).into(), count: *count, mark: 0 }).unwrap();
     }
     deliver(
         &mut page.root,

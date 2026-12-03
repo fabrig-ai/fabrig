@@ -86,6 +86,7 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
         },
         settings: domain::Settings {
             endpoints: endpoints(engine),
+            agent_kind_marks: engine.agent_kind_marks.clone().unwrap_or_default(),
             deployment_provider: deployment_provider.expect("one checked deployment provider"),
             models: engine.llm.models(),
             resume_bytes: limits.resume_bytes,
