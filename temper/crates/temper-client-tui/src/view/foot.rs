@@ -53,11 +53,21 @@ pub(crate) struct Foot {
     pub pane: Option<chat::document::Mode>,
     pub goal: Option<Box<[u8]>>,
     pub list: Option<Options>,
+    pub projects_open: bool,
+    pub project_tick: Option<Wall>,
     pub row_close: bool,
     pub renaming: bool,
     pub reply: Box<[Event]>,
 }
 impl Foot {
+    pub(super) const fn projects_open(&self) -> bool {
+        self.projects_open && self.list.is_some() && self.composer.is_some()
+    }
+
+    pub(super) fn tick(&self) -> Option<Wall> {
+        if self.projects_open() { [self.tick, self.project_tick].into_iter().flatten().min() } else { self.tick }
+    }
+
     pub(super) fn escape_pauses(&self) -> bool {
         self.pause && self.list.is_none() && self.reply.is_empty()
     }
@@ -209,12 +219,16 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Word::AskTemper
     };
     let signing_in = root.client().link().state == Link::SignedOut && tui.local() != Local::Signing;
-    let mut list = if signing_in {
-        None
+    let (mut list, projects_open, project_tick) = if signing_in {
+        (None, false, None)
     } else if rename.is_some() {
-        front::quit(root, tui, words)
+        (front::quit(root, tui, words), false, None)
     } else {
-        lists::read(root, tui, words, &value)
+        match lists::read(root, tui, words, &value, wall) {
+            Some(lists::Read::Other(list)) => (Some(list), false, None),
+            Some(lists::Read::Projects { list, tick }) => (Some(list), true, tick),
+            None => (None, false, None),
+        }
     };
     let pane = match chat {
         Some(chat) => chat.draft.is_some() || chat.writing,
@@ -298,6 +312,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         false
     };
     Foot {
+        projects_open,
+        project_tick,
         row_close: root.pages().row_close_prepared(),
         renaming: rename.is_some(),
         talk_name,

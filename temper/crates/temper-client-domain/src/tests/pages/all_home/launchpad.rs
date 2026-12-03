@@ -201,11 +201,26 @@ fn own_chats(fixture: &mut Across, out: &Queue<Request>) {
     tasks(fixture, watch, FIRST, None, false);
 }
 
+fn picker_home(projects: &[u32], launchpad: bool) -> (Across, Queue<Request>) {
+    let mut fixture = Across::new(projects, Address::Accounts);
+    if launchpad {
+        fixture.event(Event::Launchpad);
+    }
+    let out = fixture.go(Address::Home { project: FIRST });
+    (fixture, out)
+}
+
+fn picker_status(fixture: &mut Across, project: u32, landed: Option<u64>, main: Option<u64>) -> Queue<Request> {
+    let mut document = f::status::document(0, 0, None);
+    document.project = project;
+    document.last_landed = landed;
+    document.last_main = main;
+    fixture.family(fixture.status_watch(project), wire::project_status(&document))
+}
+
 #[test]
 fn launchpad_looks_only_at_the_root_project() {
-    let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::Accounts);
-    fixture.event(Event::Launchpad);
-    let out = fixture.go(Address::Home { project: FIRST });
+    let (mut fixture, out) = picker_home(&[FIRST, SECOND, THIRD], true);
     own_chats(&mut fixture, &out);
     assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "forge unsettled");
     assert!(looks(&fixture.settle()).is_empty(), "root is still To begin");
@@ -216,8 +231,95 @@ fn launchpad_looks_only_at_the_root_project() {
     );
     assert_eq!(looks(&out).as_ref(), [FIRST]);
     fixture.told(last_key(&fixture), family_answer(w::Outcome::Looked));
+    assert!(looks(&fixture.event(Event::Projects { open: true })).is_empty(), "no looks on opening the list");
+    for project in [FIRST, SECOND, THIRD] {
+        assert_eq!(fixture.watches(forge::status::watch(project, &fixture.limits.forge).unwrap()), 1);
+    }
+    for project in [SECOND, THIRD] {
+        assert!(looks(&picker_status(&mut fixture, project, None, None)).is_empty(), "no looks on delivery");
+    }
     assert!(looks(&fixture.settle()).is_empty(), "no second look");
     assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "no look across projects");
+}
+
+#[test]
+fn project_picker_activity_distinguishes_unread_empty_and_dated() {
+    const OLDER: u64 = 10;
+    const NEWER: u64 = 20;
+    let (mut fixture, _) = picker_home(&[FIRST, SECOND, THIRD], true);
+    fixture.event(Event::Projects { open: true });
+    assert_eq!(pages::launchpad::activity(&fixture.root, SECOND), None);
+    for (landed, main, expected) in [
+        (Some(OLDER), Some(NEWER), Some(Wall::from_nanos(NEWER))),
+        (Some(NEWER), Some(OLDER), Some(Wall::from_nanos(NEWER))),
+        (None, None, None),
+    ] {
+        picker_status(&mut fixture, SECOND, landed, main);
+        assert_eq!(pages::launchpad::activity(&fixture.root, SECOND), Some(expected));
+    }
+}
+
+#[test]
+fn closing_the_project_picker_unwatches_only_other_statuses() {
+    let (mut fixture, _) = picker_home(&[FIRST, SECOND, THIRD], true);
+    fixture.event(Event::Projects { open: true });
+    fixture.ack();
+    let expected = [fixture.status_watch(SECOND), fixture.status_watch(THIRD)];
+    assert_eq!(closes(&fixture.event(Event::Projects { open: false })).as_ref(), expected);
+}
+
+#[test]
+fn home_exit_and_return_release_and_remake_picker_reads() {
+    let (mut fixture, _) = picker_home(&[FIRST, SECOND, THIRD], true);
+    fixture.event(Event::Projects { open: true });
+    fixture.ack();
+    let others = [fixture.status_watch(SECOND), fixture.status_watch(THIRD)];
+    let out = fixture.go(Address::Accounts);
+    for watch in others {
+        assert!(closes(&out).contains(&watch));
+    }
+    let out = fixture.go(Address::Home { project: FIRST });
+    assert_eq!(opened_statuses(&out).as_ref(), [FIRST, SECOND, THIRD]);
+}
+
+#[test]
+fn opening_projects_without_launchpad_reads_no_other_statuses() {
+    let (mut fixture, _) = picker_home(&[FIRST, SECOND, THIRD], false);
+    assert!(opened_statuses(&fixture.event(Event::Projects { open: true })).is_empty());
+}
+
+fn opened_statuses(out: &Queue<Request>) -> Box<[u32]> {
+    let mut projects = List::uncapped();
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down:
+                        Down::Open { subject: Watchable::Family { scope: c::Scope::Project(project), record, .. }, .. },
+                },
+        } = request
+            && let w::Watch::Status(_) = wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch
+        {
+            projects.push(*project).unwrap();
+        }
+    }
+    projects.into_boxed()
+}
+
+#[test]
+fn project_picker_bounds_other_statuses_in_membership_order() {
+    let mut projects = List::with_capacity(all_home::ACROSS + 2);
+    projects.push(FIRST).unwrap();
+    for project in (SECOND..=all_home::ACROSS + 2).rev() {
+        projects.push(project).unwrap();
+    }
+    let bound = usize::try_from(all_home::ACROSS).unwrap();
+    let projects = projects.as_slice();
+    for members in [&projects[..=bound], projects] {
+        let (mut fixture, _) = picker_home(members, true);
+        let out = fixture.event(Event::Projects { open: true });
+        assert_eq!(opened_statuses(&out).as_ref(), &projects[1..=bound]);
+    }
 }
 
 #[test]

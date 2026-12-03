@@ -90,6 +90,7 @@ pub struct View {
     conversation: bool,
     box_empty: bool,
     list_entry: bool,
+    projects_open: bool,
     chat_return_seen: bool,
 }
 impl View {
@@ -116,6 +117,7 @@ impl View {
             conversation: false,
             box_empty: false,
             list_entry: false,
+            projects_open: false,
             chat_return_seen: false,
         }
     }
@@ -135,6 +137,12 @@ impl View {
             None => false,
         }
     }
+    /// Whether the last tree draws the `/project` picker.
+    #[must_use]
+    pub const fn projects_open(&self) -> bool {
+        self.projects_open
+    }
+
     /// The successor of a displayed row, or its predecessor if it is last.
     #[must_use]
     pub fn adjacent_row(&self, row: Row) -> Option<Option<Row>> {
@@ -525,6 +533,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.picked = None;
         view.box_empty = false;
         view.list_entry = false;
+        view.projects_open = false;
         view.chat_return_seen = true;
         view.shown = view.shown.wrapping_add(1);
         view.binds.events.clear();
@@ -619,7 +628,8 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
 /// The signed-in tree from data alone (client/tui/pages/README.md).
 pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.shown = view.shown.wrapping_add(1);
-    view.tick = signed.foot.tick;
+    view.projects_open = signed.foot.projects_open();
+    view.tick = signed.foot.tick();
     let body_tick = match &signed.body {
         Body::Launchpad(part) => part.tick,
         Body::Welcome(part) => part.tick(),

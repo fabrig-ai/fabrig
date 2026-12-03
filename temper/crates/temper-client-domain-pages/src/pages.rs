@@ -135,6 +135,7 @@ pub struct Pages {
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
     left_off: Option<launchpad::LeftOff>,
+    projects: launchpad::Projects,
     row_close: Option<launchpad::RowClose>,
     needs_decided: Option<all_home::AllHome>,
     ask_line: Box<[u8]>,
@@ -493,6 +494,7 @@ impl Pages {
             all_home: None,
             launchpad: false,
             left_off: None,
+            projects: launchpad::Projects::new(),
             row_close: None,
             needs_decided: None,
             ask_line: Box::default(),
@@ -1619,6 +1621,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
     if signed_in && let Some(home) = &mut pages.home {
         home.watch_status(&mut pages.next, env.limits.forge, out);
     }
+    launchpad::configure_projects(pages, env, client, out);
     configure_project_needs(pages, env, client, signed_in, out);
     if let Address::Work { project, .. }
     | Address::Goals { project, .. }
@@ -1792,6 +1795,9 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if let Some(left_off) = &pages.left_off
         && left_off.told(&told)
     {
+        return true;
+    }
+    if pages.projects.told(&told, client, env.limits.forge, out) {
         return true;
     }
     if pages.decided.told(&told, client, env.limits.forge, out) {
@@ -3727,6 +3733,7 @@ fn configure_stock_ways(pages: &mut Pages, client: &Client) {
 }
 
 fn leave_across(pages: &mut Pages, out: &mut Queue<Request>) {
+    pages.projects.leave(out);
     if let Some(reads) = pages.left_off.take() {
         reads.leave(out);
     }

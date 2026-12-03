@@ -1,9 +1,9 @@
 //! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
-use super::{Pages, Request, Root, Routing, needs::Need, team};
-use crate::{Address, Limits, owner::Owner};
+use super::{Pages, Request, Root, Routing, all_home::ACROSS, needs::Need, team};
+use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Key, Latest, Outcome, Told, Watchable, contract as c, shapes};
-use skein_lib::{Env, Queue};
+use skein_lib::{Env, List, Queue, Wall};
 
 /// Whether the open launchpad Home has whole answers for its start's reads.
 #[must_use]
@@ -25,6 +25,165 @@ pub fn answered(root: &dyn Root, project: u32) -> bool {
         && team::launchpad_answered(root, project)
         && root.forge().ways(project).is_some()
         && pages.needs().launchpad_answered(inbox, approvals)
+}
+
+/// The last activity from the list's status watch: unknown until delivered, then a time or no activity.
+#[must_use]
+pub fn activity(root: &dyn Root, project: u32) -> Option<Option<Wall>> {
+    for row in &root.pages().projects.statuses {
+        if row.project == project {
+            return row.activity;
+        }
+    }
+    None
+}
+
+/// Change whether the TUI's project list stands, independently of navigation.
+pub fn projects(pages: &mut Pages, env: &Env<Limits>, client: &Client, open: bool, out: &mut Queue<Request>) {
+    pages.projects.open = open;
+    configure_projects(pages, env, client, out);
+}
+
+/// Reconcile the list's reads when the launchpad, its picker, or `me` changes.
+pub fn configure_projects(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    if let Address::Home { project } = pages.address
+        && pages.launchpad
+        && pages.projects.open
+        && pages.home.is_some()
+        && let Some(me) = pages.me(client)
+    {
+        if let Some(inbox) = &pages.inbox {
+            pages.next = pages.next.max(inbox.next);
+        }
+        pages.projects.configure(me, project, &mut pages.next, env.limits.forge, out);
+        if let Some(inbox) = &mut pages.inbox {
+            inbox.next = pages.next;
+        }
+    } else {
+        pages.projects.leave(out);
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct Projects {
+    open: bool,
+    statuses: List<ProjectStatus>,
+}
+
+#[derive(Debug)]
+struct ProjectStatus {
+    project: u32,
+    handle: Option<Handle>,
+    #[expect(clippy::option_option, reason = "a delivered status can hold no activity")]
+    activity: Option<Option<Wall>>,
+}
+
+impl Projects {
+    pub(super) fn new() -> Self {
+        Self { open: false, statuses: List::with_capacity(ACROSS) }
+    }
+
+    fn configure(&mut self, me: &c::Me, current: u32, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
+        let mut statuses = List::with_capacity(ACROSS);
+        let mut opening = Queue::with_capacity(ACROSS);
+        for row in &me.projects {
+            if row.project == current {
+                continue;
+            }
+            if statuses.len() == ACROSS {
+                break;
+            }
+            let status = match self.take(row.project) {
+                Some(status) => status,
+                None => {
+                    let handle = if let Some(subject) = forge::status::watch(row.project, &limits) {
+                        let handle = Handle { asker: Owner::Pages.asker(), number: *next };
+                        *next = next.checked_add(1).expect("page handles fit");
+                        opening.push(Request::Client(jig_client::Event::Watch { handle, subject }));
+                        Some(handle)
+                    } else {
+                        None
+                    };
+                    ProjectStatus { project: row.project, handle, activity: None }
+                }
+            };
+            statuses.push(status).expect("the first ACROSS other projects fit");
+        }
+        self.leave(out);
+        self.statuses = statuses;
+        for request in opening.into_boxed() {
+            out.push(request);
+        }
+    }
+
+    fn take(&mut self, project: u32) -> Option<ProjectStatus> {
+        for (index, row) in self.statuses.iter().enumerate() {
+            if row.project == project {
+                return self.statuses.swap_remove(u32::try_from(index).expect("project index fits"));
+            }
+        }
+        None
+    }
+
+    pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
+        for row in &self.statuses {
+            if let Some(handle) = row.handle {
+                out.push(Request::Client(jig_client::Event::Unwatch { handle }));
+            }
+        }
+        self.statuses.clear();
+    }
+
+    pub(super) fn told(
+        &mut self,
+        told: &Told,
+        client: &Client,
+        limits: forge::Limits,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        let (handle, ended) = match told {
+            Told::Changed { handle } => (*handle, false),
+            Told::Ended { handle, .. } => (*handle, true),
+            Told::Link { .. }
+            | Told::Pending { .. }
+            | Told::Answered { .. }
+            | Told::Kept { .. }
+            | Told::Dropped { .. }
+            | Told::Text { .. }
+            | Told::Page { .. } => return false,
+        };
+        for row in self.statuses.iter_mut() {
+            if row.handle != Some(handle) {
+                continue;
+            }
+            row.activity = if ended {
+                row.handle = None;
+                out.push(Request::Client(jig_client::Event::Unwatch { handle }));
+                None
+            } else {
+                status_activity(client, handle, row.project, limits)
+            };
+            return true;
+        }
+        false
+    }
+}
+
+#[expect(clippy::option_option, reason = "a delivered status can hold no activity")]
+fn status_activity(client: &Client, handle: Handle, project: u32, limits: forge::Limits) -> Option<Option<Wall>> {
+    let document = client.document(handle)?;
+    if document.state == jig_client::State::Ended {
+        return None;
+    }
+    let Latest::Family(record) = document.latest? else { return None };
+    let status = forge::status::document(record, limits)?;
+    if status.project != project {
+        return None;
+    }
+    Some(match status.last_landed.max(status.last_main) {
+        Some(at) => Some(Wall::from_nanos(at)),
+        None => None,
+    })
 }
 
 /// Keep the asking tasks for the displayed needs, without adding reads to browser Home.
@@ -99,7 +258,7 @@ impl LeftOff {
         ] {
             let query = match shapes::template(me, self.project, template) {
                 Some(template) => Some(c::TaskQuery {
-                    parts: skein_lib::List::with_capacity(0),
+                    parts: List::with_capacity(0),
                     project: Some(self.project),
                     requester: Some(c::Requester::Person(me.party.number)),
                     root: None,

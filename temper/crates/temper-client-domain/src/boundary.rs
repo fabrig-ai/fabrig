@@ -30,8 +30,12 @@ pub enum Event {
     Granted {
         grant: skein_lib::Secret,
     },
-    /// The TUI's reads across projects (client/tui/pages/launchpad.md, 2).
+    /// The TUI's launchpad reads (client/tui/pages/launchpad.md, 2).
     Launchpad,
+    /// Whether the TUI's project list stands (client/tui/pages/launchpad.md, 7).
+    Projects {
+        open: bool,
+    },
     /// Offer the terminal once, keeping its watch for the client's lifetime.
     Lends {
         terminal: u64,

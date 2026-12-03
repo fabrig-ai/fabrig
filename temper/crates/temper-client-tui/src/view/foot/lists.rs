@@ -4,7 +4,7 @@ use crate::{Own, PROJECT_INPUT, Scheme, Tui, WalkStep, theme::ThemeChoice, view:
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
-    Decimal, List,
+    Decimal, List, Wall,
     bytes::{concat, copy_of},
 };
 use skein_ui::{Builder, Role, State, phrases::Hole};
@@ -14,33 +14,39 @@ use temper_client_domain::{
     pages::{
         Act,
         chat::Copy,
-        delegation, needs,
+        delegation, launchpad, needs,
         terminal::{Command, Listing},
     },
 };
 use temper_client_view_parts::shared;
+use temper_client_view_words::words::TimeForm;
 
-pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
+pub(super) enum Read {
+    Other(Options),
+    Projects { list: Options, tick: Option<Wall> },
+}
+
+pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: Wall) -> Option<Read> {
     if let Some(quit) = front::quit(root, tui, words) {
-        return Some(quit);
+        return Some(Read::Other(quit));
     }
     if let Some(start) = root.pages().start() {
-        return Some(goal(root, start, words));
+        return Some(Read::Other(goal(root, start, words)));
     }
     if tui.talk_list() {
-        return Some(talk(root, words));
+        return Some(Read::Other(talk(root, words)));
     }
     if tui.theme_list() {
-        return Some(theme(tui, words));
+        return Some(Read::Other(theme(tui, words)));
     }
     if let Some(prompt) = walk(root, tui, words) {
-        return Some(prompt);
+        return Some(Read::Other(prompt));
     }
     if let Some(option) = copy_close(root, words) {
-        return Some(option);
+        return Some(Read::Other(option));
     }
     if let Some(confirmation) = shared::confirmation(root) {
-        return Some(Options {
+        return Some(Read::Other(Options {
             style: look::OPTION,
             close_work: Box::default(),
             why: None,
@@ -65,7 +71,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                 },
             ]),
             escape: Event::Act { act: Act::Cancel },
-        });
+        }));
     }
     if let Some(listing) = root.pages().listing() {
         let task = match root.pages().chat() {
@@ -91,7 +97,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                 })
                 .expect("choices fit");
         }
-        return Some(Options {
+        return Some(Read::Other(Options {
             style: look::OPTION,
             close_work: Box::default(),
             why: None,
@@ -99,13 +105,13 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
             name: copy_of(shared::list_head(listing)),
             items: items.into_boxed(),
             escape: Event::Dismiss,
-        });
+        }));
     }
-    if let Some(projects) = projects(root, tui, words, value) {
+    if let Some(projects) = projects(root, tui, words, value, wall) {
         return Some(projects);
     }
     if let Some(commands) = commands(root, tui, words, value) {
-        return Some(commands);
+        return Some(Read::Other(commands));
     }
     if tui.place().is_some() || root.pages().chat().is_none() || !value.is_empty() {
         return None;
@@ -114,7 +120,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
         return None;
     }
     let question = shared::question(root, words.view())?;
-    question_list(question, tui.aside(), words)
+    Some(Read::Other(question_list(question, tui.aside(), words)?))
 }
 
 fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
@@ -294,7 +300,7 @@ fn talk(root: &Domain, words: &Words) -> Options {
     if let Some(project) = project {
         name = super::project_name(root, Some(project)).unwrap_or_default();
         let areas = temper_client_domain::pages::team::areas(root, project);
-        let shown = temper_client_domain::pages::team::shown_at(root, project, skein_lib::Wall::EPOCH);
+        let shown = temper_client_domain::pages::team::shown_at(root, project, Wall::EPOCH);
         if let Some(facts) = shown.facts() {
             for role in &facts.roles {
                 let held = crate::view::talk::areas(areas.as_ref(), role.task);
@@ -400,19 +406,36 @@ pub fn project_choice(root: &Domain, tui: &Tui, value: &[u8]) -> Option<Result<u
     Some(Err(copy_of(prefix)))
 }
 
-fn projects(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
+fn projects(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: Wall) -> Option<Read> {
     let prefix = value.strip_prefix(PROJECT_INPUT)?;
     let (current, projects) = other_projects(root, tui)?;
+    let mut tick = None;
     let mut items = List::with_capacity(u32::try_from(projects.len()).expect("projects fit"));
     for project in projects {
         if project.project == current {
             continue;
         }
         let count = root.pages().needs().count(root.client(), root.forge().approvals(), project.project);
-        let description = if count.count == 0 {
+        let needing = if count.count == 0 {
             Box::default()
         } else {
             words.say(if count.cut { Word::NeedingCut } else { Word::Needing }, &[Hole::Number(u64::from(count.count))])
+        };
+        let activity = match launchpad::activity(root, project.project) {
+            Some(Some(at)) => {
+                let (dated, next) = words.view().time(TimeForm::Dated, at, wall);
+                tick = [tick, next].into_iter().flatten().min();
+                dated
+            }
+            Some(None) => words.say(Word::ProjectNothingYet, &[]),
+            None => Box::default(),
+        };
+        let description = if needing.is_empty() {
+            activity
+        } else if activity.is_empty() {
+            needing
+        } else {
+            concat(&[&needing, &words.say(Word::Separator, &[]), &activity])
         };
         let name = project.name.bytes();
         items
@@ -426,14 +449,17 @@ fn projects(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Opt
             })
             .expect("projects counted");
     }
-    Some(Options {
-        style: look::COMMAND,
-        close_work: Box::default(),
-        why: None,
-        head: None,
-        name: words.say(Word::Projects, &[]),
-        items: items.into_boxed(),
-        escape: Event::Dismiss,
+    Some(Read::Projects {
+        list: Options {
+            style: look::COMMAND,
+            close_work: Box::default(),
+            why: None,
+            head: None,
+            name: words.say(Word::Projects, &[]),
+            items: items.into_boxed(),
+            escape: Event::Dismiss,
+        },
+        tick,
     })
 }
 

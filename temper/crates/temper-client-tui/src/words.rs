@@ -202,6 +202,7 @@ pub enum Word {
     ProjectCommand,
     Projects,
     ProjectNotFound,
+    ProjectNothingYet,
     TalkingWith,
     RoleNumber,
     StandingRole,
@@ -298,7 +299,7 @@ pub enum Word {
     OfferLost,
     OfferLand,
 }
-pub(crate) const ALL: [Word; 287] = [
+pub(crate) const ALL: [Word; 288] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -493,6 +494,7 @@ pub(crate) const ALL: [Word; 287] = [
     Word::ProjectCommand,
     Word::Projects,
     Word::ProjectNotFound,
+    Word::ProjectNothingYet,
     Word::TalkingWith,
     Word::RoleNumber,
     Word::StandingRole,
@@ -844,6 +846,7 @@ impl Word {
             Self::ProjectCommand => 364,
             Self::Projects => 365,
             Self::ProjectNotFound => 366,
+            Self::ProjectNothingYet => 374,
             Self::TalkingWith => 166,
             Self::RoleNumber => 167,
             Self::StandingRole => 168,
@@ -974,6 +977,7 @@ impl Word {
             Self::TalkHead => (&[b"Talk with a role on ", b""], &[Slot::Title]),
             Self::ProjectCommand => (&[b"Open another project"], &[]),
             Self::Projects => (&[b"Projects"], &[]),
+            Self::ProjectNothingYet => (&[b"nothing yet"], &[]),
             Self::ProjectNotFound => (&[b"No other project is named ", b" \xc2\xb7 /project lists them"], &[Slot::Title]),
             Self::TalkingWith => (&[b"talking with "], &[]),
             Self::RoleNumber => (&[b"role T", b""], &[Slot::Number]),

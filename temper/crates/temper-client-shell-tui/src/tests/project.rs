@@ -83,6 +83,7 @@ fn enter_takes_the_active_project_and_clears_the_box() {
     assert_eq!(host.root.pages().address(), &address);
     assert_eq!(host.words(), b"");
     assert_eq!(menu(&host), None);
+    assert_eq!(host.project_events, [true, false]);
 }
 
 #[test]
@@ -118,4 +119,34 @@ fn escape_lowers_the_project_picker_and_clears_the_box() {
     key(&mut host, Key::Escape);
     assert_eq!(host.words(), b"");
     assert_eq!(menu(&host), None);
+    assert_eq!(host.project_events, [true, false]);
+}
+
+#[test]
+fn typing_project_words_reports_only_the_open_edge() {
+    let mut host = projects_host();
+    for character in "/project ".chars() {
+        key(&mut host, Key::Char(character));
+    }
+    key(&mut host, Key::Char('D'));
+    assert_eq!(host.project_events, [true]);
+}
+
+#[test]
+fn replacing_project_words_reports_the_picker_closed() {
+    let mut host = projects_host();
+    typed(&mut host, b"/project ");
+    typed(&mut host, b"x");
+    assert_eq!(host.project_events, [true, false]);
+}
+
+#[test]
+fn leaving_the_launchpad_reports_the_project_picker_closed() {
+    const CHAT: u64 = 9;
+    let mut host = projects_host();
+    typed(&mut host, b"/project ");
+    let address = Address::Chat { task: CHAT };
+    give(&mut host, Event::Act { act: Act::Go { address: address.clone() } });
+    assert_eq!(host.root.pages().address(), &address);
+    assert_eq!(host.project_events, [true, false]);
 }

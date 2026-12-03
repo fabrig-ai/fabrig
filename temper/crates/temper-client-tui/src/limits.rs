@@ -101,7 +101,13 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let projects = domain.client.domain.projects;
     let project_name = domain.client.domain.text.checked_add(u32::try_from(crate::PROJECT_INPUT.len()).ok()?)?;
     let project_count = Word::Needing.capacity(domain)?.max(Word::NeedingCut.capacity(domain)?);
-    let project_text = projects.checked_mul(project_name.checked_add(project_count)?)?;
+    // The longest English dated form on the terminal is "30 September 2024 12:45".
+    let project_activity = Word::ProjectNothingYet.capacity(domain)?.max(23);
+    let project_item = project_name
+        .checked_add(project_count)?
+        .checked_add(Word::Separator.capacity(domain)?)?
+        .checked_add(project_activity)?;
+    let project_text = projects.checked_mul(project_item)?;
     let foot_nodes = 68_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
     // Up to eight help notes, and the TUI's unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
@@ -117,7 +123,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         // the field, ContentInfo and its paragraph and status text pairs.
         nodes,
         depth: 9,
-        text_per_node: field.max(line).max(most),
+        text_per_node: field.max(line).max(most).max(project_item),
         text_bytes: signing
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,

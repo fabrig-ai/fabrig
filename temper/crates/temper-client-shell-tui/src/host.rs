@@ -162,6 +162,9 @@ pub struct Settings {
 pub struct Host {
     #[cfg(test)]
     events: Vec<core::mem::Discriminant<Event>>,
+    #[cfg(test)]
+    project_events: Vec<bool>,
+    projects_open: bool,
     root: root::Domain,
     state: Option<tui::Tui>,
     view: tui::View,
@@ -229,6 +232,9 @@ impl Host {
         Host {
             #[cfg(test)]
             events: Vec::new(),
+            #[cfg(test)]
+            project_events: Vec::new(),
+            projects_open: false,
             root: root::new(&client, seed),
             state: None,
             view: tui::View::new(&limits.view, words),
@@ -311,6 +317,7 @@ impl Host {
                 | Report::Stage(_)
                 | Report::Lent { .. } => {}
             }
+            self.settle_report(&mut duties);
             self.draw();
             return duties;
         }
@@ -408,6 +415,7 @@ impl Host {
             self.out.clear();
             let mut duties = Duties { answer: duties.answer, unlisten: duties.unlisten, ..Duties::default() };
             self.unlisten(&mut duties);
+            self.settle_report(&mut duties);
             self.draw();
             return duties;
         }
@@ -473,8 +481,7 @@ impl Host {
         self.tell_outcome();
         self.approval(&mut duties);
         self.attend(due);
-        root::settle(&mut self.root, &self.env, &mut self.out);
-        self.route(&mut duties);
+        self.settle_report(&mut duties);
         if self.need.as_ref().is_some_and(|need| matches!(need.phase, Phase::Signing(None))) {
             self.end_local();
         }
@@ -501,6 +508,29 @@ impl Host {
         self.project = None;
         duties.visited = None;
         duties
+    }
+
+    fn settle_report(&mut self, duties: &mut Duties) {
+        let refused = self.refused();
+        if self.closed || self.stopping || refused {
+            if refused && !self.projects_open {
+                return;
+            }
+            self.projects(false);
+        } else if self.projects_open || self.words().starts_with(tui::PROJECT_INPUT) {
+            // Another list or screen can cover the picker despite the prefix.
+            self.build_view();
+            self.projects(self.view.projects_open());
+        }
+        root::settle(&mut self.root, &self.env, &mut self.out);
+        self.route(duties);
+    }
+
+    fn projects(&mut self, open: bool) {
+        if open != self.projects_open {
+            self.projects_open = open;
+            self.step(Event::Projects { open });
+        }
     }
 
     fn attend(&mut self, due: bool) {
@@ -781,6 +811,10 @@ impl Host {
     fn step(&mut self, event: Event) {
         #[cfg(test)]
         self.events.push(core::mem::discriminant(&event));
+        #[cfg(test)]
+        if let Event::Projects { open } = &event {
+            self.project_events.push(*open);
+        }
         root::step(&mut self.root, &self.env, event, &mut self.out);
     }
 
@@ -999,6 +1033,8 @@ impl Host {
             && self.words().starts_with(tui::PROJECT_INPUT)
         {
             self.composer_words(Box::default());
+            // Taking a project clears the picker before the new Home enters.
+            self.projects(false);
         }
         self.act(Act::Go { address });
     }

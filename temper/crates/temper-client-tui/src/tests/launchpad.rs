@@ -2408,6 +2408,87 @@ fn needs_home(local: bool, third: bool) -> (Domain, skein_lib::Token) {
     (root, rail.expect("party-wide watch"))
 }
 
+enum DemoStatus {
+    Unread,
+    Delivered(Option<u64>),
+}
+
+fn project_list_home(needs: bool, activity: DemoStatus) -> Domain {
+    use d::pages::Act;
+    let needs = if needs { project_needs(false, false) } else { List::with_capacity(0) };
+    let (mut root, _) = read_home(
+        Some(true),
+        &[],
+        &[],
+        &needs,
+        None,
+        Address::Home { project: PROJECT },
+        LEDE.as_bytes(),
+        false,
+        None,
+        None,
+    );
+    let mut me = me(false);
+    me.projects.get_mut(1).unwrap().name =
+        c::DocumentText::complete(c::Text::new(b"Demo".as_slice().into(), 32).unwrap());
+    f::deliver(&mut root, skein_lib::Token::new(0), me);
+    f::event(&mut root, Event::Act { action: d::Action::Pages(Act::ChatWords { words: Box::from(*b"/project ") }) });
+    let out = f::event(&mut root, Event::Projects { open: true });
+    if let DemoStatus::Delivered(at) = activity {
+        let subject = d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).unwrap();
+        let watch = project_list_watch(&out, &subject).expect("Demo status watch");
+        let document = w::ProjectStatus { project: OTHER_PROJECT, last_landed: None, last_main: at, ..status(false) };
+        let up = Up::FamilyDelivered { watch, record: family(wire::project_status(&document)), digest: [0; 32] };
+        f::client(&mut root, jig_client::Event::Up { up });
+    }
+    root
+}
+
+fn project_list_watch(out: &Queue<Request>, subject: &Watchable) -> Option<skein_lib::Token> {
+    for request in out {
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: opened, .. } },
+        } = request
+            && opened == subject
+        {
+            return Some(*watch);
+        }
+    }
+    None
+}
+
+#[expect(clippy::manual_find, reason = "find Demo by its menu item role and name without a closure")]
+fn demo_item(view: &crate::View) -> Option<&skein_ui::Node> {
+    for node in view.tree().nodes() {
+        if node.role == Role::MenuItem && node.name.as_deref() == Some(b"/project Demo".as_slice()) {
+            return Some(node);
+        }
+    }
+    None
+}
+
+#[test]
+fn project_picker_words_join_needs_and_dated_activity() {
+    // The epoch was a Thursday. Draw on Saturday after both fixture times.
+    const DAY: u64 = 24 * 60 * MINUTE;
+    const SATURDAY: Wall = Wall::from_nanos(2 * DAY + NOW.as_nanos());
+    const SATURDAY_ACTIVITY: u64 = 2 * DAY + (8 * 60 + 12) * MINUTE;
+    const FRIDAY_ACTIVITY: u64 = DAY + (18 * 60 + 40) * MINUTE;
+    for (needs, activity, expected) in [
+        (true, DemoStatus::Delivered(Some(SATURDAY_ACTIVITY)), "2 need you · today 08:12"),
+        (false, DemoStatus::Delivered(Some(FRIDAY_ACTIVITY)), "Fri 18:40"),
+        (false, DemoStatus::Delivered(None), "nothing yet"),
+        (true, DemoStatus::Unread, "2 need you"),
+        (false, DemoStatus::Unread, ""),
+    ] {
+        let root = project_list_home(needs, activity);
+        let mut view = f::view();
+        crate::build(&mut view, &Tui::new(f::ADDRESS), &root, SATURDAY, &mut Queue::uncapped());
+        let demo = demo_item(&view).expect("Demo's picker item");
+        assert_eq!(demo.description.as_deref().unwrap_or_default(), expected.as_bytes(), "{expected}");
+    }
+}
+
 fn heading(lines: &List<Box<[u8]>>, words: &[u8]) -> Option<usize> {
     for (index, line) in lines.iter().enumerate() {
         if line.as_ref() == words {
