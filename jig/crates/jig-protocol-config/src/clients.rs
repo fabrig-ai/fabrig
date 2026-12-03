@@ -189,11 +189,12 @@ pub(crate) fn check_settings(limits: &crate::Limits, problems: &mut Problems) {
         problems.push(path.member(b"tasks.project_tasks"), crate::What::Bound);
     } else {
         // Price both whole lists at the live bound, plus the DeliveryValue tag.
+        // The codec validates every limit, so use ceilings for fields outside the summary.
         let summary_wire = jig_client_protocol_wire::Limits {
             project_summary_names: summary_tasks,
             project_summary_groups: summary_tasks,
             summary_name_name: NAME_BYTES,
-            ..*wire
+            ..jig_client_protocol_wire::CEILINGS
         };
         if match ProjectSummary::encoded_bound(&summary_wire) {
             Some(bound) => bound >= u64::from(wire.owned_record),
@@ -322,6 +323,15 @@ mod settings_tests {
             );
             problems = Problems::empty();
         }
+    }
+
+    #[test]
+    fn summary_bound_ignores_an_unrelated_wire_ceiling() {
+        let mut limits = crate::stock();
+        limits.clients.wire.subscriptions_entries = jig_client_protocol_wire::CEILINGS.subscriptions_entries + 1;
+        let mut problems = Problems::empty();
+        check_settings(&limits, &mut problems);
+        assert!(problems.is_empty(), "the subscription ceiling does not bound the summary: {problems:?}");
     }
 
     #[test]
