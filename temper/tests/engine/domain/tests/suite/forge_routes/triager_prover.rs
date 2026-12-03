@@ -29,6 +29,8 @@ fn world() -> World {
         },
     )
     .with_goal_closer();
+    // Task, Holdings, Now and Ways fit beside one another.
+    world.env.limits.brief.sections = 4;
     world.env.limits.tasks.message_bytes = 1024;
     world.env.limits.tasks.inbox_bytes = 8192;
     world.env.limits.call_records = 8;
