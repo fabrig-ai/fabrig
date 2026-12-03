@@ -120,11 +120,15 @@ fn a_triagers_timer_defers_the_heard_finding_until_it_wakes_owed() {
 #[test]
 fn an_unmet_task_watch_returns_an_unheard_finding_to_the_reminder_pace() {
     let (mut world, triager) = red_findings::project_two_triager();
+    let tasks::Party::Person(requester) = live_task(&world, triager.task).requester else {
+        panic!("the triager's requester is a person")
+    };
     let mut delegate =
         temper_engine_domain_world::fixtures::report_delegate(b"Compare a related finding", Box::new([]));
-    delegate.authority = live_task(&world, triager.task).authority.clone();
+    delegate.executor = tasks::Executor::Person(tasks::PersonAddress::Person(requester));
+    delegate.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
+    delegate.authority.tools = tasks::Tools(0);
     delegate.authority.budget.spend = 1;
-    delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     let answer = world.scripted_call(&triager, 60, engine::Tool::Delegate { batch: Box::new([delegate]) });
     let engine::CallAnswer::Delegated(made) = answer else { panic!("watched delegate made: {answer:?}") };
     let watched = made[0].task;

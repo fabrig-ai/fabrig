@@ -75,9 +75,13 @@ fn triager_world(
 ) -> (World, u64) {
     let mut world = tier_runs::findings_world_with(tier_runs::Tier { wait, ..tier_runs::Tier::default() })
         .with_sign_in_lifetime(lifetime);
-    if let TriagerRun::Incident { brief: Some(brief) } = run {
-        world.env.limits.tasks.run_inbox = 1;
-        world.env.limits.brief.budgets.holdings = brief;
+    if let TriagerRun::Incident { brief } = run {
+        // Task, Holdings, Now and Ways fit beside one another.
+        world.env.limits.brief.sections = 4;
+        if let Some(brief) = brief {
+            world.env.limits.tasks.run_inbox = 1;
+            world.env.limits.brief.budgets.holdings = brief;
+        }
     }
     world.env.limits.forge.findings_per_project = bound;
     world.env.limits.tasks.project_goals = world.env.limits.tasks.project_goals.max(bound);

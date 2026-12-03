@@ -84,6 +84,10 @@ pub(super) fn project_two(
     existing: Option<forge::Decided>,
 ) -> (World, engine::Assignment) {
     let mut world = repair_world(2, true, existing.as_ref().map(|_| 1), None);
+    // Task, Holdings, Now and Ways fit beside one another.
+    world.env.limits.brief.sections = 4;
+    let client = world.env.limits.forge.client;
+    let mut world = world.with_forge_client(client);
     let mut rows = vec![landing_row(2, landing())];
     rows.extend(
         findings
