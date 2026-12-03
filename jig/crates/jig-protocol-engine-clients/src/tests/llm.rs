@@ -121,6 +121,22 @@ fn a_template_s_and_a_task_s_choice_are_named_by_configuration() {
 }
 
 #[test]
+fn an_ended_tasks_unnameable_model_does_not_hide_its_result() {
+    use jig_domain_core_vocabulary::{documents::PhaseLine, reads::EndedValue};
+
+    let models = fixtures::models();
+    let models = &models[..1]; // The archived choice still names its missing subagent's number.
+    let mut ended = fixtures::ended_task();
+    let EndedValue::Task { document, .. } = &mut ended.value else { panic!("ended task fixture") };
+    document.chip.phase = PhaseLine::Ended;
+    let expected = translate::objects::ended(&ended, models, &w::CEILINGS).unwrap();
+
+    let EndedValue::Task { document, .. } = &mut ended.value else { panic!("ended task fixture") };
+    document.llm = Some(task_choice());
+    assert_eq!(translate::objects::ended(&ended, models, &w::CEILINGS).unwrap(), expected);
+}
+
+#[test]
 fn configured_models_past_the_wire_or_named_twice_cannot_start_the_component() {
     let env = fixtures::env();
     let quick = fixtures::models().get(1).unwrap().clone();

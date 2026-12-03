@@ -16,6 +16,8 @@ use jig_test_domain as root;
 use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
+pub(super) mod effort_replay;
+
 fn configured(count: u32) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = configuration();
     limits.engine.settings.alternatives = 7;
@@ -796,6 +798,10 @@ fn reordering_efforts_moves_the_task_without_rebinding_its_token() {
     assert_eq!(row.settings, tasks::SettingsRevision { task: 2, run: None });
     assert_eq!(row.llm(), admitted.as_ref());
     assert_eq!(row.effort_names(), Some(saved.as_slice()));
+    let signed = sign_in(&mut world);
+    let document = super::settings::settings_task_document(&mut world, signed, task);
+    assert_eq!(document.settings.expect("task revision").task, 2);
+    assert_eq!(document.llm.expect("admitted choice").first.main.effort, skein_lib::Name::from_checked(b"high"));
 }
 
 #[test]
@@ -836,8 +842,19 @@ fn running_moves_keep_revisions_held_by_a_later_effort_and_by_absence() {
     let still_running = world.assigned.as_ref().expect("the held run continued");
     assert_eq!((still_running.task, still_running.run.revision), (later, 1));
     assert_eq!(still_running.run.policy, old_policy);
+    let held = super::settings::settings_task_document(&mut world, signed, later).llm.expect("held choice");
+    assert_eq!(held.later.expect("later choice").subagents[0].effort, skein_lib::Name::from_checked(b"low"));
     fixtures::finish_chat(&mut world, 0, b"Done under the held charter");
-    for _ in [sibling, absent] {
+    for (task, revision, effort) in [(sibling, 3, Some(b"high".as_slice())), (absent, 2, None)] {
+        let prepared = world.assigned.as_ref().expect("next assignment");
+        assert_eq!((prepared.task, prepared.run.revision), (task, revision));
+        assert_eq!(prepared.run.policy.model.effort.as_deref(), effort);
+        let document = super::settings::settings_task_document(&mut world, signed, task);
+        assert_eq!(document.settings.expect("task revision").task, revision);
+        assert_eq!(
+            document.llm.expect("explicit choice").first.main.effort,
+            effort.and_then(skein_lib::Name::from_checked)
+        );
         fixtures::finish_chat(&mut world, 0, b"Done");
     }
 }

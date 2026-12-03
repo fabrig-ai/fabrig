@@ -327,7 +327,13 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
         assert_eq!(settings.template(1).expect("chat template").llm.as_ref(), Some(&template_choice));
         let signed = sign_in(&mut world);
         let task = settings_task_document(&mut world, signed, task);
-        assert_eq!(task.llm.as_ref(), Some(&task_choice));
+        let llm = task.llm.expect("retained choice");
+        assert_eq!(llm.first.main.model, COLLISION_INDEX);
+        assert_eq!(llm.first.main.effort, skein_lib::Name::from_checked(b"high"));
+        assert_eq!(llm.first.main.speed, None);
+        assert!(llm.first.subagents.is_empty());
+        assert_eq!(llm.later, None);
+        assert_eq!(llm.account, None);
         assert_eq!(task.authority.models, models);
     }
 }
@@ -2179,7 +2185,7 @@ fn an_unheld_task_or_run_revision_refuses_the_start_naming_the_task() {
     }
 }
 
-fn resume_host_after_restart(world: &mut World) {
+pub(super) fn resume_host_after_restart(world: &mut World) {
     ready_host(world);
     world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
@@ -2189,7 +2195,7 @@ fn resume_host_after_restart(world: &mut World) {
     })));
 }
 
-fn seed_restart_accounts(world: &mut World) {
+pub(super) fn seed_restart_accounts(world: &mut World) {
     // first_start_with_accounts preloads this fake's rows into the first core;
     // a cold start needs the same account fixture in the store.
     world.seed(jig_test_profile::fixtures::account_rows(&configuration().0.core.settings.llm_providers));
@@ -2664,13 +2670,13 @@ fn a_conversation_moves_at_its_next_turn_and_one_whose_charter_is_removed_stays(
     }
 }
 
-fn conversation_answer(world: &mut World, words: &[u8]) {
+pub(super) fn conversation_answer(world: &mut World, words: &[u8]) {
     let read = world.assigned.as_ref().expect("conversation run").messages.last().map(|word| word.number);
     world.turn(1, 0, read, words);
     fixtures::finish_chat(world, 0, words);
 }
 
-fn settings_task_document(world: &mut World, signed: u64, task: u64) -> documents::Task {
+pub(super) fn settings_task_document(world: &mut World, signed: u64, task: u64) -> documents::Task {
     let reads::Answer::Document(document) = client_read(world, signed, reads::Read::Task { task }) else {
         panic!("live task document")
     };

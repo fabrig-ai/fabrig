@@ -258,6 +258,19 @@ pub fn document(value: &d::Task, models: &[crate::Model], limits: &w::Limits) ->
     let subscriptions =
         owner::subscriptions(&value.subscriptions, limits.subscriptions_entries.min(w::CEILINGS.subscriptions_entries));
     let cut = value.cut || subscriptions.entries.len() < value.subscriptions.len();
+    let llm = match super::llm::task_choice(value.llm.as_ref(), models) {
+        Ok(choice) => choice,
+        // A stock return can leave the archived model number without a wire name.
+        // Do not relabel it as the returned model or lose the task and its result.
+        Err(problem)
+            if value.chip.phase == d::PhaseLine::Ended
+                && problem.path == w::paths::MODEL_EFFORT_MODEL
+                && problem.reason == skein_codec::Reason::Bound =>
+        {
+            None
+        }
+        Err(problem) => return Err(problem),
+    };
     Ok(w::Task {
         work: value.work,
         recipe: value.recipe.clone(),
@@ -277,7 +290,7 @@ pub fn document(value: &d::Task, models: &[crate::Model], limits: &w::Limits) ->
         settings: settings(value.settings),
         dependency_facts: chips::dependencies(&value.dependency_facts),
         unread: unread(&value.unread),
-        llm: super::llm::task_choice(value.llm.as_ref(), models)?,
+        llm,
         kept_account: value.kept_account,
         run_wait: super::task_wait::waiting(value.run_wait),
         label: value.label,

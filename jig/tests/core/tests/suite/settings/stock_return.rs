@@ -150,7 +150,9 @@ fn a_stock_return_moves_and_saves_live_work_once() {
         panic!("ended task")
     };
     let reads::EndedValue::Task { document, .. } = ended.value else { panic!("ended task document") };
-    assert_eq!(document.llm.expect("retained ended choice").main.model, COLLISION_INDEX);
+    let main = document.llm.expect("retained ended choice").first.main;
+    assert_eq!(main.model, COLLISION_INDEX);
+    assert_eq!(main.effort, skein_lib::Name::from_checked(b"high"));
 }
 
 fn set_model(value: settings::CatalogueModel) -> settings::Item {

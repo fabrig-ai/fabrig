@@ -109,10 +109,11 @@ impl Core {
             Some(charter) => Some(&charter.policy),
             None => None,
         };
+        let archived = if let tasks::Phase::Ended(_) = row.phase { row.effort_names().is_some() } else { false };
         let selection = Selection { settings: self.settings.configured(), policy, efforts: Efforts::of(row) };
-        let first = selection.document_group(choice.main, &choice.subagents)?;
+        let first = selection.document_group(choice.main, &choice.subagents, archived)?;
         let later = match choice.later {
-            Some(later) => Some(selection.document_group(later.main, &later.subagents)?),
+            Some(later) => Some(selection.document_group(later.main, &later.subagents, archived)?),
             None => None,
         };
         Some(TaskLlm { first, later, account: choice.account })
@@ -602,23 +603,30 @@ impl Selection<'_> {
         Some(model)
     }
 
-    fn document_group(&self, main: tasks::ModelEffort, subagents: &[tasks::ModelEffort]) -> Option<TaskLlmGroup> {
-        let main = self.document_model(main)?;
+    fn document_group(
+        &self,
+        main: tasks::ModelEffort,
+        subagents: &[tasks::ModelEffort],
+        archived: bool,
+    ) -> Option<TaskLlmGroup> {
+        let main = self.document_model(main, archived)?;
         let mut shown = List::with_capacity(u32::try_from(subagents.len()).expect("bounded sub-agents"));
         for subagent in subagents {
-            shown.push(self.document_model(*subagent)?).expect("same capacity");
+            shown.push(self.document_model(*subagent, archived)?).expect("same capacity");
         }
         Some(TaskLlmGroup { main, subagents: shown.into_boxed() })
     }
 
-    fn document_model(&self, chosen: tasks::ModelEffort) -> Option<TaskModel> {
-        let configured = self.settings.models.get(usize::from(chosen.model))?;
-        if configured.is_hole() {
-            return None;
-        }
-        let held = match self.policy {
-            Some(policy) => charter_model(policy, &configured.name),
-            None => None,
+    fn document_model(&self, chosen: tasks::ModelEffort, archived: bool) -> Option<TaskModel> {
+        let held = match self.settings.models.get(usize::from(chosen.model)) {
+            Some(configured) if !configured.is_hole() => match self.policy {
+                Some(policy) => charter_model(policy, &configured.name),
+                None => None,
+            },
+            // A stock return leaves ended choices at their recorded number. The
+            // saved name can still be read even when the catalogue has a hole.
+            Some(_) | None if archived => None,
+            Some(_) | None => return None,
         };
         let effort = self.efforts.resolve(chosen, held).ok()?;
         Some(TaskModel { model: chosen.model, effort, speed: chosen.speed })
