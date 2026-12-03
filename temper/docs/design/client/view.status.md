@@ -5,6 +5,7 @@
 
 
 
+- **Not yet:** 4: a part whose watch's delivery was too large draws as before, its held document or its loading, never "This couldn't be shown".
 - **Not yet:** 6: the *dated* form, `TimeForm::Dated` [in flight: change 784].
 - **Departs:** 1: at 760 px and under, `temper.css` hides the accounts' and the
   playground's banners on every chat's page and `NewChat`

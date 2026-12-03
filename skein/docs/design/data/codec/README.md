@@ -332,6 +332,14 @@ For each family:
   the module re-exports `Record`. A `?` carrying one family's refusal
   into another's result does not compile, so no refusal is named by
   the wrong family's table.
+- **A path's bound.** `Limits::bound(&self, path: Path) -> Option<u32>`
+  reads back the limit the field a path names is judged by: its length,
+  or for a list its count, the first limit the family lists for that
+  path, since a list whose items are bounded too names both by its one
+  path; none for a path no limit names (a tag, a version, a tail, a
+  fixed width). So a step that refuses for a bound can say the bound
+  beside the field, without a table of its own (jig's
+  `client/domain/client/watches.md`, 1).
 
 For each record and enumeration:
 

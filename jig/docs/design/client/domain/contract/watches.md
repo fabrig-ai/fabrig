@@ -106,7 +106,12 @@ new `me` watch, including after restart.
   `documents.md`, 3) is refused as unknown at admission, never as busy, since opening
   again would not mend it: the client ends the handle (../client/watches.md, 1).
   A delivery that cannot be made ends the watch, as its subject gone.
-  An answer of its own is open (`README.md`, section 9).
+  So does a delivery, or a run's text, that the clients component cannot
+  translate or encode within the wire's bounds: it ends that watch
+  alone, and the operator's journal says why
+  (`../../../protocol/client/README.md`, section 5), while the stream and
+  its other watches go on; `me`'s, the stream's own, still ends the
+  stream. An answer of its own is open (`README.md`, section 9).
 - **An application's subject names its owner, its scope and its
   window,** as an application's read does: its owner by its number, the
   scope a project, the deployment, or the party's own (1.5). The core
