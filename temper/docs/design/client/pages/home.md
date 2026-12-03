@@ -114,7 +114,7 @@
     whichever commits first. A look that starts a new sitting while the
     page stays open moves nothing either; the next entry shows it (2,
     *Shown again past a sitting*). Later deliveries bring the rest: a
-    landing, a brief, `queued`, `read`, `writing`.
+    landing, a brief, `queued`, `read`, `writing`, `brief_deferred`.
   - *Its mode,* `pages::home::Mode`, Brief or Dashboard, from the read
     mark (`../../domain/forge/attention.md`, 2, `Looked`'s `read`), taken
     once an entry's first `status` delivery is in: Dashboard where `read`
@@ -122,8 +122,8 @@
     person having read their brief in this sitting; otherwise Brief, but
     Dashboard where the sitting has nothing to brief: nothing landed since
     it (`main` equal to the kept `seen_main`), no brief new to it (*The
-    brief*) and none being written (`writing` false), since Brief would
-    only say when the last piece of work landed. No mode is kept apart
+    brief*) and none deferred or being written, since Brief would only
+    say when the last piece of work landed. No mode is kept apart
     from the mark, so a reload, or a laptop and a phone, open on the same
     mode. Within an entry the switch changes it and a Refresh opens
     Brief; a delivery never does. Before the first delivery, or with the
@@ -208,9 +208,9 @@
     18:02", its `at` by `../view.md`, 6's *clock*, `temper-home-byline`,
     12 px in the faint colour. With no brief shown, while one is being
     written, the points' room holds pale points and the byline is its
-    writing form, with the run's time (`home-writing.md`, 1); else the
-    room is empty and no byline, or *where nothing pays*' line, which
-    wins but at a Refresh.
+    writing form, with the run's time (`home-writing.md`, 1); for a
+    deferred brief only the byline says why. *Where nothing pays*' line
+    wins but at a Refresh. Otherwise the room is empty and has no byline.
   - *where nothing pays* (`../../draft/brief-per-person.md`, 3): with no
     brief shown and the document's `unpaid` true, the person's last run
     having found no account to pay for it or no room in their pool

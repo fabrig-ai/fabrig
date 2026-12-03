@@ -1188,7 +1188,8 @@ fn rows_written_before_main_counts_default_them_to_zero() {
     let before = fixtures::layouts::BINARY
         .replace(" main: u64 = 0", "")
         .replace(" last_main: u64 = 0", "")
-        .replace(" seen_main: u64 = 0 next_seen_main: u64 = 0", "");
+        .replace(" seen_main: u64 = 0 next_seen_main: u64 = 0", "")
+        .replace(" brief_deferred: option bool = none", "");
     assert_ne!(before, fixtures::layouts::BINARY);
     let mut previous = Dev::with_layout(&before);
     let at = Wall::from_nanos(123);
@@ -1205,6 +1206,7 @@ fn rows_written_before_main_counts_default_them_to_zero() {
         next_seen_main: 3,
         read: None,
         read_main: 0,
+        brief_deferred: Some(true),
     };
     let brief = d::Brief {
         points: Box::new([b"Earlier brief".as_slice().into()]),
@@ -1233,7 +1235,7 @@ fn rows_written_before_main_counts_default_them_to_zero() {
         (
             "looked",
             d::Stored::Looked(looked.clone()),
-            d::Stored::Looked(d::Looked { seen_main: 0, next_seen_main: 0, ..looked }),
+            d::Stored::Looked(d::Looked { seen_main: 0, next_seen_main: 0, brief_deferred: None, ..looked }),
         ),
         (
             "person_brief",

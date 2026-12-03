@@ -1,7 +1,12 @@
 # brief-per-person: status
 
-2026-11-18. Where the design lags or departs from [brief-per-person.md](brief-per-person.md).
+2026-12-03. Where the design lags or departs from [brief-per-person.md](brief-per-person.md).
 
+- **Design departs:** 2, decided by goal 32525's design on 2026-12-03,
+  as requested: the boundary still decides what is due, but a brief
+  blocked only by its hour can start on a later look in that same
+  sitting (`../domain/forge/attention.md`, 3). This keeps the cooldown and
+  the one automatic attempt without leaving Home empty for the sitting.
 - **Design departs:** 3, decided by goal 8126's design on 2026-11-18, keeping the draft's intent, for the user to see:
   - 3: a run is unpaid where its agent's run waits naming no account, read from jig's run choice as the agent is made (`../domain/forge/attention.md`, 3, *When nothing pays*), where the draft has any wait on an account. A run waiting on an account that serves the person but isn't usable now (limited, or its source on no host with room) waits and writes its brief when it can, with no line, because an account does pay for it then.
   - 3: an unpaid run is ended at once, its agent cancelled and its reservation given back, where the draft has it wait. A run left waiting with no account would hold the person's pool for good, one more each sitting, and all would run at once when an account came; the next sitting asks again.

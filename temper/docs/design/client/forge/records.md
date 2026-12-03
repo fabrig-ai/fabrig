@@ -460,7 +460,8 @@
     into main in the 26 hours before the read, oldest first;
   - `writing_since`, option, none when absent: the wall at which that
     run began, none where `writing` is false, so that Home says how long
-    the brief has been written (`../pages/home-writing.md`, 1).
+    the brief has been written (`../pages/home-writing.md`, 1);
+  - `brief_deferred`, bool, a brief deferred by cooldown for this sitting.
 
   Times are nanoseconds since the epoch. It is marked with the subject
   `changes`, and at a look, a run asked and a brief. A field moved here

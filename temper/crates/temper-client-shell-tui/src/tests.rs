@@ -3932,6 +3932,7 @@ fn brief_document() -> w::Owned {
         writing: false,
         recent_main: List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         previous: Some(0),
         seen: 0,
         seen_main: 0,

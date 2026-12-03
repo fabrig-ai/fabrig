@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xbb, 0xd3, 0x06, 0xab, 0xee, 0xae, 0x85, 0xf2, 0x61, 0xd3, 0xa1, 0xae, 0x1b, 0x21, 0xd5, 0x68, 0x35, 0xc7, 0x98,
-    0xd7, 0x6b, 0xa9, 0xbc, 0xc6, 0xd1, 0x6b, 0xc1, 0x85, 0x41, 0xd2, 0x45, 0x49,
+    0x4f, 0xad, 0x07, 0x19, 0x36, 0xca, 0x3e, 0xb5, 0xf1, 0xb1, 0x12, 0x33, 0x88, 0x2d, 0x18, 0xa1, 0x76, 0xd4, 0x05,
+    0x48, 0xb7, 0xe5, 0xec, 0xd2, 0x99, 0xe0, 0x2c, 0x0f, 0x9b, 0x83, 0x94, 0xf3,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4724,6 +4724,7 @@ pub mod paths {
     pub const LOOKED_NEXT_SEEN_MAIN: Path = Path::new("Looked.next_seen_main");
     pub const LOOKED_READ: Path = Path::new("Looked.read");
     pub const LOOKED_READ_MAIN: Path = Path::new("Looked.read_main");
+    pub const LOOKED_BRIEF_DEFERRED: Path = Path::new("Looked.brief_deferred");
     pub const LOOKED_TAIL: Path = Path::new("Looked (tail)");
     pub const AWAY_PARTY: Path = Path::new("Away.party");
     pub const AWAY_PROJECT: Path = Path::new("Away.project");
@@ -36527,6 +36528,7 @@ pub struct Looked {
     pub next_seen_main: u64,
     pub read: Option<u64>,
     pub read_main: u64,
+    pub brief_deferred: Option<bool>,
 }
 
 // Record: Looked.
@@ -36544,11 +36546,13 @@ impl Looked {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 9 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 6, 7, 8, 10, 11] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 6, 7, 8, 10, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 78;
+    pub const ENCODED_AT_ZERO: u64 = 80;
 }
 
 impl Record for Looked {
@@ -36583,6 +36587,7 @@ impl Record for Looked {
         field::write(field::U64, &self.next_seen_main, limits, out, paths::LOOKED_NEXT_SEEN_MAIN)?;
         field::write(field::Optional { item: field::U64 }, &self.read, limits, out, paths::LOOKED_READ)?;
         field::write(field::U64, &self.read_main, limits, out, paths::LOOKED_READ_MAIN)?;
+        field::write(field::Optional { item: field::Boolean }, &self.brief_deferred, limits, out, paths::LOOKED_BRIEF_DEFERRED)?;
         Ok(())
     }
 
@@ -36598,6 +36603,7 @@ impl Record for Looked {
             next_seen_main: field::read(field::U64, limits, reader, paths::LOOKED_NEXT_SEEN_MAIN)?,
             read: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LOOKED_READ)?,
             read_main: field::read(field::U64, limits, reader, paths::LOOKED_READ_MAIN)?,
+            brief_deferred: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::LOOKED_BRIEF_DEFERRED)?,
         })
     }
 }

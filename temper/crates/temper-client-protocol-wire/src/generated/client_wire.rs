@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x68, 0xf3, 0xd4, 0x90, 0x73, 0x6a, 0xf1, 0x3e, 0x6b, 0xd4, 0x12, 0xf7, 0x4f, 0x10, 0x83, 0x63, 0x0c, 0x0b, 0x82,
-    0x8e, 0xfd, 0x96, 0xe6, 0xdf, 0xc3, 0x75, 0x7f, 0x35, 0x07, 0x86, 0x21, 0xba,
+    0xb6, 0x2e, 0x74, 0x42, 0x38, 0x33, 0xf3, 0xae, 0x8e, 0x9b, 0x36, 0xf9, 0x40, 0xc5, 0xfb, 0xe0, 0xec, 0xe5, 0x23,
+    0x1b, 0xd1, 0xfa, 0x71, 0x49, 0x62, 0x24, 0xae, 0x03, 0x0d, 0x28, 0x90, 0x36,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4551,6 +4551,7 @@ pub mod paths {
     pub const PROJECT_STATUS_WRITING: Path = Path::new("ProjectStatus.writing");
     pub const PROJECT_STATUS_RECENT_MAIN: Path = Path::new("ProjectStatus.recent_main");
     pub const PROJECT_STATUS_WRITING_SINCE: Path = Path::new("ProjectStatus.writing_since");
+    pub const PROJECT_STATUS_BRIEF_DEFERRED: Path = Path::new("ProjectStatus.brief_deferred");
     pub const PROJECT_STATUS_VERSION: Path = Path::new("ProjectStatus (version)");
     pub const PROJECT_STATUS_TAIL: Path = Path::new("ProjectStatus (tail)");
     pub const WATCHING_WATCH: Path = Path::new("Watching.watch");
@@ -35381,6 +35382,7 @@ impl Record for StatusBrief {
 
 // Type: ProjectStatus.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
 pub struct ProjectStatus {
     pub project: u32,
     pub landed: u64,
@@ -35400,6 +35402,7 @@ pub struct ProjectStatus {
     pub writing: bool,
     pub recent_main: List<u64>,
     pub writing_since: Option<u64>,
+    pub brief_deferred: bool,
 }
 
 // Record: ProjectStatus.
@@ -35430,11 +35433,12 @@ impl ProjectStatus {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_status_recent_main), item: 21, size: size_of::<u64>() },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 23 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 22, 24] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 22, 24, 25] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 139;
+    pub const ENCODED_AT_ZERO: u64 = 140;
 }
 
 impl Record for ProjectStatus {
@@ -35478,6 +35482,7 @@ impl Record for ProjectStatus {
         field::write(field::Boolean, &self.writing, limits, out, paths::PROJECT_STATUS_WRITING)?;
         field::write(field::Sequence { limit: limits.project_status_recent_main.min(CEILINGS.project_status_recent_main), minimum: 8, item: field::U64 }, &self.recent_main, limits, out, paths::PROJECT_STATUS_RECENT_MAIN)?;
         field::write(field::Optional { item: field::U64 }, &self.writing_since, limits, out, paths::PROJECT_STATUS_WRITING_SINCE)?;
+        field::write(field::Boolean, &self.brief_deferred, limits, out, paths::PROJECT_STATUS_BRIEF_DEFERRED)?;
         Ok(())
     }
 
@@ -35502,6 +35507,7 @@ impl Record for ProjectStatus {
             writing: field::read(field::Boolean, limits, reader, paths::PROJECT_STATUS_WRITING)?,
             recent_main: field::read(field::Sequence { limit: limits.project_status_recent_main.min(CEILINGS.project_status_recent_main), minimum: 8, item: field::U64 }, limits, reader, paths::PROJECT_STATUS_RECENT_MAIN)?,
             writing_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::PROJECT_STATUS_WRITING_SINCE)?,
+            brief_deferred: field::read(field::Boolean, limits, reader, paths::PROJECT_STATUS_BRIEF_DEFERRED)?,
         })
     }
 }
