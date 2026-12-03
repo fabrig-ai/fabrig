@@ -163,6 +163,9 @@ read.
   - `writing`, whether a run of the watcher's is in flight: their
     `PersonBrief.running` some and under an hour old at the read (3,
     *In flight*); false with no row;
+  - `writing_since`, the wall at which that run began, its `running`'s
+    `since`, the wall of the decision that asked it, where `writing`
+    holds; none where it doesn't, and with no row;
   - `recent_main`, the row's, the walls 26 hours or more before the read
     left out; empty with no row;
   - `queued`, the project's changes the subject `changes` counts
