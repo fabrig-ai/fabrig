@@ -1104,19 +1104,10 @@ fn an_ending_chat_refreshes_the_first_closed_page_and_remains_listed() {
 fn a_suggestion_replaces_new_chat_with_its_conversation() {
     let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
     page.pages.suggest(&fixtures::env(&fixtures::limits()), page.root.client(), b"My suggestion", &mut page.out);
-    let task = page.task();
-    assert_eq!(task.spec.words.bytes(), b"My suggestion");
-    let key = page.pages.chats().expect("chats").start.expect("pending suggestion");
-    let mut tasks = List::with_capacity(CREATED_TASKS);
-    tasks.push(fixtures::acts::TASK).unwrap();
-    page.event(crate::pages::Event::Told {
-        told: Told::Answered {
-            key,
-            outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Done(Outcome::Made {
-                what: Made::Tasks { tasks },
-            }))),
-        },
-    });
+    let (key, start) = sent_copy(&mut page);
+    assert_eq!(start.words.as_ref(), b"My suggestion");
+    assert_eq!(page.pages.chats().unwrap().start, Some(key));
+    answer_copy(&mut page, key, made_copy());
     assert_eq!(page.out.pop(), Some(Request::Replace { address: crate::Address::Chat { task: fixtures::acts::TASK } }));
 }
 
@@ -1215,21 +1206,6 @@ fn settings_selects_the_newest_open_asking_chat() {
     }
 }
 
-fn start_answer(page: &mut Page) {
-    let key = page.pages.chats().unwrap().start.unwrap();
-    let mut tasks = List::with_capacity(1);
-    tasks.push(fixtures::acts::TASK).unwrap();
-    page.event(crate::pages::Event::Told {
-        told: Told::Answered {
-            key,
-            outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Done(Outcome::Made {
-                what: Made::Tasks { tasks },
-            }))),
-        },
-    });
-    while page.out.pop().is_some() {}
-    page.event(crate::pages::Event::Went { address: crate::Address::Chat { task: fixtures::acts::TASK } });
-}
 #[test]
 fn asking_how_sends_once_without_touching_the_composer() {
     use crate::{Address, pages::Act};
@@ -1336,10 +1312,16 @@ fn moving_between_new_chat_and_the_list_keeps_the_start() {
 fn a_suggested_request_takes_no_draft() {
     let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
     page.pages.suggest(&fixtures::env(&fixtures::limits()), page.root.client(), b"Suggestion", &mut page.out);
-    assert_eq!(page.task().spec.words.bytes(), b"Suggestion");
-    start_answer(&mut page);
-    assert_eq!(page.pages.chat().unwrap().mode, crate::pages::chat::document::Mode::Chat);
-    assert!(!page.pages.chat().unwrap().writing);
+    let (key, start) = sent_copy(&mut page);
+    assert_eq!(start.words.as_ref(), b"Suggestion");
+    answer_copy(&mut page, key, made_copy());
+    let address = crate::Address::Chat { task: fixtures::acts::TASK };
+    assert_eq!(page.out.pop(), Some(Request::Replace { address: address.clone() }));
+    page.event(crate::pages::Event::Went { address });
+    let chat = page.pages.chat().unwrap();
+    assert_eq!(chat.mode, crate::pages::chat::document::Mode::Chat);
+    assert!(!chat.writing);
+    assert!(chat.draft.is_none());
 }
 #[test]
 fn opening_and_filtering_chats_read_no_notes() {

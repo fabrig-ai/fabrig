@@ -39,9 +39,14 @@ fn first_page(host: &mut Host, duties: Duties, number: u64, question: &str, posi
 }
 
 fn deliver_task(host: &mut Host, watch: u64, number: u64, question: &str, position: u64) -> Duties {
+    let chip = chat_chip_with_delegates(number, question.as_bytes(), w::RunStage::Idle, Some(0));
+    deliver_chat(host, watch, chip, question, position)
+}
+
+fn deliver_chat(host: &mut Host, watch: u64, chip: w::Chip, question: &str, position: u64) -> Duties {
     let mut task = records::task_record();
     task.project = 3;
-    task.chip = chat_chip_with_delegates(number, question.as_bytes(), w::RunStage::Idle, Some(0));
+    task.chip = chip;
     task.spec.specification.words.bytes = question.as_bytes().into();
     task.activity = position;
     task.made = 0;
@@ -261,8 +266,12 @@ fn a_send_in_a_new_chat_honours_its_end_request() {
 #[test]
 fn opening_in_all_shows_the_draft_from_its_head() {
     use root::pages::chat::document::Mode;
-    let (mut host, duties) = ask_from_launchpad(LONG_QUESTION);
-    let (_, read, arrived) = first_page(&mut host, duties, CHAT, LONG_QUESTION, FINISHED);
+    let (mut host, _, _) = signed_host(true);
+    let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
+    let duties = admit_watches(&mut host, duties);
+    let watch = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
+    let read = read_exchange(&duties, "activity");
+    let arrived = deliver_chat(&mut host, watch, reply_chip(CHAT, LONG_QUESTION.as_bytes()), LONG_QUESTION, FINISHED);
     let notes = read_exchange(&arrived, "notes");
     read_reply(&mut host, notes, &w::ReadValue::Notes(pane_document()));
     finished(&mut host, read, vec![assistant_text(&paragraphs(LONG_PARAGRAPHS, LONG_LAST))]);

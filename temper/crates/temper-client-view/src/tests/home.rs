@@ -1363,17 +1363,21 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
         c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })),
     );
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let link = f::find(view.tree(), Role::Link, b"Ask temper").unwrap();
-        assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/chats/9".as_slice()));
-        assert_eq!(
-            crate::act(&mut view, link, Act::Press),
-            Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chat { task } }))
-        );
-        let menu = f::find(view.tree(), Role::MenuItem, b"Ask temper").unwrap();
-        assert_eq!(
-            crate::act(&mut view, menu, Act::Press),
-            Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chat { task } }))
-        );
+        let mut links = List::uncapped();
+        for node in view.tree().nodes() {
+            if node.role == Role::Link && node.name.as_deref() == Some(b"Ask temper") {
+                links.push(node.id).unwrap();
+            }
+        }
+        assert!(!links.is_empty(), "the rail links to Ask temper");
+        assert!(f::find(view.tree(), Role::MenuItem, b"Ask temper").is_none());
+        for &link in &links {
+            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/chats/9".as_slice()));
+            assert_eq!(
+                crate::act(&mut view, link, Act::Press),
+                Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chat { task } }))
+            );
+        }
         let text = f::main_text(view.tree());
         assert!(skein_lib::bytes::find(&text, b"Hello").is_none(), "the watched row is not drawn on Settings");
     }

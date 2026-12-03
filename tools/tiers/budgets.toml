@@ -499,6 +499,12 @@ by = "the user, 12-01, landed by hand"
 # removed: temper-engine-domain-world::suite a_goal_landing_repair_takes_the_bound_but_the_goal_run_does_not — a goal landing's repair no longer inherits a project check bound.
 # removed: temper-engine-domain-world::suite the_next_attempt_reads_the_restarted_project_bound — restarting no longer refreshes an assignment's project check bound.
 
+# Retired client checks (section 13, no counted totals):
+# temper-client-view::lib goals_opens_in_its_projects_frame no longer expects a Work Drafts read.
+# temper-client-view::lib settings_ask_link_opens_the_delivered_asking_chat_in_both_shells checks links, not the absent Ask menu item.
+# temper-client-view-work::lib the_filters_press_and_move no longer counts the removed goal start control.
+# temper-client-view-work::lib a_cut_text_says_nothing no longer expects a document Show action in an ordinary chat.
+
 # Removed worker-service tests: a_cut_merge_conflict_list_does_not_block_the_fallback and
 # a_missing_fallback_exits_as_a_failed_spawn tested deleted fallback code. Neither emitted
 # a counted check, so there is no check_reasons entry to match (budgets.md, 13).

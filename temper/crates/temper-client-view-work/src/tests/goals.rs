@@ -938,7 +938,7 @@ fn the_filters_press_and_move() {
             page.filter(chosen);
             let (tree, bindings) = page.tree(&words);
             let buttons = role_nodes(&tree, Role::Button);
-            assert_eq!(buttons.len(), filters.len() + 1);
+            assert_eq!(buttons.len(), filters.len(), "no goal start control beside the filters");
             for (index, (filter, label)) in buttons.iter().zip(filters) {
                 let node = &tree.nodes()[*index];
                 assert_eq!(node.name.as_deref(), Some(label));

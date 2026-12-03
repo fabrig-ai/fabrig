@@ -12,34 +12,30 @@ demo:
   [9] Needs you
   [10] Work
   [11] How work runs (current)
-  New draft or change:
-    [12] Draft
-      A design session that ends in a goal, best had in the terminal.
-    [13] Change
-      Ask for one change.
-  [14] Away
-  [15] Set up temper
-  [16] Deployment
+  [12] New change
+  [13] Away
+  [14] Set up temper
+  [15] Deployment
   * Pat
 demo · how work runs
 demo runs the stock way Agents review. An agent makes each change, another reviews it, and code lands it. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.
 How work runs:
-  [17] How work runs (current)
-  [18] Repositories
+  [16] How work runs (current)
+  [17] Repositories
 ## The path of a change
 the way: Agents review
 An agent makes each change, another reviews it, and code lands it.
 The way a change goes:
-  - [19] you ask, a person
-  - [20] produce, an agent
-  - [21] review, an agent
+  - [18] you ask, a person
+  - [19] produce, an agent
+  - [20] review, an agent
   - main, a branch
 agent, when needed, person, code; no merge tool above
-[22] Keep it
+[21] Keep it
 Stock ways:
-  - [23] You approve
-  - [24] Agents review, now
-  - [25] Draft first
+  - [22] You approve
+  - [23] Agents review, now
+  - [24] Draft first
 ## What reaches you
 on demo
 Agents decide, then tell you
@@ -62,30 +58,30 @@ Always waits for you
 Away or not.
 Questions a goal can answer from its plan
 Questions a goal can answer from its plan:
-  [26] ( ) Asked of me too
-  [27] (*) Not asked: each agent decides alone
+  [25] ( ) Asked of me too
+  [26] (*) Not asked: each agent decides alone
 Away until
 When it isn’t turned off by hand.
 Away until:
-  [28] (*) 08:00, the end of quiet hours
-  [29] ( ) I turn it off
-[30] Limits
+  [27] (*) 08:00, the end of quiet hours
+  [28] ( ) I turn it off
+[29] Limits
 ## What the project shows
 Chats can write drafts
 A chat keeps a document beside it, in docs/design/draft/, that a goal can start from.
 On
-[31] [x] Chats can write drafts
+[30] [x] Chats can write drafts
 Goals
 Bigger work, from a request or a draft: a plan, tasks, landing.
 Hidden
-[32] [ ] Goals
+[31] [ ] Goals
 Changes
 The landing queue, as Work's filter.
 Hidden
-[33] [ ] Changes
-[34] Delete project
+[32] [ ] Changes
+[33] Delete project
 Delete demo?
   ## Delete demo?
   demo leaves every list, and its chats, goals and notes are deleted. Its repositories stay on their forges. This can’t be undone.
-  [35] Keep it
-  [36] Delete project
+  [34] Keep it
+  [35] Delete project
