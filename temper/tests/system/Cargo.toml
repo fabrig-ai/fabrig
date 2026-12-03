@@ -84,6 +84,7 @@ jig-fake-parties.workspace = true
 smith-host-domain.workspace = true
 
 [dev-dependencies]
+jig-domain-core-vocabulary.workspace = true
 temper-recordings.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
