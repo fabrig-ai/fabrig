@@ -260,7 +260,7 @@ mod tests {
         task.chip.title = c::DocumentText::complete(
             c::Text::new(format!("ended child {number}").into_bytes().into(), 32).expect("title"),
         );
-        task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+        task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
         let c::ChipPhaseFacts { details, .. } = task.chip.details.as_mut();
         details.executor = c::Executor::Agent { charter: 1 };
         details.procedure = None;
@@ -302,7 +302,7 @@ mod tests {
     fn agent() -> c::Task {
         let mut task = document();
         phase(&mut task, c::ChipPhase::Active(c::RunStage::Idle));
-        task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+        task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
         details(&mut task).executor = c::Executor::Agent { charter: 1 };
         details(&mut task).procedure = None;
         details(&mut task).attempt = None;

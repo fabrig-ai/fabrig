@@ -38,6 +38,10 @@ pub enum Event {
     },
     /// The browser left full screen, whoever left it (client/pages/README.md).
     ScreenLeft,
+    /// Whether the host's page is shown (client/pages/home.md, 1.1, The look).
+    Visibility {
+        shown: bool,
+    },
     /// At start, the kept store’s look (client/pages/README.md).
     LookKept {
         look: crate::pages::terminal::Look,

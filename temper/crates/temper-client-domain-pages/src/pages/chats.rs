@@ -610,21 +610,25 @@ fn handle(number: u64) -> Handle {
 /// A chat of template 5's charter (temper/docs/design/client/pages/README.md, To begin).
 #[must_use]
 pub fn asking(me: &Me, project: u32, executor: &c::ChipExecutor) -> bool {
-    let Some(template) = jig_client::shapes::template(me, project, ASKING_TEMPLATE) else { return false };
-    match template.executor {
-        c::TemplateExecutor::Charter(charter) => *executor == c::ChipExecutor::Agent { charter },
-        c::TemplateExecutor::Chosen => false,
-    }
+    of_template(me, project, ASKING_TEMPLATE, executor)
 }
 
 /// A design session: a chat of template 6's charter (temper/docs/design/client/pages/README.md).
 #[must_use]
 pub fn drafting(me: &Me, project: u32, executor: &c::ChipExecutor) -> bool {
-    let Some(template) = jig_client::shapes::template(me, project, DRAFTING_TEMPLATE) else { return false };
-    match template.executor {
-        c::TemplateExecutor::Charter(charter) => *executor == c::ChipExecutor::Agent { charter },
-        c::TemplateExecutor::Chosen => false,
-    }
+    of_template(me, project, DRAFTING_TEMPLATE, executor)
+}
+
+fn of_template(me: &Me, project: u32, template: u32, executor: &c::ChipExecutor) -> bool {
+    let Some(template) = jig_client::shapes::template(me, project, template) else { return false };
+    let charter = match executor {
+        c::ChipExecutor::Agent { charter, .. } => *charter,
+        c::ChipExecutor::Job { .. }
+        | c::ChipExecutor::Procedure { .. }
+        | c::ChipExecutor::Party { .. }
+        | c::ChipExecutor::Role { .. } => return false,
+    };
+    template.executor == c::TemplateExecutor::Charter(charter)
 }
 
 fn count_rows(rows: &List<c::TaskLine>, me: Option<&Me>, project: u32, found: &mut bool) {

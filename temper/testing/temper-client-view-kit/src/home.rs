@@ -89,6 +89,34 @@ pub fn home_documents_with_changes_watch(
 
 #[must_use]
 pub fn home_status_entry() -> (d::Domain, Token, Token) {
+    let (root, traffic) = settled_project_home();
+    (root, traffic.watch.expect("Home opens status"), traffic.look.expect("Home sends the look"))
+}
+
+/// The settled project's Home, with delivery tokens for Dashboard's documents.
+pub struct DashboardEntry {
+    pub root: d::Domain,
+    pub status: Token,
+    pub needs: Token,
+    pub working: Token,
+    pub held: Token,
+    pub waiting: Token,
+}
+
+#[must_use]
+pub fn home_dashboard_entry() -> DashboardEntry {
+    let (root, traffic) = settled_project_home();
+    DashboardEntry {
+        root,
+        status: traffic.watch.expect("Home opens status"),
+        needs: traffic.needs.expect("Home opens needs"),
+        working: traffic.working.expect("Home opens working tasks"),
+        held: traffic.held.expect("Home opens held tasks"),
+        waiting: traffic.waiting.expect("Home opens waiting tasks"),
+    }
+}
+
+fn settled_project_home() -> (d::Domain, StatusTraffic) {
     let (root, _, traffic) = home_documents(
         forge_rows(true),
         true,
@@ -99,7 +127,7 @@ pub fn home_status_entry() -> (d::Domain, Token, Token) {
         true,
         None,
     );
-    (root, traffic.watch.expect("Home opens status"), traffic.look.expect("Home sends the look"))
+    (root, traffic)
 }
 
 #[expect(
@@ -225,7 +253,9 @@ fn home_documents(
         } = request
         {
             match subject {
-                c::Subject::Tasks { query, .. } if query.tracked != Some(true) => live = Some(*watch),
+                c::Subject::Tasks { query, .. } if query.tracked != Some(true) && query.phase.is_none() => {
+                    live = Some(*watch);
+                }
                 c::Subject::Tasks { .. }
                 | c::Subject::Settings
                 | c::Subject::Me
@@ -399,7 +429,12 @@ pub fn settle_home(
     settle_home_traffic(root, out, needs, chats, status);
 }
 
+#[derive(Default)]
 struct StatusTraffic {
+    working: Option<Token>,
+    waiting: Option<Token>,
+    held: Option<Token>,
+    needs: Option<Token>,
     changes: Option<Token>,
     watch: Option<Token>,
     look: Option<Token>,
@@ -490,7 +525,7 @@ fn settle_home_traffic(
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
 ) -> StatusTraffic {
-    let mut traffic = StatusTraffic { changes: None, watch: None, look: None };
+    let mut traffic = StatusTraffic::default();
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
@@ -634,9 +669,23 @@ fn settle_home_traffic(
 
             jig_client::Down::Open {
                 watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                ..
+            } if query.project == Some(f::PROJECT) && query.label.is_none() => {
+                match query.phase {
+                    Some(c::PhaseClass::Working) => traffic.working = Some(watch),
+                    Some(c::PhaseClass::Held) => traffic.held = Some(watch),
+                    Some(c::PhaseClass::Waiting) => traffic.waiting = Some(watch),
+                    _ => {}
+                }
+                continue;
+            }
+            jig_client::Down::Open {
+                watch,
                 subject: jig_client::Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), window, .. }),
                 ..
             } if needs.is_some_and(|needs| needs.delivered) => {
+                traffic.needs = Some(watch);
                 let needs = needs.unwrap();
                 let mut rows = List::with_capacity(window);
                 for object in needs.objects.iter().take(usize::try_from(window).unwrap()) {
@@ -797,6 +846,10 @@ pub fn status_parts() -> w::ProjectStatus {
         main: 3,
         last_landed: Some(STATUS_NOW - 6 * STATUS_MINUTE),
         last_main: Some(STATUS_NOW - 6 * STATUS_MINUTE),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         brief: None,
         previous: Some(STATUS_NOW - 9 * 60 * STATUS_MINUTE),
         seen: 1,

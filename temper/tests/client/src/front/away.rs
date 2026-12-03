@@ -154,6 +154,8 @@ impl Joint {
                     next_seen: 0,
                     seen_main: 0,
                     next_seen_main: 0,
+                    read: None,
+                    read_main: 0,
                 })),
             });
         }

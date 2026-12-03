@@ -1,3 +1,4 @@
 # Reads outside package directories (tools/repository-step/design.md, 4).
 # Lower a count when the reads fall; remove its line at zero.
 temper-client-bundle 1
+temper-engine-service-stock 1

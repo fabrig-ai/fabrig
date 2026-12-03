@@ -180,6 +180,7 @@ pub struct Project {
     pub beginning: bool,
     pub away: bool,
     pub decisions: u32,
+    pub status: f::ProjectStatus,
 }
 fn line(task: u64, title: &str, label: u32, ended: bool) -> c::TaskLine {
     let mut line = kit::chats::line();
@@ -265,6 +266,7 @@ impl Project {
             needs: vec![(1, 100)],
             extra_needs: 0,
             left_off: Vec::new(),
+            status: status(),
             full_rail: false,
             ended_mark: 0,
             beginning: false,
@@ -422,7 +424,10 @@ impl Project {
                     w::Subject::Tasks(tasks) => {
                         assert_eq!(tasks.window, limits().client.domain.rows, "no narrower twin");
                         assert_eq!((&tasks.query.project), &Some(PROJECT), "the project's tasks");
-                        let rows = self.rows(tasks.query.label, false);
+                        let rows = match (tasks.query.label, tasks.query.phase) {
+                            (None, Some(w::PhaseClass::Working | w::PhaseClass::Held | w::PhaseClass::Waiting)) => &[],
+                            (label, _) => self.rows(label, false),
+                        };
                         w::DeliveryValue::Tasks(w::Tasks {
                             rows: pieces(rows.iter().map(wire_line)),
                             more: false,
@@ -617,7 +622,7 @@ impl Project {
             }
             f::Watch::Status(subject) => {
                 assert_eq!(subject.project, PROJECT);
-                wire::project_status(&status())
+                wire::project_status(&self.status)
             }
             f::Watch::Decided(subject) => {
                 assert_eq!(subject.project, PROJECT);
@@ -654,9 +659,17 @@ pub fn status() -> f::ProjectStatus {
         main: 9,
         last_landed: Some(RECENT),
         last_main: Some(RECENT),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         brief: Some(f::StatusBrief {
-            sentence: b"The fixtures landed.".as_slice().into(),
-            lede: b"The fixtures landed. The shop is ready.".as_slice().into(),
+            points: List::from_boxed(Box::new([
+                b"The fixtures landed.".as_slice().into(),
+                b"The fixtures landed. The shop is ready.".as_slice().into(),
+            ])),
+
+            purposes: List::with_capacity(0),
             at: RECENT,
             landed: 9,
             main: 9,

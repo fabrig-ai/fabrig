@@ -851,9 +851,8 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
         Temper::tree(&view)
             .nodes()
             .iter()
-            .any(|node| node.role == Role::Region && node.name.as_deref() == Some(b"Where things stand"))
+            .any(|node| node.role == Role::Heading { level: 2 } && node.name.as_deref() == Some(b"Progress"))
     );
-    story.sees("Walk the local away decision. · landed".as_bytes());
     let calls = story.committed_calls(goal);
     assert!(
         calls.starts_with(&[Box::from(b"decided".as_slice()), Box::from(b"note".as_slice())]),

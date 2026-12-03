@@ -278,8 +278,28 @@ struct DraftCard {
 
 /// Place each item by its own facts, never by the project's settings or its way.
 #[must_use]
-#[expect(clippy::too_many_lines, reason = "one pure placement over Work's facts and answered lists")]
 pub fn place(facts: &Facts, wall: Wall) -> Work {
+    let mut work = placements(facts, wall);
+    work.known = facts.known.all();
+    work.drafts_known = facts.known.drafts() && (facts.drafts_only || facts.known.in_flight());
+    if !facts.known.in_flight() {
+        work.in_flight.clear();
+    }
+    if !work.drafts_known {
+        work.drafts.clear();
+    }
+    if !work.known {
+        work.landed.clear();
+        work.goal_branches = 0;
+        work.filters = Filters::default();
+    }
+    work
+}
+
+/// The places of the rows read so far. Home's Progress can use them before a whole
+/// Work section has answered, and does not read Work's Drafts.
+#[expect(clippy::too_many_lines, reason = "one placement over the rows held for Work")]
+pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
     let changes = ordered_changes(&facts.changes);
     let mut work = Work::default();
     work.filters.changes = changes.len();
@@ -381,19 +401,6 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
     work.filters.drafts = drafts.len();
     for draft in drafts.into_boxed() {
         work.drafts.push(draft.card).expect("one card per draft");
-    }
-    work.known = facts.known.all();
-    work.drafts_known = facts.known.drafts() && (facts.drafts_only || facts.known.in_flight());
-    if !facts.known.in_flight() {
-        work.in_flight.clear();
-    }
-    if !work.drafts_known {
-        work.drafts.clear();
-    }
-    if !work.known {
-        work.landed.clear();
-        work.goal_branches = 0;
-        work.filters = Filters::default();
     }
     work
 }

@@ -1,7 +1,9 @@
 //! Home's cold-open budget (temper/docs/design/client/pages/home.md, 1.1).
 use super::*;
 use jig_client::{Event as ClientEvent, Message, Request as WireRequest, Streamed};
+use skein_ui::{Node, Role, Style, Tree};
 use temper_client_protocol_wire::{self as wire, v1 as f};
+use temper_client_view::look;
 use temper_client_view_kit::engine::owned;
 
 pub(super) fn address() -> Address {
@@ -15,7 +17,35 @@ pub(super) fn project(bounded: bool) -> Project {
     project.needs = (1..=u64::from(rows)).map(|n| (n, 100)).collect();
     project.extra_needs = if bounded { 3 } else { 0 };
     project.decisions = if bounded { 7 } else { 2 };
+    project.status.brief.as_mut().expect("Home fixture has a brief").purposes =
+        List::from_boxed(Box::new([f::StatusPurpose {
+            name: b"Finish the shop".as_slice().into(),
+            pieces: List::from_boxed(Box::new([project.goals[0].chip.task])),
+        }]));
     project
+}
+
+fn assert_styled_text(nodes: &[Node], style: Style, expected: &[u8]) {
+    let index = nodes.iter().position(|node| node.styles.as_slice().contains(&style)).expect("styled text is drawn");
+    let end = index.checked_add(usize::try_from(nodes[index].size).unwrap()).unwrap();
+    let text = kit::nodes_text(&nodes[index..end]);
+    assert_eq!(core::str::from_utf8(&text).unwrap(), core::str::from_utf8(expected).unwrap());
+}
+
+pub(super) fn assert_progress_piece(tree: &Tree, title: &[u8]) {
+    assert_styled_text(tree.nodes(), look::HOME_PROGRESS_PIECES, title);
+}
+
+pub(super) fn assert_blocked_count(tree: &Tree, count: usize, cut: bool) {
+    let nodes = tree.nodes();
+    let (index, tile) = nodes
+        .iter()
+        .enumerate()
+        .find(|(_, node)| node.role == Role::Link && node.name.as_deref() == Some(b"Blocked"))
+        .expect("Blocked tile");
+    let end = index.checked_add(usize::try_from(tile.size).unwrap()).unwrap();
+    let expected = format!("{count}{}", if cut { "+" } else { "" });
+    assert_styled_text(&nodes[index..end], look::HOME_TILE_NUMBER, expected.as_bytes());
 }
 
 fn delivery(event: &ClientEvent) -> Option<w::Delivery> {
@@ -39,7 +69,7 @@ fn looked(sent: &[WireRequest]) -> (Vec<ClientEvent>, Vec<[u8; 16]>) {
                 assert_eq!(family.number, wire::FORGE);
                 let envelope = w::FamilyRequest::decode(&w::CEILINGS, &mut Reader::new(&request.request)).unwrap();
                 let asking = wire::decode_requesting(&envelope.record, &f::CEILINGS).unwrap();
-                assert_eq!(asking.request, f::Request::Looked(f::Looked { project: PROJECT }));
+                assert_eq!(asking.request, f::Request::Looked(f::Looked { project: PROJECT, act: f::LookAct::Look }));
                 let answer = owned(wire::answer(&f::Answer { outcome: f::Outcome::Looked }), Some(wire::FORGE));
                 let message = w::KeyedAnswer::FinalAnswer(answer).encode(&w::CEILINGS).unwrap();
                 answers.push(ClientEvent::Reply { exchange: *exchange, message });
@@ -60,12 +90,12 @@ pub(super) fn cold(project: &Project, kept: List<jig_client::Record>, look_first
     let count = page_requests(&sent);
     assert_eq!(count, 1, "one batch after the hello: {sent:?}");
     let events = page.engine.wave(&sent, |subject, watch| project.answer(subject, watch));
-    let status = owned(wire::project_status(&fixture::status()), Some(wire::FORGE));
+    let status = owned(wire::project_status(&project.status), Some(wire::FORGE));
     let (held, rest): (Vec<_>, _) =
         events.into_iter().partition(|event| delivery(event).is_some_and(|delivery| delivery.document == status));
     assert_eq!(held.len(), 1, "the first batch holds status");
     page.receive(rest);
-    let mut sent = page.take();
+    let sent = page.take();
     let (look, late_kept) = looked(&sent);
     assert!(late_kept.is_empty(), "kept requests go beside the initial page batch");
     let resent = page.engine.keyed.iter().map(|request| request.key).collect::<Vec<_>>();
@@ -96,27 +126,16 @@ pub(super) fn cold(project: &Project, kept: List<jig_client::Record>, look_first
         intro(&kit::main_text(page.view.tree()), project);
     }
     assert!(page.take().is_empty(), "neither status nor its look answer starts a read");
-    // The look is keyed, not a page exchange. The only possible remaining page
-    // exchange reads the two cards that the first delivery left off its rows.
-    sent.retain(|request| {
+    let mut followups = sent;
+    followups.retain(|request| {
         if let WireRequest::Exchange { message: Message::Request(_), .. } = request {
             return false;
         }
         true
     });
-    let followups = page_requests(&sent);
-    let cost = Budget {
-        waves: if followups == 0 { 2 } else { 3 },
-        requests: count.checked_add(followups).and_then(|n| n.checked_add(1)).expect("request count fits"),
-    };
-    if project.left_off.is_empty() {
-        assert_eq!(cost, BUDGET, "Home opens in two waves; follow-up requests: {sent:?}");
-    } else {
-        card_batch(&sent, &project.left_off);
-        page.wave(&sent, project);
-        page.draw();
-    }
-    assert!(page.take().is_empty(), "nothing more after Home's budget");
+    assert!(followups.is_empty(), "the rail's left-off rows need no card reads: {followups:?}");
+    let cost = Budget { waves: 2, requests: count.checked_add(1).unwrap() };
+    assert_eq!(cost, BUDGET);
     assert_lists(&page.engine.batches[0]);
     drawn(page.view.tree(), project);
     (cost, page)
@@ -125,29 +144,20 @@ pub(super) fn cold(project: &Project, kept: List<jig_client::Record>, look_first
 fn assert_lists(batch: &w::Batch) {
     assert_eq!(
         page_members(batch),
-        ["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"]
+        [
+            "watch 8",
+            "read 8",
+            "watch Working",
+            "watch Held",
+            "watch Waiting",
+            "needs",
+            "watch 9",
+            "read 9",
+            "watch 7",
+            "read 7",
+            "changes"
+        ]
     );
-}
-
-fn card_batch(sent: &[WireRequest], expected: &[u64]) {
-    let [WireRequest::Exchange { message: Message::Batch(bytes), .. }] = sent else {
-        panic!("left-off cards go in one batch: {sent:?}");
-    };
-    let batch = w::Batch::decode(&w::CEILINGS, &mut Reader::new(bytes)).unwrap();
-    let cards = batch
-        .members
-        .as_slice()
-        .iter()
-        .map(|member| {
-            let w::Member::Read(read) = member else { panic!("only card reads: {member:?}") };
-            assert_eq!(read.owner, w::Owner::Jig);
-            let w::Read::Question(read) = w::Read::decode(&w::CEILINGS, &mut Reader::new(&read.record)).unwrap() else {
-                panic!("only left-off question cards");
-            };
-            read.message
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(cards, expected);
 }
 
 fn has(text: &[u8], needle: &str) -> bool {
@@ -155,96 +165,43 @@ fn has(text: &[u8], needle: &str) -> bool {
 }
 
 fn intro(main: &[u8], project: &Project) {
-    contains(main, "The fixtures landed.");
-    contains(main, "The shop is ready.");
+    if project.status.brief.is_some() {
+        contains(main, "The fixtures landed.");
+        contains(main, "The shop is ready.");
+    } else if project.status.unpaid {
+        contains(main, "No brief: no account pays for your work here.");
+    } else if project.status.writing {
+        contains(main, "The status agent is writing a brief.");
+    }
     if project.away {
         contains(main, "While you were away");
         contains(main, "5 pieces of work landed.");
-    } else {
-        contains(main, "you last looked");
     }
     contains(main, "Landing: ");
     contains(main, "3 queued");
 }
 
-fn drawn(tree: &skein_ui::Tree, project: &Project) {
+fn drawn(tree: &Tree, project: &Project) {
     let main = kit::main_text(tree);
+    for removed in ["Decided for you", "Where things stand", "you last looked", "Need question 1?"] {
+        assert!(!has(&main, removed), "removed part: {removed}");
+    }
     if project.beginning {
         contains(&main, "To begin");
         contains(&main, "Tell temper how you work");
         contains(&main, "In your own words:");
         assert!(!has(&main, "Landing: "));
-        assert!(!has(&main, "Decided for you"));
-        assert!(!has(&main, "Need question 1?"));
+        assert!(!has(&main, "Dashboard"));
         return;
     }
-    let cards: Vec<_> = tree
-        .nodes()
-        .iter()
-        .enumerate()
-        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::NEED_CARD))
-        .collect();
-    assert_eq!(cards.len(), usize::from(!project.needs.is_empty()));
-    if let Some(((index, _), (number, _))) = cards.first().zip(project.needs.first()) {
-        let card = kit::node_text(tree, *index);
-        contains(&card, format!("Need question {number}?"));
-        contains(&card, format!("Need origin {number} › Need source {number}"));
-    }
-    let lines = tree
-        .nodes()
-        .iter()
-        .enumerate()
-        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::HOME_LINE));
-    assert_eq!(lines.clone().count(), project.needs.len().saturating_sub(1).min(5));
-    for ((index, _), (number, _)) in lines.zip(project.needs.iter().skip(1)) {
-        contains(&kit::node_text(tree, index), format!("Need question {number}?"));
-    }
-    let total = project.need_total();
-    if total > 0 {
-        let name = if project.away { "Still needs you" } else { "Needs you" };
-        contains(&main, format!("{name} · {total}"));
-        if total > 6 {
-            let (index, _) = tree
-                .nodes()
-                .iter()
-                .enumerate()
-                .find(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::HOME_MORE))
-                .expect("More line below the cards");
-            contains(&kit::node_text(tree, index), " more");
-        }
-    }
     intro(&main, project);
-    if total == 0 {
-        contains(&main, "Nothing needs you.");
-    }
-    if project.decisions > 0 {
-        contains(&main, "Decided for you");
-        let lines = tree
-            .nodes()
-            .iter()
-            .enumerate()
-            .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::HOME_DECIDED_LINE));
-        assert_eq!(lines.clone().count(), usize::try_from(project.decisions.min(3)).unwrap());
-        for ((index, _), number) in lines.zip(project.decisions.saturating_sub(3).saturating_add(1)..=project.decisions)
-        {
-            let line = kit::node_text(tree, index);
-            contains(&line, "Keep it · Decision milestone");
-            contains(&line, format!("Decision question {number}?"));
-            contains(&line, "Its work landed");
-        }
-    }
+    contains(&main, "Progress");
+    contains(&main, "Latest");
     if project.goals.is_empty() && project.milestones.is_empty() {
         contains(&main, "Draft chat 0");
         contains(&main, "A chat suits one change.");
     } else {
-        contains(&main, "Where things stand");
-        contains(&main, "Live goal 0");
-        if project.goals.len() < 16 {
-            contains(&main, "Live milestone 0");
-        } else {
-            contains(&main, "more in Work");
-        }
-        assert!(!has(&main, "Headline live 0"), "headlines stay on Work");
+        assert!(!has(&main, "Draft chat 0"));
     }
 }
 
@@ -263,7 +220,61 @@ fn both_look_orders(case: impl Fn(bool, bool) -> Budget) {
 
 #[test]
 fn home_opens_whole_with_the_look_on_either_side_of_status() {
-    both_look_orders(|bounded, look_first| cold(&project(bounded), List::with_capacity(0), look_first).0);
+    for (read, brief, writing, unpaid, later) in [
+        (false, true, false, false, false),
+        (true, true, false, false, false),
+        (true, true, false, false, true),
+        (true, false, false, false, false),
+        (false, false, true, false, false),
+        (false, false, false, true, false),
+        (false, false, false, false, false),
+    ] {
+        both_look_orders(|bounded, look_first| {
+            let mut project = project(bounded);
+            if read {
+                project.status.read = project.status.last_main;
+                project.status.read_main = project.status.main;
+            }
+            if !brief {
+                project.status.brief = None;
+            }
+            if later {
+                project.status.main = project.status.main.checked_add(1).unwrap();
+            }
+            project.status.writing = writing;
+            project.status.unpaid = unpaid;
+            let (cost, mut page) = cold(&project, List::with_capacity(0), look_first);
+            let mode = if read { "Dashboard" } else { "Brief" };
+            let switch = page
+                .view
+                .tree()
+                .nodes()
+                .iter()
+                .find(|node| node.role == Role::Button && node.name.as_deref() == Some(mode.as_bytes()))
+                .expect("Home switch");
+            assert!(switch.states.as_slice().contains(&skein_ui::State::Pressed));
+            if read && brief {
+                use domain::pages::{Act, home};
+                domain::step(
+                    &mut page.root,
+                    &env(),
+                    Event::Act { action: domain::Action::Pages(Act::Home(home::Act::Choose(home::Mode::Brief))) },
+                    &mut page.out,
+                );
+                page.settle();
+                page.draw();
+                assert!(page.take().is_empty(), "showing the read brief starts no exchange");
+                let refresh = page
+                    .view
+                    .tree()
+                    .nodes()
+                    .iter()
+                    .any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Refresh"));
+                assert_eq!(refresh, later);
+            }
+            cost
+        });
+    }
 }
 
 #[test]
@@ -304,10 +315,10 @@ fn home_reloads_without_waiting_for_kept_routes() {
 }
 
 #[test]
-fn home_reads_two_left_off_cards_in_one_extra_exchange() {
+fn home_keeps_its_budget_with_left_off_rail_cards() {
     for bounded in [false, true] {
         let mut project = project(bounded);
         project.left_off = vec![1, 2];
-        assert_eq!(cold(&project, List::with_capacity(0), false).0, Budget { waves: 3, requests: 3 });
+        assert_eq!(cold(&project, List::with_capacity(0), false).0, BUDGET);
     }
 }

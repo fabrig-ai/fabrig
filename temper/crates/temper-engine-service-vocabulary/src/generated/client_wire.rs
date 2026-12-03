@@ -149,6 +149,15 @@ pub fn approval_size_to_record(value: &temper_engine_domain::ApprovalSize) -> te
 }
 
 #[must_use]
+pub fn look_act_to_domain(record: temper_client_protocol_wire::v1::LookAct) -> temper_engine_domain_forge::LookAct {
+    match record {
+        temper_client_protocol_wire::v1::LookAct::Look => temper_engine_domain_forge::LookAct::Look,
+        temper_client_protocol_wire::v1::LookAct::Read => temper_engine_domain_forge::LookAct::Read,
+        temper_client_protocol_wire::v1::LookAct::Refresh => temper_engine_domain_forge::LookAct::Refresh,
+    }
+}
+
+#[must_use]
 pub fn reach_kind_to_record(value: &temper_protocol_reaches::Kind) -> temper_client_protocol_wire::v1::ReachKind {
     match value {
         temper_protocol_reaches::Kind::Wording => temper_client_protocol_wire::v1::ReachKind::Wording,
@@ -3947,10 +3956,26 @@ pub fn changes_landed_to_record(value: &temper_engine_domain_forge::ChangesLande
     })
 }
 
-#[must_use]
-pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) -> temper_client_protocol_wire::v1::ProjectStatus {
-    let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009, main: field_000010, last_main: field_000011, seen_main: field_000012 } = value;
-    temper_client_protocol_wire::v1::ProjectStatus {
+pub fn status_purpose_to_record(value: &temper_engine_domain_forge::Purpose) -> Result<temper_client_protocol_wire::v1::StatusPurpose, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::Purpose { name: field_000000, pieces: field_000001 } = value;
+    Ok(temper_client_protocol_wire::v1::StatusPurpose {
+        name: field_000000.clone(),
+        pieces: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::STATUS_PURPOSE_PIECES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) -> Result<temper_client_protocol_wire::v1::ProjectStatus, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009, main: field_000010, last_main: field_000011, seen_main: field_000012, read: field_000013, read_main: field_000014, writing: field_000015, recent_main: field_000016 } = value;
+    Ok(temper_client_protocol_wire::v1::ProjectStatus {
         project: *field_000000,
         landed: *field_000001,
         last_landed: match field_000002 {
@@ -3987,8 +4012,27 @@ pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) 
             }
             None => None,
         },
-        seen_main: *field_000012
-    }
+        seen_main: *field_000012,
+        read: match field_000013 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        read_main: *field_000014,
+        writing: *field_000015,
+        recent_main: {
+            let source = field_000016;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::PROJECT_STATUS_RECENT_MAIN.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = skein_codec::convert::wall_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
 }
 
 pub fn step_to_record(value: &temper_engine_domain_forge::PanelStep) -> Result<temper_client_protocol_wire::v1::Step, temper_client_protocol_wire::v1::Problem> {

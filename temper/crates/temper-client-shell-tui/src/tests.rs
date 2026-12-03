@@ -2160,7 +2160,7 @@ fn reply_chip() -> w::Chip {
         if let w::Fact::Chip(row) = fact {
             let mut row = row;
             let mut fields = row.value;
-            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
+            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5, scope: None });
             row.value = fields;
             fact = w::Fact::Chip(row);
         } else if let w::Fact::ChipDetails(row) = fact {
@@ -3815,6 +3815,10 @@ fn brief_document() -> w::Owned {
         main: 1,
         last_landed: Some(1),
         last_main: Some(1),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         previous: Some(0),
         seen: 0,
         seen_main: 0,
@@ -3823,8 +3827,12 @@ fn brief_document() -> w::Owned {
         branch: b"main".as_slice().into(),
         unpaid: false,
         brief: Some(f::StatusBrief {
-            sentence: b"One change landed.".as_slice().into(),
-            lede: b"The CSV export landed.".as_slice().into(),
+            points: List::from_boxed(Box::new([
+                b"One change landed.".as_slice().into(),
+                b"The CSV export landed.".as_slice().into(),
+            ])),
+
+            purposes: List::with_capacity(0),
             at: 1,
             landed: 1,
             main: 1,

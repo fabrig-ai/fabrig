@@ -112,13 +112,13 @@ fn slot(tree: &Tree, bindings: &JigBindings) {
 fn task_sections(words: &Words) {
     let mut goldens = Goldens::new("tree/work_pages/task_sections");
     for executor in [
-        ChipExecutor::Agent { charter: 2 },
+        ChipExecutor::Agent { charter: 2, scope: None },
         ChipExecutor::Procedure { connector: 2, kind: 1 },
         ChipExecutor::Party { party: 1 },
         ChipExecutor::Role { project: 4, role: 1 },
     ] {
         for section in [TaskSection::Overview, TaskSection::Activity, TaskSection::Budget, TaskSection::Panels] {
-            let (d, _) = task(section, executor);
+            let (d, _) = task(section, executor.clone());
             let (tree, bindings) = build(&d, 3, words);
             goldens.check(&tree);
             acts_are_named(&tree);
@@ -178,7 +178,7 @@ pub(in crate::tests) fn recurring_task(number: u64, words: &[u8]) -> ProposedTas
 
 #[test]
 fn a_task_section_not_shown_builds_nothing() {
-    let (d, _) = task(TaskSection::Overview, ChipExecutor::Agent { charter: 2 });
+    let (d, _) = task(TaskSection::Overview, ChipExecutor::Agent { charter: 2, scope: None });
     let mut b = skein_ui::Builder::new(&crate::tests::tree::cards::limits());
     let mut bindings = JigBindings::new(64, crate::tests::tree::cards::CLIENT.client.text);
     b.open(Role::Page);
@@ -194,7 +194,7 @@ fn a_task_section_not_shown_builds_nothing() {
 }
 #[test]
 fn the_tabs_mark_the_addresss_own_section_current() {
-    let (d, _) = task(TaskSection::Plan, ChipExecutor::Agent { charter: 2 });
+    let (d, _) = task(TaskSection::Plan, ChipExecutor::Agent { charter: 2, scope: None });
     let (tree, mut bindings) = build(&d, 3, words());
     let tabs: Vec<_> = tree.nodes().iter().filter(|n| n.role == Role::Tab).collect();
     assert_eq!(tabs.len(), 6);
@@ -229,7 +229,7 @@ fn each_task_section_carries_its_region_name() {
         (TaskSection::Budget, JigRegion::TaskBudget, b"jig-task-budget".as_slice()),
         (TaskSection::Panels, JigRegion::TaskPanels, b"jig-task-panels".as_slice()),
     ] {
-        let (d, _) = task(section, ChipExecutor::Agent { charter: 2 });
+        let (d, _) = task(section, ChipExecutor::Agent { charter: 2, scope: None });
         let (tree, _) = build(&d, 3, words());
         let node = tree.nodes().iter().find(|n| n.region == Some(region.region())).unwrap();
         assert_eq!(node.role, Role::Region, "{section:?}");
@@ -242,7 +242,7 @@ fn each_task_section_carries_its_region_name() {
 fn arranged_task() -> Fixture {
     task_arranged(
         TaskSection::Plan,
-        ChipExecutor::Agent { charter: 2 },
+        ChipExecutor::Agent { charter: 2, scope: None },
         crate::state::page::Arrangement {
             task: list([
                 TaskSection::Overview,

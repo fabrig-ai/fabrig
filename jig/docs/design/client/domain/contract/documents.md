@@ -178,7 +178,12 @@
     phase says what the task waits for: its delegates still closing,
     counted, and the connectors it waits on to settle, by number. Their
     effects are the connectors' own, and jig's documents never count
-    them;
+    them. An agent's executor names its charter, M, and its scope, the
+    name of the project's charter it was bound by, none where it is
+    unbound (`../../../domain/engine/project-charters.md`, 4): so a
+    client names a running agent by its binding name, the scope where
+    there is one, else the name M has in `me`'s charters, with no read
+    of the task;
   - *a tree:* a task's live subtree, as chips, with the proposals waiting
     on each, folded beyond the watch's window into counts by phase, with
     counts of what is held below. Each unshown descendant folds under

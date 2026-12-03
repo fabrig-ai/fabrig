@@ -399,11 +399,10 @@ fn goal(
         return;
     }
 }
-/// The title and Changes' state of a change on its way, shared by Work and Home.
+/// The title and Changes' state of a change on its way.
 pub(super) struct OnItsWay<'a> {
     pub title: &'a [u8],
     pub state: Box<[u8]>,
-    pub waits: bool,
 }
 
 pub(super) fn on_its_way<'a>(root: &'a Domain, words: &Words, task: u64) -> Option<OnItsWay<'a>> {
@@ -412,12 +411,11 @@ pub(super) fn on_its_way<'a>(root: &'a Domain, words: &Words, task: u64) -> Opti
             && flight.member == task
         {
             let state = super::change::say(words, super::changes::step_word(&flight.step), &[]);
-            return Some(OnItsWay { title: &flight.title, state, waits: false });
+            return Some(OnItsWay { title: &flight.title, state });
         }
         for (index, row) in queue.changes.iter().enumerate() {
             if row.task == task {
-                let waits = index > 0 || queue.in_flight.is_some();
-                return Some(OnItsWay { title: &row.title, state: queue_label(queue, index, words), waits });
+                return Some(OnItsWay { title: &row.title, state: queue_label(queue, index, words) });
             }
         }
     }
@@ -431,7 +429,7 @@ pub(super) fn in_flight_change<'a>(root: &'a Domain, words: &Words, task: u64) -
     }
     for row in &panel(root)?.attending {
         if row.task == task {
-            return Some(OnItsWay { title: &row.title, state: Box::default(), waits: false });
+            return Some(OnItsWay { title: &row.title, state: Box::default() });
         }
     }
     None

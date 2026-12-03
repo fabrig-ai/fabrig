@@ -276,7 +276,7 @@ fn task() -> Task {
             name: None,
             task: 8,
             title: DocumentText::complete(text(b"chat")),
-            executor: ChipExecutor::Agent { charter: 1 },
+            executor: ChipExecutor::Agent { charter: 1, scope: None },
             phase: Phase::Running,
             details: Box::new(chip_details(ChipPhase::Active(RunStage::Running { attempt: 1 }))),
         },

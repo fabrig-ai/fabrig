@@ -189,7 +189,7 @@ fn root_state_with_name(
         task.chip.name = name;
         task.project = 1;
         task.label = 7;
-        task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+        task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
         task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
         task.chip.phase = c::Phase::Active;
         task.flags.conversation = true;
@@ -315,7 +315,7 @@ fn set_state(task: &mut c::Task, state: TaskState) {
     match state {
         TaskState::Idle => {}
         TaskState::Session | TaskState::SessionOffline => {
-            task.chip.executor = c::ChipExecutor::Agent { charter: 12 };
+            task.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
         }
         TaskState::Ended => {
             task.chip.details.phase = c::ChipPhase::Ended;
@@ -2521,6 +2521,7 @@ const WALK_HELD: c::ObjectKey = c::ObjectKey::Escalation(10);
 pub(super) fn walk_root(choices: bool) -> Domain {
     use jig_client::Up;
     let mut root = f::signed_out();
+    f::event(&mut root, Event::Launchpad);
     let mut out = f::event(
         &mut root,
         Event::Start {
@@ -2565,10 +2566,9 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                 subject: jig_client::Watchable::Jig(c::Subject::Inbox { project, .. }),
                 ..
             } => {
-                // Home's walks use the project's needs rows. Left-off cards are still read by object
-                // (temper/docs/design/client/pages/needs-you-state.md, 1, The needs' rows).
+                // The walk reads the launchpad's unfiltered inbox. The same objects are on Home's project watch.
                 let mut rows = List::with_capacity(2);
-                if project == Some(1) {
+                if project.is_none() || project == Some(1) {
                     for (number, object) in
                         [(9, c::InboxObject::Question { message: 1 }), (10, c::InboxObject::Escalation { revision: 1 })]
                     {
@@ -2577,7 +2577,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                             card: Some(c::Card::LeftOff),
                             reply: None,
                             task: c::TaskLink::Stored { number, status: None },
-                            project,
+                            project: Some(1),
                             object,
                             activity: Some(1),
                             at: Some(f::NOW),
@@ -2609,8 +2609,9 @@ pub(super) fn walk_root(choices: bool) -> Domain {
             {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
                 let brief = w::StatusBrief {
-                    sentence: b"One change landed.".as_slice().into(),
-                    lede: Box::default(),
+                    points: List::from_boxed(Box::new([b"One change landed.".as_slice().into()])),
+
+                    purposes: List::with_capacity(0),
                     at: 0,
                     landed: 1,
                     main: 1,
@@ -2623,6 +2624,10 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     seen_main: 0,
                     last_landed: Some(0),
                     last_main: Some(0),
+                    read: None,
+                    read_main: 0,
+                    writing: false,
+                    recent_main: List::with_capacity(0),
                     previous: Some(0),
                     queued: 0,
                     red: false,

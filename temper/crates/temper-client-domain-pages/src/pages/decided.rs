@@ -10,6 +10,11 @@ use temper_client_protocol_wire::v1 as w;
 pub const DECIDED_PROJECTS: usize = 4;
 pub const DECIDED_SHOWN: usize = 7;
 pub(super) const DAY: u64 = 86_400_000_000_000;
+
+pub(super) fn showing_until(at: u64, wall: Wall) -> Option<Wall> {
+    if wall.as_nanos().saturating_sub(at) < DAY { Some(Wall::from_nanos(at.saturating_add(DAY))) } else { None }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Shown {
     pub showing: u32,
@@ -146,9 +151,9 @@ impl Pages {
             let Some(document) = &held.document else { continue };
             more |= document.cut;
             for row in &document.rows {
-                if wall.as_nanos().saturating_sub(row.at) < DAY {
+                if let Some(until) = showing_until(row.at, wall) {
                     showing = showing.checked_add(1).expect("four bounded documents");
-                    expires = expires.min(Wall::from_nanos(row.at.saturating_add(DAY)));
+                    expires = expires.min(until);
                 }
             }
         }
@@ -169,7 +174,7 @@ impl Pages {
                 let Some(document) = &held.document else { continue };
                 for row in &document.rows {
                     let key = (row.at, held.project, row.number);
-                    if wall.as_nanos().saturating_sub(row.at) >= DAY {
+                    if showing_until(row.at, wall).is_none() {
                         continue;
                     }
                     if let Some(before) = before
