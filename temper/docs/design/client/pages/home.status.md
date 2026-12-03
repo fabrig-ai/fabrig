@@ -12,7 +12,4 @@
 - **Not yet:** 1, *The cards* and *On a phone*: an approval's size [in flight: change 535].
 - **Not yet:** 1: *A deleted project*: Home and How work runs say "Project N is not one of yours." for a deleted project, reading nothing [in flight: change 636].
 - **Not yet:** 1, *The cards*: a held card's question is its title, which its from line names, not why it's held, and a person task's card draws its title as its question [in flight: change 7579].
-- **Not yet:** 1.1, *Nothing moves* and *Latest*: an empty row draws its rule, and Latest's time is 13ch wide and wraps "landed Wed 19:03" [in flight: change 31774].
-- **Not yet:** 1.1, *Progress*: Progress draws the latest brief's purposes whatever is in flight, and its head alone with none; no "Nothing in flight.", no piece's own row, no "N more in flight · Work", and a figure wraps past 104 px [in flight: change 31776].
-- **Not yet:** 1.1, *Progress*, *A piece's row*, *Its figure*: no goal says "closing" or "landing"; a goal whose closer settles or lands it says "D of N changes" [in flight: change 31817].
 - **Not yet:** 1.1, *To begin*, *Its ways step*: the step drawn third and counted in what is left, and Home watching `ways` for it, with How work runs' pages (`../../draft/ways.execution.md`, W14).
