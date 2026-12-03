@@ -588,7 +588,8 @@ fn a_wide_charter_proposal_keeps_project_work_and_needs_live() {
         let limits = fixtures::terminal::limits();
         world.front().next_client_limits(limits);
         let person = world.client_with(fixtures::PARTY, Address::Home { project: PROJECT }, limits, terminal_person);
-        see(&mut world, person, Find::named(Role::Region, b"Needs you"));
+        // Project Home shows the pending need in its rail; the card is on Needs you.
+        see(&mut world, person, Find::exactly_named(Role::Link, b"Needs you 1"));
         world.go(person, Address::Work { project: PROJECT, filter: WorkFilter::All });
         see(&mut world, person, Find::exactly_named(Role::Heading { level: 1 }, b"Nothing in flight yet."));
         world.go(person, project_inbox(PROJECT));
