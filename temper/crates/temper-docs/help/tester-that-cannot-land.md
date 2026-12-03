@@ -16,8 +16,7 @@ This example uses 33. Copy stock coding charter 2, keeping its `tools`
 instructions and name:
 
 ```
-temper ctl DIR settings show charter 2 --json | jq '{items: [{setting: {kind: "charter", number: 33}, set: (.value | .number = 33 | .name = "tester" | .shell = true |
-.instructions = "Run and write the tests you are asked for. Report each test, its path, its content and its result. Fix nothing.\n")}]}' > FILE
+temper ctl DIR settings show charter 2 --json | jq '{items: [{setting: {kind: "charter", number: 33}, set: (.value | .number = 33 | .name = "tester" | .shell = true | .instructions = "Run and write the tests you are asked for. Report each test, its path, its content and its result. Fix nothing.\n")}]}' > FILE
 ```
 
 Apply FILE as in temper help configure, step 3. Widen the starter's

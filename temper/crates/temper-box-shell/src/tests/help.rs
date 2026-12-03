@@ -398,27 +398,22 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
 }
 
 #[test]
-fn tester_recipe_template_reports_without_a_goal_branch() {
-    use settings_form::view::{
-        Setting, SettingEdit, SettingNumber, SettingValue, TaskContractDocument, TemplateExecutor,
-    };
+fn tester_recipe_way_reports_without_a_goal_branch() {
+    use temper_protocol_ways::{AgentCharter, ContractKind, Executor, Holding, judgement, read_way};
 
     let page = temper_docs::find(b"tester-that-cannot-land").expect("tester recipe");
-    let example = page.text.split("```json\n").nth(1).expect("tester template");
-    let example = example.split("```").next().expect("JSON fence");
-    let items = settings_form::file::decode(example.as_bytes(), &temper_client_tools::limits::form())
-        .expect("documented settings file");
-    assert_eq!(items.len(), 1);
-    let item = items.as_slice().first().expect("template item");
-    assert_eq!(item.setting, Setting::Template(SettingNumber { number: 33 }));
-    let SettingEdit::Set(set) = &item.edit else { panic!("example sets the template") };
-    let SettingValue::Template(template) = &set.value else { panic!("template value") };
-    assert_eq!(template.number, 33);
-    assert_eq!(template.executor, TemplateExecutor::Charter(33), "the recipe's copied charter");
-    assert_eq!(template.contract, TaskContractDocument::Report { words: 16000 });
-    assert!(template.resources.is_empty(), "no goal branch");
-    assert_eq!(template.flags.ended_by, settings_form::view::EndedBy::Result);
-    assert_eq!(template.tracked, Some(1));
+    let (_, example) = page.text.split_once("```toml\n").expect("tester way");
+    let (example, _) = example.split_once("\n```").expect("TOML fence");
+    let way = read_way(b"tester", example.as_bytes()).expect("documented tester way");
+    let start = judgement::find(&way.tasks, &way.start).expect("start task");
+    let Executor::Agent { charter: AgentCharter::Named(charter), .. } = &start.executor else {
+        panic!("the start task uses the tester's named charter");
+    };
+    assert_eq!(charter.as_ref(), b"tester", "the recipe's copied charter");
+    assert_eq!(start.contract, Some(ContractKind::Report));
+    assert_eq!(start.holds.unwrap_or(Holding::None), Holding::None, "no goal branch");
+    assert!(!start.conversation.unwrap_or(false), "the agent ends by its result");
+    assert!(!start.is_tracked(), "the tester way starts untracked");
     let stock = tester_stock();
     assert!(stock.charters.iter().all(|charter| charter.number != 33), "free charter number");
     assert!(stock.templates.iter().all(|template| template.number != 33), "free template number");

@@ -381,12 +381,7 @@ mod tests {
         for (files, missing_reviewer) in [(Box::default(), true), (submitted, false)] {
             let prepared = overlay(
                 &last,
-                WaysBatchRead {
-                    project: 1,
-                    offer: Box::new([b"hand-it-over".as_slice().into()]),
-                    default: None,
-                    files,
-                },
+                WaysBatchRead { project: 1, offer: Box::new([b"change".as_slice().into()]), default: None, files },
             );
             let names = prepared.missing_charters();
             assert_eq!(names.len(), u32::from(missing_reviewer));
