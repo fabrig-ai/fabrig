@@ -68,6 +68,12 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                 "Names",
             ],
         },
+        Job {
+            name: "landed-drafts",
+            keys: &[KeyRange { from: &[41], to: &[42] }],
+            converts: None,
+            counts: &["dropped"],
+        },
     ],
     owner: Owner::Application,
     name: "temper",

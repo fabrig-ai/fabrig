@@ -646,7 +646,10 @@ pub fn read(directory: &Path) {
     );
     let upgraded = std::fs::read_to_string(directory.join("upgraded.txt")).expect("kept upgrade events");
     let jobs = "jig escalation-deciders 4 2 tasks=0\ntemper test-ids-landing 0 1\ntemper test-ids-receipt 0 1 many=0\ntemper test-ids-tier 0 1 many=0 flakes=0 posted=0\ntemper test-ids-verification 0 1 many=0\n";
-    assert_eq!(UPGRADED.with(|lines| lines.borrow().concat()), format!("{jobs}{upgraded}"));
+    assert_eq!(
+        UPGRADED.with(|lines| lines.borrow().concat()),
+        format!("{jobs}{upgraded}temper landed-drafts 0 1 dropped=0\n")
+    );
     world::lower_store(None);
 }
 

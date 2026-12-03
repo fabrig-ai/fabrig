@@ -216,7 +216,7 @@ fn tool_world(
     world
 }
 
-/// Every floor record decodes and restores after the id jobs.
+/// Every floor record decodes and restores after the pending jobs.
 pub fn golden_check(directory: &Path) {
     golden_check_with(directory, golden::read_configuration(directory), Copy::Whole);
 }
@@ -312,7 +312,8 @@ fn golden_check_with(directory: &Path, configuration: temper_playground::documen
                     "test-ids-landing",
                     "test-ids-receipt",
                     "test-ids-tier",
-                    "test-ids-verification"
+                    "test-ids-verification",
+                    "landed-drafts",
                 ]
             );
             assert_eq!(code, 0, "{lines}");

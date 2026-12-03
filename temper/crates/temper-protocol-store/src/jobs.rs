@@ -3,6 +3,7 @@ use alloc::boxed::Box;
 use jig_protocol_store::{JobAnswer, JobPage, JobRefusal};
 
 mod deleted;
+mod landed_drafts;
 pub(crate) mod test_ids;
 pub use deleted::{Present, read_present};
 
@@ -10,6 +11,7 @@ pub use deleted::{Present, read_present};
 pub fn page(job: &str, page: &JobPage, present: &Present, bounds: &crate::Bounds) -> Result<JobAnswer, JobRefusal> {
     match job {
         "deleted-repository-forge-rows" => deleted::page(page, present, bounds),
+        "landed-drafts" => landed_drafts::page(page),
         "test-ids-landing" | "test-ids-receipt" | "test-ids-tier" | "test-ids-verification" => {
             test_ids::page(job, page)
         }
