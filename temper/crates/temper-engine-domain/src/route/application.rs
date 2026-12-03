@@ -4,12 +4,14 @@ use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     Peer,
-    application::{Facts, FundingPeriod, In, Out, Read},
-    party,
+    application::{EraseCharterNotesFailure, Facts, FundingPeriod, In, Out, Read},
+    party, store,
 };
 use jig_domain_core_vocabulary::brief;
-use skein_lib::Queue;
+use skein_lib::{Decimal, Queue, Token, bytes};
 use temper_engine_domain_calendar as calendar;
+
+const DRAFTER_NOTES_OWNER: Token = Token::new(u64::MAX);
 
 /// Local, bounded answers take no load or continuation and advance no engine work.
 pub(super) fn facts(domain: &mut Domain, env: &Env<Limits>, read: Read) -> Facts {
@@ -151,6 +153,10 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             if phase.is_none() {
                 super::trials::restarted(domain, env);
                 domain.opened = true;
+                domain.work.push(Work::Engine(core::Event::Application(In::EraseCharterNotes {
+                    owner: DRAFTER_NOTES_OWNER,
+                    charter: super::trials::DRAFTER_CHARTER,
+                })));
                 if domain.rehearsal.is_some() {
                     domain.rehearsal = Some(true);
                 }
@@ -254,7 +260,13 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         Out::TaskWatch(watch) => super::trials::watched(domain, env, watch),
         Out::Facts { .. } => unreachable!("facts are taken by the synchronous exchange"),
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),
-        Out::CharterNotesErased { .. } => {}
+        Out::CharterNotesErased { owner, scopes, notes, result } => {
+            assert!(owner == DRAFTER_NOTES_OWNER, "only the start asks to erase a charter's notes");
+            super::diagnostics::emit(
+                domain,
+                crate::Fact::DrafterNotes { line: drafter_notes_line(scopes, notes, result) },
+            );
+        }
         Out::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
         Out::Acted { to, outcome } => {
             let token = to.into_token();
@@ -290,6 +302,48 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | Out::NotesRefused { .. } => {
             unreachable!("application output is now")
         }
+    }
+}
+
+fn drafter_notes_line(scopes: u64, notes: u64, result: Result<(), EraseCharterNotesFailure>) -> Box<[u8]> {
+    use EraseCharterNotesFailure as Failure;
+    if let Err(failure) = result {
+        let why: &[u8] = match failure {
+            Failure::Busy => b"notes are busy",
+            Failure::Stopping => b"engine is stopping",
+            Failure::InvalidPage => b"store returned an invalid page or task record",
+            Failure::Load(store::Failure::Busy) => b"store load was busy",
+            Failure::Load(store::Failure::Gone) => b"store load was gone",
+            Failure::Load(store::Failure::TooLinked { .. }) => b"store load had too many joins",
+            Failure::Load(store::Failure::TurnProblem { .. }) => b"store load found a turn problem",
+            Failure::Load(store::Failure::Unread) => b"store load was unreadable",
+            Failure::Load(store::Failure::Failed) => b"store load failed",
+        };
+        return bytes::concat(&[b"drafter notes: cleanup failed: ", why]);
+    }
+    bytes::concat(&[
+        b"drafter notes: erased ",
+        Decimal::of(scopes).as_bytes(),
+        if scopes == 1 { b" scope, " } else { b" scopes, " },
+        Decimal::of(notes).as_bytes(),
+        if notes == 1 { b" note" } else { b" notes" },
+    ])
+}
+
+#[cfg(test)]
+#[test]
+fn drafter_notes_reports_counts_or_the_failure() {
+    for (scopes, notes, result, want) in [
+        (1, 1, Ok(()), b"drafter notes: erased 1 scope, 1 note".as_slice()),
+        (0, 0, Ok(()), b"drafter notes: erased 0 scopes, 0 notes".as_slice()),
+        (
+            2,
+            3,
+            Err(EraseCharterNotesFailure::Load(store::Failure::Busy)),
+            b"drafter notes: cleanup failed: store load was busy".as_slice(),
+        ),
+    ] {
+        assert_eq!(drafter_notes_line(scopes, notes, result).as_ref(), want);
     }
 }
 

@@ -192,6 +192,10 @@ fn unmade_rows() -> Box<[forge::Stored]> {
     rows.into_boxed_slice()
 }
 
+fn next_link_fact(driver: &mut Driver) -> Option<engine::Fact> {
+    std::iter::from_fn(|| driver.root.pop_fact()).find(|fact| !matches!(fact, engine::Fact::DrafterNotes { .. }))
+}
+
 #[test]
 fn an_unmade_landing_ends_at_start_and_its_members_wait_again() {
     let mut driver = restart_with_rows(unmade_rows());
@@ -207,7 +211,7 @@ fn an_unmade_landing_ends_at_start_and_its_members_wait_again() {
         again.advance(true);
     }
     assert!(again.root.ready());
-    assert!(again.root.pop_fact().is_none(), "a second start repairs and logs nothing");
+    assert!(next_link_fact(&mut again).is_none(), "a second start logs no Link repairs");
     assert!(
         !again.transactions.iter().flatten().any(|write| matches!(
             write,
@@ -221,7 +225,7 @@ fn an_unmade_landing_ends_at_start_and_its_members_wait_again() {
 fn assert_unmade_members_and_warnings(driver: &mut Driver) {
     assert_cancelled_landing(&driver.store);
     let mut facts = Vec::new();
-    while let Some(fact) = driver.root.pop_fact() {
+    while let Some(fact) = next_link_fact(driver) {
         facts.push(fact);
     }
     let repository = skein_forge::api::Repository { forge: 1, repository: 7 };
@@ -357,7 +361,7 @@ fn an_empty_unmade_landing_ends_without_a_warning() {
     }
     assert!(driver.root.ready());
     assert_cancelled_landing(&driver.store);
-    assert!(driver.root.pop_fact().is_none(), "no repository to name in a warning");
+    assert!(next_link_fact(&mut driver).is_none(), "no repository to name in a warning");
 }
 
 #[test]
@@ -561,7 +565,7 @@ fn assert_taskless_landings_entry_settles(held: bool) {
             unrecorded: Box::new([]),
         })
     );
-    assert!(driver.root.pop_fact().is_none(), "one ending warning");
+    assert!(next_link_fact(&mut driver).is_none(), "one ending warning");
     assert_no_unmade_history(&driver);
 }
 
@@ -615,7 +619,7 @@ fn a_taskless_hold_on_an_ended_forge_is_not_dropped_or_warned() {
     }
     assert!(driver.root.ready(), "ended forge links resolve: {:?}", driver.root.start_stop());
     assert!(driver.store.rows.contains_key(&engine::Key::Forge(forge::Key::Hold(hold.name))));
-    assert!(driver.root.pop_fact().is_none(), "no repair warning for an ended forge");
+    assert!(next_link_fact(&mut driver).is_none(), "no repair warning for an ended forge");
 }
 
 #[test]

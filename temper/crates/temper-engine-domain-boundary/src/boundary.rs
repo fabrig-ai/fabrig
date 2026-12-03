@@ -337,6 +337,10 @@ pub enum Fact {
         age: skein_lib::Duration,
         waits: Box<[u8]>,
     },
+    /// The start's erasure of the retired drafter's notes.
+    DrafterNotes {
+        line: Box<[u8]>,
+    },
     /// A forge's link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 1).
     ForgeLink {
         forge: u16,

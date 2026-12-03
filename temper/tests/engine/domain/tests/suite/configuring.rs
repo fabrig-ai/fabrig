@@ -3,6 +3,8 @@
 mod asking_forge;
 pub(crate) mod asking_person;
 mod asking_proposal;
+#[path = "drafter_notes.rs"]
+mod drafter_notes;
 mod fixture;
 mod remembering;
 use fixture::*;

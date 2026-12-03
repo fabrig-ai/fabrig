@@ -583,7 +583,9 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
                 why.reason
             )
         }
-        temper_engine_service::Note::StartWaiting { line } => start_wait_line(binary, &line),
+        temper_engine_service::Note::StartWaiting { line } | temper_engine_service::Note::DrafterNotes { line } => {
+            start_report_line(binary, &line)
+        }
         temper_engine_service::Note::CoreWaiting { why } => temper_service_shell::core_wait_line(binary, &why.words()),
         temper_engine_service::Note::CoreAnswers => temper_service_shell::core_answers_line(binary),
         temper_engine_service::Note::StartupWarning { line } => {
@@ -984,7 +986,7 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
     }
 }
 // protocol/service-process.md, 1.3: names cannot introduce another operator line.
-fn start_wait_line(binary: &str, words: &[u8]) -> String {
+fn start_report_line(binary: &str, words: &[u8]) -> String {
     let text = format!("{binary} serve: {}", String::from_utf8_lossy(words));
     let mut line = String::new();
     for ch in text.chars() {

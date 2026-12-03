@@ -902,6 +902,15 @@ pub fn restart(service: &mut crate::Service) {
 pub fn ready() -> crate::Service {
     let mut service = started();
     restart(&mut service);
+    // The operator has read the drafter's start report before these stories begin.
+    let notes = service.notes();
+    for _ in 0..notes.len() {
+        let note = notes.pop().expect("counted operator note");
+        if let crate::Note::DrafterNotes { .. } = note {
+            continue;
+        }
+        notes.push(note);
+    }
     service
 }
 pub fn period(number: u64) -> temper_engine_domain::Event {

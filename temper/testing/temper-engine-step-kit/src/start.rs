@@ -463,6 +463,8 @@ macro_rules! start_fixture {
                     env: &Env<engine::Limits>,
                     until: Until,
                 ) -> Option<skein_lib::Token> {
+                    use jig_domain_core::engine::store;
+                    use jig_domain_notes as notes;
                     let mut out = skein_lib::Queue::uncapped();
                     for _ in 0_u32..1024 {
                         if root.start_stop().is_some() {
@@ -530,6 +532,28 @@ macro_rules! start_fixture {
                                         root,
                                         env,
                                         engine::Event::Store(engine::StoreInput::Loaded { owner, rows, next }),
+                                    );
+                                }
+                                engine::Request::Store(engine::StoreRequest::Engine(store::Out::Load {
+                                    load,
+                                    range: store::Range::Notes(range @ notes::Range::Goals { after: None }),
+                                })) => {
+                                    for key in self.rows.keys() {
+                                        if let engine::Key::Core(jig_domain_core::Key::Notes(key)) = key {
+                                            assert!(!range.contains(key), "this start fixture has no goal notes");
+                                        }
+                                    }
+                                    let result = store::Answer::Rows(store::Rows::Records {
+                                        records: Box::new([]),
+                                        more: false,
+                                    });
+                                    engine::step(
+                                        root,
+                                        env,
+                                        engine::Event::Store(engine::StoreInput::Engine(store::In::Loaded {
+                                            load,
+                                            result,
+                                        })),
                                     );
                                 }
                                 engine::Request::Forge { call, op: skein_forge::api::Op::Read(_), .. }

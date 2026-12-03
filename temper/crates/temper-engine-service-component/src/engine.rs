@@ -461,6 +461,7 @@ impl Engine {
                     ]),
                 });
             }
+            root::Fact::DrafterNotes { line } => self.notes.push(crate::Note::DrafterNotes { line }),
             root::Fact::LandingRead(note) => self.notes.push(crate::Note::LandingRead(note)),
             root::Fact::LinkDisagreed { change, named, landing } => {
                 self.notes.push(crate::Note::LinkDisagreed { change, named, landing });

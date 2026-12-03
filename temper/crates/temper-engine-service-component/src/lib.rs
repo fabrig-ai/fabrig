@@ -213,6 +213,10 @@ pub enum Note {
     StartWaiting {
         line: Box<[u8]>,
     },
+    /// The start's erasure of the retired drafter's notes.
+    DrafterNotes {
+        line: Box<[u8]>,
+    },
     /// A client stream closed on its queue or translation bound (client/engine.md).
     ClientStreamFailed {
         sign_in: u64,

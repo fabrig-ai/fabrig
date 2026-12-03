@@ -14,6 +14,8 @@ use skein_lib::{Env, List, Queue, Token};
 use temper_engine_domain_trials as trials;
 
 pub(crate) const TRIAL_CHARTER: u32 = 10;
+// temper/docs/design/domain/agent/agents.md, 4: remove once dev.fabrig.ai has run this build.
+pub(super) const DRAFTER_CHARTER: u32 = 12;
 
 pub(crate) fn asked(domain: &mut Domain, env: &Env<Limits>, person: u64, account: u32, again: bool) -> TryAnswer {
     let Facts::PersonAccount(choice) =
