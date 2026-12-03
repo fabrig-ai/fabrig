@@ -60,16 +60,16 @@ Offered where the run's charter names the delegate family and its authority hold
 
 ## follow
 
-Act on your follows; list/show project follows.
+Read or act on follows.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `act`: one of `start|hold|skip|merge|list|show`; required.
-- `follow`: integer [1, 4294967295].
-- `commit`: text. Queued source commit.
-- `commits`: array. In queue order.
-- `reason`: text. Hold or skip reason.
+- `act`: one of `start|hold|skip|merge|list|show`; required. Act.
+- `follow`: integer [1, 4294967295]. Follow number.
+- `commit`: text. Queued hash.
+- `commits`: array. Queue order.
+- `reason`: text. Why.
 
 ## decided
 

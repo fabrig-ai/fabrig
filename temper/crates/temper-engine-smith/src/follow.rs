@@ -6,9 +6,9 @@ use temper_engine_domain_forge::follows::FollowAct;
 
 pub(crate) const SPEC: Spec = Spec {
     name: b"follow",
-    description: b"Act on your follows; list/show project follows.",
+    description: b"Read or act on follows.",
     // MCP requires an object root without alternatives; conditionals keep each act's required members.
-    schema: br#"{"type":"object","additionalProperties":false,"properties":{"act":{"enum":["start","hold","skip","merge","list","show"]},"follow":{"type":"integer","minimum":1,"maximum":4294967295},"commit":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$","description":"Queued source commit."},"commits":{"type":"array","minItems":2,"maxItems":32,"items":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"description":"In queue order."},"reason":{"type":"string","minLength":1,"maxLength":8192,"description":"Hold or skip reason."}},"required":["act"],"if":{"properties":{"act":{"enum":["list"]}}},"else":{"required":["follow"],"if":{"properties":{"act":{"enum":["merge"]}}},"then":{"required":["commits"]},"else":{"if":{"properties":{"act":{"enum":["show"]}}},"else":{"required":["commit"],"if":{"properties":{"act":{"enum":["hold","skip"]}}},"then":{"required":["reason"]}}}}}"#,
+    schema: br#"{"type":"object","additionalProperties":false,"properties":{"act":{"enum":["start","hold","skip","merge","list","show"],"description":"Act."},"follow":{"type":"integer","minimum":1,"maximum":4294967295,"description":"Follow number."},"commit":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$","description":"Queued hash."},"commits":{"type":"array","minItems":2,"maxItems":32,"items":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"description":"Queue order."},"reason":{"type":"string","minLength":1,"maxLength":8192,"description":"Why."}},"required":["act"],"if":{"properties":{"act":{"enum":["list"]}}},"else":{"required":["follow"],"if":{"properties":{"act":{"enum":["merge"]}}},"then":{"required":["commits"]},"else":{"if":{"properties":{"act":{"enum":["show"]}}},"else":{"required":["commit"],"if":{"properties":{"act":{"enum":["hold","skip"]}}},"then":{"required":["reason"]}}}}}"#,
     // One declaration covers writes and reads; the root serves list/show without a durable call.
     effect: smith_domain_run::HostEffect::Write,
     whole: None,
