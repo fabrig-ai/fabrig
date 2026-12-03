@@ -82,37 +82,54 @@ pub fn home_documents_with_changes_watch(
     settings_delivered: bool,
     status: Option<&StatusFixture>,
 ) -> (d::Domain, Token, Option<Token>) {
-    let (root, accounts, traffic) =
-        home_documents(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+    let (root, accounts, traffic) = home_documents(
+        rows,
+        configured,
+        chat,
+        needs,
+        chats,
+        dismissed,
+        settings_delivered,
+        status,
+        EmptyChanges::Deliver,
+    );
     (root, accounts, traffic.changes)
 }
 
 #[must_use]
 pub fn home_status_entry() -> (d::Domain, Token, Token) {
-    let (root, traffic) = settled_project_home();
+    let (root, traffic) = settled_project_home(EmptyChanges::Deliver);
     (root, traffic.watch.expect("Home opens status"), traffic.look.expect("Home sends the look"))
 }
 
-/// The settled project's Home, with delivery tokens for Dashboard's documents.
+/// The project's Dashboard, with status, changes and summary still to deliver.
 pub struct DashboardEntry {
     pub root: d::Domain,
     pub status: Token,
+    pub changes: Token,
     pub needs: Token,
     pub summary: Token,
 }
 
 #[must_use]
 pub fn home_dashboard_entry() -> DashboardEntry {
-    let (root, traffic) = settled_project_home();
+    let (root, traffic) = settled_project_home(EmptyChanges::Wait);
     DashboardEntry {
         root,
         status: traffic.watch.expect("Home opens status"),
+        changes: traffic.changes.expect("Home opens changes"),
         needs: traffic.needs.expect("Home opens needs"),
         summary: traffic.summary.expect("Home opens the project summary"),
     }
 }
 
-fn settled_project_home() -> (d::Domain, StatusTraffic) {
+#[derive(PartialEq, Eq)]
+enum EmptyChanges {
+    Deliver,
+    Wait,
+}
+
+fn settled_project_home(empty_changes_delivery: EmptyChanges) -> (d::Domain, StatusTraffic) {
     let (root, _, traffic) = home_documents(
         forge_rows(true),
         true,
@@ -122,6 +139,7 @@ fn settled_project_home() -> (d::Domain, StatusTraffic) {
         Some(&[]),
         true,
         None,
+        empty_changes_delivery,
     );
     (root, traffic)
 }
@@ -140,6 +158,7 @@ fn home_documents(
     dismissed: Option<&[u32]>,
     settings_delivered: bool,
     status: Option<&StatusFixture>,
+    empty_changes_delivery: EmptyChanges,
 ) -> (d::Domain, Token, StatusTraffic) {
     let (mut root, me_watch, accounts, settings, needs_watch, away_watch) =
         f::home_root(&home_limits(), rows, dismissed, status.is_some_and(|fixture| fixture.shown));
@@ -312,7 +331,8 @@ fn home_documents(
     while let Some(request) = refreshed.pop() {
         out.push(request);
     }
-    let traffic = settle_home_traffic(&mut root, &mut out, needs.as_ref(), chats.as_ref(), status);
+    let traffic =
+        settle_home_traffic(&mut root, &mut out, needs.as_ref(), chats.as_ref(), status, empty_changes_delivery);
     (root, accounts, traffic)
 }
 
@@ -423,7 +443,7 @@ pub fn settle_home(
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
 ) {
-    settle_home_traffic(root, out, needs, chats, status);
+    settle_home_traffic(root, out, needs, chats, status, EmptyChanges::Deliver);
 }
 
 #[derive(Default)]
@@ -519,6 +539,7 @@ fn settle_home_traffic(
     needs: Option<&NeedsFixture<'_>>,
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
+    empty_changes_delivery: EmptyChanges,
 ) -> StatusTraffic {
     let mut traffic = StatusTraffic::default();
     while let Some(request) = out.pop() {
@@ -601,7 +622,10 @@ fn settle_home_traffic(
                 traffic.changes = Some(watch);
                 match status.and_then(|s| s.changes.as_ref()) {
                     Some(changes) => deliver_changes(root, watch, changes),
-                    None => deliver_changes(root, watch, &empty_changes()),
+                    None if empty_changes_delivery == EmptyChanges::Deliver => {
+                        deliver_changes(root, watch, &empty_changes())
+                    }
+                    None => continue,
                 }
             }
             jig_client::Down::Send { attempt, request, .. }

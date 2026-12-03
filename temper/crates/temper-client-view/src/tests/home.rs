@@ -3081,8 +3081,10 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
         assert_eq!(drawn.as_ref(), lines, "{label}");
     } else {
         let mut words = label.to_owned();
-        words.push(' ');
-        words.push_str(number);
+        if !number.is_empty() {
+            words.push(' ');
+            words.push_str(number);
+        }
         for line in lines {
             words.push_str(" · ");
             words.push_str(line);
@@ -3211,30 +3213,258 @@ fn dashboard_links_each_blocked_group_with_its_oldest_age() {
     }
 }
 
+const QUEUE_ADDRESS: Address = Address::Changes { project: f::PROJECT };
+const QUEUE_LABEL: &str = "Landing queue";
+const QUEUE_ROW_LIMIT: u32 = 32; // ChangesPanel's row limit in small (forge/records.md, 9).
+const QUEUE_FIRST_TASK: u64 = TILE_WORK + 2;
+
+fn queue_dashboard() -> f::home::DashboardEntry {
+    let mut page = f::home::home_dashboard_entry();
+    let mut status = dashboard_status();
+    status.last_main = Some(MOVED_118_MINUTES_AGO);
+    f::home::deliver_status(&mut page.root, page.status, &status);
+    page
+}
+
+fn home_queue(way: w::Way, waiting: u32) -> w::ChangesQueue {
+    w::ChangesQueue {
+        repository: b"owner/repo".as_slice().into(),
+        // The visible branch and its red come from status, not the queue.
+        branch: b"queued-branch".as_slice().into(),
+        red: false,
+        changes: List::with_capacity(QUEUE_ROW_LIMIT),
+        way,
+        in_flight: None,
+        waiting,
+        home: true,
+    }
+}
+
+fn waiting_row(task: u64, checks_since: Option<u64>) -> w::ChangesQueued {
+    w::ChangesQueued {
+        task,
+        title: b"Fix fit".as_slice().into(),
+        ready_since: MOVED_118_MINUTES_AGO,
+        checks_since,
+        goal: None,
+        chat: None,
+        milestone: None,
+    }
+}
+
+fn batch(step: w::LandingStep, members: u16, since: u64) -> w::TrainLanding {
+    w::TrainLanding {
+        task: TILE_WORK,
+        member: TILE_WORK + 1,
+        title: b"Fix font".as_slice().into(),
+        ready_since: MOVED_118_MINUTES_AGO,
+        probe: None,
+        round: 1,
+        step,
+        goal: None,
+        chat: None,
+        milestone: None,
+        members,
+        since,
+    }
+}
+
+fn deliver_tile_queue(page: &mut f::home::DashboardEntry, queue: w::ChangesQueue, more: u32) {
+    let panel = w::ChangesPanel { queues: List::from_boxed(Box::new([queue])), more, ..f::home::empty_changes() };
+    f::home::deliver_changes(&mut page.root, page.changes, &panel);
+}
+
+#[expect(clippy::disallowed_methods, reason = "the fixture inspects signal lines under this tile only")]
+fn check_queue_tile(root: &d::Domain, count: &str, lines: &[&str], signal: &[&str]) {
+    for browser in [true, false] {
+        let mut view = status_view(root, browser);
+        check_tile(&mut view, QUEUE_LABEL, count, lines, QUEUE_ADDRESS, browser);
+        if browser {
+            let tree = view.tree();
+            let tile = subtree(tree, main_find(tree, Role::Link, QUEUE_LABEL.as_bytes()));
+            let signalled: Box<[_]> = tile
+                .iter()
+                .filter(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_RED))
+                .map(|node| core::str::from_utf8(&node.text.get(0).unwrap().text).unwrap())
+                .collect();
+            assert_eq!(signalled.as_ref(), signal);
+        }
+    }
+}
+
 #[test]
 fn dashboard_links_the_queue_with_recent_movement_and_red() {
+    const WAITING: u32 = 4;
     let moved = STATUS_NOW - 5 * STATUS_MINUTE;
-    for (queued, branch, at, red, count, lines) in [
-        (3, b"main".as_slice(), Some(moved), true, "3", &["main moved 5 min ago", "main red"][..]),
-        (3, b"main", Some(MOVED_118_MINUTES_AGO), true, "3", &["main moved 1 h ago", "main red"][..]),
-        (0, b"", None, false, "0", &["nothing queued", "nothing has landed yet"][..]),
-        (0, b"", Some(moved), true, "0", &["nothing queued", "landing moved 5 min ago", "landing red"][..]),
+    for (queue, branch, at, red, count, lines, signal) in [
+        (
+            Some(home_queue(w::Way::Turn, WAITING)),
+            b"main".as_slice(),
+            Some(MOVED_118_MINUTES_AGO),
+            false,
+            "4",
+            &["4 waiting", "main moved 1 h ago"][..],
+            &[][..],
+        ),
+        (
+            Some(home_queue(w::Way::Turn, WAITING)),
+            b"main",
+            Some(moved),
+            true,
+            "4",
+            &["4 waiting", "main red"][..],
+            &["main red"][..],
+        ),
+        (
+            Some(home_queue(w::Way::Turn, 0)),
+            b"main",
+            None,
+            false,
+            "0",
+            &["nothing queued", "nothing has landed yet"][..],
+            &[][..],
+        ),
+        (
+            Some(w::ChangesQueue {
+                home: false,
+                branch: b"goal/fit".as_slice().into(),
+                ..home_queue(w::Way::Turn, WAITING)
+            }),
+            b"",
+            Some(moved),
+            true,
+            "0",
+            &["nothing queued", "landing red"][..],
+            &["landing red"][..],
+        ),
+        (None, b"", Some(moved), false, "", &["landing moved 5 min ago"][..], &[][..]),
     ] {
+        let mut page = f::home::home_dashboard_entry();
         let mut status = dashboard_status();
-        status.queued = queued;
         status.branch = branch.into();
         status.last_main = at;
         status.red = red;
-        let root = status_home(status, true, false, false);
-        for browser in [true, false] {
-            let mut view = status_view(&root, browser);
-            check_tile(&mut view, "Landing queue", count, lines, Address::Changes { project: f::PROJECT }, browser);
-            if browser && red {
-                let node = styled(view.tree(), crate::look::HOME_TILE_RED);
-                assert_eq!(node.text.get(0).unwrap().text.as_ref(), lines.last().unwrap().as_bytes());
-            }
+        f::home::deliver_status(&mut page.root, page.status, &status);
+        if let Some(queue) = queue {
+            deliver_tile_queue(&mut page, queue, 0);
         }
+        check_queue_tile(&page.root, count, lines, signal);
     }
+}
+
+#[test]
+fn landing_queue_words_each_batch_step_and_its_age() {
+    use w::LandingStep::{
+        Cancelled, Held, Judging, Landed, Leaving, Preparing, Probing, ProbingByTest, Proved, Proving, Recording,
+        Telling, Turn, Waiting,
+    };
+
+    const MEMBERS: u16 = 3;
+    const WAITING: u32 = 4;
+    const LANDING: &str = "main moved 1 h ago";
+    let mut page = queue_dashboard();
+    for (step, age, line, signal) in [
+        (Preparing, Some(2), Some("preparing 2 min"), &[][..]),
+        (Proving, Some(12), Some("gate running 12 min"), &[][..]),
+        (Probing, Some(3), Some("bisecting 3 min"), &[][..]),
+        (ProbingByTest, Some(3), Some("bisecting 3 min"), &[][..]),
+        (Judging, Some(1), Some("judging 1 min"), &[][..]),
+        (Leaving, Some(1), Some("ending round 1 min"), &[][..]),
+        (Held, Some(20), Some("held 20 min"), &["held 20 min"][..]),
+        (Proved, Some(12), Some("merging"), &[][..]),
+        (Turn, Some(12), Some("merging"), &[][..]),
+        (Recording, Some(12), Some("merging"), &[][..]),
+        (Telling, Some(12), Some("merging"), &[][..]),
+        (Waiting, Some(12), Some("starting"), &[][..]),
+        (Proving, None, Some("gate running"), &[][..]),
+        (Landed, Some(12), None, &[][..]),
+        (Cancelled, Some(12), None, &[][..]),
+    ] {
+        let since = match age {
+            Some(minutes) => STATUS_NOW - minutes * STATUS_MINUTE,
+            None => 0,
+        };
+        let mut queue = home_queue(w::Way::Turn, WAITING);
+        queue.in_flight = Some(batch(step, MEMBERS, since));
+        deliver_tile_queue(&mut page, queue, 0);
+        let lines = if let Some(line) = line {
+            &["batch of 3 changes", line, "4 waiting behind", LANDING][..]
+        } else {
+            &["batch of 3 changes", "4 waiting behind", LANDING][..]
+        };
+        check_queue_tile(&page.root, "7", lines, signal);
+    }
+}
+
+#[test]
+fn landing_queue_counts_every_change_beyond_the_row_limit() {
+    const MEMBERS: u16 = 3;
+    const WAITING: u32 = 40;
+    let mut page = queue_dashboard();
+    let mut queue = home_queue(w::Way::Turn, WAITING);
+    queue.in_flight = Some(batch(w::LandingStep::Proving, MEMBERS, STATUS_NOW - 12 * STATUS_MINUTE));
+    for number in 0..QUEUE_ROW_LIMIT {
+        queue.changes.push(waiting_row(QUEUE_FIRST_TASK + u64::from(number), None)).unwrap();
+    }
+    deliver_tile_queue(&mut page, queue, WAITING - QUEUE_ROW_LIMIT);
+    check_queue_tile(
+        &page.root,
+        "43",
+        &["batch of 3 changes", "gate running 12 min", "40 waiting behind", "main moved 1 h ago"],
+        &[],
+    );
+}
+
+#[test]
+fn landing_queue_separates_first_change_from_waiting_behind() {
+    const CHECKS: u64 = STATUS_NOW - 4 * STATUS_MINUTE;
+    const WAITING: u32 = 5;
+    const ONLY_FIRST: u32 = 1;
+    const MOVED: &str = "main moved 1 h ago";
+    let mut page = queue_dashboard();
+    for (waiting, first, count, lines) in [
+        (
+            WAITING,
+            Some(waiting_row(QUEUE_FIRST_TASK, Some(CHECKS))),
+            "5",
+            &["1 change", "checks running 4 min", "4 waiting behind", MOVED][..],
+        ),
+        (
+            ONLY_FIRST,
+            Some(waiting_row(QUEUE_FIRST_TASK, Some(CHECKS))),
+            "1",
+            &["1 change", "checks running 4 min", MOVED][..],
+        ),
+        (WAITING, None, "5", &["1 change", "4 waiting behind", MOVED][..]),
+        (WAITING, Some(waiting_row(QUEUE_FIRST_TASK, None)), "5", &["1 change", "4 waiting behind", MOVED][..]),
+        (0, None, "0", &["nothing queued", MOVED][..]),
+    ] {
+        let mut queue = home_queue(w::Way::Queue, waiting);
+        if let Some(row) = first {
+            queue.changes.push(row).unwrap();
+        }
+        let more = waiting - queue.changes.len();
+        deliver_tile_queue(&mut page, queue, more);
+        check_queue_tile(&page.root, count, lines, &[]);
+    }
+}
+
+#[test]
+fn landing_queue_ticks_without_waiting_for_the_branch() {
+    const SUB_MINUTE: u64 = 10_000_000_000;
+    const MEMBERS: u16 = 1;
+    const START: u64 = STATUS_NOW - 2 * STATUS_MINUTE - SUB_MINUTE;
+    const NEXT: u64 = STATUS_NOW + STATUS_MINUTE - SUB_MINUTE;
+    let mut page = f::home::home_dashboard_entry();
+    let mut queue = home_queue(w::Way::Turn, 0);
+    queue.in_flight = Some(batch(w::LandingStep::Preparing, MEMBERS, START));
+    deliver_tile_queue(&mut page, queue, 0);
+    // Before status arrives, the terminal shows Brief; the browser also builds the hidden Dashboard.
+    let mut before = status_view(&page.root, true);
+    check_tile(&mut before, QUEUE_LABEL, "1", &["batch of 1 change", "preparing 2 min"], QUEUE_ADDRESS, true);
+    assert_eq!(before.next_change(), Some(skein_lib::Wall::from_nanos(NEXT)));
+    let mut later = home_view_at(&page.root, true, skein_lib::Wall::from_nanos(NEXT));
+    check_tile(&mut later, QUEUE_LABEL, "1", &["batch of 1 change", "preparing 3 min"], QUEUE_ADDRESS, true);
 }
 
 #[test]
@@ -3290,6 +3520,31 @@ fn refuse_watch(root: &mut d::Domain, watch: Token, field: &'static str) {
         watch,
         c::WatchEvent::TooLarge { refused: jig_client::TooLarge { field, bound: 16 }, digest: Some([1; 32]) },
     );
+}
+
+#[test]
+fn landing_queue_reports_either_documents_refusal_in_its_tile() {
+    const WAITING: u32 = 4;
+    for (changes, field, detail) in [
+        (true, "ChangesPanel.queues", "Landing queue: ChangesPanel.queues passes its bound of 16."),
+        (false, "ProjectStatus.branch", "Landing queue: ProjectStatus.branch passes its bound of 16."),
+    ] {
+        let mut page = queue_dashboard();
+        deliver_tile_queue(&mut page, home_queue(w::Way::Turn, WAITING), 0);
+        let watch = if changes { page.changes } else { page.status };
+        refuse_watch(&mut page.root, watch, field);
+        for browser in [true, false] {
+            let mut view = status_view(&page.root, browser);
+            let tree = view.tree();
+            let tiles = styled(tree, crate::look::HOME_TILES);
+            let words = f::nodes_text(subtree(tree, tiles.id));
+            contains(&words, "This couldn't be shown: it's too large to read.");
+            contains(&words, detail);
+            absent(&words, "4 waiting");
+            absent(&words, "main moved");
+            assert_action(&mut view, Role::Link, QUEUE_LABEL.as_bytes(), d::pages::Act::Go { address: QUEUE_ADDRESS });
+        }
+    }
 }
 
 #[test]

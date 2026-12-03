@@ -1220,6 +1220,21 @@ pub enum Word {
     HomeTileHeld,
     HomeTileOnOthers,
     HomeTileMoved,
+    HomeTileBatchOne,
+    HomeTileBatchMany,
+    HomeTileFirstChange,
+    HomeTileChecksRunning,
+    HomeTileWaiting,
+    HomeTileWaitingBehind,
+    HomeTilePreparing,
+    HomeTileGateRunning,
+    HomeTileBisecting,
+    HomeTileJudging,
+    HomeTileEndingRound,
+    HomeTileBatchHeld,
+    HomeTileMerging,
+    HomeTileStarting,
+    HomeTileActivitySpan,
     HomeTileSinceRead,
     HomeTileHour,
     HomeProgress,
@@ -2496,7 +2511,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
-const PHRASES: u32 = 3071;
+// Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
+const PHRASES: u32 = 3086;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2529,10 +2545,10 @@ const PHRASES: u32 = 3071;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5798;
+const SEGMENTS: u32 = 5825;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71669;
-const ALL: [Word; 2312] = [
+const ENGLISH_BYTES: u32 = 71818;
+const ALL: [Word; 2327] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3687,6 +3703,21 @@ const ALL: [Word; 2312] = [
     Word::HomeTileHeld,
     Word::HomeTileOnOthers,
     Word::HomeTileMoved,
+    Word::HomeTileBatchOne,
+    Word::HomeTileBatchMany,
+    Word::HomeTileFirstChange,
+    Word::HomeTileChecksRunning,
+    Word::HomeTileWaiting,
+    Word::HomeTileWaitingBehind,
+    Word::HomeTilePreparing,
+    Word::HomeTileGateRunning,
+    Word::HomeTileBisecting,
+    Word::HomeTileJudging,
+    Word::HomeTileEndingRound,
+    Word::HomeTileBatchHeld,
+    Word::HomeTileMerging,
+    Word::HomeTileStarting,
+    Word::HomeTileActivitySpan,
     Word::HomeTileSinceRead,
     Word::HomeTileHour,
     Word::HomeProgress,
@@ -6051,6 +6082,21 @@ impl Word {
             Self::HomeTileHeld => 10246,
             Self::HomeTileOnOthers => 10247,
             Self::HomeTileMoved => 10248,
+            Self::HomeTileBatchOne => 10254,
+            Self::HomeTileBatchMany => 10255,
+            Self::HomeTileFirstChange => 10256,
+            Self::HomeTileChecksRunning => 10257,
+            Self::HomeTileWaiting => 10258,
+            Self::HomeTileWaitingBehind => 10259,
+            Self::HomeTilePreparing => 10260,
+            Self::HomeTileGateRunning => 10261,
+            Self::HomeTileBisecting => 10262,
+            Self::HomeTileJudging => 10263,
+            Self::HomeTileEndingRound => 10264,
+            Self::HomeTileBatchHeld => 10265,
+            Self::HomeTileMerging => 10266,
+            Self::HomeTileStarting => 10267,
+            Self::HomeTileActivitySpan => 10268,
             Self::HomeTileSinceRead => 10249,
             Self::HomeTileHour => 10250,
             Self::HomeProgress => 10216,
@@ -7475,6 +7521,14 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         return Ok(temper_client_protocol_wire::v1::CEILINGS.changes_panel_landing);
     }
 
+    // The branch is a wire name; the activity and its short span are closed words (client/pages/home.md, 1.1).
+    if word == Word::HomeTileMoved && !last {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.project_status_branch);
+    }
+    if [Word::HomeTileActivitySpan, Word::HomeTileChecksRunning].contains(&word) {
+        return Ok(12); // "ending round", "gate running", or a short span such as "under 1 min".
+    }
+
     // Copy titles retain every 100-byte org, slash, 100-byte name, comma and space (3.5).
     if word == Word::HomeCopiesIn && !last {
         return temper_client_protocol_wire::FIRST_COPIES.checked_mul(203).ok_or(Invalid::Overflow);
@@ -8783,6 +8837,21 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeTileHeld => (&[b"", b" held, oldest ", b""], &[Number, Name]),
         Word::HomeTileOnOthers => (&[b"", b" on others, oldest ", b""], &[Number, Name]),
         Word::HomeTileMoved => (&[b"", b" moved ", b" ago"], &[Name, Name]),
+        Word::HomeTileBatchOne => (&[b"batch of 1 change"], &[]),
+        Word::HomeTileBatchMany => (&[b"batch of ", b" changes"], &[Number]),
+        Word::HomeTileFirstChange => (&[b"1 change"], &[]),
+        Word::HomeTileChecksRunning => (&[b"checks running ", b""], &[Name]),
+        Word::HomeTileWaiting => (&[b"", b" waiting"], &[Number]),
+        Word::HomeTileWaitingBehind => (&[b"", b" waiting behind"], &[Number]),
+        Word::HomeTilePreparing => (&[b"preparing"], &[]),
+        Word::HomeTileGateRunning => (&[b"gate running"], &[]),
+        Word::HomeTileBisecting => (&[b"bisecting"], &[]),
+        Word::HomeTileJudging => (&[b"judging"], &[]),
+        Word::HomeTileEndingRound => (&[b"ending round"], &[]),
+        Word::HomeTileBatchHeld => (&[b"held"], &[]),
+        Word::HomeTileMerging => (&[b"merging"], &[]),
+        Word::HomeTileStarting => (&[b"starting"], &[]),
+        Word::HomeTileActivitySpan => (&[b"", b" ", b""], &[Name, Name]),
         Word::HomeTileSinceRead => (&[b"", b" since you read it"], &[Number]),
         Word::HomeTileHour => (&[b"Hour ", b""], &[Number]),
         Word::HomeProgress => (&[b"Progress"], &[]),

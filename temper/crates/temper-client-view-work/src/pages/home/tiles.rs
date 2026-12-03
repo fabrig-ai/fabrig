@@ -11,10 +11,11 @@ use temper_client_domain::{
         Act,
         home::{
             Status,
-            dashboard::{Running, Tiles, Today},
+            dashboard::{LandingActivity, LandingQueue, Running, Tiles, Today},
         },
     },
 };
+use temper_client_protocol_wire::v1::LandingStep;
 
 pub(super) fn draw(
     b: &mut Builder,
@@ -56,26 +57,28 @@ pub(super) fn draw(
         Status::TooLarge(refused) => Some(*refused),
         Status::Unknown | Status::Shown(_) => None,
     };
+    let queue_refused = facts.landing_queue_too_large.or(status_too_large);
     let mut queue = Tile::new(w, Word::HomeLandingQueue, Address::Changes { project });
-    if let Status::Shown(status) = status {
-        queue.number(u64::from(status.queued), false);
-        if status.queued == 0 {
-            queue.line(w.say(Word::ChangesNothingQueued, &[]));
+    if queue_refused.is_none() {
+        if let Some(counts) = facts.landing_queue {
+            landing_queue(&mut queue, w, counts, times);
         }
-        let branch = if status.branch.is_empty() { w.say(Word::ChangesLanding, &[]) } else { status.branch.clone() };
-        let moved = match status.last_main {
-            Some(at) => w.say(
-                Word::HomeTileMoved,
-                &[Hole::Name(branch.clone()), Hole::Name(times.say(w, TimeForm::ShortSpan, Wall::from_nanos(at)))],
-            ),
-            None => w.say(Word::ChangesNothingLanded, &[]),
-        };
-        queue.line(moved);
-        if status.red {
-            queue.add(w.say(Word::ChangesRed, &[Hole::Name(branch)]), Some(look::HOME_TILE_RED));
+        if let Status::Shown(status) = status {
+            let branch =
+                if status.branch.is_empty() { w.say(Word::ChangesLanding, &[]) } else { status.branch.clone() };
+            if status.red {
+                queue.add(w.say(Word::ChangesRed, &[Hole::Name(branch)]), Some(look::HOME_TILE_RED));
+            } else if let Some(at) = status.last_main {
+                queue.line(w.say(
+                    Word::HomeTileMoved,
+                    &[Hole::Name(branch), Hole::Name(times.say(w, TimeForm::ShortSpan, Wall::from_nanos(at)))],
+                ));
+            } else {
+                queue.line(w.say(Word::ChangesNothingLanded, &[]));
+            }
         }
     }
-    queue.draw(b, w, bindings, status_too_large);
+    queue.draw(b, w, bindings, queue_refused);
 
     let mut landed = Tile::new(w, Word::HomeLandedToday, Address::Changes { project });
     if let Some(today) = facts.today {
@@ -126,6 +129,64 @@ fn running(
     tile.draw(b, w, bindings, refused);
 }
 
+fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Times) {
+    tile.number(queue.count(), false);
+    let waiting = u64::from(queue.waiting);
+    let behind = match queue.activity {
+        Some(LandingActivity::Batch { members, step, since }) => {
+            tile.line(if members == 1 {
+                w.say(Word::HomeTileBatchOne, &[])
+            } else {
+                w.say(Word::HomeTileBatchMany, &[Hole::Number(u64::from(members))])
+            });
+            landing_step(tile, w, step, since, times);
+            waiting
+        }
+        Some(LandingActivity::First { checks_since }) => {
+            tile.line(w.say(Word::HomeTileFirstChange, &[]));
+            if let Some(at) = checks_since {
+                tile.line(w.say(Word::HomeTileChecksRunning, &[Hole::Name(times.say(w, TimeForm::ShortSpan, at))]));
+            }
+            waiting.checked_sub(1).expect("first change is part of the queue")
+        }
+        None => {
+            tile.line(if waiting == 0 {
+                w.say(Word::ChangesNothingQueued, &[])
+            } else {
+                w.say(Word::HomeTileWaiting, &[Hole::Number(waiting)])
+            });
+            return;
+        }
+    };
+    if behind > 0 {
+        tile.line(w.say(Word::HomeTileWaitingBehind, &[Hole::Number(behind)]));
+    }
+}
+
+fn landing_step(tile: &mut Tile, w: &Words, step: LandingStep, since: Option<Wall>, times: &mut Times) {
+    let (word, span, style) = match step {
+        LandingStep::Preparing => (Word::HomeTilePreparing, since, None),
+        LandingStep::Proving => (Word::HomeTileGateRunning, since, None),
+        LandingStep::Probing | LandingStep::ProbingByTest => (Word::HomeTileBisecting, since, None),
+        LandingStep::Judging => (Word::HomeTileJudging, since, None),
+        LandingStep::Leaving => (Word::HomeTileEndingRound, since, None),
+        LandingStep::Held => (Word::HomeTileBatchHeld, since, Some(look::HOME_TILE_RED)),
+        LandingStep::Proved | LandingStep::Turn | LandingStep::Recording | LandingStep::Telling => {
+            (Word::HomeTileMerging, None, None)
+        }
+        LandingStep::Waiting => (Word::HomeTileStarting, None, None),
+        LandingStep::Landed | LandingStep::Cancelled => return,
+    };
+    let words = w.say(word, &[]);
+    let line = match span {
+        Some(at) => {
+            w.say(Word::HomeTileActivitySpan, &[Hole::Name(words), Hole::Name(times.say(w, TimeForm::ShortSpan, at))])
+        }
+        None => words,
+    };
+    tile.add(line, style);
+}
+
 const MAX_LINES: u32 = 6;
 
 struct Tile {
@@ -150,7 +211,13 @@ impl Tile {
             address,
             label: w.say(word, &[]),
             number: Box::default(),
-            lines: List::with_capacity(if running { MAX_LINES } else { 3 }),
+            lines: List::with_capacity(if running {
+                MAX_LINES
+            } else if word == Word::HomeLandingQueue {
+                4
+            } else {
+                3
+            }),
             running,
             hours: None,
         }
@@ -166,7 +233,9 @@ impl Tile {
     }
 
     fn add(&mut self, words: Box<[u8]>, style: Option<Style>) {
-        self.lines.push(Line { words, style }).expect("at most three tile lines, six for Running");
+        self.lines
+            .push(Line { words, style })
+            .expect("at most three tile lines, four for Landing queue and six for Running");
     }
 
     fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings, refused: Option<jig_client::TooLarge>) {
