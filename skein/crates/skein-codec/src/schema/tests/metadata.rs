@@ -19,6 +19,8 @@ fn defaults_are_decoder_encodings() {
         ("list 4 u8 = []", Some(&[0, 0, 0, 0])),
         ("list 0 u8 = [ #empty\n ]", Some(&[0, 0, 0, 0])),
         ("E = b", Some(&[1])),
+        ("E = none", Some(&[2])),
+        ("option E = some none", Some(&[1, 2])),
         ("fixed 2 = 0x0a0b", Some(&[10, 11])),
         ("fixed 0 = 0x", Some(&[])),
         ("duration = 5", Some(&[0, 0, 0, 0, 0, 0, 0, 5])),
@@ -29,7 +31,7 @@ fn defaults_are_decoder_encodings() {
         ("u8", None),
     ];
     for &(ty, expected) in cases {
-        let text = alloc::format!("family f 1 record P {{}} enum E {{ a b }} record R {{ a: {ty} next: u8 }}");
+        let text = alloc::format!("family f 1 record P {{}} enum E {{ a b none }} record R {{ a: {ty} next: u8 }}");
         let schema = parse(text.as_bytes()).expect("valid default");
         assert_eq!(schema.default(FieldIx::new(0)), expected, "{ty}");
         assert_eq!(schema.default(FieldIx::new(1)), None, "default ends before next field");

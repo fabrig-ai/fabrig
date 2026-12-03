@@ -2566,7 +2566,6 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         assert!(points[1..].iter().all(|point| point.text.is_empty()));
         assert!(main_nodes(tree).iter().all(|node| !node.styles.as_slice().contains(&look::HOME_LEDE)));
         contains(&f::main_text(tree), "Written by the status agent at 18:02");
-        contains(&f::main_text(tree), "Grouped by the status agent at 18:02");
         let main = children(main_nodes(tree));
         let list = main.iter().position(|node| node.styles.as_slice().contains(&look::HOME_LIST)).unwrap();
         assert!(main[list + 1].styles.as_slice().contains(&look::HOME_CHATS));
@@ -2614,70 +2613,44 @@ fn progress_goal(task: u64, title: &[u8], phase: c::ChipPhase) -> c::TaskLine {
     row
 }
 
-fn progress_home() -> d::Domain {
-    let mut status = brief_parts(5, BRIEF_LEDE, STATUS_NOW - 10 * STATUS_MINUTE);
-    status.previous = Some(STATUS_NOW - STATUS_MINUTE);
-    status.main = 5;
-    status.seen_main = 5;
-    status.brief.as_mut().unwrap().purposes = List::from_boxed(Box::new([
-        progress_purpose(b"Settings page", &[845, 999, 846, 900]),
-        progress_purpose(b"Sign-in", &[900]),
-        progress_purpose(b"Fixes", &[950, 951]),
-        progress_purpose(b"Other work", &[999]),
-    ]));
-    let mut changes = f::home::empty_changes();
-    changes.landed_default = List::from_boxed(Box::new([w::ChangesLanded {
-        task: 950,
-        title: b"Fix fit".as_slice().into(),
-        at: STATUS_NOW - STATUS_MINUTE,
-        commit: [1; 32],
-        default_branch: true,
-        goal: None,
-        chat: None,
-        milestone: None,
-        signed: List::with_capacity(0),
-    }]));
-    changes.queues = List::from_boxed(Box::new([w::ChangesQueue {
-        way: w::Way::Queue,
-        in_flight: None,
-        repository: b"owner/repo".as_slice().into(),
-        branch: b"main".as_slice().into(),
-        red: false,
-        changes: List::from_boxed(Box::new([w::ChangesQueued {
-            task: 951,
-            title: b"Fix font".as_slice().into(),
-            goal: None,
-            chat: None,
-            milestone: None,
-            ready_since: STATUS_NOW - STATUS_MINUTE,
-            checks_since: None,
-        }])),
-    }]));
+const ACTIVE_PROGRESS_GOAL: u64 = 845;
+const WAITING_PROGRESS_GOAL: u64 = 846;
+const ENDED_PROGRESS_GOAL: u64 = 900;
+const LANDED_PROGRESS_CHANGE: u64 = 950;
+const QUEUED_PROGRESS_CHANGE: u64 = 951;
+const NEWER_PROGRESS_CHANGE: u64 = 952;
+const NEWEST_PROGRESS_CHANGE: u64 = 953;
+const UNREAD_PROGRESS_TASK: u64 = 999;
+const PROGRESS_BRIEF_AT: u64 = STATUS_NOW + (18 * 60 + 2) * STATUS_MINUTE;
+const PROGRESS_NOW: skein_lib::Wall = skein_lib::Wall::from_nanos(PROGRESS_BRIEF_AT + 22 * STATUS_MINUTE);
+
+fn choose_brief(root: &mut d::Domain) {
+    use d::pages::{
+        Act,
+        home::{Act as HomeAct, Mode},
+    };
+    drive(root, d::Event::Act { action: d::Action::Pages(Act::Home(HomeAct::Choose(Mode::Brief))) });
+}
+
+fn progress_home(status: Option<w::ProjectStatus>, goals: &[c::TaskLine], changes: w::ChangesPanel) -> d::Domain {
     let fixture = StatusFixture {
-        document: Some(status),
+        document: status,
         changes: Some(changes),
         answered: true,
         goals: true,
         shown: true,
         goal_rows: Some(ChatFixture {
-            live: c::Tasks {
-                ended_mark: 0,
-                rows: List::from_boxed(Box::new([
-                    progress_goal(845, b"Preferences layout", c::ChipPhase::Active(c::RunStage::Idle)),
-                    progress_goal(
-                        846,
-                        b"Settings links",
-                        c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: false },
-                    ),
-                ])),
-                more: false,
-            },
+            live: c::Tasks { ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
             ended: c::TaskPage {
                 ended_mark: 0,
                 live: List::with_capacity(0),
                 live_after: None,
                 ended: c::EndedGroup::Rows {
-                    rows: List::from_boxed(Box::new([progress_goal(900, b"Sign-in flow", c::ChipPhase::Ended)])),
+                    rows: List::from_boxed(Box::new([progress_goal(
+                        ENDED_PROGRESS_GOAL,
+                        b"Sign-in flow",
+                        c::ChipPhase::Ended,
+                    )])),
                     after: None,
                     cut: false,
                 },
@@ -2695,26 +2668,292 @@ fn progress_home() -> d::Domain {
         true,
         Some(&fixture),
     );
-    assert!(d::pages::home::facts(&root, f::PROJECT, skein_lib::Wall::from_nanos(STATUS_NOW)).brief().is_none());
-    drive(
-        &mut root,
-        d::Event::Act {
-            action: d::Action::Pages(d::pages::Act::Home(d::pages::home::Act::Choose(d::pages::home::Mode::Brief))),
-        },
-    );
+    choose_brief(&mut root);
     root
 }
 
+fn progress_goals() -> [c::TaskLine; 2] {
+    let mut active =
+        progress_goal(ACTIVE_PROGRESS_GOAL, b"Preferences layout", c::ChipPhase::Active(c::RunStage::Idle));
+    active.delegates_done = 1;
+    active.delegates_total = 3;
+    active.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part(
+        Some((b"The menu now fits.", PROGRESS_NOW)),
+        None,
+    )]));
+    let waiting = progress_goal(
+        WAITING_PROGRESS_GOAL,
+        b"Settings links",
+        c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: false },
+    );
+    [active, waiting]
+}
+
+fn five_progress_pieces(status: w::ProjectStatus) -> d::Domain {
+    let mut changes = f::home::empty_changes();
+    changes.landed_default = List::from_boxed(Box::new([w::ChangesLanded {
+        task: LANDED_PROGRESS_CHANGE,
+        title: b"Fix fit".as_slice().into(),
+        at: STATUS_NOW - STATUS_MINUTE,
+        commit: [1; 32],
+        default_branch: true,
+        goal: None,
+        chat: None,
+        milestone: None,
+        signed: List::with_capacity(0),
+    }]));
+    let mut queued = List::uncapped();
+    for (task, title) in [
+        (QUEUED_PROGRESS_CHANGE, b"Fix font".as_slice()),
+        (NEWER_PROGRESS_CHANGE, b"Fix alignment"),
+        (NEWEST_PROGRESS_CHANGE, b"Fix colour"),
+    ] {
+        queued
+            .push(w::ChangesQueued {
+                task,
+                title: title.into(),
+                goal: None,
+                chat: None,
+                milestone: None,
+                ready_since: STATUS_NOW - STATUS_MINUTE,
+                checks_since: None,
+            })
+            .unwrap();
+    }
+    changes.queues = List::from_boxed(Box::new([w::ChangesQueue {
+        way: w::Way::Queue,
+        in_flight: None,
+        repository: b"owner/repo".as_slice().into(),
+        branch: b"main".as_slice().into(),
+        red: false,
+        changes: queued,
+    }]));
+    progress_home(Some(status), &progress_goals(), changes)
+}
+
+const PROGRESS_WORK: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
+
+fn progress_nodes(tree: &skein_ui::Tree) -> Box<[&skein_ui::Node]> {
+    children(subtree(tree, styled(tree, crate::look::HOME_PROGRESS).id))
+}
+
+fn assert_progress_link(view: &mut crate::View, node: &skein_ui::Node) {
+    assert_eq!(node.role, Role::Link);
+    assert_eq!(node.name.as_deref(), Some(b"Work".as_slice()));
+    assert_eq!(
+        crate::act(view, node.id, Act::Press),
+        Some(d::Action::Pages(d::pages::Act::Go { address: PROGRESS_WORK })),
+    );
+}
+
+fn assert_progress_head_work(view: &mut crate::View, head: skein_ui::NodeId) {
+    let head = children(subtree(view.tree(), head));
+    assert_eq!(head.len(), 2);
+    let work = head[1].clone();
+    assert_progress_link(view, &work);
+}
+
+fn assert_progress_empty_rows(nodes: &[&skein_ui::Node]) {
+    assert_eq!(nodes.len(), 3, "one entry leaves three empty slots");
+    for node in nodes {
+        assert_eq!(node.styles.as_slice(), &[crate::look::HOME_EMPTY_ROW]);
+        assert_eq!(node.size, 1);
+    }
+}
+
 #[test]
+fn home_progress_shows_nothing_in_the_first_rows_room() {
+    let root = progress_home(None, &[], f::home::empty_changes());
+    for browser in [true, false] {
+        let view = status_view(&root, browser);
+        let tree = view.tree();
+        let part = progress_nodes(tree);
+        let head = children(subtree(tree, part[0].id));
+        assert_eq!(head.len(), 1, "nothing at the right of the head");
+        let note = part[1];
+        assert_eq!(note.styles.as_slice(), &[crate::look::HOME_PROGRESS_NOTE]);
+        assert_eq!(f::nodes_text(subtree(tree, note.id)).as_ref(), b"Nothing in flight.");
+        if browser {
+            assert_progress_empty_rows(&part[2..]);
+        } else {
+            assert_eq!(part.len(), 2);
+            contains(&printed(&view), "Nothing in flight.\n");
+        }
+    }
+}
+
+type ProgressExpected = (&'static str, &'static str, &'static str, Option<(u64, u64, u64)>, &'static str);
+
 #[expect(clippy::disallowed_methods, reason = "the test checks complete lines of the terminal rendering")]
-fn home_progress_draws_old_purposes_as_disclosures_and_terminal_lines() {
+fn assert_progress_rows(
+    tree: &skein_ui::Tree,
+    part: &[&skein_ui::Node],
+    terminal: &crate::View,
+    expected: &[ProgressExpected],
+) {
     use crate::look;
     use skein_ui::{Fraction, State};
-    let root = progress_home();
-    let view = status_view(&root, true);
+    assert_eq!(part.len(), expected.len());
+    let terminal = printed(terminal);
+    let terminal = core::str::from_utf8(&terminal).unwrap();
+    for (row, (name, figure, opened, shares, line)) in part.iter().zip(expected) {
+        assert_eq!(row.role, Role::Disclosure);
+        assert_eq!(row.styles.as_slice(), &[look::HOME_PROGRESS_ROW]);
+        assert!(!row.states.as_slice().contains(&State::Expanded));
+        let fields = children(subtree(tree, row.id));
+        let fields_count = match (figure.is_empty(), opened.is_empty()) {
+            (true, true) => 2,
+            (true, false) | (false, true) => 3,
+            (false, false) => 4,
+        };
+        assert_eq!(fields.len(), fields_count);
+        let bar = fields[1];
+        assert_eq!(fields[0].styles.as_slice(), &[look::HOME_PROGRESS_NAME]);
+        assert_eq!(f::nodes_text(subtree(tree, fields[0].id)).as_ref(), name.as_bytes());
+        assert!(fields[0].states.as_slice().contains(&State::ShownFolded));
+        assert_eq!(bar.styles.as_slice(), &[look::HOME_PROGRESS_BAR]);
+        assert!(bar.states.as_slice().contains(&State::ShownFolded));
+        if let Some((done, started, total)) = *shares {
+            assert_eq!(bar.name.as_deref().unwrap_or(&[]), figure.as_bytes());
+            assert_eq!(bar.fraction, Some(Fraction { done, total }));
+            if started > done {
+                assert_eq!(bar.size, 2);
+                assert_eq!(subtree(tree, bar.id)[1].fraction, Some(Fraction { done: started, total }));
+            } else {
+                assert_eq!(bar.size, 1);
+            }
+        } else {
+            assert!(bar.fraction.is_none() && bar.name.is_none());
+        }
+        if !figure.is_empty() {
+            assert_eq!(fields[2].styles.as_slice(), &[look::HOME_PROGRESS_FIGURE]);
+            assert!(fields[2].states.as_slice().contains(&State::ShownFolded));
+            assert_eq!(f::nodes_text(subtree(tree, fields[2].id)).as_ref(), figure.as_bytes());
+        }
+        if !opened.is_empty() {
+            let opened_line = fields.last().unwrap();
+            assert_eq!(opened_line.styles.as_slice(), &[look::HOME_PROGRESS_PIECES]);
+            assert!(!opened_line.states.as_slice().contains(&State::ShownFolded));
+            assert_eq!(f::nodes_text(subtree(tree, opened_line.id)).as_ref(), opened.as_bytes());
+        }
+        assert!(terminal.lines().any(|printed| printed.trim() == *line), "missing {line:?} in {terminal}");
+    }
+}
+
+#[test]
+fn home_progress_draws_one_goals_counts_and_report_before_status() {
+    let root = progress_home(None, &progress_goals()[..1], f::home::empty_changes());
+    let mut view = status_view(&root, true);
+    let terminal = status_view(&root, false);
     let tree = view.tree();
-    let part = children(subtree(tree, styled(tree, look::HOME_PROGRESS).id));
-    assert_eq!(part.len(), 5, "heading and four purposes");
+    let part = progress_nodes(tree);
+    assert_progress_rows(
+        tree,
+        &part[1..2],
+        &terminal,
+        &[(
+            "Preferences layout",
+            "1 of 3 changes",
+            "The menu now fits.",
+            Some((1, 2, 3)),
+            "Preferences layout · 1 of 3 changes · The menu now fits.",
+        )],
+    );
+    assert_progress_empty_rows(&part[2..]);
+    let head = part[0].id;
+    assert_progress_head_work(&mut view, head);
+}
+
+#[test]
+fn home_progress_draws_goal_closing_and_landing_after_attention() {
+    use w::GoalClosing::{Closing, Landing};
+    for (closing, held, figure, terminal_line) in [
+        (Closing, false, "closing", "Preferences layout · closing · The menu now fits."),
+        (Landing, false, "landing", "Preferences layout · landing · The menu now fits."),
+        (Closing, true, "held", "Preferences layout · held · The menu now fits."),
+        (Landing, true, "held", "Preferences layout · held · The menu now fits."),
+    ] {
+        let [mut active, _] = progress_goals();
+        let attention = held.then_some(w::Attention::ForgeHeld(w::AttentionForgeHeld {
+            since: PROGRESS_NOW.as_nanos(),
+            hold: w::Hold::Repairs,
+        }));
+        active.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_closing(
+            Some((b"The menu now fits.", PROGRESS_NOW)),
+            None,
+            true,
+            attention,
+            closing,
+        )]));
+        let root = progress_home(None, &[active], f::home::empty_changes());
+        let view = status_view(&root, true);
+        let terminal = status_view(&root, false);
+        let tree = view.tree();
+        let part = progress_nodes(tree);
+        assert_progress_rows(
+            tree,
+            &part[1..2],
+            &terminal,
+            &[("Preferences layout", figure, "The menu now fits.", Some((1, 2, 3)), terminal_line)],
+        );
+    }
+}
+
+#[test]
+fn home_progress_draws_four_pieces_in_works_order() {
+    let root = super::work::home_progress_with_milestone();
+    let view = status_view(&root, true);
+    let terminal = status_view(&root, false);
+    let tree = view.tree();
+    let part = progress_nodes(tree);
+    assert_progress_rows(
+        tree,
+        &part[1..],
+        &terminal,
+        &[
+            ("Witness rejoin test", "held", "", Some((0, 1, 1)), "Witness rejoin test · held"),
+            (
+                "Store shape",
+                "2 of 3 goals",
+                "Keep the old shape: Old records stay readable.",
+                Some((2, 3, 3)),
+                "Store shape · 2 of 3 goals · Keep the old shape: Old records stay readable.",
+            ),
+            ("The comment is stale", "", "", Some((0, 1, 1)), "The comment is stale"),
+            (
+                "membership-handoff",
+                "6 of 9 changes",
+                "Six of nine tasks landed.",
+                Some((6, 7, 9)),
+                "membership-handoff · 6 of 9 changes · Six of nine tasks landed.",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn home_progress_groups_five_pieces_by_old_purposes() {
+    let mut status = brief_parts(5, BRIEF_LEDE, PROGRESS_BRIEF_AT);
+    status.previous = Some(PROGRESS_BRIEF_AT + STATUS_MINUTE);
+    status.main = 5;
+    status.seen_main = 5;
+    status.brief.as_mut().unwrap().purposes = List::from_boxed(Box::new([
+        progress_purpose(
+            b"Settings page",
+            &[ACTIVE_PROGRESS_GOAL, UNREAD_PROGRESS_TASK, WAITING_PROGRESS_GOAL, ENDED_PROGRESS_GOAL],
+        ),
+        progress_purpose(b"Sign-in", &[ENDED_PROGRESS_GOAL]),
+        progress_purpose(b"Fixes", &[LANDED_PROGRESS_CHANGE, QUEUED_PROGRESS_CHANGE]),
+        progress_purpose(b"Other work", &[UNREAD_PROGRESS_TASK]),
+    ]));
+    let root = five_progress_pieces(status);
+    let view = home_view_at(&root, true, PROGRESS_NOW);
+    let terminal = home_view_at(&root, false, PROGRESS_NOW);
+    let tree = view.tree();
+    let part = progress_nodes(tree);
+    let head = f::nodes_text(subtree(tree, part[0].id));
+    contains(&head, "Grouped by the status agent at 18:02");
+    contains(&printed(&terminal), "Grouped by the status agent at 18:02");
     let expected = [
         (
             "Settings page",
@@ -2727,51 +2966,40 @@ fn home_progress_draws_old_purposes_as_disclosures_and_terminal_lines() {
         ("Fixes", "1 of 2", "Fix fit, Fix font", Some((1, 2, 2)), "Fixes · 1 of 2 · Fix fit, Fix font"),
         ("Other work", "", "", None, "Other work"),
     ];
-    let terminal = printed(&status_view(&root, false));
-    let terminal = core::str::from_utf8(&terminal).unwrap();
-    for (row, (name, figure, names, shares, line)) in part.iter().skip(1).zip(expected) {
-        assert_eq!(row.role, Role::Disclosure);
-        assert!(!row.states.as_slice().contains(&State::Expanded));
-        let fields = children(subtree(tree, row.id));
-        assert_eq!(fields.len(), if shares.is_some() { 4 } else { 2 });
-        let bar = fields[1];
-        assert_eq!(f::nodes_text(subtree(tree, fields[0].id)).as_ref(), name.as_bytes());
-        assert!(fields[0].states.as_slice().contains(&State::ShownFolded));
-        assert!(bar.styles.as_slice().contains(&look::HOME_PROGRESS_BAR));
-        assert!(bar.states.as_slice().contains(&State::ShownFolded));
-        if let Some((done, started, total)) = shares {
-            assert_eq!(bar.name.as_deref(), Some(figure.as_bytes()));
-            assert_eq!(bar.fraction, Some(Fraction { done, total }));
-            if started > done {
-                assert_eq!(bar.size, 2);
-                assert_eq!(subtree(tree, bar.id)[1].fraction, Some(Fraction { done: started, total }));
-            } else {
-                assert_eq!(bar.size, 1);
-            }
-            assert!(fields[2].states.as_slice().contains(&State::ShownFolded));
-            assert_eq!(f::nodes_text(subtree(tree, fields[2].id)).as_ref(), figure.as_bytes());
-            assert!(!fields[3].states.as_slice().contains(&State::ShownFolded));
-            assert_eq!(f::nodes_text(subtree(tree, fields[3].id)).as_ref(), names.as_bytes());
-        } else {
-            assert!(bar.fraction.is_none() && bar.name.is_none());
-        }
-        assert!(terminal.lines().any(|printed| printed.trim() == line), "{terminal}");
-    }
+    assert_progress_rows(tree, &part[1..], &terminal, &expected);
 }
 
 #[test]
-fn home_progress_without_purposes_keeps_four_empty_rows() {
-    use crate::look;
-    let root = status_home(brief_parts(5, BRIEF_LEDE, STATUS_NOW), false, false, false);
-    let view = status_view(&root, true);
+fn home_progress_keeps_three_rows_and_links_the_rest() {
+    let status = brief_parts(5, BRIEF_LEDE, PROGRESS_BRIEF_AT);
+    let root = five_progress_pieces(status);
+    let mut view = status_view(&root, true);
+    let mut terminal = status_view(&root, false);
     let tree = view.tree();
-    let part = children(subtree(tree, styled(tree, look::HOME_PROGRESS).id));
-    assert_eq!(part.len(), 5);
-    assert!(part[0].styles.as_slice().contains(&look::HOME_HEAD));
-    for node in &part[1..] {
-        assert!(node.styles.as_slice().contains(&look::HOME_EMPTY_ROW));
-        assert_eq!(node.size, 1);
+    let part = progress_nodes(tree);
+    assert_progress_rows(
+        tree,
+        &part[1..4],
+        &terminal,
+        &[
+            ("Fix colour", "", "", Some((0, 1, 1)), "Fix colour"),
+            ("Fix alignment", "", "", Some((0, 1, 1)), "Fix alignment"),
+            ("Fix font", "", "", Some((0, 1, 1)), "Fix font"),
+        ],
+    );
+    let head = part[0].id;
+    for shell in [&mut view, &mut terminal] {
+        let tree = shell.tree();
+        let part = progress_nodes(tree);
+        assert_eq!(part.len(), 5, "heading, three pieces and one note");
+        let note = part[4];
+        assert_eq!(note.styles.as_slice(), &[crate::look::HOME_PROGRESS_NOTE]);
+        assert_eq!(f::nodes_text(subtree(tree, note.id)).as_ref(), "2 more in flight · Work".as_bytes());
+        let work = (*children(subtree(tree, note.id)).last().unwrap()).clone();
+        assert_progress_link(shell, &work);
     }
+    assert_progress_head_work(&mut view, head);
+    contains(&printed(&terminal), "2 more in flight · ");
 }
 
 fn latest_home() -> d::Domain {

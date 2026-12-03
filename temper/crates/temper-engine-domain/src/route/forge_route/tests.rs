@@ -2211,6 +2211,46 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
 }
 
 #[test]
+fn a_closer_figure_change_marks_its_goals_parts_at_the_root() {
+    use super::{Decision, Work, forge};
+    use jig_domain_contract::parts;
+    use temper_engine_domain_forge_closer as c;
+
+    let (mut domain, env) = two_forges();
+    let mut out = skein_lib::Queue::uncapped();
+    let mut row = forge::CloserRow {
+        task: 21,
+        goal: 20,
+        closer: c::Closer::new(),
+        making: None,
+        close_changes: Box::new([]),
+        catch_up_changes: Box::new([]),
+        superseded: Box::new([]),
+        landing_changes: Box::new([]),
+        done: false,
+        relay: c::relay::Relay::new(),
+    };
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    for (making, done) in [(None, false), (Some(c::Step::Land), false), (None, true)] {
+        row.making = making;
+        row.done = done;
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Closer { row: row.clone() },
+            &mut out,
+        );
+        super::outputs(&mut domain, &env, &mut decision, &mut out);
+        let Some(Work::Connector(Connector(connector), Up::Parts(parts::Up::Marked { tasks }))) = domain.work.pop()
+        else {
+            panic!("a new closing figure marks the goal's part");
+        };
+        assert_eq!(connector, domain.config.forge_connector);
+        assert_eq!(tasks.as_slice(), &[row.goal]);
+    }
+}
+
+#[test]
 fn a_forge_save_marks_the_changes_piece_when_repair_starts_or_clears() {
     use super::{Decision, Work, forge, forge_change};
     use jig_domain_contract::{Up, parts};

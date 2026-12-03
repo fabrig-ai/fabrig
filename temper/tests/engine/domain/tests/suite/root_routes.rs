@@ -8,7 +8,7 @@ mod milestones;
 #[path = "root_routes/pace.rs"]
 mod pace;
 #[path = "root_routes/parts.rs"]
-mod parts;
+pub(crate) mod parts;
 #[path = "root_routes/qa.rs"]
 mod qa;
 

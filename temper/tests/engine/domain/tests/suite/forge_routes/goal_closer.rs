@@ -13,7 +13,7 @@ const STEPS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
 const GOAL_WORDS: &[u8] = b"TITLE\n\nBuild PATH.\nDraft: PATH";
 
-fn goal_world(close: bool, branch: bool) -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn goal_world(close: bool, branch: bool) -> (World, engine::Assignment, Box<[u8]>) {
     goal_world_in(close, branch, None, false)
 }
 fn goal_world_in(
@@ -364,7 +364,14 @@ fn assigned(world: &mut World, task: u64) -> engine::Assignment {
     }
     panic!("assignment for {task}")
 }
-fn produce(world: &mut World, task: u64, branch: &[u8], producer: &engine::Assignment, title: &[u8], report: &[u8]) {
+pub(super) fn produce(
+    world: &mut World,
+    task: u64,
+    branch: &[u8],
+    producer: &engine::Assignment,
+    title: &[u8],
+    report: &[u8],
+) {
     produce_with_status(world, task, branch, producer, title, report, Some(raw::Check::Passed));
 }
 fn produce_with_status(

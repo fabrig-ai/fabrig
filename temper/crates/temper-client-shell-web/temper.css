@@ -1555,11 +1555,11 @@ a.temper-repository-link:hover { text-decoration: underline; }
 :is(.temper-home-progress, .temper-home-latest) > .temper-home-head > h2 { margin: 0; font: 600 13px/1.6 var(--gf-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gf-muted); }
 .temper-home-progress > .temper-home-head > span { font-size: 12px; color: var(--gf-faint); }
 .temper-home-empty-row,
-.temper-home-latest-row { min-block-size: 39px; border-bottom: 1px solid var(--gf-line); }
+.temper-home-latest-row { min-block-size: 39px; }
 
-.temper-home-latest-row { display: grid; grid-template-columns: 1em minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.temper-home-latest-row { display: grid; grid-template-columns: 1em minmax(0, 1fr) auto; align-items: center; gap: 10px; border-bottom: 1px solid var(--gf-line); }
 .temper-home-latest-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.temper-home-latest-time { inline-size: 13ch; color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); text-align: right; }
+.temper-home-latest-time { min-inline-size: 13ch; white-space: nowrap; color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); text-align: right; }
 .temper-home-latest-landed { color: var(--gf-good); }
 
 @media (max-width: 760px) {
@@ -1573,9 +1573,10 @@ a.temper-repository-link:hover { text-decoration: underline; }
   .temper-home-latest-row { min-block-size: 52px; }
 }
 
-/* Progress by purpose: a folded summary and its rule take one empty row's room. */
+/* Progress: a folded summary and its rule take one empty row's room. */
+.temper-home-progress-note { box-sizing: border-box; margin: 0; min-block-size: 39px; align-content: center; font-size: 14px; color: var(--gf-muted); }
 .temper-home-progress-row { border-bottom: 1px solid var(--gf-line); }
-.temper-home-progress-row > summary { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px 104px; align-items: center; gap: 12px; min-block-size: 38px; list-style: none; cursor: pointer; }
+.temper-home-progress-row > summary { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px minmax(104px, max-content); align-items: center; gap: 12px; min-block-size: 38px; list-style: none; cursor: pointer; }
 .temper-home-progress-row > summary::-webkit-details-marker { display: none; }
 .temper-home-progress-name { grid-column: 1; font-size: 15px; color: var(--gf-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .temper-home-progress-name::before { content: '▸' / ''; margin-right: 8px; color: var(--gf-faint); }
@@ -1584,10 +1585,11 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-progress-bar::after, .temper-home-progress-underway { position: absolute; inset: 0 auto 0 0; width: var(--skein-ui-progress, 0%); width: calc(100% * attr(aria-valuenow type(<number>), 0) / attr(aria-valuemax type(<number>), 1)); }
 .temper-home-progress-bar::after { content: ''; background: var(--gf-ink); }
 .temper-home-progress-underway { background: var(--gf-goal-running); }
-.temper-home-progress-figure { grid-column: 3; width: 104px; font: 12px/1.5 var(--gf-mono); color: var(--gf-muted); text-align: right; }
+.temper-home-progress-figure { grid-column: 3; font: 12px/1.5 var(--gf-mono); color: var(--gf-muted); text-align: right; white-space: nowrap; }
 .temper-home-progress-pieces { margin: 0 0 8px; font-size: 13.5px; color: var(--gf-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 760px) {
-  .temper-home-progress-row > summary { grid-template-columns: minmax(0, 1fr) 104px; grid-template-areas: 'name figure' 'bar bar'; align-content: center; gap: 5px 12px; min-block-size: 51px; }
+  .temper-home-progress-note { min-block-size: 52px; }
+  .temper-home-progress-row > summary { grid-template-columns: minmax(0, 1fr) minmax(104px, max-content); grid-template-areas: 'name figure' 'bar bar'; align-content: center; gap: 5px 12px; min-block-size: 51px; }
   .temper-home-progress-name { grid-area: name; }
   .temper-home-progress-figure { grid-area: figure; }
   .temper-home-progress-bar { grid-area: bar; width: 100%; }

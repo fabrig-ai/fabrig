@@ -67,7 +67,7 @@ pub(super) fn bytes(line: &d::TaskLine) -> &[u8] {
     let Some(d::RowPart::Made(bytes)) = line.parts.get(0) else { panic!("made part: {:?}", line.parts) };
     bytes
 }
-fn goal(line: &d::TaskLine) -> w::GoalPart {
+pub(crate) fn goal(line: &d::TaskLine) -> w::GoalPart {
     w::GoalPart::decode(&w::CEILINGS, &mut Reader::new(bytes(line))).expect("part fixture")
 }
 fn document(line: &d::TaskLine) -> Option<Box<[u8]>> {
@@ -154,12 +154,17 @@ fn goal_parts_choose_the_newest_report_and_invalidate_the_kept_entry() {
     assert_eq!(goal(watched(&driver)).report.as_ref().expect("part fixture").headline.as_ref(), b"All landed");
     assert!(driver.loads.len() > loads, "a saved scope note invalidates the entry");
 }
-fn read_goal(world: &mut World, task: u64) -> w::GoalPart {
+pub(crate) fn goal_query(world: &World, task: u64) -> d::TaskQuery {
     let record = live_task(world, task);
     let mut query = query(wire::GOAL_PART);
     query.requester = Some(record.requester);
     query.label = Some(record.label);
     query.tracked = Some(true);
+    query
+}
+
+pub(crate) fn read_goal(world: &mut World, task: u64) -> w::GoalPart {
+    let query = goal_query(world, task);
     let answer = world.party_read(reads::Read::Tasks { query, live: None, ended: None });
     let reads::Answer::Tasks(page) = answer else { panic!("goal query: {answer:?}") };
     let row = page.live.iter().find(|row| row.chip.number == task).expect("goal's own line");

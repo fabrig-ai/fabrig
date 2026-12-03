@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xc2, 0xe9, 0xbc, 0xea, 0x46, 0x77, 0x4e, 0x80, 0x56, 0xd7, 0xc5, 0xc0, 0x86, 0xde, 0xc8, 0x37, 0x48, 0x10, 0x92,
-    0x3e, 0x55, 0x2c, 0x04, 0x8f, 0x79, 0x62, 0x38, 0xed, 0x1b, 0xb3, 0xb5, 0x5a,
+    0x9b, 0xbc, 0x8e, 0x3b, 0x1d, 0x3e, 0xbc, 0x3c, 0x20, 0x05, 0x5f, 0xac, 0xdf, 0xaa, 0xd2, 0xc2, 0x39, 0xfb, 0xfc,
+    0x02, 0xe4, 0x51, 0x88, 0x2a, 0x02, 0x52, 0x19, 0x38, 0xa3, 0x38, 0xe8, 0xe4,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4667,10 +4667,12 @@ pub mod paths {
     pub const ATTENTION_REDS_OWED: Path = Path::new("AttentionReds.owed");
     pub const ATTENTION_REDS_TAIL: Path = Path::new("AttentionReds (tail)");
     pub const ATTENTION_TAG: Path = Path::new("Attention (tag)");
+    pub const GOAL_CLOSING_TAG: Path = Path::new("GoalClosing (tag)");
     pub const GOAL_PART_REPORT: Path = Path::new("GoalPart.report");
     pub const GOAL_PART_MILESTONE: Path = Path::new("GoalPart.milestone");
     pub const GOAL_PART_OWN_BRANCH: Path = Path::new("GoalPart.own_branch");
     pub const GOAL_PART_ATTENTION: Path = Path::new("GoalPart.attention");
+    pub const GOAL_PART_CLOSING: Path = Path::new("GoalPart.closing");
     pub const GOAL_PART_VERSION: Path = Path::new("GoalPart (version)");
     pub const GOAL_PART_TAIL: Path = Path::new("GoalPart (tail)");
     pub const CHAT_PART_DOCUMENT: Path = Path::new("ChatPart.document");
@@ -37382,6 +37384,67 @@ impl Record for Attention {
     }
 }
 
+// Type: GoalClosing.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum GoalClosing {
+    None,
+    Closing,
+    Landing,
+}
+
+// Record: GoalClosing.
+impl GoalClosing {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for GoalClosing {
+    type Limits = Limits;
+    const TAIL: Path = paths::GOAL_CLOSING_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalClosing")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalClosing")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::None => field::put(out, &[0], paths::GOAL_CLOSING_TAG),
+            Self::Closing => field::put(out, &[1], paths::GOAL_CLOSING_TAG),
+            Self::Landing => field::put(out, &[2], paths::GOAL_CLOSING_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::GOAL_CLOSING_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::None),
+            1 => Ok(Self::Closing),
+            2 => Ok(Self::Landing),
+            3..=u8::MAX => Err(Problem { path: paths::GOAL_CLOSING_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: GoalPart.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct GoalPart {
@@ -37389,6 +37452,7 @@ pub struct GoalPart {
     pub milestone: Option<u64>,
     pub own_branch: bool,
     pub attention: Option<Attention>,
+    pub closing: GoalClosing,
 }
 
 // Record: GoalPart.
@@ -37401,11 +37465,12 @@ impl GoalPart {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("Attention"),
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6] },
+        skein_codec::bounds::Node::Named("GoalClosing"),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 47;
+    pub const ENCODED_AT_ZERO: u64 = 48;
 }
 
 impl Record for GoalPart {
@@ -37435,6 +37500,7 @@ impl Record for GoalPart {
         field::write(field::Optional { item: field::U64 }, &self.milestone, limits, out, paths::GOAL_PART_MILESTONE)?;
         field::write(field::Boolean, &self.own_branch, limits, out, paths::GOAL_PART_OWN_BRANCH)?;
         field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::GOAL_PART_ATTENTION)?;
+        field::write(field::Nested, &self.closing, limits, out, paths::GOAL_PART_CLOSING)?;
         Ok(())
     }
 
@@ -37445,6 +37511,7 @@ impl Record for GoalPart {
             milestone: field::read(field::Optional { item: field::U64 }, limits, reader, paths::GOAL_PART_MILESTONE)?,
             own_branch: field::read(field::Boolean, limits, reader, paths::GOAL_PART_OWN_BRANCH)?,
             attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::GOAL_PART_ATTENTION)?,
+            closing: field::read(field::Nested, limits, reader, paths::GOAL_PART_CLOSING)?,
         })
     }
 }
@@ -45725,6 +45792,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Gathered", nodes: Gathered::SHAPE },
     skein_codec::bounds::Declaration { name: "GitHubApp", nodes: GitHubApp::SHAPE },
     skein_codec::bounds::Declaration { name: "GitHubManifest", nodes: GitHubManifest::SHAPE },
+    skein_codec::bounds::Declaration { name: "GoalClosing", nodes: GoalClosing::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalFrom", nodes: GoalFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalPart", nodes: GoalPart::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalReport", nodes: GoalReport::SHAPE },

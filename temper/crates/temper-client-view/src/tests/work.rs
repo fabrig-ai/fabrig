@@ -229,67 +229,7 @@ impl Fixture {
             }
         }
         self.empty_needs();
-        let mut queued = List::with_capacity(3);
-        if full {
-            for (task, title) in [
-                (QUEUED_GOAL, b"Witness retention".as_slice()),
-                (QUEUED_CHAT, b"Comment rewritten"),
-                (INDEPENDENT, b"Witness rejoin test"),
-            ] {
-                queued
-                    .push(w::ChangesQueued {
-                        goal: if task == QUEUED_GOAL { Some(origin(GOAL)) } else { None },
-                        chat: if task == QUEUED_CHAT { Some(origin(CHAT)) } else { None },
-                        milestone: None,
-                        task,
-                        title: title.into(),
-                        ready_since: RECENT,
-                        checks_since: None,
-                    })
-                    .unwrap();
-            }
-        }
-        let landed = if full {
-            list(&[w::ChangesLanded {
-                goal: Some(origin(GOAL)),
-                chat: None,
-                milestone: Some(w::ChangeFrom { task: 100, title: b"Store shape".as_slice().into() }),
-                signed: list(&[w::ChangesSigned {
-                    party: 5,
-                    name: Some(b"Sam".as_slice().into()),
-                    head: [0; 32],
-                    at: RECENT,
-                }]),
-                commit: [0xab; 32],
-                default_branch: true,
-                task: LANDED,
-                title: b"Handoff states".as_slice().into(),
-                at: RECENT,
-            }])
-        } else {
-            List::with_capacity(0)
-        };
-        let panel = w::ChangesPanel {
-            catching_up: None,
-            landed_default: landed.clone(),
-            landed_default_more: 0,
-            project: f::PROJECT,
-            landing: b"main".as_slice().into(),
-            queues: list(&[w::ChangesQueue {
-                way: w::Way::Queue,
-                in_flight: None,
-                repository: b"owner/repo".as_slice().into(),
-                branch: b"main".as_slice().into(),
-                red: full,
-                changes: queued,
-            }]),
-            more: 0,
-            landed,
-            landed_more: 0,
-            attending: List::with_capacity(0),
-            attending_more: 0,
-        };
-        self.family(self.changes, wire::changes_panel(&panel));
+        self.family(self.changes, wire::changes_panel(&work_changes(full)));
     }
     fn drafts(&mut self, rows: &[w::LandedDraft]) {
         let panel = w::DraftsPanel { project: f::PROJECT, drafts: list(rows) };
@@ -300,6 +240,14 @@ impl Fixture {
         let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes };
         self.up(Up::FamilyDelivered { watch, record, digest });
     }
+    fn offer_milestone(&mut self) -> Token {
+        let mut out = f::milestones::offer(&mut self.root, self.me, &limits());
+        let watch = f::milestones::watch(&out, Some(f::milestones::LABEL), None, limits().client.domain.rows);
+        while let Some(request) = out.pop() {
+            self.out.push(request);
+        }
+        watch
+    }
     fn tree(&self, words: &Words) -> (Tree, Bindings) {
         let mut b = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(f::tree_limits().bindings);
@@ -308,6 +256,127 @@ impl Fixture {
         b.close();
         (b.finish(), bindings)
     }
+}
+
+fn work_changes(full: bool) -> w::ChangesPanel {
+    let mut queued = List::with_capacity(3);
+    if full {
+        for (task, title) in [
+            (QUEUED_GOAL, b"Witness retention".as_slice()),
+            (QUEUED_CHAT, b"Comment rewritten"),
+            (INDEPENDENT, b"Witness rejoin test"),
+        ] {
+            queued
+                .push(w::ChangesQueued {
+                    goal: if task == QUEUED_GOAL { Some(origin(GOAL)) } else { None },
+                    chat: if task == QUEUED_CHAT { Some(origin(CHAT)) } else { None },
+                    milestone: None,
+                    task,
+                    title: title.into(),
+                    ready_since: RECENT,
+                    checks_since: None,
+                })
+                .unwrap();
+        }
+    }
+    let landed = if full {
+        list(&[w::ChangesLanded {
+            goal: Some(origin(GOAL)),
+            chat: None,
+            milestone: Some(w::ChangeFrom { task: 100, title: b"Store shape".as_slice().into() }),
+            signed: list(&[w::ChangesSigned {
+                party: 5,
+                name: Some(b"Sam".as_slice().into()),
+                head: [0; 32],
+                at: RECENT,
+            }]),
+            commit: [0xab; 32],
+            default_branch: true,
+            task: LANDED,
+            title: b"Handoff states".as_slice().into(),
+            at: RECENT,
+        }])
+    } else {
+        List::with_capacity(0)
+    };
+    w::ChangesPanel {
+        catching_up: None,
+        landed_default: landed.clone(),
+        landed_default_more: 0,
+        project: f::PROJECT,
+        landing: b"main".as_slice().into(),
+        queues: list(&[w::ChangesQueue {
+            way: w::Way::Queue,
+            in_flight: None,
+            repository: b"owner/repo".as_slice().into(),
+            branch: b"main".as_slice().into(),
+            red: full,
+            changes: queued,
+        }]),
+        more: 0,
+        landed,
+        landed_more: 0,
+        attending: List::with_capacity(0),
+        attending_more: 0,
+    }
+}
+
+/// The same Work cards on Home: the milestone, goal, lone held change and chat.
+pub(super) fn home_progress_with_milestone() -> Domain {
+    use temper_client_domain::pages::Act;
+    let mut page = Fixture::new(None, false);
+    page.populate(true);
+    let mut panel = work_changes(true);
+    // The third change was independent. Move it out of the queue, not out of Work.
+    let queue = panel.queues.get_mut(0).unwrap();
+    let independent = queue.changes.get(2).unwrap().clone();
+    queue.changes = list(&queue.changes.as_slice()[..2]);
+    panel.attending = list(&[w::ChangesAttending {
+        task: independent.task,
+        title: independent.title,
+        since: RECENT,
+        attention: w::Attention::ForgeHeld(w::AttentionForgeHeld { since: RECENT, hold: w::Hold::Repairs }),
+    }]);
+    page.family(page.changes, wire::changes_panel(&panel));
+
+    let watch = page.offer_milestone();
+    let mut milestone = line(f::milestones::TASK, b"Store shape");
+    milestone.label = f::milestones::LABEL;
+    milestone.tracked = Some(1);
+    let mut child = line(f::milestones::TASK + 1, b"Keep the old shape");
+    child.chip.phase = c::Phase::Active;
+    child.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    let totals = w::MilestoneTotals {
+        task: f::milestones::TASK,
+        done: 2,
+        live: 1,
+        failed: 0,
+        closed: 0,
+        ended: None,
+        last_landing: None,
+        spent: 0,
+        reds: 0,
+    };
+    milestone.parts = list(&[f::milestones::part(None, totals, &[(child, Some(b"Old records stay readable."))], 0)]);
+    page.live(watch, &[milestone]);
+    for (read, what) in page.reads() {
+        if let c::Read::Tasks { query, .. } = what
+            && query.label == Some(f::milestones::LABEL)
+        {
+            page.answer(
+                read,
+                c::ReadValue::Tasks(Box::new(c::TaskPage {
+                    ended_mark: 0,
+                    live: List::uncapped(),
+                    live_after: None,
+                    ended: c::EndedGroup::None,
+                })),
+            );
+        }
+    }
+    page.go(Address::Home { project: f::PROJECT });
+    page.event(Event::Act { action: temper_client_domain::Action::Pages(Act::SkipToBegin) });
+    page.root
 }
 
 fn has(tree: &Tree, value: &str) -> bool {
@@ -502,11 +571,7 @@ impl TurningWork {
     fn new() -> Self {
         let mut page = Fixture::new(None, false);
         page.populate(false);
-        let mut out = f::milestones::offer(&mut page.root, page.me, &limits());
-        let watch = f::milestones::watch(&out, Some(f::milestones::LABEL), None, limits().client.domain.rows);
-        while let Some(request) = out.pop() {
-            page.out.push(request);
-        }
+        let watch = page.offer_milestone();
         let mut goals = List::uncapped();
         let mut children = List::uncapped();
         for (task, title, headline) in [

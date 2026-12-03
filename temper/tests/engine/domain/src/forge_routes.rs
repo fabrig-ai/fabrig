@@ -190,6 +190,8 @@ pub struct World {
     pub events: VecDeque<engine::Event>,
     /// Let a story inspect and fault note answers before they reach the root.
     pub defer_note_answers: bool,
+    /// A story can withhold application note pages while a procedure reads its report.
+    pub held_application_notes: Option<Vec<engine::Event>>,
     pub store: Store,
     /// Task row keys saved by the most recent tick's durable transaction.
     pub changed_tasks: Vec<Key>,
@@ -2036,6 +2038,7 @@ impl World {
             protocol: Protocol::default(),
             immediate: VecDeque::new(),
             defer_note_answers: false,
+            held_application_notes: None,
             period: None,
             period_budget,
             fail_job_reads: false,
@@ -3054,7 +3057,14 @@ impl World {
                 engine::Request::Store(engine::StoreRequest::Load { owner, range, after, most, .. }) => {
                     let (rows, next) = self.store.page(&range, after.as_ref(), most);
                     self.events.extend(self.store.take_missing(owner).into_iter().map(engine::Event::Store));
-                    self.events.push_back(engine::Event::Store(engine::StoreInput::Loaded { owner, rows, next }));
+                    let loaded = engine::Event::Store(engine::StoreInput::Loaded { owner, rows, next });
+                    if matches!(range, engine::Range::Core(engine::CoreRange::ApplicationNotes(_)))
+                        && let Some(held) = &mut self.held_application_notes
+                    {
+                        held.push(loaded);
+                    } else {
+                        self.events.push_back(loaded);
+                    }
                 }
                 engine::Request::Forge { call, repository, op } => {
                     if self.unavailable {

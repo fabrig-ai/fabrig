@@ -108,7 +108,13 @@ fn facts_keep_the_name_words_maker_and_concluding_wall() {
 fn a_goals_part_alone_names_its_milestone() {
     let mut line = chat::line();
     assert_eq!(milestones::of(&line), None);
-    let part_value = w::GoalPart { report: None, milestone: Some(811), own_branch: false, attention: None };
+    let part_value = w::GoalPart {
+        report: None,
+        milestone: Some(811),
+        own_branch: false,
+        attention: None,
+        closing: w::GoalClosing::None,
+    };
     let mut writer =
         skein_lib::Writer::new(usize::try_from(part_value.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
     part_value.write(&w::CEILINGS, &mut writer).unwrap();
