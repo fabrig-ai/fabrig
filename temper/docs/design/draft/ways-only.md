@@ -134,7 +134,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 6.1 In `.temper/`
 
-- **`default`** (4.2) in place of `[default]`'s table (`../protocol/temper-dir.md`, 3.1).
+- **`default`** (4.2) in place of `[default]`'s table (`../protocol/temper-dir.md`, 3.1), at format 1 still (section 9).
 - **The executors stay** (`../protocol/way-file.md`, 3): `agent`, `change`, `gathering` and `person` are the parts ways are made of. A way's own words are its name, its `headline`, its `line` and its recipes' names.
 
 ### 6.2 In the engine
@@ -183,7 +183,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 - **No live work of no way** reaches the build that ships 3.3: the user sees to it, and removes the existing drafts (2026-12-03). The build carries no path for one; ended work of no way reads with no way (6.3).
 - **A stored setting retired** (kind 4's `repairs.goal`, kind 7's members, kind 10, kind 12's `producer`) keeps its tombstone in its family's text, and a landed draft's rows and a design session's document are dropped by a store job of their own, until dev.fabrig.ai has passed the layout (`AGENTS.md`, 2).
-- **`ways.toml`'s `[default]` table** is not read after `default` comes: fabrig's own `ways.toml` moves in the part that adds `default`, and a project of dev.fabrig.ai's with its own `[default]` is moved by the user before that build is deployed, so no reader keeps the old form.
+- **`ways.toml`'s `[default]` table** is not read after `default` comes, and `format` stays 1, an upgrade in place (the user, 2026-12-03; `../protocol/temper-dir.md`, 7): fabrig's own `ways.toml` moves in the part that adds `default`, and a project of dev.fabrig.ai's with its own `[default]` is moved by the user before that build is deployed, so no reader keeps the old form.
 - **A client of the build before** sends `command`, which the engine ignores (6.3); its `goal start` and the like are gone with its build.
 
 ## 10. The parts and how to check each
