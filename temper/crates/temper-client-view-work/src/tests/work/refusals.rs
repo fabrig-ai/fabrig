@@ -157,7 +157,7 @@ fn notice(tree: &Tree, shell: Shell, details: &str) {
 fn open_ways(page: &mut Fixture) -> Token {
     page.out = Queue::uncapped();
     page.go(Address::Ask { project: f::PROJECT });
-    let wanted = temper_client_domain::pages::stock_ways::watch(f::PROJECT, &limits().forge).unwrap();
+    let wanted = temper_client_domain::pages::project_ways::watch(f::PROJECT, &limits().forge).unwrap();
     for request in &page.out {
         if let Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
@@ -183,18 +183,8 @@ fn show_way(page: &mut Fixture, watch: Token, line: &'static str) {
     let path = w::BranchPath { branch: MAIN.into(), repository: None, stops: list(&[stop]), gathered: None };
     let panel = w::WaysPanel {
         project: f::PROJECT,
-        ways: list(&[w::StockWay {
-            name: b"A checked change".as_slice().into(),
-            headline: Box::default(),
-            line: line.as_bytes().into(),
-            path: path.clone(),
-            items: List::uncapped(),
-            delegation: false,
-            roles: List::uncapped(),
-        }]),
-        current: Some(0),
         own: path,
-        words: None,
+        words: Some(w::ProjectWords { headline: Box::default(), lede: line.as_bytes().into() }),
         rules: w::PathRules { rows: List::uncapped(), note: Box::default() },
         may_change: false,
         files: List::uncapped(),

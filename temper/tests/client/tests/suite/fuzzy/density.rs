@@ -556,9 +556,9 @@ impl World {
                     name: None,
                     setting: c::Setting::Application { kind: 2, scope: project, number: 1 },
                     shown: Some(text(if self.ways[usize::try_from(project - 1).expect("generated project")] == 0 {
-                        b"You approve"
+                        b"Owner sign-off"
                     } else {
-                        b"Agents review"
+                        b"Agent review gate"
                     })),
                     follows: c::SettingFollows::Change,
                     last: Some(self.revision),
@@ -571,9 +571,9 @@ impl World {
                     setting: c::Setting::Application { kind: 7, scope: project, number: 1 },
                     shown: Some(text(
                         if self.ways[usize::try_from(project - 1).expect("bounded density fixture")] == 0 {
-                            b"You approve"
+                            b"Owner sign-off"
                         } else {
-                            b"Agents review"
+                            b"Agent review gate"
                         },
                     )),
                     follows: c::SettingFollows::Change,
@@ -1014,7 +1014,7 @@ fn generate(seed: u64) -> World {
     world.inbox();
     world.approvals = vec![approval(1, &mut world.rng)];
     world.approval_rows();
-    assert!(world.open().contains(&c::ObjectKey::Task(201)), "approval asked under You approve is open");
+    assert!(world.open().contains(&c::ObjectKey::Task(201)), "a request for owner sign-off is open");
     world.settings(1);
     world.settings(1);
     for project in 1..=projects {

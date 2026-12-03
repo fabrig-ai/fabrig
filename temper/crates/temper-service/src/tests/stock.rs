@@ -153,7 +153,7 @@ fn a_worlds_own_short_runs_do_not_need_the_stocks_run_bytes() {
     fixtures::named_with(
         &document,
         &config::Directories::working(),
-        &crate::stock::Given::Own { jig: own, forge: Box::default(), ways: crate::stock::ways() },
+        &crate::stock::Given::Own { jig: own, forge: Box::default() },
     )
     .expect("a world sizes its own runs");
 }
@@ -219,7 +219,7 @@ fn a_worlds_own_defaults_cannot_restore_document_members() {
     let stock = engine(&init);
     let mut own = crate::stock::with_models(stock.llm.models.clone(), stock.limits.core.tasks.result_bytes);
     own.charters[0].policy.turns = 9;
-    let given = crate::stock::Given::Own { jig: own, forge: Box::default(), ways: crate::stock::ways() };
+    let given = crate::stock::Given::Own { jig: own, forge: Box::default() };
     for member in ["charters", "templates", "policies", "rules"] {
         let original = fixtures::value(&init, b"engine");
         let mut engine = format!("{{\"{member}\":null,").into_bytes();
@@ -258,7 +258,7 @@ fn a_worlds_own_defaults_replace_the_stock_without_document_members() {
         role.period_spend = role.period_spend.min(policy.period_spend);
     }
     own.rules.maximum_run_spend = 2;
-    let given = crate::stock::Given::Own { jig: own, forge: Box::default(), ways: crate::stock::ways() };
+    let given = crate::stock::Given::Own { jig: own, forge: Box::default() };
     let engine = crate::startup::engine_with(&document, at, &config::Directories::working(), &given).unwrap();
     assert_eq!(stock.charters[0].policy.waiting, skein_lib::Duration::from_secs(10));
     assert_eq!(engine.charters[0].policy.waiting, skein_lib::Duration::from_millis(1));
@@ -266,41 +266,6 @@ fn a_worlds_own_defaults_replace_the_stock_without_document_members() {
     assert_eq!(engine.policies.iter().find(|policy| policy.number == 1).unwrap().policy.period_spend, 41);
     assert!(engine.projects.is_empty());
     assert_eq!(engine.rules.maximum_run_spend, 2);
-}
-
-#[test]
-fn startup_gives_the_stock_ways_or_the_worlds_own() {
-    let document = fixtures::engine_alone_document();
-    let files = fixtures::files();
-    let directories = config::Directories::working();
-    let engine = engine(&document);
-    let own = crate::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    let empty = crate::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    let mut custom = crate::stock::ways().into_vec();
-    custom.remove(0);
-    custom[0].line = b"The world's review way.".as_slice().into();
-    for (given, expected) in [
-        (crate::stock::Given::Stock, crate::stock::ways()),
-        (
-            crate::stock::Given::Own { jig: own, forge: Box::default(), ways: custom.clone().into_boxed_slice() },
-            custom.into_boxed_slice(),
-        ),
-        (crate::stock::Given::Own { jig: empty, forge: Box::default(), ways: Box::default() }, Box::default()),
-    ] {
-        let start = crate::startup::checked_start_with(
-            &document,
-            &directories,
-            &files,
-            None,
-            &fixtures::seeds(),
-            fixtures::forge_runtime(),
-            None,
-            &given,
-            None,
-        )
-        .unwrap();
-        assert_eq!(start.engine.ways_stock, expected);
-    }
 }
 
 #[test]

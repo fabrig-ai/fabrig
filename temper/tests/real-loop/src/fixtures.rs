@@ -618,11 +618,7 @@ fn defaults_for(values: &serde_json::Value, engine: &jig_protocol_config::Engine
     if flags["case"] == true {
         crate::case::defaults::apply(&mut defaults, flags, stock_period_spend);
     }
-    temper_service::stock::Given::Own {
-        jig: defaults,
-        forge: crate::settings::forge(values),
-        ways: temper_service::stock::ways(),
-    }
+    temper_service::stock::Given::Own { jig: defaults, forge: crate::settings::forge(values) }
 }
 
 /// Keep the fixture's other settings while making its chats standing.

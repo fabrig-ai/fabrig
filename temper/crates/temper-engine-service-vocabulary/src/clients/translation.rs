@@ -276,12 +276,7 @@ mod tests {
         use temper_engine_domain_forge::settings::{ProjectWays, TemplateGoal, Value};
         for (kind, scope, number, value) in [
             (7, 1, 1, Value::Ways(ProjectWays { drafts: true, goals: false, changes: true, way: 4 })),
-            (
-                8,
-                1,
-                1,
-                Value::Classes(temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview)),
-            ),
+            (8, 1, 1, Value::Classes(temper_protocol_reaches::Classes::stock())),
             (9, 0, 1, Value::CharterWords(b"Reviews changes".as_slice().into())),
             (
                 10,

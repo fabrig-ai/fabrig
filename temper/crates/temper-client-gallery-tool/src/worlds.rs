@@ -750,7 +750,6 @@ fn world_in_layout(
     let mut forge_watch = None;
     let mut accounts_watch = None;
     let mut settings_chat_watch = None;
-    let mut settings_watch = None;
     let settings_chat = settings.filter(|name| name.starts_with("ask-chat-"));
     let mut playground_read = false;
     let hello_me = {
@@ -924,15 +923,12 @@ fn world_in_layout(
                             }
                             Some(c::Delivery::Deployment(Box::new(doc)))
                         }
-                        c::Subject::Settings => {
-                            settings_watch = Some(watch);
-                            Some(c::Delivery::Settings(Box::new(c::SettingsDocument {
-                                newest: 0,
-                                settings: List::with_capacity(0),
-                                held: List::with_capacity(0),
-                                pending: List::with_capacity(0),
-                            })))
-                        }
+                        c::Subject::Settings => Some(c::Delivery::Settings(Box::new(c::SettingsDocument {
+                            newest: 0,
+                            settings: List::with_capacity(0),
+                            held: List::with_capacity(0),
+                            pending: List::with_capacity(0),
+                        }))),
                         c::Subject::Chips { tasks } if matches!(goals, Some("chat-goal-linked")) => {
                             let mut chips = List::with_capacity(tasks.len());
                             for number in &tasks {
@@ -1281,7 +1277,7 @@ fn world_in_layout(
         finish_settings_proposal(&mut root, settings_chat_watch.expect("settings chat watch"), name, &mut out);
     }
     if let Some(name) = settings.filter(|name| name.starts_with("ask-ways-") || ways::is_how(name)) {
-        ways::press(&mut root, name, settings_watch.expect("ways settings watch"), &mut out);
+        ways::press(&mut root, name, &mut out);
     }
     (root, accounts_watch)
 }
@@ -5332,13 +5328,12 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
 fn settings_bytes(name: &str, kind: u32) -> Box<[u8]> {
     use temper_client_protocol_wire::v1 as v;
     if kind == 8 {
-        use temper_protocol_reaches::{Classes, Way, classes_record};
+        use temper_protocol_reaches::{Classes, classes_record};
         if matches!(name, "how-reaches" | "how-rules" | "how-rules-card") {
             return ways::reaches_setting(name);
         }
-        let classes =
-            classes_record(&Classes::stock(if name == "how-team" { Way::AgentsReview } else { Way::YouApprove }))
-                .expect("project classes");
+        let classes = classes_record(&if name == "how-team" { Classes::stock() } else { Classes::default() })
+            .expect("project classes");
         let mut writer = skein_lib::Writer::new(
             usize::try_from(classes.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
                 .expect("classes bytes"),

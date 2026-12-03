@@ -71,7 +71,6 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
             allowance: u64::MAX,
             ..temper_engine_domain::room::HostPart::EMPTY
         },
-        ways_stock: crate::stock::ways(),
         kinds: Box::default(),
         period_span: crate::stock::PERIOD_SPAN,
         kinds_stock: Box::default(),
@@ -92,7 +91,6 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
                 ..temper_engine_domain::room::HostPart::EMPTY
             },
             kinds_stock: crate::stock::forge(&limits),
-            ways_stock: Box::default(),
             machine: Some(crate::system::machine_config(settings.test_github.as_ref())),
             period_span: crate::stock::PERIOD_SPAN,
             core,

@@ -3,7 +3,7 @@ pub(crate) use crate::common::how::{Who, chip, project_name, text};
 use crate::{
     bindings::Bindings,
     look,
-    words::{Shell, Word, Words},
+    words::{Word, Words},
 };
 use alloc::boxed::Box;
 use skein_lib::bytes::{concat, copy_of};
@@ -12,7 +12,7 @@ use temper_client_domain::{
     Address, Domain,
     pages::{
         Act,
-        how::{self, Budget, Head, Path},
+        how::{self, Budget, Path},
     },
 };
 use temper_client_protocol_wire::v1 as wire;
@@ -40,43 +40,31 @@ pub(crate) fn path(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bin
         }
         Path::Shown => {}
     }
-    let ways = root.pages().stock_ways().expect("parts has a shown read");
-    let tabs = ways.tabs();
-    let name = match parts.head {
-        Head::Way(index) => copy_of(&tabs.get(index).expect("current way is in the read").name),
-        Head::Own => w.say(Word::HowItsOwn, &[]),
-        Head::Reading => unreachable!("shown parts has a current or own way"),
-    };
+    let ways = root.pages().project_ways().expect("parts has a shown read");
+    let name = w.say(Word::HowItsOwn, &[]);
     text(b, Role::Text, &w.say(Word::HowWay, &[Hole::Name(name)]), look::HOW_WAY);
     b.close();
-    super::ways::head(b, ways, &project_name(root, w, project), w, bindings, project);
-    if let Some(index) = ways.shown()
-        && let Some(tab) = tabs.get(index)
+    super::ways::head(b, ways, &project_name(root, w, project), w);
+    let path = ways.path().expect("parts has a shown path");
+    b.open(Role::Group);
+    b.name(&w.say(Word::SettingsHowTab, &[]));
+    b.style(look::WAYS_PANEL);
+    super::ways::drawing(b, path, ways.open(), w, bindings, project);
+    if let Some(open) = ways.open()
+        && let Some(stop) = path.stops.get(open)
     {
-        b.open(Role::Group);
-        b.name(&if tab.current { w.say(Word::SettingsHowTab, &[]) } else { tab.name.clone() });
-        b.style(look::WAYS_PANEL);
-        super::ways::drawing(b, &tab.path, ways.open(), w, bindings, project);
-        if let Some(open) = ways.open()
-            && let Some(stop) = tab.path.stops.get(open)
-        {
-            super::ways::card(b, stop, w, bindings, project);
-        }
-        b.open(Role::Slot);
-        b.style(look::WAYS_FOOT);
-        super::ways::legend(b, w);
-        b.close();
-        super::ways::refused(b, ways, w);
-        b.close();
+        super::ways::card(b, stop, w, bindings, project);
     }
-    if w.shell == Shell::Terminal {
-        super::ways::head_acts(b, ways, &project_name(root, w, project), w, bindings, project);
-    }
+    b.open(Role::Slot);
+    b.style(look::WAYS_FOOT);
+    super::ways::legend(b, w);
+    b.close();
+    b.close();
     b.close();
 }
 pub(crate) fn rules(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
     let Some(parts) = how::parts(&how::facts(root, project)).rules else { return };
-    let ways = root.pages().stock_ways().expect("parts names a shown read");
+    let ways = root.pages().project_ways().expect("parts names a shown read");
     let rules = ways.rules().expect("parts names shown rules");
     super::settings::section_head(b, &w.say(Word::HowRules, &[]));
     if parts.add {

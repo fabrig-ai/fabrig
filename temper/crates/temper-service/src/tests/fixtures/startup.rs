@@ -76,7 +76,7 @@ pub fn given(input: &(impl Input + ?Sized), _directories: &jig_protocol_config::
     jig.providers = temper_worker_service_fixtures::providers();
     let (jig_stock, own) = crate::limits::base(LIVE_GOALS, TOOL_PAYLOAD_FLOOR, STOCK).unwrap();
     let root = crate::limits::engine(&jig_stock, &own).expect("stock fixture limits");
-    crate::stock::Given::Own { jig, forge: crate::stock::forge(&root), ways: crate::stock::ways() }
+    crate::stock::Given::Own { jig, forge: crate::stock::forge(&root) }
 }
 pub fn checked_start(
     input: &(impl Input + ?Sized),
@@ -344,7 +344,7 @@ pub fn worker_alone_document() -> Start {
 pub fn start_defaults() -> crate::stock::Given {
     let mut defaults = crate::stock::with_models(Box::new([super::small_model()]), 32);
     defaults.providers = temper_worker_service_fixtures::providers();
-    crate::stock::Given::Own { jig: defaults, forge: Box::default(), ways: crate::stock::ways() }
+    crate::stock::Given::Own { jig: defaults, forge: Box::default() }
 }
 
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies its own defaults at the startup boundary")]

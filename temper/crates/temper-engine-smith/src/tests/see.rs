@@ -182,6 +182,12 @@ fn errors_and_pages_use_the_address_form() {
         ),
         ("bogus", SeeAnswer::Unknown, format!("see: no address bogus; addresses: {ADDRESSES}"), true),
         (
+            "way \"You approve\"",
+            SeeAnswer::Unknown,
+            format!("see: no address way \"You approve\"; addresses: {ADDRESSES}"),
+            true,
+        ),
+        (
             "help search x",
             SeeAnswer::Search { words: b"".as_slice().into() },
             "see help search x: nothing to search for".to_string(),
@@ -517,31 +523,17 @@ fn branch_path() -> temper_engine_domain::ways::Path {
 }
 
 #[test]
-fn ways_text_names_the_current_path_and_the_readers_permission() {
-    use temper_engine_domain::ways::{WayEntry, WaysDocument};
+fn ways_text_names_the_projects_path_and_the_readers_permission() {
+    use temper_engine_domain::ways::WaysDocument;
     const PATH: &str = "ask (a person) → make (an agent) → repair (an agent, when needed; tests, review) → merge (code; into goal) → main (a branch)";
     const FOLLOWING: &str = "see: settings rules · settings landing · settings project-ways · settings project-words · settings charter-words N · help settings\n";
-    for (current, may_change, first, second, own, permission) in [
-        (Some(0), true, "One · now", "Two", "", "You may change this project's settings."),
-        (Some(1), false, "One", "Two · now", "", "You may not change this project's settings; an owner may."),
-        (None, true, "One", "Two", "Yours · now\n", "You may change this project's settings."),
-        (None, false, "One", "Two", "Yours · now\n", "You may not change this project's settings; an owner may."),
+    for (may_change, permission) in [
+        (true, "You may change this project's settings."),
+        (false, "You may not change this project's settings; an owner may."),
     ] {
         let document = WaysDocument {
             rules: temper_engine_domain::ways::PathRules::empty(),
             project: 1,
-            ways: [("One", "A way to work."), ("Two", "Another way to work."), ("No headline", "")]
-                .map(|(name, headline)| WayEntry {
-                    name: name.as_bytes().into(),
-                    headline: headline.as_bytes().into(),
-                    line: b"A way.".as_slice().into(),
-                    path: branch_path(),
-                    items: Box::new([]),
-                    delegation: false,
-                    roles: Box::default(),
-                })
-                .into(),
-            current,
             own: branch_path(),
             words: None,
             may_change,
@@ -551,10 +543,7 @@ fn ways_text_names_the_current_path_and_the_readers_permission() {
             writing: None,
             own_ways: false,
         };
-        let own = if own.is_empty() { String::new() } else { format!("\n{own}{PATH}\n") };
-        let expected = format!(
-            "{first}\nA way to work.\nA way.\n{PATH}\n\n{second}\nAnother way to work.\nA way.\n{PATH}\n\nNo headline\nA way.\n{PATH}\n{own}\n{permission}\n{FOLLOWING}"
-        );
+        let expected = format!("Yours · now\n{PATH}\n\n{permission}\n{FOLLOWING}");
         assert_eq!(rendered("ways", 0, SeeAnswer::Ways(Box::new(document)), 20_000), (expected, false));
     }
 }
@@ -590,8 +579,6 @@ fn ways_text_prints_path_rules_and_empty_cells_as_none() {
     use temper_engine_domain::ways::{PathRule, PathRules, WaysDocument};
     let document = WaysDocument {
         project: 1,
-        ways: Box::new([]),
-        current: None,
         own: branch_path(),
         words: None,
         may_change: true,

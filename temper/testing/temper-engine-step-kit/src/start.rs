@@ -254,7 +254,6 @@ macro_rules! start_fixture {
                 engine::Config {
                     host_part: engine::room::HostPart { allowance: u64::MAX, ..engine::room::HostPart::EMPTY },
                     kinds_stock: engine::landing_stock(&[], &skein_lib::Map::with_capacity(0), 1, 4),
-                    ways_stock: Box::default(),
                     period_span: Duration::from_secs(7 * 24 * 60 * 60),
                     core: jig_test_profile::start_values::core_config(seed, projects),
                     landing_held: false,

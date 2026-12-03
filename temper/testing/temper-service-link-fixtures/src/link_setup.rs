@@ -74,7 +74,6 @@ pub fn engine_with(jig: jig_protocol_config::Engine) -> settings::Engine {
             allowance: u64::MAX,
             ..temper_engine_domain::room::HostPart::EMPTY
         },
-        ways_stock: crate::stock::ways(),
         kinds_stock: temper_engine_domain::landing_stock(&[], &skein_lib::Map::with_capacity(0), 1, 4),
         landing_held: false,
         limits: own,

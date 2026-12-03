@@ -136,17 +136,6 @@ fn producers() -> Vec<(String, u32)> {
             references.push((format!("kind 3 number {}", row.number), number));
         }
     }
-    for way in &crate::stock::ways() {
-        for role in &way.roles {
-            references.push((format!("way {:?} standing role", way.name), role.charter));
-        }
-        if let Some(owner) = &way.triager {
-            let temper_engine_domain_forge::settings::AreaOwner::Charter(number) = owner else {
-                panic!("{}: stock way {:?} kind 15 is not a charter", PRODUCER.words(), way.name);
-            };
-            references.push((format!("way {:?} kind 15", way.name), *number));
-        }
-    }
     references
 }
 #[test]

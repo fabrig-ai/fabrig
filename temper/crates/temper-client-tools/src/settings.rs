@@ -10,7 +10,7 @@ use jig_client::{Family, Readable, Readout, contract as c};
 use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_protocol_reaches::{Classes, Way, classes_from, classes_record};
+use temper_protocol_reaches::{Classes, classes_from, classes_record};
 pub(crate) fn resolve_project(call: &mut Call, me: Option<&c::Me>) -> bool {
     if call.tool != rows::SETTING_AT || call.form != 2 && call.form != 4 && call.form != 7 {
         return true;
@@ -338,7 +338,7 @@ fn stock(kind: u32) -> Option<c::SettingValue> {
             value.encode(&w::CEILINGS).expect("stock setting within ceilings")
         }
         8 => {
-            let value = classes_record(&Classes::stock(Way::AgentsReview)).expect("stock classes fit");
+            let value = classes_record(&Classes::stock()).expect("stock classes fit");
             value.encode(&w::CEILINGS).expect("stock setting within ceilings")
         }
         _ => return None,

@@ -1,4 +1,4 @@
-== Agents review every change, and code lands it == Live
+== A way of its own == Live
 demo:
   [1] temper
   [2] demo · playground/widget (pressed)
@@ -18,24 +18,19 @@ demo:
   [15] Deployment
   * Pat
 demo · how work runs
-demo runs the stock way Agents review. An agent makes each change, another reviews it, and code lands it. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.
+demo runs settings of its own, drawn below. Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.
 How work runs:
   [16] How work runs (current)
   [17] Repositories
 ## The path of a change
-the way: Agents review
-An agent makes each change, another reviews it, and code lands it.
+the way: its own
+demo runs settings of its own.
 The way a change goes:
   - [18] you ask, a person
   - [19] produce, an agent
   - [20] review, an agent
   - main, a branch
 agent, when needed, person, code; no merge tool above
-[21] Keep it
-Stock ways:
-  - [22] You approve
-  - [23] Agents review, now
-  - [24] Draft first
 ## What reaches you
 on demo
 Agents decide, then tell you
@@ -58,30 +53,30 @@ Always waits for you
 Away or not.
 Questions a goal can answer from its plan
 Questions a goal can answer from its plan:
-  [25] ( ) Asked of me too
-  [26] (*) Not asked: each agent decides alone
+  [21] ( ) Asked of me too
+  [22] (*) Not asked: each agent decides alone
 Away until
 When it isn’t turned off by hand.
 Away until:
-  [27] (*) 08:00, the end of quiet hours
-  [28] ( ) I turn it off
-[29] Limits
+  [23] (*) 08:00, the end of quiet hours
+  [24] ( ) I turn it off
+[25] Limits
 ## What the project shows
 Chats can write drafts
 A chat keeps a document beside it, in docs/design/draft/, that a goal can start from.
 On
-[30] [x] Chats can write drafts
+[26] [x] Chats can write drafts
 Goals
 Bigger work, from a request or a draft: a plan, tasks, landing.
 Hidden
-[31] [ ] Goals
+[27] [ ] Goals
 Changes
 The landing queue, as Work's filter.
 Hidden
-[32] [ ] Changes
-[33] Delete project
+[28] [ ] Changes
+[29] Delete project
 Delete demo?
   ## Delete demo?
   demo leaves every list, and its chats, goals and notes are deleted. Its repositories stay on their forges. This can’t be undone.
-  [34] Keep it
-  [35] Delete project
+  [30] Keep it
+  [31] Delete project

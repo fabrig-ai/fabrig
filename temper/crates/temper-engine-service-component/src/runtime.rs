@@ -113,7 +113,6 @@ impl engine::Engine {
                 settings.kinds_stock,
                 box_line_bytes.is_some(),
             ),
-            ways_stock: settings.ways_stock,
             period_span: settings.period_span,
             core,
             landing_held: settings.landing_held,

@@ -475,7 +475,7 @@ fn team_replaces_each_refused_watch_without_hiding_its_neighbors() {
 fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
     let mut s = how();
     let limits = f::limits().forge;
-    let path_watch = s.watch(&d::pages::stock_ways::watch(PROJECT, &limits).unwrap());
+    let path_watch = s.watch(&d::pages::project_ways::watch(PROJECT, &limits).unwrap());
     let follow_watch = s.watch(&d::forge::follows::watch(PROJECT, &limits).unwrap());
     let roles_watch = s.watching(|subject| {
         if let Watchable::Jig(c::Subject::Tasks { query, window }) = subject {
@@ -486,8 +486,6 @@ fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
     });
     let path = wire::ways_panel(&w::WaysPanel {
         project: PROJECT,
-        ways: List::uncapped(),
-        current: None,
         words: None,
         own: w::BranchPath {
             branch: b"main".as_slice().into(),

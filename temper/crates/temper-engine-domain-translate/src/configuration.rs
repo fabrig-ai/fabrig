@@ -20,7 +20,6 @@ pub struct Config {
     /// The forge's kind defaults at this start (temper/docs/design/domain/routing.md, 6).
     pub kinds_stock: Box<[forge::settings::Stock]>,
     /// The stock ways, in their order (temper/docs/design/protocol/configuration/settings.md, 8).
-    pub ways_stock: Box<[temper_engine_domain_ways::StockWay]>,
     /// Forge writer identities and this deployment's branch namespace.
     pub forge: temper_engine_domain_forge::Config,
     /// Each forge's git identity, an application credential (D10;

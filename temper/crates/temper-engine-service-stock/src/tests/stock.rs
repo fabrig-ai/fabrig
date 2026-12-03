@@ -556,8 +556,8 @@ fn ask_temper_is_charter_11_and_template_5() {
 ```view
 path OWNER/NAME main @revision N
 ```
-Views: path OWNER/NAME [BRANCH] · way NAME · charter N · proposal tN/K; a path or a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
-A way is drawn, never described: way NAME draws one of temper's stock ways over this project, as see ways lists them. A person who wants a way of their own gets a proposal, which draws its path before and after.
+Views: path OWNER/NAME [BRANCH] · charter N · proposal tN/K; a path or a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
+Read see ways for the project's path. A proposal draws the path before and after.
 Sketch only what does not exist yet, an idea or a what-if, as a flow: a fenced block, info string mermaid, first line flowchart LR or flowchart TD, then accTitle: its name, then one path joined by -->, each node id[Name<br>caption], who acts in its caption, :::strong after the one that matters:
 ```mermaid
 flowchart LR
@@ -2004,141 +2004,6 @@ fn every_stock_role_keeps_its_whole_line_in_who() {
         assert_eq!(who.as_ref(), [when, b": ", line].concat(), "charter {number}");
         assert!(who.len() <= WHO, "charter {number}");
     }
-}
-
-#[test]
-#[expect(clippy::too_many_lines, reason = "stock way rows keep their words and settings together")]
-fn the_stock_ways_hold_their_words_and_settings() {
-    use temper_engine_domain_forge::{
-        self as forge,
-        settings::{LandingRule, RuleApproval, RuleGate, Value},
-    };
-    use temper_engine_domain_ways::Laid;
-    use temper_protocol_reaches::{Classes, Way};
-    let all = forge::GatePattern {
-        segments: Box::new([b"branch".as_slice().into()]),
-        last: forge::GateLast::Open(Box::default()),
-    };
-    let review = LandingRule {
-        sets: Box::new([]),
-        pattern: all.clone(),
-        enforce: true,
-        ci: true,
-        up_to_date: true,
-        gates: Box::new([RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Clean }]),
-        approvals: Box::default(),
-    };
-    let rows = [
-        (
-            b"You approve".as_slice(),
-            b"You approve every change".as_slice(),
-            b"An agent makes each change; nothing reaches main until you approve it.".as_slice(),
-            vec![(
-                1,
-                LandingRule {
-                    sets: Box::new([]),
-                    pattern: all,
-                    enforce: true,
-                    ci: true,
-                    up_to_date: true,
-                    gates: Box::default(),
-                    approvals: Box::new([RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]),
-                },
-            )],
-            None,
-            Some(Classes::stock(Way::YouApprove)),
-            false,
-        ),
-        (
-            b"Agents review".as_slice(),
-            b"Agents review every change, and code lands it".as_slice(),
-            b"An agent makes each change, another reviews it, and code lands it.".as_slice(),
-            vec![(1, review)],
-            None,
-            Some(Classes::stock(Way::AgentsReview)),
-            false,
-        ),
-        (
-            b"Draft first".as_slice(),
-            b"Draft first, then agents build it on its own branch".as_slice(),
-            b"You and an agent write a design draft; agents build it on its own branch, and it lands whole.".as_slice(),
-            vec![
-                (
-                    1,
-                    LandingRule {
-                        sets: Box::new([]),
-                        pattern: forge::GatePattern {
-                            segments: Box::new([b"branch".as_slice().into()]),
-                            last: forge::GateLast::Exact(b"main".as_slice().into()),
-                        },
-                        enforce: true,
-                        ci: true,
-                        up_to_date: true,
-                        gates: Box::default(),
-                        approvals: Box::default(),
-                    },
-                ),
-                (
-                    2,
-                    LandingRule {
-                        sets: Box::new([]),
-                        pattern: forge::GatePattern {
-                            segments: Box::new([b"branch".as_slice().into()]),
-                            last: forge::GateLast::Open(b"temper".as_slice().into()),
-                        },
-                        enforce: true,
-                        ci: false,
-                        up_to_date: false,
-                        gates: Box::default(),
-                        approvals: Box::default(),
-                    },
-                ),
-            ],
-            Some(Laid { drafts: true, goals: true, way: 4 }),
-            Some(Classes::stock(Way::DraftFirst)),
-            true,
-        ),
-    ];
-    let stock = crate::stock::ways();
-    assert_eq!(stock.len(), rows.len());
-    for (way, (name, headline, line, rules, ways, classes, delegation)) in stock.iter().zip(rows) {
-        assert_eq!(way.name.as_ref(), name);
-        assert_eq!(way.headline.as_ref(), headline, "{name:?}");
-        assert_eq!(way.line.as_ref(), line, "{name:?}");
-        assert_eq!(way.rules.as_ref(), rules.as_slice(), "{name:?}");
-        assert_eq!(way.ways, ways, "{name:?}");
-        assert_eq!(way.classes, classes, "{name:?}");
-        assert_eq!(way.delegation, delegation, "{name:?}");
-        if name == b"Draft first" {
-            assert_eq!(way.triager, Some(forge::settings::AreaOwner::Charter(14)));
-            assert_eq!(
-                way.roles.as_ref(),
-                &[temper_engine_domain_ways::WayRole {
-                    charter: 14,
-                    words: b"Routes what comes in to its area's owner, and triages what fits no area."
-                        .as_slice()
-                        .into(),
-                    budget: 25_000,
-                }]
-            );
-            let items = temper_engine_domain_ways::items(way, 7, None);
-            let item = items.iter().find(|item| item.kind == 15).unwrap();
-            assert_eq!(
-                item.edit,
-                temper_engine_domain_ways::Edit::Set(Value::ProjectTriager(forge::settings::ProjectTriager {
-                    owner: forge::settings::AreaOwner::Charter(14),
-                }))
-            );
-        } else {
-            assert_eq!(way.triager, None);
-            assert!(way.roles.is_empty());
-        }
-    }
-    let engine = fixtures::engine();
-    let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
-    let forge_stock = crate::stock::forge(&limits);
-    let rule = forge_stock.iter().find(|item| (item.kind, item.number) == (2, 1)).unwrap();
-    assert_eq!(Value::Rule(stock[1].rules[0].1.clone()), rule.value.value);
 }
 
 #[test]

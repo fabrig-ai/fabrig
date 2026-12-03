@@ -53,7 +53,6 @@ pub enum ViewRead {
 
 /// Draw a self-contained view or tell the root which proposal it needs to read.
 #[must_use]
-#[expect(clippy::too_many_arguments, reason = "the view uses the admitted reader and deployment drawing settings")]
 pub fn draw(
     forge: &forge::Domain,
     connector: u16,
@@ -61,11 +60,9 @@ pub fn draw(
     project: u32,
     facts: &ProjectFacts,
     kind: Kind,
-    stock: &[ways::StockWay],
     line: &[u8],
 ) -> ViewRead {
     let view = match parse(line) {
-        Address::Way(name) => way(&project_ways::document(facts, forge, connector, project, kind, stock), &name),
         Address::Path { repository, branch, revision } => match old_revision(facts.settings.newest, revision) {
             Some(view) => view,
             None => path(forge, connector, project, facts, kind, &repository, branch.as_deref()),
@@ -82,7 +79,7 @@ pub fn draw(
         Address::Unknown => not_drawn(&[
             b"no view ",
             line,
-            "; views: way NAME · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),
+            "; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),
         ]),
     };
     ViewRead::Drawn(view)
@@ -177,21 +174,6 @@ pub fn old_revision(newest: u32, revision: Option<u32>) -> Option<ways::View> {
         ]));
     }
     None
-}
-
-#[must_use]
-pub fn way(document: &ways::WaysDocument, name: &[u8]) -> ways::View {
-    for (at, entry) in document.ways.iter().enumerate() {
-        if entry.name.eq_ignore_ascii_case(name) {
-            return ways::View::Way {
-                name: entry.name.clone(),
-                line: entry.line.clone(),
-                path: entry.path.clone(),
-                current: document.current == u32::try_from(at).ok(),
-            };
-        }
-    }
-    not_drawn(&[b"no way ", name, b"; the ways are You approve, Agents review and Draft first."])
 }
 
 #[must_use]

@@ -11,8 +11,6 @@ mod agent_kind_marks;
 pub use agent_kind_marks::agent_kind_marks;
 mod providers;
 pub use providers::{providers, scripted};
-mod ways;
-pub use ways::ways;
 
 use alloc::boxed::Box;
 use jig_domain_core::authority;
@@ -42,7 +40,6 @@ pub enum Given {
     Own {
         jig: Defaults,
         forge: Box<[temper_engine_domain_forge::settings::Stock]>,
-        ways: Box<[temper_engine_domain_ways::StockWay]>,
     },
 }
 impl Given {
@@ -51,9 +48,7 @@ impl Given {
     pub fn copied(&self) -> Self {
         match self {
             Self::Stock => Self::Stock,
-            Self::Own { jig, forge, ways } => {
-                Self::Own { jig: copy_defaults(jig), forge: forge.clone(), ways: ways.clone() }
-            }
+            Self::Own { jig, forge } => Self::Own { jig: copy_defaults(jig), forge: forge.clone() },
             Self::Running { given, providers, fixed } => {
                 Self::Running { given: Box::new(given.copied()), providers: providers.clone(), fixed: fixed.clone() }
             }
@@ -69,7 +64,7 @@ impl Given {
         let given = match source {
             Self::Stock => Self::Stock,
             Self::Running { .. } => unreachable!("unwrapped source"),
-            Self::Own { forge, ways, .. } => Self::Own {
+            Self::Own { forge, .. } => Self::Own {
                 jig: source
                     .defaults(
                         &jig_protocol_config::Llm {
@@ -81,7 +76,6 @@ impl Given {
                     )
                     .expect("owned defaults copy"),
                 forge: forge.clone(),
-                ways: ways.clone(),
             },
         };
         Self::Running { given: Box::new(given), providers, fixed }
@@ -1141,7 +1135,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
             13,
             settings::Value::CharterWords(bytes::copy_of(b"owns its work for the project's life and keeps its Now")),
         ),
-        (9, 14, settings::Value::CharterWords(bytes::copy_of(ways::TRIAGER_WORDS))),
+        (9, 14, settings::Value::CharterWords(bytes::copy_of(b"Routes what comes in to its area's owner, and triages what fits no area."))),
         (
             9,
             15,

@@ -4,7 +4,6 @@ use crate::domain::Domain;
 use crate::limits::Limits;
 use crate::route::host_route;
 use crate::{CallAnswer, Decision};
-use alloc::boxed::Box;
 use jig_domain_link::JobBound;
 use skein_lib::{Env, ReplyTo};
 use temper_engine_domain_forge as forge;
@@ -17,7 +16,6 @@ pub(crate) use temper_engine_domain_translate::{call_needs_input, is_core_read, 
 /// What the root keeps of its configuration once its children hold theirs.
 #[derive(Hash, Debug)]
 pub(crate) struct RootConfig {
-    pub(crate) ways_stock: Box<[temper_engine_domain_ways::StockWay]>,
     pub(crate) prepare_kind: Option<JobBound>,
     pub(crate) prepare_capacity: (u32, u32),
     pub(crate) turn_capacity: Option<&'static [u8]>,

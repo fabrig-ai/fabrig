@@ -9,7 +9,7 @@ use forge_top::settings::{Kind, Value};
 use jig_domain_core::test_access;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{State, Status};
-use temper_protocol_reaches::{Classes, PathSet, Way};
+use temper_protocol_reaches::{Classes, PathSet};
 use temper_protocol_ways::{Into, gallery, read_way, stock_ways};
 
 const DOCS_FAST_LANE: &[u8] = b"docs-fast-lane";
@@ -214,7 +214,7 @@ fn path_gallery_copies_differ_from_stock_only_as_documented() {
     rule.ci = false;
     assert_eq!(decoded_setting(DOCS_FAST_LANE, Kind::ProjectRules, REVIEW_RULE), Value::Rule(rule));
 
-    let mut classes = Classes::stock(Way::AgentsReview);
+    let mut classes = Classes::stock();
     let mut sets = classes.sets.into_vec();
     sets.push(PathSet {
         number: AUTH_SET,

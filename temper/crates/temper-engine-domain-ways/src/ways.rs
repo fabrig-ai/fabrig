@@ -1,39 +1,7 @@
-//! Stock ways and documents (temper/docs/design/protocol/configuration/settings.md, 8).
+//! Ways documents and settings overlays (temper/docs/design/protocol/configuration/settings.md, 8).
 use crate::{Card, Path};
 use alloc::boxed::Box;
 pub use temper_protocol_ways::GalleryKind;
-/// A stock way (protocol/configuration/settings.md, 8).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct StockWay {
-    pub name: Box<[u8]>,
-    pub headline: Box<[u8]>,
-    pub line: Box<[u8]>,
-    /// The project's rules it sets, by number, each of 1 to `RULES`; every other number of 1 to `RULES` it removes.
-    pub rules: Box<[(u32, temper_engine_domain_forge_vocabulary::settings::LandingRule)]>,
-    pub ways: Option<Laid>,
-    /// The classes table the way sets whole; none for a world's way that sets none.
-    pub classes: Option<temper_protocol_reaches::Classes>,
-    /// Whether the way needs charter 5, role 0 and job 3 in the project's policy's delegation.
-    pub delegation: bool,
-    pub triager: Option<temper_engine_domain_forge_vocabulary::settings::AreaOwner>,
-    pub roles: Box<[WayRole]>,
-}
-/// A standing role a way brings (protocol/configuration/settings.md, 8).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WayRole {
-    pub charter: u32,
-    pub words: Box<[u8]>,
-    pub budget: u64,
-}
-/// The members of kind 7 a way lays over the project's own.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Laid {
-    pub drafts: bool,
-    pub goals: bool,
-    pub way: u32,
-}
-pub const RULES: u32 = 4;
-
 /// An item of temper's kinds, as jig's `ChangeSettings` carries one.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Item {
@@ -48,21 +16,6 @@ pub enum Edit {
     Remove,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WayEntry {
-    pub name: Box<[u8]>,
-    pub headline: Box<[u8]>,
-    pub line: Box<[u8]>,
-    pub path: Path,
-    pub items: Box<[Item]>,
-    pub delegation: bool,
-    pub roles: Box<[WayRoleEntry]>,
-}
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WayRoleEntry {
-    pub role: WayRole,
-    pub running: bool,
-}
 /// One offered way and its path for the reader (temper/docs/design/client/forge/records.md, 13).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WayRow {
@@ -96,8 +49,6 @@ pub struct WaysWriting {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaysDocument {
     pub project: u32,
-    pub ways: Box<[WayEntry]>,
-    pub current: Option<u32>,
     pub own: Path,
     pub words: Option<temper_engine_domain_forge_vocabulary::settings::ProjectWords>,
     pub rules: crate::PathRules,
@@ -140,7 +91,6 @@ pub enum FileState {
 /// A view's answer (client/pages/chat/conversation.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum View {
-    Way { name: Box<[u8]>, line: Box<[u8]>, path: Path, current: bool },
     Path(Path),
     Proposal { before: Path, after: Path },
     Charter { charter: u32, card: Card },
@@ -151,49 +101,6 @@ pub enum View {
 
 use skein_lib::{List, Map};
 use temper_engine_domain_forge_vocabulary::settings::{Held, ProjectWays, TemplateGoal, Value, project_stock};
-
-/// The way's rules in number order, then kinds 7, 8 and 15 where the way lays them.
-#[must_use]
-pub fn items(way: &StockWay, project: u32, ways: Option<&ProjectWays>) -> Box<[Item]> {
-    let mut items = List::uncapped();
-    for number in 1..=RULES {
-        let mut edit = Edit::Remove;
-        for (set_number, rule) in &way.rules {
-            if *set_number == number {
-                edit = Edit::Set(Value::Rule(rule.clone()));
-                break;
-            }
-        }
-        items.push(Item { kind: 2, scope: project, number, edit }).expect("four rule items");
-    }
-    if let Some(laid) = &way.ways {
-        let mut value = own_ways(ways);
-        value.drafts = laid.drafts;
-        value.goals = laid.goals;
-        value.way = laid.way;
-        items
-            .push(Item { kind: 7, scope: project, number: 1, edit: Edit::Set(Value::Ways(value)) })
-            .expect("one ways item");
-    }
-    if let Some(table) = &way.classes {
-        items
-            .push(Item { kind: 8, scope: project, number: 1, edit: Edit::Set(Value::Classes(table.clone())) })
-            .expect("one classes item");
-    }
-    if let Some(owner) = &way.triager {
-        items
-            .push(Item {
-                kind: 15,
-                scope: project,
-                number: 1,
-                edit: Edit::Set(Value::ProjectTriager(
-                    temper_engine_domain_forge_vocabulary::settings::ProjectTriager { owner: owner.clone() },
-                )),
-            })
-            .expect("one triager item");
-    }
-    items.into_boxed()
-}
 
 /// Held rules after the edits: deployment order, then the project's numbers.
 /// Removed project rules fall back to the stock's every-project rule.
@@ -344,17 +251,6 @@ fn own_ways(ways: Option<&ProjectWays>) -> ProjectWays {
             | Value::ProjectWords(_) => unreachable!("kind 7 is ways"),
         },
     }
-}
-
-/// The index of the first way with the same drawn stops.
-#[must_use]
-pub fn current(ways: &[Path], own: &Path) -> Option<u32> {
-    for (index, way) in ways.iter().enumerate() {
-        if way.same(own) {
-            return u32::try_from(index).ok();
-        }
-    }
-    None
 }
 
 /// The watched subject of a project's ways, outside every other subject's bits.

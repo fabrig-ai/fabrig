@@ -8,7 +8,6 @@ use temper_engine_domain_forge_vocabulary::settings::{
     Held, LandingRule, ProjectWays, RuleApproval, RuleGate, TemplateGoal, Value,
 };
 use temper_engine_domain_forge_vocabulary::{GateLast, GatePattern, JudgeFreshness};
-use temper_protocol_reaches::{Classes, Way};
 
 const PROJECT: u32 = 9;
 const OTHER: u32 = 10;
@@ -37,168 +36,8 @@ fn review_rule() -> LandingRule {
     rule
 }
 
-fn stock_ways() -> [StockWay; 3] {
-    let approve = approval_rule();
-    let review = review_rule();
-    [
-        StockWay {
-            name: b"You approve".as_slice().into(),
-            headline: b"You approve every change".as_slice().into(),
-            line: b"An agent makes each change; nothing reaches main until you approve it.".as_slice().into(),
-            rules: Box::new([(1, approve)]),
-            ways: None,
-            classes: Some(Classes::stock(Way::YouApprove)),
-            delegation: false,
-            triager: None,
-            roles: Box::default(),
-        },
-        StockWay {
-            name: b"Agents review".as_slice().into(),
-            headline: b"Agents review every change, and code lands it".as_slice().into(),
-            line: b"An agent makes each change, another reviews it, and code lands it.".as_slice().into(),
-            rules: Box::new([(1, review)]),
-            ways: None,
-            classes: Some(Classes::stock(Way::AgentsReview)),
-            delegation: false,
-            triager: None,
-            roles: Box::default(),
-        },
-        StockWay {
-            name: b"Draft first".as_slice().into(),
-            headline: b"Draft first, then agents build it on its own branch".as_slice().into(),
-            line: b"You and an agent write a design draft; agents build it on its own branch, and it lands whole."
-                .as_slice()
-                .into(),
-            rules: Box::new([
-                (1, rule(GateLast::Exact(b"main".as_slice().into()), true, true)),
-                (2, rule(GateLast::Open(b"temper".as_slice().into()), false, false)),
-            ]),
-            ways: Some(Laid { drafts: true, goals: true, way: 4 }),
-            classes: Some(Classes::stock(Way::DraftFirst)),
-            delegation: true,
-            triager: Some(temper_engine_domain_forge_vocabulary::settings::AreaOwner::Charter(14)),
-            roles: Box::default(),
-        },
-    ]
-}
-
 fn project_ways() -> ProjectWays {
     ProjectWays { drafts: false, goals: false, changes: true, way: 8 }
-}
-
-#[test]
-#[expect(clippy::too_many_lines, reason = "the way rows pin the owned kinds and the settings left alone")]
-fn items_set_the_ways_rules_and_preserve_other_visibility() {
-    let [approve, review, draft] = stock_ways();
-    let mut no_classes = approve.clone();
-    no_classes.classes = None;
-    let own = project_ways();
-    let approval = approval_rule();
-    let reviewed = review_rule();
-    for (way, ways, expected) in [
-        (
-            &approve,
-            None,
-            Box::<[(u32, u32, Edit)]>::from([
-                (2, 1, Edit::Set(Value::Rule(approval.clone()))),
-                (2, 2, Edit::Remove),
-                (2, 3, Edit::Remove),
-                (2, 4, Edit::Remove),
-                (8, 1, Edit::Set(Value::Classes(Classes::stock(Way::YouApprove)))),
-            ]),
-        ),
-        (
-            &approve,
-            Some(&own),
-            Box::from([
-                (2, 1, Edit::Set(Value::Rule(approval))),
-                (2, 2, Edit::Remove),
-                (2, 3, Edit::Remove),
-                (2, 4, Edit::Remove),
-                (8, 1, Edit::Set(Value::Classes(Classes::stock(Way::YouApprove)))),
-            ]),
-        ),
-        (
-            &review,
-            None,
-            Box::from([
-                (2, 1, Edit::Set(Value::Rule(reviewed.clone()))),
-                (2, 2, Edit::Remove),
-                (2, 3, Edit::Remove),
-                (2, 4, Edit::Remove),
-                (8, 1, Edit::Set(Value::Classes(Classes::stock(Way::AgentsReview)))),
-            ]),
-        ),
-        (
-            &review,
-            Some(&own),
-            Box::from([
-                (2, 1, Edit::Set(Value::Rule(reviewed))),
-                (2, 2, Edit::Remove),
-                (2, 3, Edit::Remove),
-                (2, 4, Edit::Remove),
-                (8, 1, Edit::Set(Value::Classes(Classes::stock(Way::AgentsReview)))),
-            ]),
-        ),
-        (
-            &draft,
-            None,
-            Box::from([
-                (2, 1, Edit::Set(Value::Rule(rule(GateLast::Exact(b"main".as_slice().into()), true, true)))),
-                (2, 2, Edit::Set(Value::Rule(rule(GateLast::Open(b"temper".as_slice().into()), false, false)))),
-                (2, 3, Edit::Remove),
-                (2, 4, Edit::Remove),
-                (7, 1, Edit::Set(Value::Ways(ProjectWays { drafts: true, goals: true, changes: false, way: 4 }))),
-                (8, 1, Edit::Set(Value::Classes(Classes::stock(Way::DraftFirst)))),
-                (
-                    15,
-                    1,
-                    Edit::Set(Value::ProjectTriager(temper_engine_domain_forge_vocabulary::settings::ProjectTriager {
-                        owner: temper_engine_domain_forge_vocabulary::settings::AreaOwner::Charter(14),
-                    })),
-                ),
-            ]),
-        ),
-        (
-            &draft,
-            Some(&own),
-            Box::from([
-                (2, 1, Edit::Set(Value::Rule(rule(GateLast::Exact(b"main".as_slice().into()), true, true)))),
-                (2, 2, Edit::Set(Value::Rule(rule(GateLast::Open(b"temper".as_slice().into()), false, false)))),
-                (2, 3, Edit::Remove),
-                (2, 4, Edit::Remove),
-                (7, 1, Edit::Set(Value::Ways(ProjectWays { drafts: true, goals: true, changes: true, way: 4 }))),
-                (8, 1, Edit::Set(Value::Classes(Classes::stock(Way::DraftFirst)))),
-                (
-                    15,
-                    1,
-                    Edit::Set(Value::ProjectTriager(temper_engine_domain_forge_vocabulary::settings::ProjectTriager {
-                        owner: temper_engine_domain_forge_vocabulary::settings::AreaOwner::Charter(14),
-                    })),
-                ),
-            ]),
-        ),
-        (
-            &no_classes,
-            None,
-            Box::from([
-                (2, 1, Edit::Set(Value::Rule(approval_rule()))),
-                (2, 2, Edit::Remove),
-                (2, 3, Edit::Remove),
-                (2, 4, Edit::Remove),
-            ]),
-        ),
-    ] {
-        let mut expected_items = skein_lib::List::uncapped();
-        for (kind, number, edit) in expected {
-            expected_items.push(Item { kind, scope: PROJECT, number, edit }).expect("expected items");
-        }
-        let got = items(way, PROJECT, ways);
-        for item in &got {
-            assert_ne!(item.kind, 14, "a way never touches project areas");
-        }
-        assert_eq!(got, expected_items.into_boxed());
-    }
 }
 
 fn held(scope: u32, number: u32, ci: bool) -> Held {
@@ -365,19 +204,6 @@ fn paths_compare_stops_in_order_and_number() {
         [(renamed, true), (path(&[draft.clone(), ask.clone()]), false), (path(&[ask]), false), (path(&[]), false)]
     {
         assert_eq!(own.same(&other), expected);
-    }
-}
-
-#[test]
-fn current_returns_the_first_equal_path_or_none() {
-    let own = path(&[stop()]);
-    for (ways, expected) in [
-        (Box::from([]), None),
-        (Box::from([path(&[])]), None),
-        (Box::from([path(&[]), own.clone(), own.clone()]), Some(1)),
-        (Box::from([own.clone()]), Some(0)),
-    ] {
-        assert_eq!(current(&ways, &own), expected);
     }
 }
 

@@ -28,9 +28,8 @@ fn check_names_the_first_fault() {
     let base = own(Kind::Wording, Class::Ask);
     let core = set(1, &[b"src/**"]);
     let mut rows = vec![
-        ("you approve", Classes::stock(Way::YouApprove), Ok(())),
-        ("agents review", Classes::stock(Way::AgentsReview), Ok(())),
-        ("draft first", Classes::stock(Way::DraftFirst), Ok(())),
+        ("empty", Classes::default(), Ok(())),
+        ("stock", Classes::stock(), Ok(())),
         ("findings", table(&[own(Kind::Findings, Class::Ask)], &[]), Ok(())),
         ("items", table(&vec![base.clone(); ITEMS + 1], &[]), Err(Refusal::Items)),
         ("sets", table(&[], &vec![core.clone(); SETS + 1]), Err(Refusal::Sets)),
@@ -150,9 +149,8 @@ fn patterns_match_segments() {
 fn stocks_and_away_follow_the_way() {
     use temper_client_protocol_wire::v1;
     for classes in [
-        Classes::stock(Way::YouApprove),
-        Classes::stock(Way::AgentsReview),
-        Classes::stock(Way::DraftFirst),
+        Classes::default(),
+        Classes::stock(),
         largest(),
         table(&[item(Subject::Set(6), b"keep the wire format", Class::Ask)], &[set(6, &[b"src/**", b"docs/*.md"])]),
     ] {
@@ -198,16 +196,10 @@ fn stocks_and_away_follow_the_way() {
             ..item(Subject::Kind(Kind::Findings), b"routine repairs after landing", Class::Decide)
         },
     ];
-    for (name, way, items, away) in [
-        ("you approve", Way::YouApprove, &[][..], false),
-        ("agents review", Way::AgentsReview, expected.as_slice(), true),
-        ("draft first", Way::DraftFirst, expected.as_slice(), true),
-    ] {
-        let classes = Classes::stock(way);
-        assert_eq!(classes.items.as_ref(), items, "{name}: order");
-        assert!(classes.sets.is_empty(), "{name}: no sets");
-        assert_eq!(classes.away_may_decide(), away, "{name}: away");
-    }
+    let classes = Classes::stock();
+    assert_eq!(classes.items.as_ref(), expected.as_slice());
+    assert!(classes.sets.is_empty());
+    assert!(classes.away_may_decide());
     let names: [&[u8]; 11] = [
         b"wording",
         b"retry",
@@ -234,19 +226,17 @@ fn stocks_and_away_follow_the_way() {
 
 #[test]
 fn routine_repairs_decide_only_under_the_stock_item() {
-    for way in [Way::AgentsReview, Way::DraftFirst] {
-        let classes = Classes::stock(way);
-        let repair = judge(&classes, &Ask { kind: Kind::Findings, under: 8, ..ask(&[]) });
-        let wording = judge(&classes, &ask(&[]));
-        assert_eq!(repair.class, wording.class);
-        assert!(repair.decided());
-        assert_eq!(repair.under, 8);
-        let other = judge(&classes, &Ask { kind: Kind::Findings, ..ask(&[]) });
-        assert_eq!(other.class, Class::Ask);
-        assert!(!other.decided());
-        assert_eq!(other.under, 0);
-    }
-    let approve = judge(&Classes::stock(Way::YouApprove), &Ask { kind: Kind::Findings, under: 8, ..ask(&[]) });
+    let classes = Classes::stock();
+    let repair = judge(&classes, &Ask { kind: Kind::Findings, under: 8, ..ask(&[]) });
+    let wording = judge(&classes, &ask(&[]));
+    assert_eq!(repair.class, wording.class);
+    assert!(repair.decided());
+    assert_eq!(repair.under, 8);
+    let other = judge(&classes, &Ask { kind: Kind::Findings, ..ask(&[]) });
+    assert_eq!(other.class, Class::Ask);
+    assert!(!other.decided());
+    assert_eq!(other.under, 0);
+    let approve = judge(&Classes::default(), &Ask { kind: Kind::Findings, under: 8, ..ask(&[]) });
     assert_eq!(approve.class, Class::AskAway);
     assert!(!approve.decided());
     assert_eq!(approve.under, 0);
@@ -254,13 +244,11 @@ fn routine_repairs_decide_only_under_the_stock_item() {
 
 #[test]
 fn stock_marks_only_the_routine_repair_item() {
-    for way in [Way::AgentsReview, Way::DraftFirst] {
-        let classes = Classes::stock(way);
-        assert_eq!(classes.acting(Act::Repair), 8);
-        assert_eq!(classes.items[7].act, Some(Act::Repair));
-        assert!(classes.items[..7].iter().all(|item| item.act.is_none()));
-    }
-    assert_eq!(Classes::stock(Way::YouApprove).acting(Act::Repair), 0);
+    let classes = Classes::stock();
+    assert_eq!(classes.acting(Act::Repair), 8);
+    assert_eq!(classes.items[7].act, Some(Act::Repair));
+    assert!(classes.items[..7].iter().all(|item| item.act.is_none()));
+    assert_eq!(Classes::default().acting(Act::Repair), 0);
     let unmarked = table(&[own(Kind::Findings, Class::Ask)], &[]);
     assert_eq!(unmarked.acting(Act::Repair), 0);
 }
@@ -291,7 +279,7 @@ fn check_names_wrong_subject_and_duplicate_act() {
 
 #[test]
 fn stop_asking_about_findings_keeps_the_routine_repair_act() {
-    let classes = Classes::stock(Way::AgentsReview);
+    let classes = Classes::stock();
     let subject = Subject::Kind(Kind::Findings);
     let request = Ask { kind: Kind::Findings, ..ask(&[]) };
     let offered = offers(&classes, &judge(&classes, &request));
@@ -333,7 +321,7 @@ fn judgement_uses_the_strictest_subject() {
     for away in [false, true] {
         rows.push((
             "findings stock",
-            Classes::stock(Way::AgentsReview),
+            Classes::stock(),
             Ask { kind: Kind::Findings, paths: &[], away, ..base },
             (Class::Ask, Reason::Kind, 0, 0, 0, away),
         ));
@@ -457,13 +445,13 @@ fn stop_asking_makes_the_narrowest_table() {
     for (name, classes, ask, expected) in [
         (
             "findings stock",
-            Classes::stock(Way::AgentsReview),
+            Classes::stock(),
             Ask { kind: Kind::Findings, paths: &[], ..base },
             vec![Offer::Decide(Subject::Kind(Kind::Findings))],
         ),
         (
             "findings missing",
-            Classes::stock(Way::YouApprove),
+            Classes::default(),
             Ask { kind: Kind::Findings, paths: &[], ..base },
             vec![Offer::Decide(Subject::Kind(Kind::Findings))],
         ),

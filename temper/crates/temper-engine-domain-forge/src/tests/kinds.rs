@@ -846,15 +846,11 @@ fn project_values() -> [(u32, SizedValue); 6] {
         (
             8,
             SizedValue {
-                value: Value::Classes(temper_protocol_reaches::Classes::stock(
-                    temper_protocol_reaches::Way::YouApprove,
-                )),
-                size: temper_protocol_reaches::classes_record(&temper_protocol_reaches::Classes::stock(
-                    temper_protocol_reaches::Way::YouApprove,
-                ))
-                .unwrap()
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("within ceilings"),
+                value: Value::Classes(temper_protocol_reaches::Classes::default()),
+                size: temper_protocol_reaches::classes_record(&temper_protocol_reaches::Classes::default())
+                    .unwrap()
+                    .measure(&temper_client_protocol_wire::v1::CEILINGS)
+                    .expect("within ceilings"),
             },
         ),
     ]
@@ -982,7 +978,7 @@ fn project_values_keep_replace_restore_and_propose_as_rules_do() {
     let mut d = stocked();
     let mut out = Queue::uncapped();
     for (kind, value) in [(11, SizedValue { value: Value::Goal(GOAL), size: 2 })].into_iter().chain(project_values()) {
-        let stock = temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+        let stock = temper_protocol_reaches::Classes::stock();
         assert_eq!(d.project_classes(1), stock);
         let scope = u32::from(kind != 11);
         let asked = item(kind, scope, 1, Edit::Set(value.clone()));

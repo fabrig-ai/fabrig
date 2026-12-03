@@ -198,35 +198,10 @@ fn following(line: &[u8], answer: &SeeAnswer) -> &'static [u8] {
     addresses::following(form)
 }
 
-/// Each way's name, `now` where current, headline, line and path; then the reader's permission.
+/// The project's path, rules by path and the reader's permission.
 fn ways_text(document: &engine::ways::WaysDocument) -> Box<[u8]> {
     let mut parts = List::uncapped();
-    for (at, way) in document.ways.iter().enumerate() {
-        if at != 0 {
-            parts.push(b"\n".as_slice().into()).expect("way separator");
-        }
-        let current = document.current == Some(u32::try_from(at).expect("stock way index"));
-        let now = if current { " · now".as_bytes() } else { b"".as_slice() };
-        parts
-            .push(join(&[
-                &way.name,
-                now,
-                b"\n",
-                &way.headline,
-                if way.headline.is_empty() { b"" } else { b"\n" },
-                &way.line,
-                b"\n",
-                &path_text(&way.path),
-                b"\n",
-            ]))
-            .expect("stock way text");
-    }
-    if document.current.is_none() {
-        if !document.ways.is_empty() {
-            parts.push(b"\n".as_slice().into()).expect("own separator");
-        }
-        parts.push(join(&["Yours · now\n".as_bytes(), &path_text(&document.own), b"\n"])).expect("own path text");
-    }
+    parts.push(join(&["Yours · now\n".as_bytes(), &path_text(&document.own), b"\n"])).expect("own path text");
     if !document.rules.rows.is_empty() {
         parts.push(b"\nRules by path\n".as_slice().into()).expect("rules heading");
         for row in &document.rules.rows {

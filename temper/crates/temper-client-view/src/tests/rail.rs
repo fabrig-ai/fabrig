@@ -1091,10 +1091,8 @@ fn a_goal_alone_does_not_show_the_switch() {
 }
 #[test]
 fn you_approves_classes_do_not_show_the_switch() {
-    let root = f::root_with_classes(
-        Address::Home { project: f::PROJECT },
-        &temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::YouApprove),
-    );
+    let root =
+        f::root_with_classes(Address::Home { project: f::PROJECT }, &temper_protocol_reaches::Classes::default());
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::AWAY)));
         assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::AWAY_CHIP)));

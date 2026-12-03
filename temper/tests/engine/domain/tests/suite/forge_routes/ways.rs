@@ -202,7 +202,6 @@ fn an_unread_home_has_no_offered_ways() {
     let mut world = unread_home();
     let document = watch_ways(&mut world);
     assert!(document.offered.is_empty());
-    assert_eq!(document.ways.len(), 3);
     assert_eq!(document.own.repository.as_deref(), Some(REPO));
     assert!(document.may_change);
     world.close();

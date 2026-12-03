@@ -1256,8 +1256,8 @@ struct ReachesCase {
     reason = "one table checks the columns, wording, unread state and full table in both shells"
 )]
 fn reaches_columns_follow_the_project_table() {
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Subject, Way};
-    let review = Classes::stock(Way::AgentsReview);
+    use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Subject};
+    let review = Classes::stock();
     let story = Classes {
         items: Box::new([
             Item { subject: Subject::Kind(Kind::Wording), words: Box::default(), class: Class::Decide, act: None },
@@ -1340,7 +1340,7 @@ fn reaches_columns_follow_the_project_table() {
         },
         ReachesCase {
             name: "You approve",
-            classes: Some(Classes::stock(Way::YouApprove)),
+            classes: Some(Classes::default()),
             columns: [vec![], lines(&MOVABLE_LINES), lines(&FIXED_LINES)],
             notes: [None, Some(AWAY_NONE), Some("Away or not.")],
             away: false,

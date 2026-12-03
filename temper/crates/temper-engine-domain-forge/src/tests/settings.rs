@@ -482,10 +482,10 @@ fn requires_reads_rules_that_do_not_enforce() {
 fn a_projects_kinds_are_judged() {
     use crate::settings::{ProjectWays, ProjectWords};
     use temper_engine_domain_forge_change::Route;
-    use temper_protocol_reaches::{self as reaches, Classes, Way};
+    use temper_protocol_reaches::{self as reaches, Classes};
     for (kind, expected) in [
         (6, Value::Questions(Route::None)),
-        (8, Value::Classes(Classes::stock(Way::AgentsReview))),
+        (8, Value::Classes(Classes::stock())),
         (7, Value::Ways(ProjectWays { drafts: true, goals: false, changes: false, way: 0 })),
     ] {
         assert_eq!(crate::settings::project_stock(kind).unwrap().value, expected, "stock {kind}");
@@ -503,7 +503,7 @@ fn a_projects_kinds_are_judged() {
         (6, Value::Questions(Route::None), Ok(())),
         (6, Value::Questions(Route::Up), Ok(())),
         (7, Value::Ways(ProjectWays { drafts: true, goals: false, changes: true, way: u32::MAX }), Ok(())),
-        (8, Value::Classes(Classes::stock(Way::AgentsReview)), Ok(())),
+        (8, Value::Classes(Classes::stock()), Ok(())),
         (8, Value::Classes(invalid), Err(Refusal::Classes(reaches::Refusal::Fixed { item: 1 }))),
         (
             10,

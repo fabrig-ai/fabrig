@@ -91,13 +91,6 @@ pub struct Classes {
     pub sets: Box<[PathSet]>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Way {
-    YouApprove,
-    AgentsReview,
-    DraftFirst,
-}
-
 /// The first fault `check` finds; `item` and `set` are an item's place from 1 and a set's place from 1.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Refusal {

@@ -16,9 +16,6 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 
 const CHANGE: &str =
     "Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.";
-const NAMES: [&[u8]; 3] = [b"You approve", b"Agents review", b"Draft first"];
-const LINES: [&[u8]; 3] = [b"You approve its changes.", b"Agents review its changes.", b"Start from a draft."];
-const HEADLINES: [&[u8]; 3] = [b"You approve every change", b"Agents review every change, and code lands it", b""];
 const REVIEW: u32 = 3;
 
 fn event(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
@@ -41,20 +38,17 @@ struct Case {
     words: Option<(&'static [u8], &'static [u8])>,
     heading: &'static str,
     lede: &'static str,
-    current: Option<u32>,
-    shown: u32,
     goals: bool,
     budget: c::TemplateBudget,
     figure: Option<&'static [u8]>,
     may_change: bool,
-    configured: bool,
     asking: bool,
     open: bool,
     roles: Option<bool>,
 }
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the project, budget and ways watch for each state")]
 fn fixture(case: &Case) -> (d::Domain, Token) {
-    let (mut root, me, _, _, _, _, settings, _, _) = f::root_at_with_values(
+    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Home { project: f::PROJECT },
         &f::domain_limits(),
         b"Shop",
@@ -147,32 +141,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             },
         );
     }
-    let mut lines = List::uncapped();
-    if case.configured {
-        lines
-            .push(c::SettingLine {
-                name: None,
-                setting: c::Setting::Application { kind: 2, scope: f::PROJECT, number: 1 },
-                shown: None,
-                last: Some(8),
-                follows: c::SettingFollows::Change,
-                application: None,
-            })
-            .unwrap();
-    }
-    up(
-        &mut root,
-        Up::Watched {
-            watch: settings.expect("settings watch"),
-            event: c::WatchEvent::Delivered(c::Delivery::Settings(Box::new(c::SettingsDocument {
-                newest: 8,
-                settings: lines,
-                held: List::uncapped(),
-                pending: List::uncapped(),
-            }))),
-        },
-    );
-    let wanted = pages::stock_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
+    let wanted = pages::project_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
     let watch = out
         .iter()
         .find_map(|r| {
@@ -190,32 +159,11 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
     if case.read == 1 {
         up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
     } else if case.read == 2 {
-        let ways = NAMES
-            .into_iter()
-            .zip(LINES)
-            .enumerate()
-            .map(|(index, (name, line))| w::StockWay {
-                headline: HEADLINES[index].into(),
-                name: name.into(),
-                line: line.into(),
-                path: path(index == 2),
-                items: List::from_boxed(Box::new([w::ProposalItem {
-                    kind: 7,
-                    scope: f::PROJECT,
-                    number: 1,
-                    edit: w::SettingEdit::Removed,
-                }])),
-                delegation: false,
-                roles: List::with_capacity(0),
-            })
-            .collect();
         let panel = w::WaysPanel {
             rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
             words: case.words.map(|(headline, lede)| w::ProjectWords { headline: headline.into(), lede: lede.into() }),
             project: f::PROJECT,
-            ways: List::from_boxed(ways),
-            current: case.current,
-            own: path(false),
+            own: path(),
             may_change: case.may_change,
             files: List::with_capacity(0),
             offered: List::with_capacity(0),
@@ -235,10 +183,6 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
                 digest: [0; 32],
             },
         );
-        event(
-            &mut root,
-            d::Event::Act { action: d::Action::Pages(pages::Act::WayTab { project: f::PROJECT, tab: case.shown }) },
-        );
         if case.open {
             event(
                 &mut root,
@@ -248,19 +192,19 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
     }
     (root, watch)
 }
-fn path(draft: bool) -> w::BranchPath {
+fn path() -> w::BranchPath {
     use w::{
         Actor::{Agent, Bar, Code, Person},
         PathStep as S,
     };
     let rows = [
-        (Person, if draft { S::Draft } else { S::Ask }, if draft { "you draft" } else { "you ask" }, "the person"),
-        (Agent, if draft { S::ProduceMany } else { S::Produce }, "produce", "the coding agent"),
+        (Person, S::Ask, "you ask", "the person"),
+        (Agent, S::Produce, "produce", "the coding agent"),
         (Code, S::Check, "check", "CI"),
         (Agent, S::Review, "review", "the reviewer"),
         (Agent, S::Repair, "repair", "the coding agent"),
         (Code, S::Conflict, "conflict", "the queue"),
-        (Bar, S::Branch, if draft { "goal branch" } else { "main" }, ""),
+        (Bar, S::Branch, "main", ""),
         (Code, S::Verify, "verify", "slow"),
     ];
     let stops = rows
@@ -306,20 +250,17 @@ fn view(root: &d::Domain, browser: bool) -> crate::View {
     view
 }
 
-fn agents() -> Case {
+fn own_way() -> Case {
     Case {
-        name: "agents",
+        name: "own way",
         read: 2,
         words: None,
-        heading: "Agents review every change, and code lands it",
-        lede: "Shop runs the stock way Agents review. Agents review its changes.",
-        current: Some(1),
-        shown: 1,
+        heading: "A way of its own",
+        lede: "Shop runs settings of its own, drawn below.",
         goals: true,
         budget: c::TemplateBudget::Given,
         figure: None,
         may_change: true,
-        configured: false,
         asking: true,
         open: false,
         roles: None,
@@ -331,65 +272,39 @@ fn agents() -> Case {
     clippy::too_many_lines,
     reason = "one state table checks the page's heading, drawing, budget and shared controls in both shells"
 )]
-fn parts_draw_the_current_way_and_the_shown_path() {
+fn parts_draw_the_projects_own_way_and_path() {
     for case in [
-        Case { name: "reading", read: 0, heading: "How work runs in Shop.", lede: "", ..agents() },
-        Case { name: "ended", read: 1, heading: "How work runs in Shop.", lede: "", ..agents() },
-        agents(),
-        Case { name: "roles", roles: Some(true), ..agents() },
-        Case { name: "empty roles", roles: Some(false), ..agents() },
-        Case {
-            name: "draft amount, empty headline",
-            heading: "Draft first",
-            lede: "Shop runs the stock way Draft first. Start from a draft.",
-            current: Some(2),
-            shown: 2,
-            budget: c::TemplateBudget::Amount(80),
-            figure: Some(b"80"),
-            ..agents()
-        },
+        Case { name: "reading", read: 0, heading: "How work runs in Shop.", lede: "", ..own_way() },
+        Case { name: "ended", read: 1, heading: "How work runs in Shop.", lede: "", ..own_way() },
+        own_way(),
+        Case { name: "roles", roles: Some(true), ..own_way() },
+        Case { name: "empty roles", roles: Some(false), ..own_way() },
+        Case { name: "amount", budget: c::TemplateBudget::Amount(80), figure: Some(b"80"), ..own_way() },
         Case {
             name: "cap",
             budget: c::TemplateBudget::AsAllowed { cap: Some(90) },
             figure: Some(b"up to 90"),
-            ..agents()
+            ..own_way()
         },
-        Case { name: "uncapped", budget: c::TemplateBudget::AsAllowed { cap: None }, ..agents() },
-        Case { name: "goals hidden", goals: false, budget: c::TemplateBudget::Amount(80), ..agents() },
-        Case {
-            name: "Yours without words",
-            current: None,
-            shown: 3,
-            heading: "A way of its own",
-            lede: "Shop runs settings of its own, drawn below.",
-            ..agents()
-        },
+        Case { name: "uncapped", budget: c::TemplateBudget::AsAllowed { cap: None }, ..own_way() },
+        Case { name: "goals hidden", goals: false, budget: c::TemplateBudget::Amount(80), ..own_way() },
         Case {
             name: "Yours with words",
-            current: None,
-            shown: 3,
             words: Some((b"Our own headline", b"Our own lede.")),
             heading: "Our own headline",
             lede: "Our own lede.",
-            ..agents()
+            ..own_way()
         },
         Case {
             name: "Yours with empty lede",
-            current: None,
-            shown: 3,
             words: Some((b"Our own headline", b"")),
             heading: "Our own headline",
             lede: "",
-            ..agents()
+            ..own_way()
         },
-        Case { name: "stock ignores project words", words: Some((b"Our own headline", b"Our own lede.")), ..agents() },
-        Case { name: "open reviewer", open: true, ..agents() },
-        Case { name: "member", may_change: false, ..agents() },
-        Case { name: "Ask absent", asking: false, ..agents() },
-        Case { name: "shown differs", shown: 0, ..agents() },
-        Case { name: "configured", configured: true, ..agents() },
-        Case { name: "configured other way", configured: true, shown: 0, ..agents() },
-        Case { name: "member choosing stock", may_change: false, shown: 0, ..agents() },
+        Case { name: "open reviewer", open: true, ..own_way() },
+        Case { name: "member", may_change: false, ..own_way() },
+        Case { name: "Ask absent", asking: false, ..own_way() },
     ] {
         let (root, _) = fixture(&case);
         for (browser, mut view) in [view(&root, false), view(&root, true)].into_iter().enumerate() {
@@ -397,7 +312,7 @@ fn parts_draw_the_current_way_and_the_shown_path() {
             assert_eq!(skein_ui::outline::check(tree), None, "{}", case.name);
             let main = subtree(tree, tree.nodes().iter().find(|n| n.role == Role::Main).unwrap());
             named(main, Role::Heading { level: 1 }, case.heading.as_bytes());
-            let lede = if case.lede.is_empty() && !(case.words.is_some() && case.current.is_none()) {
+            let lede = if case.lede.is_empty() && case.words.is_none() {
                 CHANGE.to_owned()
             } else {
                 format!("{} {CHANGE}", case.lede)
@@ -481,72 +396,24 @@ fn parts_draw_the_current_way_and_the_shown_path() {
                 );
                 continue;
             }
-            let way =
-                case.current.map_or("its own", |i| core::str::from_utf8(NAMES[usize::try_from(i).unwrap()]).unwrap());
-            assert_eq!(f::nodes_text(styled(tree, look::HOW_WAY)).as_ref(), format!("the way: {way}").as_bytes());
-            assert!(!main.iter().any(|n| n.role == Role::Tabs || n.role == Role::Tab));
+            assert_eq!(f::nodes_text(styled(tree, look::HOW_WAY)).as_ref(), b"the way: its own");
+            assert!(!main.iter().any(|n| [Role::Tabs, Role::Tab, Role::Menu, Role::MenuItem].contains(&n.role)));
             assert!(!main.iter().any(|n| n.styles.as_slice().contains(&look::WAY_ASK)));
-            assert!(!main.iter().any(|n| n.name.as_deref() == Some(b"From more of you to more of your agents")));
-            let line = if case.shown < 3 {
-                LINES[usize::try_from(case.shown).unwrap()]
-            } else {
-                case.words
-                    .map(|(_, lede)| lede)
-                    .filter(|line| !line.is_empty())
-                    .unwrap_or(b"Shop runs settings of its own.")
-            };
+            for absent in [b"Keep it".as_slice(), b"Use this", b"Stock ways", b"Stock ways:"] {
+                assert!(!main.iter().any(|n| n.name.as_deref() == Some(absent)), "absent: {absent:?}");
+            }
+            let line = case
+                .words
+                .map(|(_, lede)| lede)
+                .filter(|line| !line.is_empty())
+                .unwrap_or(b"Shop runs settings of its own.");
             let head = styled(tree, look::WAY_HEAD);
             assert_eq!(f::nodes_text(styled(tree, look::WAY_LINE)).as_ref(), line, "{}", case.name);
             let head_children = children(head);
+            assert_eq!(head_children.len(), 1);
             assert!(head_children[0].styles.as_slice().contains(&look::WAY_LINE));
-            assert_eq!(head_children.len(), if browser == 1 { 2 } else { 1 });
-            if browser == 1 {
-                assert!(head_children[1].styles.as_slice().contains(&look::WAY_ACTS));
-            }
-            let items: Vec<_> = styled(tree, look::WAY_MENU)
-                .iter()
-                .filter(|n| if browser == 1 { n.role == Role::MenuItem } else { n.role == Role::Button })
-                .collect();
-            let mut names: Vec<_> = NAMES.into_iter().map(<[u8]>::to_vec).collect();
-            if case.current.is_none() {
-                names.insert(0, b"Shop's own".to_vec());
-            }
-            assert_eq!(items.len(), names.len());
-            let mut choices = Vec::new();
-            for (position, (item, name)) in items.iter().zip(&names).enumerate() {
-                let index =
-                    if case.current.is_none() { if position == 0 { 3 } else { position - 1 } } else { position };
-                let index = u32::try_from(index).unwrap();
-                let running = case.current == Some(index) || index == 3;
-                let expected =
-                    if browser == 0 && running { [name.as_slice(), b", now"].concat() } else { name.clone() };
-                assert_eq!(item.name.as_deref(), Some(expected.as_slice()));
-                assert_eq!(item.states.as_slice().contains(&State::Selected), browser == 1 && case.shown == index);
-                if browser == 1 {
-                    assert_eq!(item.description.as_deref(), if running { Some(b"current".as_slice()) } else { None });
-                }
-                choices.push((item.id, index));
-            }
-            assert!(!main.iter().any(|n| n.name.as_deref() == Some(b"Back")));
-            if browser == 1 {
-                let button = styled(tree, look::WAY_MENU)[0].button.as_ref().unwrap();
-                let name = if case.shown == 3 {
-                    b"Shop's own".as_slice()
-                } else {
-                    NAMES[usize::try_from(case.shown).unwrap()]
-                };
-                assert_eq!(button.words.as_ref(), name);
-                assert_eq!(button.name.as_ref(), [b"Way shown: ".as_slice(), name].concat());
-            }
             let panel = styled(tree, look::WAYS_PANEL);
-            assert_eq!(
-                panel[0].name.as_deref(),
-                Some(if case.current == Some(case.shown) || case.shown == 3 {
-                    b"How work runs"
-                } else {
-                    NAMES[usize::try_from(case.shown).unwrap()]
-                })
-            );
+            assert_eq!(panel[0].name.as_deref(), Some(b"How work runs".as_slice()));
             assert!(!panel.iter().any(|n| n.role == Role::Table));
             assert!(!panel.iter().any(|n| n.role == Role::Button
                 && (n.name.as_deref() == Some(b"Keep it") || n.name.as_deref() == Some(b"Use this"))));
@@ -572,15 +439,14 @@ fn parts_draw_the_current_way_and_the_shown_path() {
             );
             let drawing_id = drawing.id;
             let fallback = subtree(tree, drawing);
-            let draft = case.shown == 2;
             let expected = [
-                if draft { "you draft, a person" } else { "you ask, a person" },
+                "you ask, a person",
                 "produce, an agent",
                 "check, code",
                 "review, an agent",
                 "repair, an agent, when needed (tests, review)",
                 "conflict, code, when needed",
-                if draft { "goal branch, a branch" } else { "main, a branch" },
+                "main, a branch",
                 "verify, code",
             ];
             assert_eq!(
@@ -629,22 +495,6 @@ fn parts_draw_the_current_way_and_the_shown_path() {
                     "card follows drawing, leaving its caret's room"
                 );
             }
-            let act = match case.current {
-                Some(current) if case.may_change => {
-                    if case.shown != current {
-                        Some(b"Use this".as_slice())
-                    } else if !case.configured {
-                        Some(b"Keep it".as_slice())
-                    } else {
-                        None
-                    }
-                }
-                Some(_) | None => None,
-            };
-            assert_eq!(
-                main.iter().find(|n| n.styles.as_slice().contains(&look::WAYS_USE)).and_then(|n| n.name.as_deref()),
-                act
-            );
             assert_eq!(main.iter().any(|n| n.styles.as_slice().contains(&look::WAYS_ZOOM)), case.open);
             if case.open {
                 named(main, Role::Link, "Open the reviewer ›".as_bytes());
@@ -674,40 +524,12 @@ fn parts_draw_the_current_way_and_the_shown_path() {
                     ordered.push("Open the reviewer ›");
                 }
                 ordered.push("agent, when needed, person, code; no merge tool above");
-                if let Some(act) = act {
-                    ordered.push(core::str::from_utf8(act).unwrap());
-                }
-                assert!(!text.contains("Back"));
-                ordered.push("Stock ways:");
+                assert!(!text.contains("Stock ways:"));
                 let mut after = text.find("The path of a change").unwrap();
                 for part in ordered {
                     after += text[after..].find(part).unwrap_or_else(|| panic!("missing ordered {part}: {text}"))
                         + part.len();
                 }
-                if case.current.is_none() {
-                    let own = "Shop's own, now";
-                    after += text[after..].find(own).expect("own way first") + own.len();
-                }
-                let expected_names: Vec<_> = NAMES
-                    .iter()
-                    .enumerate()
-                    .map(|(index, name)| {
-                        format!(
-                            "{}{}",
-                            core::str::from_utf8(name).unwrap(),
-                            if case.current == Some(u32::try_from(index).unwrap()) { ", now" } else { "" }
-                        )
-                    })
-                    .collect();
-                for name in expected_names {
-                    after += text[after..].find(&name).expect("stock names in read order") + name.len();
-                }
-            }
-            for (id, tab) in choices {
-                assert_eq!(
-                    crate::act(&mut view, id, Act::Press),
-                    Some(d::Action::Pages(pages::Act::WayTab { project: f::PROJECT, tab }))
-                );
             }
             for (id, charter) in role_links {
                 assert_eq!(
@@ -736,13 +558,13 @@ fn parts_draw_the_current_way_and_the_shown_path() {
         }
     }
     // The shared page drawing and an unpressed reply read the same wire marks.
-    let (mut root, _) = fixture(&agents());
+    let (mut root, _) = fixture(&own_way());
     event(&mut root, d::Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) });
     for browser in [false, true] {
         let ask = view(&root, browser);
         let words = if browser { f::browser_words() } else { f::words() };
         let mut builder = skein_ui::Builder::new(&ask.limits().tree);
-        let shown = pages::chat::Shown::Drawn(Box::new(w::View::Path(path(false))));
+        let shown = pages::chat::Shown::Drawn(Box::new(w::View::Path(path())));
         crate::views::block(&mut builder, b"path main", Some(&shown), &words);
         let reply = builder.finish();
         for (nodes, pressed) in [(ask.tree().nodes(), true), (reply.nodes(), false)] {
@@ -754,119 +576,6 @@ fn parts_draw_the_current_way_and_the_shown_path() {
             for line in [b"conflict, code, when needed".as_slice(), b"repair, an agent, when needed (tests, review)"] {
                 named(nodes, Role::Item, line);
             }
-        }
-    }
-}
-
-fn press(root: &mut d::Domain, browser: bool, role: Role, name: &[u8]) {
-    let mut view = view(root, browser);
-    let id = named(view.tree().nodes(), role, name).id;
-    let action = crate::act(&mut view, id, Act::Press).expect("a bound head control");
-    event(root, d::Event::Act { action });
-}
-
-#[test]
-fn choosing_stock_then_running_way_closes_cards() {
-    for browser in [false, true] {
-        let (mut root, _) = fixture(&agents());
-        let choice = b"You approve";
-        let role = if browser { Role::MenuItem } else { Role::Button };
-        press(&mut root, browser, Role::Button, b"review, an agent");
-        press(&mut root, browser, role, choice);
-        let shown = view(&root, browser);
-        assert_eq!(f::nodes_text(styled(shown.tree(), look::WAY_LINE)).as_ref(), LINES[0]);
-        named(styled(shown.tree(), look::WAY_ACTS), Role::Button, b"Use this");
-        assert!(!shown.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::WAYS_ZOOM)));
-        press(&mut root, browser, Role::Button, b"review, an agent");
-        press(&mut root, browser, role, if browser { b"Agents review" } else { b"Agents review, now" });
-        let shown = view(&root, browser);
-        assert_eq!(f::nodes_text(styled(shown.tree(), look::WAY_LINE)).as_ref(), LINES[1]);
-        named(styled(shown.tree(), look::WAY_ACTS), Role::Button, b"Keep it");
-        assert!(!shown.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::WAYS_ZOOM)));
-    }
-}
-
-#[test]
-fn the_menu_returns_to_the_projects_own_way() {
-    for browser in [false, true] {
-        let (mut root, _) = fixture(&Case { current: None, shown: 3, ..agents() });
-        let role = if browser { Role::MenuItem } else { Role::Button };
-        press(&mut root, browser, role, b"You approve");
-        let shown = view(&root, browser);
-        assert_eq!(f::nodes_text(styled(shown.tree(), look::WAY_LINE)).as_ref(), LINES[0]);
-        assert!(!shown.tree().nodes().iter().any(|n| n.name.as_deref() == Some(b"Back")));
-        press(&mut root, browser, role, if browser { b"Shop's own" } else { b"Shop's own, now" });
-        let shown = view(&root, browser);
-        assert_eq!(root.pages().stock_ways().unwrap().shown(), Some(3));
-        assert_eq!(f::nodes_text(styled(shown.tree(), look::WAY_LINE)).as_ref(), b"Shop runs settings of its own.");
-        assert!(!shown.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::WAYS_USE)));
-        if browser {
-            let button = styled(shown.tree(), look::WAY_MENU)[0].button.as_ref().unwrap();
-            assert_eq!(button.words.as_ref(), b"Shop's own");
-            assert_eq!(button.name.as_ref(), b"Way shown: Shop's own");
-        }
-    }
-}
-
-#[test]
-fn pending_head_acts_disable_and_refuse_under_the_legend() {
-    for (shown, label, act) in [
-        (0, b"Use this".as_slice(), pages::Act::UseWay { project: f::PROJECT, way: 0 }),
-        (1, b"Keep it".as_slice(), pages::Act::KeepWay { project: f::PROJECT }),
-    ] {
-        let (mut root, _) = fixture(&Case { shown, ..agents() });
-        let sent = event(&mut root, d::Event::Act { action: d::Action::Pages(act) });
-        for browser in [false, true] {
-            let mut shown = view(&root, browser);
-            let button = named(styled(shown.tree(), look::WAY_ACTS), Role::Button, label);
-            assert!(button.states.as_slice().contains(&State::Disabled));
-            let id = button.id;
-            assert_eq!(crate::act(&mut shown, id, Act::Press), None);
-        }
-        let stored = event(&mut root, d::Event::Client { event: jig_client::Event::Stored });
-        let attempt = sent
-            .iter()
-            .chain(stored.iter())
-            .find_map(|request| {
-                if let d::Request::Unlinked {
-                    request: jig_client::UnlinkedRequest::Down { down: Down::Send { attempt, .. } },
-                } = request
-                {
-                    Some(*attempt)
-                } else {
-                    None
-                }
-            })
-            .expect("the way's act was sent");
-        let why = b"Forge 2: owner approval asks 2 people; only 1 can approve.";
-        up(
-            &mut root,
-            Up::Answer {
-                attempt,
-                envelope: skein_lib::RequestEnvelope::Final,
-                why: None,
-                answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
-                    refusal: c::Refusal::Judged {
-                        at: 0,
-                        setting: c::Setting::Application { kind: 7, scope: f::PROJECT, number: 1 },
-                        why: c::Text::new(why.as_slice().into(), 128).unwrap(),
-                    },
-                    at: None,
-                })),
-            },
-        );
-        for browser in [false, true] {
-            let shown = view(&root, browser);
-            let panel = children(styled(shown.tree(), look::WAYS_PANEL));
-            assert_eq!(panel[panel.len() - 2].styles.as_slice(), &[look::WAYS_FOOT]);
-            assert_eq!(panel.last().unwrap().role, Role::Alert);
-            assert!(f::text(shown.tree()).windows(why.len()).any(|part| part == why));
-            assert!(
-                !named(styled(shown.tree(), look::WAY_ACTS), Role::Button, label)
-                    .states
-                    .as_slice()
-                    .contains(&State::Disabled)
-            );
         }
     }
 }
@@ -888,13 +597,10 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
             words: None,
             heading: "",
             lede: "",
-            current: None,
-            shown: 3,
             goals: false,
             budget: c::TemplateBudget::Given,
             figure: None,
             may_change: false,
-            configured: false,
             asking,
             open: false,
             roles: Some(true),
@@ -906,9 +612,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
         ] {
             let panel = w::WaysPanel {
                 project: f::PROJECT,
-                ways: List::with_capacity(0),
-                current: None,
-                own: path(false),
+                own: path(),
                 words: None,
                 may_change: false,
                 files: List::with_capacity(0),
@@ -1140,7 +844,7 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
     );
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
     let out = event(&mut root, d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
-    let wanted = pages::stock_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
+    let wanted = pages::project_ways::watch(f::PROJECT, &f::domain_limits().forge).unwrap();
     let watch = out
         .iter()
         .find_map(|r| {
@@ -1174,13 +878,11 @@ const FILES: &[u8] = b"Gates and tiers from files";
 const FILES_HEAD: Role = Role::Heading { level: 2 };
 
 fn deliver_landing_panel(root: &mut d::Domain, watch: Token, files: List<w::RepositoryFile>) {
-    let mut own = path(false);
+    let mut own = path();
     own.stops.get_mut(7).unwrap().opens = w::Opens::Tier(w::OpensTier { name: b"slow".as_slice().into() });
     let panel = w::WaysPanel {
         project: f::PROJECT,
         words: None,
-        ways: List::with_capacity(0),
-        current: None,
         own,
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
         may_change: false,
@@ -1206,7 +908,7 @@ fn deliver_landing_panel(root: &mut d::Domain, watch: Token, files: List<w::Repo
 
 #[test]
 fn the_file_section_needs_rows_from_the_ways_read() {
-    let (mut root, watch) = fixture(&Case { read: 0, ..agents() });
+    let (mut root, watch) = fixture(&Case { read: 0, ..own_way() });
     for browser in [false, true] {
         assert!(view(&root, browser).tree().nodes().iter().all(|n| n.name.as_deref() != Some(FILES)), "reading");
     }
@@ -1218,7 +920,7 @@ fn the_file_section_needs_rows_from_the_ways_read() {
 
 #[test]
 fn file_rows_explain_which_revision_runs_and_what_waits() {
-    let (mut root, watch) = fixture(&Case { read: 0, ..agents() });
+    let (mut root, watch) = fixture(&Case { read: 0, ..own_way() });
     let taken = w::FileRevision { number: 1, commit: b"1111222233334444555566667777888899990000".as_slice().into() };
     let waiting = w::FileRevision { number: 2, commit: b"aaaabbbbccccddddeeeeffffaaaabbbbccccdddd".as_slice().into() };
     let removed = w::FileRevision { number: 3, commit: b"0123456789abcdef0123456789abcdef01234567".as_slice().into() };

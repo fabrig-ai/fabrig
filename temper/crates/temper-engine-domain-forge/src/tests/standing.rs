@@ -795,7 +795,7 @@ fn approval_waits_keep_the_heads_first_time_and_order() {
 pub(super) fn set_path_class(d: &mut Domain, pattern: &[u8]) {
     use skein_codec::Record as _;
     use temper_protocol_reaches::{Classes, PathSet};
-    let mut classes = Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+    let mut classes = Classes::stock();
     classes.sets =
         Box::new([PathSet { number: 1, name: b"observed".as_slice().into(), patterns: Box::new([pattern.into()]) }]);
     let size = temper_protocol_reaches::classes_record(&classes)

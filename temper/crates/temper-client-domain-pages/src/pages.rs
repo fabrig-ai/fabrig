@@ -59,10 +59,10 @@ pub mod models;
 pub mod needs;
 pub mod only_you;
 pub mod parts;
+pub mod project_ways;
 pub mod rail;
 pub mod report;
 mod signing;
-pub mod stock_ways;
 pub mod stop_asking;
 pub mod switcher;
 pub mod task;
@@ -129,7 +129,7 @@ pub struct Pages {
     ask_with: Option<(u32, Box<[u8]>)>,
     changes: Option<changes::Changes>,
     waits: Option<waits::Waits>,
-    stock_ways: Option<stock_ways::StockWays>,
+    project_ways: Option<project_ways::ProjectWays>,
     how: Option<how::Open>,
     chats: Option<chats::Chats>,
     rail_handles: RailHandles,
@@ -264,22 +264,10 @@ pub enum Act {
     },
     /// Start Ask temper with its explanation, leaving the composer alone.
     AskHow,
-    /// Show a tab of Ask temper's ways in place (client/pages/README.md).
-    WayTab {
-        project: u32,
-        tab: u32,
-    },
     /// Open, move or close a stop's card under the shown path.
     WayStop {
         project: u32,
         stop: u32,
-    },
-    UseWay {
-        project: u32,
-        way: u32,
-    },
-    KeepWay {
-        project: u32,
     },
     Suggest {
         cue: u8,
@@ -458,7 +446,7 @@ impl Pages {
             ask_with: None,
             changes: None,
             waits: None,
-            stock_ways: None,
+            project_ways: None,
             how: None,
             chats: None,
             rail_handles: RailHandles::None,
@@ -648,8 +636,8 @@ impl Pages {
         self.home.as_ref()
     }
     #[must_use]
-    pub const fn stock_ways(&self) -> Option<&stock_ways::StockWays> {
-        self.stock_ways.as_ref()
+    pub const fn project_ways(&self) -> Option<&project_ways::ProjectWays> {
+        self.project_ways.as_ref()
     }
     #[must_use]
     pub const fn changes(&self) -> Option<&changes::Changes> {
@@ -799,7 +787,6 @@ fn step_with_approvals(
     {
         return;
     }
-    configure_stock_ways(pages, client);
     let event = terminal::prepare(pages, env, client, event, out);
     chat_inbox(pages, env, client, out);
     let Some(event) = event else { return };
@@ -937,7 +924,7 @@ fn step_with_approvals(
             if let Some(page) = pages.how.take() {
                 page.leave(out);
             }
-            if let Some(page) = pages.stock_ways.take() {
+            if let Some(page) = pages.project_ways.take() {
                 page.leave(out);
             }
             if let Some(changes) = pages.changes.take() {
@@ -1061,28 +1048,11 @@ fn step_with_approvals(
             }
         }
         Event::Act { act: Act::AskHow } => ask_how(pages, client, out),
-        Event::Act { act: Act::WayTab { project, tab } } => {
-            if (pages.address == (Address::Ask { project }) || pages.address == (Address::Settings { project }))
-                && let Some(page) = &mut pages.stock_ways
-            {
-                page.show_tab(project, tab);
-            }
-        }
         Event::Act { act: Act::WayStop { project, stop } } => {
             if (pages.address == (Address::Ask { project }) || pages.address == (Address::Settings { project }))
-                && let Some(page) = &mut pages.stock_ways
+                && let Some(page) = &mut pages.project_ways
             {
                 page.show_stop(project, stop);
-            }
-        }
-        Event::Act { act: Act::UseWay { project, way } } => {
-            if let Some(page) = &mut pages.stock_ways {
-                page.send_act(project, Some(way), stock_ways::WayAct::Use, client, &mut pages.serial, out);
-            }
-        }
-        Event::Act { act: Act::KeepWay { project } } => {
-            if let Some(page) = &mut pages.stock_ways {
-                page.send_act(project, None, stock_ways::WayAct::Keep, client, &mut pages.serial, out);
             }
         }
         Event::Act { act: Act::Suggest { .. } | Act::Playground | Act::RetryPlayground } => {
@@ -1604,7 +1574,6 @@ fn step_with_approvals(
         chat.refresh_talk(client, out);
     }
     chat_inbox(pages, env, client, out);
-    configure_stock_ways(pages, client);
     choice::refresh(pages, client);
     redirect_chat(pages, client, out);
     if redraw {
@@ -1775,12 +1744,9 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     {
         return true;
     }
-    if let Some(page) = &mut pages.stock_ways
-        && page.told(&told, client, env.limits.forge, &mut pages.serial, out)
+    if let Some(page) = &mut pages.project_ways
+        && page.told(&told, client, env.limits.forge, out)
     {
-        if let Some(toasted) = page.toasted() {
-            pages.needs.say(toasted, env.now);
-        }
         return true;
     }
     if let Some(changes) = &mut pages.changes
@@ -2157,7 +2123,7 @@ fn went(
         && !pages.roles_open
         && !pages.team_open
         && pages.changes.is_none()
-        && pages.stock_ways.is_none()
+        && pages.project_ways.is_none()
         && pages.home.is_none()
         && pages.all_home.is_none()
         && pages.needs_decided.is_none()
@@ -2279,7 +2245,7 @@ fn went(
             }
             None => false,
         };
-        if !keep_ways && let Some(page) = pages.stock_ways.take() {
+        if !keep_ways && let Some(page) = pages.project_ways.take() {
             page.leave(out);
         }
         pages.welcome = None;
@@ -2342,9 +2308,9 @@ fn went(
             pages.chat = Some(chat);
         }
         if let Address::Ask { project } | Address::Settings { project } = address
-            && pages.stock_ways.is_none()
+            && pages.project_ways.is_none()
         {
-            pages.stock_ways = Some(stock_ways::StockWays::new(project, &mut pages.next, env.limits.forge, out));
+            pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
         }
         if let Address::Settings { project } = address {
             pages.how = Some(how::Open::new(project, &mut pages.next, &env.limits, out));
@@ -2877,10 +2843,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
         | Act::Attend { .. }
-        | Act::WayTab { .. }
         | Act::WayStop { .. }
-        | Act::UseWay { .. }
-        | Act::KeepWay { .. }
         | Act::Home(_)
         | Act::SkipToBegin
         | Act::Playground
@@ -3625,20 +3588,6 @@ pub fn forge_ended(root: &mut dyn Routing, env: &Env<Limits>, number: u16) {
     root.event(env, Event::Went { address: Address::Forges });
     root.pages_mut().forges_opened = Some(number);
     root.request(env, Request::Replace { address: Address::Forges });
-}
-
-fn configure_stock_ways(pages: &mut Pages, client: &Client) {
-    if pages.stock_ways.is_none() {
-        return;
-    }
-    let Some(project) = address_project(&pages.address) else { return };
-    let asking = match &pages.chats {
-        Some(chats) => chats.chat_counts(client, pages.me(client), project),
-        None => false,
-    };
-    if let Some(page) = &mut pages.stock_ways {
-        page.configure(asking || home::configured(client, project));
-    }
 }
 
 fn leave_across(pages: &mut Pages, out: &mut Queue<Request>) {

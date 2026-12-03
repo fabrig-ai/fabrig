@@ -6,7 +6,7 @@ use jig_client::{Handle, Latest, Link, Readable, Readout, Told, contract as c};
 use skein_lib::{Duration, List, Queue, Reader, Time, Token};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_protocol_reaches::{Classes, Way, classes_from, classes_record};
+use temper_protocol_reaches::{Classes, classes_from, classes_record};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Ways {
@@ -618,7 +618,7 @@ fn stock(control: Control) -> Asked {
     match control {
         Control::Ways => Asked::Ways(Ways::STOCK),
         Control::Questions => Asked::Questions(Route::None),
-        Control::Classes => Asked::Classes(Classes::stock(Way::AgentsReview)),
+        Control::Classes => Asked::Classes(Classes::stock()),
     }
 }
 const fn kind(control: Control) -> u32 {

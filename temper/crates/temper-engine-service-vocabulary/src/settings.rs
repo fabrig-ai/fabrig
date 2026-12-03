@@ -124,7 +124,6 @@ pub struct Engine {
     pub files: Files,
     pub demo: Option<Demo>,
     pub program_environment: Box<[u8]>,
-    pub ways_stock: Box<[temper_engine_domain_ways::StockWay]>,
     /// Core kinds carried by startup at the start's limits and first connector (protocol/services.md, 4.2).
     pub kinds: Box<[jig_domain_core::settings::Kind]>,
     /// The stock period span carried by startup (protocol/services.md, 4.2).

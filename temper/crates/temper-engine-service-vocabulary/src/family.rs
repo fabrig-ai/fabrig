@@ -25,10 +25,7 @@ pub(crate) use history::{
 };
 pub(crate) use landing_views::{prefix_gate_to_record, train_to_record};
 pub use ways::ways_panel;
-pub(crate) use ways::{
-    file_refusal_to_record, file_revision_to_record, opens_to_record, proposal_item_to_record, roles_view_to_record,
-    way_role_to_record,
-};
+pub(crate) use ways::{file_refusal_to_record, file_revision_to_record, opens_to_record};
 
 // Each direction passes only the read-only inputs its owner uses.
 pub(crate) enum Context<'a> {

@@ -56,8 +56,8 @@ Draw whatever a picture says faster than words, in a reply and in the document. 
 ```view
 path OWNER/NAME main @revision N
 ```
-Views: path OWNER/NAME [BRANCH] · way NAME · charter N · proposal tN/K; a path or a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
-A way is drawn, never described: way NAME draws one of temper's stock ways over this project, as see ways lists them. A person who wants a way of their own gets a proposal, which draws its path before and after.
+Views: path OWNER/NAME [BRANCH] · charter N · proposal tN/K; a path or a charter takes @revision N, the newest when left out. Never draw by hand what a view shows.
+Read see ways for the project's path. A proposal draws the path before and after.
 Sketch only what does not exist yet, an idea or a what-if, as a flow: a fenced block, info string mermaid, first line flowchart LR or flowchart TD, then accTitle: its name, then one path joined by -->, each node id[Name<br>caption], who acts in its caption, :::strong after the one that matters:
 ```mermaid
 flowchart LR

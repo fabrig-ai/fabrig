@@ -1095,11 +1095,6 @@ fn checked_start_limits(
         kinds: Box::default(),
         period_span: crate::stock::PERIOD_SPAN,
         kinds_stock: Box::default(),
-        ways_stock: match given.source() {
-            crate::stock::Given::Running { .. } => unreachable!("unwrapped source"),
-            crate::stock::Given::Stock => crate::stock::ways(),
-            crate::stock::Given::Own { ways, .. } => ways.clone(),
-        },
         limits: parsed.application.limits,
         store_limits: Some(store_limits),
     };

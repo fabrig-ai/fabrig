@@ -56,12 +56,7 @@ fn values() -> [(u32, settings::Value); 21] {
         (3, settings::Value::Charter(23)),
         (6, settings::Value::Questions(temper_engine_domain_forge_change::Route::None)),
         (6, settings::Value::Questions(temper_engine_domain_forge_change::Route::Up)),
-        (
-            8,
-            settings::Value::Classes(temper_protocol_reaches::Classes::stock(
-                temper_protocol_reaches::Way::AgentsReview,
-            )),
-        ),
+        (8, settings::Value::Classes(temper_protocol_reaches::Classes::stock())),
         (7, settings::Value::Ways(settings::ProjectWays { drafts: true, goals: false, changes: true, way: u32::MAX })),
         (
             14,

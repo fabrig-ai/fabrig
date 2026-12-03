@@ -19,8 +19,6 @@ refuses h::forge_ask_to_domain
 with context h::forge_ask_to_domain
 refuses h::finding_blame_to_record
 with context h::finding_blame_to_record
-refuses h::roles_view_to_record
-with context h::roles_view_to_record
 refuses h::history_cursor_to_domain
 refuses h::rule_to_record
 with context h::rule_to_record
@@ -220,7 +218,6 @@ enum SettingsCombine = f::LandingCombine
 record HeldCombine = ways::HeldCombine
 record SettingAnswer by hand
 enum SettingEdit by hand
-record ProposalItem by hand
 enum Actor = ways::Actor
 enum PathStep = ways::Step
 record OpensCharter stands for charter
@@ -234,8 +231,6 @@ record Stop = ways::Stop
 record Gathered = ways::Gathered
 record BranchPath = ways::Path { stops slice }
 record ProjectWords = f::settings::ProjectWords
-record WayRole by hand
-record StockWay = ways::WayEntry { items slice, roles slice }
 record PathRule = ways::PathRule
 record PathRules = ways::PathRules { rows slice }
 enum ExitKind = f::CopyExitKind
@@ -244,14 +239,8 @@ record WayRow = ways::WayRow { takes slice, faults slice }
 enum GalleryKind = ways::GalleryKind
 record GalleryRow = ways::GalleryRow { files slice }
 record WaysWriting = ways::WaysWriting
-record WaysPanel = ways::WaysDocument { ways slice, files slice, offered slice, gallery slice }
-record WayView
-record ProposalView
-record CharterView
-record RuleView
-record RolesView by hand
-record NotDrawn stands for words
-enum View = ways::View { path tuple, roles tuple, not_drawn tuple }
+record WaysPanel = ways::WaysDocument { files slice, offered slice, gallery slice }
+enum View by hand
 
 record HistoryRepository = api::Repository
 record HistoryNumber stands for number

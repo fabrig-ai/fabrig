@@ -127,13 +127,12 @@ impl Sample {
     #[must_use]
     pub fn open_menu(&self) -> Option<&[u8]> {
         match self.name {
-            "ask-ways-menu" | "ask-ways-approve-menu" | "ask-ways-yours-menu" | "how-menu" => Some(b"Stock ways"),
             "rail-person-menu" => Some(b"Robin"),
             _ => None,
         }
     }
 }
-pub const N: usize = 443;
+pub const N: usize = 434;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -243,12 +242,6 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "how-draft", world: Reference, address: Address::Settings { project: 1 }, then: Shown },
         Sample {
             name: "how-yours",
-            world: FirstRun { step: 7 },
-            address: Address::Settings { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "how-menu",
             world: FirstRun { step: 7 },
             address: Address::Settings { project: 1 },
             then: Shown,
@@ -739,30 +732,6 @@ pub fn samples() -> [Sample; N] {
         },
         Sample { name: "ask-typing", world: FirstRun { step: 7 }, address: Address::Ask { project: 1 }, then: Shown },
         Sample {
-            name: "ask-ways-menu",
-            world: FirstRun { step: 7 },
-            address: Address::Ask { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "ask-ways-approve",
-            world: FirstRun { step: 7 },
-            address: Address::Ask { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "ask-ways-approve-menu",
-            world: FirstRun { step: 7 },
-            address: Address::Ask { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "ask-ways-draft",
-            world: FirstRun { step: 7 },
-            address: Address::Ask { project: 1 },
-            then: Shown,
-        },
-        Sample {
             name: "ask-ways-card",
             world: FirstRun { step: 7 },
             address: Address::Ask { project: 1 },
@@ -787,25 +756,7 @@ pub fn samples() -> [Sample; N] {
             then: Shown,
         },
         Sample {
-            name: "ask-ways-yours-menu",
-            world: FirstRun { step: 7 },
-            address: Address::Ask { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "ask-ways-refused",
-            world: FirstRun { step: 7 },
-            address: Address::Ask { project: 1 },
-            then: Shown,
-        },
-        Sample {
             name: "ask-ways-member",
-            world: FirstRun { step: 7 },
-            address: Address::Ask { project: 1 },
-            then: Shown,
-        },
-        Sample {
-            name: "ask-ways-kept",
             world: FirstRun { step: 7 },
             address: Address::Ask { project: 1 },
             then: Shown,
@@ -824,7 +775,6 @@ pub fn samples() -> [Sample; N] {
             address: Address::Chat { task: 10 },
             then: Then::Mode(temper_client_domain::pages::chat::document::Mode::Split),
         },
-        Sample { name: "chat-view-way", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-view-proposal", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "chat-view-charter", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
         Sample { name: "ask-chat", world: Solo, address: Address::Chat { task: 10 }, then: Shown },
@@ -1426,8 +1376,8 @@ fn special_mockup(name: &str) -> Option<String> {
         "home-step-team" => return Some("../whole-story/team/home.html".to_owned()),
         "how-team" | "night-how-team" => return Some("../web/whole-story/team/how.html".to_owned()),
         "how-approve" => return Some("../web/whole-story/pair/how.html".to_owned()),
-        "how" | "how-draft" | "how-yours" | "how-menu" | "how-card" | "night-how" | "how-reaches"
-        | "night-how-reaches" | "how-rules" | "how-rules-card" | "how-follows" | "night-how-follows" | "how-files" => {
+        "how" | "how-draft" | "how-yours" | "how-card" | "night-how" | "how-reaches" | "night-how-reaches"
+        | "how-rules" | "how-rules-card" | "how-follows" | "night-how-follows" | "how-files" => {
             return Some("../web/whole-story/how.html".to_owned());
         }
         "accounts-added" | "accounts-renewed" => return Some("accounts.html?world=reference&bare".to_owned()),

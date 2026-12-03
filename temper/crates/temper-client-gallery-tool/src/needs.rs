@@ -614,8 +614,8 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
 
 fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queue<Request>) {
     use temper_client_protocol_wire::{self as wire, v1 as w};
-    use temper_protocol_reaches::{Class, Classes, Item, PathSet, Subject, Way, classes_record};
-    let mut classes = Classes::stock(Way::AgentsReview);
+    use temper_protocol_reaches::{Class, Classes, Item, PathSet, Subject, classes_record};
+    let mut classes = Classes::stock();
     if name == "needs-stop-asking-set" {
         classes.items =
             Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None }]);

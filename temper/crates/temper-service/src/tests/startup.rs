@@ -912,7 +912,7 @@ fn a_standalone_check_reserve_shortfall_prepares_with_one_warning() {
         &seeds,
         fixtures::forge_runtime(),
         None,
-        &crate::stock::Given::Own { jig: defaults, forge: Box::default(), ways: crate::stock::ways() },
+        &crate::stock::Given::Own { jig: defaults, forge: Box::default() },
         None,
         &document.jig,
         &document.own,

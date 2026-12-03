@@ -1,7 +1,7 @@
 //! A task's named decision is live and durable (temper/docs/design/domain/forge/attention.md, 5).
 use super::*;
 use skein_lib::Wall;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, PathSet, Reach, Reason, Subject, Way};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, PathSet, Reach, Reason, Subject};
 
 #[path = "decided/work.rs"]
 mod work;
@@ -342,7 +342,7 @@ fn assert_row(world: &World, run: &engine::Assignment, expected: Option<Reach>) 
 
 fn narrow(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswer, completion: u32) {
     let engine::CallAnswer::Decided { reach: Some(reach), .. } = first else { panic!("asked reach") };
-    let stock = Classes::stock(Way::AgentsReview);
+    let stock = Classes::stock();
     classes(
         world,
         temper_protocol_reaches::narrowed(&stock, reach, Offer::Decide(Subject::Kind(Kind::Implementation)), b"")

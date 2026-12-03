@@ -62,7 +62,6 @@ pub(crate) fn read_as(
         project,
         &facts,
         kind,
-        &domain.config.ways_stock,
         &line,
     ) {
         ViewRead::Drawn(view) => deliver(env, decision, reply, view),

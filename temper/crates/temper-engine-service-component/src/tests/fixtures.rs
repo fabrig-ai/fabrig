@@ -88,7 +88,6 @@ fn engine_for(jig: jig_protocol_config::Engine) -> settings::Engine {
             allowance: u64::MAX,
             ..temper_engine_domain::room::HostPart::EMPTY
         },
-        ways_stock: crate::stock::ways(),
         kinds_stock: temper_engine_domain::landing_stock(&[], &skein_lib::Map::with_capacity(0), 1, 4),
         landing_held: false,
         limits: own,
@@ -354,7 +353,6 @@ fn completed_root(
         core,
         landing_held: false,
         kinds_stock: crate::stock::with_welcome(settings.kinds_stock, false),
-        ways_stock: settings.ways_stock,
         forge,
         identities,
         machine: Some(crate::system::machine_config(settings.test_github.as_ref())),

@@ -933,19 +933,6 @@ pub(crate) fn toast(
             let refusal = crate::shared::answer_feedback(outcome, w).words();
             (skein_lib::bytes::concat(&[&prefix, &refusal]), None)
         }
-        Toasted::Way { name, revision, kept } => {
-            let word = if *kept { Word::ToastWayKept } else { Word::ToastWayUsed };
-            (
-                w.say(
-                    word,
-                    &[
-                        skein_ui::phrases::Hole::Name(name.clone()),
-                        skein_ui::phrases::Hole::Number(u64::from(*revision)),
-                    ],
-                ),
-                None,
-            )
-        }
         Toasted::AreaHanded { title, revision } => (
             w.say(
                 Word::HandToast,
@@ -1038,7 +1025,6 @@ pub(crate) fn toast(
         | Toasted::StopProposed
         | Toasted::KeptAsking
         | Toasted::KeepAskingRefused
-        | Toasted::Way { .. }
         | Toasted::AwayOn { .. }
         | Toasted::AwayOff
         | Toasted::AwayAll { .. }

@@ -11,7 +11,7 @@ use jig_client::{Down, Link, Readable, Readout, Told, Up, Watchable, contract as
 use skein_lib::{List, Queue, Token, Writer};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject, Way};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
 const OTHER: u32 = 17;
 const NEWEST: u32 = 8;
 const NEXT: u32 = 9;
@@ -218,7 +218,7 @@ fn stale() -> c::Answer {
 }
 
 fn controls() -> [(u32, Control, Asked); 2] {
-    [(7, Control::Ways, Asked::Ways(SHOWN)), (8, Control::Classes, Asked::Classes(Classes::stock(Way::YouApprove)))]
+    [(7, Control::Ways, Asked::Ways(SHOWN)), (8, Control::Classes, Asked::Classes(Classes::default()))]
 }
 fn initial_read(f: &Fixture, kind: u32, out: &Queue<Request>) -> Token {
     match kind {
@@ -229,7 +229,7 @@ fn initial_read(f: &Fixture, kind: u32, out: &Queue<Request>) -> Token {
     }
 }
 fn stock_classes() -> Asked {
-    Asked::Classes(Classes::stock(Way::AgentsReview))
+    Asked::Classes(Classes::stock())
 }
 #[test]
 fn the_watch_is_held_for_the_session_and_home_reads_it() {
@@ -333,7 +333,7 @@ fn project_values_are_read_on_open_and_dropped_on_close() {
         };
         assert_eq!((setting.kind, setting.scope), (8, OTHER));
         assert!(out.is_empty());
-        let classes = Classes::stock(Way::YouApprove);
+        let classes = Classes::default();
         ways::told(
             &mut f.root.forge,
             skein_lib::Time::ZERO,
@@ -383,7 +383,7 @@ fn no_value_is_the_stock() {
     page(&mut f.root, f.read, Some(none()));
     assert_eq!(f.root.forge().ways(f::PROJECT), Some(Ways { drafts: true, goals: false, changes: false, way: 0 }));
     page(&mut f.root, f.classes_read, Some(none()));
-    assert_eq!(f.root.forge().classes(f::PROJECT), Some(&Classes::stock(Way::AgentsReview)));
+    assert_eq!(f.root.forge().classes(f::PROJECT), Some(&Classes::stock()));
     let out = go(&mut f.root, Address::Settings { project: f::PROJECT });
     page(&mut f.root, reads(&out, 6)[0].0, Some(none()));
     assert_eq!(f.root.forge().questions(f::PROJECT), Some(Route::None));
@@ -654,7 +654,7 @@ fn an_answer_holds_the_value_asked() {
     for (asked, control, kind, stock) in [
         (Asked::Ways(SHOWN), Control::Ways, 7, Asked::Ways(Ways::STOCK)),
         (Asked::Questions(Route::Up), Control::Questions, 6, Asked::Questions(Route::None)),
-        (Asked::Classes(Classes::stock(Way::YouApprove)), Control::Classes, 8, stock_classes()),
+        (Asked::Classes(Classes::default()), Control::Classes, 8, stock_classes()),
     ] {
         let mut f = fixture();
         let out = go(&mut f.root, Address::Settings { project: f::PROJECT });
@@ -926,7 +926,7 @@ fn proposal_reads_keep_owned_approval_and_refusals() {
             proposed_page(stock_classes()),
             Some(Box::<[ways::Proposed]>::from([ways::Proposed::Classes {
                 project: f::PROJECT,
-                classes: Classes::stock(Way::AgentsReview),
+                classes: Classes::stock(),
             }])),
             false,
         ),
@@ -935,7 +935,7 @@ fn proposal_reads_keep_owned_approval_and_refusals() {
             edited_page(8, w::SettingEdit::Removed, false),
             Some(Box::<[ways::Proposed]>::from([ways::Proposed::Classes {
                 project: f::PROJECT,
-                classes: Classes::stock(Way::AgentsReview),
+                classes: Classes::stock(),
             }])),
             false,
         ),
@@ -944,7 +944,7 @@ fn proposal_reads_keep_owned_approval_and_refusals() {
             edited_page(8, w::SettingEdit::Reset, false),
             Some(Box::<[ways::Proposed]>::from([ways::Proposed::Classes {
                 project: f::PROJECT,
-                classes: Classes::stock(Way::AgentsReview),
+                classes: Classes::stock(),
             }])),
             false,
         ),

@@ -757,7 +757,6 @@ impl Domain {
             forge_connector,
             deployment_id: config.core.deployment,
             tool_families: config.core.settings.tools,
-            ways_stock: config.ways_stock,
         };
         config.core.kept_starts = Box::new([
             tasks::KeptStart { connector: forge_connector, code: forge_route::CHANGE_CODE },

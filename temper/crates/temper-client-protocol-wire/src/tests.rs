@@ -1313,36 +1313,65 @@ fn ways_panel_round_trips() {
         assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel));
         assert_eq!(crate::decode_ways_panel(&fixtures::trailing(&bytes), &limits), None);
     }
-    let panel = crate::decode_ways_panel(fixed_value("record_ways_panel_full.bin"), &limits).unwrap();
-    let mut parts = panel;
-    let mut way = parts.ways.get(0).unwrap().clone();
-    let item = way.items.get(0).unwrap().clone();
-    way.items = List::with_capacity(10);
-    for _ in 0_u32..10 {
-        way.items.push(item.clone()).unwrap();
-    }
-    way.roles = List::with_capacity(4);
-    for running in [false, true, false, true] {
-        way.roles.push(v1::WayRole { charter: 14, words: Box::new([b'w'; 480]), budget: 25_000, running }).unwrap();
-    }
-    *parts.ways.get_mut(0).unwrap() = way;
-    let panel = parts;
-    let bytes = crate::ways_panel(&panel);
-    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
-    let mut receiving = limits;
-    receiving.stock_way_items = 9;
-    assert_eq!(crate::decode_ways_panel(&bytes, &receiving), None);
-    receiving = limits;
-    receiving.stock_way_roles = 3;
-    assert_eq!(crate::decode_ways_panel(&bytes, &receiving), None);
-    receiving = limits;
-    receiving.way_role_words = 479;
-    assert_eq!(crate::decode_ways_panel(&bytes, &receiving), None);
     for bytes in [fixed_value("record_ways_panel_smallest.bin"), fixed_value("record_ways_panel_full.bin")] {
         let record = crate::decode_ways_panel(bytes, &v1::CEILINGS).expect("ways_panel fixed-rule value");
         assert_eq!(crate::ways_panel(&record).as_ref(), bytes);
         assert_eq!(crate::decode_ways_panel(&fixtures::trailing(bytes), &v1::CEILINGS), None);
     }
+}
+
+#[test]
+fn a_ways_panel_at_the_previous_layout_drops_presets_and_current() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, bytes::concat};
+
+    const TOMBSTONES: &str = "dropped ways: list 4 StockWay = [] dropped current: option u32 = none";
+    const OLD_FIELDS: &str = "ways: list 4 StockWay current: option u32";
+    const PROJECT_END: usize = 6; // u16 version, u32 project.
+    let source = crate::CLIENT_SCHEMA;
+    assert!(source.contains(TOMBSTONES));
+    let previous = source.replace(TOMBSTONES, OLD_FIELDS);
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"WaysPanel", None).unwrap();
+    let new_root = new.root(b"WaysPanel", None).unwrap();
+
+    let limits = v1::CEILINGS;
+    let panel = crate::decode_ways_panel(fixed_value("record_ways_panel_full.bin"), &limits).unwrap();
+    let bytes = crate::ways_panel(&panel);
+    let (project, rest) = bytes.split_at_checked(PROJECT_END).expect("version and project prefix");
+    let preset = v1::StockWay {
+        name: b"You approve".as_slice().into(),
+        headline: b"You approve every change".as_slice().into(),
+        line: b"An agent makes each change; you approve it.".as_slice().into(),
+        path: panel.own.clone(),
+        delegation: false,
+        items: List::from_boxed(Box::new([v1::ProposalItem {
+            kind: 2,
+            scope: panel.project,
+            number: 1,
+            edit: v1::SettingEdit::Removed,
+        }])),
+        roles: List::with_capacity(0),
+    };
+    let old_bytes =
+        concat(&[project, &1_u32.to_be_bytes(), &preset.encode(&limits).unwrap(), &[1], &0_u32.to_be_bytes(), rest]);
+    let room = u32::try_from(old_bytes.len()).unwrap();
+    let mut converted = Buffer::with_capacity(room);
+    let mut work = Workspace::new();
+    let read = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
+    assert!(work.fit(&read));
+    read.convert(&old_bytes, &mut converted, &mut work).unwrap();
+    assert_eq!(crate::decode_ways_panel(converted.as_slice(), &limits), Some(panel));
+
+    let write = Plan::between(Mode::Keep, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    assert!(work.fit(&write));
+    let mut defaults = Buffer::with_capacity(room);
+    write.convert(converted.as_slice(), &mut defaults, &mut work).unwrap();
+    assert_eq!(defaults.as_slice(), concat(&[project, &0_u32.to_be_bytes(), &[0], rest]).as_ref());
 }
 
 #[test]

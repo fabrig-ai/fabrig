@@ -593,7 +593,7 @@ pub fn given_with(document: &Configuration, stock: bool, read_wait: bool) -> tem
     } else {
         settings::forge(&document)
     };
-    temper_service::stock::Given::Own { jig: defaults, forge, ways: temper_service::stock::ways() }
+    temper_service::stock::Given::Own { jig: defaults, forge }
 }
 /// Independent streams derived from a world's single seed.
 #[derive(Debug, PartialEq, Eq)]

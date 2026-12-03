@@ -2878,7 +2878,7 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
                         .unwrap();
                         assert_eq!(
                             temper_protocol_reaches::classes_from(&record),
-                            temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview)
+                            temper_protocol_reaches::Classes::stock()
                         );
                     }
                 } else {

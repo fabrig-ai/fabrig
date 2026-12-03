@@ -8,7 +8,7 @@ use jig_client::{Down, Readable, Readout, Up, contract as c};
 use skein_lib::{List, Queue, Token, Writer};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Subject, Way};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Subject};
 
 enum ClassesRead {
     Unread,
@@ -36,7 +36,7 @@ fn up(root: &mut Domain, up: Up) -> Queue<Request> {
     event(root, Event::Client { event: jig_client::Event::Up { up } })
 }
 fn opened(out: &Queue<Request>) -> Token {
-    let wanted = crate::pages::stock_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
+    let wanted = crate::pages::project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
     for request in out {
         if let Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
@@ -199,31 +199,18 @@ fn fixture(
         Read::Ended => {
             up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded });
         }
-        Read::Shown { current } => {
-            deliver_ways(&mut root, watch, current, List::with_capacity(0));
+        Read::Shown => {
+            deliver_ways(&mut root, watch, List::with_capacity(0));
         }
     }
     root
 }
-fn deliver_ways(root: &mut Domain, watch: Token, current: Option<u32>, rows: List<w::PathRule>) {
+fn deliver_ways(root: &mut Domain, watch: Token, rows: List<w::PathRule>) {
     let path = path();
-    let mut ways = List::with_capacity(1);
-    ways.push(w::StockWay {
-        headline: b"".as_slice().into(),
-        name: b"A way".as_slice().into(),
-        line: b"Its line".as_slice().into(),
-        path: path.clone(),
-        items: List::with_capacity(0),
-        delegation: false,
-        roles: List::with_capacity(0),
-    })
-    .unwrap();
     let panel = w::WaysPanel {
         rules: w::PathRules { rows, note: Box::default() },
         words: None,
         project: f::PROJECT,
-        ways,
-        current,
         own: path,
         may_change: false,
         files: List::with_capacity(0),
@@ -344,9 +331,7 @@ fn parts_and_facts_follow_the_project_rules() {
     for (read, head, path) in [
         (Read::Reading, Head::Reading, Path::Reading),
         (Read::Ended, Head::Reading, Path::Ended),
-        (Read::Shown { current: Some(0) }, Head::Way(0), Path::Shown),
-        (Read::Shown { current: Some(2) }, Head::Way(2), Path::Shown),
-        (Read::Shown { current: None }, Head::Own, Path::Shown),
+        (Read::Shown, Head::Own, Path::Shown),
     ] {
         for (asking, roles) in [(false, false), (true, false), (false, true), (true, true)] {
             for (classes, several) in [(false, false), (true, false), (false, true), (true, true)] {
@@ -447,7 +432,7 @@ fn parts_and_facts_follow_the_project_rules() {
             true,
             true,
             Some((true, SELECTED)),
-            Read::Shown { current: Some(0) },
+            Read::Shown,
             Facts {
                 standing_too_large: None,
                 rules: List::with_capacity(0),
@@ -455,7 +440,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 standing: Box::default(),
                 roles: false,
                 asking: true,
-                read: Read::Shown { current: Some(0) },
+                read: Read::Shown,
                 goals: true,
                 budget: Some(c::TemplateBudget::Amount(AMOUNT)),
                 classes: false,
@@ -466,7 +451,7 @@ fn parts_and_facts_follow_the_project_rules() {
             false,
             true,
             Some((false, SELECTED)),
-            Read::Shown { current: None },
+            Read::Shown,
             Facts {
                 standing_too_large: None,
                 rules: List::with_capacity(0),
@@ -474,7 +459,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 standing: Box::default(),
                 roles: false,
                 asking: false,
-                read: Read::Shown { current: None },
+                read: Read::Shown,
                 goals: false,
                 budget: Some(c::TemplateBudget::Amount(AMOUNT)),
                 classes: false,
@@ -542,7 +527,7 @@ fn parts_and_facts_follow_the_project_rules() {
         for (classes, several) in [
             (ClassesRead::Unread, false),
             (ClassesRead::Stock, false),
-            (ClassesRead::Given(Classes::stock(Way::AgentsReview)), false),
+            (ClassesRead::Given(Classes::stock()), false),
             (ClassesRead::Unread, true),
             (ClassesRead::Stock, true),
         ] {
@@ -628,7 +613,7 @@ fn parts_and_facts_follow_the_project_rules() {
     let reaches_rows: [ReachesRow; 6] = [
         (
             "Agents review",
-            Classes::stock(Way::AgentsReview),
+            Classes::stock(),
             Box::new([
                 kind_line(Kind::Wording, 1, Class::Decide),
                 kind_line(Kind::Retry, 2, Class::Decide),
@@ -642,7 +627,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 kind_line(Kind::Findings, 7, Class::Ask),
             ]),
         ),
-        ("You approve", Classes::stock(Way::YouApprove), Box::default(), ask_away.clone()),
+        ("You approve", Classes::default(), Box::default(), ask_away.clone()),
         (
             "mixed",
             mixed,
@@ -762,7 +747,7 @@ fn rules_follow_the_shown_rows_and_ask_offering() {
                 })
                 .unwrap();
             }
-            deliver_ways(&mut root, watch, None, rows);
+            deliver_ways(&mut root, watch, rows);
             let facts = how::facts(&root, f::PROJECT);
             assert_eq!(facts.rules.len(), u32::try_from(reviews.len()).unwrap());
             let parts = how::parts(&facts);

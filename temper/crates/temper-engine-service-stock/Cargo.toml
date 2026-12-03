@@ -19,11 +19,11 @@ temper-engine-domain.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-forge-tiers.workspace = true
-temper-engine-domain-ways.workspace = true
 temper-engine-smith.workspace = true
 temper-protocol-reaches.workspace = true
 
 [dev-dependencies]
+temper-engine-domain-ways.workspace = true
 jig-domain-core.workspace = true
 jig-domain-tasks.workspace = true
 jig-domain-people.workspace = true

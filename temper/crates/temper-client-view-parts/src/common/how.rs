@@ -20,7 +20,7 @@ pub(crate) fn head(root: &Domain, w: &Words, project: u32) -> (Box<[u8]>, Box<[u
     match how::parts(&how::facts(root, project)).head {
         Head::Reading => (w.say(Word::SettingsHowHeading, &[Hole::Name(project_name(root, w, project))]), change),
         Head::Own => {
-            let ways = root.pages().stock_ways().expect("parts names a shown read");
+            let ways = root.pages().project_ways().expect("parts names a shown read");
             let (headline, lede) = match ways.words() {
                 Some(words) => (copy_of(&words.headline), copy_of(&words.lede)),
                 None => {
@@ -28,15 +28,6 @@ pub(crate) fn head(root: &Domain, w: &Words, project: u32) -> (Box<[u8]>, Box<[u
                 }
             };
             (headline, concat(&[&lede, b" ", &change]))
-        }
-        Head::Way(index) => {
-            let ways = root.pages().stock_ways().expect("parts names a read way");
-            let tabs = ways.tabs();
-            let way = tabs.get(index).expect("the current way is in the read");
-            let headline = if way.headline.is_empty() { &way.name } else { &way.headline };
-            let lede = w
-                .say(Word::HowStockLine, &[Hole::Name(project_name(root, w, project)), Hole::Name(copy_of(&way.name))]);
-            (copy_of(headline), concat(&[&lede, b" ", &way.line, b" ", &change]))
         }
     }
 }

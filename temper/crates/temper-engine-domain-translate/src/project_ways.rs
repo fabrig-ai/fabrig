@@ -174,7 +174,7 @@ fn path_sets(forge: &forge::Domain, project: u32, items: &[ways::Item]) -> Box<[
         }
         match &item.edit {
             ways::Edit::Remove => {
-                classes = temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+                classes = temper_protocol_reaches::Classes::stock();
             }
             ways::Edit::Set(value) => match value {
                 settings::Value::Classes(value) => classes = value.clone(),
@@ -407,41 +407,11 @@ pub fn document(
     connector: u16,
     project: u32,
     kind: jig_domain_core_vocabulary::people::Kind,
-    stock: &[ways::StockWay],
 ) -> ways::WaysDocument {
-    let mut entries = List::uncapped();
-    let mut paths = List::uncapped();
-    for way in stock {
-        let items = ways::items(way, project, project_ways(forge, project));
-        let path = ways::derive(&inputs(facts, forge, connector, project, kind, &items, None, None));
-        paths.push(path.clone()).expect("stock ways");
-        let mut roles = List::uncapped();
-        for role in &way.roles {
-            roles
-                .push(ways::WayRoleEntry {
-                    role: role.clone(),
-                    running: forge.standing_task(project, role.charter).is_some(),
-                })
-                .expect("stock way roles");
-        }
-        entries
-            .push(ways::WayEntry {
-                name: way.name.clone(),
-                headline: way.headline.clone(),
-                line: way.line.clone(),
-                path,
-                items,
-                roles: roles.into_boxed(),
-                delegation: way.delegation && lacks_delegation(&facts.policy),
-            })
-            .expect("stock ways");
-    }
     let own_inputs = inputs(facts, forge, connector, project, kind, &[], None, None);
     let own = ways::derive(&own_inputs);
     ways::WaysDocument {
         project,
-        ways: entries.into_boxed(),
-        current: ways::current(&paths.into_boxed(), &own),
         own,
         words: forge.project_words(project).cloned(),
         rules: ways::rules_by_path(&own_inputs),
@@ -550,30 +520,6 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
     }
     files.into_boxed()
 }
-/// Whether the deployment ceiling or owner role is missing delegation needed by a stock way.
-#[must_use]
-pub fn lacks_delegation(policy: &jig_domain_core_vocabulary::authority::Policy) -> bool {
-    use jig_domain_core_vocabulary::authority::Executor;
-    let mut owner = None;
-    for role in &policy.roles {
-        if role.number == 0 {
-            owner = Some(&role.authority.delegation);
-            break;
-        }
-    }
-    let Some(owner) = owner else { return true };
-    for delegation in [&policy.ceiling.delegation, owner] {
-        for executor in
-            [Executor::Charter(5), Executor::Procedure(6), Executor::Role(0), Executor::Job(3), Executor::Job(4)]
-        {
-            if !delegation.kinds.contains(&executor) {
-                return true;
-            }
-        }
-    }
-    false
-}
-
 fn text(bytes: &[u8], limit: usize) -> Box<[u8]> {
     let mut end = bytes.len().min(limit);
     for _ in 0_u8..4 {

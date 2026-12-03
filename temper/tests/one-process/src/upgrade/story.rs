@@ -54,8 +54,7 @@ impl Harness for Upgrade {
         STATE.with(|s| s.borrow_mut().delegation = Some(RestartDelegation::from_engine(engine)));
     }
     fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
-        let temper_service::stock::Given::Own { mut jig, forge, ways } = temper_playground::documents::given(document)
-        else {
+        let temper_service::stock::Given::Own { mut jig, forge } = temper_playground::documents::given(document) else {
             panic!("world defaults")
         };
         let effect = jig_domain_core::ToolFamilies::JIG.effect.0;
@@ -67,7 +66,7 @@ impl Harness for Upgrade {
                 role.authority.tools.0 |= effect;
             }
         }
-        temper_service::stock::Given::Own { jig, forge, ways }
+        temper_service::stock::Given::Own { jig, forge }
     }
 }
 #[derive(Default)]

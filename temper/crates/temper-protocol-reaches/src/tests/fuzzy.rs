@@ -5,7 +5,7 @@
 use skein_lib::Rng;
 use temper_protocol_reaches::{
     Ask, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, Offer, PATHS, PATTERNS, PathSet, Reach, Reason, Refusal, SETS,
-    Subject, WORDS_BYTES, Way, judge, narrowed, offers,
+    Subject, WORDS_BYTES, judge, narrowed, offers,
 };
 
 fn pick_class(rng: &mut Rng) -> Class {
@@ -234,7 +234,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
             "seed {seed}: away without Ask"
         );
     }
-    assert!(!judge(&Classes::stock(Way::YouApprove), ask).decided(), "seed {seed}: You approve");
+    assert!(!judge(&Classes::default(), ask).decided(), "seed {seed}: no rule decides");
     for offer in offers(classes, &reach) {
         let next = narrowed(classes, &reach, offer, b"safe fixes").expect("offered table");
         assert_eq!(next.check(), Ok(()), "seed {seed}: offer checks");

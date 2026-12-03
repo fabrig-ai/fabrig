@@ -399,7 +399,6 @@ impl AskingChat {
                 ..temper_engine_domain::room::HostPart::EMPTY
             },
             kinds_stock: setup.kinds_stock,
-            ways_stock: Box::default(),
             period_span: crate::stock::PERIOD_SPAN,
             core,
             landing_held: false,

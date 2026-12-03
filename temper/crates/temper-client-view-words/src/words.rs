@@ -284,10 +284,6 @@ pub enum Word {
     ReachUnder,
 
     WaysLede,
-    WayShown,
-    WayCurrent,
-    WayOwnName,
-    WayStock,
     WayOwn,
     WayAskMark,
     WayAsk,
@@ -296,7 +292,6 @@ pub enum Word {
     HowChange,
     HowOwn,
     HowOwnLine,
-    HowStockLine,
     HowAsk,
     HowWay,
     HowItsOwn,
@@ -374,7 +369,6 @@ pub enum Word {
     HowLineIrreversible,
     HowLineRules,
     HowLineOther,
-    WaysNow,
     WaysPath,
     WaysOpen,
     WaysLegend,
@@ -383,14 +377,10 @@ pub enum Word {
     WaysPerson,
     WaysCode,
     WaysLine,
-    WaysUse,
-    WaysKeep,
     WaysEnded,
 
     ViewAsking,
     ViewFailed,
-    ViewNow,
-    ViewWay,
     ViewPath,
     ViewRepositoryPath,
     ViewBefore,
@@ -519,8 +509,6 @@ pub enum Word {
     GoalHint,
     Pause,
     Resume,
-    ToastWayUsed,
-    ToastWayKept,
     ToastPaused,
     ToastResumed,
     GoalCloseTitle,
@@ -2506,7 +2494,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3080;
+const PHRASES: u32 = 3068;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2539,10 +2527,10 @@ const PHRASES: u32 = 3080;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5841;
+const SEGMENTS: u32 = 5813;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71056;
-const ALL: [Word; 2321] = [
+const ENGLISH_BYTES: u32 = 70873;
+const ALL: [Word; 2309] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -2777,10 +2765,6 @@ const ALL: [Word; 2321] = [
     Word::ReachPathSet,
     Word::ReachUnder,
     Word::WaysLede,
-    Word::WayShown,
-    Word::WayCurrent,
-    Word::WayOwnName,
-    Word::WayStock,
     Word::WayOwn,
     Word::WayAskMark,
     Word::WayAsk,
@@ -2789,7 +2773,6 @@ const ALL: [Word; 2321] = [
     Word::HowChange,
     Word::HowOwn,
     Word::HowOwnLine,
-    Word::HowStockLine,
     Word::HowAsk,
     Word::HowWay,
     Word::HowItsOwn,
@@ -2866,7 +2849,6 @@ const ALL: [Word; 2321] = [
     Word::HowLineIrreversible,
     Word::HowLineRules,
     Word::HowLineOther,
-    Word::WaysNow,
     Word::WaysPath,
     Word::WaysOpen,
     Word::WaysLegend,
@@ -2875,13 +2857,9 @@ const ALL: [Word; 2321] = [
     Word::WaysPerson,
     Word::WaysCode,
     Word::WaysLine,
-    Word::WaysUse,
-    Word::WaysKeep,
     Word::WaysEnded,
     Word::ViewAsking,
     Word::ViewFailed,
-    Word::ViewNow,
-    Word::ViewWay,
     Word::ViewPath,
     Word::ViewRepositoryPath,
     Word::ViewBefore,
@@ -3006,8 +2984,6 @@ const ALL: [Word; 2321] = [
     Word::GoalHint,
     Word::Pause,
     Word::Resume,
-    Word::ToastWayUsed,
-    Word::ToastWayKept,
     Word::ToastPaused,
     Word::ToastResumed,
     Word::GoalCloseTitle,
@@ -4871,8 +4847,6 @@ impl Word {
         match self {
             Self::ViewAsking => 4250,
             Self::ViewFailed => 4251,
-            Self::ViewNow => 4252,
-            Self::ViewWay => 4253,
             Self::ViewPath => 4254,
             Self::ViewRepositoryPath => 4255,
             Self::ViewBefore => 4256,
@@ -5007,10 +4981,6 @@ impl Word {
             Self::Pause => 3532,
             Self::Resume => 3533,
             Self::WaysLede => 4302,
-            Self::WayShown => 9878,
-            Self::WayCurrent => 9879,
-            Self::WayOwnName => 9880,
-            Self::WayStock => 9721,
             Self::WayOwn => 9722,
             Self::WayAskMark => 9723,
             Self::WayAsk => 9724,
@@ -5019,7 +4989,6 @@ impl Word {
             Self::HowChange => 4900,
             Self::HowOwn => 4901,
             Self::HowOwnLine => 4902,
-            Self::HowStockLine => 5200,
             Self::HowAsk => 4903,
             Self::HowWay => 4904,
             Self::HowItsOwn => 4905,
@@ -5097,7 +5066,6 @@ impl Word {
             Self::HowLineRules => 5650,
             Self::HowLineOther => 5651,
             Self::HowPath => 4929,
-            Self::WaysNow => 4304,
             Self::WaysPath => 4308,
             Self::WaysOpen => 4309,
             Self::WaysLegend => 4310,
@@ -5106,8 +5074,6 @@ impl Word {
             Self::WaysPerson => 4312,
             Self::WaysCode => 4313,
             Self::WaysLine => 4314,
-            Self::WaysUse => 4315,
-            Self::WaysKeep => 4316,
             Self::WaysEnded => 4317,
             Self::DecidedCountMore => 4318,
             Self::AllowedDecide => 4319,
@@ -5199,8 +5165,6 @@ impl Word {
             Self::WhyHeld => 4353,
             Self::WhyFunds => 4354,
 
-            Self::ToastWayUsed => 4300,
-            Self::ToastWayKept => 4301,
             Self::ToastPaused => 3534,
             Self::ToastResumed => 3535,
             Self::GoalCloseTitle => 3536,
@@ -7435,9 +7399,6 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if word == Word::ViewPath || word == Word::ViewRepositoryPath {
         return Ok(if last && word == Word::ViewRepositoryPath { 2048 } else { 1024 });
     }
-    if word == Word::ToastWayUsed || word == Word::ToastWayKept {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.stock_way_name);
-    }
     if word == Word::SettingsProposalTitle {
         return Ok(SETTINGS_PROJECT_NAMES_BYTES);
     }
@@ -7659,17 +7620,9 @@ const fn declaration_table(shell: Shell) -> &'static [Declaration; ALL.len()] {
 #[cfg(test)]
 #[test]
 fn english_declarations_are_shared_for_each_shell() {
-    for (shell, stock) in [(Shell::Browser, b"Stock ways".as_slice()), (Shell::Terminal, b"Stock ways:")] {
+    for shell in [Shell::Browser, Shell::Terminal] {
         let table = declaration_table(shell);
         assert!(core::ptr::eq(table, declaration_table(shell)), "the shell reuses its declaration table");
-        let mut ways = None;
-        for row in table {
-            if row.word == Word::WayStock {
-                ways = Some(row.literals);
-                break;
-            }
-        }
-        assert_eq!(ways, Some([stock].as_slice()), "the cached declaration has this shell's wording");
     }
 }
 
@@ -7985,8 +7938,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
     match word {
         Word::ViewAsking => (&[b"Drawing ", b"\xe2\x80\xa6"], &[Name]),
         Word::ViewFailed => (&[b"Couldn't draw ", b"."], &[Name]),
-        Word::ViewNow => (&[b" \xc2\xb7 now"], &[]),
-        Word::ViewWay => (&[b"The way a change goes"], &[]),
         Word::ViewPath => (&[b"The way a change lands on ", b""], &[Name]),
         Word::ViewRepositoryPath => (
             &[b"The way a change lands on ", b" in ", b""], &[Name, Name]
@@ -8122,10 +8073,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::Pause => (&[b"Pause"], &[]),
         Word::Resume => (&[b"Resume"], &[]),
         Word::WaysLede => (&[b"How a change is produced and lands in ", b"."], &[Name]),
-        Word::WayShown => (&[b"Way shown: ", b""], &[Name]),
-        Word::WayCurrent => (&[b"current"], &[]),
-        Word::WayOwnName => (&[b"", b"'s own"], &[Name]),
-        Word::WayStock => (match shell { Shell::Browser => &[b"Stock ways"], Shell::Terminal => &[b"Stock ways:"] }, &[]),
         Word::WayOwn => (&[b"", b" runs settings of its own."], &[Name]),
         Word::WayAskMark => (match shell { Shell::Browser => &[b"\xe2\x9c\xa6"], Shell::Terminal => &[b"\xe2\x9c\xa6 "] }, &[]),
         Word::WayAsk => (&[b"Change anything by asking temper below."], &[]),
@@ -8134,7 +8081,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowChange => (&[b"Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it."], &[]),
         Word::HowOwn => (&[b"A way of its own"], &[]),
         Word::HowOwnLine => (&[b"", b" runs settings of its own, drawn below."], &[Name]),
-        Word::HowStockLine => (&[b"", b" runs the stock way ", b"."], &[Name, Name]),
         Word::HowAsk => (&[b"Ask temper to change this"], &[]),
         Word::HowWay => (&[b"the way: ", b""], &[Name]),
         Word::HowItsOwn => (&[b"its own"], &[]),
@@ -8212,7 +8158,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowLineIrreversible => (&[b"what can\xe2\x80\x99t be undone: rewriting history, a force-push, deleting unlanded work"], &[]),
         Word::HowLineRules => (&[b"changes to this page"], &[]),
         Word::HowLineOther => (&[b"anything an agent can\xe2\x80\x99t place"], &[]),
-        Word::WaysNow => (match shell { Shell::Browser => &[b"now"], Shell::Terminal => &[b", now"] }, &[]),
         Word::WaysPath => (&[b"The way a change goes"], &[]),
         Word::WaysOpen => (&[b"Open ", b" \xe2\x80\xba"], &[Name]),
         Word::WaysMaybe => (match shell { Shell::Browser => &[b"when needed"], Shell::Terminal => &[b"when needed, "] }, &[]),
@@ -8221,11 +8166,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaysPerson => (match shell { Shell::Browser => &[b"person"], Shell::Terminal => &[b"person, "] }, &[]),
         Word::WaysCode => (match shell { Shell::Browser => &[b"code"], Shell::Terminal => &[b"code; "] }, &[]),
         Word::WaysLine => (&[b"no merge tool above"], &[]),
-        Word::WaysUse => (&[b"Use this"], &[]),
-        Word::WaysKeep => (&[b"Keep it"], &[]),
         Word::WaysEnded => (&[b"The ways can't be read now."], &[]),
-        Word::ToastWayUsed => (&[b"", b" is this project's way now, as revision ", b"."], &[Name, Number]),
-        Word::ToastWayKept => (&[b"", b" is now this project's own, as revision ", b"."], &[Name, Number]),
         Word::ToastPaused => (&[b"Paused: running tasks stop, nothing new starts."], &[]),
         Word::ToastResumed => (&[b"Resumed."], &[]),
         Word::GoalCloseTitle => (&[b"Close this goal?"], &[]),

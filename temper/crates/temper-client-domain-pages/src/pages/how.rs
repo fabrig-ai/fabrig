@@ -13,10 +13,7 @@ pub enum Read {
     Reading,
     Ended,
     TooLarge(jig_client::TooLarge),
-    /// The stock way the project runs, none for its own.
-    Shown {
-        current: Option<u32>,
-    },
+    Shown,
 }
 
 /// What How work runs' parts are decided from.
@@ -47,7 +44,6 @@ pub struct Facts {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Head {
     Reading,
-    Way(u32),
     Own,
 }
 
@@ -101,8 +97,7 @@ pub fn parts(facts: &Facts) -> Parts {
         Read::Reading => (Head::Reading, Path::Reading),
         Read::Ended => (Head::Reading, Path::Ended),
         Read::TooLarge(refused) => (Head::Reading, Path::TooLarge(refused)),
-        Read::Shown { current: Some(index) } => (Head::Way(index), Path::Shown),
-        Read::Shown { current: None } => (Head::Own, Path::Shown),
+        Read::Shown => (Head::Own, Path::Shown),
     };
     let budget = if facts.goals {
         match facts.budget {
@@ -139,7 +134,7 @@ pub fn parts(facts: &Facts) -> Parts {
 /// Gather from `me`, the forge's kinds 7 and 8, ways and roles held for the address.
 #[must_use]
 pub fn facts(root: &dyn Root, project: u32) -> Facts {
-    use crate::{Address, pages::stock_ways::State};
+    use crate::{Address, pages::project_ways::State};
     let pages = root.pages();
     let me = pages.me(root.client());
     let asking = match me {
@@ -149,7 +144,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     let mut read = Read::Reading;
     let mut path_rules = List::with_capacity(0);
     if (pages.address() == &(Address::Ask { project }) || pages.address() == &(Address::Settings { project }))
-        && let Some(ways) = pages.stock_ways()
+        && let Some(ways) = pages.project_ways()
     {
         read = if let Some(refused) = ways.too_large(root.client()) {
             Read::TooLarge(refused)
@@ -159,7 +154,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
                 State::Ended => Read::Ended,
                 State::Shown(panel) => {
                     path_rules = panel.rules.rows.clone();
-                    Read::Shown { current: panel.current }
+                    Read::Shown
                 }
             }
         };
@@ -499,8 +494,8 @@ pub fn landed(root: &dyn Root, project: u32) -> Landed {
     let client = root.client();
     let (panel, too_large) =
         if let Some(open) = &pages.how { (open.panel(client), open.follows_too_large(client)) } else { (None, None) };
-    let path = match pages.stock_ways() {
-        Some(ways) if ways.too_large(client).is_none() => ways.current_path(),
+    let path = match pages.project_ways() {
+        Some(ways) if ways.too_large(client).is_none() => ways.path(),
         Some(_) | None => None,
     };
     let members = match pages.team.document(project) {
@@ -521,12 +516,12 @@ pub fn landed(root: &dyn Root, project: u32) -> Landed {
 /// (temper/docs/design/client/pages/settings-workflow.md, 1).
 #[must_use]
 pub fn files(root: &dyn Root, project: u32) -> &[w::RepositoryFile] {
-    use super::stock_ways::State;
+    use super::project_ways::State;
     let pages = root.pages();
     if pages.address() != &(crate::Address::Settings { project }) {
         return &[];
     }
-    let Some(ways) = pages.stock_ways() else { return &[] };
+    let Some(ways) = pages.project_ways() else { return &[] };
     if ways.too_large(root.client()).is_some() {
         return &[];
     }

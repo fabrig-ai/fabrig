@@ -313,7 +313,7 @@ pub fn project_stock(kind: u32) -> Option<SizedValue> {
             })
         }
         8 => {
-            let classes = temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+            let classes = temper_protocol_reaches::Classes::stock();
             let record = temper_protocol_reaches::classes_record(&classes).expect("stock table fits the record");
             Some(SizedValue {
                 value: Value::Classes(classes),

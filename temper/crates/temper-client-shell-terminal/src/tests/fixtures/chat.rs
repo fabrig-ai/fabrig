@@ -415,30 +415,8 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(stops),
     };
-    let ways = [
-        ("You approve", "You approve every change", "You approve each change before code lands it."),
-        (
-            "Agents review",
-            "Agents review every change, and code lands it",
-            "An agent makes each change, another reviews it, and code lands it.",
-        ),
-        ("Draft first", "Draft first", "You and an agent write a draft; agents build it on its own branch."),
-    ]
-    .into_iter()
-    .map(|(name, headline, line)| w::StockWay {
-        name: name.as_bytes().into(),
-        headline: headline.as_bytes().into(),
-        line: line.as_bytes().into(),
-        path: path.clone(),
-        items: List::with_capacity(0),
-        delegation: false,
-        roles: List::with_capacity(0),
-    })
-    .collect();
     wire::ways_panel(&w::WaysPanel {
         project: 1,
-        ways: List::from_boxed(ways),
-        current: Some(1),
         own: path,
         words: None,
         may_change: true,

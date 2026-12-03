@@ -524,7 +524,7 @@ impl Domain {
                     | Value::ProjectWords(_),
                 ..
             })
-            | None => temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview),
+            | None => temper_protocol_reaches::Classes::stock(),
         }
     }
 

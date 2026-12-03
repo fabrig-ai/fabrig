@@ -26,7 +26,7 @@ use temper_engine_domain_ways::{
     RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
     resolve,
 };
-use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
+use temper_protocol_reaches::{Class, Classes, Kind, Subject};
 use temper_protocol_temper_dir::{
     Approval, CatchUp, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way,
     WayChange, WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes,
@@ -114,7 +114,7 @@ impl Room {
                 (name(b"goal"), GOAL),
                 (name(b"chat"), CHAT),
             ],
-            classes: Classes::stock(ReachWay::AgentsReview),
+            classes: Classes::stock(),
         }
     }
 

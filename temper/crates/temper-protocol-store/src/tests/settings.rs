@@ -614,9 +614,9 @@ fn stored_classes_round_trip_and_the_earlier_layout_defaults_the_act() {
         layout::{Mode, Plan, Workspace},
         schema::parse,
     };
-    use temper_protocol_reaches::{Classes, Way};
+    use temper_protocol_reaches::Classes;
 
-    let classes = Classes::stock(Way::AgentsReview);
+    let classes = Classes::stock();
     let row = |classes| {
         forge::Stored::Setting(d::SettingRow {
             key: d::SettingKey { kind: 8, scope: 3, number: 1, slot: d::SettingSlot::Change },

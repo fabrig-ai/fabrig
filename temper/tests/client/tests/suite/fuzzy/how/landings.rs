@@ -132,8 +132,6 @@ impl Drawing {
                     wire::ways_panel(&w::WaysPanel {
                         project: 1,
                         words: None,
-                        ways: List::with_capacity(0),
-                        current: None,
                         own: path,
                         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
                         may_change: false,

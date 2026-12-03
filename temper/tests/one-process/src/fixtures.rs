@@ -173,7 +173,7 @@ pub(crate) fn adoption_given() -> temper_service::stock::Given {
     match GIVEN.get_or_init(|| crate::stories::given(&document())) {
         Given::Stock => Given::Stock,
         Given::Running { given, providers, fixed } => given.with_providers(providers.clone(), fixed.clone()),
-        Given::Own { jig, forge, ways } => {
+        Given::Own { jig, forge } => {
             let mut policies = skein_lib::Map::with_capacity(jig.policies.capacity());
             for (number, policy) in &jig.policies {
                 policies.insert(*number, policy.clone()).expect("adoption policies");
@@ -191,7 +191,6 @@ pub(crate) fn adoption_given() -> temper_service::stock::Given {
                     models: jig.models.clone(),
                 },
                 forge: forge.clone(),
-                ways: ways.clone(),
             }
         }
     }

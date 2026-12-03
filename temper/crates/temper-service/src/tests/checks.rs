@@ -474,7 +474,7 @@ fn redirect_given(port: Option<u16>) -> crate::stock::Given {
     providers[0].provider.manage_usage = Some(b"https://provider.example/usage".as_slice().into());
     let mut jig = crate::stock::with_models(Box::new([fixtures::small_model()]), 32);
     jig.providers = providers;
-    crate::stock::Given::Own { jig, forge: Box::new([]), ways: Box::new([]) }
+    crate::stock::Given::Own { jig, forge: Box::new([]) }
 }
 #[test]
 fn provider_redirect_ports_are_checked_before_files_are_read() {

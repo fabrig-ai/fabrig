@@ -498,7 +498,7 @@ pub(crate) fn proposed_values(
             .unwrap(),
     );
     questions.write(&temper_client_protocol_wire::v1::CEILINGS, &mut q).unwrap();
-    let mut classes = temper_protocol_reaches::Classes::stock(temper_protocol_reaches::Way::AgentsReview);
+    let mut classes = temper_protocol_reaches::Classes::stock();
     classes.sets = Box::new([
         temper_protocol_reaches::PathSet {
             number: 1,

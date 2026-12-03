@@ -25,14 +25,7 @@ pub(crate) fn inputs(
 }
 
 pub(crate) fn document(domain: &Domain, project: u32, facts: &ProjectFacts, kind: Kind) -> ways::WaysDocument {
-    let mut document = project_ways::document(
-        facts,
-        &domain.forge,
-        domain.config.forge_connector,
-        project,
-        kind,
-        &domain.config.ways_stock,
-    );
+    let mut document = project_ways::document(facts, &domain.forge, domain.config.forge_connector, project, kind);
     document.writing = writing(domain, project);
     document
 }

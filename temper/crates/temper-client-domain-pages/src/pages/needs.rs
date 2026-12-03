@@ -269,59 +269,29 @@ impl Answered {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Toasted {
-    TellFiled {
-        project: u32,
-        goes: Option<super::tell::Goes>,
-    },
-    AreaHanded {
-        title: Box<[u8]>,
-        revision: u32,
-    },
-    AreasGivenBack {
-        revision: u32,
-    },
+    TellFiled { project: u32, goes: Option<super::tell::Goes> },
+    AreaHanded { title: Box<[u8]>, revision: u32 },
+    AreasGivenBack { revision: u32 },
     AreasProposed,
-    /// A way's act answered: its name and revision (client/pages/settings.md, 2).
-    Way {
-        name: Box<[u8]>,
-        revision: u32,
-        kept: bool,
-    },
-    AwayOn {
-        project: u32,
-        until: Option<Wall>,
-    },
+    AwayOn { project: u32, until: Option<Wall> },
     StopApplied,
     StopProposed,
     KeptAsking,
     KeepAskingRefused,
     AwayOff,
     AwayRefused,
-    AwayAll {
-        on: bool,
-        changed: u32,
-        sent: u32,
-    },
+    AwayAll { on: bool, changed: u32, sent: u32 },
     Overturned,
     OverturnEnded,
     OverturnAlready,
-    Answered {
-        subject: Subject,
-        label: Label,
-    },
-    AnswerRefused {
-        object: ObjectKey,
-        title: Box<[u8]>,
-        outcome: Outcome,
-    },
+    Answered { subject: Subject, label: Label },
+    AnswerRefused { object: ObjectKey, title: Box<[u8]>, outcome: Outcome },
     Later,
     NotSent,
     Paused,
     Resumed,
     LeftTalk,
-    Refused {
-        outcome: Outcome,
-    },
+    Refused { outcome: Outcome },
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Count {

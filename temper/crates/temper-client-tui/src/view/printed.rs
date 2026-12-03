@@ -41,23 +41,7 @@ pub(crate) fn draw(b: &mut Builder, printed: &Printed, words: &Words) {
             text(b, Role::Paragraph, &words.view().say(Word::ViewFailed, &[Hole::Name(address.clone())]), None);
         }
         Printed::Drawn(view) => match view.as_ref() {
-            w::View::Way(way) => {
-                b.open(Role::Group);
-                b.style(look::SPACED);
-                b.open(Role::Group);
-                b.open(Role::Paragraph);
-                text(b, Role::Text, &way.name, Some(look::NAME));
-                if way.current {
-                    text(b, Role::Text, &words.view().say(Word::ViewNow, &[]), Some(look::HINT));
-                }
-                b.close();
-                text(b, Role::Paragraph, &way.line, Some(look::HINT));
-                b.close();
-                b.open(Role::Group);
-                print_path(b, &way.path);
-                b.close();
-                b.close();
-            }
+            w::View::Way(_) => {}
             w::View::Path(path) => print_path(b, path),
             w::View::Proposal(proposal) => {
                 b.open(Role::Group);

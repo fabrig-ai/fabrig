@@ -111,7 +111,7 @@ pub(crate) const GROUPS: &[Group] = &[
         form: "ways",
         rows: &[Address {
             form: "ways",
-            line: "Stock ways over this project: name, current mark, headline, line and path; your own path where no stock way runs; whether you may change settings.",
+            line: "The project's path and rules by path; whether you may change settings.",
             next: "settings rules · settings landing · settings project-ways · settings project-words · settings charter-words N · help settings",
         }],
     },

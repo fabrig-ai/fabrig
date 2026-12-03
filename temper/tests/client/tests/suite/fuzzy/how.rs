@@ -13,7 +13,7 @@ use temper_client_protocol_wire::v1 as w;
 use temper_client_view::paths;
 use temper_client_world::fixtures;
 use temper_protocol_reaches::{
-    Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERNS, PathSet, SETS, Subject, WORDS_BYTES, Way,
+    Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERNS, PathSet, SETS, Subject, WORDS_BYTES,
 };
 
 // Match public_address's independently replayable 2,000 draws.
@@ -22,7 +22,7 @@ const SEEDS: u64 = 2_000;
 const MOVES: u32 = 16;
 // Four reads, two Ask offerings, two Goals settings, five budget forms,
 // two classes-read states and two project-count states.
-const FACT_COMBINATIONS: usize = 4 * 2 * 2 * 5 * 2 * 2;
+const FACT_COMBINATIONS: usize = 3 * 2 * 2 * 5 * 2 * 2;
 
 type Combination = (u8, bool, bool, u8, bool, bool);
 
@@ -44,12 +44,6 @@ fn budget(rng: &mut Rng) -> Option<TemplateBudget> {
     }
 }
 
-fn current(rng: &mut Rng) -> Read {
-    // The three stock ways and a way of the project's own.
-    let index = rng.below(4);
-    Read::Shown { current: if index < 3 { Some(u32::try_from(index).expect("stock index")) } else { None } }
-}
-
 fn facts(rng: &mut Rng) -> Facts {
     Facts {
         rules: random_rules(rng),
@@ -65,11 +59,10 @@ fn facts(rng: &mut Rng) -> Facts {
         standing_too_large: None,
         roles: false,
         asking: rng.chance(500),
-        read: match rng.below(4) {
+        read: match rng.below(3) {
             0 => Read::Reading,
             1 => Read::Ended,
-            2 => Read::Shown { current: None },
-            _ => Read::Shown { current: Some(u32::try_from(rng.below(3)).expect("stock index")) },
+            _ => Read::Shown,
         },
         goals: rng.chance(500),
         budget: budget(rng),
@@ -104,8 +97,7 @@ fn check_parts(facts: &Facts, seed: u64, step: u32) {
         Read::Reading => (Head::Reading, Path::Reading),
         Read::Ended => (Head::Reading, Path::Ended),
         Read::TooLarge(refused) => (Head::Reading, Path::TooLarge(refused)),
-        Read::Shown { current: None } => (Head::Own, Path::Shown),
-        Read::Shown { current: Some(index) } => (Head::Way(index), Path::Shown),
+        Read::Shown => (Head::Own, Path::Shown),
     };
     assert_eq!(shown.head, head, "seed {seed}, step {step}, {facts:?}: heading follows the read");
     assert_eq!(shown.path, path, "seed {seed}, step {step}, {facts:?}: path follows the read");
@@ -221,8 +213,7 @@ fn combination(facts: &Facts) -> Combination {
         Read::Reading => 0,
         Read::Ended => 1,
         Read::TooLarge(_) => 4,
-        Read::Shown { current: None } => 2,
-        Read::Shown { current: Some(_) } => 3,
+        Read::Shown => 2,
     };
     let budget = match facts.budget {
         None => 0,
@@ -252,9 +243,9 @@ fn sweep(
     for step in 1..=MOVES {
         match rng.below(6) {
             0 => {
-                // Using a way replaces its settings and its entire path.
+                // A new ways read can replace the settings and the entire path.
                 settings = facts(&mut rng);
-                settings.read = current(&mut rng);
+                settings.read = Read::Shown;
                 route = path(&mut rng, limits);
             }
             1 => settings.goals = !settings.goals,
@@ -416,11 +407,7 @@ fn moved_table(classes: &Classes, rng: &mut Rng) -> Classes {
             }
         }
         _ => {
-            return Classes::stock(match rng.below(3) {
-                0 => Way::YouApprove,
-                1 => Way::AgentsReview,
-                _ => Way::DraftFirst,
-            });
+            return if rng.chance(500) { Classes::stock() } else { Classes::default() };
         }
     }
     Classes { items: items.into_boxed_slice(), sets: sets.into_boxed_slice() }
