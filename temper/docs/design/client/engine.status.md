@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [engine.md](engine.md).
 
-- **Not yet:** 2: the FORGE requests' `SetDraft` is routed and answered [in flight: change 32093].
 
 - **Not yet:** 
   `Board { project }` with its reordering: no

@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [welcome.md](welcome.md).
 
-- **Not yet:** 2: a suggestion starts a chat of a template, with no offer to accept [in flight: change 32105].
 
 - **Not yet:** 1: two endings leave nothing under "Model none yet"
   (`temper-client-view`'s `pages/connect_model.rs`, `welcome_end`), and no

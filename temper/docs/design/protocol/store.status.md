@@ -2,7 +2,6 @@
 
 2026-12-03. Where temper's code lags or departs from [store.md](store.md).
 
-- **Not yet:** 2: family 41's rows are written by `SetDraft` and read into the engine's view [in flight: change 32093].
 
 - **Not yet:** 2: tag 15's rows are never erased early to make room for
   a newer request, and only one expired row goes per request [in flight:

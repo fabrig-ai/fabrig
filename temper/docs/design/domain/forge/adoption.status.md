@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [adoption.md](adoption.md).
 
-- **Not yet:** 12: a landed draft's read of the landing branch stands [in flight: change 32093].
 
 - **Not yet:** 13: a new request drops at most one expired answer, and
   is answered busy while kept answers and pending requests fill

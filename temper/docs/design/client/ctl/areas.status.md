@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [areas.md](areas.md).
 
-- **Not yet:** 7: the `draft` group stands [in flight: change 32093].
 
 - **Not yet:**  the absent command groups remain `tools.status.md`, 1.
    the absent read commands remain `tools-reads.status.md`, 1.  the absent deciding commands remain `tools-acts.status.md`, 1.

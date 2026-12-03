@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
-- **Not yet:** 1: `draft list` stands [in flight: change 32093].
 
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text

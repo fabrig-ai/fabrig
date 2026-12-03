@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
 
-- **Not yet:** 1: the new box's "+ New draft or change" and its menu stand [in flight: change 32094].
 - **Not yet:** 1: the rename's form asks the focus, and so does an open reply:
   `temper-client-view`'s `pages/ask.rs`, `reply_form`, calls `b.focus(0)` with no
   guard, where `pages/chat.rs`, `document.rs`, `settings.rs`, `new_chat.rs` and

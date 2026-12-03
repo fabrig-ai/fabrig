@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
-- **Not yet:** 1: `draft ready` and `draft not-ready` stand [in flight: change 32093].
 - **Design departs:** 1, the `project role` row, from the request of
   2026-12-02 that an owner can take a person off a project's roster: it
   has `project role PROJECT PARTY none` refuse a removal that would
