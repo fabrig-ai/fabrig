@@ -37,6 +37,7 @@ impl Hosts {
             kept: Vec::new(),
             credential: None,
             note: None,
+            project: None,
             front: true,
             set_up: false,
             box_log: Box::default(),

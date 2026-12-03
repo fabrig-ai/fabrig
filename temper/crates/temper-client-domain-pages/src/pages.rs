@@ -137,6 +137,7 @@ pub struct Pages {
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
     left_off: Option<launchpad::LeftOff>,
+    projects: launchpad::Projects,
     row_close: Option<launchpad::RowClose>,
     needs_decided: Option<all_home::AllHome>,
     ask_line: Box<[u8]>,
@@ -498,6 +499,7 @@ impl Pages {
             all_home: None,
             launchpad: false,
             left_off: None,
+            projects: launchpad::Projects::new(),
             row_close: None,
             needs_decided: None,
             ask_line: Box::default(),
@@ -1633,8 +1635,11 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
     // Home's project watches join the opening batch after the hello, beside the lists.
     if signed_in && let Some(home) = &mut pages.home {
         home.watch_status(&mut pages.next, env.limits.forge, out);
-        home.watch_dashboard(&mut pages.next, env.limits.client.domain.rows, out);
+        if pages.left_off.is_none() {
+            home.watch_dashboard(&mut pages.next, env.limits.client.domain.rows, out);
+        }
     }
+    launchpad::configure_projects(pages, env, client, out);
     configure_project_needs(pages, env, client, signed_in, out);
     if let Address::Work { project, .. }
     | Address::Goals { project, .. }
@@ -1722,12 +1727,20 @@ fn configure_project_needs(
         if let Some(goals) = &mut pages.goals {
             goals.project_needs(project.ended, latest);
         }
+        if pages.left_off.is_some() && pages.inbox.is_none() {
+            let mut inbox = inbox::Inbox::for_launchpad(project, pages.next, &env.limits);
+            if let Some(latest) = latest {
+                inbox.show_launchpad(project, latest, out);
+            }
+            pages.next = inbox.next;
+            pages.inbox = Some(inbox);
+        }
     } else if let Some(goals) = &mut pages.goals {
         goals.project_needs(false, None);
     }
 }
 
-fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told) -> bool {
+fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told, out: &mut Queue<Request>) -> bool {
     let Some(project) = &mut pages.needs.project else { return false };
     if let Told::Changed { handle } = told
         && *handle == project.handle
@@ -1736,6 +1749,13 @@ fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told) -> bool {
             && let Some(latest) = project.latest(client)
         {
             project.receive(latest);
+            if let Some(inbox) = &mut pages.inbox
+                && inbox.entries == *handle
+            {
+                inbox.next = inbox.next.max(pages.next);
+                inbox.show_launchpad(project, latest, out);
+                pages.next = inbox.next;
+            }
         }
         return true;
     }
@@ -1793,6 +1813,9 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if let Some(left_off) = &pages.left_off
         && left_off.told(&told)
     {
+        return true;
+    }
+    if pages.projects.told(&told, client, env.limits.forge, out) {
         return true;
     }
     if pages.decided.told(&told, client, env.limits.forge, out) {
@@ -1895,7 +1918,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if chat_name::told(pages, &told) {
         return true;
     }
-    if project_needs_told(pages, client, &told) {
+    if project_needs_told(pages, client, &told, out) {
         return true;
     }
     if pages.builders.told(client, &told, &mut pages.serial, out)
@@ -2436,9 +2459,7 @@ fn went(
         if let Address::Home { project } = address {
             pages.home = Some(home::Home::new(project));
             if pages.launchpad {
-                pages.all_home = Some(all_home::AllHome::new(true, None, env.limits.forge));
                 pages.left_off = Some(launchpad::LeftOff::new(project, &mut pages.next));
-                pages.inbox = Some(inbox::Inbox::new(crate::address::Filter::ALL, pages.next, &env.limits, out));
             }
         }
         if let Address::Settings { .. } | Address::Ask { .. } | Address::Tell { .. } | Address::NewChat { .. } = address
@@ -3241,6 +3262,11 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             }
             pages.accounts = accounts::Accounts::default();
             leave_project_needs(pages, out);
+            if pages.left_off.is_some()
+                && let Some(inbox) = pages.inbox.take()
+            {
+                pages.next = pages.next.max(inbox.leave(out));
+            }
             pages.needs.configure(false, limits, out);
             pages.needs = needs::Session::default();
             pages.was_on = None;
@@ -3732,6 +3758,7 @@ fn configure_stock_ways(pages: &mut Pages, client: &Client) {
 }
 
 fn leave_across(pages: &mut Pages, out: &mut Queue<Request>) {
+    pages.projects.leave(out);
     if let Some(reads) = pages.left_off.take() {
         reads.leave(out);
     }

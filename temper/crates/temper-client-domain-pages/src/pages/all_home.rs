@@ -355,18 +355,6 @@ fn status_home(pages: &Pages, project: u32) -> Option<&Home> {
     None
 }
 
-pub(super) fn statuses_answered(root: &dyn Root) -> bool {
-    let pages = root.pages();
-    let Some(me) = pages.me(root.client()) else { return false };
-    for row in me.projects.iter().take(usize::try_from(ACROSS).expect("project bound fits")) {
-        let Some(home) = status_home(pages, row.project) else { return false };
-        if !home.status_answered() {
-            return false;
-        }
-    }
-    true
-}
-
 #[must_use]
 pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
     let mut projects = List::with_capacity(ACROSS);

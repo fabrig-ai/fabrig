@@ -14,24 +14,24 @@ the recording (`../../../draft/tui.md`, section 5).
 
 ## 1. The screen
 
-Illustrative, a person in two projects, Hello and shop:
+Illustrative, a person in two projects, Hello and shop, on Hello's:
 
 ```
 
   ▄█▀▀   temper 0.0.0 (b948f40d6df1)
  ▄█▄█▄█  127.0.0.1:8367
 
- 4 pieces of work landed across two projects. Two things need you.
- Hello: CSV export is in review. shop: Coupons are two of three in.
+ 4 pieces of work landed since you last looked. One thing needs you.
+ CSV export is in review.
                                    written by the status agent 07:42 · /brief
 
  Where you left off
-   Hello   Away mode, a chat · today 08:12 · waiting on you
-   shop    coupons, a goal · Fri 18:40 · Working
+   Away mode, a chat · today 08:12 · waiting on you
+   csv-export, a goal · Fri 18:40 · Working
 
  Needs you
-   ? Hello   csv-export: comma or semicolon? · asked 20 min ago
-   ✓ shop    Expired coupons say why · asked yesterday        /needs walks them
+   ? csv-export: comma or semicolon? · asked 20 min ago   /needs walks them
+   Also 2 in shop · /project shop
 
  Start
    /ask   Ask temper
@@ -39,7 +39,7 @@ Illustrative, a person in two projects, Hello and shop:
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Claude Opus 5.5 · high                    2 need you · /needs
+ ● Live · Hello · Claude Opus 5.5 · high                   1 needs you · /needs
 ```
 
 - **Its parts, in order:** the header (`README.md`, 3); then the
@@ -47,13 +47,17 @@ Illustrative, a person in two projects, Hello and shop:
   header and the first): the headline (3), Where you left off (4), Needs
   you (5), Team on PROJECT (7) and Start (7); then the notes (7); then
   the foot (`README.md`, *The foot*).
-- **Where it departs from its mockups,** each for a reason: the brief is
-  one a project, joined, not one across projects written per person
-  (`../../../draft/surfaces.md`, 15, its default; `../../pages/home.md`, 1, *Home on All
-  projects*), and so the headline section holds Home on All projects' headline over
-  the joined briefs, and `/brief` the briefs whole (3), since the engine
-  keeps a sentence and a lede for each project and no more
-  (`../../../domain/forge/attention.md`, 3); the header is two lines,
+- **Where it departs from its mockups,** each for a reason: it is one
+  project's, the root's, where the mockups and
+  `../../../draft/surfaces.md`, 11.1 hold the brief, Where you left off
+  and Needs you across the person's projects: the user's word of
+  2026-12-02, "what about limiting the launchpad to 1 project? we could
+  have a /project command and save the last visited project", after
+  every row named the same project (2); so the headline and the brief
+  are the project's Home's (3), no row names a project (4 and 5), other
+  projects' needs are one line under Needs you (5), `/project` goes to
+  another (7, *Another project*), and the TUI opens on the project last
+  visited (`../host.md`, 1, *Its pages*); the header is two lines,
   the mark, the build and the place, and names no project (`README.md`,
   3), where the mockups frame the project and the deployment, the
   project named on the quiet line: the user's request `tui-14` of
@@ -72,93 +76,103 @@ Illustrative, a person in two projects, Hello and shop:
   rows are at most four (7); and Where you left off lists no talk with a
   role, which no read lists (4).
 
-## 2. Its reads, across the person's projects
+## 2. Its reads, the root project's
 
-- **Its project:** the root's, `Home { project }`. Start, the box and
-  the quiet line are that project's: the box's words start a chat in its
-  own copy of it, with Home's composer's words and picker (`copy.md`,
-  1), and `/ask` asks Ask temper in it. The brief, Where you
-  left off and Needs you are the person's, across their projects, as
-  `../../../draft/surfaces.md`, 11.1 has them.
+- **Its project:** the root's, `Home { project }`, the one the TUI
+  opens on (`../host.md`, 1, *Its pages*) or `/project` goes to (7,
+  *Another project*). Every section, the box and the quiet line are
+  that project's alone (1, *Where it departs from its mockups*): the
+  box's words start a chat in its own copy of it, with Home's composer's
+  words and picker (`copy.md`, 1), and `/ask` asks Ask temper in it.
+  Other projects reach it as one line under Needs you (5) and as
+  `/project`'s list.
 - **Asked by the TUI alone:** the domain's
   `boundary::Event::Launchpad`, which the TUI's host gives the root
   once, right after `LookKept` follows `Start` (`../host.md`, 1, *The
   look*). The domain keeps it for the root's life. No other shell gives
   it, so the browser's Home, and `temper-box open`'s, are unmoved.
-- **Home, with it given,** holds beside its own reads (the project's
-  status, its composer and picker, its chats, which start Ask temper's
-  chat, and its goals):
-  - *the statuses across projects:* Home on All projects' reads with
-    their statuses (`../../pages/home.md`, 1, *Home on All projects*, *Its
-    reads*): the subject `status` of each of the first
-    `all_home::ACROSS` projects of `me`, in its order, and `Looked` once
-    each, so that each project's `previous` and `seen` move as its Home's
-    entry moves them. The root's project is read once, by Home's own
-    status and its own `Looked`: one watch and one `Looked` a project.
-    `all_home::facts(root, wall)`, and so `all_home::intro` and
-    `all_home::brief`, answer on this Home as on `AllHome`.
-  - *the inbox unfiltered:* `Filter::ALL` in place of the project's
-    filter, so that the needs (`pages().needs().needs(inbox,
-    approvals)`) and `shared::need_prompts` hold every project's open
-    cards and every `approvals` row, in Needs you's order, as on
-    `Inbox { filter: ALL }` (`../../pages/needs-you.md`, 1, *An approval*). Home's
-    own facts then say its needs `Unknown`, since they read the
-    project's filter; the TUI draws none of Home's facts' needs.
-  - *the decided documents* that a need's reason reads
-    (`../../pages/needs-you.md`, 1, *Why it reached you*): the shared
-    *Decided for you* store's, within its four projects (`../../pages/home.md`,
-    1, *Decided for you*), taken as the launchpad's projects, the root's
-    project first (*the team's reads*, below); so the projects of the
-    first needs walked have theirs.
+- **Home, with it given,** reads what the browser's Home reads, as it
+  reads them (`../../pages/home.md`, 1): the project's status and its
+  `Looked`, the project's needs watch and the forge's approvals, its
+  decided documents, which a walked need's reason reads
+  (`../../pages/needs-you.md`, 1, *Why it reached you*), its composer
+  and picker, its chats, which start Ask temper's chat, and its goals;
+  so its facts (`pages::home::facts`) count the project's needs, and
+  the needs (`pages().needs().needs(inbox, approvals)`) and
+  `shared::need_prompts` hold the project's alone, in Needs you's order.
+  Beside them:
   - *the left-off reads,* `pages::launchpad::LeftOff`: two watches of
-    jig's `Tasks` with no project, which jig answers with the person's
-    own tasks across the projects they are in: the person's chats,
+    jig's `Tasks` in the root's project: the person's chats,
     requester the person, the chat template's label and the order
     `Activity`; and the person's goals, requester the person, the goal
     template's label, `tracked` and the order `Activity`; each window the
     client's `rows` limit, as Home's chats read theirs. The labels are
-    the root project's templates' (`jig_client::shapes::template` of
-    `shapes::CHAT` and `shapes::GOAL`), which every project shares: the
-    stock's chat, Ask temper and drafting templates carry the chat's
-    label.
-  - *the team's reads,* for Team on PROJECT (7), of the root's project
-    alone: Team's roles' watch and the project's document, which every
-    project page reads (`../../pages/team.md`, 1, *Its reads*); each listed
-    role's Now, read as Team reads them, which Team alone read before;
-    and the project's findings document, for its areas and triager
-    (`../../pages/talk.md`, 3), Needs you's for the project: the projects
-    whose findings and decided documents the launchpad reads are the
-    root's project first, then the open needs' distinct projects in their
-    order, then `me`'s order, to four, so a walk's need of a fourth
-    project beside them says no reason.
+    the project's templates' (`jig_client::shapes::template` of
+    `shapes::CHAT` and `shapes::GOAL`): the stock's chat, Ask temper and
+    drafting templates carry the chat's label.
+  - *the team's reads,* for Team on PROJECT (7): Team's roles' watch and
+    the project's document, which every project page reads
+    (`../../pages/team.md`, 1, *Its reads*); each listed role's Now, read
+    as Team reads them, which Team alone read before; and the project's
+    findings document, for its areas and triager (`../../pages/talk.md`,
+    3).
+  - *the other projects' statuses,* only while the TUI's list of
+    projects stands (7, *Another project*), as the last
+    `boundary::Event::Projects { open }` the TUI's host gave says: the
+    subject `status` of each of `me`'s projects but the root's, the
+    first `all_home::ACROSS` of them in `me`'s order, watched as Home on
+    All projects watches them (`../../pages/home-across-projects.md`, 1,
+    *Its reads*), but with no `Looked`. The list says when each was last
+    active and shows no brief, and a look moves the project's `previous`
+    and `seen`, so one sent from the list would have that project's
+    Home, opened from it, count what landed from the list's glance
+    rather than from the person's last look there. `open: false` leaves
+    them, and a Home entered while the list stands reads them again.
 
-  Leaving Home leaves them all, as leaving `AllHome` does.
+  Leaving Home leaves them all, as leaving any page does.
+- **Other projects' needs** are counted by the session's own needs
+  watch, unfiltered, which every page holds for the rail's count: for
+  each of `me`'s projects, `Session::count(client, approvals,
+  project)`, the count a chat's quiet line gives its project
+  (`../../pages/needs-you.md`, 1). They give Needs you's last line (5)
+  and the list's needs (7, *Another project*). Home keeps no unfiltered
+  inbox of its own: one window of every project's cards would let
+  another project's crowd the root's out of Needs you's rows.
+- **No reads across, the why:** the brief and the headline are the
+  project's Home's (3), from Home's own status and `Looked`, so Home on
+  All projects' statuses go; and Needs you is the project's (5), so the
+  unfiltered inbox and the four projects' decided and findings
+  documents go with it. A look at another project is its own launchpad,
+  never the list's.
 - **What crosses to the TUI,** the domain's public surface:
   `boundary::Event::Launchpad`, a variant with no fields;
+  `boundary::Event::Projects { open: bool }`, the TUI's list of
+  projects standing or gone (7, *Another project*);
   `Pages::left_off(&self) -> Option<&launchpad::LeftOff>`, `Some` on a
   Home that holds them; `LeftOff::chats(&self, client: &Client) ->
   Option<&c::Tasks>` and `LeftOff::goals(&self, client: &Client) ->
   Option<&c::Tasks>`, each `None` until its watch has delivered;
   `pages::launchpad::answered(root: &dyn Root, project: u32) -> bool`,
   for the start's wait (*Drawn together at the start*, below);
-  `all_home::facts`, `intro` and `brief` as above; and, for the quiet
-  line's count, `Session::count_across` (`README.md`, *The quiet line*);
-  for Team on PROJECT (7), `team::shown_at(root, project, wall)`'s
-  `roles`, each with its Now, and its reader's `Person` with what waits
-  on them, and `team::areas(root, project)`.
-- **The view's words across projects,** in `temper_client_view::shared`,
-  which the AllHome page's builder calls too, so that the two say them
-  alike: `shared::all_home_headline(w: &Words, facts: &all_home::Facts,
-  now: Wall) -> (Box<[u8]>, Option<Wall>)`, Home on All projects'
-  headline, its landed sentence across projects then its needs sentence
-  (`../../pages/home.md`, 1, *Home on All projects*, *the headline*), with the
-  instant its words next change. The joined briefs are the TUI's own
-  (3): each joined brief's `sentence`, read from its project's shown
-  status in `all_home::facts`, where the web's lede,
-  `shared::joined_brief`, joins the first sentence of each one's `lede`
-  (`../../pages/home-across-projects.md`, 1, *the lede*), since in the
-  TUI `/brief` opens the briefs whole in their place, each its
-  `sentence` and then its `lede`, and opens on what they said.
+  `pages::launchpad::activity(root: &dyn Root, project: u32) ->
+  Option<Option<Wall>>`, another project's last activity as its status
+  read for the list says it: `None` until that status is delivered,
+  `Some(None)` where it holds neither `last_landed` nor `last_main`
+  (`../../forge/records.md`, 11), else the later of the two;
+  `pages::home::facts(root, project, wall)` and its `brief()`, as the
+  browser's Home reads them; `Session::count`, for the quiet line's
+  count and other projects' needs; and for Team on PROJECT (7),
+  `team::shown_at(root, project, wall)`'s `roles`, each with its Now,
+  and its reader's `Person` with what waits on them, and
+  `team::areas(root, project)`.
+- **The view's words,** in `temper_client_view::shared`, which the
+  browser's Home calls too, so that the two say them alike:
+  `shared::home_headline(w: &Words, name: &[u8], facts: &home::Facts,
+  now: Wall) -> (Box<[u8]>, Option<Wall>)`, Home on any project's
+  headline, its landed sentence then its needs sentence
+  (`../../pages/home.md`, 1, *Home on any project*, *the headline*), with
+  the instant its words next change. The brief's sentence and its
+  `lede` are the TUI's to lay out (3), where the web's lede joins them.
 - **A need's prompt** (`shared::NeedPrompt`) carries, beside its object,
   project, mark, line and act: `since: Option<Wall>`, when the need began
   waiting, a card's wait as the inbox's page says it and an `approvals`
@@ -173,11 +187,11 @@ Illustrative, a person in two projects, Hello and shop:
   "Reading PROJECT…" (`tui-hint`), PROJECT the root's project's name in
   `me`, and no other section; then its sections are drawn together, so
   that none moves another as it comes.
-  - *The start's reads:* the headline's and the brief's, the unfiltered
-    inbox and each project's status that `all_home::facts` reads; Where
-    you left off's chats and goals (`LeftOff`); Needs you's needs, the
-    inbox's cards and the forge's approvals, with the task each listed
-    need's asking names, whose title its line says (`shared::need_line`);
+  - *The start's reads:* the headline's and the brief's, the project's
+    status as Home's facts read it; Where you left off's chats and goals
+    (`LeftOff`); Needs you's needs, the project's needs watch and the
+    forge's approvals, with the task each listed need's asking names,
+    whose title its line says (`shared::need_line`);
     Team on PROJECT's roles' watch, the project's document, each listed
     role's Now and the project's findings document (7); and the
     project's ways (`forge().ways`), which Start's `/draft` reads (7). A
@@ -185,7 +199,8 @@ Illustrative, a person in two projects, Hello and shop:
     value, an empty value counting; one that ends without its value is
     no answer, and the wait runs to its bound; a read the domain does not
     ask, a status of a project To begin or the task of a need that names
-    none, is none to wait for.
+    none, is none to wait for, and neither is the session's count of
+    other projects' needs, whose line comes as it answers.
   - *The domain says it:* `pages::launchpad::answered(root, project)`,
     true once each of the start's reads for that project has answered,
     so that the TUI reads no read's internals; it reads no clock.
@@ -212,30 +227,27 @@ no head: what the framed header held inside it before the user's request
 absent, and the section left out when none is drawn. The project's name
 is the quiet line's, and the address the header's second line.
 
-- *Home on All projects' headline,* once the inbox has answered: its
-  landed sentence across projects and its needs sentence
-  (`shared::all_home_headline`), "4 pieces of work landed across two
-  projects. Two things need you.", one paragraph, never a brief's sentence, since
-  across projects the headline is code's; before any project's status is
-  shown, the needs sentence alone. While the inbox has not answered,
-  nothing (`../../pages/README.md`: no page claims empty
-  before its read answers).
-- *with a brief new to the person* in any project (`all_home::brief`):
-  the joined briefs, newest first, at most four, one paragraph, each its
-  project's name, ": " and its `sentence`, joined by a space (2, *The
-  view's words across projects*), "Hello: CSV export is in review. shop:
-  Coupons are two of three in."; then the byline "written by the status
-  agent HH:MM · /brief" (`tui-byline`, aligned to the end), HH:MM the
-  newest joined brief's `at` in the view's clock (`../../view.md`, 6,
-  *clock*), and " · /brief" in the byline's paint. With none new,
-  neither paragraph nor byline.
+- *Home's headline,* once the project's needs have answered: its landed
+  sentence and its needs sentence, as the browser's Home on the project
+  says them (`shared::home_headline`, 2, *The view's words*), "4 pieces
+  of work landed since you last looked. One thing needs you.", one
+  paragraph, never the brief's sentence, the headline being code's;
+  before the project's status is delivered, the needs sentence alone,
+  as Home's. While the needs have not answered, nothing
+  (`../../pages/README.md`: no page claims empty before its read
+  answers).
+- *with a brief new to the person* (`home::Facts::brief`, as Home's
+  lede takes it): its `sentence`, one paragraph, "CSV export is in
+  review."; then the byline "written by the status agent HH:MM ·
+  /brief" (`tui-byline`, aligned to the end), HH:MM the brief's `at` in
+  the view's clock (`../../view.md`, 6, *clock*), and " · /brief" in the
+  byline's paint. With none new, neither paragraph nor byline.
 - *`/brief` opened* (the user's word of 2026-12-01, "the full brief
-  renders a bit weirdly"): in the joined paragraph's place, the briefs
-  whole, newest first, for each its project's name, ": " and its
-  `sentence`, a paragraph, then its `lede`, a paragraph, all in the
-  headline's paint; then the byline, without " · /brief". So the briefs
-  open where they stood, on the sentence the headline said, and the
-  sections under them move down once, as it opens. It stands until the
+  renders a bit weirdly"): in the sentence's place, the brief whole, its
+  `sentence`, a paragraph, then its `lede`, a paragraph, both in the
+  headline's paint; then the byline, without " · /brief". So the brief
+  opens where it stood, on the sentence the headline said, and the
+  sections under it move down once, as it opens. It stands until the
   next send or screen, as a note does (7), and is offered while the
   header holds a byline (`README.md`, 2, *The TUI's own commands*).
 - *while the start reads* (2, *Drawn together at the start*): "Reading
@@ -255,8 +267,8 @@ is the quiet line's, and the address the header's second line.
 ## 4. Where you left off
 
 The first of the sections: the term "Where you left off" (`tui-head`)
-and under it the conversations the person can go back to, across their
-projects, at most three, newest activity first, the lower task first
+and under it the conversations the person can go back to in the root's
+project, at most three, newest activity first, the lower task first
 between two of one time: of the person's chats (`LeftOff::chats`), those
 that have not ended, and never one this run closed by `/close`, left
 out from the frame the TUI goes back to the launchpad on, before its row
@@ -266,12 +278,11 @@ among the rows the read holds. Each is a row, an unnumbered item of a
 list under `tui-left-off`, whose mark is a space, so that its words
 stand two columns in:
 
-- *its project,* the row's project's name in `me` (`tui-name`), padded
-  with spaces to the longest among the section's and Needs you's rows
-  and three more, so that the two sections' words start in one column;
+- *no project:* every row is the root's project's, which the quiet line
+  names, so none names it (the user's word of 2026-12-02);
 - *what it is and when:* its title, ", a design session" for a chat
   that is one (its chip's executor read by `pages::chats::drafting(me,
-  project, executor)`, its row's project, `../../pages/README.md`, *A design
+  project, executor)`, the root's project, `../../pages/README.md`, *A design
   session*), else ", a chat", or ", a goal", " · " and its last activity
   in the view's *dated* form (`../../view.md`, 6: "today 08:12" today, "Fri
   18:40" in the week, the date before), then " · " and its state as
@@ -295,8 +306,8 @@ the newest, and Enter on a chat's row opens it (7, *The list*).
 
 ## 5. Needs you
 
-The next section: the term "Needs you" and a row a need, across the
-person's projects, at most five, in Needs you's order (`Session::needs`,
+The next section: the term "Needs you" and a row a need of the root's
+project, at most five, in Needs you's order (`Session::needs`,
 the inbox's cards then the forge's approvals and follows' asks, those
 marked later last),
 each as the view's `shared::need_prompts` reads it:
@@ -306,7 +317,7 @@ each as the view's `shared::need_prompts` reads it:
   person's review on the forge, and "•" for any other kind (a proposal,
   another hold, a person's task). A kind the engine adds later takes its
   mark then (`../../../draft/surfaces.md`, 11.1);
-- *its project,* padded as Where you left off's (4);
+- *no project,* as Where you left off's (4);
 - *its words* as Home's lines say them, "TITLE: SHORT"
   (`shared::need_line`);
 - *when it asked,* " · " and "asked AGO" (`tui-hint`), AGO its `since`
@@ -322,12 +333,31 @@ each as the view's `shared::need_prompts` reads it:
   answer, 2026-11-30). It is kept whole: the row's words are cut before
   it.
 
-The section's last row ends with "/needs walks them" (`tui-hint`) at the
+The section's last need's row ends with "/needs walks them" (`tui-hint`) at the
 row's end, the row's words cut at a word with "…" where they and two
 spaces would not leave it room, and left out where that would leave the
-words fewer than 24 columns. Left out while nothing needs the
-person, as the quiet line's count is, and while the needs' read has not
-answered. A row says no reason: its reason is the walk's (6).
+words fewer than 24 columns. A row says no reason: its reason is the
+walk's (6).
+
+- *Other projects' needs* (the user's word of 2026-12-02): while
+  another of `me`'s projects has open needs, by the session's count of
+  it (2, *Other projects' needs*), the section ends with one line, no
+  row of the list (7, *The list*), its mark a space as Where you left
+  off's rows': "Also N in P · /project P" (`tui-hint`), N that
+  project's count as the quiet line says one, "2" or "3+", and P its
+  name in `me`; where two projects or more have them, "Also N in M
+  projects · /project", N their counts together, "+" after it where
+  one is cut, and M how many they are, since the list says each's.
+  With no need of the root's project it stands alone under the head,
+  "N in P · /project P" or "N in M projects · /project", no "Also"
+  before nothing. It is cut at the row's end with "…", as a row's
+  words are.
+- *Left out* while nothing needs the person in the root's project and
+  no other project's count is above none, and while the project's
+  needs' read has not answered.
+- *The quiet line's count* is the root's project's
+  (`Session::count`), as on a chat (`README.md`, 1, *The quiet line*):
+  other projects' needs are this line's alone.
 
 ## 6. Walking what needs you
 
@@ -335,8 +365,9 @@ answered. A row says no reason: its reason is the walk's (6).
 list*), which shows that need first: a prompt a need, under the box in the quiet line's
 place (`tui-list`, an options menu after the box, its head a line of
 its own, `tui-list-head`), one after another in Needs you's order
-(`../../../draft/tui.md`, section 3, *Needs from elsewhere*), across the
-person's projects:
+(`../../../draft/tui.md`, section 3, *Needs from elsewhere*), the root
+project's, as Needs you's rows are; another project's are walked from
+its own launchpad (5, *Other projects' needs*):
 
 - *its reason,* under the head, a line of its own (`tui-why`): the
   prompt's `why`, "Reached you because it is an implementation choice,
@@ -450,8 +481,8 @@ letter starts the walk. On a chat a chat's question is its own.
     PgUp and PgDn page the body, as anywhere.
   - *Enter, or Right,* acts on the row, and the focus goes back to the
     box: a chat's or a design session's opens it, `Act::Go` to its
-    `Chat { task }`, followed as a chat chosen from `/chats` is, whatever
-    its project; the goal's opens its page on the web, as `/open` does;
+    `Chat { task }`, followed as a chat chosen from `/chats` is; the
+    goal's opens its page on the web, as `/open` does;
     a need's starts the walk from it (6); a role's opens a talk with
     it, `Act::Go` to its `Talk { project, task }`, as `/talk`'s choice
     does (`README.md`, section 2, *`/talk`*); a Start row does what its
@@ -531,6 +562,52 @@ letter starts the walk. On a chat a chat's question is its own.
     the chat being closed from its row, until its answer; the view's
     event `Picked { row }` (`../host.md`, 1). The close's confirmation
     and the rename are the root's (`chat.md`, 1, *Renaming*).
+- **Another project, `/project`** (the user's word of 2026-12-02, "we
+  could have a /project command"): the TUI's own command, offered on the
+  launchpad with a project while `me` names two projects or more
+  (`README.md`, 2, *The TUI's own commands*), its words "Open another
+  project". It takes words, as `/talk` does.
+  - *Its list,* the picker and the names' completion at once:
+    `/project` pressed, or sent alone, leaves "/project " in the box,
+    its caret at the end, and while the box's words begin with
+    "/project " the list stands under the box in the quiet line's place
+    (`tui-list`), an options menu after the box named "Projects", with
+    no head, as the commands' list is (`README.md`, 2, *The list*):
+    `me`'s projects in `me`'s order, the root's left out as `/chats`
+    leaves out the open chat, each item named "/project NAME"
+    (`tui-command`), so that completing it fills the box, and, as its
+    words (`tui-option`), its open needs, "2 need you" as the quiet line
+    says a count (2, *Other projects' needs*), left out at none, then,
+    after " · ", its last activity (`pages::launchpad::activity`) in the
+    view's *dated* form (`../../view.md`, 6), "today 08:12", "Fri 18:40",
+    or "nothing yet" where its status holds none, left out until its
+    status is read. The words after "/project " match the projects whose
+    names begin with them, ASCII letters' case aside, the first active,
+    the rest kept in their places, disabled and faint, as the commands'
+    list keeps them. While it stands the box keeps the focus: Up and
+    Down move the active project among those that match, Tab completes
+    its name (skein's `ui/screen.md`, 6.2), Enter takes it, Esc closes
+    the list and clears the words, and words that no longer begin with
+    "/project " close it. Pressed, "/project " is left in the box, where
+    `/talk` pressed clears it: the list stands under it, so the name
+    never reads as doing nothing, which `tui-20` refused
+    (`README.md`, 2, *Not yet started*), and one list is both the
+    picker and the completion.
+  - *Taking one,* Enter on the list or `/project WORDS` sent whole: the
+    root goes to `Home { project }` of the first project the words
+    match, `Act::Go`, the box cleared, and the launchpad is that
+    project's, each section drawn as its read answers (2, *Drawn
+    together at the start*: the start's wait never begins again). With
+    none matching, the notice "No other project is named WORDS ·
+    /project lists them" (`README.md`, 1, *The notice*), and the box
+    keeps its words, as `/talk WORDS`'s does.
+  - *Its reads:* the host gives the root `boundary::Event::Projects {
+    open: true }` in the report after which the list first stands, and
+    `open: false` in the one after which it no longer does, leaving the
+    launchpad among them, so the other projects' statuses are read only
+    while it stands (2).
+  - *Its state:* none of `Tui`'s: the box's words say whether it stands,
+    and the host keeps whether it last told the root it was open.
 - **The terminal's notes** (`../../pages/chat/terminal.md`, 1, *The terminal's
   notes*) follow the sections, each in `tui-note`.
 
@@ -549,9 +626,9 @@ letter starts the walk. On a chat a chat's question is its own.
 - **A chat's question's reason** (`chat.md`, 2, *The chat's question*): a
   chat's page watches no decided document, so its question says no
   reason. Default: none until a chat's page reads its project's.
-- **One brief across projects, written per person**
-  (`../../../draft/surfaces.md`, 15): default one a project, joined, as Home on
-  All projects takes it (3).
+- **`/project` on a chat or a talk** (7, *Another project*): offered on
+  the launchpad alone, whose project it is, and whose Home reads the
+  list's statuses. Default: `/new` first, then `/project`.
 - **Closing a chat with work from its row** (7, *On a chat's row*): a
   chat with a live delegate is offered no `/close` on its row, and Delete
   there does nothing, since the TUI asks no delegate's fate and a chat in

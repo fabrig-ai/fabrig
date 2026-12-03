@@ -153,6 +153,7 @@ pub fn pages(object: ObjectKey, page: ReadValue) -> Pages {
     inbox
         .cards
         .push(Card {
+            launchpad: None,
             withdraw_unread: false,
             whole: None,
             task: None,

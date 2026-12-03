@@ -90,6 +90,7 @@ pub struct View {
     conversation: bool,
     box_empty: bool,
     list_entry: bool,
+    projects_open: bool,
     chat_return_seen: bool,
 }
 impl View {
@@ -116,6 +117,7 @@ impl View {
             conversation: false,
             box_empty: false,
             list_entry: false,
+            projects_open: false,
             chat_return_seen: false,
         }
     }
@@ -135,6 +137,12 @@ impl View {
             None => false,
         }
     }
+    /// Whether the last tree draws the `/project` picker.
+    #[must_use]
+    pub const fn projects_open(&self) -> bool {
+        self.projects_open
+    }
+
     /// The successor of a displayed row, or its predecessor if it is last.
     #[must_use]
     pub fn adjacent_row(&self, row: Row) -> Option<Option<Row>> {
@@ -465,17 +473,19 @@ pub fn sign_in_drawn(root: &Domain, tui: &Tui) -> bool {
     root.client().link().state == Link::SignedOut && tui.local() != Local::Signing
 }
 
+/// Whether the page at the root's address is visible rather than replaced by another screen.
+#[must_use]
+pub fn page_drawn(root: &Domain, tui: &Tui) -> bool {
+    tui.place().is_none()
+        && !refused(root, tui)
+        && !sign_in_drawn(root, tui)
+        && !starting::shown(root, tui)
+        && !welcome::shown(root, tui)
+}
+
 /// Whether the chat or talk address is drawn as a conversation, rather than replaced by another screen.
 fn conversation_drawn(root: &Domain, tui: &Tui) -> bool {
-    if let Address::Chat { .. } | Address::Talk { .. } = root.pages().address() {
-        tui.place().is_none()
-            && !refused(root, tui)
-            && !sign_in_drawn(root, tui)
-            && !starting::shown(root, tui)
-            && !welcome::shown(root, tui)
-    } else {
-        false
-    }
+    if let Address::Chat { .. } | Address::Talk { .. } = root.pages().address() { page_drawn(root, tui) } else { false }
 }
 
 /// A copy chat whose conversation is on screen and whose copy watch has answered.
@@ -523,6 +533,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.picked = None;
         view.box_empty = false;
         view.list_entry = false;
+        view.projects_open = false;
         view.chat_return_seen = true;
         view.shown = view.shown.wrapping_add(1);
         view.binds.events.clear();
@@ -617,7 +628,8 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
 /// The signed-in tree from data alone (client/tui/pages/README.md).
 pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.shown = view.shown.wrapping_add(1);
-    view.tick = signed.foot.tick;
+    view.projects_open = signed.foot.projects_open();
+    view.tick = signed.foot.tick();
     let body_tick = match &signed.body {
         Body::Launchpad(part) => part.tick,
         Body::Welcome(part) => part.tick(),
@@ -982,10 +994,9 @@ fn page_address(origin: &crate::Origin, page: &Address) -> Box<[u8]> {
     crate::origin::page(origin, &temper_client_domain::address::print(page))
 }
 fn has_needs(root: &Domain) -> bool {
-    match root.pages().inbox() {
-        Some(inbox) => !root.pages().needs().needs(inbox, root.forge().approvals()).is_empty(),
-        None => false,
-    }
+    let Address::Home { project } = *root.pages().address() else { return false };
+    let Some(inbox) = root.pages().inbox() else { return false };
+    inbox.filter.project == Some(project) && !root.pages().needs().needs(inbox, root.forge().approvals()).is_empty()
 }
 /// The whole web address of the displayed focus (client/tui/pages/README.md).
 #[must_use]
@@ -1075,6 +1086,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
                 Own::Rename => rename_target(root, tui).is_some(),
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
+                Own::Project => foot::lists::other_projects(root, tui).is_some(),
                 Own::Theme => false,
                 Own::Web => web,
                 Own::Brief => brief,

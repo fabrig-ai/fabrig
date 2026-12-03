@@ -50,6 +50,8 @@ pub const LOG_COMMAND: &[u8] = b"/log";
 pub const QUIT: &[u8] = b"/quit";
 /// Sent whole, the same closing command, never listed (client/tui/pages/README.md).
 pub const EXIT: &[u8] = b"/exit";
+/// The composer prefix that opens the project picker.
+pub const PROJECT_INPUT: &[u8] = b"/project ";
 
 /// The TUI's own commands (temper/docs/design/client/tui/pages/README.md).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -57,6 +59,7 @@ pub enum Own {
     Draft,
     Talk,
     Ask,
+    Project,
     Brief,
     Needs,
     Open,
@@ -67,10 +70,11 @@ pub enum Own {
     Theme,
 }
 impl Own {
-    pub const ALL: [Own; 11] = [
+    pub const ALL: [Own; 12] = [
         Own::Draft,
         Own::Talk,
         Own::Ask,
+        Own::Project,
         Own::Brief,
         Own::Needs,
         Own::Open,
@@ -86,6 +90,7 @@ impl Own {
             Self::Draft => b"/draft",
             Self::Talk => b"/talk",
             Self::Ask => b"/ask",
+            Self::Project => b"/project",
             Self::Brief => b"/brief",
             Self::Needs => b"/needs",
             Self::Open => b"/open",

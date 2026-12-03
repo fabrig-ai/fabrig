@@ -65,15 +65,19 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let prompt = forge.standing_offer_prompt_some.checked_mul(3)?;
     let offer_text = offers.checked_mul(offer_name.checked_add(offer_side)?.checked_add(prompt)?)?;
     line = line.max(offer_name);
-    let named = domain.client.domain.text.checked_add(2)?;
-    let point = forge.status_brief_points_item;
+    let first_point = forge.status_brief_points_item;
     let rest = forge.status_brief_points.saturating_sub(1);
-    let brief = named.checked_add(point)?.checked_add(rest.checked_mul(point.checked_add(1)?)?)?;
-    // Four named first points, separated by spaces. The open header shows four whole briefs.
-    let joined = named.checked_add(point)?.checked_mul(4)?.checked_add(3)?;
+    // The remaining points share one paragraph with a space between each pair.
+    let more = rest.checked_mul(first_point)?.checked_add(rest.saturating_sub(1))?;
     let byline = Word::Byline.capacity(domain)?;
     let closed_byline = byline.checked_add(Word::BriefMore.capacity(domain)?)?;
-    let brief_header = joined.checked_add(closed_byline)?.max(brief.checked_mul(4)?.checked_add(byline)?);
+    let brief_header = first_point.checked_add(closed_byline.max(more.checked_add(byline)?))?;
+    let other_needs = 2_u32.checked_add(Word::AlsoNeeds.capacity(domain)?)?.checked_add(
+        Word::NeedsCutInProject
+            .capacity(domain)?
+            .checked_add(Word::NamedProjectHint.capacity(domain)?)?
+            .max(Word::NeedsCutInProjects.capacity(domain)?.checked_add(Word::ProjectHint.capacity(domain)?)?),
+    )?;
     let need = domain
         .client
         .domain
@@ -81,7 +85,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    line = line.max(brief).max(joined).max(closed_byline).max(need);
+    line = line.max(first_point).max(more).max(closed_byline).max(need).max(other_needs);
     let launchpad = Word::Title
         .capacity(domain)?
         .checked_add(Word::Separator.capacity(domain)?)?
@@ -93,10 +97,21 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(domain.client.domain.text)?
         .checked_add(256)?
         .checked_add(Word::NeedsYou.capacity(domain)?)?
-        .checked_add(need.checked_mul(5)?)?;
+        .checked_add(need.checked_mul(5)?)?
+        .checked_add(other_needs)?;
     // The TUI owns its form and command menu even with no supplied page bound.
     // The browser page bound covers model, effort, chat and question lists.
-    let foot_nodes = 68_u32.checked_add(choices)?.checked_add(offers)?;
+    let projects = domain.client.domain.projects;
+    let project_name = domain.client.domain.text.checked_add(u32::try_from(crate::PROJECT_INPUT.len()).ok()?)?;
+    let project_count = Word::Needing.capacity(domain)?.max(Word::NeedingCut.capacity(domain)?);
+    // The longest English dated form on the terminal is "30 September 2024 12:45".
+    let project_activity = Word::ProjectNothingYet.capacity(domain)?.max(23);
+    let project_item = project_name
+        .checked_add(project_count)?
+        .checked_add(Word::Separator.capacity(domain)?)?
+        .checked_add(project_activity)?;
+    let project_text = projects.checked_mul(project_item)?;
+    let foot_nodes = 68_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
     // Up to eight help notes, and the TUI's unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
     let nodes = foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?;
@@ -104,19 +119,19 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     // /log and the stopping note can each draw the retained log.
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;
     let front_nodes = 192_u32.checked_add(BOX_LOG.checked_mul(2)?)?;
-    let foot_text = field.checked_add(line.checked_mul(16)?)?.checked_add(offer_text)?;
+    let foot_text = field.checked_add(line.checked_mul(16)?)?.checked_add(offer_text)?.checked_add(project_text)?;
     let copy = copy_room(domain, &forge)?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
         nodes,
         depth: 9,
-        text_per_node: field.max(line).max(most),
+        text_per_node: field.max(line).max(most).max(project_item),
         text_bytes: signing
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,
         patches: nodes.checked_mul(4)?,
-        bindings: 14_u32.max(choices),
+        bindings: 14_u32.max(choices).max(projects),
         ..skein_ui::Limits::EMPTY
     };
     let limits = skein_ui::Limits {

@@ -535,17 +535,30 @@ impl Session {
                 return false;
             }
         }
-        let mut selected = Selection::Listed([None; LAUNCHPAD_ROWS]);
-        self.select(inbox, approvals, &mut selected);
-        let Selection::Listed(listed) = selected else { unreachable!("select preserves its mode") };
-        for entry in listed {
-            if let Some((Need::Card(card), _)) = entry
+        for entry in self.launchpad_needs(inbox, approvals) {
+            if let Some(Need::Card(card)) = entry
                 && !card.task_answered()
             {
                 return false;
             }
         }
         true
+    }
+    pub(super) fn launchpad_needs<'a>(
+        &self,
+        inbox: &'a Inbox,
+        approvals: &'a Approvals,
+    ) -> [Option<Need<'a>>; LAUNCHPAD_ROWS] {
+        let mut selected = Selection::Listed([None; LAUNCHPAD_ROWS]);
+        self.select(inbox, approvals, &mut selected);
+        let Selection::Listed(listed) = selected else { unreachable!("select preserves its mode") };
+        let mut needs = [None; LAUNCHPAD_ROWS];
+        for (need, entry) in needs.iter_mut().zip(listed) {
+            if let Some((listed, _)) = entry {
+                *need = Some(listed);
+            }
+        }
+        needs
     }
     pub(super) fn existing_needs<'a>(&self, inbox: &'a Inbox, approvals: &'a Approvals) -> List<Need<'a>> {
         if !inbox.known() {

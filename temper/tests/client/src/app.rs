@@ -298,6 +298,7 @@ impl App for Temper {
                 domain::Event::Push(_)
                 | domain::Event::Copied { .. }
                 | domain::Event::Launchpad
+                | domain::Event::Projects { .. }
                 | domain::Event::Lends { .. }
                 | domain::Event::AskApproval { .. }
                 | domain::Event::Granted { .. }
@@ -504,6 +505,7 @@ impl App for Temper {
             | domain::Event::LookKept { .. }
             | domain::Event::SignInKept { .. }
             | domain::Event::Launchpad
+            | domain::Event::Projects { .. }
             | domain::Event::Lends { .. }
             | domain::Event::AskApproval { .. }
             | domain::Event::Granted { .. }

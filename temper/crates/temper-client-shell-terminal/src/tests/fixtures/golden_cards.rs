@@ -74,6 +74,7 @@ pub fn why(builder: &mut Builder, kind: &[u8]) {
     };
     let root = temper_client_domain::unlinked(&crate::limits::native().client, 16);
     let card = Card {
+        launchpad: None,
         object: c::ObjectKey::Task(9),
         group,
         project: Some(1),

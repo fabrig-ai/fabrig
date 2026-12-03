@@ -27,6 +27,7 @@ The TUI's host and seam are split from [the TUI](README.md).
       pub kept: Vec<jig_client::Record>,              // the small store's records, `theme` among them (6.15)
       pub credential: Option<skein_lib::Secret>,      // DIRECTORY/token's
       pub note: Option<temper_client_tui::Note>,      // DIRECTORY/sign-in's, for this address
+      pub project: Option<u32>,                       // DIRECTORY/project's, the project last visited
       pub plain: bool,                                // a terminal that draws no mark (`pages/README.md`, 3)
       pub version: Box<[u8]>,                         // the build, as `temper --version` prints it after "temper "
   }
@@ -42,6 +43,7 @@ The TUI's host and seam are split from [the TUI](README.md).
       pub keep: Option<Option<skein_lib::Secret>>,    // the credential to write; Some(None) erases it
       pub note: Option<temper_client_tui::Note>,      // the origin's sign-in to write (6.12)
       pub address: Option<temper_client_tui::Origin>, // the origin signed in to (6.12)
+      pub visited: Option<u32>,                       // the project visited, when it changes
       pub local: bool,                                // the engine's link file to read (6.12)
       pub open: Option<Box<[u8]>>,                    // an address for a browser
       pub listen: bool,                               // the loopback listener to open
@@ -71,7 +73,8 @@ The TUI's host and seam are split from [the TUI](README.md).
   (on Linux, `XDG_RUNTIME_DIR` absolute; on macOS, always), whether it
   is on a box (`directory.md`, 1, *On a box*), the small
   store's records and the credential as the native shell loaded them,
-  the note as the binary read it for this address (2), whether the
+  the note as the binary read it for this address (2), the project
+  last visited there as the binary read it (`directory.md`, 1), whether the
   terminal draws the header's mark, `plain` where `TERM_PROGRAM` is
   `Apple_Terminal`, and the build the header names, `temper-version`'s
   version and commit as `temper --version` prints them after "temper ",
@@ -108,7 +111,8 @@ The TUI's host and seam are split from [the TUI](README.md).
   theme (`theme.md`, *The theme chosen*); the
   credential to keep, or none to erase it; the note to write, when the
   sign-in's standing changes (`pages/README.md`); the address signed in to, once, the
-  first time the link is live with a party; the engine's link file to
+  first time the link is live with a party; the project visited, when it
+  changes (*The project visited*, below); the engine's link file to
   read, each time the TUI signs in from it (`pages/README.md`); an address for a
   browser to open, once for each approval asked (`../sign-in.md`, 1.1); the
   loopback listener to open, for each one-click ask, and to close, once
@@ -164,10 +168,11 @@ The TUI's host and seam are split from [the TUI](README.md).
   the tree the next key reads.
 - **Its pages:** the root starts at `Inbox { filter: ALL }`, as `temper-box
   open`'s does, and the host moves it:
-  - *to the launchpad,* `Went(Home { project })`, the first of `me`'s
-    projects in `me`'s order, after the report in which the link is live
-    with `me` read and naming a project while the root is still at its
-    start's address; until then, and while `me` names none, the root
+  - *to the launchpad,* `Went(Home { project })`, the project last
+    visited (*The project visited*, below) while `me` names it, and
+    otherwise the first of `me`'s projects in `me`'s order, after the
+    report in which the link is live with `me` read and naming a project
+    while the root is still at its start's address; until then, and while `me` names none, the root
     stays there and the TUI draws the launchpad with no project (`pages/launchpad.md`, 7),
     or in front of a box the welcome (`box.md`);
   - *where the root asks:* a `Request::Show` or a replacing one, a chat
@@ -199,6 +204,17 @@ The TUI's host and seam are split from [the TUI](README.md).
   Every other duty of the root's but its requests to the native shell,
   `KeepLook` and `Screen` among them, is the browser's and is dropped,
   as `temper-box open` drops them.
+- **The project visited** (the user's word of 2026-12-02, "save the
+  last visited project"): the project whose launchpad, chat or talk the
+  TUI draws: `Home { project }`'s, with a project, a talk's `Talk {
+  project, .. }`'s, and a chat's, its task's project once its row is
+  read; another screen, the welcome or the sign-in, visits none and
+  keeps the one before. The host
+  keeps the last one, at first `Start.project`; after each report, a
+  project visited other than the one it keeps is the duty `visited`,
+  and the one it keeps from then, so the start going back to the
+  launchpad (*Its pages*) goes to it while `me` names it. Once closed,
+  the binary keeps the last `visited` as `directory.md`, 1 says.
 - **The look:** right after `Start` the host gives the root `Event::LookKept
   { look: Look { terminal: true, theme, font: Font::DejaVu } }`, `theme`
   the scheme of the theme kept (`theme.md`, *The theme chosen*), and again
@@ -210,8 +226,10 @@ The TUI's host and seam are split from [the TUI](README.md).
   theme drawn from then on (`theme.md`).
 - **The launchpad's reads:** right after that first `LookKept` the host
   gives the root `Event::Launchpad`, once, so that the root's Home
-  reads across the person's projects (`pages/launchpad.md`, 2). No other shell
-  gives it.
+  holds the launchpad's reads (`pages/launchpad.md`, 2); and
+  `Event::Projects { open }` as the list of projects comes and goes
+  (`pages/launchpad.md`, 7, *Another project*). No other shell gives
+  either.
 - **The TUI's events** and what the host does with each, by screen (`pages/README.md`; `pages/launchpad.md`):
 
   | Event | Does |
@@ -221,14 +239,14 @@ The TUI's host and seam are split from [the TUI](README.md).
   | `TypeCode` | at a name, the sign-in screen's "Type a code instead" pressed while a one-click ask waits (`pages/sign-in.md`, 3): the duty `unlisten`, and a typed code's ask, `Event::AskApproval { port: None }`, for which no tab opens |
   | `Send` | the box's Enter (`pages/README.md`, 1, *The box*): before the sign-in lands, words that begin a command offered then (`/theme`, `/help`, `/log` in front only, or `/quit`) press it as once signed in, with `/exit` sent whole as `/quit`. Any other words give only the notice "Still signing in" and stay in the box (`pages/README.md`, 1, *Typed before the sign-in lands*); words that begin a command the TUI offers press it, as `Command` or `Own`, `/exit` whole as `/quit`, or on a talk as `Leave`; the name of `/draft`, `/change`, `/ask` or `/tell`, where the screen offers it, followed by white space alone, as that name pressed, `Own { command }`; in a place not yet started, words that begin no command as that place's `NAME WORDS` on the screen under it, and empty words or white space alone nothing (`pages/README.md`, 2, *Not yet started*); words that begin with "/", hold no white space and begin none, `terminal::Act::Dismiss` and the TUI's notice of an unknown command (`pages/README.md`, 1, *The notice*); the chat's question standing, `needs::Act::OpenReply`, `Act::CardWords` and `needs::Act::SendReply` for its object, then `Act::MessageWords` with no words; with no project, nothing; else `Act::StartChat` on the launchpad, `Act::Send` on a chat or a talk |
   | `Command { command }` | `Exit`, the TUI's `/quit`, closes (4); `New` goes to the launchpad; any other `Act::Terminal(terminal::Act::Run { command })`, `Pause` from Esc on a chat too (`pages/README.md`, 1, *← at its start* and *Esc*) |
-  | `Act { act }` | a list's choice, the root's act as the view bound it: `choice::Act::Model` or `Effort`, `Act::Go`, `Act::Confirm` or `Cancel`, `needs::Act::Choose`; `Act::Confirm` taken on a chat's `/close` keeps the chat as closed by the person, and the root's answer done to that close goes to the launchpad, `Went(Home { project })`, with the chat closed's notice (`pages/chat.md`, 1, *Closing*); and Enter or Right on a chat's row of the launchpad's list, `Act::Go` to its `Chat { task }`, or on a role's, to its `Talk { project, task }` (`pages/launchpad.md`, 7, *The list*) |
+  | `Act { act }` | a list's choice, the root's act as the view bound it: `choice::Act::Model` or `Effort`, `Act::Go`, `Act::Confirm` or `Cancel`, `needs::Act::Choose`; `Act::Confirm` taken on a chat's `/close` keeps the chat as closed by the person, and the root's answer done to that close goes to the launchpad, `Went(Home { project })`, with the chat closed's notice (`pages/chat.md`, 1, *Closing*); Enter or Right on a chat's row of the launchpad's list, `Act::Go` to its `Chat { task }`, or on a role's, to its `Talk { project, task }` (`pages/launchpad.md`, 7, *The list*); and Enter on the list of projects, `Act::Go` to that project's `Home { project }`, the box cleared (`pages/launchpad.md`, 7, *Another project*) |
   | `Aside { object }` | "Tell it something else", or Esc or words typed on the chat's question: the TUI sets that question aside (`pages/README.md`); "Not now", Esc or words typed on a talk's proposal: the TUI sets that card aside (`pages/talk.md`) |
   | `Accept { object, revision }` | "Accept it" on a talk's proposal: the root's `Act::Decide { object, revision, act: Accept }`, then `Act::Confirm` (`pages/talk.md`, 1, *A proposal in place*) |
   | `Leave` | Left at a talk's box's start with no list the person opened, or `/exit` sent whole on a talk: the notice of a talk left while the person's talk is open, then `Went(Home { project })`, the talk's project (`pages/talk.md`, 1, *Leaving*) |
   | `Dismiss` | Esc on a command's list: `Act::Terminal(terminal::Act::Dismiss)`, clearing the launchpad's row picked too |
   | `Picked { row }` | on the launchpad, Up or Down from the box into its list and the list's moves, `Some(ROW)` the row they reach, the list holding the focus; Esc there, Up at its first row, Down past its last row, a key that types there, or a row no longer drawn, `None`, the focus back in the box, but words typed beginning with "/" keep the row as the object in focus (`pages/launchpad.md`, 7, *The list*) |
   | `WalkFrom { object }` | Enter or Right on a need's row of the launchpad's list: the walk, that need first (`pages/launchpad.md`, 6) |
-  | `Own { command }` | one of the TUI's own commands pressed or sent alone (`pages/README.md`, *The TUI's own commands*), `Own::Draft`, `Change`, `Ask` or `Tell` going to its place not yet started, the screen's words kept for it (`pages/README.md`, 1, *Its words kept*), the row picked cleared and a walk ended (`pages/README.md`, 2, *Not yet started*), `Brief` the note, `Needs` the walk, `Open` the object in focus opened, `Web`, in front, the box's printed link opened while live, else the web's Home (`box.md`, *`/web`, temper in the browser*), `Talk` its list opened, a choice there `Act::Go` to the role's `Talk`, `Theme` the theme's list opened (`pages/README.md`, *`/theme`*); Enter or Right on a Start row of the launchpad's list makes its command's `Own` |
+  | `Own { command }` | one of the TUI's own commands pressed or sent alone (`pages/README.md`, *The TUI's own commands*), `Own::Draft`, `Change`, `Ask` or `Tell` going to its place not yet started, the screen's words kept for it (`pages/README.md`, 1, *Its words kept*), the row picked cleared and a walk ended (`pages/README.md`, 2, *Not yet started*), `Brief` the note, `Needs` the walk, `Open` the object in focus opened, `Web`, in front, the box's printed link opened while live, else the web's Home (`box.md`, *`/web`, temper in the browser*), `Talk` its list opened, a choice there `Act::Go` to the role's `Talk`, `Project` "/project " left in the box, so the list of projects stands, `Theme` the theme's list opened (`pages/README.md`, *`/theme`*); Enter or Right on a Start row of the launchpad's list makes its command's `Own` |
   | `Back` | Left at a place not yet started's box's start with no list standing: the place ends, starting nothing, and a root its refused start left at `NewChat` goes to `Home { project }` (`pages/README.md`, 2, *Not yet started*); Left at a chat's box's start, a design session's and an ended chat's among them: to the launchpad as `New` does, wanting the chat's row (`pages/launchpad.md`, 7, *Back from a chat*) |
   | `Theme { choice }` | on the theme's list, `Some(choice)` taken: the host draws in it, keeps it (`theme.md`, *The theme chosen*) and gives its notice; `None`, Esc there: the list lowered |
   | `Open { address }` | a page opened through the opener, the whole address the view made: Enter or Right on the goal's row of the launchpad's list, a sign-off's "Review on FORGE ↗", "Open it on the web" (`pages/launchpad.md`, 4 and 6) |
@@ -237,7 +255,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   | `Calls` | Ctrl-t on a chat or a talk: every call shown, or hidden again, the TUI's state for its run (`Tui::calls_shown`, `pages/chat.md`, 1, *Every call shown*) |
 
   `Send` on the launchpad also takes `/draft WORDS`,
-  `/ask WORDS` and `/talk WORDS` before the root's commands
+  `/ask WORDS`, `/talk WORDS` and `/project WORDS` before the root's commands
   (`pages/README.md`, 2, *The TUI's own commands*), and no other
   command's name with words after it (`pages/README.md`, 2, *Words
   after a command that takes none*), and, with the walk's question set aside, answers it in
@@ -275,13 +293,16 @@ The TUI's host and seam are split from [the TUI](README.md).
   `pages/sign-in.md`, 4);
   `Report` gains `Front` (`box.md`) and, in front, `Lent`, and `Duties`
   gains `lend` and `unlend`, its one lent terminal's (`box.md`, *Lending
-  its terminal*); the root is given `Event::Lends` once in front. Following a
+  its terminal*); the root is given `Event::Lends` once in front;
+  `Start` gains `project` and `Duties` gains `visited`, the project
+  kept (*The project visited*). Following a
   `Show`, the look, `/theme`'s list and the theme taken, `/new`, `/quit`
   and the notice's time are
   the host's own steps on the root and the TUI's state, and closing is
   the duty `close` it has; the `theme` record crosses to the run as a
   `Save` among `asked` (`theme.md`, *The theme chosen*), the root is given
-  `Event::Launchpad` once (*The launchpad's reads*), and nothing else new
+  `Event::Launchpad` once and `Event::Projects` as the list of projects
+  comes and goes (*The launchpad's reads*), and nothing else new
   crosses.
 - **Shaped for the recording now:** a recording is the start's facts,
   then turn by turn the clocks, each report with its duties, each key

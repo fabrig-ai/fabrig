@@ -236,6 +236,7 @@ impl World {
             boxed: true,
             link_file: link.map(Into::into),
             note,
+            project: None,
             files: note_root,
             depth: Depth::Indexed,
             size: SIZE,
@@ -418,7 +419,12 @@ impl World {
         }
         self.files.close(parent);
         self.files.close(root);
-        self.run.prepared_origin(Ok(PreparedOrigin { directory: HANDED_DIRECTORY.into(), theme: None, note: None }));
+        self.run.prepared_origin(Ok(PreparedOrigin {
+            directory: HANDED_DIRECTORY.into(),
+            theme: None,
+            note: None,
+            project: None,
+        }));
     }
 
     fn inspect_submissions(&mut self) {

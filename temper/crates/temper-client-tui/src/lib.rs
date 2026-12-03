@@ -22,7 +22,7 @@ pub use approval::{approval_address, may_ask_again, may_type_instead};
 pub use box_line::BoxLine;
 pub use box_stage::{BoxEnd, BoxStage};
 pub use choices::{ReplyChoice, ReplyChoices, reply_choices};
-pub use event::{EXIT, Event, LOG_COMMAND, Own, QUIT, Row, WalkStep, command_name};
+pub use event::{EXIT, Event, LOG_COMMAND, Own, PROJECT_INPUT, QUIT, Row, WalkStep, command_name};
 pub use limits::limits;
 pub use marks::marked;
 pub use note::Note;
@@ -33,11 +33,11 @@ pub use state::{
 };
 pub use theme::{Scheme, theme};
 pub use view::copy::sync_offers;
-pub use view::foot::lists::landing_command;
+pub use view::foot::lists::{landing_command, project_choice};
 pub use view::{
     Arrow, HALVES, View, arrow, attended_chat, back, build, calls_key, escape, event, focus, goal_offered, landing,
-    offered, offered_own, pane_key, picked_closable_chat, refused, rename_target, reply_number, sign_in_drawn,
-    work_runs,
+    offered, offered_own, page_drawn, pane_key, picked_closable_chat, refused, rename_target, reply_number,
+    sign_in_drawn, work_runs,
 };
 
 #[cfg(test)]

@@ -39,16 +39,9 @@ const NEED_DUE: Wall = Wall::from_nanos(582 * MINUTE + 1);
 const BRIEF_AT: u64 = 462 * MINUTE;
 const SENTENCE: &str = "3 changes landed overnight.";
 const LEDE: &str = "csv-export is two of three tasks in; one waits on you.";
-const SHOP_LEDE: &str = "Coupons are two of three in. One awaits review.";
-const JOINED_BRIEFS: &str = "shop: One change landed in shop. Hello: 3 changes landed overnight.";
-const CLOSED_BYLINE: &str = "written by the status agent 08:00 · /brief";
-const OPENED_BRIEFS: [&str; 5] = [
-    "shop: One change landed in shop.",
-    SHOP_LEDE,
-    "Hello: 3 changes landed overnight.",
-    LEDE,
-    "written by the status agent 08:00",
-];
+const CLOSED_BYLINE: &str = "written by the status agent 07:42 · /brief";
+const OPENED_BRIEF: [&str; 3] = [SENTENCE, LEDE, "written by the status agent 07:42"];
+const THIRD_PROJECT: u32 = 3;
 
 fn status(brief: bool) -> w::ProjectStatus {
     w::ProjectStatus {
@@ -104,8 +97,9 @@ pub(super) fn line(task: u64, title: &[u8], activity: u64, ended: bool) -> c::Ta
     row.last_activity = Wall::from_nanos(activity);
     row
 }
-fn me() -> c::Me {
-    let mut me = f::me(&[b"Hello", b"Demo"]);
+fn me(third_project: bool) -> c::Me {
+    let names = [b"Hello".as_slice(), b"shop", b"docs"];
+    let mut me = f::me(if third_project { &names } else { &names[..2] });
     me.party.number = PARTY;
     me.deployment_role = Some(c::HeldRole::Owner);
     let mut goal = super::foot::template(jig_client::shapes::GOAL);
@@ -178,10 +172,10 @@ fn home_projects(
     playground: Option<(Option<u32>, w::PlaygroundState)>,
     address: Address,
     lede: &[u8],
-    across: bool,
+    third_project: bool,
 ) -> Domain {
     let needs = if needs { entries() } else { List::with_capacity(0) };
-    home_team(brief, chats, goals, &needs, playground, address, lede, across, None)
+    home_team(brief, chats, goals, &needs, playground, address, lede, third_project, None)
 }
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
 fn home_team(
@@ -192,10 +186,10 @@ fn home_team(
     playground: Option<(Option<u32>, w::PlaygroundState)>,
     address: Address,
     lede: &[u8],
-    across: bool,
+    third_project: bool,
     team: Option<team::Fixture<'_>>,
 ) -> Domain {
-    read_home(brief, chats, goals, needs, playground, address, lede, across, team, None)
+    read_home(brief, chats, goals, needs, playground, address, lede, third_project, team, None).0
 }
 
 // A start fixture sees each delivery separately and can hold the project's findings.
@@ -312,15 +306,28 @@ fn read_home(
     playground: Option<(Option<u32>, w::PlaygroundState)>,
     address: Address,
     lede: &[u8],
-    across: bool,
+    third_project: bool,
     team: Option<team::Fixture<'_>>,
     mut loading: Option<&mut Loading>,
-) -> Domain {
+) -> (Domain, Option<skein_lib::Token>) {
     let chat = address == (Address::Chat { task: CHAT });
     let mut playground = playground;
-    let mut root = f::signed_out();
+    let mut limits = f::limits();
+    if third_project {
+        limits.client.domain.projects = THIRD_PROJECT;
+    }
+    let mut root = d::unlinked(&limits, f::SEED);
+    let event = |root: &mut Domain, event| {
+        let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits };
+        let mut out = Queue::uncapped();
+        d::step(root, &env, event, &mut out);
+        d::settle(root, &env, &mut out);
+        out
+    };
+    let client = |root: &mut Domain, step| event(root, Event::Client { event: step });
+    client(&mut root, jig_client::Event::StartUnlinked { kept: List::with_capacity(0) });
     if chat {
-        f::event(
+        event(
             &mut root,
             Event::LookKept {
                 look: d::pages::terminal::Look {
@@ -332,28 +339,24 @@ fn read_home(
             },
         );
     }
-    f::event(&mut root, Event::Launchpad);
-    let mut out = f::event(
+    event(&mut root, Event::Launchpad);
+    let mut out = event(
         &mut root,
         Event::Start { address, kept: List::with_capacity(0), with: Some(jig_client::With::Transport) },
     );
-    append(&mut out, f::client(&mut root, jig_client::Event::Up { up: Up::Served { served: true } }));
-    let me_opened = {
-        let mut me = me();
-        if across {
-            me.projects.get_mut(1).unwrap().name = c::DocumentText::complete(
-                c::Text::new(b"shop".as_slice().into(), f::limits().client.domain.text).unwrap(),
-            );
-        }
-        Up::Watched { watch: skein_lib::Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) }
+    append(&mut out, client(&mut root, jig_client::Event::Up { up: Up::Served { served: true } }));
+    let me_opened = Up::Watched {
+        watch: skein_lib::Token::new(0),
+        event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me(third_project)))),
     };
-    let mut me_output = f::client(&mut root, jig_client::Event::Up { up: me_opened });
+    let mut me_output = client(&mut root, jig_client::Event::Up { up: me_opened });
     while let Some(request) = me_output.pop() {
         out.push(request);
     }
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
     }
+    let mut rail = None;
     while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
@@ -419,60 +422,25 @@ fn read_home(
                     c::WaitsOn::Party { whom: c::Whom::Person(PARTY), task, kind: c::WaitedFor::Question, entries: 1 };
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(document))) }
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { project, .. }), .. } => {
                 if brief.is_none() && !chat {
                     continue;
                 }
-                let mut document = inbox();
-                if !needs.is_empty() {
-                    document.needs = needs.clone();
-                    if across {
-                        for (index, entry) in document.needs.iter_mut().enumerate() {
-                            if !chat || index == 1 {
-                                entry.project = Some(OTHER_PROJECT);
-                            }
-                        }
-                    }
-                    document.cached_needs = document.needs.len();
+                if project.is_none() {
+                    rail = Some(watch);
                 }
-                Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))) }
+                inbox_delivery(watch, matching_needs(needs, project))
             }
             Down::Open { watch, subject, .. }
-                if Some(&subject) == d::forge::status::watch(PROJECT, &f::limits().forge).as_ref()
-                    || (across
-                        && Some(&subject) == d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).as_ref()) =>
+                if Some(&subject) == d::forge::status::watch(PROJECT, &limits.forge).as_ref() =>
             {
                 let Some(brief) = brief else { continue };
-                let status = status(brief);
-                let mut parts = status;
-                let other = Some(&subject) == d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).as_ref();
-                if other {
-                    parts.project = OTHER_PROJECT;
-                    parts.landed = 5;
-                    parts.seen = 2;
-                    parts.main = 1;
-                    parts.seen_main = u64::from(!brief);
-                    parts.last_main = Some(NOW.as_nanos().saturating_sub(MINUTE));
+                let mut status = status(brief);
+                if let Some(brief) = &mut status.brief {
+                    brief.points = List::from_boxed(Box::new([SENTENCE.as_bytes().into(), lede.into()]));
                 }
-                if let Some(brief) = parts.brief {
-                    let mut brief = brief;
-                    brief.points = if other {
-                        List::from_boxed(Box::new([
-                            b"One change landed in shop.".as_slice().into(),
-                            SHOP_LEDE.as_bytes().into(),
-                        ]))
-                    } else {
-                        List::from_boxed(Box::new([SENTENCE.as_bytes().into(), lede.into()]))
-                    };
-                    if other {
-                        brief.at = 480 * MINUTE;
-                        brief.landed = 4;
-                        brief.main = 1;
-                    }
-                    parts.brief = Some(brief);
-                }
-                let record = family(wire::project_status(&parts));
-                assert!(d::forge::status::document(&record, f::limits().forge).is_some(), "status decodes");
+                let record = family(wire::project_status(&status));
+                assert!(d::forge::status::document(&record, limits.forge).is_some(), "status decodes");
                 Up::FamilyDelivered { watch, record, digest: [0; 32] }
             }
             // The start's all-read fixtures receive an empty, whole approvals answer.
@@ -540,13 +508,7 @@ fn read_home(
                     result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(
                         c::InboxPage {
                             rows: if group == c::InboxReadGroup::Needs {
-                                let mut entries = needs.clone();
-                                if across {
-                                    for entry in entries.iter_mut() {
-                                        entry.project = Some(OTHER_PROJECT);
-                                    }
-                                }
-                                entries
+                                needs.clone()
                             } else {
                                 List::with_capacity(0)
                             },
@@ -559,9 +521,7 @@ fn read_home(
                 }
             }
             Down::Send { attempt, request, .. }
-                if Some(&request) == d::forge::status::ask(PROJECT, &f::limits().forge).as_ref()
-                    || (across
-                        && Some(&request) == d::forge::status::ask(OTHER_PROJECT, &f::limits().forge).as_ref()) =>
+                if Some(&request) == d::forge::status::ask(PROJECT, &limits.forge).as_ref() =>
             {
                 Up::Answer {
                     attempt,
@@ -572,48 +532,18 @@ fn read_home(
                     })))),
                 }
             }
-            Down::Read { read, what: Readable::Jig(c::Read::Question { task, message }) } => {
-                let mut chip = task_document().chip;
-                chip.task = task;
-                chip.title = c::DocumentText::complete(
-                    c::Text::new(b"csv-export".as_slice().into(), f::limits().client.domain.text).unwrap(),
-                );
-                Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Question(Box::new(
-                        c::Question {
-                            task: chip,
-                            from: None,
-                            message,
-                            words: c::DocumentText::complete(
-                                c::Text::new(b"comma or semicolon?".as_slice().into(), f::limits().client.domain.text)
-                                    .unwrap(),
-                            ),
-                            since: Wall::EPOCH,
-                            acts: List::from_boxed(Box::new([c::Offered {
-                                act: c::ActKind::Answer,
-                                admission: c::Admission::Allowed,
-                                effect: None,
-                            }])),
-                            ending: None,
-                        },
-                    )))),
-                }
-            }
-            Down::Read { read, what: Readable::Jig(c::Read::Escalation { task }) } => {
-                let mut document = task_document();
-                document.chip.task = task;
-                document.chip.title = c::DocumentText::complete(
-                    c::Text::new(b"Held task".as_slice().into(), f::limits().client.domain.text).unwrap(),
-                );
-                document.hold = None;
-                Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Escalation(Box::new(
-                        c::Escalation { task: Box::new(document), acts: List::with_capacity(0) },
-                    )))),
-                }
-            }
+            Down::Read { read, what: Readable::Jig(c::Read::Question { task, message }) } => Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Question(Box::new(
+                    question_card(task, message),
+                )))),
+            },
+            Down::Read { read, what: Readable::Jig(c::Read::Escalation { task }) } => Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Escalation(Box::new(held_card(
+                    task,
+                ))))),
+            },
             Down::Save { .. }
             | Down::Erase { .. }
             | Down::Send { .. }
@@ -628,27 +558,74 @@ fn read_home(
             assert!(loading.findings.replace(up).is_none(), "one findings document is held back");
             continue;
         }
-        append(&mut out, f::client(&mut root, jig_client::Event::Up { up }));
+        append(&mut out, client(&mut root, jig_client::Event::Up { up }));
         if let Some(loading) = &mut loading {
             loading.frame_after(&root, kind);
         }
     }
-    root
+    (root, rail)
 }
 fn task_document() -> c::Task {
     let bounds =
         jig_client_protocol_link::Limits::new(f::limits().client.domain, f::limits().client.exchanges).unwrap();
     jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &bounds).unwrap()
 }
+fn inbox_delivery(watch: skein_lib::Token, rows: List<c::InboxEntry>) -> Up {
+    let mut document = inbox();
+    document.cached_needs = rows.len();
+    document.needs = rows;
+    Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))) }
+}
+fn matching_needs(needs: &List<c::InboxEntry>, project: Option<u32>) -> List<c::InboxEntry> {
+    let mut rows = List::with_capacity(needs.len());
+    for entry in needs {
+        if project.is_none() || project == entry.project {
+            rows.push(entry.clone()).unwrap();
+        }
+    }
+    rows
+}
+fn question_card(task: u64, message: u64) -> c::Question {
+    let mut chip = task_document().chip;
+    chip.task = task;
+    chip.title = c::DocumentText::complete(
+        c::Text::new(b"csv-export".as_slice().into(), f::limits().client.domain.text).unwrap(),
+    );
+    c::Question {
+        task: chip,
+        from: None,
+        message,
+        words: c::DocumentText::complete(
+            c::Text::new(b"comma or semicolon?".as_slice().into(), f::limits().client.domain.text).unwrap(),
+        ),
+        since: Wall::EPOCH,
+        acts: List::from_boxed(Box::new([c::Offered {
+            act: c::ActKind::Answer,
+            admission: c::Admission::Allowed,
+            effect: None,
+        }])),
+        ending: None,
+    }
+}
+fn held_card(task: u64) -> c::Escalation {
+    let mut document = task_document();
+    document.chip.task = task;
+    document.chip.title = c::DocumentText::complete(
+        c::Text::new(b"Held task".as_slice().into(), f::limits().client.domain.text).unwrap(),
+    );
+    document.hold = None;
+    c::Escalation { task: Box::new(document), acts: List::with_capacity(0) }
+}
 fn entries() -> List<c::InboxEntry> {
     let mut entries = List::with_capacity(f::limits().client.domain.rows);
-    for (number, object) in
-        [(CHAT, c::InboxObject::Question { message: 1 }), (ENDED_CHAT, c::InboxObject::Escalation { revision: 1 })]
-    {
+    for (number, object, card) in [
+        (CHAT, c::InboxObject::Question { message: 1 }, c::Card::Question(Box::new(question_card(CHAT, 1)))),
+        (ENDED_CHAT, c::InboxObject::Escalation { revision: 1 }, c::Card::Escalation(Box::new(held_card(ENDED_CHAT)))),
+    ] {
         entries
             .push(c::InboxEntry {
                 parts: List::with_capacity(0),
-                card: None,
+                card: Some(card),
                 reply: None,
                 task: c::TaskLink::Stored { number, status: None },
                 project: Some(PROJECT),
@@ -703,10 +680,11 @@ fn start_home(loading: &mut Loading) -> Domain {
         None,
         Address::Home { project: PROJECT },
         LEDE.as_bytes(),
-        true,
+        false,
         Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: false }),
         Some(loading),
     )
+    .0
 }
 fn all_start_reads() -> Domain {
     start_home(&mut Loading { staged: None, hold_findings: false, findings: None })
@@ -746,7 +724,7 @@ fn the_start_draws_all_sections_after_its_last_answer() {
     for head in [b"Where you left off".as_slice(), b"Needs you", b"Team on Hello", b"Start"] {
         f::find(staged.view.tree(), Role::Paragraph, head);
     }
-    f::find(staged.view.tree(), Role::Paragraph, JOINED_BRIEFS.as_bytes());
+    f::find(staged.view.tree(), Role::Paragraph, SENTENCE.as_bytes());
     let together = body(staged.view.tree());
     let mut at_once = f::view();
     frame_at(&mut at_once, &mut live_at(NOW), &all_start_reads(), NOW);
@@ -892,7 +870,7 @@ fn the_launchpad_says_each_state() {
             "design session",
             &session,
             &ordinary,
-            &["Where you left off", "Hello   Away mode, a design session · today 00:00 · waiting on you"][..],
+            &["Where you left off", "Away mode, a design session · today 00:00 · waiting on you"][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
         ),
         (
@@ -902,10 +880,10 @@ fn the_launchpad_says_each_state() {
             &[
                 "This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it.",
                 "Where you left off",
-                "Hello   Away mode, a chat · today 00:00 · waiting on you",
+                "Away mode, a chat · today 00:00 · waiting on you",
                 "Needs you",
-                "? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago",
-                "• Hello   Held task: Held task  /needs walks them",
+                "? csv-export: comma or semicolon? · asked 9 h 42 min ago",
+                "• Held task: Held task  /needs walks them",
             ][..],
             Some(Wall::from_nanos(583 * MINUTE)),
         ),
@@ -914,22 +892,22 @@ fn the_launchpad_says_each_state() {
             &other_playground,
             &ordinary,
             &[
-                "3 pieces of work landed in Hello. Nothing needs you.",
-                "Hello: 3 changes landed overnight.",
+                "Three pieces of work landed since you last looked. Nothing needs you.",
+                "3 changes landed overnight.",
                 "written by the status agent 07:42 · /brief",
             ][..],
-            Some(Wall::from_nanos(1440 * MINUTE)),
+            Some(Wall::from_nanos(583 * MINUTE)),
         ),
         (
             "the playground starting",
             &starting_playground,
             &ordinary,
             &[
-                "3 pieces of work landed in Hello. Nothing needs you.",
-                "Hello: 3 changes landed overnight.",
+                "Three pieces of work landed since you last looked. Nothing needs you.",
+                "3 changes landed overnight.",
                 "written by the status agent 07:42 · /brief",
             ][..],
-            Some(Wall::from_nanos(1440 * MINUTE)),
+            Some(Wall::from_nanos(583 * MINUTE)),
         ),
         (
             "needs read",
@@ -938,8 +916,8 @@ fn the_launchpad_says_each_state() {
             &[
                 "The last piece of work landed 2 hours ago. Two things need you.",
                 "Needs you",
-                "? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago",
-                "• Hello   Held task: Held task  /needs walks them",
+                "? csv-export: comma or semicolon? · asked 9 h 42 min ago",
+                "• Held task: Held task  /needs walks them",
             ][..],
             Some(Wall::from_nanos(583 * MINUTE)),
         ),
@@ -948,7 +926,7 @@ fn the_launchpad_says_each_state() {
             "notes follow sections",
             &left,
             &noted,
-            &["Where you left off", "Hello   Away mode, a chat · today 00:00 · waiting on you"][..],
+            &["Where you left off", "Away mode, a chat · today 00:00 · waiting on you"][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
         ),
         (
@@ -956,11 +934,11 @@ fn the_launchpad_says_each_state() {
             &brief,
             &ordinary,
             &[
-                "3 pieces of work landed in Hello. Nothing needs you.",
-                "Hello: 3 changes landed overnight.",
+                "Three pieces of work landed since you last looked. Nothing needs you.",
+                "3 changes landed overnight.",
                 "written by the status agent 07:42 · /brief",
             ][..],
-            Some(Wall::from_nanos(1440 * MINUTE)),
+            Some(Wall::from_nanos(583 * MINUTE)),
         ),
         (
             "no brief",
@@ -974,7 +952,7 @@ fn the_launchpad_says_each_state() {
             "left off skips ended and sorts activity",
             &left,
             &ordinary,
-            &["Where you left off", "Hello   Away mode, a chat · today 00:00 · waiting on you"][..],
+            &["Where you left off", "Away mode, a chat · today 00:00 · waiting on you"][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
         ),
         (
@@ -983,8 +961,8 @@ fn the_launchpad_says_each_state() {
             &ordinary,
             &[
                 "Where you left off",
-                "Hello   Away mode, a chat · today 00:00 · waiting on you",
-                "Hello   Older, a chat · today 00:00 · waiting on you",
+                "Away mode, a chat · today 00:00 · waiting on you",
+                "Older, a chat · today 00:00 · waiting on you",
             ][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
         ),
@@ -1099,8 +1077,8 @@ fn the_launchpad_says_each_state() {
     tui.step(Told::Brief);
     let part = launchpad::read(&brief, &tui, view.words(), NOW);
     let expected = [
-        ("3 pieces of work landed in Hello. Nothing needs you.", None),
-        ("Hello: 3 changes landed overnight.", None),
+        ("Three pieces of work landed since you last looked. Nothing needs you.", None),
+        ("3 changes landed overnight.", None),
         (LEDE, None),
         ("written by the status agent 07:42", Some(look::BYLINE)),
     ];
@@ -1118,14 +1096,15 @@ fn follow_at_the_bound() {
     use temper_client_view_kit::needs::{FOLLOW_SHORT, FOLLOW_TITLE, approvals_with_follows, follow_need};
     const ONE_HOUR_AGO: Wall = Wall::from_nanos((582 - 60) * MINUTE);
     let mut root = home(Some(false), &[]);
-    let follow = d::forge::approvals::FollowNeed { since: ONE_HOUR_AGO, bound: NEED_DUE, ..follow_need() };
+    let follow =
+        d::forge::approvals::FollowNeed { project: PROJECT, since: ONE_HOUR_AGO, bound: NEED_DUE, ..follow_need() };
     approvals_with_follows(&mut root, &[], 0, &[follow]);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns: 150 });
     let mut view = build(&root, &tui);
     let before = body(view.tree());
     let expected = skein_lib::bytes::concat(&[
-        "• Demo   ".as_bytes(),
+        "• ".as_bytes(),
         FOLLOW_TITLE.as_bytes(),
         b": ",
         FOLLOW_SHORT.as_bytes(),
@@ -1181,8 +1160,8 @@ fn needs_at_the_bound() {
     let mut view = build(&root, &tui);
     let before = body(view.tree());
     for (mark, line) in [
-        ("? ", "? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago"),
-        ("✓ ", "✓ Hello   A change: Approve A change on Forgejo · asked 9 h 42 min ago"),
+        ("? ", "? csv-export: comma or semicolon? · asked 9 h 42 min ago"),
+        ("✓ ", "✓ A change: Approve A change on Forgejo · asked 9 h 42 min ago"),
     ] {
         let row = need_row_words(&before, mark.as_bytes());
         assert!(row.starts_with(line.as_bytes()), "before bound: {row:?}");
@@ -1193,8 +1172,8 @@ fn needs_at_the_bound() {
     let tree = view.tree();
     let after = body(tree);
     for (mark, line) in [
-        ("? ", "? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago · overdue"),
-        ("✓ ", "✓ Hello   A change: Approve A change on Forgejo · asked 9 h 42 min ago · overdue"),
+        ("? ", "? csv-export: comma or semicolon? · asked 9 h 42 min ago · overdue"),
+        ("✓ ", "✓ A change: Approve A change on Forgejo · asked 9 h 42 min ago · overdue"),
     ] {
         let row = need_row_words(&after, mark.as_bytes());
         assert!(row.starts_with(line.as_bytes()), "at the bound: {row:?}");
@@ -1241,19 +1220,9 @@ fn draw_states(failures: &mut List<&'static str>, mut words: crate::words::Words
     // Money, sign-off and proposal cards, and the six-card bound, are drawn from data.
     for (name, count, expected) in [
         ("zero needs", 0_u32, &[][..]),
-        ("question", 1, &["? Hello need 0 /needs walks them"][..]),
-        ("money", 2, &["? Hello need 0", "$ Hello need 1 /needs walks them"][..]),
-        (
-            "six needs",
-            SIX_NEEDS,
-            &[
-                "? Hello need 0",
-                "$ Hello need 1",
-                "✓ Hello need 2",
-                "• Hello need 3",
-                "• Hello need 4 /needs walks them",
-            ][..],
-        ),
+        ("question", 1, &["? need 0 /needs walks them"][..]),
+        ("money", 2, &["? need 0", "$ need 1 /needs walks them"][..]),
+        ("six needs", SIX_NEEDS, &["? need 0", "$ need 1", "✓ need 2", "• need 3", "• need 4 /needs walks them"][..]),
     ] {
         let mut part = launchpad::read(&root, &tui, &words, NOW);
         let mut needs = List::with_capacity(count);
@@ -1269,7 +1238,6 @@ fn draw_states(failures: &mut List<&'static str>, mut words: crate::words::Words
                         2 => NeedMark::SignOff,
                         _ => NeedMark::Other,
                     },
-                    project: b"Hello".as_slice().into(),
                     words: skein_lib::bytes::concat(&[b"need ", skein_lib::Decimal::of(u64::from(number)).as_bytes()]),
                 })
                 .unwrap();
@@ -1383,18 +1351,17 @@ fn the_launchpads_are_their_goldens() {
     goal.waits_on = c::WaitsOn::Nothing;
     goal.chip.phase = c::Phase::Running;
     goal.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
-    goal.project = OTHER_PROJECT;
-    let mut chat = line(CHAT, b"Away mode", 492 * MINUTE, false);
-    chat.project = OTHER_PROJECT;
-    let root = home_projects(
+    let chat = line(CHAT, b"Away mode", 492 * MINUTE, false);
+    let root = home_team(
         Some(true),
         &[chat],
         &[goal],
-        false,
+        &project_needs(true, false),
         None,
         Address::Home { project: PROJECT },
         LEDE.as_bytes(),
-        true,
+        false,
+        None,
     );
     let team_root = team::root(team::Fixture { roles: Some(&[b"Prover", b"Triager"]), areas: true, you: true });
     let (none, _) = f::live(Some(f::me(&[])));
@@ -1423,7 +1390,6 @@ fn the_launchpads_are_their_goldens() {
                 overdue: true,
                 since: Some(Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Question,
-                project: b"Hello".as_slice().into(),
                 words: b"csv-export: comma or semicolon?".as_slice().into(),
             }]);
             if size.columns == 110 {
@@ -1433,7 +1399,6 @@ fn the_launchpads_are_their_goldens() {
                         overdue: true,
                         since: Some(Wall::from_nanos(562 * MINUTE)),
                         mark: NeedMark::Question,
-                        project: b"Hello".as_slice().into(),
                         words: b"csv-export: comma or semicolon?".as_slice().into(),
                     },
                     launchpad::NeedRow {
@@ -1441,7 +1406,6 @@ fn the_launchpads_are_their_goldens() {
                         overdue: false,
                         since: Some(Wall::from_nanos(562 * MINUTE)),
                         mark: NeedMark::Money,
-                        project: b"shop".as_slice().into(),
                         words: b"Porter: raise its weekly budget?".as_slice().into(),
                     },
                     launchpad::NeedRow {
@@ -1449,7 +1413,6 @@ fn the_launchpads_are_their_goldens() {
                         overdue: true,
                         since: Some(Wall::from_nanos(562 * MINUTE)),
                         mark: NeedMark::SignOff,
-                        project: b"Hello".as_slice().into(),
                         words: b"Monthly totals: ready for review".as_slice().into(),
                     },
                     launchpad::NeedRow {
@@ -1457,7 +1420,6 @@ fn the_launchpads_are_their_goldens() {
                         overdue: false,
                         since: Some(Wall::from_nanos(562 * MINUTE)),
                         mark: NeedMark::Other,
-                        project: b"shop".as_slice().into(),
                         words: b"Proposal: review the new way".as_slice().into(),
                     },
                 ]);
@@ -1465,10 +1427,9 @@ fn the_launchpads_are_their_goldens() {
         }
         let count = u32::try_from(part.needs.len()).unwrap();
         if !empty && !name.starts_with("launchpad-team-") {
-            let mut facts = d::pages::all_home::facts(&root, NOW);
-            facts.needs = d::pages::home::Needs::Count { count, cut: false, findings: Counted::default() };
-            part.lines.get_mut(0).unwrap().words =
-                temper_client_view_parts::shared::all_home_headline(f::words().view(), &facts, NOW).0;
+            let facts = d::pages::home::facts(&root, PROJECT, NOW);
+            let needs = d::pages::home::Needs::Count { count, cut: false, findings: Counted::default() };
+            part.lines.get_mut(0).unwrap().words = launchpad::headline(&f::words(), b"Hello", &facts, needs, NOW).0;
         }
         views.push(draw(part, size.columns, count)).unwrap();
     }
@@ -1509,8 +1470,8 @@ fn rows_keep_their_hint_in_the_room() {
         (80, "Away mode", true, false),
         (80, "A long title with many words that would cross the end of the row and hide its hint", true, true),
         (40, "Away mode", false, true),
-        (56, "Away mode", false, true),
-        (57, "Away mode", true, true),
+        (48, "Away mode", false, true),
+        (49, "Away mode", true, true),
         (110, "A longer title", true, false),
         (80, "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé", true, true),
     ] {
@@ -1524,7 +1485,6 @@ fn rows_keep_their_hint_in_the_room() {
             overdue: false,
             since: None,
             mark: NeedMark::Question,
-            project: b"shop".as_slice().into(),
             words: title.as_bytes().into(),
         }]);
         let view = draw(part, columns, 1);
@@ -1594,14 +1554,22 @@ fn displayed_chats(view: &crate::View) -> List<u64> {
 }
 
 fn left_off_lines(view: &crate::View) -> List<Box<[u8]>> {
-    let mut lines = List::with_capacity(view.tree().len());
-    for node in view.tree().nodes() {
-        if node.role == Role::Item {
-            let line = f::text(view.tree(), node);
-            if line.starts_with(b"Hello   ") || line.starts_with(b"shop   ") {
-                lines.push(line).unwrap();
+    let tree = view.tree();
+    let mut lines = List::with_capacity(3);
+    for (index, node) in tree.nodes().iter().enumerate() {
+        if node.role != Role::Paragraph || f::text(tree, node).as_ref() != b"Where you left off" {
+            continue;
+        }
+        let list = index.checked_add(usize::try_from(node.size).unwrap()).unwrap();
+        let node = &tree.nodes()[list];
+        assert_eq!(node.role, Role::List);
+        let end = list.checked_add(usize::try_from(node.size).unwrap()).unwrap();
+        for item in &tree.nodes()[list..end] {
+            if item.role == Role::Item {
+                lines.push(f::text(tree, item)).unwrap();
             }
         }
+        break;
     }
     lines
 }
@@ -1612,7 +1580,7 @@ fn where_you_left_off_shows_the_chats_name() {
     let root = home(None, &[row]);
     let view = build(&root, &Tui::new(f::ADDRESS));
     let lines = left_off_lines(&view);
-    assert!(lines.get(0).expect("named chat row").starts_with("Hello   Away mode, a chat · ".as_bytes()));
+    assert!(lines.get(0).expect("named chat row").starts_with("Away mode, a chat · ".as_bytes()));
 }
 
 #[test]
@@ -1646,7 +1614,6 @@ fn the_left_off_chats_are_ordered_and_bounded() {
         assert_eq!(usize::try_from(part.left_off.len()).unwrap(), expected.len(), "{name} read bound");
         for (row, (_, at)) in part.left_off.iter().zip(expected) {
             assert_eq!(row.kind, launchpad::LeftKind::Chat { session: false }, "{name}");
-            assert_eq!(row.project.as_ref(), b"Hello", "{name}");
             assert_eq!(row.at.as_ref(), at.as_bytes(), "{name}");
         }
         let view = build(&root, &Tui::new(f::ADDRESS));
@@ -1657,7 +1624,7 @@ fn the_left_off_chats_are_ordered_and_bounded() {
                 f::text(view.tree(), f::find(view.tree(), Role::Text, title.as_bytes())).as_ref() == title.as_bytes(),
                 "{name}"
             );
-            assert!(line.starts_with(b"Hello   "), "{name}");
+            assert!(line.starts_with(title.as_bytes()), "{name}");
         }
         assert_eq!(f::count(view.tree(), Role::List), 2, "{name}");
         for node in view.tree().nodes() {
@@ -1728,7 +1695,6 @@ fn the_left_off_chats_are_ordered_and_bounded() {
         assert_eq!(usize::try_from(part.left_off.len()).unwrap(), expected.len(), "{name}");
         for (row, (task, kind)) in part.left_off.iter().zip(expected) {
             assert_eq!((row.task, row.kind), (*task, *kind), "{name}");
-            assert_eq!(row.project.as_ref(), b"Hello");
         }
     }
 }
@@ -1747,7 +1713,7 @@ fn list_home_with_chats(chats: &[c::TaskLine]) -> Domain {
         None,
         Address::Home { project: PROJECT },
         LEDE.as_bytes(),
-        true,
+        false,
         Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: true }),
     )
 }
@@ -2062,7 +2028,7 @@ fn the_picked_left_off_row_has_its_mark_and_paint() {
         let mut picked_row = None;
         for row in 0..size.rows {
             let cells = frame.row(row).unwrap();
-            if cells[11].glyph == 'N' {
+            if cells[3].glyph == 'N' {
                 picked_row = Some(cells);
                 break;
             }
@@ -2073,14 +2039,14 @@ fn the_picked_left_off_row_has_its_mark_and_paint() {
             (Some(_) | None, Some(_) | None) => None,
         };
         assert_eq!(row[1].glyph, if selected == Some(CHAT) { '❯' } else { ' ' });
-        assert_eq!(row[11].paint.fore, if selected == Some(CHAT) { Some(accent) } else { None });
+        assert_eq!(row[3].paint.fore, if selected == Some(CHAT) { Some(accent) } else { None });
         for cell in &row[1..79] {
             assert_eq!(cell.paint.back, band);
         }
         assert_eq!(row[0].paint.back, None);
         assert_eq!(row[79].paint.back, None);
         assert_eq!(
-            row[18].paint.fore,
+            row[10].paint.fore,
             Some(if selected == Some(CHAT) { accent } else { Rgb { red: 0x9a, green: 0x93, blue: 0x88 } })
         );
     }
@@ -2156,12 +2122,12 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Draft, Own::Ask, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Draft, Own::Ask, Own::Project, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Draft, Own::Ask, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Draft, Own::Ask, Own::Project, Own::Open, Own::Tell, Own::Theme][..],
         ),
         ("chat", SurfacePage::Chat, &[Own::Open, Own::Tell, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
@@ -2202,13 +2168,12 @@ fn needs_age_is_a_hint_cut_from_the_end_and_keeps_the_soonest_tick() {
     for (columns, since, expected) in [
         (110, Some(Wall::from_nanos(562 * MINUTE)), "csv-export: comma or semicolon? · asked 20 min ago"),
         (110, None, "csv-export: comma or semicolon?"),
-        (74, Some(Wall::from_nanos(562 * MINUTE)), "csv-export: comma or semicolon? · asked…"),
+        (74, Some(Wall::from_nanos(562 * MINUTE)), "csv-export: comma or semicolon? · asked 20 min…"),
     ] {
         let mut part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
         part.needs = Box::new([launchpad::NeedRow {
             object: c::ObjectKey::Task(9),
             mark: NeedMark::Question,
-            project: b"Hello".as_slice().into(),
             words: b"csv-export: comma or semicolon?".as_slice().into(),
             overdue: false,
             since,
@@ -2239,7 +2204,7 @@ fn needs_age_is_a_hint_cut_from_the_end_and_keeps_the_soonest_tick() {
     let part = launchpad::read(&overdue, &Tui::new(f::ADDRESS), &f::words(), after_due);
     let view = draw(part, 50, 2);
     let lines = body(view.tree());
-    assert_eq!(need_row_words(&lines, b"? "), "? Hello   csv-export: comma or… · overdue".as_bytes());
+    assert_eq!(need_row_words(&lines, b"? "), "? csv-export: comma or semicolon? ·… · overdue".as_bytes());
 }
 
 #[test]
@@ -2269,16 +2234,16 @@ fn the_headers_frame_has_one_blank_row_before_a_section_or_note() {
 }
 
 fn briefs_home(brief: Option<bool>, chats: &[c::TaskLine]) -> Domain {
-    home_projects(brief, chats, &[], false, None, Address::Home { project: PROJECT }, LEDE.as_bytes(), true)
+    home_projects(brief, chats, &[], false, None, Address::Home { project: PROJECT }, LEDE.as_bytes(), false)
 }
 
-const BRIEFS_HEADLINE: &str = "4 pieces of work landed across two projects. Nothing needs you.";
+const BRIEF_HEADLINE: &str = "Three pieces of work landed since you last looked. Nothing needs you.";
 
 #[test]
-fn the_header_joins_new_briefs_across_projects() {
+fn the_headline_and_closed_brief_are_the_projects() {
     for (brief, expected) in [
-        (Some(true), &[BRIEFS_HEADLINE, JOINED_BRIEFS, CLOSED_BYLINE][..]),
-        (Some(false), &["The last piece of work landed a minute ago. Nothing needs you."][..]),
+        (Some(true), &[BRIEF_HEADLINE, SENTENCE, CLOSED_BYLINE][..]),
+        (Some(false), &["The last piece of work landed 2 hours ago. Nothing needs you."][..]),
         (None, &[][..]),
     ] {
         let root = briefs_home(brief, &[]);
@@ -2293,20 +2258,20 @@ fn the_header_joins_new_briefs_across_projects() {
 }
 
 #[test]
-fn the_header_opens_each_brief_with_headline_paint() {
-    // The headline and five opened brief lines, the last of which is the byline.
-    const HEADER_LINES: u32 = 6;
+fn the_header_opens_the_project_brief_with_headline_paint() {
+    // The headline and three opened brief lines, the last of which is the byline.
+    const HEADER_LINES: u32 = 4;
     let root = briefs_home(Some(true), &[]);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Brief);
     let part = launchpad::read(&root, &tui, &f::words(), NOW);
-    let expected = [BRIEFS_HEADLINE].into_iter().chain(OPENED_BRIEFS);
+    let expected = [BRIEF_HEADLINE].into_iter().chain(OPENED_BRIEF);
     assert_eq!(part.lines.len(), HEADER_LINES);
     for (index, (line, expected)) in part.lines.iter().zip(expected).enumerate() {
-        let style = if index == OPENED_BRIEFS.len() { Some(look::BYLINE) } else { None };
+        let style = if index == OPENED_BRIEF.len() { Some(look::BYLINE) } else { None };
         assert_eq!((line.words.as_ref(), line.role, line.style), (expected.as_bytes(), Role::Paragraph, style));
     }
-    assert_eq!(part.tick, Some(Wall::from_nanos(1440 * MINUTE)));
+    assert_eq!(part.tick, Some(Wall::from_nanos(583 * MINUTE)));
 }
 
 #[test]
@@ -2314,7 +2279,7 @@ fn the_header_opens_each_brief_with_headline_paint() {
 fn the_brief_expands_in_place_above_the_sections() {
     use skein_ui_screen::{Focus, Frame, Size, render};
     const SIZE: Size = Size { columns: 80, rows: 24 };
-    // A closed brief is one joined paragraph and one byline; both fit on one row.
+    // A closed brief is one paragraph and one byline; both fit on one row.
     const CLOSED_ROWS: usize = 2;
     let root = briefs_home(Some(true), &[line(CHAT, b"Away mode", BRIEF_AT, false)]);
     let mut opened = Tui::new(f::ADDRESS);
@@ -2336,11 +2301,11 @@ fn the_brief_expands_in_place_above_the_sections() {
     });
     let closed = closed.as_slice();
     let opened = opened.as_slice();
-    let at = closed.iter().position(|row| *row == JOINED_BRIEFS).unwrap();
-    assert_eq!(&closed[at..][..CLOSED_ROWS], &[JOINED_BRIEFS, CLOSED_BYLINE]);
-    assert_eq!(&opened[at..][..OPENED_BRIEFS.len()], &OPENED_BRIEFS);
+    let at = closed.iter().position(|row| *row == SENTENCE).unwrap();
+    assert_eq!(&closed[at..][..CLOSED_ROWS], &[SENTENCE, CLOSED_BYLINE]);
+    assert_eq!(&opened[at..][..OPENED_BRIEF.len()], &OPENED_BRIEF);
     let where_off = closed.iter().position(|row| *row == "Where you left off").unwrap();
-    let opened_where_off = where_off + OPENED_BRIEFS.len() - CLOSED_ROWS;
+    let opened_where_off = where_off + OPENED_BRIEF.len() - CLOSED_ROWS;
     assert_eq!(opened[opened_where_off], "Where you left off");
     assert!(opened[opened_where_off..].contains(&"Start"));
     assert!(
@@ -2359,7 +2324,7 @@ fn sending_or_changing_screen_closes_the_brief_header() {
         tui.step(Told::Brief);
         tui.step(end);
         let part = launchpad::read(&root, &tui, &f::words(), NOW);
-        let expected = [BRIEFS_HEADLINE, JOINED_BRIEFS, CLOSED_BYLINE];
+        let expected = [BRIEF_HEADLINE, SENTENCE, CLOSED_BYLINE];
         assert_eq!(usize::try_from(part.lines.len()).unwrap(), expected.len());
         for (line, words) in part.lines.iter().zip(expected) {
             assert_eq!(line.words.as_ref(), words.as_bytes());
@@ -2368,33 +2333,26 @@ fn sending_or_changing_screen_closes_the_brief_header() {
 }
 
 #[test]
-fn left_off_reads_the_other_projects_chat_and_newest_goal() {
-    let mut chat = line(CHAT, b"Shop chat", 492 * MINUTE, false);
-    chat.project = OTHER_PROJECT;
-    let mut newest_goal = goal(7, 480 * MINUTE, PARTY, false);
-    newest_goal.project = OTHER_PROJECT;
-    let root = home_projects(
+fn left_off_shows_only_the_root_projects_conversations() {
+    let mut shop_chat = line(OLDER_CHAT, b"Shop chat", 493 * MINUTE, false);
+    shop_chat.project = OTHER_PROJECT;
+    let mut shop_goal = goal(7, 480 * MINUTE, PARTY, false);
+    shop_goal.project = OTHER_PROJECT;
+    let root = home_rows(
         None,
-        &[line(OLDER_CHAT, b"Hello chat", BRIEF_AT, false), chat],
-        &[goal(8, BRIEF_AT, PARTY, false), newest_goal],
+        &[line(CHAT, b"Away mode", 492 * MINUTE, false), shop_chat],
+        &[goal(8, BRIEF_AT, PARTY, false), shop_goal],
         false,
         None,
         Address::Home { project: PROJECT },
         LEDE.as_bytes(),
-        true,
     );
     let mut tui = Tui::new(f::ADDRESS);
-    let part = launchpad::read(&root, &tui, &f::words(), NOW);
-    assert_eq!(part.left_off.len(), 3);
-    for (row, (task, project, kind)) in part.left_off.iter().zip([
-        (CHAT, b"shop".as_slice(), launchpad::LeftKind::Chat { session: false }),
-        (7, b"shop".as_slice(), launchpad::LeftKind::Goal),
-        (OLDER_CHAT, b"Hello".as_slice(), launchpad::LeftKind::Chat { session: false }),
-    ]) {
-        assert_eq!((row.task, row.project.as_ref(), row.kind), (task, project, kind));
-    }
-    assert_eq!(part.left_off.get(0).unwrap().at.as_ref(), b"today 08:12");
     let view = build(&root, &tui);
+    let lines = left_off_lines(&view);
+    let [chat, goal] = lines.as_slice() else { panic!("the two Hello rows: {lines:?}") };
+    assert_eq!(chat.as_ref(), "Away mode, a chat · today 08:12 · waiting on you".as_bytes());
+    assert!(goal.starts_with(b"csv-export, a goal"), "{goal:?}");
     assert_eq!(
         crate::arrow(&view, crate::Arrow::Up),
         Some(crate::Event::Picked { row: Some(crate::Row::Chat { task: CHAT }) })
@@ -2407,44 +2365,224 @@ fn left_off_reads_the_other_projects_chat_and_newest_goal() {
     );
 }
 
-#[test]
-fn needs_and_the_quiet_line_cross_projects_only_on_the_launchpad() {
-    let root =
-        home_projects(Some(false), &[], &[], true, None, Address::Home { project: PROJECT }, LEDE.as_bytes(), true);
-    let mut tui = Tui::new(f::ADDRESS);
-    let part = launchpad::read(&root, &tui, &f::words(), NOW);
-    assert_eq!(part.needs.len(), 2);
-    for row in &part.needs {
-        assert_eq!(row.project.as_ref(), b"shop");
+const SHOP_QUESTION: u64 = 20;
+const SHOP_HOLD: u64 = 21;
+const DOCS_QUESTION: u64 = 22;
+const HELLO_NEED: &str = "? csv-export: comma or semicolon? · asked 20 min ago";
+const ALSO_NEEDS: &str = "  Also 2 in shop · /project shop";
+
+fn project_needs(local: bool, third: bool) -> List<c::InboxEntry> {
+    use temper_client_view_kit::home::need_row;
+    let mut needs = List::with_capacity(4);
+    if local {
+        let mut question = question_card(CHAT, 1);
+        question.since = Wall::from_nanos(NOW.as_nanos().checked_sub(20 * MINUTE).unwrap());
+        needs
+            .push(need_row(
+                c::ObjectKey::Question { task: CHAT, message: 1 },
+                c::ReadValue::Question(Box::new(question)),
+            ))
+            .unwrap();
     }
-    assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 2);
-    let question = c::ObjectKey::Question { task: CHAT, message: 1 };
-    let held = c::ObjectKey::Escalation(ENDED_CHAT);
-    for first in [None, Some(held)] {
-        tui.step(Told::Walk { first });
-        let order = if first == Some(held) { [held, question] } else { [question, held] };
-        for object in order {
-            let prompt = foot::lists::walk(&root, &tui, &f::words()).unwrap();
-            if object == question {
-                assert_eq!(prompt.head.as_deref(), Some(b"comma or semicolon?".as_slice()));
-            } else {
-                assert_eq!(
-                    prompt.items.first().unwrap().event,
-                    crate::Event::Walk {
-                        object: held,
-                        step: crate::WalkStep::Open {
-                            address: b"http://127.0.0.1:8367/needs?project=2".as_slice().into()
-                        },
-                    }
-                );
-            }
-            assert_eq!(prompt.items.last().unwrap().event, crate::Event::Walk { object, step: crate::WalkStep::Next });
-            tui.step(Told::Walked { object });
+    let mut shop_question = need_row(
+        c::ObjectKey::Question { task: SHOP_QUESTION, message: 1 },
+        c::ReadValue::Question(Box::new(question_card(SHOP_QUESTION, 1))),
+    );
+    shop_question.project = Some(OTHER_PROJECT);
+    needs.push(shop_question).unwrap();
+    let mut shop_hold =
+        need_row(c::ObjectKey::Escalation(SHOP_HOLD), c::ReadValue::Escalation(Box::new(held_card(SHOP_HOLD))));
+    shop_hold.project = Some(OTHER_PROJECT);
+    needs.push(shop_hold).unwrap();
+    if third {
+        let mut docs = need_row(
+            c::ObjectKey::Question { task: DOCS_QUESTION, message: 1 },
+            c::ReadValue::Question(Box::new(question_card(DOCS_QUESTION, 1))),
+        );
+        docs.project = Some(THIRD_PROJECT);
+        needs.push(docs).unwrap();
+    }
+    needs
+}
+
+fn needs_home(local: bool, third: bool) -> (Domain, skein_lib::Token) {
+    let (root, rail) = read_home(
+        Some(true),
+        &[],
+        &[],
+        &project_needs(local, third),
+        None,
+        Address::Home { project: PROJECT },
+        LEDE.as_bytes(),
+        third,
+        None,
+        None,
+    );
+    (root, rail.expect("party-wide watch"))
+}
+
+enum DemoStatus {
+    Unread,
+    Delivered(Option<u64>),
+}
+
+fn project_list_home(needs: bool, activity: DemoStatus) -> Domain {
+    use d::pages::Act;
+    let needs = if needs { project_needs(false, false) } else { List::with_capacity(0) };
+    let (mut root, _) = read_home(
+        Some(true),
+        &[],
+        &[],
+        &needs,
+        None,
+        Address::Home { project: PROJECT },
+        LEDE.as_bytes(),
+        false,
+        None,
+        None,
+    );
+    let mut me = me(false);
+    me.projects.get_mut(1).unwrap().name =
+        c::DocumentText::complete(c::Text::new(b"Demo".as_slice().into(), 32).unwrap());
+    f::deliver(&mut root, skein_lib::Token::new(0), me);
+    f::event(&mut root, Event::Act { action: d::Action::Pages(Act::ChatWords { words: Box::from(*b"/project ") }) });
+    let out = f::event(&mut root, Event::Projects { open: true });
+    if let DemoStatus::Delivered(at) = activity {
+        let subject = d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).unwrap();
+        let watch = project_list_watch(&out, &subject).expect("Demo status watch");
+        let document = w::ProjectStatus { project: OTHER_PROJECT, last_landed: None, last_main: at, ..status(false) };
+        let up = Up::FamilyDelivered { watch, record: family(wire::project_status(&document)), digest: [0; 32] };
+        f::client(&mut root, jig_client::Event::Up { up });
+    }
+    root
+}
+
+fn project_list_watch(out: &Queue<Request>, subject: &Watchable) -> Option<skein_lib::Token> {
+    for request in out {
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: opened, .. } },
+        } = request
+            && opened == subject
+        {
+            return Some(*watch);
         }
-        assert!(foot::lists::walk(&root, &tui, &f::words()).is_none());
     }
-    let chat = home_projects(Some(false), &[], &[], true, None, Address::Chat { task: CHAT }, LEDE.as_bytes(), true);
-    assert_eq!(foot::read(&chat, &Tui::new(f::ADDRESS), &f::words(), NOW).needs.count, 1);
+    None
+}
+
+#[expect(clippy::manual_find, reason = "find Demo by its menu item role and name without a closure")]
+fn demo_item(view: &crate::View) -> Option<&skein_ui::Node> {
+    for node in view.tree().nodes() {
+        if node.role == Role::MenuItem && node.name.as_deref() == Some(b"/project Demo".as_slice()) {
+            return Some(node);
+        }
+    }
+    None
+}
+
+#[test]
+fn project_picker_words_join_needs_and_dated_activity() {
+    // The epoch was a Thursday. Draw on Saturday after both fixture times.
+    const DAY: u64 = 24 * 60 * MINUTE;
+    const SATURDAY: Wall = Wall::from_nanos(2 * DAY + NOW.as_nanos());
+    const SATURDAY_ACTIVITY: u64 = 2 * DAY + (8 * 60 + 12) * MINUTE;
+    const FRIDAY_ACTIVITY: u64 = DAY + (18 * 60 + 40) * MINUTE;
+    for (needs, activity, expected) in [
+        (true, DemoStatus::Delivered(Some(SATURDAY_ACTIVITY)), "2 need you · today 08:12"),
+        (false, DemoStatus::Delivered(Some(FRIDAY_ACTIVITY)), "Fri 18:40"),
+        (false, DemoStatus::Delivered(None), "nothing yet"),
+        (true, DemoStatus::Unread, "2 need you"),
+        (false, DemoStatus::Unread, ""),
+    ] {
+        let root = project_list_home(needs, activity);
+        let mut view = f::view();
+        crate::build(&mut view, &Tui::new(f::ADDRESS), &root, SATURDAY, &mut Queue::uncapped());
+        let demo = demo_item(&view).expect("Demo's picker item");
+        assert_eq!(demo.description.as_deref().unwrap_or_default(), expected.as_bytes(), "{expected}");
+    }
+}
+
+fn heading(lines: &List<Box<[u8]>>, words: &[u8]) -> Option<usize> {
+    for (index, line) in lines.iter().enumerate() {
+        if line.as_ref() == words {
+            return Some(index);
+        }
+    }
+    None
+}
+
+#[test]
+fn the_other_needs_line_follows_open_counts() {
+    let (mut root, rail) = needs_home(true, false);
+    let tui = Tui::new(f::ADDRESS);
+    let view = build(&root, &tui);
+    let lines = body(view.tree());
+    let start = heading(&lines, b"Needs you").unwrap();
+    let following = &lines.as_slice()[start + 1..];
+    let need = following.first().unwrap();
+    assert!(need.starts_with(HELLO_NEED.as_bytes()) && need.ends_with(b"/needs walks them"), "{need:?}");
+    assert_eq!(following.get(1).unwrap().as_ref(), ALSO_NEEDS.as_bytes());
+    let rows = matching_needs(&project_needs(true, false), Some(PROJECT));
+    f::client(&mut root, jig_client::Event::Up { up: inbox_delivery(rail, rows) });
+    let view = build(&root, &tui);
+    let lines = body(view.tree());
+    let start = heading(&lines, b"Needs you").unwrap();
+    assert_eq!(lines.as_slice()[start + 2].as_ref(), b"Start", "no summary remains after the local row");
+}
+
+#[test]
+fn the_other_needs_line_sums_projects_and_marks_cut_counts() {
+    use temper_client_view_kit::needs::approvals;
+    let (mut root, _) = needs_home(true, true);
+    let tui = Tui::new(f::ADDRESS);
+    let words = f::words();
+    for (more, expected) in [(0, "Also 3 in 2 projects · /project"), (1, "Also 3+ in 2 projects · /project")] {
+        approvals(&mut root, &[], more);
+        let part = launchpad::read(&root, &tui, &words, NOW);
+        assert_eq!(part.other_needs.as_deref(), Some(expected.as_bytes()));
+    }
+}
+
+#[test]
+fn other_projects_alone_do_not_add_a_row_or_walk() {
+    let (root, _) = needs_home(false, false);
+    let mut tui = Tui::new(f::ADDRESS);
+    let view = build(&root, &tui);
+    let lines = body(view.tree());
+    let start = heading(&lines, b"Needs you").unwrap();
+    let following = &lines.as_slice()[start + 1..];
+    assert_eq!(following[0].as_ref(), "  2 in shop · /project shop".as_bytes());
+    assert_eq!(following[1].as_ref(), b"Start");
+    assert_eq!(
+        crate::arrow(&view, crate::Arrow::Up),
+        Some(crate::Event::Picked { row: Some(crate::Row::Start { command: crate::Own::Draft }) })
+    );
+    assert!(!crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
+    assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 0);
+    tui.step(Told::Walk { first: None });
+    assert!(foot::lists::walk(&root, &tui, &f::words()).is_none());
+}
+
+#[test]
+fn the_quiet_line_counts_and_walks_only_hello() {
+    let (root, _) = needs_home(true, false);
+    let mut tui = Tui::new(f::ADDRESS);
+    let words = f::words();
+    let view = build(&root, &tui);
+    assert!(
+        heading(&body(view.tree()), b"Three pieces of work landed since you last looked. One thing needs you.")
+            .is_some()
+    );
+    assert_eq!(f::text(view.tree(), f::find(view.tree(), Role::Text, b"1 needs you")).as_ref(), b"1 needs you");
+    assert!(crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
+    let object = c::ObjectKey::Question { task: CHAT, message: 1 };
+    tui.step(Told::Walk { first: None });
+    let prompt = foot::lists::walk(&root, &tui, &words).unwrap();
+    assert_eq!(prompt.head.as_deref(), Some(b"comma or semicolon?".as_slice()));
+    assert_eq!(prompt.items.last().unwrap().event, crate::Event::Walk { object, step: crate::WalkStep::Next });
+    tui.step(Told::Walked { object });
+    let view = build(&root, &tui);
+    assert!(heading(&body(view.tree()), b"Nothing else needs you.").is_some());
 }
 
 #[test]

@@ -55,6 +55,16 @@ The TUI's directory and the engine's local link are split from [the TUI](README.
     the recorder saves (`journeys.md`, 3.1): a synced temporary
     replacing it. A write that fails says nothing, and the next note is
     written whole again.
+  - `project`, the project the TUI last visited there (`host.md`, 1,
+    *The project visited*; the user's word of 2026-12-02): its number in
+    decimal and a newline, and nothing else, `0o600`. The binary reads
+    it once at start, at most 16 bytes, into `Start.project`; one
+    absent, empty, unreadable, past its bound or not a number reads as
+    none, and the TUI opens on the first of `me`'s projects. Once the
+    TUI has closed, if it visited a project other than the file held,
+    the binary writes the file whole as it writes `address` (skein-shell's
+    `store_file`, a synced temporary replacing it), in the directory of
+    the origin the TUI ran at; a write that fails says nothing.
 - **No credential is offered to another engine:** the native shell has
   the origin's directory alone, so a credential and the requests kept
   meet only the engine they were made at; a token is never offered at
@@ -70,10 +80,11 @@ The TUI's directory and the engine's local link are split from [the TUI](README.
   nothing else of that store; the run saves it into the new store as a
   theme taken is saved. A store with no `theme` there, or none to read,
   starts at Auto.
-- **Nothing new in a versioned format:** `address` and `sign-in` are
-  lines of text, `token` the credential's bytes, and `store`
+- **Nothing new in a versioned format:** `address`, `sign-in` and
+  `project` are lines of text, `token` the credential's bytes, and `store`
   `jig-client`'s, as before, so an upgrade of the laptop's build reads
-  them as it did.
+  them as it did, and a directory a build before `project` kept reads
+  as none visited.
 - **From the directory before it:** a build before this one reached an
   engine on loopback alone and kept `token`, `store` and `sign-in` in
   the TUI's directory itself, writing the token during its run but

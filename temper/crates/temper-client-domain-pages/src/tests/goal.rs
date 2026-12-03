@@ -937,6 +937,7 @@ fn resume_is_refused_unless_paused() {
         .unwrap()
         .cards
         .push(pages::inbox::Card {
+            launchpad: None,
             withdraw_unread: false,
             whole: None,
             task: None,

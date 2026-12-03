@@ -425,6 +425,7 @@ impl World {
             front,
             local: front,
             note: None,
+            project: None,
             kept: Vec::new(),
             credential: None,
         };

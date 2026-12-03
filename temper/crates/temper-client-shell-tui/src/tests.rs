@@ -31,6 +31,8 @@ mod lending;
 mod named;
 #[path = "tests/playground.rs"]
 mod playground;
+#[path = "tests/project.rs"]
+mod project;
 #[path = "tests/refused.rs"]
 mod refused;
 #[path = "tests/rename.rs"]
@@ -96,13 +98,7 @@ fn start(host: &mut Host, credential: Option<Secret>) -> Duties {
 }
 
 fn start_look(host: &mut Host, credential: Option<Secret>, background: Option<Rgb>, boxed: bool) -> Duties {
-    start_at(
-        host,
-        credential,
-        background,
-        boxed,
-        temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
-    )
+    start_at(host, credential, background, boxed, crate::start::testing::origin(), None)
 }
 
 fn start_at(
@@ -111,6 +107,7 @@ fn start_at(
     background: Option<Rgb>,
     boxed: bool,
     address: temper_client_tui::Origin,
+    project: Option<u32>,
 ) -> Duties {
     host.report(Report::Start(Start {
         set_up: false,
@@ -126,6 +123,7 @@ fn start_at(
         address,
         local: false,
         note: None,
+        project,
         kept: Vec::new(),
         credential,
     }))
@@ -152,6 +150,7 @@ fn empty(duties: &Duties) {
     assert!(duties.note.is_none());
     assert!(!duties.local);
     assert!(duties.address.is_none());
+    assert!(duties.visited.is_none());
     assert!(duties.open.is_none());
     assert!(!duties.listen);
     assert!(!duties.unlisten);
@@ -173,6 +172,7 @@ fn a_handshake_report_changes_the_hosts_bottom_row_and_clearing_restores_it() {
             None,
             false,
             Origin::parse(b"https://dev.fabrig.ai").expect("origin"),
+            None,
         );
         if signed_in {
             let hello = hello_for_me(&host, launchpad_me(true));
@@ -261,6 +261,7 @@ fn the_fronts_setup_log_path_and_site_reach_the_tui() {
             address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
             local: front,
             note: None,
+            project: None,
             kept: Vec::new(),
             credential: None,
         }));
@@ -291,6 +292,7 @@ fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
         site: b"127.0.0.1:8443".as_slice().into(),
         boxed: true,
         note: None,
+        project: None,
         kept: Vec::new(),
         credential: None,
     };
@@ -346,6 +348,7 @@ fn control_t_records_the_frame_before_calls_are_shown() {
         site: Box::default(),
         boxed: false,
         note: None,
+        project: None,
         kept: Vec::new(),
         credential: Some(Secret::new(Box::new([7; 40]))),
     };
@@ -378,7 +381,6 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     let now = Time::from_nanos(host.env.limits.client.domain.backoff.first.as_nanos());
     duties.asked.extend(report(&mut host, now, Report::Due).asked);
     let w::Subject::Tasks(mut subject) = home_subject(&duties) else { panic!("chat tasks subject") };
-    subject.query.project = None;
     subject.query.parts = List::with_capacity(0);
     let chats = watch(&duties, &w::Subject::Tasks(subject));
     let tasks = tasks_with_parts(&home_tasks(false), 0);
@@ -635,6 +637,7 @@ fn approval_addresses_use_only_the_tuis_authority_and_a_valid_code() {
             address: temper_client_tui::Origin::Http(address.parse().expect("fixture socket")),
             local: false,
             note: None,
+            project: None,
             kept: Vec::new(),
             credential: None,
         }));
@@ -1167,6 +1170,7 @@ fn start_local(host: &mut Host, front: bool, local: bool, credential: Option<Sec
         kept: Vec::new(),
         credential,
         note,
+        project: None,
     }))
 }
 
@@ -1366,9 +1370,13 @@ fn pieces(items: &[Box<[u8]>]) -> Box<[u8]> {
 }
 
 pub(crate) fn launchpad_me(projects: bool) -> w::Me {
+    launchpad_me_with(if projects { &[3, 5] } else { &[] })
+}
+
+pub(crate) fn launchpad_me_with(numbers: &[u32]) -> w::Me {
     let mut me = records::frame_record();
     me.retention = Duration::from_secs(1000);
-    if projects {
+    if !numbers.is_empty() {
         let template = w::Template {
             name: None,
             number: 5,
@@ -1423,7 +1431,7 @@ pub(crate) fn launchpad_me(projects: bool) -> w::Me {
             beyond: w::Beyond::Refused(w::BeyondRefused { value: w::Refusal::NotOffered }),
         };
         let mut projects = Vec::new();
-        for project in [3, 5] {
+        for &project in numbers {
             let project = w::MeProject {
                 left_out: 0,
                 members: 0,
@@ -1536,6 +1544,16 @@ fn signed_host_look(projects: bool, background: Option<Rgb>, boxed: bool) -> (Ho
 }
 
 fn signed_host_at(projects: bool, background: Option<Rgb>, boxed: bool, wall: Wall) -> (Host, u64, Duties) {
+    signed_host_with(launchpad_me(projects), background, boxed, wall, None)
+}
+
+fn signed_host_with(
+    me: w::Me,
+    background: Option<Rgb>,
+    boxed: bool,
+    wall: Wall,
+    project: Option<u32>,
+) -> (Host, u64, Duties) {
     // These fixtures exercise the TUI, not the native shell's capacity checks.
     let native = temper_client_shell_terminal::limits::native();
     let view = temper_client_tui::limits(&native.client, &skein_ui::Limits::EMPTY, limits::PASTE).unwrap();
@@ -1554,9 +1572,16 @@ fn signed_host_at(projects: bool, background: Option<Rgb>, boxed: bool, wall: Wa
     .unwrap();
     let words = temper_client_tui::words::Words::english(shared, &native.client).unwrap();
     let mut host = Host::with_checked_words(&Settings { limits }, words, 7, Time::ZERO, Wall::EPOCH);
-    start_look(&mut host, Some(Secret::new(Box::new([7; 40]))), background, boxed);
+    start_at(
+        &mut host,
+        Some(Secret::new(Box::new([7; 40]))),
+        background,
+        boxed,
+        crate::start::testing::origin(),
+        project,
+    );
     host.clocks(Time::ZERO, wall);
-    let hello = hello_for_me(&host, launchpad_me(projects));
+    let hello = hello_for_me(&host, me);
     let duties =
         host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
     let duties = admit(&mut host, duties);
@@ -1805,6 +1830,7 @@ fn a_kept_theme_starts_the_next_host_in_it() {
                 address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
                 local: false,
                 note: None,
+                project: None,
                 kept,
                 credential: None,
             },
@@ -2020,6 +2046,7 @@ fn the_theme_list_takes_keeps_and_notices_a_choice() {
         address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
         local: false,
         note: None,
+        project: None,
         kept,
         credential: None,
     }));
@@ -2516,6 +2543,7 @@ fn a_box_set_up_before_starts_then_leaves_the_screen_at_me() {
             kept: Vec::new(),
             credential: None,
             note: None,
+            project: None,
         }));
         assert!(start.local);
         assert!(text(&mut host).contains("Starting temper"));
@@ -2755,6 +2783,7 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
                     kept: vec![],
                     credential: None,
                     note: None,
+                    project: None,
                 }));
                 let look = host.root.pages().look();
                 look.terminal
@@ -2846,6 +2875,76 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
         }
     }
     assert!(failures.is_empty(), "host rows: {failures:?}");
+}
+
+pub(crate) const FIRST_PROJECT: u32 = 1;
+pub(crate) const SECOND_PROJECT: u32 = 2;
+const ABSENT_PROJECT: u32 = 7;
+
+fn project_host(kept: Option<u32>) -> (Host, u64, Duties) {
+    signed_host_with(launchpad_me_with(&[FIRST_PROJECT, SECOND_PROJECT]), None, false, Wall::EPOCH, kept)
+}
+
+fn show_page(host: &mut Host, address: Address) -> Duties {
+    host.out.push(root::Request::Show { address, replace: true });
+    host.report(Report::Due)
+}
+
+#[test]
+fn the_launchpad_opens_on_the_kept_project_if_named() {
+    for (kept, project) in
+        [(Some(SECOND_PROJECT), SECOND_PROJECT), (Some(ABSENT_PROJECT), FIRST_PROJECT), (None, FIRST_PROJECT)]
+    {
+        let (host, _, _) = project_host(kept);
+        assert_eq!(host.root.pages().address(), &Address::Home { project }, "kept {kept:?}");
+    }
+}
+
+#[test]
+fn the_launchpad_uses_the_last_visit_after_project_loss() {
+    let (mut host, me, _) = project_host(None);
+    show_page(&mut host, Address::Talk { project: SECOND_PROJECT, task: NEWEST });
+    delivery(&mut host, me, &w::DeliveryValue::Me(launchpad_me_with(&[FIRST_PROJECT])));
+    let reset = host.root.pages().address().clone();
+    delivery(&mut host, me, &w::DeliveryValue::Me(launchpad_me_with(&[FIRST_PROJECT, SECOND_PROJECT])));
+    assert_eq!(
+        (reset, host.root.pages().address()),
+        (Address::Inbox { filter: root::address::Filter::ALL }, &Address::Home { project: SECOND_PROJECT }),
+    );
+}
+
+#[test]
+fn visits_follow_the_launchpad_chat_and_talk_on_screen() {
+    let (mut host, _, initial) = project_host(None);
+    let opening = show_page(&mut host, Address::Chat { task: NEWEST });
+    let task_watch = watch(&opening, &w::Subject::Task(w::SubjectTask { task: NEWEST }));
+    let mut task = records::task_record();
+    task.project = SECOND_PROJECT;
+    task.chip = chat_chip(NEWEST, b"Newest");
+    let chat = delivery(&mut host, task_watch, &w::DeliveryValue::Task(Box::new(task)));
+    let idle = host.report(Report::Due);
+    let showing_role = show_page(&mut host, Address::Talk { project: FIRST_PROJECT, task: NEWEST });
+    assert_eq!(
+        [initial.visited, opening.visited, chat.visited, idle.visited, showing_role.visited],
+        [Some(FIRST_PROJECT), None, Some(SECOND_PROJECT), None, Some(FIRST_PROJECT)],
+    );
+}
+
+#[test]
+fn opening_on_the_kept_project_does_not_visit_again() {
+    let (_, _, duties) = project_host(Some(SECOND_PROJECT));
+    assert_eq!(duties.visited, None);
+}
+
+#[test]
+fn the_welcome_and_sign_in_do_not_visit_projects() {
+    for front in [false, true] {
+        let mut host = host();
+        // Supply a page behind either the sign-in or the front's welcome.
+        start_local(&mut host, front, front, None, None);
+        let duties = show_page(&mut host, Address::Talk { project: SECOND_PROJECT, task: NEWEST });
+        assert_eq!(duties.visited, None, "front {front}");
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -3169,6 +3268,20 @@ fn shared_question(host: &Host) -> jig_client::contract::ObjectKey {
         .object
 }
 
+fn inbox_subject(window: u32, project: Option<u32>) -> w::Subject {
+    let mut parts = List::with_capacity(1);
+    if project.is_some() {
+        parts
+            .push(w::PartAsk {
+                owner: w::Family { number: temper_client_protocol_wire::FORGE },
+                version: temper_client_protocol_wire::CLIENT_VERSION,
+                kind: temper_client_protocol_wire::NEED_PART,
+            })
+            .unwrap();
+    }
+    w::Subject::Inbox(w::SubjectInbox { window, project, parts })
+}
+
 fn waiting_at(chat: bool) -> Host {
     let (mut host, _, mut watches) = signed_host(true);
     // The fixture supplies the terminal look so event rows isolate event translation.
@@ -3211,11 +3324,10 @@ fn waiting_at(chat: bool) -> Host {
     let duties = admit(&mut host, duties);
     let window = host.root.pages().inbox().expect("waiting inbox").window;
     watches.asked.extend(duties.asked);
-    let inbox_watch =
-        watch(&watches, &w::Subject::Inbox(w::SubjectInbox { window, project: None, parts: List::with_capacity(0) }));
+    let inbox_watch = watch(&watches, &inbox_subject(window, (!chat).then_some(3)));
     let entry = w::InboxEntry {
-        parts: List::with_capacity(0),
-        card: None,
+        parts: if chat { List::with_capacity(0) } else { List::from_boxed(Box::new([w::RowPart::Unknown])) },
+        card: (!chat).then_some(w::Card::LeftOff),
         projects: List::with_capacity(0),
         reply: None,
         task: records::stored_link_record(),
@@ -3629,6 +3741,7 @@ fn front_stages_wait_for_an_asked_end_and_quits_stop_twice() {
                 kept: Vec::new(),
                 credential: None,
                 note: None,
+                project: None,
             }));
             assert!(duties.local && duties.asked.is_empty());
             assert!(host.state().front());
@@ -3712,7 +3825,6 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
     let w::Subject::Tasks(subject) = subject else { panic!("chat tasks subject") };
     let mut subject = subject;
     let mut query = subject.query;
-    query.project = None;
     query.parts = skein_lib::List::with_capacity(0);
     subject.query = query;
     let subject = w::Subject::Tasks(subject);
@@ -3720,17 +3832,16 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
         if maybe_watch(&duties, &subject).is_some() {
             break;
         }
-        let due = root::next_deadline(&host.root).expect("across chat watch retry");
+        let due = root::next_deadline(&host.root).expect("left-off chat watch retry");
         host.clocks(due, Wall::EPOCH);
         let again = host.report(Report::Due);
         duties.asked.extend(admit(&mut host, again).asked);
     }
-    let across = watch(&duties, &subject);
-    let arrived = delivery(&mut host, across, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
+    let left_off = watch(&duties, &subject);
+    let arrived = delivery(&mut host, left_off, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
     duties.asked.extend(admit(&mut host, arrived).asked);
     let window = host.root.pages().inbox().expect("launchpad inbox").window;
-    let inbox_watch =
-        watch(&duties, &w::Subject::Inbox(w::SubjectInbox { window, project: None, parts: List::with_capacity(0) }));
+    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3)));
     let mut inbox = records::owner_inbox_record();
     inbox.needs = Box::default();
     inbox.updates = Box::default();
@@ -3744,7 +3855,7 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
     host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
     host.draw();
     host.frame();
-    (host, across)
+    (host, left_off)
 }
 
 fn deliver_brief(host: &mut Host, duties: &mut Duties) {
@@ -3794,7 +3905,7 @@ fn deliver_brief(host: &mut Host, duties: &mut Duties) {
     host.report(Report::Heard(jig_client::Event::Streamed {
         message: jig_client::Streamed::Record(stream_bytes(&event)),
     }));
-    // The look's answer makes the delivered status visible.
+    // Complete the outstanding look request.
     for request in &duties.asked {
         let Request::Exchange { exchange, message: Message::Request(bytes), .. } = request else { continue };
         let ask = w::Keyed::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("keyed ask");
@@ -4041,24 +4152,8 @@ fn bare_chats_opens_the_project_chat_list() {
 }
 
 #[test]
-fn up_and_enter_open_the_newer_chat_of_shop() {
-    let mut tasks = home_tasks(false);
-    let mut reader = Reader::new(&tasks.rows);
-    let mut rows = Vec::new();
-    while let Some(bytes) = skein_codec::piece::split(&mut reader).expect("task piece") {
-        let mut row = w::TaskLine::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("task line");
-        if row.last_activity == 2 {
-            row.project = 5;
-        }
-        let row = row;
-        let mut writer = Writer::new(
-            usize::try_from(row.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-                .expect("row size"),
-        );
-        row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("row fits");
-        rows.push(writer.finish());
-    }
-    tasks.rows = pieces(&rows);
+fn up_and_enter_open_the_newest_chat_in_the_project() {
+    let tasks = home_tasks(false);
     let mut host = home_with_brief(&tasks, false);
     assert!(!text(&mut host).contains("/chats "));
     host.report(Report::Key(Key::Up));

@@ -710,6 +710,13 @@ impl needs::Session {
                 findings.only = false;
             }
         }
+        if let Some(total) = inbox.launchpad_total() {
+            let outside_window = total.saturating_sub(inbox.rows.len());
+            if outside_window > 0 {
+                findings.only = false;
+            }
+            row_count = row_count.checked_add(outside_window).expect("project needs fit");
+        }
         count = count.checked_add(row_count).expect("open needs fit");
         super::home::Needs::Count {
             count,

@@ -284,10 +284,9 @@ chat, a design session and a talk, the working row above them.
     the calls are folded and the conversation holds a run of calls,
     "Ctrl-t shows every call" (`tui-hint`), with no run no hint; while
     something needs the person, "1 needs you", "3 need you", or "3+
-    need you" where the read is cut (`tui-signal`): on the launchpad
-    across the person's projects, as its Needs you and its walk are
-    (`Session::count_across`, `launchpad.md`, 5), on a chat the rail's
-    count of the project (`Session::count`, `../../pages/needs-you.md`, 1);
+    need you" where the read is cut (`tui-signal`): the rail's count of
+    the project, on the launchpad as on a chat (`Session::count`,
+    `../../pages/needs-you.md`, 1; `launchpad.md`, 5);
     and, on the launchpad with that count, "/needs" (`tui-hint`); on
     the launchpad while its list holds the focus, "Enter opens · Tab
     sections · Esc back to the box" (`tui-hint`), in place of the count
@@ -391,8 +390,9 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   project, `/draft` while the project offers drafts (`launchpad.md`, 7, *Start*),
   `/talk` while the project has a live standing role (Team's roles'
   watch, `../../pages/team.md`, 1, *Its reads*), and `/ask` before the
-  root's, and `/brief` while
-  the header holds a brief, `/needs` while Needs you stands, `/open`
+  root's, `/project` while `me` names two projects or more
+  (`launchpad.md`, 7, *Another project*), `/brief` while
+  the header holds a brief, `/needs` while Needs you holds a need, `/open`
   after `/chats`, `/rename` and `/close` after it with a chat's row
   picked (`launchpad.md`, 7, *On a chat's row*), and `/tell`; on a
   chat and on a talk `/open` and `/tell` after `/chats`, a chat's
@@ -400,11 +400,11 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   `/open`'s, and first on the welcome, which offers no `/open`
   (`../box.md`, *`/web`, temper in the browser*). So the launchpad's
   order is `/draft`, `/talk`, `/ask`, `/model`, `/effort`, `/speed`, `/new`, `/chats`,
-  `/brief`, `/needs`, `/open`, `/rename`, `/close`, `/web` in front, `/tell`, `/theme`, `/help`, `/quit`. `/theme` is
+  `/project`, `/brief`, `/needs`, `/open`, `/rename`, `/close`, `/web` in front, `/tell`, `/theme`, `/help`, `/quit`. `/theme` is
   the TUI's own wherever it is offered (*`/theme`*), in the place the
   root's held. Their words,
   the TUI's: "A design session that ends in a draft and a goal", "A role, about its area", "Ask
-  temper", "The brief, whole", "Walk what needs you", "Open this on the
+  temper", "Open another project", "The brief, whole", "Walk what needs you", "Open this on the
   web", "Rename this chat", "Open temper in your browser", "Tell temper what's off", "Auto,
   light or dark".
   - *`/draft`* on the launchpad, pressed or sent alone, goes to a design
@@ -487,7 +487,9 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       talk opened, `/new`, a `Show` followed (`../host.md`, 1, *Its
       pages*), the link signed out; never by the `NewChat` or `Home` its
       own start passes through.
-  - *`/brief`* opens the briefs whole in the header's brief's place
+  - *`/project`* lists the person's other projects, and `/project
+    WORDS` goes to one (`launchpad.md`, 7, *Another project*).
+  - *`/brief`* opens the brief whole in the header's brief's place
     (`launchpad.md`, 3).
   - *`/needs`* walks what needs the person (`launchpad.md`, 6), as
     Enter on a need of the launchpad's list walks from it.
@@ -580,7 +582,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   lands, such words are kept instead, with "Still signing in" (section
   1, *Typed before the sign-in lands*).
 - **Words after a command that takes none:** the commands that take
-  words are the TUI's own `/draft`, `/ask`, `/talk` and
+  words are the TUI's own `/draft`, `/ask`, `/talk`, `/project` and
   `/tell` (*The TUI's own commands*); any other command's name followed
   by a space and more, `/new WORDS`, `/theme WORDS` or `/chats WORDS`,
   presses nothing and begins no command: Enter sends the words as the

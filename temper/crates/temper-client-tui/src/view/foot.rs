@@ -42,6 +42,7 @@ pub(crate) struct Foot {
     pub launchpad: bool,
     pub needs: Count,
     pub notice: Option<Box<[u8]>>,
+    pub notice_in_list: bool,
     pub offer_hint: Option<(u64, Box<[u8]>)>,
     pub offer_refusal: Option<Box<[u8]>>,
     pub box_start: Option<Box<[u8]>>,
@@ -52,11 +53,21 @@ pub(crate) struct Foot {
     pub pane: Option<chat::document::Mode>,
     pub goal: Option<Box<[u8]>>,
     pub list: Option<Options>,
+    pub projects_open: bool,
+    pub project_tick: Option<Wall>,
     pub row_close: bool,
     pub renaming: bool,
     pub reply: Box<[Event]>,
 }
 impl Foot {
+    pub(super) const fn projects_open(&self) -> bool {
+        self.projects_open && self.list.is_some() && self.composer.is_some()
+    }
+
+    pub(super) fn tick(&self) -> Option<Wall> {
+        if self.projects_open() { [self.tick, self.project_tick].into_iter().flatten().min() } else { self.tick }
+    }
+
     pub(super) fn escape_pauses(&self) -> bool {
         self.pause && self.list.is_none() && self.reply.is_empty()
     }
@@ -208,12 +219,16 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Word::AskTemper
     };
     let signing_in = root.client().link().state == Link::SignedOut && tui.local() != Local::Signing;
-    let mut list = if signing_in {
-        None
+    let (mut list, projects_open, project_tick) = if signing_in {
+        (None, false, None)
     } else if rename.is_some() {
-        front::quit(root, tui, words)
+        (front::quit(root, tui, words), false, None)
     } else {
-        lists::read(root, tui, words, &value)
+        match lists::read(root, tui, words, &value, wall) {
+            Some(lists::Read::Other(list)) => (Some(list), false, None),
+            Some(lists::Read::Projects { list, tick }) => (Some(list), true, tick),
+            None => (None, false, None),
+        }
     };
     let pane = match chat {
         Some(chat) => chat.draft.is_some() || chat.writing,
@@ -291,7 +306,14 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     } else {
         (words.view().say(state, &[]), style)
     };
+    let notice_in_list = if let Some(crate::Notice::NoProject { words }) = tui.notice() {
+        value.strip_prefix(crate::PROJECT_INPUT) == Some(words.as_ref())
+    } else {
+        false
+    };
     Foot {
+        projects_open,
+        project_tick,
         row_close: root.pages().row_close_prepared(),
         renaming: rename.is_some(),
         talk_name,
@@ -339,6 +361,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             Some(notice) => Some(words.notice(notice)),
             None => None,
         },
+        notice_in_list,
         offer_hint: if in_chat && rename.is_none() { copy::hint(root, tui, words) } else { None },
         offer_refusal: if in_chat && rename.is_none() { copy::refusal(root, tui, words) } else { None },
         box_start: if super::welcome::shown(root, tui)
@@ -359,13 +382,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         pause: rename.is_none() && talking.is_none() && shared::offered(root, task, Command::Pause),
         session,
         launchpad: place.is_none() && chat.is_none(),
-        needs: if chat.is_none() {
-            root.pages().needs().count_across(root.client(), root.forge().approvals())
-        } else {
-            match project {
-                Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
-                None => Count::default(),
-            }
+        needs: match project {
+            Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
+            None => Count::default(),
         },
         closed: if talking.is_none() && project.is_some() && root.pages().choice().context.is_some() {
             Some(shared::closed_line(root, task, words.view()))
@@ -696,7 +715,8 @@ pub(crate) fn draw(
     }
     b.close();
     let escape = if let Some(list) = &part.list {
-        lists::draw(b, list, binds, part.offer_refusal.as_deref());
+        let signal = if part.notice_in_list { &part.notice } else { &part.offer_refusal };
+        lists::draw(b, list, binds, signal.as_deref());
         Some(list.escape.clone())
     } else {
         if let Some(line) = &part.offer_refusal {

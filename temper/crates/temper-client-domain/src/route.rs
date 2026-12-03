@@ -22,6 +22,12 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
         Event::Launchpad => {
             let mut requests = Queue::uncapped();
             root.pages.enable_launchpad(&mut requests);
+            crate::pages::launchpad::configure_projects(&mut root.pages, env, &root.client, &mut requests);
+            route_pages(root, env, &mut requests, out);
+        }
+        Event::Projects { open } => {
+            let mut requests = Queue::uncapped();
+            crate::pages::launchpad::projects(&mut root.pages, env, &root.client, open, &mut requests);
             route_pages(root, env, &mut requests, out);
         }
         Event::ScreenLeft => pages(
@@ -85,6 +91,7 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
         Event::TabRefused => crate::sign_in_tab::refused(root),
         Event::SignedOut => client(root, env, jig_client::Event::Up { up: jig_client::Up::SignedOut }, out),
     }
+    crate::pages::launchpad::reconcile(&mut Routed { root, out }, env);
     // Findings subscriptions follow the event's foreground reads and acts.
     crate::pages::findings::reconcile(&mut Routed { root, out }, env);
 }

@@ -587,6 +587,7 @@ fn duties_keep_the_seams_order_and_fields() {
         ],
         keep: Some(Some(credential())),
         address: Some(temper_client_tui::Origin::Http("127.0.0.1:8367".parse().unwrap())),
+        visited: Some(crate::host::tests::SECOND_PROJECT),
         open: Some(b"browse".as_slice().into()),
         listen: true,
         unlisten: true,
@@ -606,6 +607,7 @@ fn duties_keep_the_seams_order_and_fields() {
         Line::Keep(Some(credential().into_exposed())),
         Line::Note(temper_client_tui::Note::SignedOut),
         Line::Signed(b"http://127.0.0.1:8367".as_slice().into()),
+        Line::Visited(crate::host::tests::SECOND_PROJECT),
         Line::Read,
         Line::Browse(b"browse".as_slice().into()),
         Line::Listen,
@@ -797,17 +799,21 @@ impl Walk {
 
 #[test]
 fn header_facts_are_optional_ordered_and_replayed() {
-    for (plain, version, background) in [
-        (false, b"".as_slice(), None),
-        (true, b"0.0.0 (b948f40d6df1)".as_slice(), Some(Rgb { red: 0, green: 43, blue: 54 })),
-        (false, b"0.0.0 (b948f40d6df1)".as_slice(), None),
-        (true, b"".as_slice(), None),
+    use crate::host::tests::SECOND_PROJECT;
+    use temper_client_tui::Note;
+    for (plain, version, background, project) in [
+        (false, b"".as_slice(), None, None),
+        (true, b"0.0.0 (b948f40d6df1)".as_slice(), Some(Rgb { red: 0, green: 43, blue: 54 }), Some(SECOND_PROJECT)),
+        (false, b"0.0.0 (b948f40d6df1)".as_slice(), None, Some(SECOND_PROJECT)),
+        (true, b"".as_slice(), None, None),
     ] {
         let mut facts = facts();
         facts.front = true;
         facts.plain = plain;
         facts.version = version.into();
         facts.background = background;
+        facts.note = Some(Note::SignedOut);
+        facts.project = project;
         let mut walk = Walk::with(&facts);
         let recording = walk.save();
         let records = lines(&recording).expect("records");
@@ -825,10 +831,15 @@ fn header_facts_are_optional_ordered_and_replayed() {
             at += 1;
         }
         assert!(records[at] == Line::Address(facts.address.print()));
+        if let Some(project) = project {
+            let note = records.iter().position(|line| matches!(line, Line::Noted(_))).expect("note fact");
+            assert!(records.get(note + 1) == Some(&Line::Project(project)));
+        }
         let (read, _) = replay::facts(&records).expect("header facts read");
         let (_, Report::Start(start)) = read.start() else { panic!("start") };
         assert_eq!(start.plain, plain);
         assert_eq!(start.version.as_ref(), version);
+        assert_eq!(start.project, project);
         assert!(prove(&recording).is_ok(), "the header facts reproduce the frame");
         let frame = String::from_utf8(walk.host.frame().print().into_vec()).unwrap();
         let expected = if plain { " temper" } else { "  ▄█▀▀   temper" };
@@ -843,6 +854,45 @@ fn header_facts_are_optional_ordered_and_replayed() {
             assert!(Replay::new(&written(&changed)).is_err(), "header facts cannot follow address");
         }
     }
+}
+
+fn project_records() -> Vec<Line> {
+    use crate::host::tests::{FIRST_PROJECT, SECOND_PROJECT, delivery_report, hello_bytes, launchpad_me_with, watch};
+    use jig_client_protocol_wire as w;
+    let mut walk = Walk::with(&Facts { credential: Some(credential()), ..facts() });
+    let duties = walk.reports(vec![Report::Heard(jig_client::Event::Streamed {
+        message: jig_client::Streamed::Record(hello_bytes()),
+    })]);
+    let me = watch(duties.first().expect("hello duties"), &w::Subject::Me);
+    walk.reports(vec![delivery_report(me, &w::DeliveryValue::Me(launchpad_me_with(&[FIRST_PROJECT, SECOND_PROJECT])))]);
+    lines(&walk.save()).expect("project recording")
+}
+
+#[test]
+fn recordings_without_project_records_prove_as_before() {
+    let mut records = project_records();
+    let before = records.len();
+    records.retain(|line| !matches!(line, Line::Visited(_)));
+    let visits = 1; // The first Home, with neither a kept project nor another visit.
+    assert_eq!(before - records.len(), visits);
+    assert!(prove(&written(&records)).is_ok());
+}
+
+#[test]
+fn replay_detects_a_changed_visited_duty() {
+    use crate::host::tests::SECOND_PROJECT;
+    let mut records = project_records();
+    let mut changes = 0;
+    for line in &mut records {
+        if let Line::Visited(project) = line {
+            *project = SECOND_PROJECT;
+            changes += 1;
+        }
+    }
+    let visits = 1; // The first Home emits the only visited duty.
+    assert_eq!(changes, visits);
+    let stale = replay_stale(&written(&records));
+    assert_eq!((stale.recorded.as_ref(), stale.asked.as_ref()), (b"visited 2".as_slice(), b"visited 1".as_slice()));
 }
 
 #[test]

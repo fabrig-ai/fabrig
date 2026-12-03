@@ -240,7 +240,8 @@ impl Across {
         limits.client.domain.watches = READ_HANDLES;
         limits.client.domain.reads = READ_HANDLES;
         limits.client.domain.rows = 8;
-        limits.client.domain.projects = all_home::ACROSS + 1;
+        // The picker excludes Home, so the first project past its bound needs two more rows.
+        limits.client.domain.projects = all_home::ACROSS + 2;
         limits.client.domain.requests.requests = READ_HANDLES;
         limits.client.domain.text = 512;
         limits.client.domain.long_text = 512;

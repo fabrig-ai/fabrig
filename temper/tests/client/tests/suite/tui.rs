@@ -23,6 +23,8 @@ const PROJECTS: &str = "/ for commands";
 const OFFLINE: Duration = Duration::from_millis(300);
 const STEP: Duration = Duration::from_millis(50);
 const RESTART_SPAN: Duration = Duration::from_secs(2);
+// The launchpad draws by this bound even if a startup read has no value (launchpad.md, 2).
+const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3);
 // One printed-link sign-in writes its credential once.
 const CREDENTIAL_WRITES: usize = 1;
 
@@ -225,7 +227,7 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
         rows.iter().position(|row| row == "Needs you").unwrap_or_else(|| panic!("Needs you heading: {}", tui.text()));
     let need = rows
         .iter()
-        .position(|row| row.contains("? Project 2") && row.contains(QUESTION))
+        .position(|row| row.starts_with("? ") && row.contains(QUESTION))
         .unwrap_or_else(|| panic!("the question's row: {}", tui.text()));
     assert!(needs < need, "the question stands under Needs you: {}", tui.text());
     assert!(tui.text().contains("1 needs you · /needs"), "{}", tui.text());
@@ -270,7 +272,7 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
         .collect();
     assert_eq!(answers, [b"Comma".as_slice()], "the engine records the recommended choice's words: {}", tui.text());
     let rows = tui.rows();
-    assert!(!rows.iter().any(|row| row == "Needs you" || row.contains("? Project 2")), "{}", tui.text());
+    assert!(!rows.iter().any(|row| row == "Needs you" || row.starts_with("? ")), "{}", tui.text());
     assert!(rows.iter().any(|row| row == "Nothing else needs you."), "{}", tui.text());
 }
 
@@ -332,6 +334,7 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
     world.randomness(0, 0, 0);
     let mut tui = Tui::role_launchpad(&mut world, TUI);
+    tui.run(&mut world, LAUNCHPAD_WAIT);
     assert!(tui.text().contains("/talk"), "{}", tui.text());
     tui.type_words(&mut world, "/talk");
     tui.press(&mut world, vec![Key::Enter]);

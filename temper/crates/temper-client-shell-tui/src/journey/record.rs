@@ -32,6 +32,7 @@ pub struct Facts {
     pub site: Box<[u8]>,
     pub boxed: bool,
     pub note: Option<Note>,
+    pub project: Option<u32>,
     pub kept: Vec<jig_client::Record>,
     pub credential: Option<Secret>,
 }
@@ -51,6 +52,7 @@ impl Facts {
             address: self.address.clone(),
             local: self.local,
             note: self.note,
+            project: self.project,
             front: self.front,
             set_up: self.set_up,
             box_log: self.box_log.clone(),
@@ -117,7 +119,7 @@ impl Recorder {
             this.keep(&Line::Site(facts.site.clone()));
         }
         let files_at = this.file.len();
-        write_origin_files(&mut this.file, &facts.kept, facts.credential.as_ref(), facts.note);
+        write_origin_files(&mut this.file, &facts.kept, facts.credential.as_ref(), facts.note, facts.project);
         if facts.front {
             this.front_header = Some((address, files_at..this.file.len()));
         }
@@ -129,7 +131,7 @@ impl Recorder {
     pub(crate) fn front_files(&mut self, files: &crate::host::OriginFiles) {
         let (address_at, files_at) = self.front_header.take().expect("one front handoff");
         let mut bytes = Vec::new();
-        write_origin_files(&mut bytes, &files.kept, files.credential.as_ref(), files.note);
+        write_origin_files(&mut bytes, &files.kept, files.credential.as_ref(), files.note, files.project);
         drop(self.file.splice(files_at, bytes));
         let mut bytes = Vec::new();
         Line::Address(files.address.print()).write(&mut bytes);
@@ -200,7 +202,13 @@ impl Recorder {
     }
 }
 
-fn write_origin_files(out: &mut Vec<u8>, kept: &[jig_client::Record], credential: Option<&Secret>, note: Option<Note>) {
+fn write_origin_files(
+    out: &mut Vec<u8>,
+    kept: &[jig_client::Record],
+    credential: Option<&Secret>,
+    note: Option<Note>,
+    project: Option<u32>,
+) {
     for record in kept {
         Line::Stored { key: record.key.clone(), bytes: record.bytes.clone() }.write(out);
     }
@@ -209,6 +217,9 @@ fn write_origin_files(out: &mut Vec<u8>, kept: &[jig_client::Record], credential
     }
     if let Some(note) = note {
         Line::Noted(note).write(out);
+    }
+    if let Some(project) = project {
+        Line::Project(project).write(out);
     }
 }
 
@@ -298,6 +309,9 @@ pub(super) fn asked(duties: &Duties) -> Vec<Line> {
     if let Some(address) = &duties.address {
         lines.push(Line::Signed(address.print()));
     }
+    if let Some(project) = duties.visited {
+        lines.push(Line::Visited(project));
+    }
     if duties.local {
         lines.push(Line::Read);
     }
@@ -346,15 +360,16 @@ pub(super) fn duty_order(line: &Line) -> Option<u8> {
         Line::Keep(_) => Some(1),
         Line::Note(_) => Some(2),
         Line::Signed(_) => Some(3),
-        Line::Read => Some(4),
-        Line::Browse(_) => Some(5),
-        Line::Listen => Some(6),
-        Line::Unlisten => Some(7),
-        Line::Answer(_) => Some(8),
-        Line::StopBox | Line::StopBoxAgain => Some(9),
-        Line::Lend { .. } => Some(10),
-        Line::Unlend => Some(11),
-        Line::Quit => Some(12),
+        Line::Visited(_) => Some(4),
+        Line::Read => Some(5),
+        Line::Browse(_) => Some(6),
+        Line::Listen => Some(7),
+        Line::Unlisten => Some(8),
+        Line::Answer(_) => Some(9),
+        Line::StopBox | Line::StopBoxAgain => Some(10),
+        Line::Lend { .. } => Some(11),
+        Line::Unlend => Some(12),
+        Line::Quit => Some(13),
         Line::Journey { .. }
         | Line::Seed(_)
         | Line::Clocks { .. }
@@ -375,6 +390,7 @@ pub(super) fn duty_order(line: &Line) -> Option<u8> {
         | Line::Stored { .. }
         | Line::Credential(_)
         | Line::Noted(_)
+        | Line::Project(_)
         | Line::Turn { .. }
         | Line::Start
         | Line::Due

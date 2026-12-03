@@ -26,6 +26,7 @@ pub enum Line {
     Stored { key: Box<[u8]>, bytes: Box<[u8]> },
     Credential(Box<[u8]>),
     Noted(Note),
+    Project(u32),
     Turn { now: Time, wall: Wall },
     Start,
     Due,
@@ -64,6 +65,7 @@ pub enum Line {
     Keep(Option<Box<[u8]>>),
     Note(Note),
     Signed(Box<[u8]>),
+    Visited(u32),
     Read,
     Browse(Box<[u8]>),
     Quit,
@@ -278,6 +280,7 @@ impl Line {
                 w.bytes(stream);
             }
             Self::Noted(note) | Self::Note(note) => w.note(*note),
+            Self::Project(project) | Self::Visited(project) => w.number(u64::from(*project)),
             Self::Found(bytes) | Self::Stream(bytes) | Self::Keep(bytes) => w.optional(bytes.as_deref()),
             Self::Deadline(deadline) => {
                 if let Some(time) = deadline {
@@ -320,6 +323,7 @@ impl Line {
             Self::Plain => "plain",
             Self::Version(_) => "version",
             Self::Noted(_) => "noted",
+            Self::Project(_) => "project",
             Self::Found(_) => "found",
             Self::Handshake(_) => "handshake",
             Self::Listening(_) => "listening",
@@ -354,6 +358,7 @@ impl Line {
             Self::Erase(_) => "erase",
             Self::Keep(_) => "keep",
             Self::Signed(_) => "signed",
+            Self::Visited(_) => "visited",
             Self::Browse(_) => "browse",
             Self::Quit => "quit",
             Self::Deadline(_) => "deadline",
@@ -724,6 +729,7 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         b"stop-box-again" => Line::StopBoxAgain,
         b"box" => Line::Box,
         b"noted" => Line::Noted(r.note()?),
+        b"project" => Line::Project(r.count()?),
         b"found" => Line::Found(r.optional()?),
         b"handshake" => Line::Handshake(match r.word()? {
             b"untrusted" => Some(Handshake::Untrusted),
@@ -784,6 +790,7 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         b"erase" => Line::Erase(r.bytes()?),
         b"keep" => Line::Keep(r.optional()?),
         b"signed" => Line::Signed(r.bytes()?),
+        b"visited" => Line::Visited(r.count()?),
         b"browse" => Line::Browse(r.bytes()?),
         b"quit" => Line::Quit,
         b"deadline" => Line::Deadline(if r.rest == b" none" {

@@ -1106,6 +1106,7 @@ impl Chat {
                 .insert(
                     (key.number, handle.number),
                     super::inbox::Card {
+                        launchpad: None,
                         withdraw_unread: false,
                         whole: None,
                         task: None,
@@ -1216,6 +1217,7 @@ impl Chat {
             };
             self.cards
                 .push(super::inbox::Card {
+                    launchpad: None,
                     withdraw_unread: false,
                     whole: None,
                     task: None,

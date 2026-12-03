@@ -141,6 +141,7 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 | `stored` | a small-store record's key and bytes | one per record loaded (shared) |
 | `credential` | the credential's bytes | when the start held one |
 | `noted` | `until` and nanoseconds, or `signed-out` | the start's note, when it held one (`directory.md`, 1) |
+| `project` | the project's number | the start's project last visited, when it held one (`host.md`, 1, `Start.project`) |
 | `turn` | now and wall | each turn's clocks (shared) |
 | `start`, `due` | none | the `Start` and `Due` reports (shared) |
 | `key` | the key (below), then its event's print in quotes, or `none` | a `Key` report |
@@ -170,6 +171,7 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 | `keep` | the credential's bytes, or `none` | the duty `keep` |
 | `note` | `until` and nanoseconds, or `signed-out` | the duty `note` |
 | `signed` | the origin as `address` has it | the duty `address` |
+| `visited` | the project's number | the duty `visited` (`host.md`, 1, *The project visited*) |
 | `read` | none | the duty `local` |
 | `browse` | the address as bytes | the duty `open` |
 | `listen`, `unlisten` | none | the duties `listen` and `unlisten` |
@@ -200,13 +202,15 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 - **Any other `jig_client::Event`** reaching the host is no native
   shell's, and the recorder refuses it as its defect.
 - **The duties' order:** each request of `asked` in order, then `keep`,
-  `note`, `signed`, `read`, `browse`, `listen`, `unlisten`, `answer`,
+  `note`, `signed`, `visited`, `read`, `browse`, `listen`, `unlisten`, `answer`,
   the box's stop, `lend`, `unlend` and `quit`, each when the duty holds it.
 - **The start's facts** are in the table's order. Optional facts absent
   mean no background answered, a terminal that draws the mark, an empty
   build, no local link, not boxed or in front, not set up and with no
-  box log, no stored records, credential or note. The reader also
-  accepts `front` before `box`. The writer emits `journey 4`; accepting
+  box log, no stored records, credential, note or project. The reader also
+  accepts `front` before `box`. The writer emits `journey 4`: `project`
+  and `visited` move no version, since a recording without them replays
+  as made; accepting
   a file's version does not promise its build's wire can replay (6.1).
 - **Unreadable:** another version, a record out of its place, an unknown
   kind or word, a field missing or over, a number out of its type's
