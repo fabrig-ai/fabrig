@@ -9,6 +9,7 @@ use crate::{shared, words::Words};
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
 use temper_client_domain::{self as d, Event, pages::Act};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, Reach, Reason, Subject};
 
 pub(crate) fn act(root: &mut d::Domain, act: Act) {
     f::root_event(root, Event::Act { action: d::Action::Pages(act) });
@@ -356,26 +357,27 @@ fn shared_finding_refusal_says_full_and_context_free_owners_and_areas() {
     assert_eq!(shared::finding_refusal(&words, &held).as_ref(), b"Not yours: its owner is task 41");
 }
 
+const FIRST_REACH_ITEM: u8 = 1; // The reach's `under` index is one-based.
+
+fn kind_reach(kind: Kind, under: u8) -> Reach {
+    Reach { kind, class: Class::Ask, reason: Reason::Kind, under, sets: 0, matched: 0, away: false }
+}
+
+fn reach_classes(kind: Kind, words: &[u8]) -> Classes {
+    Classes {
+        items: Box::new([Item { subject: Subject::Kind(kind), words: words.into(), class: Class::Ask, act: None }]),
+        sets: Box::default(),
+    }
+}
+
 #[test]
 fn findings_reach_words_name_the_triager_and_the_work() {
     use d::pages::needs::Why;
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, Reach, Reason, Subject};
     let w = f::browser_words();
     let root = d::unlinked(&f::domain_limits(), f::SEED);
     let subject = Subject::Kind(Kind::Findings);
-    let classes = Classes {
-        items: Box::new([Item { subject, words: b"small repairs".as_slice().into(), class: Class::Ask, act: None }]),
-        sets: Box::default(),
-    };
-    let reach = Reach {
-        kind: Kind::Findings,
-        class: Class::Ask,
-        reason: Reason::Kind,
-        under: 0,
-        sets: 0,
-        matched: 0,
-        away: false,
-    };
+    let classes = reach_classes(Kind::Findings, b"small repairs");
+    let reach = kind_reach(Kind::Findings, 0);
     for (plural, expected) in [
         (false, "Reached you because it starts work on findings, which asks you unless you’re away."),
         (true, "These reached you because they start work on findings, which asks you unless you’re away."),
@@ -394,22 +396,45 @@ fn findings_reach_words_name_the_triager_and_the_work() {
             "Stop asking: let the triager start goals for findings",
         ),
         (
-            1,
+            FIRST_REACH_ITEM,
             "starting work on findings under “small repairs”",
-            "Allowed: starting work on findings under “small repairs”.",
+            "Allowed: small repairs.",
             "Let the triager start goals for findings under “small repairs”, then tell you.",
             "Stop asking: let the triager start goals for findings under “small repairs”",
         ),
     ] {
         let reach = Reach { under, ..reach };
         assert_eq!(shared::object(&w, subject, under, Some(&classes)).as_ref(), object.as_bytes());
-        assert_eq!(
-            shared::allowed(&w, &Reach { class: Class::Decide, ..reach }, Some(&classes)).as_ref(),
-            allowed.as_bytes()
-        );
         assert_eq!(shared::offer(&w, &classes, &reach, Offer::Decide(subject)).as_ref(), offer.as_bytes());
         assert_eq!(shared::rule(&w, &classes, &reach, Offer::Decide(subject)).as_ref(), rule.as_bytes());
+        for (class, away) in [(Class::Decide, false), (Class::Ask, true)] {
+            assert_eq!(
+                shared::allowed(&w, &Reach { class, away, ..reach }, Some(&classes)).as_ref(),
+                allowed.as_bytes()
+            );
+        }
     }
+}
+
+#[test]
+fn allowed_findings_without_item_words_names_the_subject() {
+    let w = f::browser_words();
+    let reach = Reach { class: Class::Decide, ..kind_reach(Kind::Findings, FIRST_REACH_ITEM) };
+    let empty = reach_classes(Kind::Findings, b"");
+    for classes in [Some(&empty), None] {
+        assert_eq!(shared::allowed(&w, &reach, classes).as_ref(), b"Allowed: starting work on findings.");
+    }
+}
+
+#[test]
+fn allowed_other_kinds_keep_item_words_after_the_subject() {
+    let w = f::browser_words();
+    let reach = Reach { class: Class::Decide, ..kind_reach(Kind::Tests, FIRST_REACH_ITEM) };
+    let classes = reach_classes(Kind::Tests, b"the parser");
+    assert_eq!(
+        shared::allowed(&w, &reach, Some(&classes)).as_ref(),
+        "Allowed: test-only changes under “the parser”.".as_bytes()
+    );
 }
 
 #[test]

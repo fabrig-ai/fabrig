@@ -4,24 +4,21 @@ use crate::words::{TimeForm, Times, Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;
 use temper_client_domain::pages::{
-    home::{Facts, Needs, Status},
+    home::{Facts, Mode, Needs, Status},
     needs,
 };
 
-#[derive(Debug)]
-pub struct Intro {
-    pub kicker: Box<[u8]>,
-    pub headline: Box<[u8]>,
-    pub lede: Option<Box<[u8]>>,
-    pub byline: Option<Box<[u8]>>,
-    pub accounts: bool,
+pub fn kicker(w: &Words, previous: Option<u64>, times: &mut Times) -> Box<[u8]> {
+    let mut kicker = day_time(w, times);
+    if let Some(span) = previous_span(w, previous, times) {
+        kicker = w.say(Word::HomeLooked, &[Hole::Name(kicker), Hole::Name(span)]);
+    }
+    kicker
 }
 
-pub fn kicker(w: &Words, previous: Option<u64>, times: &mut Times) -> Box<[u8]> {
-    // The kicker is this Home's day and time, not a project's creation time.
+fn day_time(w: &Words, times: &mut Times) -> Box<[u8]> {
     let day = times.say(w, TimeForm::Weekday, times.now);
     let clock = times.say(w, TimeForm::Clock, times.now);
-    let mut kicker = w.say(Word::HomeDayTime, &[Hole::Name(day), Hole::Name(clock)]);
     let minute = skein_lib::Duration::from_secs(60);
     let tick = times.now.as_nanos().checked_div(minute.as_nanos()).expect("minute is nonzero");
     let next = match tick.checked_add(1) {
@@ -32,13 +29,16 @@ pub fn kicker(w: &Words, previous: Option<u64>, times: &mut Times) -> Box<[u8]> 
         None => None,
     };
     times.next = [times.next, next].into_iter().flatten().min();
-    if let Some(previous) = previous
-        && times.now.as_nanos().saturating_sub(previous) > minute.as_nanos()
-    {
-        let span = times.say(w, TimeForm::Looked, skein_lib::Wall::from_nanos(previous));
-        kicker = w.say(Word::HomeLooked, &[Hole::Name(kicker), Hole::Name(span)]);
+    w.say(Word::HomeDayTime, &[Hole::Name(day), Hole::Name(clock)])
+}
+
+fn previous_span(w: &Words, previous: Option<u64>, times: &mut Times) -> Option<Box<[u8]>> {
+    let previous = previous?;
+    if times.now.as_nanos().saturating_sub(previous) > 60_000_000_000 {
+        Some(times.say(w, TimeForm::Looked, skein_lib::Wall::from_nanos(previous)))
+    } else {
+        None
     }
-    kicker
 }
 
 /// The complete findings-only read counts findings; every other read counts open needs.
@@ -70,94 +70,134 @@ pub fn needs_sentence(w: &Words, needs: Needs, unknown: &[u8]) -> Box<[u8]> {
     }
 }
 
-pub fn intro_words(w: &Words, name: &[u8], facts: &Facts, times: &mut Times) -> Intro {
-    let previous = match &facts.status {
-        Status::Shown(status) => status.previous,
-        Status::Unknown => None,
-    };
-    let mut kicker = kicker(w, previous, times);
-    let needs = if facts.to_begin() {
-        w.say(Word::HomeProjectReady, &[Hole::Name(name.into())])
-    } else {
-        needs_sentence(w, facts.needs, name)
-    };
-    let brief = if facts.to_begin() { None } else { facts.brief() };
-    let accounts = brief.is_none() && facts.unpaid() && !facts.to_begin();
-    let (lede, byline) = match brief {
-        Some(brief) => {
-            let lede = match (brief.sentence.is_empty(), brief.lede.is_empty()) {
-                (false, false) => Some(crate::accounts::words::join(&[&brief.sentence, b" ", &brief.lede])),
-                (false, true) => Some(brief.sentence.clone()),
-                (true, false) => Some(brief.lede.clone()),
-                (true, true) => None,
-            };
-            let at = times.say(w, TimeForm::Clock, skein_lib::Wall::from_nanos(brief.at));
-            (lede, Some(w.say(Word::HomeByline, &[Hole::Name(at)])))
-        }
-        None => (if accounts { Some(w.say(Word::HomeUnpaid, &[])) } else { None }, None),
-    };
-    if let Some(spell) = &facts.spell {
-        if let Some(end) = spell.end {
-            let expires = skein_lib::Wall::from_nanos(end.as_nanos().saturating_add(86_400_000_000_000));
-            times.next = [times.next, Some(expires)].into_iter().flatten().min();
-        }
-        let since = times.say(w, TimeForm::Clock, spell.since);
-        let end = match spell.end {
-            Some(end) => times.say(w, TimeForm::Clock, end),
-            None => w.say(Word::HomeAwayNow, &[]),
-        };
-        kicker = w.say(Word::HomeAwaySpan, &[Hole::Name(since), Hole::Name(end)]);
-        let decided = match &facts.decided {
-            Some(shown) if shown.showing == 1 => w.say(Word::HomeDecidedOne, &[]),
-            Some(shown) => {
-                let number = match number_word(shown.showing) {
-                    Some(word) => w.say(word, &[]),
-                    None => skein_lib::Decimal::of(u64::from(shown.showing)).as_bytes().into(),
-                };
-                w.say(Word::HomeDecidedMany, &[Hole::Name(number)])
+#[must_use]
+pub fn brief_words(points: &[Box<[u8]>]) -> Option<Box<[u8]>> {
+    let least = u32::try_from(points.len()).expect("bounded points");
+    let mut parts = skein_lib::List::<&[u8]>::with_capacity(least.saturating_mul(2));
+    for point in points {
+        if !point.is_empty() {
+            if !parts.is_empty() {
+                parts.push(b" ").expect("space fits");
             }
-            None => needs,
-        };
-        let landed = match spell.landed {
-            None | Some(0) => Box::default(),
-            Some(1) => w.say(Word::HomeAwayLandedOne, &[]),
-            Some(count) => w.say(Word::HomeAwayLandedMany, &[Hole::Number(count)]),
-        };
-        let headline =
-            if landed.is_empty() { decided } else { crate::accounts::words::join(&[&landed, b" ", &decided]) };
-        return Intro { kicker, headline, lede, byline, accounts };
+            parts.push(point).expect("point fits");
+        }
     }
-    let sentence = if facts.to_begin() { Box::default() } else { landed_sentence(w, facts, times) };
-    let headline = if sentence.is_empty() { needs } else { crate::accounts::words::join(&[&sentence, b" ", &needs]) };
-    Intro { kicker, headline, lede, byline, accounts }
+    if parts.is_empty() { None } else { Some(skein_lib::bytes::concat(parts.as_slice())) }
 }
 
-fn landed_sentence(w: &Words, facts: &Facts, times: &mut Times) -> Box<[u8]> {
+/// The one Away form used by both the top line and Brief's headline.
+#[must_use]
+pub fn away_intro(w: &Words, facts: &Facts, times: &mut Times) -> Option<AwayIntro> {
+    let spell = facts.spell.as_ref()?;
+    if let Some(end) = spell.end {
+        let expires = skein_lib::Wall::from_nanos(end.as_nanos().saturating_add(86_400_000_000_000));
+        times.next = [times.next, Some(expires)].into_iter().flatten().min();
+    }
+    let since = times.say(w, TimeForm::Clock, spell.since);
+    let end = match spell.end {
+        Some(end) => times.say(w, TimeForm::Clock, end),
+        None => w.say(Word::HomeAwayNow, &[]),
+    };
+    let top = w.say(Word::HomeAwaySpan, &[Hole::Name(since), Hole::Name(end)]);
+    let landed = match spell.landed {
+        None | Some(0) => Box::default(),
+        Some(1) => w.say(Word::HomeAwayLandedOne, &[]),
+        Some(count) => w.say(Word::HomeAwayLandedMany, &[Hole::Number(count)]),
+    };
+    let headline = if spell.landed.is_none() {
+        Box::default()
+    } else if let Some(shown) = &facts.decided {
+        times.next = [times.next, Some(shown.expires)].into_iter().flatten().min();
+        let decided = if shown.showing == 1 {
+            w.say(Word::HomeDecidedOne, &[])
+        } else {
+            w.say(Word::HomeDecidedMany, &[Hole::Name(count_word(w, u64::from(shown.showing)))])
+        };
+        if landed.is_empty() { decided } else { skein_lib::bytes::concat(&[&landed, b" ", &decided]) }
+    } else if landed.is_empty() {
+        landed_sentence(w, facts, times)
+    } else {
+        landed
+    };
+    Some(AwayIntro { top, headline })
+}
+
+#[derive(Debug)]
+pub struct AwayIntro {
+    pub top: Box<[u8]>,
+    pub headline: Box<[u8]>,
+}
+
+#[derive(Debug)]
+pub struct TopLine {
+    pub words: Box<[u8]>,
+    pub refresh: bool,
+}
+
+#[must_use]
+pub fn top_line(w: &Words, facts: &Facts, times: &mut Times, mode: Mode) -> TopLine {
+    let day = day_time(w, times);
+    let Status::Shown(status) = &facts.status else { return TopLine { words: day, refresh: false } };
+    let mut refresh = false;
+    let line = match (mode, status.read) {
+        (Mode::Brief, Some(read)) if Some(read) > status.previous && facts.brief().is_some() => {
+            let brief = facts.brief().expect("shown brief");
+            let count = status.main.saturating_sub(brief.main);
+            refresh = count > 0;
+            match count {
+                0 => w.say(Word::HomeBriefLandedNone, &[]),
+                1 => w.say(Word::HomeBriefLandedOne, &[]),
+                _ => w.say(Word::HomeBriefLandedMany, &[Hole::Name(count_word(w, count))]),
+            }
+        }
+        (Mode::Dashboard, Some(read)) if Some(read) > status.previous => {
+            let clock = times.say(w, TimeForm::Clock, skein_lib::Wall::from_nanos(read));
+            match status.main.saturating_sub(status.read_main) {
+                0 => w.say(Word::HomeReadLandedNone, &[Hole::Name(clock)]),
+                1 => w.say(Word::HomeReadLandedOne, &[Hole::Name(clock)]),
+                count => w.say(Word::HomeReadLandedMany, &[Hole::Name(count_word(w, count)), Hole::Name(clock)]),
+            }
+        }
+        (Mode::Brief | Mode::Dashboard, Some(_) | None) => {
+            let Some(span) = previous_span(w, status.previous, times) else {
+                return TopLine { words: day, refresh: false };
+            };
+            w.say(Word::HomeSittingEnded, &[Hole::Name(span)])
+        }
+    };
+    let words = skein_lib::bytes::concat(&[&day, &w.say(Word::ToolSeparator, &[]), &line]);
+    TopLine { words, refresh }
+}
+
+#[must_use]
+pub fn landed_sentence(w: &Words, facts: &Facts, times: &mut Times) -> Box<[u8]> {
+    if facts.status == Status::Unknown {
+        return Box::default();
+    }
     match facts.landed_since() {
         0 => match facts.last_landed() {
-            Some(last) if times.now.as_nanos().saturating_sub(last.as_nanos()) < 60_000_000_000 => {
-                // The landing may have happened between two of the kicker's minute ticks.
-                let _span = times.say(w, TimeForm::Looked, last);
-                w.say(Word::HomeLandedNow, &[])
-            }
             Some(last) => {
                 let span = times.say(w, TimeForm::Looked, last);
-                w.say(Word::HomeLandedLast, &[Hole::Name(span)])
+                if times.now.as_nanos().saturating_sub(last.as_nanos()) < 60_000_000_000 {
+                    w.say(Word::HomeLandedNow, &[])
+                } else {
+                    w.say(Word::HomeLandedLast, &[Hole::Name(span)])
+                }
             }
-            None => Box::default(),
+            None => w.say(Word::HomeLandedNone, &[]),
         },
-        1 => w.say(Word::HomeLandedOne, &[]),
-        count => {
-            let word = match u32::try_from(count) {
-                Ok(count) => number_word(count),
-                Err(core::num::TryFromIntError { .. }) => None,
-            };
-            let number = match word {
-                Some(word) => w.say(word, &[]),
-                None => skein_lib::Decimal::of(count).as_bytes().into(),
-            };
-            w.say(Word::HomeLandedMany, &[Hole::Name(number)])
-        }
+        1 => w.say(Word::HomeSittingLandedOne, &[]),
+        count => w.say(Word::HomeSittingLandedMany, &[Hole::Name(count_word(w, count))]),
+    }
+}
+
+fn count_word(w: &Words, count: u64) -> Box<[u8]> {
+    if let Ok(count) = u32::try_from(count)
+        && let Some(word) = number_word(count)
+    {
+        w.say(word, &[])
+    } else {
+        skein_lib::Decimal::of(count).as_bytes().into()
     }
 }
 

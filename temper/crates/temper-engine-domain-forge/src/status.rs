@@ -6,6 +6,7 @@ use skein_forge::api::Repository;
 use skein_lib::{Duration, Env, List, Queue, Set, Token, Wall};
 pub use temper_engine_domain_forge_vocabulary::status::*;
 
+mod report;
 mod words;
 
 pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_main: bool, out: &mut Queue<Request>) {
@@ -16,19 +17,47 @@ pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_m
     }
     let mut row = match d.project_facts.remove(&project) {
         Some(row) => row,
-        None => ProjectFacts { project, landed: 0, last_landed: now, main: 0, last_main: Wall::EPOCH },
+        None => empty_facts(project, now),
     };
     row.landed = row.landed.checked_add(1).expect("project landing count fits u64");
     row.last_landed = now;
     if counts_main {
         row.main = row.main.checked_add(1).expect("project main landing count fits u64");
         row.last_main = now;
+        let mut walls = recent_walls(&row.recent_main, now);
+        if walls.room() == 0 {
+            let _oldest = walls.pop();
+        }
+        walls.push(now);
+        row.recent_main = walls.into_boxed();
     }
     out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
     d.project_facts.insert(project, row).expect("project facts room checked");
 }
 
+fn empty_facts(project: u32, now: Wall) -> ProjectFacts {
+    ProjectFacts { project, landed: 0, last_landed: now, main: 0, last_main: Wall::EPOCH, recent_main: Box::default() }
+}
+
+fn at_least(now: Wall, then: Wall, span: Duration) -> bool {
+    match now.as_nanos().checked_sub(then.as_nanos()) {
+        Some(age) => age >= span.as_nanos(),
+        None => false,
+    }
+}
+
+fn recent_walls(walls: &[Wall], now: Wall) -> Queue<Wall> {
+    let mut recent = Queue::with_capacity(u32::try_from(RECENT_MAIN).expect("landing wall bound fits u32"));
+    for wall in walls {
+        if !at_least(now, *wall, RECENT_SPAN) {
+            recent.push(*wall);
+        }
+    }
+    recent
+}
+
+#[expect(clippy::too_many_arguments, reason = "the admitted look and its caller travel together")]
 pub(crate) fn looked(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -36,6 +65,7 @@ pub(crate) fn looked(
     token: Token,
     party: u64,
     project: u32,
+    act: LookAct,
     out: &mut Queue<Request>,
 ) {
     let key = (party, project);
@@ -51,9 +81,7 @@ pub(crate) fn looked(
     let mut sitting = false;
     let mut row = match d.looked.remove(&key) {
         Some(mut row) => {
-            if let Some(age) = now.as_nanos().checked_sub(row.latest.as_nanos())
-                && age >= env.limits.sitting.as_nanos()
-            {
+            if at_least(now, row.latest, env.limits.sitting) {
                 sitting = true;
                 row.previous = Some(row.latest);
                 row.seen = row.next_seen;
@@ -70,16 +98,34 @@ pub(crate) fn looked(
             next_seen: landed,
             seen_main: main,
             next_seen_main: main,
+            read: None,
+            read_main: 0,
         },
     };
     row.latest = now;
     row.next_seen = landed;
     row.next_seen_main = main;
+    let refresh = match act {
+        LookAct::Look => false,
+        LookAct::Read => {
+            row.read = Some(now);
+            row.read_main = main;
+            false
+        }
+        LookAct::Refresh => match row.read {
+            Some(read) => {
+                row.previous = Some(read);
+                row.seen_main = row.read_main;
+                true
+            }
+            None => false,
+        },
+    };
     out.push(Request::Save { record: Stored::Looked(row.clone()), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
     d.looked.insert(key, row).expect("looked room checked");
-    if sitting {
-        ask_run(d, env, party, project, out);
+    if sitting || refresh {
+        ask_run(d, env, party, project, refresh, out);
     }
     d.connect.answer(request, token, Answered::Looked(LookedAnswer::Looked), out);
 }
@@ -173,7 +219,7 @@ pub(crate) fn refresh_queue(d: &mut Domain, project: u32, limits: &Limits) -> bo
 }
 
 impl Domain {
-    pub(crate) fn status_view(&self, project: u32, party: u64) -> StatusView {
+    pub(crate) fn status_view(&self, project: u32, party: u64, now: Wall, limits: &Limits) -> StatusView {
         let mut view = StatusView {
             project,
             landed: 0,
@@ -191,23 +237,39 @@ impl Domain {
             main: 0,
             last_main: None,
             seen_main: 0,
+            read: None,
+            read_main: 0,
+            writing: false,
+            recent_main: Box::default(),
         };
         if let Some(row) = self.project_facts.get(&project) {
             view.landed = row.landed;
             view.last_landed = if row.landed == 0 { None } else { Some(row.last_landed) };
             view.main = row.main;
             view.last_main = if row.main == 0 { None } else { Some(row.last_main) };
+            view.recent_main = recent_walls(&row.recent_main, now).into_boxed();
         }
         if let Some(row) = self.person_briefs.get(&(party, project)) {
             view.brief.clone_from(&row.brief);
             view.unpaid = row.unpaid.is_some();
+            if let Some(run) = &row.running {
+                view.writing = !at_least(now, run.since, HOUR);
+            }
         }
         view.seen = view.landed;
         view.seen_main = view.main;
         if let Some(row) = self.looked.get(&(party, project)) {
-            view.previous = row.previous;
-            view.seen = row.seen;
-            view.seen_main = row.seen_main;
+            if at_least(now, row.latest, limits.sitting) {
+                view.previous = Some(row.latest);
+                view.seen = row.next_seen;
+                view.seen_main = row.next_seen_main;
+            } else {
+                view.previous = row.previous;
+                view.seen = row.seen;
+                view.seen_main = row.seen_main;
+            }
+            view.read = row.read;
+            view.read_main = row.read_main;
         }
         if let Some(home) = status_home(self, project) {
             view.branch.clone_from(&home.landing);
@@ -239,13 +301,20 @@ fn old(now: Wall, then: Wall) -> bool {
 fn save(row: &PersonBrief, out: &mut Queue<Request>) {
     out.push(Request::Save { record: Stored::PersonBrief(row.clone()), release: None, read_afresh: None });
 }
-fn ask_run(d: &mut Domain, env: &Env<Limits>, party: u64, project: u32, out: &mut Queue<Request>) {
+fn ask_run(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    party: u64,
+    project: u32,
+    waive_brief_hour: bool,
+    out: &mut Queue<Request>,
+) {
     let (findings, mark) = words::findings(d, project);
     if !d.project_facts.contains_key(&project) {
         if mark.is_none() || d.project_facts.len() == d.project_facts.capacity() {
             return;
         }
-        let row = ProjectFacts { project, landed: 0, last_landed: env.wall, main: 0, last_main: Wall::EPOCH };
+        let row = empty_facts(project, env.wall);
         out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
         out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
         d.project_facts.insert(project, row).expect("project facts room checked");
@@ -275,7 +344,8 @@ fn ask_run(d: &mut Domain, env: &Env<Limits>, party: u64, project: u32, out: &mu
     if !fresh && !changed {
         return;
     }
-    if let Some(brief) = &row.brief
+    if !waive_brief_hour
+        && let Some(brief) = &row.brief
         && !old(env.wall, brief.at)
     {
         return;
@@ -317,19 +387,10 @@ pub(crate) fn heard(d: &mut Domain, now: Wall, task: u64, report: Option<Box<[u8
         let row = d.person_briefs.get_mut(&owner).expect("named status owner");
         let running = row.running.as_ref().expect("named run");
         if !old(now, running.since)
-            && let Some(report) = &report
+            && let Some(report) = report
+            && let Some(brief) = report::brief(&report, now, running)
         {
-            let (sentence, lede) = status_paragraphs(report);
-            if !sentence.is_empty() {
-                row.brief = Some(Brief {
-                    sentence: crate::text::fit(sentence, BRIEF_SENTENCE_BYTES, b"..."),
-                    lede: crate::text::fit(lede, BRIEF_LEDE_BYTES, b"..."),
-                    at: now,
-                    landed: running.landed,
-                    findings: running.findings,
-                    main: running.main,
-                });
-            }
+            row.brief = Some(brief);
         }
         row.running = None;
         row.unpaid = None;

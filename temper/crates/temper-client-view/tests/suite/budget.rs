@@ -79,6 +79,9 @@ mod tests {
                 w::Owner::Jig if watch => {
                     match w::Subject::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("subject")
                     {
+                        w::Subject::Tasks(tasks) if tasks.query.label.is_none() => {
+                            order.push(format!("watch {:?}", tasks.query.phase.expect("dashboard phase")));
+                        }
                         w::Subject::Tasks(tasks) if tasks.query.label != Some(3) => {
                             order.push(format!("watch {}", tasks.query.label.expect("page label")));
                         }

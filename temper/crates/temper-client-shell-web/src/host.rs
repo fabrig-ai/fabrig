@@ -218,10 +218,14 @@ impl Host {
             }
             Report::Heard(heard) => self.heard(heard),
             Report::Visibility(report) => match report {
-                skein_ui_web::hidden::Report::Hidden => self.hidden = true,
+                skein_ui_web::hidden::Report::Hidden => {
+                    self.hidden = true;
+                    self.event(Event::Visibility { shown: false });
+                }
                 skein_ui_web::hidden::Report::Shown => {
                     self.hidden = false;
                     self.client(jig_client::Event::StreamResume);
+                    self.event(Event::Visibility { shown: true });
                 }
             },
             Report::Carried { reports, writes } => self.carried(reports, writes),

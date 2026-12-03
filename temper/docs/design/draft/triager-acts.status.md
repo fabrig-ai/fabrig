@@ -1,6 +1,6 @@
 # triager-acts: status
 
-2026-11-30. Where the design lags or departs from [triager-acts.md](triager-acts.md).
+2026-12-03. Where the design lags or departs from [triager-acts.md](triager-acts.md).
 
 - **Design lags:** none.
 - **Design departs,** each decided by goal T1's designer on 2026-11-30, where the draft's letter couldn't hold and its intent is kept:
@@ -11,4 +11,6 @@
   - 3, 4.1: [../domain/red-findings.md](../domain/red-findings.md), section 4, *Read by its holder*, adds `answered in escalation E` to the `Repair:` line, and `you decide` for a person holding the finding, whose own `repair` and `escalate` judge no class and write no row ([../domain/red-repairs.md](../domain/red-repairs.md), 4.1): a person's act is their own decision. A person's escalation is asked of the culprit goal's person, or of the project's owners, as `need ask` addresses them by default.
   - 4.2: `escalate` takes findings of any kind, so that the triager asks every group with it; a group that starts goals for findings other than reds is still judged by `decided` first and escalated with `because` `decision` on Ask ([../domain/areas.md](../domain/areas.md), section 6).
   - 4.1, 8: the classes item's `act` and the row an act writes are kept in [../domain/red-repairs.md](../domain/red-repairs.md), 4.5, with pointers in [../domain/forge/attention.md](../domain/forge/attention.md), sections 5 and 6, which is at its size's mark.
+- **Design departs,** decided by the user on 2026-12-02, on reading Needs you, so that a person can judge what was decided for them:
+  - 4.1, *Decided*: where the act's words open with a title line, the row's question is that line and "?", as "Repair 10 tests that broke when handed-work tracking landed?", and its `why` the line after the title's empty line, where the draft has "Start a repair goal for findings P/N, P/M?" and the words' first line; words with no title line keep the draft's ([../domain/red-repairs.md](../domain/red-repairs.md), 4.1 and 4.4).
 - **Open:** none.

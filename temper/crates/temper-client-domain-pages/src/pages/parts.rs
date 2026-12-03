@@ -9,7 +9,6 @@ pub struct HomeFacts {
     pub brief: bool,
     pub open: u32,
     pub showing: u32,
-    pub standing: u32,
     pub to_begin: bool,
     pub follows: u32,
 }
@@ -19,7 +18,7 @@ pub struct HomeParts {
     pub brief: bool,
     pub needs: bool,
     pub decided: bool,
-    pub stand: bool,
+    pub frame: bool,
     pub projects: bool,
     pub ask: bool,
     pub follows: bool,
@@ -47,13 +46,13 @@ pub struct NeedsParts {
 #[expect(clippy::derivable_impls, reason = "the programming model uses explicit Default implementations")]
 impl Default for HomeFacts {
     fn default() -> Self {
-        Self { across: false, projects: 0, brief: false, open: 0, showing: 0, standing: 0, to_begin: false, follows: 0 }
+        Self { across: false, projects: 0, brief: false, open: 0, showing: 0, to_begin: false, follows: 0 }
     }
 }
 #[expect(clippy::derivable_impls, reason = "the programming model uses explicit Default implementations")]
 impl Default for HomeParts {
     fn default() -> Self {
-        Self { brief: false, needs: false, decided: false, stand: false, projects: false, ask: false, follows: false }
+        Self { brief: false, needs: false, decided: false, frame: false, projects: false, ask: false, follows: false }
     }
 }
 #[expect(clippy::derivable_impls, reason = "the programming model uses explicit Default implementations")]
@@ -72,9 +71,9 @@ impl Default for NeedsParts {
 pub const fn home(facts: &HomeFacts) -> HomeParts {
     HomeParts {
         brief: facts.brief && !facts.to_begin,
-        needs: facts.open > 0 && !facts.to_begin,
-        decided: facts.showing > 0 && !facts.to_begin,
-        stand: !facts.across && facts.standing > 0 && !facts.to_begin,
+        needs: facts.across && facts.open > 0 && !facts.to_begin,
+        decided: facts.across && facts.showing > 0 && !facts.to_begin,
+        frame: !facts.across && !facts.to_begin,
         projects: facts.across && facts.projects >= 2,
         ask: !facts.to_begin,
         follows: facts.across && facts.follows > 0,

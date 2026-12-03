@@ -92,11 +92,16 @@ fn decided(
     number: u32,
     act: &forge::RepairAct,
 ) -> forge::Decided {
-    let question =
-        bytes::concat(&[b"Start a repair goal for findings ", &class::addresses(project, number, &act.more), b"?"]);
+    let (question, why_words) = match forge::findings::repair_title(&act.words) {
+        Some((title, body)) => (bytes::concat(&[title, b"?"]), body),
+        None => (
+            bytes::concat(&[b"Start a repair goal for findings ", &class::addresses(project, number, &act.more), b"?"]),
+            act.words.as_ref(),
+        ),
+    };
     let mut row = judged.row(project, task, wall, question);
-    let end = bytes::find(&act.words, b"\n").unwrap_or(act.words.len());
-    let line = act.words.get(..end).expect("first line of the repair words");
+    let end = bytes::find(why_words, b"\n").unwrap_or(why_words.len());
+    let line = why_words.get(..end).expect("line of the repair words for why");
     row.why = bytes::utf8_prefix(line.strip_suffix(b"\r").unwrap_or(line), forge::DECIDED_WHY_BYTES).into();
     row.options = Box::new([b"A repair goal".as_slice().into(), b"Ask you".as_slice().into()]);
     row.took = Some(0);

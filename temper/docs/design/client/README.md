@@ -285,7 +285,11 @@ and the owned example's `standard` profile: its `documents.lines`
 sixteen, its grants and executors sixteen, its `tasks.delegates` eighty
 (`../protocol/configuration/stock.md`); a settings file and Ask temper's
 proposal of settings take as many grants and kinds. Each is
-a receiving capacity, independent of how many rows a screen shows. A list
+a receiving capacity, independent of how many rows a screen shows. A
+charter's alternatives are none of these short lists: every client, and
+the settings form `temper ctl` and the agents' tools share
+(`temper-settings-form`), takes the wire's 63, the most an engine's
+settings admit (jig's `client/domain/client/README.md`, section 11). A list
 longer than a client receives makes its document undecodable there, and
 jig's link drops its stream on such a record: every watch ends, and the
 page reads Offline and Behind.

@@ -121,6 +121,7 @@
     width. `../client/web/journeys.md` records none of this section's four
     journeys.
 - **Design departs:**
+  - 3 and 12: a project's Home draws no Needs you and no Decided for you, and its brief is up to four points with no lede; Brief and Dashboard take their place (`../client/pages/home.md`, 1, *Home on any project*). Decided by draft-11, 2026-12-02.
   - 5 and 13: `../client/pages/work.md`, 1, *Work*, words a landed
     draft's card "landed in DIR · ready since CLOCK", CLOCK when its
     writer said it ready, where `work.html` has "landed in docs/ on

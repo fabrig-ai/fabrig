@@ -1106,7 +1106,7 @@ impl Chat {
                 .insert(
                     (key.number, handle.number),
                     super::inbox::Card {
-                        from_project: None,
+                        launchpad: None,
                         withdraw_unread: false,
                         whole: None,
                         task: None,
@@ -1217,7 +1217,7 @@ impl Chat {
             };
             self.cards
                 .push(super::inbox::Card {
-                    from_project: None,
+                    launchpad: None,
                     withdraw_unread: false,
                     whole: None,
                     task: None,
@@ -1484,6 +1484,7 @@ impl Chat {
             | Act::WayStop { .. }
             | Act::UseWay { .. }
             | Act::KeepWay { .. }
+            | Act::Home(_)
             | Act::SkipToBegin
             | Act::RetryPlayground
             | Act::Playground

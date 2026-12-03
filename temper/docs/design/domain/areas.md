@@ -246,14 +246,29 @@ project its areas' names and words, kind 14 their owners by name.
 - **Its groups** (`../draft/home-for-a-person.md`, 5): of what it
   keeps, the triager groups the findings that one act would settle, by
   what they are, and asks a person one question a group with
-  `escalate` (`escalations.md`): "Three bugs in temper, each with a
-  clear fix. Start a goal for each?" Code makes the question's person
+  `escalate` (`escalations.md`): "Should goals fix three bugs in temper
+  that each have a clear fix?" Code makes the question's person
   task in the line form (`agent/agents.md`, 2), with a `Findings:` line
   naming the group's findings and a `Group:` line its plural noun and
   phrase; its context says what they share and what the choices weigh;
   its choices are its acts over the group, the one it recommends first:
   "A goal for each", "One goal for all three", "Backlog them", "Hand
-  them to CI's owner". Red findings are asked so where `repair` refuses
+  them to CI's owner". It writes them, and `decided`'s question and
+  options, for someone who knows software but not the project's code:
+  the question one sentence saying what's wrong and what to decide; the
+  context at most four sentences, what happened, what it means for the
+  project, and what it knows and doesn't; the work's own plain terms,
+  with no file paths, function or type names, seeds, run, goal or
+  finding numbers, tier names or shorthand of its own; figures rounded
+  to read, "2.52 MB against a 2.3 MB limit"; each choice a plain act on
+  one line. The card names the findings and marks the recommended
+  choice, so its words do neither, and it carries the answer out
+  itself, never asking its person to start a goal or to tell it a
+  goal's number. So: "Should a goal fix repositories getting stuck
+  when a permission check fails?", its choices "Fix it: let the check
+  wait out an outage, and check stuck repositories again at restart",
+  "Backlog it until a repository is seen stuck" and "Drop it". Code
+  judges none of these words. Red findings are asked so where `repair` refuses
   them (`red-repairs.md`, section 2), `because` `class` after the
   class's refusal, which writes the asked row. A group whose choice
   starts goals for other findings is first judged by `decided`, kind

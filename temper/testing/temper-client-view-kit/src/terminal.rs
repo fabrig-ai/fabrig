@@ -42,7 +42,7 @@ pub fn state_task(state: u8) -> c::Task {
         _ => unreachable!(),
     }
     task.chip.phase = task.chip.details.phase.compact();
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task
 }
 

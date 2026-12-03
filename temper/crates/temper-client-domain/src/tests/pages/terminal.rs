@@ -538,7 +538,7 @@ fn loaded_pages(ended: bool, asking: bool) -> (Pages, fixtures::chat::Fixture) {
     use jig_client::contract as c;
     let mut fixture = fixtures::chat::opened();
     let mut task = fixtures::chat::task();
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task.acts = skein_lib::List::with_capacity(4);
     if ended {
         fixtures::chat::phase(&mut task, c::ChipPhase::Ended);

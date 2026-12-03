@@ -227,7 +227,7 @@ mod tests {
     fn agent() -> c::Task {
         let mut task = document();
         phase(&mut task, c::ChipPhase::Active(c::RunStage::Idle));
-        task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+        task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
         details(&mut task).executor = c::Executor::Agent { charter: 1 };
         details(&mut task).procedure = None;
         details(&mut task).attempt = None;

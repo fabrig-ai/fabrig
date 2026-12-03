@@ -65,10 +65,13 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let prompt = forge.standing_offer_prompt_some.checked_mul(3)?;
     let offer_text = offers.checked_mul(offer_name.checked_add(offer_side)?.checked_add(prompt)?)?;
     line = line.max(offer_name);
-    let sentence = forge.status_brief_sentence;
-    let lede = forge.status_brief_lede;
-    let closed_byline = Word::Byline.capacity(domain)?.checked_add(Word::BriefMore.capacity(domain)?)?;
-    let brief_header = sentence.checked_add(lede)?.checked_add(closed_byline)?;
+    let first_point = forge.status_brief_points_item;
+    let rest = forge.status_brief_points.saturating_sub(1);
+    // The remaining points share one paragraph with a space between each pair.
+    let more = rest.checked_mul(first_point)?.checked_add(rest.saturating_sub(1))?;
+    let byline = Word::Byline.capacity(domain)?;
+    let closed_byline = byline.checked_add(Word::BriefMore.capacity(domain)?)?;
+    let brief_header = first_point.checked_add(closed_byline.max(more.checked_add(byline)?))?;
     let other_needs = 2_u32.checked_add(Word::AlsoNeeds.capacity(domain)?)?.checked_add(
         Word::NeedsCutInProject
             .capacity(domain)?
@@ -82,7 +85,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    line = line.max(sentence).max(lede).max(closed_byline).max(need).max(other_needs);
+    line = line.max(first_point).max(more).max(closed_byline).max(need).max(other_needs);
     let launchpad = Word::Title
         .capacity(domain)?
         .checked_add(Word::Separator.capacity(domain)?)?

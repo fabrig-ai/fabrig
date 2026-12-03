@@ -13,10 +13,13 @@ use skein_lib::{
 use skein_ui::{Builder, Role, Run, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{chats, home, launchpad::answered, team},
+    pages::{chats, home, launchpad, team},
 };
-use temper_client_view_parts::shared::{self, NeedMark};
-use temper_client_view_words::words::{TimeForm, Word as Shared};
+use temper_client_view_parts::{
+    common::home::{brief_words, needs_sentence, number_word, top_line},
+    shared::{self, NeedMark},
+};
+use temper_client_view_words::words::{TimeForm, Times, Word as Shared};
 
 #[derive(Debug)]
 #[expect(
@@ -305,10 +308,11 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
         return;
     }
     let facts = home::facts(root, project, wall);
+    let needs_count = launchpad::needs(root, project);
     if !part.playground {
-        if facts.needs != home::Needs::Unknown {
+        if needs_count != home::Needs::Unknown {
             let (headline, tick) =
-                shared::home_headline(words.view(), part.project.as_deref().unwrap_or_default(), &facts, wall);
+                headline(words, part.project.as_deref().unwrap_or_default(), &facts, needs_count, wall);
             push(&mut part.lines, Role::Paragraph, &headline, None);
             part.tick = tick;
         }
@@ -359,15 +363,51 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
             .expect("five launchpad needs");
     }
     part.needs = needs.into_boxed();
-    if facts.needs != home::Needs::Unknown {
+    if needs_count != home::Needs::Unknown {
         part.other_needs = other_needs(root, me, project, !part.needs.is_empty(), words);
     }
 }
+pub(crate) fn headline(
+    words: &Words,
+    name: &[u8],
+    facts: &home::Facts,
+    needs: home::Needs,
+    wall: Wall,
+) -> (Box<[u8]>, Option<Wall>) {
+    let count = facts.landed_since();
+    let (landed, tick) = if !facts.to_begin() && facts.spell.is_none() && count > 0 {
+        let mut times = Times::new(wall);
+        let _line = top_line(words.view(), facts, &mut times, facts.mode);
+        (since_looked(words, count), times.next)
+    } else {
+        shared::home_headline(words.view(), name, facts, wall)
+    };
+    if facts.to_begin() || facts.spell.is_some() && (facts.decided.is_some() || landed.is_empty()) {
+        return (landed, tick);
+    }
+    let needs = needs_sentence(words.view(), needs, name);
+    let gap: &[u8] = if landed.is_empty() || needs.is_empty() { b"" } else { b" " };
+    (concat(&[&landed, gap, &needs]), tick)
+}
+fn since_looked(words: &Words, count: u64) -> Box<[u8]> {
+    if count == 1 {
+        return words.say(Word::LookedLandedOne, &[]);
+    }
+    let count = if let Ok(number) = u32::try_from(count)
+        && let Some(word) = number_word(number)
+    {
+        words.view().say(word, &[])
+    } else {
+        skein_lib::Decimal::of(count).as_bytes().into()
+    };
+    words.say(Word::LookedLandedMany, &[Hole::Name(count)])
+}
 fn brief(part: &mut Launchpad, facts: &home::Facts, words: &Words, wall: Wall, opened: bool) {
     let Some(brief) = facts.brief() else { return };
-    push(&mut part.lines, Role::Paragraph, &brief.sentence, None);
-    if opened {
-        push(&mut part.lines, Role::Paragraph, &brief.lede, None);
+    let Some((first, rest)) = brief.points.as_slice().split_first() else { return };
+    push(&mut part.lines, Role::Paragraph, first, None);
+    if opened && let Some(more) = brief_words(rest) {
+        push(&mut part.lines, Role::Paragraph, &more, None);
     }
     let (clock, tick) = words.view().time(TimeForm::Clock, Wall::from_nanos(brief.at), wall);
     part.tick = [part.tick, tick].into_iter().flatten().min();
@@ -506,7 +546,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
                 if let Some(until) = tui.launchpad_deadline()
                     && root.pages().address() == &(Address::Home { project: number })
                 {
-                    if wall < until && !answered(root, number) {
+                    if wall < until && !launchpad::answered(root, number) {
                         part.start = Start::Reading;
                         part.left_off_ready = false;
                         part.tick = Some(until);

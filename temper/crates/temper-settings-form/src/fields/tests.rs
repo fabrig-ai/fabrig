@@ -804,7 +804,7 @@ fn the_page_writes_each_type_as_the_table_says() {
         b"- hosts:`workers`",
         b"- alternatives:[32] model",
         b"- `chosen`:LINE",
-        b"- set:[32] the value for `setting.kind`|null",
+        b"- set:[63] the value for `setting.kind`|null",
     ] {
         assert!(skein_lib::bytes::find(&page, expected).is_some(), "missing {expected:?}");
     }

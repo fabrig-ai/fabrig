@@ -21,7 +21,7 @@ impl Words {
             Lacking::TaskKind { executor } => {
                 self.text(b, JigPhrase::KindMissing, &[]);
                 if let Some(executor) = executor {
-                    self.executor(b, *executor);
+                    self.executor(b, executor);
                 }
             }
             Lacking::Depth { needed, allowed } => match needed {

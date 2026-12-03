@@ -399,7 +399,7 @@ pub(super) fn prover(reader: u64) -> c::Task {
     task.label = 3;
     task.flags.ended_by = c::EndedBy::Standing;
     task.flags.conversation = false;
-    task.chip.executor = c::ChipExecutor::Agent { charter: 13 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None };
     task.requester = c::Requester::Person(reader);
     task.made = skein_lib::Wall::from_nanos(1_793_577_600_000_000_000);
     task.budget.numbers.spent = 21;

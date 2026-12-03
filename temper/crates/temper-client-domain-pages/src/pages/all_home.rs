@@ -118,7 +118,6 @@ impl Facts {
     pub fn parts_facts(&self) -> parts::HomeFacts {
         parts::HomeFacts {
             across: true,
-            standing: 0,
             projects: u32::try_from(self.projects.len()).expect("project rows fit"),
             brief: brief(self).is_some(),
             open: match self.needs {
@@ -512,12 +511,10 @@ pub fn brief(facts: &Facts) -> Option<Brief> {
         match &row.status {
             Status::Unknown => {}
             Status::Shown(document) => {
-                if let Some(brief) = home::fresh_brief(document) {
-                    let line = BriefLine {
-                        project: row.project,
-                        name: row.name.clone(),
-                        sentence: bytes::copy_of(first_sentence(&brief.lede)),
-                    };
+                if let Some(brief) = home::fresh_brief(document)
+                    && let Some(point) = brief.points.as_slice().first()
+                {
+                    let line = BriefLine { project: row.project, name: row.name.clone(), sentence: point.clone() };
                     joined.insert((brief.at, row.project), line).expect("one brief per project fits");
                 }
             }
@@ -531,14 +528,4 @@ pub fn brief(facts: &Facts) -> Option<Brief> {
         lines.push(line).expect("four joined briefs fit");
     }
     Some(Brief { lines: lines.into_boxed(), at: Wall::from_nanos(at) })
-}
-#[must_use]
-pub fn first_sentence(lede: &[u8]) -> &[u8] {
-    for (index, byte) in lede.iter().enumerate() {
-        let end = index.checked_add(1).expect("lede length fits");
-        if (*byte == b'.' || *byte == b'!' || *byte == b'?') && (end == lede.len() || lede.get(end) == Some(&b' ')) {
-            return lede.get(..end).expect("sentence within lede");
-        }
-    }
-    lede
 }

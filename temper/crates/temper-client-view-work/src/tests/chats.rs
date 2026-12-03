@@ -327,13 +327,13 @@ fn asking_rows_name_the_chip_executor_in_the_top_line_in_both_shells() {
         }
         fixtures::deliver_me(&mut root, me_watch, me);
         for (executor, tagged) in [
-            (ChipExecutor::Agent { charter: 37 }, listed),
-            (ChipExecutor::Agent { charter: 1 }, false),
+            (ChipExecutor::Agent { charter: 37, scope: None }, listed),
+            (ChipExecutor::Agent { charter: 1, scope: None }, false),
             (ChipExecutor::Party { party: 37 }, false),
         ] {
             for words in [fixtures::words(), fixtures::browser_words()] {
                 let mut line = line();
-                line.chip.executor = executor;
+                line.chip.executor = executor.clone();
                 let mut b = Builder::new(&fixtures::tree_limits());
                 crate::pages::chats::row(
                     &mut b,

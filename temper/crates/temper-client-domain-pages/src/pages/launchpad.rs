@@ -27,6 +27,19 @@ pub fn answered(root: &dyn Root, project: u32) -> bool {
         && pages.needs().launchpad_answered(inbox, approvals)
 }
 
+/// The selected project's open needs, once its inbox watch has delivered.
+#[must_use]
+pub fn needs(root: &dyn Root, project: u32) -> super::home::Needs {
+    let pages = root.pages();
+    if let Some(inbox) = pages.inbox()
+        && inbox.filter.project == Some(project)
+        && inbox.known()
+    {
+        return pages.needs().counted(inbox, root.forge().approvals());
+    }
+    super::home::Needs::Unknown
+}
+
 /// The last activity from the list's status watch: unknown until delivered, then a time or no activity.
 #[must_use]
 pub fn activity(root: &dyn Root, project: u32) -> Option<Option<Wall>> {

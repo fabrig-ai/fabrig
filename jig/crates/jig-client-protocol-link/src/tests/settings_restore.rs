@@ -5,8 +5,121 @@ use crate::translate::{answers, asks, settings as t, settings_proposals};
 use jig_client_test_records::settings as values;
 use skein_lib::{List, Writer};
 
+// This reader's page holds 16 rows, while the schema admits 63 alternatives.
+const ROWS: u32 = 16;
+const ALTERNATIVES: u32 = 63;
+
 fn limits() -> Limits {
-    Limits::new(jig_client_domain::Limits { rows: 16, ..*fixtures::limits().client() }, 4).unwrap()
+    let base = fixtures::limits();
+    Limits::new(jig_client_domain::Limits { rows: ROWS, ..*base.client() }, base.exchanges()).unwrap()
+}
+
+#[expect(clippy::disallowed_macros, reason = "give each model in the fixture a distinct name")]
+fn charter() -> Box<c::Charter> {
+    let c::SettingValue::Charter(mut charter) = values::settings_values().get(0).expect("charter fixture").clone()
+    else {
+        unreachable!("first settings fixture is a charter");
+    };
+    charter.alternatives = List::with_capacity(ALTERNATIVES);
+    for number in 1..=ALTERNATIVES {
+        let name = format!("model-{number}");
+        let mut model = charter.model.clone();
+        model.name = fixtures::text(name.as_bytes());
+        charter.alternatives.push(model).expect("one slot per alternative");
+    }
+    charter
+}
+
+fn charter_setting(charter: &c::Charter) -> c::Setting {
+    c::Setting::Charter(c::SettingNumber { number: charter.number })
+}
+
+fn charter_set() -> (c::Setting, c::SettingSet) {
+    let charter = charter();
+    let setting = charter_setting(&charter);
+    (setting, c::SettingSet { value: c::SettingValue::Charter(charter) })
+}
+
+fn charter_item() -> c::SettingItem {
+    let (setting, set) = charter_set();
+    c::SettingItem { setting, edit: c::SettingEdit::Set(set) }
+}
+
+// The engine writes at the wire ceiling, independently of the client's rows.
+fn received<T: w::Record<Limits = w::Limits>>(value: T, limits: &Limits) -> T {
+    let bytes = value.encode(&w::CEILINGS).expect("the engine can send the record");
+    T::decode(limits.receiving(), &mut Reader::new(&bytes)).expect("the client can read the record")
+}
+
+#[test]
+fn alternative_counts_keep_their_ceilings_in_both_limit_tables() {
+    let limits = limits();
+    for bounds in [limits.wire(), limits.receiving()] {
+        assert_eq!((bounds.charter_alternatives, bounds.overlay_alternatives_some), (ALTERNATIVES, ALTERNATIVES));
+    }
+}
+
+#[test]
+fn a_setting_item_keeps_every_charter_alternative() {
+    let limits = limits();
+    let item = charter_item();
+    let wire = received(t::wire_setting_item(&item, &w::CEILINGS).unwrap(), &limits);
+    assert_eq!(t::restore_setting_item(&wire, &limits), Ok(item));
+}
+
+#[test]
+fn a_review_item_keeps_every_charter_alternative() {
+    let limits = limits();
+    let (setting, set) = charter_set();
+    let review = c::ReviewItem {
+        setting,
+        edit: c::RevisionItemEdit::Set,
+        now: c::ReviewValue::None,
+        origin: c::SettingOrigin::NotOffered,
+        would_be: c::ReviewValue::Value(set),
+        application: None,
+    };
+    let wire = received(e::wire_review_item(&review, &w::CEILINGS).unwrap(), &limits);
+    assert_eq!(settings_proposals::restore_review_item(&wire, &limits), Ok(review));
+}
+
+#[test]
+fn a_revision_item_keeps_every_charter_alternative() {
+    let limits = limits();
+    let (setting, set) = charter_set();
+    let item = c::RevisionItem { setting, edit: c::RevisionEdit::Set(set), replaced: c::RevisionReplaced::Default };
+    let wire = received(e::wire_revision_item(&item, &w::CEILINGS).unwrap(), &limits);
+    assert_eq!(t::restore_revision_item(&wire, &limits), Ok(item));
+}
+
+#[test]
+fn a_setting_item_keeps_every_overlay_alternative() {
+    let limits = limits();
+    let charter = charter();
+    let setting = charter_setting(&charter);
+    let mut overlay = values::overlay();
+    overlay.alternatives = Some(charter.alternatives);
+    let value = c::SettingValue::Overlay(Box::new(overlay));
+    let item = c::SettingItem { setting, edit: c::SettingEdit::Set(c::SettingSet { value }) };
+    let wire = received(t::wire_setting_item(&item, &w::CEILINGS).unwrap(), &limits);
+    assert_eq!(t::restore_setting_item(&wire, &limits), Ok(item));
+}
+
+#[test]
+fn a_kept_proposal_restores_every_charter_alternative() {
+    let limits = limits();
+    let item = charter_item();
+    let saved = fixtures::table_record(c::Ask::Propose {
+        project: 0,
+        action: c::ProposeAction::Settings(c::ProposeSettings { against: 1, items: fixtures::list([item]) }),
+        reason: fixtures::text(b"Review charter alternatives"),
+    });
+    let mut writer = fixtures::Harness::new(&limits);
+    writer.save(saved.clone());
+    let kept = fixtures::stored(&writer);
+    let mut reader = fixtures::Harness::new(&limits);
+    reader.start_store(fixtures::one_store_read(kept));
+    assert!(reader.restored(&saved));
 }
 fn policy() -> c::SettingSet {
     c::SettingSet { value: values::settings_values().get(2).unwrap().clone() }

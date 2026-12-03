@@ -40,13 +40,15 @@ fn task_subject(fixture: &Across, project: u32, tracked: Option<bool>, parts: bo
         window: fixture.limits.client.domain.rows,
     })
 }
-fn inbox_watch(fixture: &Across) -> Token {
-    let inbox = fixture.root.pages().inbox().expect("Home inbox");
-    fixture.watch(Watchable::Jig(c::Subject::Inbox {
-        window: inbox.window,
+fn project_needs(fixture: &Across) -> Watchable {
+    Watchable::Jig(c::Subject::Inbox {
+        window: fixture.limits.client.domain.rows,
         project: Some(FIRST),
         parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::NEED_PART)])),
-    }))
+    })
+}
+fn inbox_watch(fixture: &Across) -> Token {
+    fixture.watch(project_needs(fixture))
 }
 fn inbox(fixture: &mut Across, rows: List<c::InboxEntry>) -> Queue<Request> {
     let count = rows.len();
@@ -89,9 +91,15 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
                 "enabled={enabled}, project={project}"
             );
         }
+        assert_eq!(fixture.watches(project_needs(&fixture)), 1, "Home always reads its project needs");
+        let filter = match fixture.root.pages().inbox() {
+            Some(inbox) => Some(inbox.filter),
+            None => None,
+        };
         assert_eq!(
-            fixture.root.pages().inbox().expect("Home inbox").filter,
-            Filter { project: Some(FIRST), ..Filter::ALL }
+            filter,
+            enabled.then_some(Filter { project: Some(FIRST), ..Filter::ALL }),
+            "only launchpad Home keeps needs cards"
         );
         let out = inbox(&mut fixture, List::with_capacity(0));
         for request in &out {
@@ -369,8 +377,10 @@ fn launchpad_home_counts_and_explains_its_project_needs() {
         wire::decisions(&w::Decisions { project: FIRST, rows: List::with_capacity(0), asked, cut: false }),
     );
     let root = &fixture.root;
-    let facts = pages::home::facts(root, FIRST, Wall::EPOCH);
-    assert_eq!(facts.needs, Needs::Count { count: 1, cut: false, findings: Counted::default() });
+    assert_eq!(
+        pages::launchpad::needs(root, FIRST),
+        Needs::Count { count: 1, cut: false, findings: Counted::default() }
+    );
     let open = root.pages().needs().needs(root.pages().inbox().expect("Home inbox"), root.forge().approvals());
     let [need] = *open else { panic!("one project need") };
     assert_eq!(needs::why(root, need), Some(needs::Why::Reach { project: FIRST, reach }));

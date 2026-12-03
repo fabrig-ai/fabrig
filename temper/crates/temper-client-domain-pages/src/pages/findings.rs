@@ -710,7 +710,7 @@ impl needs::Session {
                 findings.only = false;
             }
         }
-        if let Some(total) = inbox.project_total() {
+        if let Some(total) = inbox.launchpad_total() {
             let outside_window = total.saturating_sub(inbox.rows.len());
             if outside_window > 0 {
                 findings.only = false;

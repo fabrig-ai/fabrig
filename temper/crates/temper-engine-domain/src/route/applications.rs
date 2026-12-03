@@ -75,7 +75,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         }
         | Application::Forge(forge::Ask::DismissMaking { into: Some(project), .. })
         | Application::Follow { project, .. }
-        | Application::Looked { project }
+        | Application::Looked { project, .. }
         | Application::SetAway { project, .. }
         | Application::Overturn { project, .. }
         | Application::FileFinding(forge::FileFinding { project, .. })
@@ -319,8 +319,8 @@ pub(super) fn admitted(
         Application::Overturn { project, number } => {
             domain.work.push(Work::Forge(forge::Event::Overturn { request, token, party: person, project, number }));
         }
-        Application::Looked { project } => {
-            domain.work.push(Work::Forge(forge::Event::Looked { request, token, party: person, project }));
+        Application::Looked { project, act } => {
+            domain.work.push(Work::Forge(forge::Event::Looked { request, token, party: person, project, act }));
         }
         Application::Attend(call) => {
             let mut authorized = false;

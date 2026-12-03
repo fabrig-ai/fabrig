@@ -307,7 +307,7 @@ fn start_goes_to_ask_and_go_on_to_the_open_chat() {
         }
     }
     let mut line = super::chats::line();
-    line.chip.executor = c::ChipExecutor::Agent { charter: 37 };
+    line.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
     let task = line.chip.task;
     let mut rows = List::with_capacity(1);
     rows.push(line).unwrap();
@@ -1228,7 +1228,8 @@ const MOVABLE_LINES: [&str; 7] = [
     "a departure from a landed design",
     "starting work on findings: a goal for them, the backlog or a hand-off",
 ];
-const ROUTINE_REPAIR_LINE: &str = "starting work on findings: a goal for them, the backlog or a hand-off under “a repair goal for a routine red after landing”";
+const ROUTINE_REPAIR_LINE: &str =
+    "starting work on findings: a goal for them, the backlog or a hand-off under “routine repairs after landing”";
 const FIXED_LINES: [&str; 4] = [
     "money past a budget",
     "what can’t be undone: rewriting history, a force-push, deleting unlanded work",

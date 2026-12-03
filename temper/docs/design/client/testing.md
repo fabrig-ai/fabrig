@@ -241,7 +241,7 @@ own tests:
   question asking, its card saying why; with Away on the next decided and
   listed under *Decided for you* on *Needs you*; a `money` question waiting,
   Away or not; Stop asking applied by an owner, and the next question of that
-  item decided and listed (`pages/needs-you.md`, 1; `pages/home.md`, 1, *Decided for you*); a
+  item decided and listed (`pages/needs-you.md`, 1; `pages/home-decisions.md`, 1); a
   chat started and answered; a chat paused, resumed and paused again, and a
   message to it resuming it, answered; a goal proposed in a chat, accepted in the
   inbox, and gone from the chat's card; a

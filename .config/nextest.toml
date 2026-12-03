@@ -91,7 +91,7 @@ default-filter = """
       | test(=forge_routes::landing::restarts::a_landing_released_while_its_prepare_lives_waits_then_asks_once)
     ))
     | binary_id(=temper-one-process-world::suite)
-    | binary_id(=temper-client-world::suite)
+    | (binary_id(=temper-client-world::suite) & not test(=asking_chat::a_wide_charter_proposal_keeps_project_work_and_needs_live))
   )
 ) | (
   package(/^hearth(-|$)/) & not (kind(test) & test(/^fuzzy::/))

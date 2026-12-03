@@ -582,7 +582,7 @@ each a whole line from its first byte:
   with a `headline` and a `line`, and the stock's `[chat]`. Hand it over's and Milestone's
   `[reaches]` are written out: `wording`, `retry` and `tests` at
   `"decide"`, the rest at `"ask"`, and a narrow item of `findings` at
-  `"decide"`, "a repair goal for a routine red after landing". Hand it
+  `"decide"`, "routine repairs after landing". Hand it
   over's change takes `gates = ["review"]` and its own `review` recipe;
   Milestone's goal lands `into = "base"` with `gates = []`, as Draft
   first's landing; its change lands `into = "parent"`.

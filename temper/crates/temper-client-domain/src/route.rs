@@ -36,6 +36,7 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             crate::pages::Event::Act { act: crate::pages::Act::Terminal(crate::pages::terminal::Act::Dismiss) },
             out,
         ),
+        Event::Visibility { shown } => crate::pages::home::visibility(&mut Routed { root, out }, env, shown),
         Event::LookKept { look } => root.pages.restore_look(look),
         Event::Copied { token, written } => root.copy.copied(env.now, token, written),
         Event::Start { address, kept, with } => {
@@ -198,6 +199,7 @@ pub(crate) fn fire_pages(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
     let mut child = Queue::uncapped();
     crate::pages::fire(&mut root.pages, env, &root.client, &mut child);
     route_pages(root, env, &mut child, out);
+    crate::pages::home::fire(&mut Routed { root, out }, env);
 }
 
 fn route_pages(

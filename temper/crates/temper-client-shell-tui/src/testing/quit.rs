@@ -112,7 +112,7 @@ impl Read {
                     name: None,
                     task: CHAT,
                     title: w::DocumentText { bytes: TITLE.into(), cut: false },
-                    executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7 }),
+                    executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7, scope: None }),
                     phase,
                     details: 1,
                 },

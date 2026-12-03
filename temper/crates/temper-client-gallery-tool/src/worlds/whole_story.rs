@@ -106,22 +106,17 @@ fn inbox(name: &str, project: Option<u32>) -> c::Inbox {
     inbox
 }
 fn status(name: &str, project: u32) -> w::ProjectStatus {
-    let (landed, age, sentence, lede) = if across(name) {
+    let (landed, age, first, more) = if across(name) {
         match project {
             1 => (
                 12,
                 12,
-                "12 changes landed.",
-                "vsr landed 12 changes, and its membership-handoff goal is six of nine tasks in. A design session on read barriers is with you, Friday.",
+                "vsr landed 12 changes, and its membership-handoff goal is six of nine tasks in.",
+                "A design session on read barriers is with you, Friday.",
             ),
-            2 => (
-                4,
-                24,
-                "4 ports landed.",
-                "vsr-rs landed 4 ports and is two landings behind vsr, every C test passing on Rust.",
-            ),
+            2 => (4, 24, "vsr-rs landed 4 ports and is two landings behind vsr, every C test passing on Rust.", ""),
             3 => (0, 30, "", ""),
-            4 => (15, 32, "15 changes landed.", "fabrig landed 15, proof-6 whole among them."),
+            4 => (15, 32, "fabrig landed 15, proof-6 whole among them.", ""),
             _ => unreachable!("four projects"),
         }
     } else {
@@ -161,13 +156,28 @@ fn status(name: &str, project: u32) -> w::ProjectStatus {
         previous: Some(since(name, if name == "home-step-team" { 3765 } else { 540 }).as_nanos()),
         last_landed: (landed > 0).then(|| since(name, landed_age).as_nanos()),
         last_main: (landed > 0).then(|| since(name, landed_age).as_nanos()),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         queued: u32::from(project == 4) * 3,
         branch: b"main".as_slice().into(),
         unpaid: false,
         red: across(name) && project == 4,
-        brief: (!lede.is_empty()).then(|| w::StatusBrief {
-            sentence: sentence.as_bytes().into(),
-            lede: lede.as_bytes().into(),
+        brief: (!first.is_empty()).then(|| w::StatusBrief {
+            points: if name == "home-step-pair" {
+                let (middle, last) = more.split_once(" The CSV").expect("bounded points for the pair");
+                List::from_boxed(Box::new([
+                    first.as_bytes().into(),
+                    middle.as_bytes().into(),
+                    skein_lib::bytes::concat(&[b"The CSV", last.as_bytes()]),
+                ]))
+            } else if more.is_empty() {
+                List::from_boxed(Box::new([first.as_bytes().into()]))
+            } else {
+                List::from_boxed(Box::new([first.as_bytes().into(), more.as_bytes().into()]))
+            },
+            purposes: List::with_capacity(0),
             at: since(name, if nothing_new { 601 } else { age }).as_nanos(),
             landed,
             main: landed,

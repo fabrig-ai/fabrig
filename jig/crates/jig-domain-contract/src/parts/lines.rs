@@ -100,6 +100,8 @@ pub struct ChipDetails {
     pub project: u32,
     /// Concrete owner identity; the chip's coarse executor kind remains separate.
     pub executor: Executor,
+    /// The project charter name held by an agent bound by name.
+    pub scope: Option<Box<[u8]>>,
     pub phase_since: Wall,
     /// Placement/adoption, never inferred to be actual agent start.
     pub run_since: Option<Wall>,

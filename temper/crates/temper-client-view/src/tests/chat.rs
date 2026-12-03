@@ -1771,7 +1771,7 @@ fn working_dots_follow_each_status_in_the_browser_alone_including_asking_chats()
             let mut task = task.clone();
             task.chip = line.chip.clone();
             task.waits_on = line.waits_on.clone();
-            task.chip.executor = c::ChipExecutor::Agent { charter };
+            task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
             deliver_chat(&mut root, watch, c::Delivery::Task(Box::new(task)));
             for browser in [false, true] {
                 let view = views.page(&root, browser);
@@ -2037,7 +2037,7 @@ fn a_closed_chat_says_what_it_ran_on() {
         (Some(model_effort("gpt-6-astra", Some("low"))), None, Some(1), 1, true, false, None),
     ] {
         let mut task = asking_task();
-        task.chip.executor = c::ChipExecutor::Agent { charter };
+        task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
         task.activity = if caught_up { 1 } else { 2 };
         task.llm = own;
         if !closed {
@@ -2591,7 +2591,7 @@ fn bounded_composers(browser: bool) -> Box<[temper_client_domain::Domain]> {
     use temper_client_domain::Address;
     let mut agent = fixtures::task::document();
     agent.chip.task = TASK;
-    agent.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    agent.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     agent.priority = None;
     agent.acts = List::uncapped();
     agent.acts.push(c::Offered { act: c::ActKind::Message, admission: c::Admission::Allowed, effect: None }).unwrap();

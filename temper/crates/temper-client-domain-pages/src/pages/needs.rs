@@ -460,6 +460,26 @@ impl Session {
                 || self.findings.cut(Some(project)),
         }
     }
+    /// On Home the project's watch gives the full count, without reading cards left off its window.
+    pub(super) fn project_count(&self, client: &Client, approvals: &Approvals, project: u32) -> Option<Count> {
+        let held = self.project.as_ref()?;
+        if held.number != project {
+            return None;
+        }
+        let inbox = held.latest(client)?;
+        let mut count = inbox.cached_needs.max(inbox.needs.len());
+        for row in &inbox.needs {
+            if self.answered_here(row.card_key()) {
+                count = count.saturating_sub(1);
+            }
+        }
+        Some(Count {
+            count: count
+                .saturating_add(forge_count(approvals, Some(project)))
+                .saturating_add(self.finding_count(Some(project))),
+            cut: approvals.more() > 0 || self.findings.cut(Some(project)),
+        })
+    }
     /// The rail's count across projects, including approvals and follow asks.
     #[must_use]
     pub fn count_across(&self, client: &Client, approvals: &Approvals) -> Count {

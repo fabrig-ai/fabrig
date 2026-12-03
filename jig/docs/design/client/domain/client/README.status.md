@@ -37,3 +37,4 @@ independent of readable turns.
 
 - **Not yet:** 14, 16: the one-shot mode and its story, and a service in a host or world
   (the client takes `With::Service`).
+

@@ -263,6 +263,19 @@ Each is configured and bounds what enters or is retained:
   of their own, at most 32, the ceiling of the wire's lists
   (`../../../protocol/client/wire.md`, section 1); a document past it is refused at decoding (`README.md`, section 13),
   and limits above it at construction (below, on a knob and its class);
+- a charter's alternatives (`Charter.alternatives`, and `Overlay.alternatives`
+  when an overlay names them): no knob and never a window's rows. Each
+  keeps the wire's ceiling, 63, which also bounds an engine's settings
+  `alternatives`, since the engine's configuration refuses more
+  (`../../../domain/engine/settings-catalogue.md`, section 1). A
+  charter's alternatives are the engine's to bound, by its settings, not
+  a page's to choose. So every reader of a charter or an overlay takes
+  as many as the engine sends: the inbox's needs, a proposal's review, the
+  settings and a setting's documents, a charter's revisions, and the
+  small store's kept requests of settings (`small-store.md`, section 1).
+  A view that shows fewer cuts what it draws, never what it reads. The
+  document's byte bound still holds, and the schema and its layout are
+  unchanged;
 - a path's segments: the most segments of a resource's path or a
   pattern a document may carry, a bound of its own, never a window's
   rows; the application sets it at least the most its engine admits in

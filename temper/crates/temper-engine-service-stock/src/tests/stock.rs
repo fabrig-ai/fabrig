@@ -1054,7 +1054,7 @@ fn the_triager_reads_what_it_holds_and_defers_groups() {
     assert!(first.contains("Read What you hold, and triage or defer each finding in it."));
 }
 
-// temper/docs/design/domain/red-repairs.md, 2 and 9.
+// temper/docs/design/domain/red-repairs.md, 2, 4.4 and 9.
 #[test]
 fn the_triager_sorts_reds_before_repairing() {
     let words = include_str!("../stock/triager.md");
@@ -1066,7 +1066,13 @@ fn the_triager_sorts_reds_before_repairing() {
         "Before any repair, use `blame` to confirm suspected blame or move wrong blame",
         "`commit` the landing or omit it for none, `why` your reason. Sort again after moving blame",
         "A culprit still live may have its red routed to it",
-        "Routine: a bug with a clear repair within what the culprit was asked to do, such as a small bug or an assumption that no longer holds. Call `repair` directly, with `numbers` the findings and `words` your sort",
+        concat!(
+            "Routine: a bug with a clear repair within what the culprit was asked to do, ",
+            "such as a small bug or an assumption that no longer holds. ",
+            "Call `repair` directly, with `numbers` the findings and `words` your sort, opening with a title line ",
+            "of at most 60 characters that says in plain words what broke and since what, the culprit read from ",
+            "the red's blame, as \"Repair 10 tests that broke when handed-work tracking landed\", then an empty line.",
+        ),
         "your person reads it under Decided for you",
         "Product decision or bigger issue the red surfaces: `escalate` with `because` `decision`",
         "A repair goal's product question goes the same way",
@@ -1104,7 +1110,10 @@ fn the_triager_is_told_to_group_findings_and_ask_once_a_group() {
         "the group's `noun` and `phrase`. For one finding use a singular noun",
         "Set `repair` to the choice that starts a repair, counting from zero, if there is one",
         "Use `because` `class` after `repair`'s `routine repairs ask` refusal, and `decision` for your own sort",
-        "call `repair` with the escalation's number in `answered` and the decision in `words`",
+        concat!(
+            "For reds, if the answer takes the repair choice, call `repair` with the escalation's number in ",
+            "`answered` and, in `words`, a title line as for a routine repair, then an empty line and the decision.",
+        ),
         "Otherwise `backlog`, `drop` or `hand` as the answer's words say",
         "For other findings, carry the answer out one act a finding with the `finding` tool and the goals you start; a reply in words is your person's direction",
     ] {
@@ -1113,6 +1122,35 @@ fn the_triager_is_told_to_group_findings_and_ask_once_a_group() {
     for old in ["Findings:", "Group:", "Choice:", "person task", "`delegate`"] {
         assert!(!grouping.contains(old), "grouping guidance must not call for {old}");
     }
+}
+
+// temper/docs/design/domain/areas.md, 6, Its groups.
+#[test]
+fn the_triager_writes_what_its_person_reads_in_plain_words() {
+    let words = include_str!("../stock/triager.md");
+    let shared = words.strip_prefix("## shared\n").unwrap().split_once("## part, on:").unwrap().0;
+    let (_, asking) = shared
+        .split_once("\n\nTo ask about findings, call the `finding` tool's `escalate` once a group")
+        .expect("finding questions");
+    let (_, rest) = asking.split_once("\n\n").expect("paragraph after finding questions");
+    let (plain_words, following) = rest.split_once("\n\n").expect("paragraph before answering reds");
+    assert_eq!(
+        plain_words,
+        concat!(
+            "Write what your person reads for someone who knows software but not this code. ",
+            "A question is one sentence that says what's wrong and what to decide: ",
+            "\"Should a goal fix repositories getting stuck when a permission check fails?\" ",
+            "Context is at most four sentences: what happened, what it means for the project, ",
+            "and what you know and don't (\"found by reading the code; not seen happen\"). ",
+            "Use the work's own plain terms. Write no file paths, function or type names, seeds, ",
+            "run, goal or finding numbers, tier names, or shorthand of your own. ",
+            "Round figures so they read: 2.52 MB against a 2.3 MB limit. ",
+            "The card names the findings and marks the recommended choice, so your words do neither. ",
+            "Each choice is a plain act on one line. You carry out the answer yourself: ",
+            "never ask your person to start a goal or to tell you its number.",
+        )
+    );
+    assert!(following.starts_with("For reds, if the answer takes the repair choice"));
 }
 
 #[test]
@@ -2478,11 +2516,12 @@ fn the_status_charter_is_small_and_can_read() {
 
 #[test]
 fn the_status_charters_words_are_the_requests() {
+    let attention = include_str!("../../../../docs/design/domain/forge/attention.md");
+    let (_, instructions) = attention.split_once("- **Its instructions,**").expect("status instructions in section 3");
+    let (_, quote) = instructions.split_once("\n\n  > ").expect("start of the instructions' quote");
+    let (quote, _) = quote.split_once("\n\n").expect("end of the instructions' quote");
     let words = include_str!("../stock/status.txt");
-    assert_eq!(
-        words,
-        "You write the few lines at the top of a project's home page, for a person, from the facts in your task and the project's live goals, milestones and standing roles, which you read first. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: \"Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked.\" Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where what you read counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice."
-    );
+    assert_eq!(words.as_bytes(), quote.as_bytes());
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let status = defaults.charters.iter().find(|charter| charter.number == 9).expect("status charter");

@@ -121,6 +121,62 @@ fn routine_repairs_decide_using_stock_or_the_persons_away() {
 }
 
 #[test]
+fn repair_decisions_use_the_title_as_the_question() {
+    const TITLE: &str = "Repair 10 tests that broke when handed-work tracking landed";
+    const SORT: &str = "Fix both from their common cause.";
+    const REPOSITORY: &str = "Repository: org/repo. Tier: tier-a.";
+    const FALLBACK_TITLE: &str = "Repair 2 tests failing in tier-a";
+    const FALLBACK_QUESTION: &str = "Start a repair goal for findings 2/4, 2/5?";
+    const PAST_BOUND: usize = 61; // red-repairs.md, 4.4: one character past the title bound.
+    const BEFORE_MULTIBYTE: usize = 399; // The 400-byte why limit cuts before the two-byte é.
+    let too_long = "x".repeat(PAST_BOUND);
+    let prefix = "f".repeat(BEFORE_MULTIBYTE);
+    for (words, question, why, spec_prefix) in [
+        (
+            format!("{TITLE}\n\n{SORT}\nMore detail."),
+            format!("{TITLE}?"),
+            SORT,
+            format!("{TITLE}\n\n{SORT}\nMore detail.\n\n{REPOSITORY}"),
+        ),
+        (
+            format!("{too_long}\n\n{SORT}"),
+            FALLBACK_QUESTION.to_owned(),
+            too_long.as_str(),
+            format!("{FALLBACK_TITLE}\n\n{too_long}\n\n{SORT}\n\n{REPOSITORY}"),
+        ),
+        (format!("{TITLE}\n\n"), format!("{TITLE}?"), "", format!("{TITLE}\n\n{REPOSITORY}")),
+        (
+            format!("Title\r\n\r\n{SORT}\r\nMore detail."),
+            "Title?".to_owned(),
+            SORT,
+            format!("Title\n\n{SORT}\r\nMore detail.\n\n{REPOSITORY}"),
+        ),
+        (
+            format!("Title\n\n{prefix}é\nMore detail."),
+            "Title?".to_owned(),
+            prefix.as_str(),
+            format!("Title\n\n{prefix}é\nMore detail.\n\n{REPOSITORY}"),
+        ),
+    ] {
+        let input = serde_json::json!({"act":"repair","numbers":[FIRST,SECOND],"words":words});
+        let (mut world, triager) = world(TRIAGE_WORDS, None);
+        let answer = escalations::finding_call(&mut world, &triager, 180, &input.to_string());
+        let goal = repairs::made(&answer);
+        let rows = decided::rows(&world);
+        let [row] = rows.as_slice() else { panic!("one row for a named repair: {rows:?}") };
+        assert_eq!(row.question.as_ref(), question.as_bytes());
+        assert_eq!(row.why.as_ref(), why.as_bytes());
+        assert_eq!((row.took, row.goal), (Some(0), Some(goal)));
+        assert_eq!(
+            row.options.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
+            [b"A repair goal".as_slice(), b"Ask you"]
+        );
+        assert!(task(&world, goal).spec.words.starts_with(spec_prefix.as_bytes()));
+        world.close();
+    }
+}
+
+#[test]
 fn asked_repair_leaves_findings_goals_and_rows_untouched() {
     let cases = [
         (Some((Class::Ask, false)), false, TRIAGE_WORDS, None, "asks you, unless you're away (work on findings)"),
