@@ -1,4 +1,5 @@
 //! Policy resize admission checks the open period's exact room before mutation.
+mod closer_raise;
 pub(in crate::tests) mod fixtures;
 pub(in crate::tests) mod periods;
 mod running_delegate;

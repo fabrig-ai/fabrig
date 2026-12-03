@@ -2831,6 +2831,17 @@ pub fn nearest_to_record(value: &jig_domain_core_vocabulary::waits::Nearest) -> 
 }
 
 #[must_use]
+pub fn work_recipes_to_record(value: &jig_domain_core_vocabulary::documents::task_tree::WorkRecipes) -> jig_client_protocol_wire::v44::WorkRecipes {
+    let jig_domain_core_vocabulary::documents::task_tree::WorkRecipes { name: field_000000, source: field_000001, revision: field_000002, shown: field_000003 } = value;
+    jig_client_protocol_wire::v44::WorkRecipes {
+        name: field_000000.clone(),
+        source: field_000001.clone(),
+        revision: *field_000002,
+        shown: field_000003.clone()
+    }
+}
+
+#[must_use]
 pub fn note_author_to_record(value: &jig_domain_core_vocabulary::notes::Author) -> jig_client_protocol_wire::v44::NoteAuthor {
     match value {
         jig_domain_core_vocabulary::notes::Author::Party { party: field_000000 } => jig_client_protocol_wire::v44::NoteAuthor::Party(jig_client_protocol_wire::v44::NoteAuthorParty {

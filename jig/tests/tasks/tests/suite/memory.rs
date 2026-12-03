@@ -469,6 +469,15 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
     };
     rows.push(Stored::Live(Box::new(preparation)));
     record.phase = tasks::Phase::Ended(ending);
+    record.work = record.number;
+    record.recipe = Some(b"start".as_slice().into());
+    record.kept_recipes = Some(Box::new(tasks::WorkRecipes {
+        name: b"review".as_slice().into(),
+        source: Box::new([255, 0]),
+        revision: 3,
+        shown: "Révision".as_bytes().into(),
+    }));
+    rows.push(Stored::Summary(Box::new(tasks::TaskSummary::of(&record))));
     rows.push(Stored::Ended(Box::new(record)));
     for row in rows {
         let meter = Meter::new();

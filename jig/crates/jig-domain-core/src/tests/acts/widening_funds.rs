@@ -1,5 +1,5 @@
 //! A direct giver replaces the financial chain without changing the requester tree.
-use super::{ask_now, sign_in};
+use super::{amend_task, ask_now, sign_in};
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
@@ -92,20 +92,7 @@ fn change(spend: u64, deadline: Option<Wall>) -> people::Amendment {
 }
 
 fn amend(core: &mut Core, limits: &Limits, key: u8, change: people::Amendment) -> people::Outcome {
-    let revision = core.tasks.task(TARGET).expect("target").revisions.spec;
-    ask_now(
-        core,
-        limits,
-        key,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Amend {
-                task: TARGET,
-                revision,
-                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(change), release: None },
-            },
-        ),
-    )
+    amend_task(core, limits, key, TARGET, change)
 }
 
 fn balances(core: &Core, funder: tasks::Funder) -> tasks::Numbers {

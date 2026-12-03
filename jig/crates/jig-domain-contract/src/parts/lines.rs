@@ -299,6 +299,9 @@ pub struct TaskLine {
     pub held_below: u32,
     pub conversation: Option<ConversationRead>,
     pub parts: List<RowPart>,
+    pub work: u64,
+    pub recipe: Option<Box<[u8]>>,
+    pub recipes: Option<crate::recipes::WorkRecipes>,
 }
 
 /// What a task waits on, computed for each document and never stored.

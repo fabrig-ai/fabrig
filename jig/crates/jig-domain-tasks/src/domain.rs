@@ -1653,8 +1653,10 @@ impl Domain {
         Some(last)
     }
 
-    /// Financial numbers a run can claim after its closer yields its unused reservation
-    /// (jig/docs/design/domain/tasks/lifecycle-endings.md, 3). The claim commits the resize.
+    /// Financial numbers a run can claim (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// Before a run, a closer funded by this task yields its unused reservation on claim;
+    /// this projects that release and returns `None` if the balance cannot be read.
+    /// A closer funded elsewhere does not change the task's numbers.
     #[must_use]
     pub fn claim_numbers(&self, number: u64) -> Option<crate::Numbers> {
         crate::closer::claim_numbers(self, number)
@@ -2194,6 +2196,7 @@ pub(crate) fn make_admitted(
             name: None,
             work,
             recipe: new.recipe,
+            kept_recipes: None,
             recipe_counts: Box::new([]),
             application_delegate,
             closer: None,

@@ -18,6 +18,9 @@ pub fn line(value: &w::TaskLine, limits: &Limits) -> Result<c::TaskLine, w::Prob
 pub(crate) fn line_from_record(value: w::TaskLine, limits: &Limits) -> Result<c::TaskLine, w::Problem> {
     Ok(c::TaskLine {
         parts: row_parts(value.parts)?,
+        work: value.work,
+        recipe: value.recipe,
+        recipes: work_recipes(value.recipes),
         chip: documents::chip_fields(&value.chip, limits)?,
         project: value.project,
         requester: facts::requester(&value.requester),
@@ -43,6 +46,13 @@ pub(crate) fn line_from_record(value: w::TaskLine, limits: &Limits) -> Result<c:
             Some(v) => Some(client::conversation_read_to_domain(v.clone())),
         },
     })
+}
+
+pub(super) fn work_recipes(recipes: Option<w::WorkRecipes>) -> Option<c::WorkRecipes> {
+    match recipes {
+        Some(recipes) => Some(client::work_recipes_to_domain(recipes)),
+        None => None,
+    }
 }
 
 fn row_parts(value: skein_lib::List<w::RowPart>) -> Result<skein_lib::List<c::RowPart>, w::Problem> {

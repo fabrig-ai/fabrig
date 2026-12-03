@@ -3533,13 +3533,14 @@ pub enum Event {
         task: u64,
         repository: skein_forge::api::Repository,
     },
-    /// Read fresh containment for the named closer step.
+    /// Read fresh containment for the named closer step, optionally proving an unchanged repair.
     CheckCloser {
         task: u64,
         step: u64,
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         base: Box<[u8]>,
+        repair: Option<skein_forge::api::Commit>,
     },
     /// A change's task ending before its resources finish releasing.
     ChangeEnding {

@@ -459,6 +459,7 @@ fn a_works_reader_hears_the_mark_and_answers_as_the_addressed_task() {
     start.delegates = Box::new([jig::recipes::Edge { recipe: PASS.into(), at_most: Some(1) }]);
     let recipes = tasks::Recipes {
         name: b"a-work".as_slice().into(),
+        shown: Box::new([]),
         source: b"test connector".as_slice().into(),
         revision: 1,
         parameters: Box::new([]),
