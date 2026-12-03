@@ -227,7 +227,7 @@ fn fresh(settings: world::Settings, injector: &Rc<RefCell<Injector>>) -> Outcome
     let run = Rc::new(RefCell::new(referee::Run::default()));
     run.borrow_mut().restart_faults = Some(injector.clone());
     let outcome = observing(injector, || {
-        world::drain_run(settings, world::Story::ChatReadThenWait { words: b"Hello" }, true, &run)
+        world::drain_run(settings, world::Story::CopyChat { words: b"Hello", read_then_wait: true }, true, &run)
     });
     injector.borrow_mut().outcome(Some(outcome))
 }

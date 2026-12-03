@@ -1,5 +1,5 @@
 //! Signal and restart boundaries, independently decoded (temper/docs/design/protocol/service-process.md, 1).
-use super::{AgentRecord, Store};
+use super::{AgentRecord, RunFrame, Store, Wire};
 use crate::world::{Counts, Proc, Stopped, Story};
 use jig_domain_core::{CoreRecord, Record};
 use jig_domain_tasks::{self as tasks, TaskRecord};
@@ -96,6 +96,36 @@ pub(super) fn ready(scenario: Story, store: &Store, other: &[Proc]) -> Result<bo
     })
 }
 
+/// Read the first turn off the real agent pipe, before the drain or settled stop.
+pub(super) fn copy_read(store: &Store, wire: &Wire) -> Result<(), String> {
+    use skein_lib::Reader;
+    use smith_transcript::{Block, Outcome, Record as _, Returned};
+
+    let chat = task(store, 1)?;
+    let Some(RunFrame::Turn(frame)) = wire.run_frames(chat.number, chat.attempt).and_then(|frames| frames.first())
+    else {
+        return Err(String::from("the copy's first attempt sent a read turn"));
+    };
+    let turn = smith_transcript::Turn::decode(&smith_transcript::CEILINGS, &mut Reader::new(&frame.body))
+        .map_err(|why| format!("decode the copy's read turn: {why:?}"))?;
+    let blocks = || turn.messages.iter().flat_map(|message| message.blocks.iter());
+    let call = blocks()
+        .find_map(|block| match block {
+            Block::Call(call) if call.name.as_ref() == b"read" => Some(call),
+            _ => None,
+        })
+        .ok_or_else(|| String::from("the copy's first turn calls read"))?;
+    if blocks().any(|block| {
+        matches!(block, Block::Result(result) if result.id == call.id && matches!(&result.returned,
+            Returned::Outcome(outcome) if matches!(&outcome.value,
+                Outcome::Read(read) if read.content.as_ref() == crate::stories::COPY_README)))
+    }) {
+        Ok(())
+    } else {
+        Err(String::from("the copy's first turn reads the fixture README"))
+    }
+}
+
 pub(super) fn at_signal(scenario: Story, store: &Store) -> Result<Stopped, String> {
     Ok({
         let number = if matches!(scenario, Story::CodingAtStop) {
@@ -104,6 +134,9 @@ pub(super) fn at_signal(scenario: Story, store: &Store) -> Result<Stopped, Strin
             1
         };
         let row = task(store, number)?;
+        if scenario.is_copy_chat() && !matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. })) {
+            return Err(String::from("the copy's first attempt is still running at the signal"));
+        }
         Stopped {
             task: number,
             attempt: row.attempt,
@@ -170,7 +203,7 @@ fn accounting(stopped: &mut Stopped, store: &Store) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn at_restart(stopped: &mut Stopped, store: &Store) -> Result<(), String> {
+pub(super) fn at_restart(stopped: &mut Stopped, store: &Store, scenario: Story) -> Result<(), String> {
     accounting(stopped, store)?;
     let row = task(store, stopped.task)?;
     // A lost terminal closes a failing row before its retries can hide the cause.
@@ -182,9 +215,20 @@ pub(super) fn at_restart(stopped: &mut Stopped, store: &Store) -> Result<(), Str
     })?;
     stopped.next = Some(attempt);
     stopped.workspace.clone_from(workspace);
-    // Check every held write resource, including a missing slot, against the new claim.
+    // A copy holds a normal run ref but claims its copy and offer refs instead.
+    let copy_refs = scenario.is_copy_chat().then(|| {
+        let task = stopped.task;
+        [format!("temper/{task}/p{task}"), format!("temper/{task}/o{task}")]
+    });
+    let mut checked = 0;
     for holding in &row.holdings {
         if let tasks::Holding::Write { resource, .. } = holding {
+            if let Some(refs) = &copy_refs
+                && !refs.iter().any(|name| resource.path.last().is_some_and(|last| last.as_ref() == name.as_bytes()))
+            {
+                continue;
+            }
+            checked += 1;
             let slot = store
                 .rows
                 .values()
@@ -192,7 +236,7 @@ pub(super) fn at_restart(stopped: &mut Stopped, store: &Store) -> Result<(), Str
                     Row::Core(Record::Tasks(tasks::Stored::Writer(slot))) if &slot.resource == resource => Some(slot),
                     _ => None,
                 })
-                .ok_or_else(|| String::from("new claim owns each required writer slot"))?;
+                .ok_or_else(|| format!("new claim owns each required writer slot: missing {resource:?}"))?;
             match (&(slot.writer), &(tasks::Writer::Run { task: stopped.task, attempt })) {
                 (left, right) if left != right => {
                     let finding = String::from("assertion `left == right` failed");
@@ -213,13 +257,22 @@ pub(super) fn at_restart(stopped: &mut Stopped, store: &Store) -> Result<(), Str
             _ => None,
         })
         .collect();
+    if copy_refs.is_some() && (checked != 2 || stopped.writers.len() != 2) {
+        return Err(String::from("the restarted copy owns exactly its copy and offer writer slots"));
+    }
 
     Ok(())
 }
 
 /// Read the prepared checkout before the restarted agent can change its tree.
-pub(super) fn checkout(stopped: &mut Stopped, disk: &mut skein_fake_machine::Machine) -> Result<(), String> {
-    let Some(workspace) = &stopped.workspace else { return Ok(()) };
+pub(super) fn checkout(
+    stopped: &mut Stopped,
+    disk: &mut skein_fake_machine::Machine,
+    story: Story,
+) -> Result<(), String> {
+    let Some(workspace) = &stopped.workspace else {
+        return if story.is_copy_chat() { Err(String::from("the next copy attempt has a workspace")) } else { Ok(()) };
+    };
     let directory = workspace.directories.as_slice().first().ok_or_else(|| String::from("prepared repository"))?;
     let at = directory.path.strip_prefix(b"/worker/").ok_or_else(|| String::from("checkout below worker root"))?;
     let root = disk.reopen_root(1);
@@ -239,8 +292,17 @@ pub(super) fn checkout(stopped: &mut Stopped, disk: &mut skein_fake_machine::Mac
             .try_into()
             .map_err(|why| format!("counted git head: {why:?}"))?,
     ));
-    stopped.checkout_file = Some(read(&[at, b"/conflict.txt"].concat())?);
+    let file: &[u8] = if story.is_copy_chat() { b"/README.md" } else { b"/conflict.txt" };
+    stopped.checkout_file = Some(read(&[at, file].concat())?);
     disk.close(root);
+    if story.is_copy_chat()
+        && (stopped.checkout_file.as_deref() != Some(crate::stories::COPY_README)
+            || stopped.saved_head[0].is_none()
+            || stopped.saved_head[0] != stopped.saved_head[1]
+            || stopped.checkout_head != stopped.saved_head[0])
+    {
+        return Err(String::from("the next attempt checks out the same copy head and fixture README"));
+    }
 
     Ok(())
 }

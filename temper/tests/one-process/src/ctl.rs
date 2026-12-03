@@ -165,9 +165,9 @@ impl Caller {
     pub(crate) fn owns(token: Token) -> bool {
         token.raw() & TAG == TAG
     }
-    pub(crate) fn new(root: Fd, link: &[u8]) -> Self {
+    pub(crate) fn new(root: Fd, link: &[u8], hooked: bool) -> Self {
         let mut caller = Self::scripted(root);
-        caller.setup(link, false);
+        caller.setup(link, hooked);
         caller.closed = true;
         caller.close_root = None;
         caller.expected = Some(Exit::Code(0));

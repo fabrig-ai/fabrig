@@ -131,7 +131,8 @@ pub fn settings_with(
     ctl::settings_change(&calls[1], &path, "turn-settings")
 }
 
-/// Hold the change's delivery after its producer's save. Copy and offer pushes pass through.
+/// Hold the change producer's checked delivery after its unchecked save to the same branch.
+/// Copy and offer pushes pass through.
 /// Only this worker invokes the wrapper; setup and the fake forge use fake git directly.
 /// Strip shell-added exports so fake git receives git.md section 5's whole environment.
 #[must_use]
@@ -143,10 +144,16 @@ push=no
 for arg do
   case "$arg" in
     push) push=yes ;;
-    *:refs/heads/temper/*/s[0-9]*)
-      if [ "$push" = yes ]; then : > '{root}/saved-push'; fi ;;
     *:refs/heads/temper/*/c[0-9]*)
-      if [ "$push" = yes ] && [ -f '{root}/saved-push' ] && [ -f '{root}/delivery.hold' ]; then
+      [ "$push" = yes ] || continue
+      destination=${{arg#*:}}
+      if [ ! -f '{root}/saved-push' ]; then
+        /usr/bin/env -u PWD -u SHLVL -u _ '{git}' "$@"
+        printf '%s\n' "$destination" > '{root}/saved-push'
+        exit 0
+      fi
+      IFS= read -r saved < '{root}/saved-push'
+      if [ "$destination" = "$saved" ] && [ -f '{root}/delivery.hold' ]; then
         : > '{root}/delivery.entered'
         while [ -f '{root}/delivery.hold' ]; do sleep 0.02; done
       fi ;;

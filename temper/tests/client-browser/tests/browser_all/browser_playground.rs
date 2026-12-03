@@ -93,7 +93,7 @@ impl Play for Walk {
     }
 }
 
-/// Choosing the playground opens `NewChat`. Later native moves use the rail's Change menu:
+/// Choosing the playground opens `NewChat`. Later native moves use the rail's New change link:
 /// a document navigation would start a fresh worker. The CSV offer and its Accept
 /// are ordinary page acts, carried across from the native story unchanged.
 fn story_steps() -> Vec<Step> {
@@ -114,7 +114,7 @@ fn story_steps() -> Vec<Step> {
                         first_new_chat = false;
                         return Vec::new();
                     }
-                    return temper_client_browser_world::start_change(true);
+                    return Vec::from(temper_client_browser_world::start_change());
                 }
                 PersonStep::Press { find } => PersonStep::Press { find },
                 PersonStep::Near { find, edge } => PersonStep::Near { find, edge },

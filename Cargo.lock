@@ -8474,6 +8474,7 @@ dependencies = [
  "temper-protocol-records",
  "temper-protocol-records-forge",
  "temper-protocol-store",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
  "temper-qa-tool",
  "temper-service",

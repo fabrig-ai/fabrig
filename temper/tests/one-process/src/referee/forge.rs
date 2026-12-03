@@ -23,10 +23,14 @@ pub(crate) struct Forge {
 impl Forge {
     pub(crate) fn new(transport: temper_fake_git_hosted::Typed, story: Story) -> Self {
         let content: &[u8] = if matches!(story, Story::Merge) { b"topic\n" } else { b"base\n" };
+        let mut tree = BTreeMap::from([(b"conflict.txt".to_vec(), content.to_vec())]);
+        if crate::stories::repository_walk() {
+            tree.extend(crate::stories::walk_files(story));
+        }
         Self {
             transport,
             ledger: None,
-            tree: BTreeMap::from([(b"conflict.txt".to_vec(), content.to_vec())]),
+            tree,
             pushed: Vec::new(),
             merged: Vec::new(),
             story,
@@ -172,7 +176,7 @@ impl Forge {
             }
         })
     }
-    pub(crate) fn signed_push(procs: &[Proc]) -> bool {
+    pub(crate) fn signed_push(procs: &[Proc], change: Option<&Pushed>) -> bool {
         use skein_fake_peers::forge::{Delivery, Observation};
         procs.iter().any(|proc| {
             let Proc::Forge(peer) = proc else { return false };
@@ -183,11 +187,20 @@ impl Forge {
                 post.head.starts_with(b"POST /hooks/1 HTTP/1.1\r\n")
                     && skein_lib::bytes::find(&post.head, b"\r\nX-Forgejo-Event: push\r\n").is_some()
                     && skein_lib::bytes::find(&post.head, b"\r\nX-Forgejo-Signature: ").is_some()
+                    && change.is_none_or(|push| {
+                        let body: serde_json::Value = serde_json::from_slice(&post.body).expect("signed push body");
+                        let after = skein_fake_forge_forgejo::routes::object(push.commit).bytes;
+                        body["ref"].as_str().and_then(|name| name.as_bytes().strip_prefix(b"refs/heads/"))
+                            == Some(push.branch.as_ref())
+                            && body["after"].as_str().map(str::as_bytes)
+                                == Some(temper_engine_domain_forge::commit_text(&after).as_ref())
+                    })
             })
         })
     }
     pub(super) fn saved_head(&self, task: u64) -> Option<u64> {
-        let suffix = format!("/s{task}");
+        let marker = if self.story.is_copy_chat() { 'p' } else { 's' };
+        let suffix = format!("/{marker}{task}");
         self.transport
             .forge
             .borrow()

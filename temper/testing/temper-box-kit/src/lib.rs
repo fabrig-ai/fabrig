@@ -823,8 +823,9 @@ impl Referee<Process> for ChatJudge<'_> {
     }
 }
 #[must_use]
-pub fn run(directory: &Path, script: person::Script, peer: Option<llm::Listening>, deadline: Duration) -> Seen {
-    run_story(directory, script, peer, deadline, Ending::Stop)
+pub fn run_ask(directory: &Path, words: &[u8], answer: &[u8], deadline: Duration) -> Seen {
+    let peer = fake_llm(Box::new([chat_script(answer)]));
+    run_story(directory, person::answered_ask(words, answer), Some(peer), deadline, Ending::Stop)
 }
 /// Run the native person's script on the initialized box, including its demo setup.
 #[must_use]
@@ -835,7 +836,7 @@ pub fn run_box(directory: &Path, script: person::Script, deadline: Duration) -> 
 pub const LANDING: Duration = Duration::from_secs(360);
 // Sign-in, inventory, whole template read, then one owner settings change.
 const NATIVE_SETUP_CALLS: usize = 4;
-fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>) -> Vec<ctl::Step> {
+fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>, template: &str) -> Vec<ctl::Step> {
     use ctl::{Call, Step};
     let file = directory.join("settings.json");
     let mut steps = vec![Step::Run(Call::sign_in().in_directory("private"))];
@@ -849,7 +850,7 @@ fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>) ->
     }
     steps.extend([
         Step::Run(Call::new(&["settings", "show", "--json"]).in_directory("private")),
-        Step::Run(Call::new(&["settings", "show", "template", "1", "--json"]).in_directory("private")),
+        Step::Run(Call::new(&["settings", "show", "template", template, "--json"]).in_directory("private")),
         Step::Then(Box::new(move |calls| {
             // These scripts deliver their answer through finish; preserve the
             // inherited result ending before the native client makes its chat.
@@ -944,7 +945,7 @@ fn run_story(
         world.spawn_with_fds(fds, || {
             Process::Calls(Box::new(ctl::Calls::new(
                 ctl_root,
-                native_settings_setup(directory, agents),
+                native_settings_setup(directory, agents, "5"),
                 Some(&streams),
                 None,
             )))

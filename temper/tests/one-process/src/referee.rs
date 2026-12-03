@@ -124,6 +124,9 @@ impl Referee {
         ) {
             scope.tools = 3;
             scope.depth = 3;
+            if crate::stories::repository_walk() {
+                scope.budget = crate::stories::WORK_ALLOWANCE;
+            }
             scope.executors.insert((1, 2));
             for kind in crate::stories::grant_kinds() {
                 scope.grants.push(rules::Grant {
@@ -154,12 +157,16 @@ impl Referee {
             uncertainty_bound: 10_000_000_000,
             story_steps: 100_000,
         };
-        if scenario.is_playground() {
-            let document = temper_playground::stories::A.configuration();
-            let temper_service::stock::Given::Own { jig, .. } = temper_playground::documents::given(&document) else {
-                panic!("the composition supplies story A's defaults")
+        if scenario.is_playground() || scenario.is_copy_chat() {
+            let given = if scenario.is_playground() {
+                temper_playground::documents::given(&temper_playground::stories::A.configuration())
+            } else {
+                crate::stories::given(&crate::fixtures::document())
             };
-            let project = &jig.policies.get(&1).expect("stock playground policy").policy;
+            let temper_service::stock::Given::Own { jig, .. } = given else {
+                panic!("the composition supplies stock defaults")
+            };
+            let project = &jig.policies.get(&1).expect("stock project policy").policy;
             let owner = project.roles.iter().find(|role| role.number == 0).expect("project owner role");
             policy.deployment = jig_conformance::core::scope(&jig.rules.ceiling);
             policy.projects = BTreeMap::from([(1, jig_conformance::core::scope(&project.ceiling))]);
@@ -207,7 +214,13 @@ impl Referee {
             story: scenario,
         }
     }
-    fn stopping(&mut self) -> Result<(), String> {
+    fn stopping(&mut self, wire: &Wire) -> Result<(), String> {
+        if matches!(self.phase, crate::world::Phase::Story | crate::world::Phase::Drain)
+            && self.story.is_copy_chat()
+            && self.story.reads_then_waits()
+        {
+            stopped::copy_read(&self.store.borrow(), wire)?;
+        }
         match self.phase {
             crate::world::Phase::Drain => {
                 let mut stopped = stopped::at_signal(self.story, &self.store.borrow())?;
@@ -218,9 +231,9 @@ impl Referee {
                 let mut run = self.run.borrow_mut();
                 let disk = run.disk.clone().ok_or_else(|| String::from("world disk"))?;
                 let stopped = run.stopped.as_mut().ok_or_else(|| String::from("stopped run"))?;
-                stopped::at_restart(stopped, &self.store.borrow())?;
+                stopped::at_restart(stopped, &self.store.borrow(), self.story)?;
                 stopped.saved_head[1] = self.forge.borrow().saved_head(stopped.task);
-                stopped::checkout(stopped, &mut disk.borrow_mut())?;
+                stopped::checkout(stopped, &mut disk.borrow_mut(), self.story)?;
             }
             _ => {}
         }
@@ -260,7 +273,8 @@ impl Referee {
         if self.done.is_some() {
             let agents_ended = other.iter().all(|proc| !matches!(proc, Proc::Agent(agent) if !agent.is_empty()));
             for proc in other {
-                if matches!(self.story, crate::world::Story::CodingAtStop)
+                if (matches!(self.story, crate::world::Story::CodingAtStop)
+                    || self.story.is_copy_chat() && matches!(self.phase, crate::world::Phase::Drain))
                     && !self.hold_released
                     && agents_ended
                     && let Proc::Peer(peer) = proc
@@ -366,6 +380,9 @@ fn snapshot(rows: &BTreeMap<root::Key, root::Record>) -> rules::Snapshot {
                 jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
             )) => {
                 snapshot.tasks.insert(task.number, jig_conformance::core::task(task, &records).into());
+                if let Some(person) = jig_conformance::core::party_work_funder(task) {
+                    snapshot.party_work.insert(task.number, person);
+                }
                 snapshot.receipts.insert(rules::Receipt::Task(task.number));
                 if matches!(task.phase, jig_domain_tasks::Phase::Ended(_)) {
                     snapshot.receipts.insert(rules::Receipt::Ended(task.number));
@@ -467,11 +484,14 @@ impl Referee {
                     crate::world::Story::NoWelcome | crate::world::Story::ModelsList => other
                         .iter()
                         .any(|proc| matches!(proc, Proc::Other(HarnessProcess::Client(person)) if person.finished)),
-                    crate::world::Story::Chat { .. } => answered_chats(&self.store.borrow()) > 0,
+                    crate::world::Story::Chat { .. } | crate::world::Story::CopyChat { read_then_wait: false, .. } => {
+                        answered_chats(&self.store.borrow()) > 0
+                    }
                     crate::world::Story::PlaygroundReply => {
                         crate::world::playground_answers() == 1 && answered_chats(&self.store.borrow()) == 1
                     }
-                    crate::world::Story::ChatReadThenWait { .. } => chat_waited(&self.store.borrow()),
+                    crate::world::Story::ChatReadThenWait { .. }
+                    | crate::world::Story::CopyChat { read_then_wait: true, .. } => chat_waited(&self.store.borrow()),
                     crate::world::Story::Adoption => self.adopted > 0,
                     crate::world::Story::Adopt => {
                         let forge = self.forge.borrow();
@@ -613,7 +633,7 @@ impl Referee {
                     person.finish();
                 }
             }
-            self.stopping()?;
+            self.stopping(&service.observer.wire)?;
             if !matches!(self.phase, crate::world::Phase::Drain) || self.restart_faults.is_none() {
                 self.controls.signal(0, skein_io::kernel::ServiceSignal::Terminate);
             }

@@ -34,8 +34,8 @@ pub fn reading_world(seed: u64) -> World<Temper, Joint> {
 }
 
 #[must_use]
-pub fn open_chats_world(seed: u64) -> World<Temper, Joint> {
-    world_with(seed, Joint::open_chats(seed, limits()))
+pub fn copy_chats_world(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, Joint::copy_chats(seed, limits(), false))
 }
 
 pub fn chats_client(world: &mut World<Temper, Joint>) -> ClientId {
