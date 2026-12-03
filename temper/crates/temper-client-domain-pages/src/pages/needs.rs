@@ -230,6 +230,7 @@ pub enum Act {
     Later { object: ObjectKey },
     Undo { subject: Subject },
     Open { object: ObjectKey },
+    Close,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Label {
@@ -396,7 +397,7 @@ pub struct Session {
     answered: List<Answered>,
     later: List<ObjectKey>,
     refused: List<(ObjectKey, Outcome)>,
-    pub(super) at: Option<ObjectKey>,
+    at: Option<ObjectKey>,
     pub(super) findings: findings::Store,
     reply: Option<ObjectKey>,
     pub reply_beyond: u64,
@@ -669,51 +670,48 @@ impl Session {
         next
     }
     pub(super) fn went(&mut self, before: &Address, after: &Address, returned: bool) {
-        if returned || before != after {
-            self.reply = None;
-            self.reply_beyond = 0;
+        if !returned && let Address::Inbox { .. } = after {
+            if before == after {
+                return;
+            }
+            // An Open from Home names the card before its Inbox is reached.
+            let Address::Inbox { .. } = before else {
+                self.close_reply();
+                return;
+            };
         }
-        match after {
-            Address::AllHome | Address::Inbox { .. } => {}
-            Address::NewChat { .. }
-            | Address::Work { .. }
-            | Address::Goals { .. }
-            | Address::Waits { .. }
-            | Address::Changes { .. }
-            | Address::Team { .. }
-            | Address::Chats { .. }
-            | Address::Told
-            | Address::Remembered
-            | Address::Members
-            | Address::Limits
-            | Address::Accounts
-            | Address::Forges
-            | Address::ConnectForge { .. }
-            | Address::ConnectModel { .. }
-            | Address::Welcome { .. }
-            | Address::Chat { .. }
-            | Address::Talk { .. }
-            | Address::Task { .. }
-            | Address::Home { .. }
-            | Address::Models { .. }
-            | Address::Builders { .. }
-            | Address::Role { .. }
-            | Address::Rule { .. }
-            | Address::Repositories { .. }
-            | Address::Settings { .. }
-            | Address::Ask { .. }
-            | Address::Tell { .. }
-            | Address::Adopt { .. } => self.at = None,
+        self.set_open(None);
+    }
+    pub(super) fn selected(&self) -> Option<Subject> {
+        if let Some(id) = self.findings.shown {
+            return Some(Subject::Finding(id));
         }
+        match self.at {
+            Some(object) => Some(Subject::Object(object)),
+            None => None,
+        }
+    }
+    fn set_open(&mut self, subject: Option<Subject>) {
+        (self.at, self.findings.shown) = match subject {
+            Some(Subject::Object(object)) => (Some(object), None),
+            Some(Subject::Finding(id)) => (None, Some(id)),
+            None => (None, None),
+        };
+        if self.at.is_none() || self.reply != self.at {
+            self.close_reply();
+        }
+    }
+    fn close_reply(&mut self) {
+        self.reply = None;
+        self.reply_beyond = 0;
     }
     fn cleared(&mut self, object: ObjectKey) {
         clear_refused(self, object);
         if self.at == Some(object) {
-            self.at = None;
+            self.set_open(None);
         }
         if self.reply == Some(object) {
-            self.reply = None;
-            self.reply_beyond = 0;
+            self.close_reply();
         }
     }
     fn remember_refusal(&mut self, object: ObjectKey, outcome: Outcome) {
@@ -1004,15 +1002,19 @@ fn make_room(session: &mut Session) -> bool {
     }
     false
 }
-fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectKey, words: Box<[u8]>, reply: bool) {
+fn answer(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    approvals: &Approvals,
+    object: ObjectKey,
+    choice: Option<Box<[u8]>>,
+    out: &mut Queue<Request>,
+) {
     let Some(card) = answerable(pages, object) else { return };
     let report = report_bound(card);
-    let bound = if reply {
-        if pages.me(client).is_none() || reply_excess(pages, client, card) > 0 {
-            return;
-        }
-        env.limits.client.domain.long_text
-    } else {
+    let reply = choice.is_none();
+    let (words, bound) = if let Some(words) = choice {
         if let Some(limit) = report
             && skein_lib::len_u64(words.len()) > u64::from(limit)
         {
@@ -1020,7 +1022,14 @@ fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectK
             pages.needs.remember_refusal(object, words_limit(limit, None));
             return;
         }
-        temper_client_protocol_wire::CUE_BYTES
+        (words, temper_client_protocol_wire::CUE_BYTES)
+    } else {
+        let Some(words) = &card.words else { return };
+        let words = words.bytes().trim_ascii();
+        if words.is_empty() || pages.me(client).is_none() || reply_excess(pages, client, card) > 0 {
+            return;
+        }
+        (words.into(), env.limits.client.domain.long_text)
     };
     let Some(page) = &card.page else { return };
     let Some(title) = words_title(page) else { return };
@@ -1035,7 +1044,7 @@ fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectK
     let on = question_on(object, words, revision).expect("only questions and person tasks in words are held");
     let request = jig_client::Ask::Jig(Box::new(contract::Ask::Answer { project, on }));
     let line = Answered::new(Subject::Object(object), project, title, label, report);
-    if !hold(&mut pages.needs, env, line, request) {
+    if !hold(pages, env, approvals, line, request, out) {
         return;
     }
     pages.needs.cleared(object);
@@ -1045,18 +1054,37 @@ fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectK
     }
 }
 pub(super) fn backlog(
-    session: &mut Session,
+    pages: &mut Pages,
     env: &Env<Limits>,
+    approvals: &Approvals,
     id: findings::Id,
     title: Box<[u8]>,
     request: jig_client::Ask,
+    out: &mut Queue<Request>,
 ) {
     let line = Answered::new(Subject::Finding(id), id.project, title, Label::Backlog, None);
-    hold(session, env, line, request);
+    hold(pages, env, approvals, line, request, out);
 }
-fn hold(session: &mut Session, env: &Env<Limits>, mut line: Answered, request: jig_client::Ask) -> bool {
-    if !make_room(session) {
-        session.say(Toasted::NotSent, env.now);
+fn hold(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    approvals: &Approvals,
+    mut line: Answered,
+    request: jig_client::Ask,
+    out: &mut Queue<Request>,
+) -> bool {
+    let advance = pages.needs.selected() == Some(line.subject);
+    // The successor is in the order at the press, before the held card leaves it.
+    let next = if advance
+        && let Address::Inbox { .. } = pages.address
+        && let Some(inbox) = &pages.inbox
+    {
+        pages.needs.next_open(inbox, approvals)
+    } else {
+        None
+    };
+    if !make_room(&mut pages.needs) {
+        pages.needs.say(Toasted::NotSent, env.now);
         return false;
     }
     let deadline = env.now.saturating_add(HOLD);
@@ -1064,8 +1092,12 @@ fn hold(session: &mut Session, env: &Env<Limits>, mut line: Answered, request: j
     let toast = Toasted::Answered { subject: line.subject, label: line.label.clone() };
     line.at = env.wall;
     line.held = Some((request, deadline));
-    session.answered.push(line).expect("room for answer");
-    session.toast = Some((toast, toast_deadline));
+    pages.needs.answered.push(line).expect("room for answer");
+    pages.needs.toast = Some((toast, toast_deadline));
+    if advance {
+        select(pages, next);
+        read_at(pages, out);
+    }
     true
 }
 fn undoable(session: &Session, subject: Subject, now: Time) -> Option<u32> {
@@ -1079,6 +1111,14 @@ fn undoable(session: &Session, subject: Subject, now: Time) -> Option<u32> {
         }
     }
     None
+}
+pub(super) fn select(pages: &mut Pages, subject: Option<Subject>) {
+    if let Some(offers) = &pages.stop_asking
+        && subject != Some(Subject::Object(offers.object()))
+    {
+        pages.stop_asking = None;
+    }
+    pages.needs.set_open(subject);
 }
 /// A Home row's At and a press on Needs you use the same card read.
 pub(super) fn read_at(pages: &mut Pages, out: &mut Queue<Request>) {
@@ -1108,15 +1148,12 @@ pub(crate) fn act(
         | Act::SendReply { object }
         | Act::Later { object }
         | Act::Undo { subject: Subject::Object(object) } => Some(*object),
-        Act::Open { object } => {
-            if let Some(open) = &pages.stop_asking
-                && open.object() != *object
-            {
-                pages.stop_asking = None;
-            }
-            None
-        }
-        Act::OpenReply { .. } | Act::CancelReply | Act::Dismiss | Act::Undo { subject: Subject::Finding(_) } => None,
+        Act::Open { .. }
+        | Act::Close
+        | Act::OpenReply { .. }
+        | Act::CancelReply
+        | Act::Dismiss
+        | Act::Undo { subject: Subject::Finding(_) } => None,
     };
     if let Some(object) = closing
         && let Some(open) = &pages.stop_asking
@@ -1125,7 +1162,8 @@ pub(crate) fn act(
         pages.stop_asking = None;
     }
     match act {
-        Act::Choose { object, words } => answer(pages, env, client, object, words, false),
+        Act::Choose { object, words } => answer(pages, env, client, approvals, object, Some(words), out),
+        Act::Close => select(pages, None),
         Act::OpenReply { object } => open_reply(pages, object),
         Act::Dismiss => pages.needs.toast = None,
         Act::CancelReply => {
@@ -1136,14 +1174,7 @@ pub(crate) fn act(
             }
             pages.needs.reply_beyond = 0;
         }
-        Act::SendReply { object } => {
-            let Some(card) = answerable(pages, object) else { return };
-            let Some(words) = &card.words else { return };
-            let words = words.bytes().trim_ascii();
-            if !words.is_empty() {
-                answer(pages, env, client, object, Box::from(words), true);
-            }
-        }
+        Act::SendReply { object } => answer(pages, env, client, approvals, object, None, out),
         Act::Later { object } => {
             let Some(inbox) = &pages.inbox else { return };
             let mut open = false;
@@ -1183,43 +1214,10 @@ pub(crate) fn act(
             }
         }
         Act::Open { object } => {
-            pages.needs.findings.shown = None;
-            pages.needs.at = Some(object);
-            match pages.address {
-                Address::Inbox { .. } => {
-                    read_at(pages, out);
-                    return;
-                }
-                Address::Home { .. }
-                | Address::Team { .. }
-                | Address::AllHome
-                | Address::NewChat { .. }
-                | Address::Goals { .. }
-                | Address::Waits { .. }
-                | Address::Chats { .. }
-                | Address::Changes { .. }
-                | Address::Work { .. }
-                | Address::Told
-                | Address::Remembered
-                | Address::Members
-                | Address::Limits
-                | Address::Accounts
-                | Address::Forges
-                | Address::ConnectForge { .. }
-                | Address::ConnectModel { .. }
-                | Address::Welcome { .. }
-                | Address::Chat { .. }
-                | Address::Talk { .. }
-                | Address::Task { .. }
-                | Address::Models { .. }
-                | Address::Builders { .. }
-                | Address::Role { .. }
-                | Address::Rule { .. }
-                | Address::Repositories { .. }
-                | Address::Settings { .. }
-                | Address::Ask { .. }
-                | Address::Tell { .. }
-                | Address::Adopt { .. } => {}
+            select(pages, Some(Subject::Object(object)));
+            if let Address::Inbox { .. } = pages.address {
+                read_at(pages, out);
+                return;
             }
             let project = match pages.address {
                 Address::Home { project } => Some(project),

@@ -524,23 +524,20 @@ impl Need<'_> {
     }
     #[must_use]
     pub fn same(self, other: Self) -> bool {
-        match (self, other) {
-            (Self::Existing(left), Self::Existing(right)) => left.object() == right.object(),
-            (Self::Row(left), Self::Row(right)) => left.card_key() == right.card_key(),
-            (Self::Row(row), Self::Existing(need)) | (Self::Existing(need), Self::Row(row)) => {
-                row.card_key() == need.object()
-            }
-            (Self::Finding(left), Self::Finding(right)) => left.id == right.id,
-            (Self::Row(_) | Self::Existing(_), Self::Finding(_))
-            | (Self::Finding(_), Self::Row(_) | Self::Existing(_)) => false,
+        self.subject() == other.subject()
+    }
+    fn subject(self) -> needs::Subject {
+        match self {
+            Self::Existing(need) => needs::Subject::Object(need.object()),
+            Self::Row(row) => needs::Subject::Object(row.card_key()),
+            Self::Finding(card) => needs::Subject::Finding(card.id),
         }
     }
     #[must_use]
     pub fn open(self) -> super::Act {
-        match self {
-            Self::Existing(need) => super::Act::Needs(needs::Act::Open { object: need.object() }),
-            Self::Row(row) => super::Act::Needs(needs::Act::Open { object: row.card_key() }),
-            Self::Finding(card) => super::Act::Finding(Act::Open { id: card.id }),
+        match self.subject() {
+            needs::Subject::Object(object) => super::Act::Needs(needs::Act::Open { object }),
+            needs::Subject::Finding(id) => super::Act::Finding(Act::Open { id }),
         }
     }
     #[must_use]
@@ -717,22 +714,31 @@ impl needs::Session {
             findings,
         }
     }
+    fn open_index(&self, rows: &[Need<'_>]) -> Option<usize> {
+        let selected = self.selected()?;
+        for (index, need) in rows.iter().enumerate() {
+            if need.subject() == selected {
+                return Some(index);
+            }
+        }
+        None
+    }
+    /// The explicitly open need, if still in the merged list.
+    #[must_use]
+    pub fn open_all<'a>(&'a self, inbox: &'a Inbox, approvals: &'a forge::approvals::Approvals) -> Option<Need<'a>> {
+        self.selected()?;
+        let rows = self.all(inbox, approvals);
+        rows.get(self.open_index(&rows)?).copied()
+    }
     #[must_use]
     pub fn shown_all<'a>(&'a self, inbox: &'a Inbox, approvals: &'a forge::approvals::Approvals) -> Option<Need<'a>> {
         let rows = self.all(inbox, approvals);
-        for need in &rows {
-            match need {
-                Need::Finding(card) if self.findings.shown == Some(card.id) => return Some(*need),
-                Need::Existing(need) if self.findings.shown.is_none() && self.at == Some(need.object()) => {
-                    return Some(Need::Existing(*need));
-                }
-                Need::Row(row) if self.findings.shown.is_none() && self.at == Some(row.card_key()) => {
-                    return Some(*need);
-                }
-                Need::Finding(_) | Need::Existing(_) | Need::Row(_) => {}
-            }
-        }
-        rows.first().copied()
+        rows.get(self.open_index(&rows).unwrap_or(0)).copied()
+    }
+    pub(super) fn next_open(&self, inbox: &Inbox, approvals: &forge::approvals::Approvals) -> Option<needs::Subject> {
+        let rows = self.all(inbox, approvals);
+        let next = self.open_index(&rows)?.checked_add(1).expect("index within needs");
+        Some(rows.get(next)?.subject())
     }
 }
 
@@ -740,7 +746,13 @@ impl needs::Session {
     clippy::too_many_lines,
     reason = "the dispatcher keeps each finding act with its validation and forge request"
 )]
-pub(super) fn act(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Request>) {
+pub(super) fn act(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    approvals: &forge::approvals::Approvals,
+    act: Act,
+    out: &mut Queue<Request>,
+) {
     let id = match &act {
         Act::Open { id }
         | Act::Show { id, .. }
@@ -757,15 +769,12 @@ pub(super) fn act(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queu
         return;
     }
     if let Act::Open { .. } = act {
-        pages.needs.findings.shown = Some(id);
+        needs::select(pages, Some(needs::Subject::Finding(id)));
         if let crate::Address::Inbox { .. } = pages.address {
             return;
         }
         out.push(Request::Show { address: crate::Address::Inbox { filter: Filter::ALL } });
         return;
-    }
-    if let Act::Show { .. } = &act {
-        pages.needs.findings.shown = Some(id);
     }
     let Some(bounds) = forge::wire_limits(&env.limits.forge) else { return };
     let mut goal_valid = false;
@@ -867,7 +876,7 @@ pub(super) fn act(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queu
                 act: w::Triage::Backlog,
             });
             if let Some(request) = forge::findings::request(id.project, request, env.limits.forge) {
-                needs::backlog(&mut pages.needs, env, id, title, request);
+                needs::backlog(pages, env, approvals, id, title, request, out);
             } else {
                 pages.needs.say(needs::Toasted::NotSent, env.now);
             }
@@ -916,6 +925,23 @@ fn sent(card: &mut Card, key: Key) {
     card.unconfirmed = false;
 }
 
+// Goal menus follow the shown finding, including the phone's pager.
+fn shown_route(root: &dyn Root) -> Option<u32> {
+    let pages = root.pages();
+    let crate::Address::Inbox { .. } = pages.address else { return None };
+    let inbox = pages.inbox()?;
+    let session = pages.needs();
+    for held in &session.findings.projects {
+        for card in &held.cards {
+            if card.mode == Mode::Route {
+                let Need::Finding(shown) = session.shown_all(inbox, root.forge().approvals())? else { return None };
+                return (shown.mode == Mode::Route).then_some(shown.id.project);
+            }
+        }
+    }
+    None
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "the store correlates its person's, open findings' and goal menu watches together"
@@ -938,6 +964,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
             }
         }
     }
+    let route = shown_route(&*root);
     let mut requests = Queue::uncapped();
     let parts = root.parts();
     let pages = parts.pages;
@@ -980,8 +1007,6 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     }
     pages.needs.findings.projects = kept;
     pages.needs.findings.more = more;
-    // Goal menus are watched only after a person opens Route to a goal.
-    let shown = pages.needs.findings.shown;
     for held in pages.needs.findings.projects.iter_mut() {
         if groups.contains(&held.project) && held.open_handle.is_none() {
             if let Some(subject) =
@@ -1000,10 +1025,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
             held.open_ended = false;
             requests.push(jig_client::Event::Unwatch { handle });
         }
-        let mut routing = false;
-        for card in &held.cards {
-            routing |= card.mode == Mode::Route && Some(card.id) == shown;
-        }
+        let routing = route == Some(held.project);
         if routing && held.goals_handle.is_none() {
             if let Some(document) = parts.client.document(super::me_handle())
                 && let Some(Latest::Jig(c::Delivery::Me(me))) = document.latest

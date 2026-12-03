@@ -38,6 +38,12 @@ fn fixture() -> Pages {
     pages.inbox.as_mut().unwrap().cards.get_mut(0).unwrap().group = c::InboxGroup::Questions;
     pages
 }
+fn three_needs() -> Pages {
+    let mut pages = fixture();
+    add(&mut pages, SECOND, fixtures::PROJECT);
+    add(&mut pages, THIRD, fixtures::PROJECT);
+    pages
+}
 fn add(pages: &mut Pages, object: ObjectKey, project: u32) {
     let mut card = pages.inbox().unwrap().cards.get(0).unwrap().clone();
     card.object = object;
@@ -162,6 +168,18 @@ fn reply_to(pages: &mut Pages, object: ObjectKey, words: &[u8]) -> Queue<Request
     out
 }
 
+const fn inbox_address() -> Address {
+    Address::Inbox { filter: crate::address::Filter::ALL }
+}
+const fn open_object(object: ObjectKey) -> pages::Act {
+    pages::Act::Needs(Act::Open { object })
+}
+fn open_act(pages: &Pages, approvals: &crate::forge::approvals::Approvals) -> Option<pages::Act> {
+    Some(pages.needs().open_all(pages.inbox().unwrap(), approvals)?.open())
+}
+fn pager(pages: &Pages, approvals: &crate::forge::approvals::Approvals) -> Option<pages::Act> {
+    Some(pages.needs().shown_all(pages.inbox().unwrap(), approvals)?.open())
+}
 fn chats() -> Address {
     Address::Chats { filter: ChatsFilter::All }
 }
@@ -421,6 +439,12 @@ fn later_moves_last_keeps_its_count_and_advances_shown() {
     assert!(!pages.needs().later(FIRST));
 }
 #[test]
+fn arrival_shows_the_first_need_in_the_pager_only() {
+    let pages = three_needs();
+    let approvals = crate::forge::approvals::Approvals::default();
+    assert_eq!((open_act(&pages, &approvals), pager(&pages, &approvals)), (None, Some(open_object(FIRST))));
+}
+#[test]
 fn open_selects_the_card_with_homes_project_filter() {
     for (address, show) in [
         (Address::Home { project: fixtures::PROJECT }, Some(Some(fixtures::PROJECT))),
@@ -449,18 +473,50 @@ fn open_selects_the_card_with_homes_project_filter() {
         );
         assert!(out.is_empty());
         assert_eq!(pages.address(), &address);
-        went(&mut pages, Address::Inbox { filter: crate::address::Filter::ALL });
-        pages.inbox = fixture().inbox;
+        if let Some(project) = show {
+            went(
+                &mut pages,
+                Address::Inbox { filter: crate::address::Filter { project, ..crate::address::Filter::ALL } },
+            );
+        }
+        let Address::Inbox { filter } = *pages.address() else { panic!("arrived at Needs you") };
+        let mut inbox = fixture().inbox.unwrap();
+        inbox.filter = filter;
+        pages.inbox = Some(inbox);
         add(&mut pages, SECOND, fixtures::PROJECT);
-        assert_eq!(
-            pages
-                .needs()
-                .shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default())
-                .unwrap()
-                .object(),
-            SECOND
-        );
+        assert_eq!(open_act(&pages, &crate::forge::approvals::Approvals::default()), Some(open_object(SECOND)));
     }
+}
+fn after_answers(reply: Option<&[u8]>) -> [Option<pages::Act>; 2] {
+    let mut pages = three_needs();
+    let approvals = crate::forge::approvals::Approvals::default();
+    act(&mut pages, 0, Act::Open { object: SECOND });
+    [SECOND, THIRD].map(|object| {
+        if let Some(words) = reply {
+            reply_to(&mut pages, object, words);
+        } else {
+            choose(&mut pages, 0, object);
+        }
+        open_act(&pages, &approvals)
+    })
+}
+#[test]
+fn choices_advance_after_the_open_need_without_wrapping() {
+    let positions = after_answers(None);
+    assert_eq!(positions, [Some(open_object(THIRD)), None]);
+}
+#[test]
+fn replies_advance_after_the_open_need_without_wrapping() {
+    let positions = after_answers(Some(b"My reply"));
+    assert_eq!(positions, [Some(open_object(THIRD)), None]);
+}
+#[test]
+fn undo_restores_the_last_answer_without_opening_it() {
+    let mut pages = three_needs();
+    act(&mut pages, 0, Act::Open { object: THIRD });
+    choose(&mut pages, 0, THIRD);
+    act(&mut pages, 0, Act::Undo { subject: needs::Subject::Object(THIRD) });
+    assert_eq!(open_act(&pages, &crate::forge::approvals::Approvals::default()), None);
 }
 #[test]
 fn at_clears_on_answer_later_or_leaving_and_missing_falls_back() {
@@ -1321,6 +1377,83 @@ fn root_fire(root: &mut crate::Domain, millis: u64) -> Queue<Request> {
     pages::fire(&mut root.pages, &env, &root.client, &mut out);
     out
 }
+const FIRST_AT: u64 = 1;
+const SECOND_AT: u64 = super::findings::FINDING_AT + 1;
+const QUESTIONS: [(ObjectKey, u64); 2] = [(FIRST, FIRST_AT), (SECOND, SECOND_AT)];
+fn deliver_questions(root: &mut crate::Domain, watch: skein_lib::Token, questions: &[(ObjectKey, u64)]) {
+    let mut rows = List::with_capacity(u32::try_from(questions.len()).unwrap());
+    for (object, at) in questions {
+        rows.push(crate::tests::documents::entry(*object, fixtures::PROJECT, *at, Wall::from_nanos(*at), None))
+            .unwrap();
+    }
+    fixtures::inbox_entries(root, watch, rows);
+    for (object, at) in questions {
+        let mut handle = None;
+        for card in &root.pages().inbox().unwrap().cards {
+            if card.object == *object {
+                handle = Some(card.handle);
+                break;
+            }
+        }
+        let c::ReadValue::Question(mut question) = f::question() else { panic!("question fixture") };
+        question.since = Wall::from_nanos(*at);
+        refresh_page(root, handle.expect("question read"), c::ReadValue::Question(question));
+    }
+}
+fn mixed_needs() -> (crate::Domain, skein_lib::Token) {
+    let (mut root, watch) = super::findings::backlog_root();
+    deliver_questions(&mut root, watch, &QUESTIONS);
+    (root, watch)
+}
+fn open_finding() -> pages::Act {
+    pages::Act::Finding(pages::findings::Act::Open { id: super::findings::ID })
+}
+fn root_page_act(root: &mut crate::Domain, act: pages::Act) -> Queue<crate::Request> {
+    root_event(root, crate::Event::Act { action: crate::Action::Pages(act) })
+}
+fn root_went(root: &mut crate::Domain, address: Address) -> Queue<crate::Request> {
+    root_event(root, crate::Event::Went { place: crate::Place::Address(address) })
+}
+#[test]
+fn open_names_a_finding_and_close_releases_it() {
+    let (mut root, _) = mixed_needs();
+    root_page_act(&mut root, open_finding());
+    let opened = open_act(root.pages(), root.forge().approvals());
+    root_page_act(&mut root, pages::Act::Needs(Act::Close));
+    let closed = open_act(root.pages(), root.forge().approvals());
+    assert_eq!([opened, closed], [Some(open_finding()), None]);
+}
+#[test]
+fn held_backlog_advances_to_the_need_after_the_finding() {
+    let (mut root, _) = mixed_needs();
+    root_page_act(&mut root, open_finding());
+    root_page_act(&mut root, pages::Act::Finding(pages::findings::Act::Backlog { id: super::findings::ID }));
+    let successor = open_act(root.pages(), root.forge().approvals());
+    let subject = needs::Subject::Finding(super::findings::ID);
+    root_page_act(&mut root, pages::Act::Needs(Act::Undo { subject }));
+    assert_eq!([successor, open_act(root.pages(), root.forge().approvals())], [const { Some(open_object(SECOND)) }; 2]);
+}
+#[test]
+fn a_document_update_removing_the_open_need_closes_it() {
+    let (mut root, watch) = fixtures::inbox_home(crate::address::Filter::ALL);
+    deliver_questions(&mut root, watch, &QUESTIONS);
+    root_page_act(&mut root, open_object(SECOND));
+    deliver_questions(&mut root, watch, &[(FIRST, FIRST_AT)]);
+    let approvals = root.forge().approvals();
+    assert_eq!((open_act(root.pages(), approvals), pager(root.pages(), approvals)), (None, Some(open_object(FIRST))));
+}
+#[test]
+fn returning_to_needs_reopens_neither_questions_nor_findings() {
+    for (opening, away) in [(open_object(SECOND), chats()), (open_finding(), Address::AllHome)] {
+        let (mut root, watch) = mixed_needs();
+        root_page_act(&mut root, opening);
+        let away = root_went(&mut root, away);
+        let back = root_went(&mut root, inbox_address());
+        let watch = opens(&back).get(0).or(opens(&away).get(0)).copied().unwrap_or(watch);
+        deliver_questions(&mut root, watch, &QUESTIONS);
+        assert_eq!(open_act(root.pages(), root.forge().approvals()), None);
+    }
+}
 fn refresh_rows() -> List<c::InboxEntry> {
     let mut rows = List::with_capacity(1);
     rows.push(fixtures::inbox_entry(FIRST, c::InboxGroup::Questions, fixtures::PROJECT, 1)).unwrap();
@@ -1990,6 +2123,30 @@ fn stop_item(classes: &temper_protocol_reaches::Classes) -> c::SettingItem {
         setting: c::Setting::Application { kind: 8, scope: fixtures::PROJECT, number: 1 },
         edit: c::SettingEdit::Set(c::SettingSet { value: c::SettingValue::Application(writer.finish()) }),
     }
+}
+#[test]
+fn close_folds_the_open_reply_and_stop_asking_offers() {
+    let mut fixture = stop_fixture(true, stop_reach(), true, true, None);
+    let inbox = fixture.root.pages.inbox.take();
+    root_went(&mut fixture.root, inbox_address());
+    fixture.root.pages.inbox = inbox;
+    root_page_act(&mut fixture.root, open_object(SECOND));
+    let opened = open_act(fixture.root.pages(), fixture.root.forge().approvals());
+    stop_act(&mut fixture.root, pages::stop_asking::Act::Open { object: SECOND });
+    root_page_act(&mut fixture.root, pages::Act::Needs(Act::OpenReply { object: SECOND }));
+    root_page_act(&mut fixture.root, pages::Act::Needs(Act::Close));
+    let pages = fixture.root.pages();
+    let approvals = fixture.root.forge().approvals();
+    assert_eq!(
+        (
+            opened,
+            open_act(pages, approvals),
+            pager(pages, approvals),
+            pages.stop_asking().is_some(),
+            pages.needs().replying(SECOND)
+        ),
+        (Some(open_object(SECOND)), None, Some(open_object(FIRST)), false, false)
+    );
 }
 enum Closing {
     Offers(pages::stop_asking::Act),
