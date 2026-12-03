@@ -590,42 +590,126 @@ fn way_acts_replay_their_request_and_outcome() {
     }
 }
 
+const PARENT_WORK: u64 = 40;
+const CHANGE_WAY: WayNames = WayNames { name: "change", shown: "Change", source: "acme/shop at 1a2b3c4d5e6f" };
+
+struct WayNames {
+    name: &'static str,
+    shown: &'static str,
+    source: &'static str,
+}
+
+struct TaskWayCase {
+    work: Option<u64>,
+    recipe: Option<&'static str>,
+    way: Option<WayNames>,
+    lines: &'static str,
+}
+
+const TASK_WAY_CASES: &[TaskWayCase] = &[
+    TaskWayCase {
+        work: Some(f::TASK),
+        recipe: Some("producer"),
+        way: Some(CHANGE_WAY),
+        lines: "\nway: change · Change · acme/shop at 1a2b3c4d5e6f · revision 41\nrecipe: producer\n",
+    },
+    TaskWayCase {
+        work: Some(f::TASK),
+        recipe: Some("producer"),
+        way: Some(WayNames { shown: "", ..CHANGE_WAY }),
+        lines: "\nway: change · acme/shop at 1a2b3c4d5e6f · revision 41\nrecipe: producer\n",
+    },
+    TaskWayCase {
+        work: Some(PARENT_WORK),
+        recipe: Some("reviewer"),
+        way: None,
+        lines: "\nrecipe: reviewer · work: task 40\n",
+    },
+    TaskWayCase { work: Some(PARENT_WORK), recipe: None, way: None, lines: "" },
+    TaskWayCase { work: None, recipe: None, way: None, lines: "" },
+    TaskWayCase { work: Some(f::TASK), recipe: Some("producer"), way: None, lines: "\nrecipe: producer\n" },
+    TaskWayCase {
+        work: Some(f::TASK),
+        recipe: None,
+        way: Some(CHANGE_WAY),
+        lines: "\nway: change · Change · acme/shop at 1a2b3c4d5e6f · revision 41\n",
+    },
+    TaskWayCase {
+        work: Some(f::TASK),
+        recipe: Some("chat"),
+        way: Some(WayNames { name: "chat", shown: "", source: "shop/.temper/ways" }),
+        lines: "\nchat: shop/.temper/ways\n",
+    },
+];
+
+fn show_work(case: &TaskWayCase, json: bool) -> Box<[u8]> {
+    let (mut root, call, mut task) = if json {
+        let (root, call) = f::read_call(f::TASK_JSON_CALL);
+        (root, call, f::waiting_goal())
+    } else {
+        f::task_read()
+    };
+    task.work = case.work.unwrap_or_default();
+    if let Some(recipe) = case.recipe {
+        task.recipe = Some(recipe.as_bytes().into());
+    }
+    if let Some(way) = &case.way {
+        task.recipes = Some(c::WorkRecipes {
+            name: way.name.as_bytes().into(),
+            shown: way.shown.as_bytes().into(),
+            source: way.source.as_bytes().into(),
+            revision: REVISION,
+        });
+    }
+    root.serve(call, f::task_result(task));
+    let answer = root.answer(call).expect("task show");
+    assert_eq!(answer.status, 0);
+    answer.stdout
+}
+
 #[test]
-fn task_show_prints_a_way_only_for_work_members() {
-    for member in [false, true] {
-        let (mut root, call, mut task) = f::task_read();
-        if member {
-            task.work = task.chip.task;
-            task.recipe = Some(b"producer".as_slice().into());
-            task.recipes = Some(c::WorkRecipes {
-                name: NAME.as_bytes().into(),
-                source: SOURCE.into(),
-                revision: REVISION,
-                shown: Box::new([]),
-            });
+fn task_show_prints_work_lines_right_after_the_requester() {
+    use skein_lib::bytes;
+
+    // Each label prints at most once; counting to two detects a duplicate.
+    const LINE_COUNT_LIMIT: u32 = 2;
+    for case in TASK_WAY_CASES {
+        let answer = show_work(case, false);
+        let requester = bytes::find(&answer, b"\nrequester: ").expect("requester line");
+        let start = requester.checked_add(1).expect("start of requester line");
+        let end = bytes::find_from(&answer, b"\n", start).expect("end of requester line");
+        let following = answer.get(end..).expect("lines after requester");
+        assert!(following.starts_with(case.lines.as_bytes()), "expected after requester: {}", case.lines);
+        for label in [b"\nway:".as_slice(), b"\nrecipe:", b"\nchat:"] {
+            assert_eq!(
+                bytes::count(&answer, label, LINE_COUNT_LIMIT),
+                bytes::count(case.lines.as_bytes(), label, LINE_COUNT_LIMIT)
+            );
         }
-        root.serve(call, f::task_result(task));
-        let answer = root.answer(call).expect("task show");
-        let has_line =
-            skein_lib::bytes::find(&answer.stdout, b"way: hand-it-over (shop/.temper/ways), recipe: producer\n")
-                .is_some();
-        assert_eq!(has_line, member);
     }
 }
 
 #[test]
-fn task_show_prints_the_chat_source_instead_of_a_way() {
-    let (mut root, call, mut task) = f::task_read();
-    task.work = task.chip.task;
-    task.recipe = Some(b"chat".as_slice().into());
-    task.recipes = Some(c::WorkRecipes {
-        name: b"chat".as_slice().into(),
-        source: SOURCE.into(),
-        revision: REVISION,
-        shown: Box::new([]),
-    });
-    root.serve(call, f::task_result(task));
-    let answer = root.answer(call).expect("task show");
-    assert!(skein_lib::bytes::find(&answer.stdout, b"\nchat: shop/.temper/ways\n").is_some());
-    assert!(skein_lib::bytes::find(&answer.stdout, b"\nway: ").is_none());
+fn task_show_json_keeps_each_available_work_member() {
+    use serde_json::{Value, json};
+
+    for case in TASK_WAY_CASES {
+        let answer = show_work(case, true);
+        let task: Value = serde_json::from_slice(&answer).expect("task document JSON");
+        match case.work {
+            Some(work) => assert_eq!(task.get("work"), Some(&Value::from(work))),
+            None => assert_eq!(task.get("work"), None),
+        }
+        match case.recipe {
+            Some(recipe) => assert_eq!(task.get("recipe"), Some(&Value::from(recipe))),
+            None => assert_eq!(task.get("recipe"), None),
+        }
+        match &case.way {
+            Some(way) => assert_eq!(
+                task.get("way"),
+                Some(&json!({"name": way.name, "shown": way.shown, "source": way.source, "revision": REVISION}))
+            ),
+            None => assert_eq!(task.get("way"), None),
+        }
+    }
 }
