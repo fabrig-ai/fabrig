@@ -233,18 +233,18 @@ fn closed_row(
     from_all(b, root, need, w, bindings, times);
     let question = match need {
         temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
-            let asked = ask::read(card, w);
+            let asked = ask::bounded(card, w);
             match asked.kind {
                 ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w)),
                 ask::Kind::PersonTask => None,
                 ask::Kind::Question if ask::title_in_from(card) => None,
                 ask::Kind::Words | ask::Kind::Question | ask::Kind::Funds { .. } | ask::Kind::Proposal => {
-                    Some(crate::shared::need_line(&needs::Need::Card(card), w).words)
+                    Some(asked.short)
                 }
             }
         }
-        temper_client_domain::pages::findings::Need::Existing(need @ needs::Need::Approval(_)) => {
-            Some(crate::shared::need_line(&need, w).words)
+        temper_client_domain::pages::findings::Need::Existing(needs::Need::Approval(row)) => {
+            Some(super::approval::question(row, w))
         }
         temper_client_domain::pages::findings::Need::Existing(needs::Need::Follow { row, .. }) => {
             Some(follow_need::question(row, w))
@@ -343,17 +343,12 @@ fn card_main(
         return;
     }
     match asked.kind {
-        ask::Kind::Question => choices(b, &asked, w, bindings),
+        ask::Kind::Question => question_reply(b, root, &asked, w, bindings),
         ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
             b.open(Role::Slot);
             b.style(look::ASK_CHOICES);
             crate::confirm::needs_controls(b, root, card, w, bindings);
             b.close();
-        }
-    }
-    match asked.kind {
-        ask::Kind::Question => tell(b, root, &asked, w, bindings),
-        ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
             if let Some(task) = super::inbox::source_task(card.object) {
                 ask::button(
                     b,
@@ -431,15 +426,41 @@ fn limit_details(
     }
 }
 
-fn tell(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {
-    let card = asked.card;
+fn question_reply(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {
+    if let Some(parsed) = &asked.parsed
+        && !parsed.choices.is_empty()
+    {
+        b.open(Role::Slot);
+        b.style(look::ASK_CHOICES);
+        choice_buttons(b, asked.card.object, parsed, w, bindings);
+        tell(b, root, asked.card, w, bindings, true);
+        b.close();
+    } else {
+        tell(b, root, asked.card, w, bindings, false);
+    }
+}
+
+fn tell(
+    b: &mut Builder,
+    root: &Domain,
+    card: &temper_client_domain::pages::inbox::Card,
+    w: &Words,
+    bindings: &mut Bindings,
+    folded: bool,
+) {
     let words = match &card.words {
         Some(words) => words.bytes(),
         None => b"",
     };
     let over = needs::reply_excess(root.pages(), root.client(), card);
-    b.open(Role::Slot);
+    b.open(if folded { Role::Disclosure } else { Role::Slot });
     b.style(look::NEED_TELL);
+    if folded {
+        b.name(&w.say(Word::HomeCardTell, &[]));
+        if !words.is_empty() || root.pages().needs().replying(card.object) {
+            b.state(State::Expanded);
+        }
+    }
     let label = w.say(Word::NeedsTell, &[]);
     b.open(Role::TextArea);
     b.name(&label);
@@ -663,11 +684,21 @@ pub(crate) fn choices(b: &mut Builder, asked: &ask::Asked<'_>, w: &Words, bindin
     {
         b.open(Role::Slot);
         b.style(look::ASK_CHOICES);
-        let primary = parsed.primary();
-        for (i, choice) in parsed.choices.iter().enumerate() {
-            draw_choice(b, asked.card.object, choice, primary == Some(i), w, bindings);
-        }
+        choice_buttons(b, asked.card.object, parsed, w, bindings);
         b.close();
+    }
+}
+
+fn choice_buttons(
+    b: &mut Builder,
+    object: jig_client::contract::ObjectKey,
+    parsed: &temper_client_domain::question::Parsed,
+    w: &Words,
+    bindings: &mut Bindings,
+) {
+    let primary = parsed.primary();
+    for (i, choice) in parsed.choices.iter().enumerate() {
+        draw_choice(b, object, choice, primary == Some(i), w, bindings);
     }
 }
 

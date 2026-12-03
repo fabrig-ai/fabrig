@@ -450,6 +450,49 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
 }
 
 #[test]
+fn tell_with_choices_folds_as_the_last_choice_and_reopens_with_an_undone_draft() {
+    const SUMMARY: &[u8] = b"Tell it something else";
+    const FIELD: &[u8] = b"Or tell it something else";
+    const DRAFT: &[u8] = b"Try both first";
+    let mut root = root();
+    let object = object(1);
+    act(&mut root, needs::Act::Open { object });
+    let mut view = f::browser_page_view(&root);
+    let tree = view.tree();
+    let choices = super::inbox::subtree(tree, super::inbox::styled(tree, look::ASK_CHOICES));
+    let after_first = 1 + usize::try_from(choices[1].size).unwrap();
+    let after_second = after_first + usize::try_from(choices[after_first].size).unwrap();
+    assert_eq!(choices[1].role, Role::Button);
+    assert_eq!(choices[after_first].role, Role::Button);
+    let fold = &choices[after_second];
+    assert_eq!(fold.role, Role::Disclosure);
+    assert_eq!(fold.name.as_deref(), Some(SUMMARY));
+    assert!(!fold.states.as_slice().contains(&skein_ui::State::Expanded));
+    assert_eq!(after_second + usize::try_from(fold.size).unwrap(), choices.len());
+    let field = f::find(tree, Role::TextArea, FIELD).unwrap();
+    assert_eq!(choices[after_second + 1].id, field);
+    assert_eq!(main(&view).iter().filter(|n| n.role == Role::TextArea).count(), 1);
+
+    let action = crate::act(&mut view, field, Act::Input { value: DRAFT.into() }).unwrap();
+    f::root_event(&mut root, Event::Act { action });
+    let mut view = f::browser_page_view(&root);
+    let tree = view.tree();
+    let fold = super::inbox::subtree(tree, super::inbox::styled(tree, look::NEED_TELL));
+    assert!(fold[0].states.as_slice().contains(&skein_ui::State::Expanded));
+    assert!(fold.iter().any(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Send")));
+    let action = press(&mut view, b"Send");
+    f::root_event(&mut root, Event::Act { action });
+    act(&mut root, needs::Act::Undo { subject: needs::Subject::Object(object) });
+    act(&mut root, needs::Act::Open { object });
+
+    assert!(!root.pages().needs().replying(object), "Undo restored words without opening a reply session");
+    let view = f::browser_page_view(&root);
+    assert!(styled(&view, look::NEED_TELL).states.as_slice().contains(&skein_ui::State::Expanded));
+    let field = f::find(view.tree(), Role::TextArea, FIELD).unwrap();
+    assert_eq!(view.tree().find(field).unwrap().value.as_ref().unwrap().text.as_ref(), DRAFT);
+}
+
+#[test]
 fn tell_field_keeps_words_and_sends_only_a_nonblank_reply() {
     for (words, send) in
         [("", false), ("  ", false), ("My reply", true), ("A reply longer than the ordinary card text bound.", true)]
@@ -464,7 +507,8 @@ fn tell_field_keeps_words_and_sends_only_a_nonblank_reply() {
         );
         event(&mut root, Event::Act { action: input }, &mut Queue::uncapped());
         let mut view = f::browser_page_view(&root);
-        assert_eq!(styled(&view, look::NEED_TELL).role, Role::Slot);
+        assert_eq!(styled(&view, look::NEED_TELL).role, Role::Disclosure);
+        assert!(styled(&view, look::NEED_TELL).states.as_slice().contains(&skein_ui::State::Expanded));
         let field = f::find(view.tree(), Role::TextArea, b"Or tell it something else").unwrap();
         let node = view.tree().find(field).unwrap();
         assert_eq!(node.placeholder.as_deref(), Some(b"Or tell it something else".as_slice()));
@@ -514,6 +558,7 @@ fn plain_and_cut_words_have_no_choices_or_saw() {
                     || n.styles.as_slice().contains(&look::ASK_SAW))
             );
             assert!(f::find(view.tree(), Role::TextArea, b"Or tell it something else").is_some());
+            assert_eq!(styled(&view, look::NEED_TELL).role, Role::Slot);
             assert!(has(&view, b"Some context.") || has(&view, b"Choice:"));
             let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
             let message = card.group == c::InboxGroup::Questions;
@@ -919,6 +964,67 @@ fn decided_head_and_rows_follow_the_project_filter() {
 }
 
 #[test]
+fn closed_rows_say_short_without_repeating_the_title() {
+    let mut questions = fixture_title(
+        "Should a goal take both findings?\n\nRead both reports.",
+        false,
+        2,
+        false,
+        d::address::Filter::ALL,
+        Some(b"triager"),
+    );
+    act(&mut questions, needs::Act::Open { object: object(1) });
+    approvals(&mut questions, &[approval_row()], 0);
+
+    let mut proposal = proposal(c::Proposer::Task(9));
+    proposal.reason = words("Accept the plan. More context.");
+    let mut funds = held(Some(c::HoldCategory::Budget));
+    funds.task.chip.task = 11;
+    funds.task.chip.title = words("Build the runner");
+    let person = person();
+    let person_task = person.task.task;
+    let person_object = c::ObjectKey::PersonTask(person_task);
+    let mut other = kinds(&[
+        (person_object, c::Read::PersonTask { task: person_task }, c::ReadValue::PersonTask(Box::new(person))),
+        proposal_row(proposal),
+        held_row(funds),
+    ]);
+    act(&mut other, needs::Act::Open { object: person_object });
+
+    for (root, expected) in [
+        (
+            &questions,
+            &[("triager", "Should a goal take both findings?"), ("A change", "Approve A change on Forgejo")][..],
+        ),
+        (&other, &[("Task 9", "Accept the plan."), ("Build the runner", "31 of 40 used")][..]),
+    ] {
+        let view = f::browser_page_view(root);
+        let tree = view.tree();
+        let rows: Vec<_> = tree
+            .nodes()
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.styles.as_slice().contains(&look::NEED_ROW))
+            .map(|(at, _)| super::inbox::subtree(tree, at))
+            .collect();
+        for (title, short) in expected {
+            let row = rows
+                .iter()
+                .find(|row| {
+                    row.iter().any(|n| {
+                        n.styles.as_slice().contains(&look::ASK_META)
+                            && skein_lib::bytes::find(n.name.as_deref().unwrap_or_default(), title.as_bytes()).is_some()
+                    })
+                })
+                .expect("closed row's from line");
+            let question =
+                row.iter().find(|n| n.styles.as_slice().contains(&look::ASK_QUESTION)).expect("closed row's SHORT");
+            assert_eq!(question.name.as_deref(), Some(short.as_bytes()), "{title}");
+        }
+    }
+}
+
+#[test]
 fn list_keeps_one_card_and_opens_rows_in_place() {
     for (filter, kicker, chips) in [
         (d::address::Filter::ALL, "Needs you · all projects", &["Shop", "Second", "Shop"][..]),
@@ -1084,15 +1190,9 @@ fn a_choice_past_the_report_bound_stays_on_the_card_and_opens_its_reply() {
     for (view, terminal) in [(f::browser_page_view(&root), false), (f::page_view(&root), true)] {
         assert!(f::find(view.tree(), Role::Status, REPORT_REFUSAL).is_some());
         assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::TOAST)));
-        if terminal {
-            let id = f::find(view.tree(), Role::Disclosure, b"Answer in words").expect("terminal reply");
-            assert!(
-                view.tree()
-                    .nodes()
-                    .iter()
-                    .any(|node| node.id == id && node.states.as_slice().contains(&skein_ui::State::Expanded))
-            );
-        }
+        let name = if terminal { b"Answer in words".as_slice() } else { b"Tell it something else" };
+        let id = f::find(view.tree(), Role::Disclosure, name).expect("reply");
+        assert!(view.tree().find(id).unwrap().states.as_slice().contains(&skein_ui::State::Expanded));
     }
 }
 

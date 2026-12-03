@@ -42,6 +42,36 @@ fn decision_landed_draws_its_tick() {
 }
 
 #[test]
+fn needs_reason_acts_are_inline_without_a_button_height() {
+    let acts = "#app > .temper-needs .temper-why > button";
+    assert_eq!(property_values(acts, "display"), ["inline"]);
+    assert_eq!(property_values(acts, "min-height"), ["0"]);
+}
+
+#[test]
+fn needs_decisions_show_the_question_above_one_sans_metadata_run() {
+    let list = "#app > .temper-needs .temper-decided-head + .temper-decided";
+    assert_eq!(property_values(list, "border-top"), ["0"]);
+    let holder = "#app > .temper-needs .temper-decision > div";
+    assert_eq!(property_values(holder, "flex-direction"), ["row"]);
+    assert_eq!(property_values(holder, "flex-wrap"), ["wrap"]);
+    assert_eq!(property_values(holder, "font"), ["400 13px/1.5 var(--gf-sans)"]);
+    assert_eq!(property_values(holder, "color"), ["var(--gf-muted)"]);
+    let question = "#app > .temper-needs .temper-decision > div > :nth-child(2)";
+    assert_eq!(property_values(question, "order"), ["-1"]);
+    assert_eq!(property_values(question, "flex-basis"), ["100%"]);
+    assert_eq!(property_values(question, "font-size"), ["14.5px"]);
+    assert_eq!(property_values(question, "color"), ["var(--gf-ink)"]);
+    let title = "#app > .temper-needs .temper-decision > div > :first-child";
+    assert_eq!(property_values(title, "font"), ["inherit"]);
+    let dot = "#app > .temper-needs .temper-decision > div > :nth-child(n+3)::before";
+    assert_eq!(property_values(dot, "content"), ["\" · \""]);
+    assert_eq!(property_values(dot, "white-space"), ["pre"]);
+    let overturn = "#app > .temper-needs .temper-decision > .temper-home-small";
+    assert_eq!(property_values(overturn, "min-height"), ["28px"]);
+}
+
+#[test]
 fn column_pages_share_one_width() {
     assert_eq!(property_values(":root", "--temper-column"), ["760px"]);
     assert_eq!(CSS.matches("--temper-column:").count(), 1, "one definition of the column width");
@@ -151,7 +181,7 @@ fn each_phone_target_stands_44_pixels() {
         "#app > .temper-home .temper-home-head > :is(a, button)::after",
         "#app > .temper-home > .temper-home-phone > a",
         "#app > .temper-home .temper-home-rows > li > a",
-        "#app > .temper-needs .temper-ask-choices button",
+        "#app > .temper-needs .temper-ask-choices button:not(.temper-need-tell > button)",
         "#app > .temper-needs .temper-ask-choices a.temper-recommended",
         "#app > .temper-needs .temper-ask-choices > details > summary",
         "#app > .temper-needs .temper-need-tell > button::after",
