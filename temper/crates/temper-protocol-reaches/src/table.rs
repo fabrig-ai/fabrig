@@ -163,7 +163,7 @@ impl Classes {
                     own(Kind::Findings, Class::Ask),
                     Item {
                         subject: Subject::Kind(Kind::Findings),
-                        words: b"a repair goal for a routine red after landing".as_slice().into(),
+                        words: b"routine repairs after landing".as_slice().into(),
                         class: Class::Decide,
                         act: Some(Act::Repair),
                     },

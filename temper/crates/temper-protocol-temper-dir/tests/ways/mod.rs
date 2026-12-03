@@ -71,6 +71,11 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
         let mut built = read_way(name, stock.text).expect("stock way reads");
         assert_eq!(built.takes.as_ref(), [Take::Words, Take::Documents]);
         built.takes = Box::default();
+        let built_repair = &mut built.reaches.as_mut().expect("stock reaches").items[7];
+        let frozen_repair = &frozen.reaches.as_ref().expect("frozen reaches").items[7];
+        assert_eq!(built_repair.words.as_ref(), b"routine repairs after landing");
+        assert_eq!(frozen_repair.words.as_ref(), b"a repair goal for a routine red after landing");
+        built_repair.words.clone_from(&frozen_repair.words);
         assert_eq!(built, frozen);
         tree.replace_file(&format!("{ROOT}/{path}"), stock.text);
     }

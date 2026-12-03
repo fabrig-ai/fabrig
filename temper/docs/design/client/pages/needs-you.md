@@ -432,8 +432,10 @@
       "implementation choices", "test-only changes", "new dependencies",
       "departures from a landed design", "starting work on findings",
       "changes to NAME", with `under`'s words after it as in CLAUSE; so
-      Decided for you's "Allowed: starting work on findings." (`home.md`,
-      1).
+      Decided for you's "Allowed: starting work on findings.", but for
+      starting work on findings under an item with words, which names
+      the item's words alone, "Allowed: routine repairs after landing."
+      (`home-decisions.md`, 1, *What allowed it*).
     - *Starting work on findings,* `Decide(Kind(Findings))`, names who
       asks it, as `../../draft/home-for-a-person.md`, 5 words it: its
       offer reads "Let the triager start goals for findings, then tell

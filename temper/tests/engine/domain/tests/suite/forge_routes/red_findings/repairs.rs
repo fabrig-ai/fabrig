@@ -384,6 +384,22 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
     world.close();
 }
 
+#[test]
+fn a_named_repair_uses_the_title_above_its_sort() {
+    let (mut world, triager) = world();
+    let answer = escalations::finding_call(
+        &mut world,
+        &triager,
+        180,
+        r#"{"act":"repair","numbers":[2,1],"words":"Repair the tests broken by the queue change\n\nFix both from their common cause.\nKeep their coverage."}"#,
+    );
+    let goal = made(&answer);
+    assert!(task(&world, goal).spec.words.starts_with(
+        b"Repair the tests broken by the queue change\n\nFix both from their common cause.\nKeep their coverage.\n\nRepository: org/repo. Tier: tier-a.\n"
+    ));
+    world.close();
+}
+
 fn assert_routed(world: &World, goal: u64) {
     let routed = news(world, goal);
     assert_eq!(routed.len(), 2, "one unread news entry per routed finding");

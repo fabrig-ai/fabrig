@@ -76,7 +76,7 @@ findings = "ask"
 
 [[reaches.narrow]]
 kind = "findings"
-words = "a repair goal for a routine red after landing"
+words = "routine repairs after landing"
 class = "decide"
 ```
 
@@ -135,7 +135,7 @@ findings = "ask"
 
 [[reaches.narrow]]
 kind = "findings"
-words = "a repair goal for a routine red after landing"
+words = "routine repairs after landing"
 class = "decide"
 ```
 
@@ -262,7 +262,7 @@ findings = "ask"
 
 [[reaches.narrow]]
 kind = "findings"
-words = "a repair goal for a routine red after landing"
+words = "routine repairs after landing"
 class = "decide"
 ```
 
@@ -309,7 +309,7 @@ findings = "ask"
 
 [[reaches.narrow]]
 kind = "findings"
-words = "a repair goal for a routine red after landing"
+words = "routine repairs after landing"
 class = "decide"
 ```
 
@@ -408,7 +408,7 @@ Require two owners' approvals for changes touching these paths, whatever the way
           },
           {
             "kind": "findings",
-            "words": "a repair goal for a routine red after landing",
+            "words": "routine repairs after landing",
             "class": "decide",
             "act": "repair"
           }

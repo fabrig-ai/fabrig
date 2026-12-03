@@ -1,7 +1,23 @@
 //! Repair goals keep the act whole and omit only whole findings (domain/red-repairs.md, 4.4).
 use super::{Finding, FindingWrite};
 use alloc::boxed::Box;
-use skein_lib::{Decimal, List, Set};
+use skein_lib::{Decimal, List, Set, bytes};
+
+const TITLE_CHARACTERS: usize = 60;
+
+/// The title and remaining words, if the admitted UTF-8 opens with a title and an empty line.
+#[must_use]
+pub fn repair_title(words: &[u8]) -> Option<(&[u8], &[u8])> {
+    let end = bytes::find(words, b"\n")?;
+    let line = words.get(..end)?;
+    let title = line.strip_suffix(b"\r").unwrap_or(line);
+    if title.is_empty() || characters_in(title) > TITLE_CHARACTERS {
+        return None;
+    }
+    let rest = words.get(end.saturating_add(1)..)?;
+    let body = rest.strip_prefix(b"\n").or(rest.strip_prefix(b"\r\n"))?;
+    Some((title, body))
+}
 
 pub fn repair_words(
     repository: &[u8],
@@ -32,40 +48,23 @@ pub fn repair_words(
     }
     let tier = tier.into_boxed();
     let mut out = List::uncapped();
-    append(&mut out, b"Repair ");
-    if many {
-        append(&mut out, b"many tests");
-    } else {
-        append(&mut out, Decimal::of(u64::from(ids.len())).as_bytes());
-        append(&mut out, if ids.len() == 1 { b" test" } else { b" tests" });
-    }
-    append(&mut out, b" failing in ");
-    let room = 60_usize.saturating_sub(out.as_slice().len());
-    let mut characters = 0_usize;
-    for &byte in &tier {
-        if byte & 0xc0 != 0x80 {
-            characters = characters.saturating_add(1);
+    let body = match repair_title(words) {
+        Some((title, body)) => {
+            append(&mut out, title);
+            body
         }
-    }
-    if characters <= room {
-        append(&mut out, &tier);
-    } else {
-        let mut kept = 0_usize;
-        for &byte in &tier {
-            if byte & 0xc0 != 0x80 {
-                if kept == room.saturating_sub(1) {
-                    break;
-                }
-                kept = kept.saturating_add(1);
-            }
-            out.push(byte).expect("bounded tier title");
+        None => {
+            fallback_title(&mut out, &tier, ids.len(), many);
+            words
         }
-        append(&mut out, "…".as_bytes());
+    };
+    append(&mut out, b"\n\n");
+    if !body.is_empty() {
+        append(&mut out, body);
+        append(&mut out, b"\n\n");
     }
     for part in [
-        b"\n\n".as_slice(),
-        words,
-        b"\n\nRepository: ",
+        b"Repository: ".as_slice(),
         repository,
         b". Tier: ",
         &tier,
@@ -107,6 +106,43 @@ pub fn repair_words(
     append(&mut out, &suffix);
     Some(out.into_boxed())
 }
+fn fallback_title(out: &mut List<u8>, tier: &[u8], ids: u32, many: bool) {
+    append(out, b"Repair ");
+    if many {
+        append(out, b"many tests");
+    } else {
+        append(out, Decimal::of(u64::from(ids)).as_bytes());
+        append(out, if ids == 1 { b" test" } else { b" tests" });
+    }
+    append(out, b" failing in ");
+    let room = TITLE_CHARACTERS.saturating_sub(out.as_slice().len());
+    if characters_in(tier) <= room {
+        append(out, tier);
+    } else {
+        let mut kept = 0_usize;
+        for &byte in tier {
+            if byte & 0xc0 != 0x80 {
+                if kept == room.saturating_sub(1) {
+                    break;
+                }
+                kept = kept.saturating_add(1);
+            }
+            out.push(byte).expect("bounded tier title");
+        }
+        append(out, "…".as_bytes());
+    }
+}
+
+fn characters_in(utf8: &[u8]) -> usize {
+    let mut count = 0_usize;
+    for &byte in utf8 {
+        if byte & 0xc0 != 0x80 {
+            count = count.saturating_add(1);
+        }
+    }
+    count
+}
+
 fn finding(row: &Finding, attempts: u8) -> Box<[u8]> {
     let mut out = List::uncapped();
     append(&mut out, b"\nFinding ");

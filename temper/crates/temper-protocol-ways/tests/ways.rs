@@ -431,7 +431,7 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
         assert_eq!((item.subject, item.class), (Subject::Kind(kind), class));
     }
     assert!(reaches.items[..7].iter().all(|item| item.words.is_empty()));
-    assert_eq!(reaches.items[7].words.as_ref(), b"a repair goal for a routine red after landing");
+    assert_eq!(reaches.items[7].words.as_ref(), b"routine repairs after landing");
 }
 
 const EXAMPLE_WORDS: &[u8] =
