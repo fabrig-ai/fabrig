@@ -15,6 +15,7 @@ use temper_engine_domain as engine;
 
 type ClientWorld = World<Temper, Joint>;
 const REASON: &str = "Give chats more time to wait\ntemper enforces\nCharter 1 waits two seconds.\nyour agents follow\nThe chat's instructions stay as written.\nRunning work stays on its held revision.";
+const WAYS_REASON: &[u8] = b"Show drafts, goals and changes.";
 const ACCEPTED: &[u8] = b"Accepted: revision 2 made.";
 const PROJECT: u32 = 1;
 const WORKFLOW: &[u8] = b"One chat per change, landed once CI passes.";
@@ -88,7 +89,7 @@ fn text(world: &mut ClientWorld, agent: ClientId, words: &[&[u8]]) -> String {
 }
 
 pub(super) fn propose(member: bool, items: Option<Box<[s::Item]>>) -> (ClientWorld, ClientId, u64, String) {
-    let reason = if items.is_some() { b"Show drafts, goals and changes.".as_slice() } else { REASON.as_bytes() };
+    let reason = if items.is_some() { WAYS_REASON } else { REASON.as_bytes() };
     propose_in(fixtures::asking_world(fixtures::SEED, member), items, reason)
 }
 fn propose_in(
@@ -398,7 +399,10 @@ fn project_inbox(project: u32) -> Address {
 }
 #[test]
 fn an_asking_proposal_of_a_projects_ways_reaches_its_needs_and_its_rail() {
-    use jig_client::contract as c;
+    use jig_client_kit::harness::Until;
+    use skein_fake_person::{Find, Step, Target};
+    use skein_ui::Role;
+    use skein_world::domain::Verdict;
     let value = temper_engine_domain_forge::settings::Value::Ways(temper_engine_domain_forge::settings::ProjectWays {
         drafts: true,
         goals: true,
@@ -411,41 +415,39 @@ fn an_asking_proposal_of_a_projects_ways_reaches_its_needs_and_its_rail() {
     assert!(inbox.contains("\"projects\":[1]"), "{inbox}");
     let review = text(&mut world, agent, &[b"proposal", b"show", proposal.as_bytes(), b"--json"]);
     assert!(review.contains("\"project\":0,\"projects\":[1]"), "{review}");
-    let person = world.client(fixtures::PARTY, Address::Home { project: PROJECT });
-    see(&mut world, person, skein_fake_person::Find::named(skein_ui::Role::Region, b"Needs you"));
-    // The Home inbox reads the same row before opening the flow.
-    for _ in 0..32 {
-        if world.root(person).person().pages().inbox().is_some_and(|inbox| !inbox.cards.is_empty()) {
-            break;
-        }
-        world.run(jig_client_kit::harness::Until::Steps(2));
-    }
-    assert_eq!(world.root(person).person().pages().inbox().unwrap().cards.len(), 1);
+    let person = browser_client(&mut world, Address::Home { project: PROJECT });
+    see(&mut world, person, Find::exactly_named(Role::Link, b"Needs you 1"));
     assert_eq!(rail(&world, person, PROJECT), 1);
     world.go(person, Address::Chat { task });
-    see(&mut world, person, skein_fake_person::Find::text(b"Goals: shown"));
+    see(&mut world, person, Find::text(b"Goals: shown"));
     world.go(person, project_inbox(PROJECT));
-    see_proposal(&mut world, person);
-    let object = world.root(person).person().pages().inbox().unwrap().cards.get(0).unwrap().object;
-    world.event(
+    open_proposal_under_needs(&mut world, person, WAYS_REASON);
+    assert_eq!(world.root(person).person().pages().inbox().expect("project inbox").cards.len(), 1);
+    world.person(
         person,
-        Event::Act { action: Action::Pages(Act::Decide { object, revision: None, act: c::ActKind::Accept }) }.into(),
+        vec![
+            Step::Press { find: Find::exactly_named(Role::Button, b"Accept") },
+            Step::See { find: Find::exactly_named(Role::Dialog, b"Accept this proposal?"), within: fixtures::WITHIN },
+            Step::Press {
+                find: Find::exactly_named(Role::Button, b"Accept").within(Box::new([Target::ExactRole {
+                    role: Role::Dialog,
+                    name: b"Accept this proposal?".as_slice().into(),
+                }])),
+            },
+        ],
     );
-    world.event(person, Event::Act { action: Action::Pages(Act::Confirm) }.into());
+    let outcome = world.run(Until::Done);
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
     for _ in 0..64 {
         if rail(&world, person, PROJECT) == 0 {
             break;
         }
-        world.run(jig_client_kit::harness::Until::Steps(2));
+        world.run(Until::Steps(2));
     }
     assert_eq!(rail(&world, person, PROJECT), 0);
     assert!(text(&mut world, agent, &[b"settings", b"show"]).starts_with("newest revision 2\n"));
     world.go(person, Address::Chat { task });
-    see(
-        &mut world,
-        person,
-        skein_fake_person::Find::named(skein_ui::Role::Paragraph, "✓ Accepted · new work follows it".as_bytes()),
-    );
+    see(&mut world, person, Find::named(Role::Paragraph, "✓ Accepted · new work follows it".as_bytes()));
 }
 // The wire and standard engine profiles admit 63; the incident carried 32.
 const ALTERNATIVES: u32 = 63;
@@ -685,13 +687,43 @@ fn a_deployments_proposal_shows_in_each_project_its_owner_owns() {
     assert!(inbox.contains("\"projects\":[1,2]"), "{inbox}");
 }
 
-fn reject_under_needs(world: &mut ClientWorld, person: ClientId, reason: &[u8]) {
-    use skein_fake_person::{Find, Step, Target};
+fn browser_client(world: &mut ClientWorld, address: Address) -> ClientId {
+    use temper_client_world::app::{Root, View};
+    world.client_with(fixtures::PARTY, address, fixtures::domain_limits(), |seed| {
+        let limits = fixtures::domain_limits();
+        let mut words = fixtures::phrasebooks(&limits);
+        words.shell = temper_client_view::words::Shell::Browser;
+        let bounds = fixtures::view_bounds(&limits, &words);
+        (
+            Root::Person(Box::new(temper_client_domain::unlinked(&limits, seed))),
+            View::Person(Box::new(temper_client_view::View::new(&bounds, &limits, words, fixtures::FORGE))),
+        )
+    })
+}
+
+fn open_proposal_under_needs(world: &mut ClientWorld, person: ClientId, title: &[u8]) {
+    use skein_fake_person::{Find, Step};
     use skein_ui::Role;
+    let row = Find::named(Role::Button, b"a proposal");
     world.person(
         person,
         vec![
-            Step::See { find: Find::named(Role::Region, b"Needs you"), within: fixtures::WITHIN },
+            Step::See { find: row.clone(), within: fixtures::WITHIN },
+            Step::Press { find: row },
+            Step::See { find: Find::exactly_named(Role::Form, title), within: fixtures::WITHIN },
+        ],
+    );
+    let outcome = world.run(jig_client_kit::harness::Until::Done);
+    assert_eq!(outcome.verdict, skein_world::domain::Verdict::Passed, "{outcome:?}");
+}
+
+fn reject_under_needs(world: &mut ClientWorld, person: ClientId, reason: &[u8]) {
+    use skein_fake_person::{Find, Step, Target};
+    use skein_ui::Role;
+    open_proposal_under_needs(world, person, REASON.lines().next().expect("proposal title").as_bytes());
+    world.person(
+        person,
+        vec![
             Step::See { find: Find::named(Role::Disclosure, b"Reject with reason"), within: fixtures::WITHIN },
             Step::Type { find: Find::named(Role::TextArea, b"Reason"), words: reason.into() },
             Step::Press { find: Find::exactly_named(Role::Button, b"Reject") },
@@ -716,7 +748,7 @@ fn reject_under_needs(world: &mut ClientWorld, person: ClientId, reason: &[u8]) 
 #[test]
 fn an_owner_rejects_a_chats_pending_proposal_under_needs_you() {
     let (mut world, agent, task, proposal) = propose(false, None);
-    let person = world.client(fixtures::PARTY, Address::Home { project: PROJECT });
+    let person = browser_client(&mut world, project_inbox(PROJECT));
     let reason = b"Keep chats waiting one second.";
     reject_under_needs(&mut world, person, reason);
     let review = text(&mut world, agent, &[b"proposal", b"show", proposal.as_bytes()]);
@@ -779,7 +811,7 @@ fn a_decision_from_needs_you_reaches_an_open_chats_card() {
     world
         .person(chat, vec![Step::See { find: Find::exactly_named(Role::Button, b"Accept"), within: fixtures::WITHIN }]);
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    let owner = world.client(fixtures::PARTY, Address::Home { project: PROJECT });
+    let owner = browser_client(&mut world, project_inbox(PROJECT));
     reject_under_needs(&mut world, owner, b"Keep chats waiting one second.");
     world.person(
         chat,
@@ -1001,7 +1033,7 @@ fn a_decided_proposal_stands_after_a_reload() {
         &[b"task", b"message", task.to_string().as_bytes(), b"Tell me more", b"--key", b"reload-more"],
     );
     world.front().asking_reply(task, b"Second reply");
-    let owner = world.client(fixtures::PARTY, Address::Home { project: PROJECT });
+    let owner = browser_client(&mut world, project_inbox(PROJECT));
     reject_under_needs(&mut world, owner, b"Keep the settings");
     let reload = world.client(fixtures::PARTY, Address::Chat { task });
     see(&mut world, reload, Find::named(Role::Log, b"Conversation"));
