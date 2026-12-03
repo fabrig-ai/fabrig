@@ -569,6 +569,7 @@ pub(crate) struct Person {
     cutting: bool,
     playground_replies: Vec<u32>,
     story: Story,
+    surface: temper_client_view::words::Shell,
 }
 const CHAT_WITHIN: Duration = Duration::from_secs(5);
 impl Person {
@@ -589,6 +590,11 @@ impl Person {
         person.wire = referee::client::Wire::capturing();
         crate::m15::observer::root(crate::m15::observer::Role::Client, root, b"client");
         person
+    }
+    /// Press the web chat page's Accept on the native transport.
+    pub(crate) fn with_browser(mut self) -> Self {
+        self.surface = temper_client_view::words::Shell::Browser;
+        self
     }
     /// Add an account through the ordinary form, waiting for opening reads first.
     pub(crate) fn with_account_after(mut self, after: u32) -> Self {
@@ -726,6 +732,11 @@ impl Person {
             cutting: matches!(scenario, Story::Adoption),
             playground_replies,
             story: scenario,
+            surface: if scenario.is_playground() {
+                temper_client_view::words::Shell::Browser
+            } else {
+                temper_client_view::words::Shell::Terminal
+            },
         }
     }
     pub(crate) fn sign_in(&mut self, link: &[u8]) {
@@ -736,12 +747,6 @@ impl Person {
             self.setup = Some(crate::ctl::Caller::new(root, link, stories::signed_push_walk()));
             return;
         }
-        // Story A presses the web chat page's Accept on the native transport.
-        let surface = if self.story.is_playground() {
-            temper_client_view::words::Shell::Browser
-        } else {
-            temper_client_view::words::Shell::Terminal
-        };
         self.client = Some(
             NativeClient::new_for_view(
                 ClientSettings {
@@ -753,7 +758,7 @@ impl Person {
                 1000,
                 fixtures::SEED,
                 Start::Link(link.into()),
-                surface,
+                self.surface,
             )
             .expect("service's printed link"),
         );

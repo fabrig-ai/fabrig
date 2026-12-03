@@ -8,7 +8,7 @@ mod scenario;
 use super::{CURRENT_SETS, first_sets, maps::Maps};
 use crate::{
     ctl, fixtures, golden, referee, stories,
-    world::{self, HarnessProcess, Person, ServiceObserver, Story},
+    world::{self, HarnessProcess, ServiceObserver, Story},
 };
 use history::{RestartDelegation, history};
 use jig_domain_core::{CoreRecord, Record};
@@ -29,6 +29,9 @@ type Proc = programs::Process<Upgrade>;
 impl Harness for Upgrade {
     type Service = Observer;
     type Process = HarnessProcess;
+    fn agent_workspace_roots() -> u32 {
+        2 // the copy and its sibling documents directory
+    }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         Some(STATE.with(|s| if s.borrow().upgrade { CURRENT_SETS } else { first_sets() }))
     }
