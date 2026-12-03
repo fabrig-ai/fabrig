@@ -312,10 +312,11 @@
     "number"}` and `{"act": "drop", "number", "reason"}`: "Routed
     finding P/N to task G.", "Finding P/N is in the backlog.", "Dropped
     finding P/N.";
-  - `{"act": "repair", "numbers", "words", "answered"}`, `numbers` an
+  - `{"act": "repair", "numbers", "words", "way", "answered"}`, `numbers` an
     array of 1 to 16 finding numbers of the task's project, oldest first
-    as given, `words` 1 to 4,096 bytes, `answered` optional, an
-    escalation's number: "Repair goal G made for findings P/N, P/M."
+    as given, `words` 1 to 4,096 bytes, `way` optional, a way's name of
+    1 to 32 bytes, `answered` optional, an
+    escalation's number: "Repair started for findings P/N, P/M: task G."
     (`../red-repairs.md`, section 4);
   - `{"act": "escalate", "numbers", "question", "choices", "context",
     "noun", "phrase", "repair", "because"}`, `numbers` as `repair`
