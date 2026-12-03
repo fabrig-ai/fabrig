@@ -1,8 +1,9 @@
 # attention: status
 
-2026-11-29. Where the tree's code lags or departs from [attention.md](attention.md).
+2026-12-03. Where the tree's code lags or departs from [attention.md](attention.md).
 
 
+- **Not yet:** 6: the stock tables' eighth item, `findings` at `Decide`, still reads "a repair goal for a routine red after landing" [in flight: change 31332].
 - **Not yet:** 2: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].
