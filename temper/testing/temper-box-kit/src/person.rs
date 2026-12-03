@@ -330,6 +330,10 @@ pub struct Person {
     submissions: Queue<Submit>,
 }
 impl Person {
+    pub(crate) fn script_at(&self) -> u32 {
+        self.actor.at()
+    }
+
     /// Start the native sign-in's bound once the box's serve has listened.
     #[must_use]
     pub fn with_serve_data(mut self, data: &std::path::Path) -> Self {
@@ -905,11 +909,9 @@ impl Host for Person {
     }
 }
 
-#[must_use]
-pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
+fn adopt() -> Vec<Step<Address>> {
     use skein_ui::Role;
-    let mut steps = answered_chat(b"Hello", super::ANSWER).steps.into_vec();
-    steps.extend([
+    vec![
         Step::Go { address: Address::Forges },
         // The Account slot of this row is rendered only for Connected.
         Step::See {
@@ -939,7 +941,14 @@ pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
         Step::Type { find: Find::named(Role::TextField, b"Landing branch"), words: b"main".as_slice().into() },
         Step::Press { find: Find::named(Role::Button, b"Adopt") },
         Step::See { find: Find::text(b"acme/widget"), within: super::WITHIN },
-    ]);
+    ]
+}
+
+#[must_use]
+pub fn adopt_and_change(_forgejo: &super::forgejo::Throwaway) -> Script {
+    use skein_ui::Role;
+    let mut steps = answered_chat(b"Hello", super::ANSWER).steps.into_vec();
+    steps.extend(adopt());
     steps.extend([
         Step::Go { address: Address::NewChat { draft: false } },
         Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: super::WITHIN },
@@ -968,16 +977,26 @@ pub fn adopt_and_start_change(forge: &super::forgejo::Throwaway) -> Script {
     script
 }
 
-/// A person's live sitting keeps the native stories, allowing real completions their budget.
-#[must_use]
-pub fn live_adopt_and_change(forge: &super::forgejo::Throwaway) -> Script {
-    let mut script = adopt_and_change(forge);
-    for step in &mut script.steps {
+/// Adopt in the native client, then watch the replies to the two copy chats
+/// started by ctl after the home is in place.
+pub(crate) fn live_adopt_and_change() -> (Script, u32, u32) {
+    let mut steps = adopt();
+    let adopted = u32::try_from(steps.len()).expect("bounded adoption script");
+    let inbox = Address::Inbox { filter: temper_client_domain::address::Filter::ALL };
+    steps.extend([
+        Step::Go { address: inbox.clone() },
+        inbox_reply(b"Reply from T1"),
+        Step::Go { address: Address::Chat { task: 1 } },
+        Step::See { find: Find::text(super::ANSWER), within: super::WITHIN },
+    ]);
+    let greeted = u32::try_from(steps.len()).expect("bounded greeting script");
+    steps.extend([Step::Go { address: inbox }, inbox_reply(FORGE_CHAT_REPLY)]);
+    for step in &mut steps {
         if let Step::See { within, .. } | Step::Gone { within, .. } = step {
             *within = skein_lib::Duration::from_secs(1_740);
         }
     }
-    script
+    (Script { steps: steps.into_boxed_slice(), begin: Begin::LinkWithKey }, adopted, greeted)
 }
 
 #[must_use]
