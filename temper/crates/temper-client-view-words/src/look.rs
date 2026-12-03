@@ -1714,7 +1714,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-pale-row",
         b"temper-home-writing",
         b"temper-home-spinner",
-        b"temper-reserved-904",
+        b"temper-home-writing-time",
         b"temper-reserved-905",
         b"temper-reserved-906",
         b"temper-reserved-907",
@@ -2344,6 +2344,7 @@ pub const HOME_PALE: Style = Style { owner: owner(), token: 900 };
 pub const HOME_PALE_ROW: Style = Style { owner: owner(), token: 901 };
 pub const HOME_WRITING: Style = Style { owner: owner(), token: 902 };
 pub const HOME_SPINNER: Style = Style { owner: owner(), token: 903 };
+pub const HOME_WRITING_TIME: Style = Style { owner: owner(), token: 904 };
 pub const HOME_COMPACT: Style = Style { owner: owner(), token: 820 };
 pub const HOME_DECIDED: Style = Style { owner: owner(), token: 814 };
 /// Home’s remaining cards.

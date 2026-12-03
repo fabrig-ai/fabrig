@@ -3161,6 +3161,9 @@ fn assert_writing_brief(view: &crate::View, browser: bool) {
     let byline = subtree(tree, byline.id);
     assert_eq!(f::nodes_text(byline).as_ref(), WRITING_BRIEF.as_bytes());
     let parts = children(byline);
+    for part in &parts {
+        assert!(!part.styles.as_slice().contains(&look::HOME_WRITING_TIME));
+    }
     let points = children(subtree(tree, styled(tree, look::HOME_POINTS).id));
     if browser {
         assert_eq!(parts.len(), 2, "spinner, then words");
@@ -3208,6 +3211,78 @@ fn home_brief_uses_the_unpaid_point_or_writing_byline() {
             }
         }
     }
+}
+
+const WRITING_SECOND: u64 = 1_000_000_000;
+// A fractional start puts elapsed boundaries before the corresponding clock ticks.
+const WRITING_SINCE: u64 = STATUS_NOW - WRITING_SECOND / 2;
+
+fn writing_home() -> d::Domain {
+    let mut status = status_parts();
+    status.writing = true;
+    status.writing_since = Some(WRITING_SINCE);
+    status_home(status, false, false, false)
+}
+
+fn assert_writing_time(view: &crate::View, expected: &str) {
+    use crate::look;
+    let tree = view.tree();
+    let byline = styled(tree, look::HOME_WRITING);
+    assert_eq!(byline.role, Role::Paragraph);
+    assert!(byline.styles.as_slice().contains(&look::HOME_BYLINE));
+    let byline = subtree(tree, byline.id);
+    let time = styled(tree, look::HOME_WRITING_TIME);
+    assert_eq!(children(byline).last().unwrap().id, time.id);
+    assert_eq!(time.role, Role::Text);
+    assert_eq!(f::nodes_text(subtree(tree, time.id)).as_ref(), expected.as_bytes());
+    assert_eq!(f::nodes_text(byline).strip_prefix(WRITING_BRIEF.as_bytes()), Some(expected.as_bytes()));
+}
+
+#[test]
+fn home_writing_byline_shows_whole_seconds_then_whole_minutes() {
+    use skein_lib::Wall;
+    assert_eq!(crate::look::NAMES.style(crate::look::HOME_WRITING_TIME), Some(b"temper-home-writing-time".as_slice()));
+    let root = writing_home();
+    for (wall, expected) in [
+        (WRITING_SINCE - WRITING_SECOND, " · 0 s"),
+        (WRITING_SINCE, " · 0 s"),
+        (WRITING_SINCE + 40 * WRITING_SECOND, " · 40 s"),
+        (WRITING_SINCE + STATUS_MINUTE - WRITING_SECOND / 10, " · 59 s"),
+        (WRITING_SINCE + STATUS_MINUTE, " · 1 min"),
+        (WRITING_SINCE + 2 * STATUS_MINUTE - WRITING_SECOND, " · 1 min"),
+        (WRITING_SINCE + 60 * STATUS_MINUTE - WRITING_SECOND, " · 59 min"),
+    ] {
+        let view = home_view_at(&root, true, Wall::from_nanos(wall));
+        assert_writing_time(&view, expected);
+    }
+}
+
+#[test]
+fn home_writing_browser_wakes_when_the_elapsed_figure_changes() {
+    use skein_lib::Wall;
+    let root = writing_home();
+    for (start, next, expected) in [
+        (WRITING_SINCE + 40 * WRITING_SECOND, WRITING_SINCE + 41 * WRITING_SECOND, " · 41 s"),
+        (WRITING_SINCE + 2 * STATUS_MINUTE - WRITING_SECOND, WRITING_SINCE + 2 * STATUS_MINUTE, " · 2 min"),
+    ] {
+        let mut view = home_view_at(&root, true, Wall::from_nanos(start + WRITING_SECOND / 4));
+        let next = Wall::from_nanos(next);
+        assert_eq!(view.next_change(), Some(next));
+        crate::build(&mut view, &root, next, &mut Queue::uncapped());
+        assert_writing_time(&view, expected);
+    }
+}
+
+#[test]
+fn home_writing_terminal_prints_one_line_and_wakes_each_minute() {
+    use skein_lib::Wall;
+    let root = writing_home();
+    let mut view = home_view_at(&root, false, Wall::from_nanos(WRITING_SINCE + 40 * WRITING_SECOND));
+    contains(&printed(&view), "The status agent is writing your brief · 40 s\n");
+    let next = Wall::from_nanos(WRITING_SINCE + STATUS_MINUTE);
+    assert_eq!(view.next_change(), Some(next));
+    crate::build(&mut view, &root, next, &mut Queue::uncapped());
+    contains(&printed(&view), "The status agent is writing your brief · 1 min\n");
 }
 
 const FOUR_MINUTES: skein_lib::Wall = skein_lib::Wall::from_nanos(240_000_000_000);

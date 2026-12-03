@@ -259,13 +259,13 @@ fn brief(
         let at = times.say(w, TimeForm::Clock, skein_lib::Wall::from_nanos(brief.at));
         text(b, Role::Paragraph, &w.say(Word::HomeByline, &[Hole::Name(at)]), Some(look::HOME_BYLINE));
     } else if writing {
-        writing_byline(b, w);
+        writing_byline(b, w, &facts.status, times);
     }
     b.close();
 }
 
-/// The writing form can carry a run's time after its words (client/pages/home-writing.md, 1).
-fn writing_byline(b: &mut Builder, w: &Words) {
+/// The writing form can carry a run's time after its words (temper/docs/design/client/pages/home-writing.md, 1).
+fn writing_byline(b: &mut Builder, w: &Words, status: &Status, times: &mut Times) {
     b.open(Role::Paragraph);
     b.style(look::HOME_BYLINE);
     b.style(look::HOME_WRITING);
@@ -273,6 +273,14 @@ fn writing_byline(b: &mut Builder, w: &Words) {
         empty_shape(b, look::HOME_SPINNER);
     }
     w.text(b, Word::HomeWriting, &[]);
+    if let Status::Shown(document) = status
+        && let Some(since) = document.writing_since
+    {
+        b.open(Role::Text);
+        b.style(look::HOME_WRITING_TIME);
+        b.text(Run::Plain, &times.writing(w, skein_lib::Wall::from_nanos(since)));
+        b.close();
+    }
     b.close();
 }
 

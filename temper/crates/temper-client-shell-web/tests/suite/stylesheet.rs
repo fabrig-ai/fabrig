@@ -596,6 +596,13 @@ fn home_writing_points_and_spinner_keep_their_look() {
 }
 
 #[test]
+fn home_writing_time_is_faint_with_tabular_figures() {
+    let time = ".temper-home-writing > .temper-home-writing-time";
+    assert_eq!(property_values(time, "color"), ["var(--gf-faint)"]);
+    assert_eq!(property_values(time, "font-variant-numeric"), ["tabular-nums"]);
+}
+
+#[test]
 fn home_grouping_places_pale_bars_in_the_three_columns() {
     let name = ".temper-home-pale-row > :nth-child(1)";
     let bar = ".temper-home-pale-row > :nth-child(2)";

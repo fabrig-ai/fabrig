@@ -1543,6 +1543,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-points > li:nth-child(3) > .temper-home-pale { width: 80%; }
 .temper-home-points > li:nth-child(4) > .temper-home-pale { width: 58%; }
 #app > .temper-home .temper-home-byline.temper-home-writing { color: var(--gf-muted); }
+.temper-home-writing > .temper-home-writing-time { color: var(--gf-faint); font-variant-numeric: tabular-nums; }
 .temper-home-spinner { display: inline-block; box-sizing: border-box; width: 9px; height: 9px; margin-inline-end: 7px; vertical-align: baseline; border: 1.5px solid var(--gf-line-2); border-top-color: var(--gf-muted); border-radius: 50%; animation: temper-welcome-spin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .temper-home-compact:has(.temper-home-pale),
