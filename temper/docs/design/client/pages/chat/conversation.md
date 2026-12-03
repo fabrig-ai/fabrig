@@ -279,11 +279,13 @@ measures it (skein's `ui/web/patches.md`, section 1).
   its opening whole: its initial reads go on past that weight and stop at
   the others alone (`../../tui/pages/chat.md`, 1, *Reading back*). The
   browser and the terminal keep the weight.
-- **The window** fills `document_bytes`, with no count of lines: its `lines`
-  is what its bytes hold (`thread_limits`). `Limits::window_bytes` names a
-  narrower window, of at least `long_text` and at most `document_bytes`, where
-  a bundle asks for one: the browser tier's alone (`../../web/testing.md`, 3). The
-  page's bounds are priced from `document_bytes` either way (`../../view.md`, 4). Reading
+- **The window** fills what a view shows of one document, 1,048,576 bytes,
+  with no count of lines: its `lines` is what its bytes hold (`thread_limits`).
+  `Limits::window_bytes` names a narrower window, of at least `long_text` and
+  at most that, where a bundle asks for one: the browser tier's alone
+  (`../../web/testing.md`, 3). The page's bounds are priced from what a view
+  shows either way (`../../view.md`, 4), not from `document_bytes`, the wire's
+  16 MiB the client reads a document up to. Reading
   earlier past the window lets the newest whole lines go,
   and reading later the earliest; they come back when scrolled to, and nothing
   says how many left.

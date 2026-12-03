@@ -302,8 +302,12 @@ covering the engine's admission under temper's stock and each document
   a pattern's or a resource path's segment, a configured model's names,
   and a charter's alternatives, 63, the most an engine's settings admit,
   which the settings form `temper ctl` and the agents' tools share
-  (`temper-settings-form`) takes too. A view that shows less cuts what
-  it draws. The forge side's adopted branch rules likewise keep their
+  (`temper-settings-form`) takes too. A document keeps the wire's 16 MiB
+  (`document_bytes`, and every list the link bounds by it): a settings
+  revision that resets many charters at once passes 1 MiB. A view that
+  shows less cuts what it draws: what a view shows of one document, and
+  a chat's window where the shell names none narrower, stay at 1 MiB
+  (`view.md`, 4). The forge side's adopted branch rules likewise keep their
   ceilings, 64 checks of 1,024 bytes; its `checks` and `field_bytes`
   bound what a person types and sends.
 - **The browser's small window** (`web/shell.md`, 1) narrows what it

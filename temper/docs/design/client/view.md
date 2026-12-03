@@ -330,10 +330,13 @@ committed turn's shared text (`turn_text`, which jig's transcript prices its
 calls' names first: jig's `client/domain/client/README.md`, section 11). The CSV
 chat's first turn fits with its
 `delegate` input of about 1.2 KB, so its card appears at that call (5).
-A conversation's window is bounded by `document_bytes`, 1,048,576, not
-16 lines (`pages/chat/conversation.md`, 2). jig's thread charges the bytes and `LINE_ROOM`, 64 bytes,
+A conversation's window is bounded by what a view shows of one document,
+1,048,576 bytes, not 16 lines (`pages/chat/conversation.md`, 2): the client
+reads a document up to the wire's 16 MiB (`document_bytes`, `README.md`, 2),
+and a view prices and draws at most that 1 MiB of one, cutting the rest.
+jig's thread charges the bytes and `LINE_ROOM`, 64 bytes,
 for each line, message, block, object and part. Its `lines` stays for jig's
-reference UI and tools; temper sets it to `document_bytes / LINE_ROOM`,
+reference UI and tools; temper sets it to the window's bytes over `LINE_ROOM`,
 16,384, which the bytes reach first. The view prices its window from those
 bytes, including Markdown and ten structural nodes per room. Earlier and
 later reads let whole lines go at the opposite end, and read them again

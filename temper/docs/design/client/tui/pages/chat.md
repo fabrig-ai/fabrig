@@ -389,7 +389,7 @@ Illustrative (the request's 03, with the look request
     opens so too, and so does a role's talk (`talk.md`), the same chat
     page: it reads back to its thread's start within the window, and
     draws the lines after its opening alone.
-  - *Past its window,* a chat of more than `document_bytes` (1,048,576
+  - *Past its window,* a chat of more than its window (1,048,576
     bytes; no box's chat reaches it, `../../view.md`, 4), or one whose
     earlier read lastingly fails, opens at its latest lines without its
     request, as the browser's does until it reads back.

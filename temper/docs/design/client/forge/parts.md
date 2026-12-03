@@ -52,8 +52,8 @@ version `CLIENT_VERSION`.
 
 - **Within the window:** the browser's and the terminal's windows are 16
   rows (jig's `client/domain/client/README.md`, section 11), so 16 rows,
-  each with its line and a milestone's part at its bytes, fit the
-  client's document bytes (1 MiB). An inbox's window is the engine's to
+  each with its line and a milestone's part at its bytes, fit what a
+  view shows of one document (1 MiB; `../view.md`, 4). An inbox's window is the engine's to
   clamp, a need part counted at its bytes (jig's
   `client/domain/contract/cards.md`, 3). temper's tools name no part.
 - **Of any row:** a kind is made the same way whatever the row's task: a
