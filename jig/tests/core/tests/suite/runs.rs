@@ -415,12 +415,22 @@ fn answer_with_messages(world: &mut World, read: Option<u64>, refused: &[u64]) {
     });
 }
 
+fn recorded_terminal_ends(world: &World) -> impl Iterator<Item = &tasks::End> {
+    world.store.rows.values().filter_map(|row| {
+        let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof))) = row else {
+            return None;
+        };
+        proof.terminal.as_ref().map(|terminal| &terminal.end)
+    })
+}
+
 fn invalid_answer_recorded(world: &World) -> bool {
-    world.store.rows.values().any(|row| {
-        matches!(row,
-        root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof)))
-        if matches!(&proof.terminal, Some(terminal)
-            if terminal.end == tasks::End::Failed(tasks::Class::Invalid)))
+    recorded_terminal_ends(world).any(|end| {
+        matches!(
+            end,
+            tasks::End::FailedWithReason { class: tasks::Class::Invalid, reason }
+                if reason.as_ref() == b"it read a message it was never offered"
+        )
     })
 }
 
@@ -430,14 +440,24 @@ fn an_answer_whose_fence_passes_its_last_turn_fails_invalid() {
     world.turn(1, 1, Some(first), b"reads the first words");
     let second = world.say(93);
     answer_with_messages(&mut world, Some(second), &[]);
-    assert!(invalid_answer_recorded(&world), "{:?}", world.trace);
+    assert!(
+        invalid_answer_recorded(&world),
+        "trace: {:?}; recorded terminal ends: {:?}",
+        world.trace,
+        recorded_terminal_ends(&world).collect::<Vec<_>>()
+    );
 }
 
 fn an_answer_refusing_an_unoffered_word_fails_invalid() {
     let mut world = World::new(Setup { seed: 146, ..Setup::default() });
     world.turn(1, 1, None, b"reads no words");
     answer_with_messages(&mut world, None, &[999]);
-    assert!(invalid_answer_recorded(&world), "{:?}", world.trace);
+    assert!(
+        invalid_answer_recorded(&world),
+        "trace: {:?}; recorded terminal ends: {:?}",
+        world.trace,
+        recorded_terminal_ends(&world).collect::<Vec<_>>()
+    );
 }
 
 fn a_refusal_frees_the_runs_inbox_for_its_next_waiting_word() {
