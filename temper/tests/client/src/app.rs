@@ -42,7 +42,15 @@ impl Root {
 }
 pub enum View {
     Person(Box<view::View>),
-    Agent { render: Box<skein_ui::View>, limits: skein_ui::Limits },
+    /// A story checks every built tree, not just the trees its script acts on.
+    CheckedPerson {
+        view: Box<view::View>,
+        check: fn(&Tree),
+    },
+    Agent {
+        render: Box<skein_ui::View>,
+        limits: skein_ui::Limits,
+    },
 }
 /// The shell world's Start carries its unlinked client's own typed records.
 #[derive(Debug)]
@@ -95,7 +103,7 @@ impl App for Temper {
     }
     fn view_limits(view: &Self::View) -> skein_ui::Limits {
         match view {
-            View::Person(view) => view.limits().tree,
+            View::Person(view) | View::CheckedPerson { view, .. } => view.limits().tree,
             View::Agent { limits, .. } => *limits,
         }
     }
@@ -179,22 +187,29 @@ impl App for Temper {
         }
     }
     fn build(view: &mut Self::View, root: &Self::Root, patches: &mut Queue<Patch>) {
-        match (view, root) {
-            (View::Person(view), Root::Person(root)) => view::build(view, root, fixtures::NOW, patches),
-            (View::Person(view), Root::TimedPerson { root, wall }) => view::build(view, root, *wall, patches),
+        match (&mut *view, root) {
+            (View::Person(view) | View::CheckedPerson { view, .. }, Root::Person(root)) => {
+                view::build(view, root, fixtures::NOW, patches);
+            }
+            (View::Person(view) | View::CheckedPerson { view, .. }, Root::TimedPerson { root, wall }) => {
+                view::build(view, root, *wall, patches);
+            }
             (View::Agent { render, .. }, Root::Agent(agent)) => agent.build(render, patches),
             _ => panic!("root and view must belong to the same client"),
+        }
+        if let View::CheckedPerson { view, check } = view {
+            check(view.tree());
         }
     }
     fn tree(view: &Self::View) -> &Tree {
         match view {
-            View::Person(view) => view.tree(),
+            View::Person(view) | View::CheckedPerson { view, .. } => view.tree(),
             View::Agent { render, .. } => render.tree(),
         }
     }
     fn act(view: &mut Self::View, node: NodeId, act: Act) -> Option<Event> {
         match view {
-            View::Person(view) => view::act_event(view, node, act).map(Into::into),
+            View::Person(view) | View::CheckedPerson { view, .. } => view::act_event(view, node, act).map(Into::into),
             View::Agent { .. } => None,
         }
     }
@@ -361,7 +376,7 @@ impl App for Temper {
     fn seen_view(view: &Self::View) -> Vec<Seen> {
         use domain::pages::{self, needs};
         let mut seen = Self::seen(Self::tree(view));
-        let View::Person(view) = view else { return seen };
+        let (View::Person(view) | View::CheckedPerson { view, .. }) = view else { return seen };
         // Decode only the Undo buttons the person can press in this tree:
         // their rendered actions identify the held lines, including a toast.
         for node in view.tree().nodes() {

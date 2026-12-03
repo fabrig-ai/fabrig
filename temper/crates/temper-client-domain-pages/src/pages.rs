@@ -1733,7 +1733,8 @@ fn configure_project_needs(
     if let Some(project) = &pages.needs.project {
         let latest = project.latest(client);
         if let Some(goals) = &mut pages.goals {
-            goals.project_needs(project.ended, latest);
+            let refused = pages.needs.project_too_large(client, project.number).is_some();
+            goals.project_needs(project.ended, refused, latest);
         }
         if pages.left_off.is_some() && pages.inbox.is_none() {
             let mut inbox = inbox::Inbox::for_launchpad(project, pages.next, &env.limits);
@@ -1744,7 +1745,7 @@ fn configure_project_needs(
             pages.inbox = Some(inbox);
         }
     } else if let Some(goals) = &mut pages.goals {
-        goals.project_needs(false, None);
+        goals.project_needs(false, false, None);
     }
 }
 

@@ -1276,6 +1276,42 @@ fn in_flight_waits_for_the_project_needs_watch_and_accepts_refusal() {
 }
 
 #[test]
+fn too_large_project_needs_answer_work_without_leaving_the_watch() {
+    let mut fixture = Fixture::new();
+    fixture.lists_answering_needs(false);
+    fixture.panel();
+    fixture.out.clear();
+    assert!(!work::facts(&fixture.root, f::PROJECT).unwrap().known.needs);
+
+    let watch = fixture.needs;
+    fixture.up(Up::Watched {
+        watch,
+        event: c::WatchEvent::TooLarge {
+            refused: c::TooLarge { field: "Owned.record", bound: 1024 },
+            digest: Some([1; 32]),
+        },
+    });
+    assert!(work::facts(&fixture.root, f::PROJECT).unwrap().known.needs);
+    for request in &fixture.out {
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch: closed } },
+        } = request
+        {
+            assert_ne!(*closed, watch, "the refusal must not close the project-needs watch");
+        }
+    }
+
+    let inbox = super::goals::inbox_with_selection(&[(c::ObjectKey::PersonTask(1), &[1])]);
+    fixture.up(Up::Watched {
+        watch,
+        event: c::WatchEvent::Document { value: c::Delivery::Inbox(Box::new(inbox)), digest: [2; 32] },
+    });
+    let goals = fixture.root.pages().goals().expect("Work's goals");
+    assert!(goals.needs_known());
+    assert!(goals.needs_person(1), "the later inbox fills the project's selection");
+}
+
+#[test]
 fn busy_live_goals_use_the_same_milestone_as_goals_groups() {
     let (mut root, limits, goals, milestones) = super::milestones::opened_project();
     let mut out = Queue::uncapped();

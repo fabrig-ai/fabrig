@@ -337,8 +337,8 @@ impl Goals {
             }));
         }
     }
-    pub(super) fn project_needs(&mut self, ended: bool, inbox: Option<&c::Inbox>) {
-        self.needs_answered = ended || inbox.is_some();
+    pub(super) fn project_needs(&mut self, ended: bool, refused: bool, inbox: Option<&c::Inbox>) {
+        self.needs_answered = ended || refused || inbox.is_some();
         let Some(inbox) = inbox else {
             self.selection = None;
             return;
