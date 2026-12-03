@@ -626,23 +626,15 @@ pub fn project() -> temper_client_domain::Address {
 }
 /// Start a change from the rail's new box (temper/docs/design/client/view-navigation.md, 1).
 #[must_use]
-pub fn start_change(drafts: bool) -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
+pub fn start_change() -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};
     use skein_ui::Role;
-    if drafts {
-        vec![
-            Step::See { find: Find::exactly_named(Role::Menu, b"New draft or change"), within: WITHIN },
-            // The terminal exposes menu items in the printed tree.
-            Step::See { find: Find::exactly_named(Role::MenuItem, b"Change"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::MenuItem, b"Change") },
-        ]
-    } else {
-        vec![
-            Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
-        ]
-    }
+    vec![
+        Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
+        Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
+    ]
 }
+
 #[must_use]
 pub fn adopt(owner: &[u8], name: &[u8]) -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};

@@ -274,7 +274,7 @@ fn the_tui_offers_its_commands() {
             false,
             true,
             true,
-            &[Model, Effort, Draft, Pause, Close, StartOver, New, Chats, Help, Exit][..],
+            &[Model, Effort, Pause, Close, StartOver, New, Chats, Help, Exit][..],
         ),
         (
             "chat draft delegate",
@@ -284,7 +284,7 @@ fn the_tui_offers_its_commands() {
             true,
             true,
             true,
-            &[Model, Effort, Draft, Pause, New, Chats, Help, Exit][..],
+            &[Model, Effort, Pause, New, Chats, Help, Exit][..],
         ),
     ] {
         let mut root = root(project, picker, chat, delegate, draft, efforts);

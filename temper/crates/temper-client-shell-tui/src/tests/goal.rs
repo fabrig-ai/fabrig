@@ -129,7 +129,7 @@ fn one(
             {
                 let mut task = records::task_record();
                 task.project = 3;
-                task.chip = chat_chip(9, b"Plan");
+                task.chip = reply_chip(9, b"Plan");
                 task.activity = 0;
                 task.result = None;
                 task.delegates = Box::default();

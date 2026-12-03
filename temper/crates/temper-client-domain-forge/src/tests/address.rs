@@ -542,10 +542,10 @@ fn new_chat_drops_queries() {
 }
 
 #[test]
-fn the_filter_round_trips() {
-    let address = Address::Chats { filter: ChatsFilter::Drafts };
-    assert_eq!(print(&address).as_ref(), b"/chats?state=drafts");
-    assert_eq!(parse(&print(&address)), Place::Address(address));
+fn the_old_drafts_filter_canonicalizes_to_all() {
+    let Place::Address(address) = parse(b"/chats?state=drafts") else { panic!("chats address") };
+    assert_eq!(address, Address::Chats { filter: ChatsFilter::All });
+    assert_eq!(print(&address).as_ref(), b"/chats");
 }
 
 #[test]

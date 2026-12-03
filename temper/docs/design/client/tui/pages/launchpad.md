@@ -474,7 +474,7 @@ letter starts the walk. On a chat a chat's question is its own.
     before's first row, and in the first section to its first row.
     PgUp and PgDn page the body, as anywhere.
   - *Enter, or Right,* acts on the row, and the focus goes back to the
-    box: a chat's or a design session's opens it, `Act::Go` to its
+    box: a chat's opens it, `Act::Go` to its
     `Chat { task }`, followed as a chat chosen from `/chats` is; the
     goal's opens its page on the web, as `/open` does;
     a need's starts the walk from it (6); a role's opens a talk with
@@ -499,7 +499,7 @@ letter starts the walk. On a chat a chat's question is its own.
   - *On a chat's row* (the user's request of 2026-12-02, "basic editing
     in the launchpad, e.g. renaming a chat and deleting it (closing)",
     after `d`, a space and Backspace on a chat's row each went back to
-    the box): a chat's or a design session's row of Where you left off
+    the box): a chat's row of Where you left off
     (4), picked, in the list or kept by words that begin with "/", is
     the object `/rename` and `/close` act on, the TUI's own, each
     offered only then, after `/open` (`README.md`, 2, *Offered*), their
@@ -542,7 +542,7 @@ letter starts the walk. On a chat a chat's question is its own.
       again on the row, its new name drawn once it comes, and the box
       has its words back.
   - *Back from a chat* (the user's word of 2026-12-02): Left at a
-    chat's or a design session's box's start (`README.md`, 1, *← at its
+    chat's box's start (`README.md`, 1, *← at its
     start*) comes to the launchpad wanting that chat's row in Where you
     left off (4). The first frame that draws Where you left off picks
     it, the list holding the focus as when Up enters it, so that Enter

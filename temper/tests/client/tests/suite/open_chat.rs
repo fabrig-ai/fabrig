@@ -25,7 +25,7 @@ fn open_change(world: &mut Pages) -> (ClientId, Vec<Step<Address>>) {
     world.front().answer_runs = true;
     world.front().reply_runs = true;
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
-    let steps = fixtures::start_change(false)
+    let steps = fixtures::start_change()
         .into_iter()
         .chain([
             see(Find::named(Role::TextArea, b"What do you want done?")),

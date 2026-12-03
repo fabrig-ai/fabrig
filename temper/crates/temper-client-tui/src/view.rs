@@ -858,16 +858,12 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     for command in Command::ALL {
         let screen = match command {
             Command::Model | Command::Effort | Command::Speed => project && picker,
-            Command::Draft => match root.pages().chat() {
-                Some(chat) => chat.draft.is_some() || chat.writing,
-                None => false,
-            },
             Command::Pause => chat,
             Command::Close => chat && (no_delegate || in_copy),
             Command::StartOver => chat && no_delegate && !in_copy,
             Command::New | Command::Chats => project,
             Command::Help | Command::Exit => true,
-            Command::Font | Command::Theme => false,
+            Command::Draft | Command::Font | Command::Theme => false,
         };
         if screen && temper_client_view_parts::shared::offered(root, task, command) {
             commands.push(command).expect("at most Command::ALL commands");

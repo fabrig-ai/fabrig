@@ -232,7 +232,7 @@ fn watches_the_goals_chips_and_closes_them() {
     temper_client_domain::step(
         &mut page.root,
         &Env { now: Time::ZERO, wall: fixtures::NOW, limits: fixtures::domain_limits() },
-        Event::Went { place: Place::Address(Address::Chats { filter: ChatsFilter::Drafts }) },
+        Event::Went { place: Place::Address(Address::Chats { filter: ChatsFilter::Live }) },
         &mut page.out,
     );
     assert_eq!(page.root.pages().chats().unwrap().documents.get(&TASK).unwrap().bytes(), b"Away mode");

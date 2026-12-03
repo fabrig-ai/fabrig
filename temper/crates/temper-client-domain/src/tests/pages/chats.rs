@@ -1346,7 +1346,7 @@ fn opening_and_filtering_chats_read_no_notes() {
     let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
     page.event(crate::pages::Event::Went { address: crate::Address::Chats { filter: ChatsFilter::All } });
     assert!(page.out.is_empty(), "the same rows carry their documents");
-    page.event(crate::pages::Event::Went { address: crate::Address::Chats { filter: ChatsFilter::Drafts } });
+    page.event(crate::pages::Event::Went { address: crate::Address::Chats { filter: ChatsFilter::Live } });
     assert!(page.out.is_empty(), "filtering has no read");
 }
 

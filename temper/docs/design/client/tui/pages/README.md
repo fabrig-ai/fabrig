@@ -85,8 +85,7 @@ the foot and the commands (`../box.md`).
   (`README.md`, section 1, *The quiet line*). The user's request `tui-21` of
   2026-11-15, after the state stood wherever the words before it ended:
   at the row's start on the welcome, after the project and the model on
-  the launchpad, and only while not Live in a design session and on a
-  talk.
+  the launchpad, and only while not Live in a talk.
 
 - `sign-in.md`: signing in and renewing from the engine's link.
 - `refused.md`: the screen for a build the engine refuses.
@@ -102,7 +101,7 @@ the foot and the commands (`../box.md`).
 
 The launchpad's and a chat's, from the bottom up: the
 quiet line, or a list in its place; the box between two rules; on a
-chat, a design session and a talk, the working row above them.
+chat and a talk, the working row above them.
 
 - **The working row,** the region `tui-working`: a blank row, then the
   row saying, from the browser terminal's running line

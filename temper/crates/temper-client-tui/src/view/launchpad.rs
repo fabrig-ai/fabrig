@@ -68,7 +68,7 @@ pub(crate) struct LeftOff {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum LeftKind {
-    Chat { session: bool },
+    Chat,
     Goal,
 }
 #[derive(Debug)]
@@ -154,7 +154,7 @@ impl Launchpad {
 impl LeftOff {
     fn row(&self) -> Row {
         match self.kind {
-            LeftKind::Chat { .. } => Row::Chat { task: self.task },
+            LeftKind::Chat => Row::Chat { task: self.task },
             LeftKind::Goal => Row::Goal { task: self.task },
         }
     }
@@ -229,7 +229,7 @@ fn name(me: &c::Me, number: u32) -> Option<Box<[u8]>> {
 fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tick: &mut Option<Wall>) -> List<LeftOff> {
     let mut lines = List::with_capacity(3);
     let Some(reads) = root.pages().left_off() else { return lines };
-    let Address::Home { project } = *root.pages().address() else { return lines };
+    let Address::Home { .. } = root.pages().address() else { return lines };
     let tasks = reads.chats(root.client());
     let mut goal: Option<&c::TaskLine> = None;
     if let Some(tasks) = reads.goals(root.client()) {
@@ -273,7 +273,7 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
                     None => true,
                 } {
                     newest = Some(row);
-                    kind = LeftKind::Chat { session: chats::drafting(me, project, &row.chip.executor) };
+                    kind = LeftKind::Chat;
                 }
             }
         }
@@ -284,14 +284,14 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
             .push(LeftOff {
                 task: row.chip.task,
                 title: match kind {
-                    LeftKind::Chat { .. } => shared::chat_row_title(&row.chip),
+                    LeftKind::Chat => shared::chat_row_title(&row.chip),
                     LeftKind::Goal => copy_of(row.chip.title.bytes()),
                 },
                 kind,
                 at,
                 state: shared::chat_state(row, me, words.view()),
                 closable: match kind {
-                    LeftKind::Chat { .. } => root.pages().closable_chat(root.client(), row.chip.task).is_some(),
+                    LeftKind::Chat => root.pages().closable_chat(root.client(), row.chip.task).is_some(),
                     LeftKind::Goal => false,
                 },
             })
@@ -764,8 +764,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
             let picked = part.picks(left.row());
             item(b, picked);
             let kind = match left.kind {
-                LeftKind::Chat { session: true, .. } => Word::KindSession,
-                LeftKind::Chat { session: false, .. } => Word::KindChat,
+                LeftKind::Chat => Word::KindChat,
                 LeftKind::Goal => Word::KindGoal,
             };
             let tail = concat(&[

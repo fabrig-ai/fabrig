@@ -107,7 +107,7 @@ fn me(third_project: bool) -> c::Me {
     goal.label = 8;
     me.projects.get_mut(0).unwrap().templates =
         List::from_boxed(Box::new([super::foot::template(jig_client::shapes::CHAT), goal, {
-            let mut draft = super::foot::template(d::pages::chats::DRAFTING_TEMPLATE);
+            let mut draft = super::foot::template(6);
             draft.executor = c::TemplateExecutor::Charter(12);
             draft
         }]));
@@ -874,7 +874,7 @@ fn the_launchpad_says_each_state() {
             "design session",
             &session,
             &ordinary,
-            &["Where you left off", "Away mode, a design session · today 00:00 · waiting on you"][..],
+            &["Where you left off", "Away mode, a chat · today 00:00 · waiting on you"][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
         ),
         (
@@ -1530,7 +1530,7 @@ fn a_chat_closed_here_is_skipped_before_the_bound() {
     assert_eq!(part.left_off.len(), 3);
     for (row, task) in part.left_off.iter().zip(shown) {
         assert_eq!(row.task, task);
-        assert_eq!(row.kind, launchpad::LeftKind::Chat { session: false });
+        assert_eq!(row.kind, launchpad::LeftKind::Chat);
     }
     let view = build(&root, &tui);
     assert_eq!(displayed_chats(&view).as_slice(), shown);
@@ -1583,7 +1583,6 @@ fn where_you_left_off_shows_the_chats_name() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one table checks chat ordering and the goal at each boundary")]
 fn the_left_off_chats_are_ordered_and_bounded() {
     for (name, chats, expected) in [
         (
@@ -1612,7 +1611,7 @@ fn the_left_off_chats_are_ordered_and_bounded() {
         let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
         assert_eq!(usize::try_from(part.left_off.len()).unwrap(), expected.len(), "{name} read bound");
         for (row, (_, at)) in part.left_off.iter().zip(expected) {
-            assert_eq!(row.kind, launchpad::LeftKind::Chat { session: false }, "{name}");
+            assert_eq!(row.kind, launchpad::LeftKind::Chat, "{name}");
             assert_eq!(row.at.as_ref(), at.as_bytes(), "{name}");
         }
         let view = build(&root, &Tui::new(f::ADDRESS));
@@ -1636,47 +1635,27 @@ fn the_left_off_chats_are_ordered_and_bounded() {
         (
             "goal newest",
             5,
-            &[
-                (7, launchpad::LeftKind::Goal),
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (8, launchpad::LeftKind::Chat { session: false }),
-            ][..],
+            &[(7, launchpad::LeftKind::Goal), (9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat)][..],
         ),
         (
             "goal between chats",
             3,
-            &[
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (7, launchpad::LeftKind::Goal),
-                (8, launchpad::LeftKind::Chat { session: false }),
-            ][..],
+            &[(9, launchpad::LeftKind::Chat), (7, launchpad::LeftKind::Goal), (8, launchpad::LeftKind::Chat)][..],
         ),
         (
             "goal oldest",
             1,
-            &[
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (8, launchpad::LeftKind::Chat { session: false }),
-                (7, launchpad::LeftKind::Goal),
-            ][..],
+            &[(9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat), (7, launchpad::LeftKind::Goal)][..],
         ),
         (
             "goal fourth",
             0,
-            &[
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (8, launchpad::LeftKind::Chat { session: false }),
-                (11, launchpad::LeftKind::Chat { session: false }),
-            ][..],
+            &[(9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat), (11, launchpad::LeftKind::Chat)][..],
         ),
         (
             "goal tie",
             4,
-            &[
-                (7, launchpad::LeftKind::Goal),
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (8, launchpad::LeftKind::Chat { session: false }),
-            ][..],
+            &[(7, launchpad::LeftKind::Goal), (9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat)][..],
         ),
     ] {
         let chats = [line(9, b"Newest", 4, false), line(8, b"Second", 2, false), line(11, b"Third", 1, false)];

@@ -57,7 +57,19 @@ fn pump_at(front: &mut Joint, probe: &mut Probe, env: &Env<temper_client_domain:
     }
 }
 fn opened() -> (Joint, u64, Probe) {
-    opened_with_goal(false)
+    let mut front = Joint::with_asking(fixtures::SEED, limits(), false);
+    front.bind(CLIENT, fixtures::PARTY);
+    let root = Root::Person(Box::new(temper_client_domain::unlinked(&limits(), fixtures::SEED)));
+    let mut probe = (root, Queue::uncapped(), Vec::new());
+    let address = temper_client_domain::Address::Ask { project: PROJECT };
+    Temper::step(&mut probe.0, &env(), Temper::start(address, Vec::new(), 0), &mut probe.1);
+    pump(&mut front, &mut probe);
+    act(&mut front, &mut probe, Act::ChatWords { words: b"Write beside us".as_slice().into() });
+    act(&mut front, &mut probe, Act::StartChat);
+    let assignment = front.assignments.last().expect("Ask temper assignment");
+    assert_eq!(assignment.charter, 11);
+    let task = assignment.task;
+    (front, task, probe)
 }
 fn opened_with_goal(goal: bool) -> (Joint, u64, Probe) {
     let mut front = Joint::with_chat_draft(fixtures::SEED, limits());
@@ -109,16 +121,22 @@ fn act(front: &mut Joint, probe: &mut Probe, act: Act) {
 fn write(front: &mut Joint, task: u64, sequence: u32, previous: Option<NoteWrite>, body: &str, probe: &mut Probe) {
     let run = front.assignments.last().expect("running chat assignment").clone();
     assert_eq!(run.task, task);
-    let previous =
-        previous.map_or_else(String::new, |write| format!(",\"name\":{},\"recalled\":{}", write.note, write.revision));
-    let input = format!(
-        "{{\"scope\":{{\"kind\":\"goal\",\"project\":{PROJECT},\"goal\":{task}}},\"description\":\"Our draft\",\"body\":\"{}{previous}}}",
-        body.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n") + "\""
-    );
-    // The real root decides NoteWritten and engine-smith renders its acknowledgement.
+    let escaped = body.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+    let (tool, input) = if run.charter == 11 {
+        (b"document".as_slice(), format!(r#"{{"action":"write","body":"{escaped}"}}"#))
+    } else {
+        let previous = previous
+            .map_or_else(String::new, |write| format!(",\"name\":{},\"recalled\":{}", write.note, write.revision));
+        (
+            b"note".as_slice(),
+            format!(
+                r#"{{"scope":{{"kind":"goal","project":{PROJECT},"goal":{task}}},"description":"Our draft","body":"{escaped}"{previous}}}"#
+            ),
+        )
+    };
     let (words, failed) =
-        temper_engine_domain_world::host_tool::host_tool(&mut front.engine, &run, sequence, b"note", input.as_bytes());
-    assert!(!failed, "note write: {}", String::from_utf8_lossy(&words));
+        temper_engine_domain_world::host_tool::host_tool(&mut front.engine, &run, sequence, tool, input.as_bytes());
+    assert!(!failed, "document write: {}", String::from_utf8_lossy(&words));
     let id = format!("note-{sequence}").into_bytes().into_boxed_slice();
     let mut turn = temper_worker_domain_world::protocol::session_turn(sequence, 0, 0, sequence == 1);
     probe.2.extend([
@@ -126,7 +144,7 @@ fn write(front: &mut Joint, task: u64, sequence: u32, previous: Option<NoteWrite
             role: Role::Assistant,
             content: Box::new([Block::ToolCall(ToolCall {
                 id: id.clone(),
-                name: b"note".as_slice().into(),
+                name: tool.into(),
                 input: input.into_bytes().into_boxed_slice(),
                 call: Decoded::Historical,
                 replay: None,
@@ -174,6 +192,36 @@ fn a_note_call_reads_the_document() {
     );
 }
 #[test]
+fn a_legacy_chat_with_a_note_has_only_its_conversation() {
+    use skein_ui::Role;
+    use temper_client_view::look;
+    let (mut front, task, mut probe) = opened_with_goal(false);
+    write(&mut front, task, 1, None, "# Our draft\nStored by the legacy chat\n", &mut probe);
+    pump(&mut front, &mut probe);
+    for act_to_try in [Act::ShowSection { line: 1 }, Act::Mode { mode: Mode::Draft }, Act::AddDraft] {
+        act(&mut front, &mut probe, act_to_try);
+    }
+    let root = probe.0.person();
+    let chat = chat(&probe);
+    assert!(!temper_client_domain::pages::chat_offers_draft(root, chat.task(root.client()).unwrap()));
+    assert_eq!(chat.mode, Mode::Chat);
+    assert!(chat.draft.is_none() && !chat.writing);
+    assert_eq!(front.note_reads, 0);
+    let (_, mut view) = Temper::new(fixtures::SEED);
+    let mut patches = Queue::with_capacity(Temper::patch_limit(&view));
+    Temper::build(&mut view, &probe.0, &mut patches);
+    let nodes = Temper::tree(&view).nodes();
+    assert!(nodes.iter().any(|node| node.styles.as_slice().contains(&look::CONVO)));
+    assert!(!nodes.iter().any(|node| node.styles.as_slice().contains(&look::DOC)));
+    assert!(!nodes.iter().any(|node| node.role == Role::Group && node.name.as_deref() == Some(b"The draft")));
+    assert!(
+        !nodes
+            .iter()
+            .any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Write it up from this chat"))
+    );
+}
+
+#[test]
 fn a_second_note_call_replaces_it() {
     let (mut front, task, mut probe) = opened();
     write(&mut front, task, 1, None, "# Our draft\nFirst\n", &mut probe);
@@ -196,7 +244,8 @@ fn a_refused_read_leaves_it() {
     pump(&mut front, &mut probe);
     let first = chat(&probe).newest_write().expect("first write");
     let draft = chat(&probe).draft.clone();
-    front.note_read_ends.push_back(jig_client::contract::ReadNone::Refused);
+    // The run leaving the live document call and the committed turn each ask.
+    front.note_read_ends.extend([jig_client::contract::ReadNone::Refused; 2]);
     write(&mut front, task, 2, Some(first), "# Our draft\nSecond\n", &mut probe);
     pump(&mut front, &mut probe);
     assert!(front.note_read_ends.is_empty(), "the read was refused");

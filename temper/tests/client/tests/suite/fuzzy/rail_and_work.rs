@@ -39,7 +39,6 @@ fn rail_facts(rng: &mut Rng) -> rail::Facts {
         standing_roles: maybe_count(rng),
         asking: rng.chance(500),
         away: rng.chance(500),
-        drafts: rng.chance(500),
         beginning: rng.chance(500),
     }
 }
@@ -56,7 +55,7 @@ fn rail_oracle(facts: &rail::Facts) -> rail::Parts {
         ask: facts.asking,
         how: true,
         away: facts.away,
-        new: if facts.drafts { rail::New::DraftOrChange } else { rail::New::Change },
+        new: rail::New::Change,
     };
     if facts.beginning {
         parts.needs_you = false;
@@ -407,7 +406,6 @@ fn sweep(seed: u64) {
     check_shown(&before.filters, None, seed);
     for settings in [first, second] {
         check_shown(&before.filters, Some(settings), seed);
-        rail.drafts = settings.drafts;
         rail.away = classes_ask || away_on;
         revisions.push(check_rail(&rail, seed));
     }

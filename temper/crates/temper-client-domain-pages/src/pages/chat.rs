@@ -22,6 +22,13 @@ use jig_client::{
 };
 use skein_lib::{Env, List, Map, Queue, Time, Wall};
 
+pub(super) fn asking(client: &Client, task: &c::Task) -> bool {
+    match latest(client, super::me_handle()) {
+        Some(Latest::Jig(c::Delivery::Me(me))) => super::chats::asking(me, task.project, &task.chip.executor),
+        Some(Latest::Jig(_) | Latest::Family(_)) | None => false,
+    }
+}
+
 fn writing_tool(text: Option<&c::RunText>) -> Option<c::Text> {
     Some(text?.writing.as_ref()?.tool.clone())
 }
@@ -61,7 +68,6 @@ enum GoalRead {
 pub struct Chat {
     pub mode: Mode,
     talking: Option<Talking>,
-    opening_mode: Option<Mode>,
     pub restarting: bool,
     pub decided: Option<(u64, Wall)>,
     pub departed_proposal: Option<u64>,
@@ -150,7 +156,7 @@ impl Chat {
         self.current_call.as_deref()
     }
 
-    pub fn new(task: u64, mode: Mode, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
+    pub fn new(task: u64, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
         let document = handle(first);
         let activity = handle(first.checked_add(1).expect("chat handles fit"));
         let mut thread = Thread::new(task, &thread_limits(limits));
@@ -162,15 +168,14 @@ impl Chat {
         let mut asking = Asking::new();
         asking.ask(activity, c::Read::Activity { task, before: None }, out);
         Self {
-            mode,
+            mode: Mode::Chat,
             talking: None,
-            opening_mode: Some(mode),
             restarting: false,
             decided: None,
             departed_proposal: None,
             decisions: List::with_capacity(limits.client.domain.reads),
             draft: None,
-            writing: mode != Mode::Chat,
+            writing: false,
             write_up: None,
             asked_at: None,
             writing_tool: None,
@@ -289,8 +294,6 @@ impl Chat {
         newest
     }
     pub fn goal_watch(&mut self, client: &Client, forge: &crate::forge::Side, out: &mut Queue<Request>) {
-        // The page refresh runs after every event, including a later arrival of me.
-        self.opening_mode(client);
         let next = match self.goal_fact(client, forge) {
             Some((goal, _)) => Some(goal),
             None => None,
@@ -308,20 +311,6 @@ impl Chat {
                 handle: self.goal_read,
                 subject: Watchable::Jig(c::Subject::Chips { tasks: List::from_boxed(Box::new([goal])) }),
             }));
-        }
-    }
-    fn opening_mode(&mut self, client: &Client) {
-        let Some(opening) = self.opening_mode else { return };
-        if self.mode != opening {
-            self.opening_mode = None;
-            return;
-        }
-        let Some(task) = self.task(client) else { return };
-        let Some(Latest::Jig(c::Delivery::Me(me))) = latest(client, super::me_handle()) else { return };
-        let drafting = super::chats::drafting(me, task.project, &task.chip.executor);
-        self.opening_mode = None;
-        if drafting && opening == Mode::Chat {
-            self.mode = Mode::Split;
         }
     }
     #[must_use]
@@ -437,7 +426,9 @@ impl Chat {
                     }
                     self.watch_run(task, out);
                     self.proposals(task, out);
-                    self.open_draft(task.project, out);
+                    if asking(client, task) {
+                        self.open_draft(task.project, out);
+                    }
                 }
             }
             Told::Ended { handle, why: jig_client::Why::SubjectEnded | jig_client::Why::Unknown }
@@ -453,7 +444,9 @@ impl Chat {
                     }
                     self.watch_run(&task, out);
                     self.proposals(&task, out);
-                    self.open_draft(task.project, out);
+                    if asking(client, &task) {
+                        self.open_draft(task.project, out);
+                    }
                     self.final_task = Some(task);
                 }
             }
@@ -553,6 +546,17 @@ impl Chat {
         self.sync_views(client, out);
         self.refresh_talk(client, out);
         true
+    }
+    pub(super) fn offers_draft(&self, client: &Client) -> bool {
+        self.talking.is_none() && if let Some(task) = self.task(client) { asking(client, task) } else { false }
+    }
+    pub(super) fn me_changed(&mut self, client: &Client, out: &mut Queue<Request>) {
+        if self.draft_project.is_none()
+            && let Some(task) = self.task(client)
+            && asking(client, task)
+        {
+            self.open_draft(task.project, out);
+        }
     }
     fn open_draft(&mut self, project: u32, out: &mut Queue<Request>) {
         if self.talking.is_some() {
@@ -1414,10 +1418,14 @@ impl Chat {
                 (self.words, self.beyond) = super::composer::held(words, env.limits.client.domain.long_text);
             }
             Act::Mode { mode } => {
-                self.opening_mode = None;
-                self.mode = mode;
+                if self.offers_draft(client) {
+                    self.mode = mode;
+                }
             }
             Act::ShowSection { line } => {
+                if !self.offers_draft(client) {
+                    return;
+                }
                 if self.mode == Mode::Chat {
                     self.mode = Mode::Split;
                 }
@@ -1429,7 +1437,13 @@ impl Chat {
             Act::Latest => self.request_end(out),
             Act::AddDraft => {
                 let Some(task) = self.task(client) else { return };
-                if self.draft.is_some() || self.writing || task.result.is_some() || super::chats::ended(&task.chip) {
+                if self.talking.is_some()
+                    || !asking(client, task)
+                    || self.draft.is_some()
+                    || self.writing
+                    || task.result.is_some()
+                    || super::chats::ended(&task.chip)
+                {
                     return;
                 }
                 if self.sending(Sending::Message) {

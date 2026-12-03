@@ -344,15 +344,27 @@ fn an_accepted_start_draws_no_applied_status() {
                 up: jig_client::Up::Answer {
                     attempt,
                     envelope: skein_lib::RequestEnvelope::Final,
-                    answer: Some(jig_client::Answered::Jig(Answer::Done(Outcome::Document(
-                        DocumentOutcome::Created { first: 1, last: 1, given: None },
-                    )))),
+                    answer: Some(jig_client::Answered::Family(jig_client::Family {
+                        family: temper_client_protocol_wire::FORGE,
+                        version: temper_client_protocol_wire::CLIENT_VERSION,
+                        bytes: temper_client_protocol_wire::answer(&temper_client_protocol_wire::v1::Answer {
+                            outcome: temper_client_protocol_wire::v1::Outcome::Started(
+                                temper_client_protocol_wire::v1::Started {
+                                    task: 1,
+                                    way: b"chat".as_slice().into(),
+                                    source: b"stock".as_slice().into(),
+                                    ignored: List::with_capacity(0),
+                                },
+                            ),
+                        }),
+                    })),
                     why: None,
                 },
             },
         },
     );
-    assert!(root.pages().chats().unwrap().outcome.is_some());
+    assert!(root.pages().chats().unwrap().start.is_none());
+    assert!(root.pages().chats().unwrap().outcome.is_none());
     let view = fixtures::page_view(&root);
     assert!(fixtures::find(view.tree(), Role::Status, b"Applied").is_none());
 }
@@ -451,7 +463,9 @@ fn the_repository_context_links_into_its_project() {
         let headline: &[u8] = if adopted { b"Talk to an agent about work/hello." } else { b"Talk to an agent." };
         assert!(fixtures::find(view.tree(), Role::Heading { level: 1 }, headline).is_some());
         assert!(fixtures::find(view.tree(), Role::Paragraph, "Shop · chats".as_bytes()).is_some());
-        assert!(fixtures::find(view.tree(), Role::Paragraph, DRAFT_LEDE).is_some());
+        assert!(
+            fixtures::find(view.tree(), Role::Paragraph, b"A chat answers a question or changes the code.").is_some()
+        );
         if let Some(context) = context {
             let nodes = view.tree().nodes();
             let at = index_of(nodes, context);
@@ -460,7 +474,7 @@ fn the_repository_context_links_into_its_project() {
             assert!(
                 skein_lib::bytes::find(
                     &fixtures::node_text(view.tree(), at),
-                    b"Chats in Shop talk and plan, but change no code until a repository is in."
+                    b"A chat in Shop starts once a repository is in, in its own copy of it."
                 )
                 .is_some()
             );
@@ -706,8 +720,6 @@ fn chats_keeps_its_list_without_playground_suggestions_or_composer() {
 
 const DRAFT_GOAL: u64 = 42;
 
-const DRAFT_LEDE: &[u8] = b"A chat answers a question or changes the code, and can write a draft beside it. A draft becomes a goal for bigger work.";
-
 struct DraftsPage {
     root: Domain,
     out: Queue<Request>,
@@ -904,38 +916,6 @@ impl DraftsPage {
 }
 
 #[test]
-fn drafts_keeps_rows_with_a_document() {
-    let mut page = DraftsPage::new(true, false, false);
-    filter(&mut page.root, ChatsFilter::Drafts);
-    for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
-        assert_eq!(numbers(view.tree()).as_ref(), [TASK, 8]);
-        let mut filters = List::with_capacity(4);
-        for node in view.tree().nodes() {
-            if node.role == Role::Button
-                && let Some(name) = node.name.as_deref()
-                && [b"All".as_slice(), b"Live", b"Drafts", b"Closed"].contains(&name)
-            {
-                filters.push(name).unwrap();
-            }
-        }
-        assert_eq!(filters.as_slice(), [b"All".as_slice(), b"Live", b"Drafts", b"Closed"]);
-    }
-}
-
-#[test]
-fn drafts_isnt_offered_with_no_tracked_template() {
-    let mut page = DraftsPage::new(false, false, false);
-    filter(&mut page.root, ChatsFilter::Drafts);
-    let view = fixtures::page_view(&page.root);
-    assert_eq!(numbers(view.tree()).as_ref(), [TASK, 7, 8]);
-    assert!(fixtures::find(view.tree(), Role::Button, b"Drafts").is_none());
-    let all = fixtures::find(view.tree(), Role::Button, b"All").unwrap();
-    assert!(
-        view.tree().nodes()[index_of(view.tree().nodes(), all)].states.as_slice().contains(&skein_ui::State::Pressed)
-    );
-}
-
-#[test]
 fn a_row_says_what_it_writes() {
     let page = DraftsPage::new(true, false, false);
     for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
@@ -963,11 +943,19 @@ fn a_row_says_which_goal_it_started() {
 }
 
 #[test]
-fn the_lede_grows_with_the_offer() {
+fn the_chats_filters_and_lede_ignore_kind_seven_drafts() {
     for offered in [false, true] {
         let page = DraftsPage::new(offered, false, false);
         for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
-            assert_eq!(fixtures::find(view.tree(), Role::Paragraph, DRAFT_LEDE).is_some(), offered);
+            assert!(
+                fixtures::find(view.tree(), Role::Paragraph, b"A chat answers a question or changes the code.")
+                    .is_some()
+            );
+            assert!(fixtures::find(view.tree(), Role::Button, b"Drafts").is_none());
+            for filter in [b"All".as_slice(), b"Live", b"Closed"] {
+                assert!(fixtures::find(view.tree(), Role::Button, filter).is_some());
+            }
+            assert_eq!(numbers(view.tree()).as_ref(), [TASK, 7, 8]);
         }
     }
 }
@@ -994,7 +982,7 @@ fn an_asking_chat_keeps_its_tag() {
 
 #[test]
 fn behind_with_unanswered_reads_chats_claims_no_empty() {
-    for selected in [ChatsFilter::All, ChatsFilter::Live, ChatsFilter::Closed, ChatsFilter::Drafts] {
+    for selected in [ChatsFilter::All, ChatsFilter::Live, ChatsFilter::Closed] {
         let mut page = fixtures::ReadPage::new(temper_client_domain::Address::Chats { filter: selected });
         page.drop_inbox();
         for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
@@ -1019,13 +1007,13 @@ fn a_lost_closed_read_keeps_the_closed_rows() {
 }
 
 #[test]
-fn drafts_empty_is_known_with_the_row_answers() {
-    let mut page = fixtures::ReadPage::new(temper_client_domain::Address::Chats { filter: ChatsFilter::Drafts });
+fn chats_empty_is_known_with_the_row_answers() {
+    let mut page = fixtures::ReadPage::new(temper_client_domain::Address::Chats { filter: ChatsFilter::All });
     page.live_chats(&[]);
     page.closed(&[]);
     for (_, what) in &page.reads {
         if let Read::Notes { .. } = what {
-            panic!("no notes read is needed for Drafts");
+            panic!("no notes read is needed for Chats");
         }
     }
     for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {

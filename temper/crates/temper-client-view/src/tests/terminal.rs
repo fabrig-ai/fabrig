@@ -232,9 +232,9 @@ fn the_terminal_says_where_it_is_and_what_runs() {
         );
     }
     for (body, mode, state, draft) in [
-        (Some(b"# Draft\n".as_slice()), Mode::Split, ProposalState::Ordinary, Some(true)),
-        (Some(b"# Draft\n".as_slice()), Mode::Chat, ProposalState::Ordinary, Some(false)),
-        (None, Mode::Chat, ProposalState::DraftOffered, None),
+        (Some(b"# Draft\n".as_slice()), Mode::Split, ProposalState::NotProposed, Some(true)),
+        (Some(b"# Draft\n".as_slice()), Mode::Chat, ProposalState::NotProposed, Some(false)),
+        (None, Mode::Chat, ProposalState::NotProposed, None),
         (None, Mode::Chat, ProposalState::Ordinary, None),
     ] {
         let mut root = document_root(body, mode, &[], state);
@@ -252,7 +252,7 @@ fn the_terminal_says_where_it_is_and_what_runs() {
         } else {
             assert!(f::find(view.tree(), Role::Button, b"Draft").is_none());
             let plus = f::find(view.tree(), Role::Button, b"+ Draft");
-            assert_eq!(plus.is_some(), state == ProposalState::DraftOffered);
+            assert_eq!(plus.is_some(), state == ProposalState::NotProposed);
             if let Some(id) = plus {
                 assert_eq!(crate::act(&mut view, id, skein_ui::Act::Press), Some(Action::Pages(Act::AddDraft)));
             }
@@ -434,8 +434,8 @@ fn the_commands_list_what_the_page_offers() {
     let (mut root, _, task_watch) = f::terminal::command_root_with_watches(0);
     let model = root.pages().me(root.client()).unwrap().projects.get(0).unwrap().models.get(0).unwrap().clone();
     for (state, words, expected) in [
-        (0, "/", "/model /effort /draft /pause /close /new /chats /theme /font /help /exit"),
-        (3, "/", "/model /effort /draft /close /new /chats /theme /font /help /exit"),
+        (0, "/", "/model /effort /pause /close /new /chats /theme /font /help /exit"),
+        (3, "/", "/model /effort /close /new /chats /theme /font /help /exit"),
         (4, "/", "/new /chats /theme /font /help /exit"),
         (0, "/mo", "/model"),
         (0, "/model\u{2003}now", ""),
@@ -501,7 +501,7 @@ fn the_commands_list_what_the_page_offers() {
         vocabulary = view.into_words();
     }
     for (state, expected) in [
-        (ProposalState::Ordinary, "/draft /close /new /chats /theme /font /help /exit"),
+        (ProposalState::Ordinary, "/close /new /chats /theme /font /help /exit"),
         (ProposalState::NotProposed, "/draft /close /start-over /new /chats /theme /font /help /exit"),
     ] {
         let mut root = document_root(Some(b"# Draft\nBody"), Mode::Chat, &[], state);

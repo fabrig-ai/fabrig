@@ -39,7 +39,6 @@ pub(crate) struct Foot {
     pub paused: bool,
     pub calls: Calls,
     pub pause: bool,
-    pub session: bool,
     pub launchpad: bool,
     pub needs: Count,
     pub notice: Option<Box<[u8]>>,
@@ -176,10 +175,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         (Some(task), Some(me)) => chat::paused(&task.chip, me),
         (Some(_), None) | (None, Some(_) | None) => false,
     };
-    let session = match (task, root.pages().me(root.client())) {
-        (Some(task), Some(me)) => chats::drafting(me, task.project, &task.chip.executor),
-        (Some(_), None) | (None, Some(_) | None) => false,
-    };
     let ended = match task {
         Some(task) => task.result.is_some() || chats::ended(&task.chip),
         None => false,
@@ -235,16 +230,12 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(chat) => chat.draft.is_some() || chat.writing,
         None => false,
     };
-    let standing = if rename.is_some()
-        || place.is_some()
-        || signing_in
-        || list.is_some()
-        || !(session || pane || talking.is_some())
-    {
-        None
-    } else {
-        lists::reply(root, tui, words)
-    };
+    let standing =
+        if rename.is_some() || place.is_some() || signing_in || list.is_some() || !(pane || talking.is_some()) {
+            None
+        } else {
+            lists::reply(root, tui, words)
+        };
     let mut reply = List::uncapped();
     if let Some(standing) = standing {
         for item in &standing.items {
@@ -391,7 +382,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         paused,
         calls: if tui.calls_shown() && super::conversation_drawn(root, tui) { Calls::Shown } else { Calls::None },
         pause: rename.is_none() && talking.is_none() && shared::offered(root, task, Command::Pause),
-        session,
         launchpad: place.is_none() && chat.is_none(),
         needs: match project {
             Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
@@ -580,13 +570,9 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
             right.push((needing, look::SIGNAL, QuietPart::Keep)).expect("quiet line parts fit");
         }
     }
-    let drafter = words.say(Word::Drafter, &[]);
     let mut left_width = width(&part.state);
     if let Some(name) = &part.talk_name {
         left_width = left_width.saturating_add(width(&separator)).saturating_add(width(name));
-    }
-    if part.session {
-        left_width = left_width.saturating_add(width(&separator)).saturating_add(width(&drafter));
     }
     if let Some(project) = &part.project {
         left_width = left_width.saturating_add(width(project)).saturating_add(width(&separator));
@@ -631,10 +617,6 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     if let Some(name) = &part.talk_name {
         text(b, Role::Text, &separator, Some(look::FAINT));
         text(b, Role::Text, name, Some(look::HINT));
-    }
-    if part.session {
-        text(b, Role::Text, &separator, Some(look::FAINT));
-        text(b, Role::Text, &drafter, Some(look::HINT));
     }
     if closed {
         text(b, Role::Text, &separator, Some(look::FAINT));

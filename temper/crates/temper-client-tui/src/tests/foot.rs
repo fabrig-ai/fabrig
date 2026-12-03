@@ -1005,17 +1005,8 @@ fn quiet_states() {
         ),
         ("medium", true, true, false, TaskState::Idle, 60, "● Live · Demo · Claude Opus 5.5 · high", "1 needs you"),
         ("narrow", true, true, false, TaskState::Idle, 40, "● Live · Demo", "1 needs you"),
-        (
-            "session",
-            true,
-            true,
-            true,
-            TaskState::Session,
-            80,
-            "● Live · Demo · drafter · Claude Opus 5.5 · high",
-            "1 needs you",
-        ),
-        ("session narrow", true, true, true, TaskState::Session, 30, "● Live · Demo · drafter", "1 needs you"),
+        ("session", true, true, true, TaskState::Session, 80, "● Live · Demo · Claude Opus 5.5 · high", "1 needs you"),
+        ("session narrow", true, true, true, TaskState::Session, 30, "● Live · Demo", "1 needs you"),
         (
             "session offline",
             true,
@@ -1023,7 +1014,7 @@ fn quiet_states() {
             true,
             TaskState::SessionOffline,
             110,
-            "● Offline · Demo · drafter · Claude Opus 5.5 · high",
+            "● Offline · Demo · Claude Opus 5.5 · high",
             "1 needs you",
         ),
         ("chat", true, true, true, TaskState::Idle, 80, "● Live · Demo · Claude Opus 5.5 · high", "1 needs you"),
@@ -1054,11 +1045,7 @@ fn quiet_states() {
         let (state, style) =
             if task == TaskState::SessionOffline { ("● Offline", look::DOWN) } else { ("● Live", look::LIVE) };
         assert!(has(tree, style, state.as_bytes()), "{name}");
-        assert_eq!(
-            has(tree, look::HINT, b"drafter"),
-            task == TaskState::Session || task == TaskState::SessionOffline,
-            "{name}"
-        );
+        assert!(!has(tree, look::HINT, b"drafter"), "{name}");
         assert_eq!(f::text(tree, second).as_ref(), right.as_bytes(), "{name}");
     }
     for (name, mode, columns, paused, left, right) in [
@@ -1469,7 +1456,7 @@ fn calls_key_is_available_on_the_built_conversation() {
         ("chat", true, true, TaskState::Idle, b"".as_slice(), Some(TuiEvent::Calls)),
         ("chat with words", true, true, TaskState::Idle, b"unsent", Some(TuiEvent::Calls)),
         ("chat with command list", true, true, TaskState::Idle, b"/", Some(TuiEvent::Calls)),
-        ("design session with pane at all", true, true, TaskState::Session, b"", Some(TuiEvent::Calls)),
+        ("Ask temper with pane at all", true, true, TaskState::Idle, b"", Some(TuiEvent::Calls)),
         ("ended chat", true, true, TaskState::Ended, b"", Some(TuiEvent::Calls)),
         ("talk", true, false, TaskState::Idle, b"", Some(TuiEvent::Calls)),
         ("launchpad", true, false, TaskState::Idle, b"", None),
@@ -1479,7 +1466,7 @@ fn calls_key_is_available_on_the_built_conversation() {
     ] {
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Size { columns: 110 });
-        let draft = state == TaskState::Session;
+        let draft = name == "Ask temper with pane at all";
         let mut root = match name {
             "talk" => super::chat::talk_root("open"),
             "starting" => f::starting().0,
@@ -1522,7 +1509,7 @@ fn calls_key_is_available_on_the_built_conversation() {
 #[test]
 fn the_calls_hint_yields_before_the_pane_key() {
     const PANE: &str = "pane: half · Ctrl-o widens";
-    const FIT: u16 = 107;
+    const FIT: u16 = 97;
     let root = f::GoalCase::READY.root();
     let words = f::words();
     let mut tui = Tui::new(f::ADDRESS);
@@ -1607,11 +1594,11 @@ fn chat_with_calls_and_a_need() -> Domain {
     root(&Input { rows: f::ended_rows(&[calls_run()]), count_question: true, ..Input::empty() })
 }
 
-fn design_session_with_calls(mode: d::pages::chat::document::Mode) -> Domain {
+fn asking_chat_with_calls(mode: d::pages::chat::document::Mode) -> Domain {
     use f::conversation::{Input, root};
     let mut root = root(&Input {
         rows: f::ended_rows(&[calls_run()]),
-        session: true,
+        asking: true,
         draft: true,
         goal: Some(false),
         count_question: true,
@@ -1644,12 +1631,12 @@ fn the_folded_calls_hint_precedes_what_needs_you() {
 #[test]
 fn the_folded_calls_hint_follows_the_pane_parts() {
     use d::pages::chat::document::Mode;
-    const WIDE_DRAFT: u16 = 160; // Room for the model, drafter, goal, hint and need.
+    const WIDE_DRAFT: u16 = 160; // Room for the model, goal, hint and need.
     for (mode, right) in
         [(Mode::Split, DRAFT_CALLS), (Mode::Draft, "pane: all · Ctrl-o folds · Ctrl-t shows every call · 1 needs you")]
     {
         let mut view = f::view();
-        f::build(&mut view, &calls_tui(WIDE_DRAFT), &design_session_with_calls(mode));
+        f::build(&mut view, &calls_tui(WIDE_DRAFT), &asking_chat_with_calls(mode));
         assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{mode:?}");
     }
 }
@@ -1686,7 +1673,12 @@ fn no_drawn_run_means_no_folded_calls_hint() {
         ("card call", f::delegation_call()),
         ("document write", f::note_call(b"document", "Note 1 revision 1 written · 7 lines".as_bytes(), false)),
     ] {
-        let root = root(&Input { rows: f::ended_rows(&[block]), count_question: true, ..Input::empty() });
+        let root = root(&Input {
+            rows: f::ended_rows(&[block]),
+            count_question: true,
+            asking: name == "document write",
+            ..Input::empty()
+        });
         let mut view = f::view();
         f::build(&mut view, &calls_tui(CALLS_COLUMNS), &root);
         assert_eq!(quiet_right(&view).as_ref(), ONE_NEED.as_bytes(), "{name}");
@@ -1732,9 +1724,9 @@ fn the_folded_calls_hint_yields_before_the_quiet_line() {
 
 #[test]
 fn the_folded_calls_hint_yields_before_the_pane_key() {
-    // Left half (44), right half (66), two spaces and two columns of padding.
-    const FIT: u16 = 114;
-    let root = design_session_with_calls(d::pages::chat::document::Mode::Split);
+    // Left half (34), right half (66), two spaces and two columns of padding.
+    const FIT: u16 = 104;
+    let root = asking_chat_with_calls(d::pages::chat::document::Mode::Split);
     for (columns, right) in
         [(FIT, DRAFT_CALLS), (FIT.checked_sub(1).unwrap(), "pane: half · Ctrl-o widens · 1 needs you")]
     {

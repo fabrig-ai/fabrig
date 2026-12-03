@@ -446,8 +446,7 @@
     "waiting on you · 4 min", "closed · 1 h", any other state as `Chats`
     words it, the age as `../view.md`, 6's span. Empty, once its reads have answered:
     "No chats yet." Once the chats are delivered,
-    after its rows, in the foot's face: "A chat suits one change. For
-    bigger work, a chat can write a draft beside it."; and "Show goals", to
+    after its rows, in the foot's face: "A chat suits one change."; and "Show goals", to
     `Settings`, once `Settings` has that switch, not before.
   - *The foot,* `temper-home-facts`, after the last section, 13.5 px and
     muted: "Landing: ", then the landing's line (`../forge/pages.md`, *Changes*), the

@@ -26,7 +26,6 @@ const BASE: Facts = Facts {
     standing_roles: None,
     asking: false,
     away: false,
-    drafts: false,
     beginning: false,
 };
 const ORDINARY: Parts = Parts {
@@ -84,7 +83,6 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
             Tabs { ask: true, ..ORDINARY_TABS },
         ),
         ("away", Facts { away: true, ..BASE }, Parts { away: true, ..ORDINARY }, ORDINARY_TABS),
-        ("drafts", Facts { drafts: true, ..BASE }, Parts { new: New::DraftOrChange, ..ORDINARY }, ORDINARY_TABS),
         (
             "to begin",
             Facts { beginning: true, ..BASE },
@@ -101,7 +99,6 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
                 standing_roles: Some(1),
                 asking: true,
                 away: true,
-                drafts: true,
                 beginning: true,
             },
             Parts {
@@ -229,7 +226,7 @@ fn facts_gather_the_open_projects_domain_values() {
             "project",
             &project_root,
             f::PROJECT,
-            Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, asking: true, away: true, drafts: true, ..BASE },
+            Facts { projects: PROJECTS, needs: NEEDS, needs_cut: true, asking: true, away: true, ..BASE },
         ),
         (
             "two people",
@@ -242,7 +239,6 @@ fn facts_gather_the_open_projects_domain_values() {
                 members: Some(2),
                 asking: true,
                 away: true,
-                drafts: true,
                 ..BASE
             },
         ),
@@ -257,7 +253,6 @@ fn facts_gather_the_open_projects_domain_values() {
                 members: Some(1),
                 asking: true,
                 away: true,
-                drafts: true,
                 ..BASE
             },
         ),

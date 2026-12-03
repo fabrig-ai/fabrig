@@ -196,7 +196,7 @@ fn the_path_counts_from_the_press_and_only_the_browser_ticks() {
                 let separator = if shell == Shell::Terminal { " · " } else { "" };
                 assert_eq!(
                     section_words(view.tree(), look::DOC_PATH),
-                    format!("untitled.md{separator}{expected}").as_bytes()
+                    format!("T9 · no draft yet{separator}{expected}").as_bytes()
                 );
                 assert_eq!(
                     view.next_change(),
@@ -206,13 +206,14 @@ fn the_path_counts_from_the_press_and_only_the_browser_ticks() {
                     let mut print = skein_ui_text::Print::new(&view.limits().tree).unwrap();
                     skein_ui_text::render(view.tree(), b"temper", None, &mut print);
                     assert!(
-                        String::from_utf8_lossy(print.text.as_slice()).contains(&format!("untitled.md · {expected}"))
+                        String::from_utf8_lossy(print.text.as_slice())
+                            .contains(&format!("T9 · no draft yet · {expected}"))
                     );
                 } else {
                     crate::build(&mut view, &root, Wall::from_nanos(next + 1_000_000_000), &mut Queue::uncapped());
                     assert_ne!(
                         section_words(view.tree(), look::DOC_PATH),
-                        format!("untitled.md{expected}").as_bytes(),
+                        format!("T9 · no draft yet{expected}").as_bytes(),
                         "the timer rebuilds without a domain change"
                     );
                 }
@@ -253,7 +254,7 @@ fn the_path_names_calls_and_the_draft_call_being_composed() {
                 deliver(&mut root, run, c::Delivery::Run(Box::new(run_text(tool))));
             }
             let view = at(&root, Shell::Browser, Wall::from_nanos(ASKED.as_nanos() + elapsed * 1_000_000_000));
-            assert_eq!(section_words(view.tree(), look::DOC_PATH), format!("untitled.md{expected}").as_bytes());
+            assert_eq!(section_words(view.tree(), look::DOC_PATH), format!("T9 · no draft yet{expected}").as_bytes());
         }
     }
     // The domain's hold timer must invalidate even a terminal view, which has no clock tick.
@@ -263,7 +264,10 @@ fn the_path_names_calls_and_the_draft_call_being_composed() {
     deliver(&mut root, run, c::Delivery::RunState(Box::new(reading)));
     deliver(&mut root, run, c::Delivery::RunState(Box::new(state())));
     let mut view = at(&root, Shell::Terminal, ASKED);
-    assert_eq!(section_words(view.tree(), look::DOC_PATH), "untitled.md · reading proposal t3/4 · 0 s".as_bytes());
+    assert_eq!(
+        section_words(view.tree(), look::DOC_PATH),
+        "T9 · no draft yet · reading proposal t3/4 · 0 s".as_bytes()
+    );
     d::fire(
         &mut root,
         &Env {
@@ -274,7 +278,7 @@ fn the_path_names_calls_and_the_draft_call_being_composed() {
         &mut Queue::uncapped(),
     );
     crate::build(&mut view, &root, Wall::from_nanos(11_250_000_000), &mut Queue::uncapped());
-    assert_eq!(section_words(view.tree(), look::DOC_PATH), "untitled.md · thinking · 1 s".as_bytes());
+    assert_eq!(section_words(view.tree(), look::DOC_PATH), "T9 · no draft yet · thinking · 1 s".as_bytes());
 }
 
 #[test]
@@ -284,7 +288,7 @@ fn a_reopened_pane_times_its_run_from_activity_and_stops_with_it() {
         deliver(&mut root, run, c::Delivery::RunState(Box::new(state())));
         let wall = Wall::from_nanos(14_250_000_000);
         let view = at(&root, Shell::Browser, wall);
-        let path = if body.is_some() { "docs/design/draft/how-shop-works.md" } else { "untitled.md" };
+        let path = if body.is_some() { "T9 · not proposed yet" } else { "T9 · no draft yet" };
         assert_eq!(section_words(view.tree(), look::DOC_PATH), format!("{path}{expected}").as_bytes());
         assert_eq!(view.next_change(), Some(Wall::from_nanos(15_000_000_000)));
         let mut ended = state();

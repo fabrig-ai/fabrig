@@ -444,7 +444,7 @@ pub(crate) fn rail(
     b.style(crate::look::RAIL_NAV);
     entries(b, root, w, bindings, project, parts);
     b.close();
-    new_box(b, root, w, bindings, project, parts);
+    new_box(b, w, bindings, parts.new);
     b.open(Role::Slot);
     b.style(crate::look::RAIL_FOOT);
     if parts.away {
@@ -810,51 +810,20 @@ fn ask_link(
     }
     b.close();
 }
-fn new_box(
-    b: &mut Builder,
-    root: &Domain,
-    w: &crate::words::Words,
-    bindings: &mut Bindings,
-    project: u32,
-    parts: rail::Parts,
-) {
-    use crate::words::Word;
-    match parts.new {
-        rail::New::Hidden => return,
-        rail::New::Change | rail::New::DraftOrChange => {}
+fn new_box(b: &mut Builder, w: &crate::words::Words, bindings: &mut Bindings, new: rail::New) {
+    if new == rail::New::Hidden {
+        return;
     }
     b.open(Role::Slot);
     b.style(crate::look::RAIL_NEW);
-    match parts.new {
-        rail::New::Hidden => {}
-        rail::New::Change => action(
-            b,
-            Role::Link,
-            &w.say(Word::RailNewChange, &[]),
-            PageAct::Go { address: Address::NewChat },
-            false,
-            bindings,
-        ),
-        rail::New::DraftOrChange => {
-            b.open(Role::Menu);
-            b.name(&w.say(Word::RailNewDraftOrChange, &[]));
-            for (name, description, address) in [
-                (Word::DraftDraft, Word::RailDraftDescription, Address::NewChat),
-                (Word::DelegationLineChange, Word::RailChangeDescription, Address::NewChat),
-                (Word::AskTitle, Word::RailAskDescription, ask_address(root, project)),
-            ] {
-                if name == Word::AskTitle && !parts.ask {
-                    continue;
-                }
-                b.open(Role::MenuItem);
-                b.name(&w.say(name, &[]));
-                b.description(&w.say(description, &[]));
-                b.bind(bindings.insert(PageAct::Go { address }));
-                b.close();
-            }
-            b.close();
-        }
-    }
+    action(
+        b,
+        Role::Link,
+        &w.say(crate::words::Word::RailNewChange, &[]),
+        PageAct::Go { address: Address::NewChat },
+        false,
+        bindings,
+    );
     b.close();
 }
 fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mut Bindings) {

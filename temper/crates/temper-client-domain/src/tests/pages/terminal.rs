@@ -11,7 +11,6 @@ use crate::pages::{
 )]
 fn the_look_moves_by_its_acts() {
     let limits = fixtures::limits();
-    let root = crate::unlinked(&limits, fixtures::SEED);
     let dark = Look::default();
     let light = Look { terminal: true, theme: Theme::Light, font: Font::Plex, night: true };
     assert!(!dark.night, "a first visit is day");
@@ -30,17 +29,16 @@ fn the_look_moves_by_its_acts() {
         (light, terminal::Act::Theme, Look { theme: Theme::Dark, ..light }, None),
         (light, terminal::Act::Font, Look { font: Font::DejaVu, ..light }, None),
     ] {
-        let mut pages = Pages::new();
-        assert_eq!(pages.look(), dark);
+        let (mut pages, fixture) = loaded_pages(false, true);
+        assert_eq!(Pages::new().look(), dark);
         let env = fixtures::env(&limits);
         let mut out = Queue::uncapped();
         pages.restore_look(before);
-        pages::step(&mut pages, &env, root.client(), Event::Went { address: Address::Chat { task: 9 } }, &mut out);
-        pages::step(&mut pages, &env, root.client(), Event::Act { act: Act::Mode { mode: Mode::Split } }, &mut out);
+        pages::step(&mut pages, &env, &fixture.client, Event::Act { act: Act::Mode { mode: Mode::Split } }, &mut out);
         pages::step(
             &mut pages,
             &env,
-            root.client(),
+            &fixture.client,
             Event::Act { act: Act::MessageWords { words: Box::from(b"Keep these words".as_slice()) } },
             &mut out,
         );
@@ -358,7 +356,7 @@ fn a_command_runs_the_pages_own_act() {
         assert_eq!(pages.chat().unwrap().words.as_ref(), expected);
     }
     for (command, own, asking) in [
-        (Command::Draft, Act::Mode { mode: Mode::Split }, false),
+        (Command::Draft, Act::Mode { mode: Mode::Split }, true),
         (Command::Pause, Act::Stop, false),
         (Command::Close, Act::Close, false),
         (Command::StartOver, Act::StartOver, true),
@@ -541,6 +539,8 @@ fn loaded_pages(ended: bool, asking: bool) -> (Pages, fixtures::chat::Fixture) {
             notes = Some(handle);
         }
     }
+    assert_eq!(notes.is_some(), asking);
+    let Some(notes) = notes else { return (pages, fixture) };
     let row = c::Note {
         number: 1,
         revision: c::Revision { value: 1 },
@@ -559,7 +559,7 @@ fn loaded_pages(ended: bool, asking: bool) -> (Pages, fixtures::chat::Fixture) {
         &fixture.client,
         Event::Told {
             told: Told::Page {
-                handle: notes.unwrap(),
+                handle: notes,
                 page: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(c::NotePage {
                     cut: false,
                     rows: skein_lib::List::from_boxed(Box::new([row])),

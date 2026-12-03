@@ -39,7 +39,7 @@ TUI's alike. The writer prints them with `temper-client-walk pages`
   the writer alone, both roots' journeys.
 - **The journeys' walks** (section 6): the welcome, the owned forge and
   model's sign-in, a project landed, the browser's chat and draft, and
-  the TUI's approval, chats and design session. Each journey's sources
+  the TUI's approval and chats. Each journey's sources
   say what it walks; only the writer writes its pages.
 
 ## 2. The walk
@@ -570,9 +570,7 @@ its own process.
   project, with its own `scripts.json`: a chat started by the launchpad's
   words, with a hand-over accepted by Enter whose work asks the person;
   the question is walked by `/needs` and answered by Enter, the launchpad
-  then needing nothing, its marks linked by Enter;
-  and a `/draft` session at half, all, folded and half again, each of
-  the first three marks linked by Ctrl-o. Each printed twice, the same
+  then needing nothing, its marks linked by Enter. Printed twice, the same
   bytes.
 - **Each journey's scripts read:** every journey of the
   checkout read by `walk::read`, its chain's scripts joined as the

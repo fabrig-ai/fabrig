@@ -1,5 +1,5 @@
 //! Starting a chat in its own copy (temper/docs/design/client/pages/chat/README.md, 2).
-use super::{Chats, Mode, Request, show_chat};
+use super::{Chats, Request, show_chat};
 use crate::{
     Address, Limits, forge,
     owner::Owner,
@@ -117,7 +117,7 @@ impl Chats {
         self.starting_copy = false;
         let answer = forge::findings::outcome(outcome, limits.forge);
         if let Some(w::Outcome::Started(started)) = answer {
-            self.opening = Some((started.task, Mode::Chat));
+            self.opening = Some(started.task);
             if !self.keep_words {
                 self.words = Box::default();
                 self.beyond = 0;

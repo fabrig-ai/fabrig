@@ -1350,13 +1350,9 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
 #app > .temper-rail > .temper-rail-nav > .temper-rail-sep { height: 1px; background: var(--gf-line); margin: 8px 10px; }
 #app > .temper-rail > .temper-rail-new { position: relative; display: flex; padding: 0; border: 1px dashed var(--gf-rail-new-line); border-radius: 8px; color: var(--gf-ink); }
 #app > .temper-rail > .temper-rail-new:hover { border-color: var(--gf-rail-new-hover-line); }
-#app > .temper-rail > .temper-rail-new > :is(a, [aria-haspopup]) { flex: 1; min-width: 0; width: 100%; padding: 9px 10px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; }
-#app > .temper-rail > .temper-rail-new > :is(a, [aria-haspopup])::before { content: ''; display: inline-block; width: 0.6em; height: 0.6em; margin-right: 0.35em; vertical-align: 0.05em; background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat, linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat; }
-#app > .temper-rail > .temper-rail-new > :is(a, [aria-haspopup]):hover { background: var(--gf-rail-hover); }
-#app > .temper-rail > .temper-rail-new > [aria-expanded=true] { background: var(--gf-hover); color: var(--gf-ink); }
-#app > .temper-rail:has(> .temper-rail-new > [aria-expanded=true]) { overflow: visible; }
-#app > .temper-rail > .temper-rail-new > [role=menu] { position: absolute; top: calc(100% + 6px); left: -1px; z-index: 30; width: 288px; display: flex; flex-direction: column; padding: 6px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); box-shadow: 0 12px 32px var(--gf-shadow); }
-#app > .temper-rail > .temper-rail-new > [role=menu][hidden] { display: none; }
+#app > .temper-rail > .temper-rail-new > a { flex: 1; min-width: 0; width: 100%; padding: 9px 10px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; }
+#app > .temper-rail > .temper-rail-new > a::before { content: ''; display: inline-block; width: 0.6em; height: 0.6em; margin-right: 0.35em; vertical-align: 0.05em; background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat, linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat; }
+#app > .temper-rail > .temper-rail-new > a:hover { background: var(--gf-rail-hover); }
 #app > .temper-rail [role=menuitem] { position: relative; display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; color: var(--gf-ink); cursor: pointer; }
 #app > .temper-rail [role=menuitem]:is(:hover, :focus) { background: var(--gf-hover); outline: 0; }
 #app > .temper-rail [role=menuitem] > span:first-child { font-weight: 500; }

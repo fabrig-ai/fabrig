@@ -3,7 +3,7 @@
 mod copy_start;
 pub use copy_start::CopyRefusal;
 
-use super::{Request, chat::document::Mode, ended::EndedRead};
+use super::{Request, ended::EndedRead};
 use crate::address::ChatsFilter;
 use crate::pages::Routing;
 use crate::{Address, Limits, owner::Owner};
@@ -18,9 +18,6 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 
 /// Ask temper's stock template (temper/docs/design/protocol/configuration/stock.md).
 pub const ASKING_TEMPLATE: u32 = 5;
-
-/// A design session's stock template (temper/docs/design/protocol/configuration/stock.md).
-pub const DRAFTING_TEMPLATE: u32 = 6;
 
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "the configured query is private watch bookkeeping")]
@@ -45,7 +42,7 @@ pub struct Chats {
     pub outcome: Option<jig_client::Outcome>,
     pub copy_refusal: Option<CopyRefusal>,
     starting_copy: bool,
-    pub(crate) opening: Option<(u64, Mode)>,
+    pub(crate) opening: Option<u64>,
     keep_words: bool,
     query: Option<TaskQuery>,
     first: bool,
@@ -399,7 +396,7 @@ impl Chats {
             Told::Answered { key, outcome } if Some(key) == self.start => {
                 if let jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(value))) = &outcome {
                     if let c::Outcome::Document(c::DocumentOutcome::Created { first, .. }) = value {
-                        self.opening = Some((*first, Mode::Chat));
+                        self.opening = Some(*first);
                         show_chat(*first, address, out);
                         if !self.keep_words {
                             self.words = Box::default();
@@ -408,7 +405,7 @@ impl Chats {
                     } else if let c::Outcome::Made { what: c::Made::Tasks { tasks } } = value
                         && let Some(task) = tasks.get(0)
                     {
-                        self.opening = Some((*task, Mode::Chat));
+                        self.opening = Some(*task);
                         show_chat(*task, address, out);
                         if !self.keep_words {
                             self.words = Box::default();
@@ -515,17 +512,7 @@ fn handle(number: u64) -> Handle {
 /// A chat of template 5's charter (temper/docs/design/client/pages/README.md, To begin).
 #[must_use]
 pub fn asking(me: &Me, project: u32, executor: &c::ChipExecutor) -> bool {
-    of_template(me, project, ASKING_TEMPLATE, executor)
-}
-
-/// A design session: a chat of template 6's charter (temper/docs/design/client/pages/README.md).
-#[must_use]
-pub fn drafting(me: &Me, project: u32, executor: &c::ChipExecutor) -> bool {
-    of_template(me, project, DRAFTING_TEMPLATE, executor)
-}
-
-fn of_template(me: &Me, project: u32, template: u32, executor: &c::ChipExecutor) -> bool {
-    let Some(template) = jig_client::shapes::template(me, project, template) else { return false };
+    let Some(template) = jig_client::shapes::template(me, project, ASKING_TEMPLATE) else { return false };
     let charter = match executor {
         c::ChipExecutor::Agent { charter, .. } => *charter,
         c::ChipExecutor::Job { .. }

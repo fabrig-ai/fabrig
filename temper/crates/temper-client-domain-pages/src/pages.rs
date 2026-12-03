@@ -25,16 +25,7 @@ pub mod members;
 pub mod remembered;
 pub mod roles;
 pub mod told;
-/// Whether the project's settings offer writing drafts (client/pages/settings.md, 2).
-#[must_use]
-pub fn drafts_offered(root: &dyn Root, project: u32) -> bool {
-    match root.forge().ways(project) {
-        Some(ways) => ways.drafts,
-        None => false,
-    }
-}
-/// Whether a chat offers "+ Draft": an Ask temper chat whatever its project's settings
-/// say, another while they offer drafts (client/pages/README.md).
+/// Whether this is an Ask temper chat (client/pages/chat/document.md, 1).
 #[must_use]
 pub fn chat_offers_draft(root: &dyn Root, task: &jig_client::contract::Task) -> bool {
     if let Some(chat) = root.pages().chat()
@@ -43,11 +34,7 @@ pub fn chat_offers_draft(root: &dyn Root, task: &jig_client::contract::Task) -> 
     {
         return false;
     }
-    let asking = match root.pages().me(root.client()) {
-        Some(me) => chats::asking(me, task.project, &task.chip.executor),
-        None => false,
-    };
-    asking || drafts_offered(root, task.project)
+    chat::asking(root.client(), task)
 }
 pub mod all_home;
 pub mod attention;
@@ -789,13 +776,6 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
         root.pages_mut().shown = root.pages().shown.checked_add(1).expect("pages shown count fits");
         return;
     }
-    if let Event::Act { act: Act::AddDraft } = &event
-        && let Some(chat) = root.pages().chat()
-        && let Some(task) = chat.task(root.client())
-        && !chat_offers_draft(&*root, task)
-    {
-        return;
-    }
     let parts = root.parts();
     step_with_approvals(parts.pages, env, parts.client, parts.forge.approvals(), event, out);
     chats::refresh(root, out);
@@ -1378,6 +1358,9 @@ fn step_with_approvals(
             redraw = me_needs_redraw(pages, client);
             me_changed(pages, client, out);
             pages.team.me_changed(&pages.address, client);
+            if let Some(chat) = &mut pages.chat {
+                chat.me_changed(client, out);
+            }
         }
         Event::Link { link: changed } => {
             link = changed;
@@ -2122,13 +2105,11 @@ fn went(
     if returned || !pages.told_open {
         pages.told.close(out);
     }
-    let mut opening = chat::document::Mode::Chat;
     let mut started = false;
     if let Some(chats) = &pages.chats
-        && let Some((task, mode)) = chats.opening
+        && let Some(task) = chats.opening
         && address == (Address::Chat { task })
     {
-        opening = mode;
         started = true;
     }
     if changing {
@@ -2349,7 +2330,7 @@ fn went(
             pages.task = Some(task::Task::new(task, pages.next, &env.limits, out));
         }
         if let Address::Chat { task } | Address::Talk { task, .. } = address {
-            let mut chat = chat::Chat::new(task, opening, pages.next, &env.limits, out);
+            let mut chat = chat::Chat::new(task, pages.next, &env.limits, out);
             if let Address::Talk { project, .. } = address {
                 chat.in_talk(project, client, out);
             } else {

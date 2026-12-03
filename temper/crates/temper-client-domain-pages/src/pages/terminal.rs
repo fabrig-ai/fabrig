@@ -320,7 +320,9 @@ impl super::Pages {
                 return None;
             }
             Command::Draft => {
-                if let Some(chat) = &self.chat {
+                if let Some(chat) = &self.chat
+                    && chat.offers_draft(client)
+                {
                     if chat.draft.is_some() || chat.writing {
                         P::Mode { mode: if chat.mode == Mode::Chat { Mode::Split } else { Mode::Chat } }
                     } else {
@@ -366,7 +368,10 @@ impl super::Pages {
         }
         let words = self.terminal_words();
         if command_words(words) {
-            if let Some(command) = Command::named(words) {
+            if let Some(command) = Command::named(words)
+                && (command != Command::Draft
+                    || if let Some(chat) = &self.chat { chat.offers_draft(client) } else { false })
+            {
                 return Sending::Command(self.terminal_act(env, client, Act::Run { command }, out));
             }
             let words = skein_lib::bytes::copy_of(words);

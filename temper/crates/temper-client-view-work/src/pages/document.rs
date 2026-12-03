@@ -40,10 +40,8 @@ pub(crate) fn style(mode: Mode) -> skein_ui::Style {
 }
 
 pub(crate) fn offers_group(root: &Domain, chat: &Chat, task: &c::Task) -> bool {
-    chat.draft.is_some()
-        || (task.result.is_none()
-            && !super::chats::ended(&task.chip)
-            && temper_client_domain::pages::chat_offers_draft(root, task))
+    temper_client_domain::pages::chat_offers_draft(root, task)
+        && (chat.draft.is_some() || (task.result.is_none() && !super::chats::ended(&task.chip)))
 }
 
 pub(crate) fn seg(b: &mut Builder, chat: &Chat, words: &Words, bindings: &mut Bindings) {
@@ -99,11 +97,7 @@ pub fn pane(
     b.style(look::DOC_INNER);
     b.open(Role::Paragraph);
     b.style(look::DOC_PATH);
-    if super::chat::asking(root) {
-        proposal_line(b, chat, words, times);
-    } else {
-        b.text(Run::Plain, &words.say(Word::DraftPath, &[Hole::Name(document::slug(&draft.title))]));
-    }
+    proposal_line(b, chat, words, times);
     if let Some(doing) = doing(chat, words, times) {
         path_right(b, words, &doing);
     } else if let Some(changed) = draft.changed {
@@ -190,11 +184,7 @@ fn empty_chat(
     bindings: &mut Bindings,
 ) {
     if chat.mode != Mode::Chat {
-        let path = if super::chat::asking(root) {
-            words.say(Word::DraftNotYet, &[Hole::Number(chat.task)])
-        } else {
-            words.say(Word::DraftFile, &[Hole::Name(document::slug(b""))])
-        };
+        let path = words.say(Word::DraftNotYet, &[Hole::Number(chat.task)]);
         let can_write = !chat.writing
             && task.result.is_none()
             && !super::chats::ended(&task.chip)
@@ -304,12 +294,9 @@ pub(crate) fn write(call: &c::Call) -> Option<NoteWrite> {
     document::tool_write(call.tool.bytes(), call.outcome.as_ref()?.bytes())
 }
 
-pub(crate) fn tool_line(b: &mut Builder, call: &c::Call, chat: Option<&Chat>, words: &Words, bindings: &mut Bindings) {
+pub(crate) fn tool_line(b: &mut Builder, call: &c::Call, chat: &Chat, words: &Words, bindings: &mut Bindings) {
     let Some(write) = write(call) else { return };
-    let draft = match chat {
-        Some(chat) => chat.draft.as_ref(),
-        None => None,
-    };
+    let draft = chat.draft.as_ref();
     let name = document::slug(match draft {
         Some(draft) => &draft.title,
         None => b"",

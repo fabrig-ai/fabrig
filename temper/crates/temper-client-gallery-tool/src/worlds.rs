@@ -512,18 +512,6 @@ pub(super) fn chat_work_world(name: &str) -> Domain {
     }
     root
 }
-pub(super) fn drafts_world() -> Domain {
-    world_in_layout(
-        Reference,
-        Address::Chats { filter: temper_client_domain::ChatsFilter::Drafts },
-        Then::Shown,
-        false,
-        Some("chats-drafts"),
-        None,
-        false,
-    )
-    .0
-}
 pub(super) fn linked_chat_world(w: World, address: Address) -> Domain {
     world_in_layout(
         w,
@@ -777,11 +765,6 @@ fn world_in_layout(
             me.projects.get_mut(0).expect("project").templates.get_mut(0).expect("chat template").grace =
                 Some(Duration::from_secs(5));
         }
-        if matches!(then, Then::Mode(_) | Then::DraftEmpty) {
-            let templates = me.projects.get(0).expect("draft project").templates.clone();
-            ask_frame(&mut me);
-            me.projects.get_mut(0).expect("draft project").templates = templates;
-        }
         if settings_chat.is_some() {
             settings_chat_frame(&mut me);
         }
@@ -848,7 +831,7 @@ fn world_in_layout(
                             } else if query.tracked == Some(true) {
                                 goal_window(w, window, goals)
                             } else {
-                                task_window(w, window, goals == Some("chats-drafts"))
+                                task_window(w, window)
                             };
                             if asking_chat {
                                 for row in tasks.rows.iter_mut() {
@@ -950,7 +933,7 @@ fn world_in_layout(
                                 pending: List::with_capacity(0),
                             })))
                         }
-                        c::Subject::Chips { tasks } if matches!(goals, Some("chat-goal-linked" | "chats-drafts")) => {
+                        c::Subject::Chips { tasks } if matches!(goals, Some("chat-goal-linked")) => {
                             let mut chips = List::with_capacity(tasks.len());
                             for number in &tasks {
                                 let mut chip = document(w, 1).chip;
@@ -1041,10 +1024,8 @@ fn world_in_layout(
                             family_page(&mut root, read, wire::limit_holds_answer(&answer), &mut out);
                         }
                         v1::Read::Setting(setting) => {
-                            let drafts =
-                                matches!(then, Then::Mode(_) | Then::DraftEmpty) || goals == Some("chats-drafts");
-                            if setting.kind == 7 && (goals.is_some() || drafts) {
-                                project_ways(&mut root, read, drafts, goals.is_some(), false, &mut out);
+                            if setting.kind == 7 && goals.is_some() {
+                                project_ways(&mut root, read, false, true, false, &mut out);
                                 continue;
                             }
                             let bytes = settings.and_then(|name| {
@@ -1180,7 +1161,7 @@ fn world_in_layout(
                             );
                             continue;
                         }
-                        w::Watch::Dismissed if matches!(goals, Some("chat-goal-linked" | "chats-drafts")) => {
+                        w::Watch::Dismissed if matches!(goals, Some("chat-goal-linked")) => {
                             let mut dismissed = List::with_capacity(1);
                             dismissed
                                 .push(w::PersonFact::GoalFrom(w::GoalFrom {
@@ -1799,7 +1780,7 @@ fn task_line(t: c::Task) -> c::TaskLine {
         conversation: None,
     }
 }
-fn chat_rows(w: World, ended: bool, drafts: bool) -> List<c::TaskLine> {
+fn chat_rows(w: World, ended: bool) -> List<c::TaskLine> {
     let numbers: &[u64] = match (w, ended) {
         (Reference | FirstRun { step: 2 | 3 }, false) | (Solo, true) => &[1],
         (Reference, true) => &[3, 2],
@@ -1810,16 +1791,7 @@ fn chat_rows(w: World, ended: bool, drafts: bool) -> List<c::TaskLine> {
     let mut rows = List::with_capacity(u32::try_from(numbers.len()).expect("small chats"));
     for number in numbers {
         let mut row = task_line(document(w, *number));
-        let document = if drafts {
-            match number {
-                1 => Some(b"Away mode".as_slice()),
-                3 => Some(b"Report format".as_slice()),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        row.parts = List::from_boxed(Box::new([documents::chat_part(document)]));
+        row.parts = List::from_boxed(Box::new([documents::chat_part(None)]));
         rows.push(row).expect("row");
     }
     rows
@@ -2004,8 +1976,6 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
                 && *scope == (c::NoteScope::Task { project: PROJECT, task: 10 })
             {
                 asking_note(scope)
-            } else if matches!(then, Then::Mode(_)) && *scope == (c::NoteScope::Task { project: PROJECT, task: 1 }) {
-                chat_note(scope)
             } else {
                 goal_notes(w, scope)
             },
@@ -2035,7 +2005,7 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
             ended_mark: 0,
             live: List::with_capacity(0),
             live_after: None,
-            ended: c::EndedGroup::Rows { rows: ended_rows(w, goals == Some("chats-drafts")), after: None, cut: false },
+            ended: c::EndedGroup::Rows { rows: ended_rows(w), after: None, cut: false },
         }))),
         c::Read::Task { task: number } => Some(c::ReadValue::Task(Box::new(shown_task(w, *number, then)))),
         c::Read::ActivityBeside { .. } => Some(c::ReadValue::Activity(Box::new(c::ActivityPage {
@@ -2047,9 +2017,7 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
         c::Read::Activity { task: number, before } => Some(c::ReadValue::Activity(Box::new(
             if matches!(then, Then::Mode(_) | Then::DraftEmpty) && *number == 10 {
                 asking_activity()
-            } else if then == Then::DraftEmpty && *number == 1 {
-                c::ActivityPage { rows: List::with_capacity(0), before: None, after: None, cut: false }
-            } else if matches!(then, Then::Mode(_)) && *number == 1 {
+            } else if goals == Some("chat-goal-linked") && *number == 1 {
                 chat_activity()
             } else {
                 activity_window(w, *number, before.as_ref())
@@ -4472,8 +4440,8 @@ fn base_task(number: u64, title: &str) -> c::Task {
         run_wait: None,
     }
 }
-fn task_window(w: World, window: u32, drafts: bool) -> c::Tasks {
-    let all = chat_rows(w, false, drafts);
+fn task_window(w: World, window: u32) -> c::Tasks {
+    let all = chat_rows(w, false);
     let mut rows = List::with_capacity(window);
     for row in &all {
         if rows.len() < window {
@@ -4482,8 +4450,8 @@ fn task_window(w: World, window: u32, drafts: bool) -> c::Tasks {
     }
     c::Tasks { more: all.len() > rows.len(), rows, ended_mark: 0 }
 }
-fn ended_rows(w: World, drafts: bool) -> List<c::TaskLine> {
-    let all = chat_rows(w, true, drafts);
+fn ended_rows(w: World) -> List<c::TaskLine> {
+    let all = chat_rows(w, true);
     let mut rows = List::with_capacity(limits().client.domain.rows);
     for row in &all {
         if rows.len() < rows.capacity() {
@@ -4598,7 +4566,7 @@ fn activity_window(w: World, task: u64, before: Option<&c::Cursor>) -> c::Activi
 #[expect(clippy::too_many_lines, reason = "the task fixture holds each confirmation's run, delegate and effect facts")]
 fn shown_task(w: World, task: u64, then: Then) -> c::Task {
     let mut t = document(w, task);
-    if matches!(then, Then::Mode(_) | Then::DraftEmpty) && task == 1 {
+    if matches!(then, Then::Mode(_)) && task == 1 {
         t.chip.title = doc("Away mode, draft");
         t.chip.phase = c::Phase::Idle;
         let (phase, details) = owner(&mut t.chip);
@@ -4608,7 +4576,7 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
         t.result = None;
         t.acts = offers(&[c::ActKind::Message, c::ActKind::Stop, c::ActKind::Cancel]);
         t.waits_on = c::WaitsOn::Party { whom: c::Whom::Person(73), entries: 1, task: 1, kind: c::WaitedFor::Question };
-        t.activity = if then == Then::DraftEmpty { 0 } else { 2 };
+        t.activity = 2;
         t.spec = c::SpecificationDocument::complete(c::Specification {
             asks: false,
             words: text("Let’s draft away mode: a setting, limits I set, and decided for you with an overturn."),
@@ -5759,50 +5727,6 @@ pub(super) fn home_add_sheet(root: &mut Domain, copies: bool) {
         },
         &mut Queue::uncapped(),
     );
-}
-
-fn chat_note(scope: &c::NoteScope) -> c::NotePage {
-    let mut page = asking_note(scope);
-    let note = page.rows.get_mut(0).expect("one document");
-    note.description = doc("Away mode");
-    note.revision = c::Revision { value: 2 };
-    note.writer = c::NoteAuthor::Task { task: 1, attempt: 1 };
-    note.body = c::DocumentText::complete(c::Text::new(Box::from("# Away mode
-
-Draft, 2026-11-03, with the user.
-
-## 1. In one page
-
-- A setting, per project or for all: away until a time, or until turned off.
-- While away, agents decide what they would ask, within the kinds the project allows (section 3).
-- Each decision shows as decided for you, with Overturn while it is cheap (section 4).
-- Coming back opens on what was decided (section 5).
-
-## 2. The setting
-
-The switch sits beside the person’s name, on the laptop and on the phone. On, it reads “Away until 08:00”; the time comes from the quiet hours, or one the person picks.
-
-## 3. What agents may decide
-
-- Implementation choices within a task’s spec.
-- Retries, and splitting a failing task.
-- A design document’s wording, not its decisions.
-- Adding a dependency: off unless turned on.
-- Always wait, fixed: budgets, sign-ins, machines, what is hard to reverse.
-
-## 4. Decided for you
-
-Each decision keeps the question, the choice taken and why. It shows in Needs you as decided, with Overturn while overturning is cheap: before its change lands. Overturning asks the question again.
-
-## 5. Coming back
-
-Home opens on what was decided, then what still needs you. Turning away off is the person’s; it never turns itself off.
-
-## Open questions
-
-1. How long can a decision be overturned after its change landed?
-".as_bytes()), limits().client.domain.long_text).expect("chat document"));
-    page
 }
 
 fn chat_activity() -> c::ActivityPage {

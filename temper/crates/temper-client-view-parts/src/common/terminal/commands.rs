@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use temper_client_domain::{
-    Address, Domain,
+    Domain,
     pages::{
         chat, chats,
         terminal::{self, Command, Note},
@@ -67,54 +67,13 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
         Command::Model => crate::choice::changeable(root, task),
         Command::Effort => crate::choice::changeable(root, task) && efforts(root),
         Command::Speed => crate::choice::changeable(root, task) && speeds(root),
-        Command::Draft => {
-            if let Some(chat) = root.pages().chat() {
-                chat.draft.is_some()
-                    || chat.writing
-                    || match task {
-                        Some(task) => {
-                            task.result.is_none()
-                                && !chats::ended(&task.chip)
-                                && temper_client_domain::pages::chat_offers_draft(root, task)
-                        }
-                        None => false,
-                    }
-            } else {
-                match root.pages().address() {
-                    Address::NewChat
-                    | Address::Chat { .. }
-                    | Address::Talk { .. }
-                    | Address::Ask { .. } | Address::Tell { .. }
-                    | Address::AllHome
-                    | Address::Inbox { .. }
-                    | Address::Chats { .. }
-                    // page-view: draw Remembered.
-                    | Address::Told
-                    | Address::Remembered
-                    | Address::Members
-                    | Address::Limits
-                    | Address::Accounts
-                    | Address::Forges
-                    | Address::ConnectForge { .. }
-                    | Address::ConnectModel { .. }
-                    | Address::Welcome { .. }
-                    | Address::Task { .. }
-                    | Address::Work { .. }
-                    | Address::Goals { .. }
-                    | Address::Waits { .. }
-                    | Address::Home { .. }
-                    | Address::Changes { .. }
-                    | Address::Team { .. }
-                    | Address::Settings { .. }
-                    | Address::Models { .. }
-                    | Address::Builders { .. }
-                    | Address::Role { .. }
-                    | Address::Rule { .. }
-                    | Address::Repositories { .. }
-                    | Address::Adopt { .. } => false,
-                }
+        Command::Draft => match (root.pages().chat(), task) {
+            (Some(chat), Some(task)) => {
+                temper_client_domain::pages::chat_offers_draft(root, task)
+                    && (chat.draft.is_some() || chat.writing || (task.result.is_none() && !chats::ended(&task.chip)))
             }
-        }
+            (Some(_), None) | (None, _) => false,
+        },
         Command::Pause => match (task, root.pages().me(root.client())) {
             (Some(task), Some(me)) => !chat::paused(&task.chip, me) && chat::allowed(task, c::ActKind::Stop),
             (Some(task), None) => chat::allowed(task, c::ActKind::Stop),

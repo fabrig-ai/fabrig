@@ -27,7 +27,7 @@ fn a_chats_reply_shows_as_it_is_written_then_as_its_committed_turn() {
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
     world.person(
         person,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 see(Find::named(Role::TextArea, b"What do you want done?")),

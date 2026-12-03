@@ -88,7 +88,7 @@ fn a_switch_turned_off_and_back_holds_across_a_reload() {
     super::model::follow(
         &mut world,
         chat,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 super::model::see(Role::Button, b"Sonnet 5.5"),
@@ -276,7 +276,7 @@ fn a_models_list_arrives_fails_narrows_and_keeps_the_persons_switch() {
     super::model::follow(
         &mut world,
         chat,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 super::model::see(Role::Button, b"Sonnet 5.5"),

@@ -66,9 +66,9 @@ pub fn activity(outcomes: &[&str]) -> c::ActivityPage {
 pub enum ProposalState {
     Ordinary,
     DesignSession,
-    DraftOffered,
-    EndedDraftOffered,
-    UnsendableDraftOffered,
+    LegacyWithDrafts,
+    EndedAsk,
+    UnsendableAsk,
     NotProposed,
     Waiting,
     Accepted,
@@ -101,9 +101,7 @@ pub fn activity_root_at_limits(
     state: ProposalState,
     limits: d::Limits,
 ) -> d::Domain {
-    let drafts = state == ProposalState::DraftOffered
-        || state == ProposalState::EndedDraftOffered
-        || state == ProposalState::UnsendableDraftOffered;
+    let drafts = state == ProposalState::LegacyWithDrafts || state == ProposalState::DesignSession;
     let ways = d::forge::ways::Ways { drafts, ..d::forge::ways::Ways::STOCK };
     let (mut root, me_watch, watch, _, _, _, _, _, _) = f::root_at_with_values(
         d::Address::Chat { task: TASK },
@@ -128,13 +126,9 @@ pub fn activity_root_at_limits(
             template.number = 6;
             template.executor = c::TemplateExecutor::Charter(12);
         }
-        if state == ProposalState::DraftOffered
-            || state == ProposalState::EndedDraftOffered
-            || state == ProposalState::UnsendableDraftOffered
-        {
-            let template = me.projects.get_mut(0).unwrap().templates.get_mut(1).unwrap();
-            template.tracked = Some(1);
-            template.flags.conversation = false;
+        if state == ProposalState::LegacyWithDrafts {
+            let project = me.projects.get_mut(0).unwrap();
+            project.templates = List::from_boxed(Box::new([project.templates.get(0).unwrap().clone()]));
         }
         d::step(
             &mut root,
@@ -149,17 +143,14 @@ pub fn activity_root_at_limits(
             },
             &mut out,
         );
-        if state != ProposalState::DraftOffered
-            && state != ProposalState::EndedDraftOffered
-            && state != ProposalState::UnsendableDraftOffered
-        {
+        if state != ProposalState::LegacyWithDrafts {
             let charter = if state == ProposalState::DesignSession { 12 } else { 1 };
             task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
         }
-        if state == ProposalState::UnsendableDraftOffered {
+        if state == ProposalState::UnsendableAsk {
             task.acts.clear();
         }
-        if state == ProposalState::EndedDraftOffered {
+        if state == ProposalState::EndedAsk {
             task.chip.phase = c::Phase::Ended;
         }
     }
@@ -263,7 +254,9 @@ pub fn activity_root_at_limits(
             );
         }
     }
-    assert_eq!(root.pages().chat().unwrap().draft.is_some(), body.is_some());
+    let task = root.pages().chat().unwrap().task(root.client()).unwrap();
+    let offers_draft = d::pages::chat_offers_draft(&root, task);
+    assert_eq!(root.pages().chat().unwrap().draft.is_some(), body.is_some() && offers_draft);
     d::step(&mut root, &env, d::Event::Act { action: d::Action::Pages(Act::Mode { mode }) }, &mut out);
     root
 }
@@ -321,10 +314,5 @@ pub fn proposal_answer(state: ProposalState, departed: bool) -> c::ReadResult {
 
 #[must_use]
 pub fn offered(body: Option<&[u8]>, ended: bool) -> d::Domain {
-    document_root(
-        body,
-        Mode::Chat,
-        &[],
-        if ended { ProposalState::EndedDraftOffered } else { ProposalState::DraftOffered },
-    )
+    document_root(body, Mode::Chat, &[], if ended { ProposalState::EndedAsk } else { ProposalState::NotProposed })
 }

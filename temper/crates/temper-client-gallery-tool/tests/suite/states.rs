@@ -1328,7 +1328,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-chat-split",
-        heading: "T1 · Away mode, draft",
+        heading: "T10 · Ask temper",
         parts: &[
             Part::Pressed { name: "Night mode" },
             Part::Pressed { name: "Split" },
@@ -1338,7 +1338,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Button, name: "Show" },
             Part::Named { role: Role::TextArea, name: "Message" },
             Part::Named { role: Role::Paragraph, name: "Ctrl+\\ switches the draft" },
-            Part::Named { role: Role::Region, name: "Away mode" },
+            Part::Named { role: Role::Region, name: "How Hello works" },
         ],
     },
     Holds {
@@ -1477,17 +1477,17 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "chat-terminal-draft",
-        heading: "T1 · Away mode, draft",
+        heading: "T10 · Ask temper",
         parts: &[Part::Named { role: Role::Button, name: "Exit" }, Part::Pressed { name: "Draft" }],
     },
     Holds {
         name: "chat-terminal-commands",
-        heading: "T1 · Away mode, draft",
+        heading: "T10 · Ask temper",
         parts: &[Part::Named { role: Role::Button, name: "Exit" }, Part::Named { role: Role::Menu, name: "Commands" }],
     },
     Holds {
         name: "chat-terminal-model",
-        heading: "T1 · Away mode, draft",
+        heading: "T10 · Ask temper",
         parts: &[
             Part::Named { role: Role::Button, name: "Exit" },
             Part::Named { role: Role::Menu, name: "Model. A change applies from the next turn." },
@@ -1495,7 +1495,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "chat-terminal-light",
-        heading: "T1 · Away mode, draft",
+        heading: "T10 · Ask temper",
         parts: &[
             Part::Named { role: Role::Button, name: "Exit" },
             Part::Named { role: Role::Paragraph, name: "Font: IBM Plex Mono." },
@@ -1511,7 +1511,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "chat-terminal",
-        heading: "T1 · Away mode, draft",
+        heading: "T10 · Ask temper",
         parts: &[
             Part::Named { role: Role::Button, name: "Exit" },
             Part::Named { role: Role::Paragraph, name: "/ for commands" },
@@ -1720,7 +1720,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Button, name: "Resume" },
             Part::Named { role: Role::Button, name: "Close" },
             Part::Named { role: Role::Status, name: "Paused" },
-            Part::Text { text: "Sending resumes this chat. · Ctrl+\\ switches the draft" },
+            Part::Text { text: "Sending resumes this chat." },
             Part::Absent { role: Role::Button, name: "Pause" },
             Part::Absent { role: Role::Status, name: "Applied" },
         ],
@@ -1741,21 +1741,6 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Menu, name: "Robin" },
             Part::Named { role: Role::MenuItem, name: "Accounts" },
             Part::Named { role: Role::MenuItem, name: "Sign out" },
-        ],
-    },
-    Holds {
-        name: "rail-new-menu",
-        heading: "",
-        parts: &[
-            Part::Named { role: Role::Menu, name: "New draft or change" },
-            Part::Named { role: Role::MenuItem, name: "Ask temper" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
-            Part::Described {
-                role: Role::MenuItem,
-                name: "Draft",
-                description: "A design session that ends in a goal, best had in the terminal.",
-            },
-            Part::Described { role: Role::MenuItem, name: "Change", description: "Ask for one change." },
         ],
     },
     Holds {
@@ -1988,16 +1973,6 @@ static HOLDS: [Holds; samples::N] = [
         name: "goal-no-report",
         heading: "Six of nine tasks done.",
         parts: &[Part::Text { text: "running" }, Part::Named { role: Role::Figure, name: "6 landed of 9" }],
-    },
-    Holds {
-        name: "chat-draft-empty",
-        heading: "T1 · Away mode, draft",
-        parts: &[
-            Part::Named { role: Role::Region, name: "Draft" },
-            Part::Named { role: Role::Paragraph, name: "The draft appears here as you write it together." },
-            Part::Absent { role: Role::Button, name: "+ Draft" },
-            Part::Named { role: Role::Button, name: "Write it up from this chat" },
-        ],
     },
     Holds {
         name: "ask-chat-draft-empty",
@@ -2766,10 +2741,7 @@ static HOLDS: [Holds; samples::N] = [
     Holds {
         name: "home-chats-sentence",
         heading: "Nothing has landed yet.",
-        parts: &[Part::Named {
-            role: Role::Paragraph,
-            name: "A chat suits one change. For bigger work, a chat can write a draft beside it.",
-        }],
+        parts: &[Part::Named { role: Role::Paragraph, name: "A chat suits one change." }],
     },
     Holds {
         name: "home-begin-both-left",
@@ -4231,19 +4203,6 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
-        name: "chat-draft-chat",
-        heading: "T1 · Away mode, draft",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Chat" },
-            Part::Named { role: Role::Button, name: "Split" },
-            Part::Named { role: Role::Button, name: "Draft" },
-            Part::Named { role: Role::Button, name: "Show" },
-            Part::Named { role: Role::TextArea, name: "Message" },
-            Part::Named { role: Role::Paragraph, name: "Ctrl+\\ switches the draft" },
-            Part::Absent { role: Role::Heading { level: 2 }, name: "Away mode" },
-        ],
-    },
-    Holds {
         name: "chat-goal-linked",
         heading: "T1 · Away mode, draft",
         parts: &[
@@ -4251,32 +4210,6 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Paragraph, name: "Started goal" },
             Part::Named { role: Role::Link, name: "Open" },
             Part::Absent { role: Role::Button, name: "Start goal…" },
-        ],
-    },
-    Holds {
-        name: "chat-draft-split",
-        heading: "T1 · Away mode, draft",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Chat" },
-            Part::Named { role: Role::Button, name: "Split" },
-            Part::Named { role: Role::Button, name: "Draft" },
-            Part::Named { role: Role::Button, name: "Show" },
-            Part::Named { role: Role::TextArea, name: "Message" },
-            Part::Named { role: Role::Paragraph, name: "Ctrl+\\ switches the draft" },
-            Part::Named { role: Role::Region, name: "Away mode" },
-        ],
-    },
-    Holds {
-        name: "chat-draft-draft",
-        heading: "T1 · Away mode, draft",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Chat" },
-            Part::Named { role: Role::Button, name: "Split" },
-            Part::Named { role: Role::Button, name: "Draft" },
-            Part::Named { role: Role::Button, name: "Show" },
-            Part::Named { role: Role::TextArea, name: "Message" },
-            Part::Named { role: Role::Paragraph, name: "Ctrl+\\ switches the draft" },
-            Part::Named { role: Role::Region, name: "Away mode" },
         ],
     },
     Holds {
@@ -4401,18 +4334,8 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Talk to an agent.",
         parts: &[
             Part::Text { text: "No repository yet" },
-            Part::Text { text: "Chats in Hello talk and plan, but change no code until a repository is in." },
+            Part::Text { text: "A chat in Hello starts once a repository is in, in its own copy of it." },
             Part::Named { role: Role::Link, name: "Adopt a repository" },
-        ],
-    },
-    Holds {
-        name: "chats-drafts",
-        heading: "Talk to an agent",
-        parts: &[
-            Part::Named { role: Role::Button, name: "Drafts" },
-            Part::Text { text: "writes away-mode.md" },
-            Part::Named { role: Role::Link, name: "Away mode" },
-            Part::Chats { live: 1, closed: 1 },
         ],
     },
     Holds { name: "chats-live", heading: "Talk to an agent", parts: &[Part::Chats { live: SOLO_LIVE, closed: 0 }] },
@@ -4475,7 +4398,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "What gallery works on.",
         parts: &[
             Part::Named { role: Role::Text, name: "No repository yet" },
-            Part::Text { text: "Chats in gallery talk and plan, but change no code until a repository is in." },
+            Part::Text { text: "A chat in gallery starts once a repository is in, in its own copy of it." },
             Part::Named { role: Role::Link, name: "Add repositories" },
         ],
     },
@@ -5182,14 +5105,14 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
 ];
-const SPENDS: [(&str, Role, &str); 53] = [
+const SPENDS: [(&str, Role, &str); 49] = [
     ("chat-view-way", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-proposal", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-charter", Role::Paragraph, "0 spent · of 40"),
     ("chat-terminal-proposal", Role::Paragraph, "0 spent · of 40"),
-    ("chat-terminal", Role::Paragraph, "1 spent · of 40"),
-    ("chat-terminal-draft", Role::Paragraph, "1 spent · of 40"),
-    ("chat-terminal-light", Role::Paragraph, "1 spent · of 40"),
+    ("chat-terminal", Role::Paragraph, "0 spent · of 40"),
+    ("chat-terminal-draft", Role::Paragraph, "0 spent · of 40"),
+    ("chat-terminal-light", Role::Paragraph, "0 spent · of 40"),
     ("chat-terminal-closed", Role::Paragraph, "1 spent · of 40"),
     ("chat-terminal-working", Role::Paragraph, "1 spent · of 40"),
     ("chat-model-fixed", Role::Paragraph, "70 spent · of 101472"),
@@ -5218,10 +5141,6 @@ const SPENDS: [(&str, Role, &str); 53] = [
     ("chat-held-task", Role::Paragraph, "0 spent · of 40"),
     ("chat-reference-T1", Role::Paragraph, "6 spent · of 100"),
     ("chat-solo-T1", Role::Paragraph, "1 spent · of 40"),
-    ("chat-draft-chat", Role::Paragraph, "1 spent · of 40"),
-    ("chat-draft-empty", Role::Paragraph, "1 spent · of 40"),
-    ("chat-draft-split", Role::Paragraph, "1 spent · of 40"),
-    ("chat-draft-draft", Role::Paragraph, "1 spent · of 40"),
     ("chat-goal-linked", Role::Paragraph, "1 spent · of 40"),
     ("chat-solo-T6", Role::Paragraph, "1 spent · of 40"),
     ("chat-working", Role::Paragraph, "1 spent · of 40"),

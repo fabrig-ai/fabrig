@@ -49,8 +49,8 @@
   - *The bar* (`README.md`, 1, *A chat's bar*; the look request `chat-bar`,
     2026-11-12): at its far right, `.seg`, a group named "The
     draft", "Chat", "Split" and "Draft", each its icon (`chat.svg`, `split.svg`,
-    `doc.svg`), the chosen `aria-pressed`, on every chat with a document, and on
-    one with none while `chat_offers_draft` and the chat hasn't ended: where
+    `doc.svg`), the chosen `aria-pressed`, on every Ask temper chat with a document, and on
+    one with none while it hasn't ended: where
     "+ Draft" stood, which no bar draws now. `NewChat` draws none. `Ask`,
     before an Ask temper chat's first message, has nothing to write up and
     draws none. `Ctrl+\`, skein's primary key (⌘ on a Mac), steps through
@@ -64,7 +64,7 @@
     the chat's own close, which stays in Chats, Closed, its conversation and
     document kept, and opens `Ask { project }`. The composer's hint gains
     " · Ctrl+\ switches the draft" while the group shows.
-  - *The layout,* one for both kinds of chat, from `configure-chat-draft`'s rules:
+  - *The layout,* from `configure-chat-draft`'s rules:
     `temper-mode-chat`, `-split` and `-draft` on the session. Chat: the
     conversation alone. Split: the conversation and the document in two halves, the
     document on white behind a rule, the rail folded to a 56-pixel strip holding the

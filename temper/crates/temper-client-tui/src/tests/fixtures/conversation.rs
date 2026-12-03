@@ -274,7 +274,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
     step(&mut root, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } });
     let mut out = Queue::uncapped();
     let mut me = f::me(&[if input.copy.is_some() { b"hello" } else { b"Hello" }]);
-    if input.session || input.asking {
+    if input.session || input.asking || input.draft {
         let mut template = crate::tests::foot::template(if input.session { 6 } else { 5 });
         template.executor = c::TemplateExecutor::Charter(if input.session { 12 } else { 1 });
         me.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template]));
