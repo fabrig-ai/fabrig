@@ -32,5 +32,4 @@ and its stops' tokens on its mark's; `Scene::mark_fade` gives it back.
 `a_fade_is_taken_or_refused_as_ui_md_says` and the golden scene hold
 it. A fill's, a radial and other marks' fades are `README.md`, section 15's.
 
-- **Not yet:** 6.1: no ← or → shortcut (`Shortcut::LEFT`, `Shortcut::RIGHT`), and Escape reaches no form that folds away outside the focus [in flight: change 31422].
 - **Departs:** none.
