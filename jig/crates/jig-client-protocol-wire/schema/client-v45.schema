@@ -13,7 +13,8 @@ family jig-client-wire 44
 # Create.tasks: jig_client_domain::Limits::document_bytes, capped at 1048576 bytes.
 # Charter.instructions: jig_client_domain::Limits::document_bytes, capped at 1114240 bytes.
 # Settings request pieces: jig_client_domain::Limits::ask_bytes, capped at 1114240 bytes.
-# Charter.alternatives, PolicyEditTemplates.overrides, SettingModel.efforts and SettingPolicy.templates: jig_client_domain::Limits::rows, capped at 16.
+# Charter.alternatives and Overlay.alternatives: wire ceiling 63, the engine settings' alternatives bound, never rows.
+# PolicyEditTemplates.overrides, SettingModel.efforts and SettingPolicy.templates: jig_client_domain::Limits::rows, capped at 16.
 # ModelSetNames.names and SettingModel.name: jig_client_domain::Limits::text, capped at 4096 bytes.
 # SettingModel.program, effort and efforts item bytes: jig_client_domain::Limits::text, capped at 32 bytes.
 # SettingsDocument.settings: jig_client_domain::Limits::document_bytes, capped at 256 settings.

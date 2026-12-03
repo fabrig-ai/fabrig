@@ -88,9 +88,14 @@ fn text(world: &mut ClientWorld, agent: ClientId, words: &[&[u8]]) -> String {
 }
 
 pub(super) fn propose(member: bool, items: Option<Box<[s::Item]>>) -> (ClientWorld, ClientId, u64, String) {
-    propose_in(fixtures::asking_world(fixtures::SEED, member), items)
+    let reason = if items.is_some() { b"Show drafts, goals and changes.".as_slice() } else { REASON.as_bytes() };
+    propose_in(fixtures::asking_world(fixtures::SEED, member), items, reason)
 }
-fn propose_in(mut world: ClientWorld, items: Option<Box<[s::Item]>>) -> (ClientWorld, ClientId, u64, String) {
+fn propose_in(
+    mut world: ClientWorld,
+    items: Option<Box<[s::Item]>>,
+    reason: &[u8],
+) -> (ClientWorld, ClientId, u64, String) {
     let agent = fixtures::asking_agent(&mut world);
     let started = call(
         &mut world,
@@ -124,7 +129,6 @@ fn propose_in(mut world: ClientWorld, items: Option<Box<[s::Item]>>) -> (ClientW
     let Some(s::Value::Charter(mut charter)) = charter.value else { panic!("charter 1") };
     assert_eq!(charter.policy.waiting, Duration::from_secs(1));
     charter.policy.waiting = Duration::from_secs(2);
-    let reason = if items.is_some() { b"Show drafts, goals and changes.".as_slice() } else { REASON.as_bytes() };
     let items = items.unwrap_or_else(|| {
         Box::new([s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Charter(charter)) }])
     });
@@ -443,6 +447,165 @@ fn an_asking_proposal_of_a_projects_ways_reaches_its_needs_and_its_rail() {
         skein_fake_person::Find::named(skein_ui::Role::Paragraph, "✓ Accepted · new work follows it".as_bytes()),
     );
 }
+// The wire and standard engine profiles admit 63; the incident carried 32.
+const ALTERNATIVES: u32 = 63;
+const INCIDENT_ALTERNATIVES: u32 = 32;
+const WIDE_PROPOSAL: &[u8] = b"Name the charter's alternative models";
+// Stock models occupy catalogue numbers 1 through 32 (jig's settings-catalogue.md, 1).
+const STOCK_MODELS: u32 = 32;
+// The encoded charter with 63 short model names fits in an 8 KiB review value.
+const REVIEW_BYTES: u32 = 8192;
+
+fn alternative_name(number: u32) -> String {
+    format!("alternative-{number}")
+}
+
+fn wide_catalogue() -> (ClientWorld, engine::Charter) {
+    use temper_engine_domain_world::{
+        direct::Driver, fixtures::account_rows, oracle::config::copy, protocol, store::Store,
+    };
+
+    let mut limits = fixtures::terminal::limits();
+    // `with_engine` prices reviews against its default client's text; the person binds below at native limits.
+    limits.client.domain.text = REVIEW_BYTES;
+    limits.client.domain.long_text = limits.client.domain.long_text.max(REVIEW_BYTES);
+    limits.client.domain.turn_text = limits.client.domain.turn_text.max(REVIEW_BYTES);
+    let asking = Joint::with_asking(fixtures::SEED, limits, false);
+    let mut bounds = asking.engine.env.limits;
+    bounds.settings.alternatives = ALTERNATIVES;
+    bounds.documents.text_bytes = REVIEW_BYTES;
+    // Restore includes the pending charter with all its owned models, not just the stock assignment.
+    bounds.loads.transcript_bytes = temper_client_world::front::engine_limits().loads.transcript_bytes;
+    let mut config = asking.engine.restart_configuration();
+    let charter = config.core.defaults.charters[0].clone();
+    let main = &charter.policy.model;
+    let model = |number| s::CatalogueModel {
+        number,
+        model: if number == 1 {
+            main.clone()
+        } else {
+            engine::Model { name: alternative_name(number - 1).into_bytes().into_boxed_slice(), ..main.clone() }
+        },
+        source: if number <= STOCK_MODELS { s::ModelSource::Stock } else { s::ModelSource::Person },
+        first_read: None,
+        shown: None,
+        description: None,
+        picker: false,
+        withdrawn: false,
+        estimated: false,
+    };
+    config.core.defaults.models = (1..=STOCK_MODELS).map(model).collect();
+    config.core.settings.models = config.core.defaults.models.iter().map(|row| row.model.clone()).collect();
+    let ask = &config.core.defaults.charters[1].policy;
+    let mut worker = temper_engine_domain_world::protocol::bounds();
+    worker.turns = ask.turns;
+    worker.time = ask.time;
+    worker.message_bytes = bounds.tasks.message_bytes;
+    let mut started = Driver::cold(Store::with_limits(&bounds), copy(&config), &bounds);
+    started.settle();
+    let mut store = started.take_store();
+    // The other half of the 64-model catalogue is owned settings, never stock defaults.
+    store.seed(
+        (STOCK_MODELS + 1..=ALTERNATIVES + 1)
+            .map(|number| {
+                engine::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Settings(
+                    s::Record::Changed {
+                        setting: s::Setting::Model(number),
+                        changed: s::Changed { revision: 1, value: Some(s::Value::Model(Box::new(model(number)))) },
+                    },
+                )))
+            })
+            .chain(account_rows(&config.core.settings.llm_providers))
+            .collect(),
+        Box::new([]),
+    );
+    let mut front = Joint::with_engine(fixtures::SEED, &limits, store, [copy(&config), config], &bounds, 1);
+    // Offer room for the stock Ask temper run before it is started.
+    front.engine.send(protocol::lost(fixtures::QUESTION_WORKER));
+    front.engine.send(protocol::hello_with(fixtures::QUESTION_WORKER, 0, 1, worker, Box::new([])));
+    front.engine.settle();
+    let world = World::new(
+        jig_client_kit::harness::Settings {
+            seed: fixtures::SEED,
+            words: fixtures::decision_words(),
+            ..Default::default()
+        },
+        front,
+    );
+    (world, charter)
+}
+
+fn terminal_person(seed: u64) -> (temper_client_world::app::Root, temper_client_world::app::View) {
+    use temper_client_world::app::{Root, View};
+    let limits = fixtures::terminal::limits();
+    let words = fixtures::phrasebooks(&limits);
+    let bounds = fixtures::view_bounds(&limits, &words);
+    (
+        Root::Person(Box::new(temper_client_domain::unlinked(&limits, seed))),
+        View::Person(Box::new(temper_client_view::View::new(&bounds, &limits, words, fixtures::FORGE))),
+    )
+}
+
+fn wide_review(world: &ClientWorld, person: ClientId) -> &jig_client::contract::Charter {
+    use jig_client::contract as c;
+    let page = world.root(person).person().pages().inbox().expect("project inbox");
+    assert_eq!(page.cards.len(), 1, "one proposal in project Needs you");
+    let Some(c::ReadValue::Proposal(proposal)) = &page.cards.get(0).expect("proposal card").page else {
+        panic!("proposal document")
+    };
+    let c::ProposalAction::Settings(settings) = &proposal.action else { panic!("settings proposal") };
+    let review = settings.review.as_ref().expect("settings review");
+    let item = review.items.get(0).expect("charter review item");
+    let c::ReviewValue::Value(set) = &item.would_be else { panic!("review: {item:?}") };
+    let c::SettingValue::Charter(charter) = &set.value else { panic!("charter review") };
+    charter
+}
+
+fn live_link(world: &ClientWorld, person: ClientId) {
+    let link = world.root(person).person().client().link();
+    assert_eq!(link.state, jig_client::Link::Live, "{link:?}");
+    assert!(!link.unreadable, "{link:?}");
+}
+
+#[test]
+fn a_wide_charter_proposal_keeps_project_work_and_needs_live() {
+    use jig_client_kit::harness::Until;
+    use skein_fake_person::Find;
+    use skein_ui::Role;
+    use temper_client_domain::WorkFilter;
+
+    for count in [INCIDENT_ALTERNATIVES, ALTERNATIVES] {
+        let (world, mut charter) = wide_catalogue();
+        let expected: Vec<_> = (1..=count).map(alternative_name).collect();
+        charter.rest = true;
+        charter.policy.alternatives = expected
+            .iter()
+            .map(|name| engine::Model { name: name.as_bytes().into(), ..charter.policy.model.clone() })
+            .collect();
+        let item =
+            s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Charter(Box::new(charter))) };
+        let (mut world, _, _, _) = propose_in(world, Some(Box::new([item])), WIDE_PROPOSAL);
+        let limits = fixtures::terminal::limits();
+        world.front().next_client_limits(limits);
+        let person = world.client_with(fixtures::PARTY, Address::Home { project: PROJECT }, limits, terminal_person);
+        // Project Home shows the pending need in its rail; the card is on Needs you.
+        see(&mut world, person, Find::exactly_named(Role::Link, b"Needs you 1"));
+        world.go(person, Address::Work { project: PROJECT, filter: WorkFilter::All });
+        see(&mut world, person, Find::exactly_named(Role::Heading { level: 1 }, b"Nothing in flight yet."));
+        world.go(person, project_inbox(PROJECT));
+        see_proposal(&mut world, person);
+        assert_eq!(rail(&world, person, PROJECT), 1);
+        let found: Vec<_> = wide_review(&world, person).alternatives.iter().map(|model| model.name.bytes()).collect();
+        assert_eq!(found, expected.iter().map(String::as_bytes).collect::<Vec<_>>());
+        live_link(&world, person);
+        let after_retry =
+            world.now().saturating_add(limits.client.domain.backoff.first).saturating_add(fixtures::WITHIN);
+        let outcome = world.run(Until::Time(after_retry));
+        assert_eq!(outcome.verdict, skein_world::domain::Verdict::Passed, "{outcome:?}");
+        live_link(&world, person);
+    }
+}
+
 #[test]
 fn a_deployments_proposal_shows_in_each_project_its_owner_owns() {
     use jig_domain_people as people;
@@ -451,7 +614,7 @@ fn a_deployments_proposal_shows_in_each_project_its_owner_owns() {
     limits.client.domain.long_text = 4096;
     let front = Joint::with_asking_projects(fixtures::SEED, limits, false, 3);
     let world = World::new(jig_client_kit::harness::Settings { seed: fixtures::SEED, ..Default::default() }, front);
-    let (mut world, agent, _, _) = propose_in(world, None);
+    let (mut world, agent, _, _) = propose_in(world, None, REASON.as_bytes());
     let driver = &mut world.front().engine;
     let reply = skein_lib::ReplyTo::new(skein_lib::Token::new(2003));
     driver.send(engine::Event::Party(engine::PartyInput::SignedIn {

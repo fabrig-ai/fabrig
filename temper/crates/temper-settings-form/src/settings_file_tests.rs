@@ -34,6 +34,45 @@ fn coordinator() -> c::WakePolicy {
         timers: true,
     }
 }
+// The wire and standard engine profiles admit 63 alternatives beside the main model.
+const CHARTER_ALTERNATIVES: u32 = 63;
+
+#[expect(clippy::disallowed_macros, reason = "generate distinct model names for the settings file fixture")]
+fn charter_with_alternatives(count: u32) -> c::Charter {
+    let mut charter = charter(&charter_file(b""));
+    charter.alternatives = skein_lib::List::with_capacity(count);
+    for number in 1..=count {
+        let mut model = charter.model.clone();
+        let name = alloc::format!("model-{number}").into_bytes().into_boxed_slice();
+        model.name = c::Text::new(name, Limits::standard().settings.setting_model_name).expect("short model name");
+        charter.alternatives.push(model).expect("one slot per alternative");
+    }
+    charter
+}
+
+fn render_charter(value: &c::Charter) -> Box<[u8]> {
+    let item = c::SettingItem {
+        setting: c::Setting::Charter(c::SettingNumber { number: value.number }),
+        edit: c::SettingEdit::Set(c::SettingSet { value: c::SettingValue::Charter(Box::new(value.clone())) }),
+    };
+    file::render(&[item], &Limits::standard()).expect("settings file bytes fit")
+}
+
+#[test]
+fn a_settings_file_keeps_all_sixty_three_charter_alternatives() {
+    let expected = charter_with_alternatives(CHARTER_ALTERNATIVES);
+    assert_eq!(charter(&render_charter(&expected)), expected);
+}
+
+#[test]
+fn a_settings_file_refuses_one_past_the_alternatives_ceiling() {
+    let bytes = render_charter(&charter_with_alternatives(CHARTER_ALTERNATIVES + 1));
+    assert_eq!(
+        file::decode(&bytes, &Limits::standard()).unwrap_err().as_ref(),
+        b"settings file item 1: charter_alternatives: at most 63"
+    );
+}
+
 #[test]
 fn a_settings_file_charter_names_its_wake_policy() {
     assert_eq!(charter(&charter_file(COORDINATOR)).wake, coordinator());
