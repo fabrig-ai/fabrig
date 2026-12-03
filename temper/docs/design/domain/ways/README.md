@@ -4,7 +4,8 @@ Provisional, 2026-11-28, revised 2026-11-29, from `../../draft/ways.md`,
 sections 4, 5, 7 and 11, and `../../draft/ways-recipes.md`, sections 1
 to 4 (`../../draft/ways.execution.md`, W4, W5, W6, W7, W8 and W12), and
 revised 2026-12-03 from `../../draft/ways-only.md`, 3.2, 3.3, 4 and 6.2
-(its part O1), for one start and one default. How a piece
+(its part O1), for one start and one default, and from its 5.2 and 5.3
+(its part O2), for a role's `start`. How a piece
 of work picks a way when it starts, how temper resolves that way to the
 work's recipes at the project's repository revision, what the work
 records and starts from that record, the rule its changes add to the
@@ -366,10 +367,9 @@ as well, every time.
 - **What the work starts is made from the record,** never from the way
   looked up again: the start's task from the `start` recipe; a goal a
   person adds to the work's gathering, from its `gathers` recipe; a task
-  an agent starts with the `goal` tool, from the recipe its `delegates`
-  names; a change it starts with the `change` tool, from its change
-  recipe, the call's repository, branch, words and dependencies added;
-  and the change an accepted offer opens, from the change text the
+  an agent starts with `start`, from the recipe its `delegates` names, a
+  change's with the call's repository, words and dependencies added
+  (`../agent/tools-start.md`, 4); and the change an accepted offer opens, from the change text the
   offer keeps, rooted at the person and made along no edge
   (`../copies/offers.md`, 3.1). A delegate exit's accepted offer starts
   its way's work as a start does, from the way's recipes resolved at the
@@ -380,18 +380,20 @@ as well, every time.
   it only along an edge, within `at_most`, counting the creator's
   children of that recipe, live and ended
   (`jig/docs/design/domain/tasks/recipes.md`, 4).
-- **The tools name a recipe:** `change` and `goal` take `recipe`, a
-  name; left out, the one change recipe, or the one agent recipe, the
-  caller's recipe `delegates`. None, or several, is refused, naming the
-  recipes it may start (`../agent/tools-change.md`, 1;
-  `../agent/tools-goal.md`, 1). In work of no way, `recipe` is refused.
+- **`start` names a recipe:** `recipe`, a name; left out, the one
+  recipe the caller's recipe `delegates`, whatever its executor. None,
+  or several, is refused, naming the recipes it may start, which the
+  run's brief lists (`../agent/tools-start.md`, 4 and 5.2). A run of the
+  build before calls `change` or `goal` with `recipe`, each taking its
+  own executor's recipe. In work of no way, `recipe` is refused.
 - **A change's `into`:** `"parent"` is the branch the change's starter
-  holds; `"base"`, the landing branch of the call's repository. A call
-  naming another landing branch, or `branch: "mine"`, is refused in a
-  way: the recipe says where it lands. A catch-up's `merge` stays the
+  holds; `"base"`, the landing branch of the call's repository. `start`
+  names no landing and no branch, and a `change` call naming another
+  landing branch, or `branch: "mine"`, is refused in a way: the recipe
+  says where it lands. A catch-up's `merge` stays the
   starter's (`../forge/updates.md`, 1).
 - **Not a way's:** a task that can start nothing and holds nothing, an
-  advisor (`../agent/tools-goal.md`, 1), is made in the work along no
+  advisor (`../agent/tools-start.md`, 4), is made in the work along no
   edge (`../../draft/ways-recipes.md`, 2). A change's producer, gates,
   repairs, resolutions and catch-ups, and a closer's change, are the
   procedure's, made from the change's parameters as today, and start
@@ -531,22 +533,22 @@ W5).
   for the first three alone: `true` where the layers below give either,
   `false` only where they give `false`; approvals that keep each one the
   layers below ask, by role, with at least its people, adding any.
-- **With no grant,** a role starts the project's default way (2), and
-  sets no value, where the project's revision holds `ways.toml`; where it
-  doesn't, its calls run as today, with no way.
-- **Its start,** a `change` or `goal` call (`../agent/tools-change.md`,
-  1; `../agent/tools-goal.md`, 1): `way` names the way; left out, where
-  the project's revision holds `ways.toml`, the role's default, the
-  first way its grant names that the project offers and that isn't a
-  landing exit, or with no grant the project's
-  (`../../draft/ways-only.md`, 4.2); else no way, as today. Either call
-  starts what its way's start makes, nothing fitted to the tool; a
-  `change` call's members only a change takes, `producer`, `questions`
-  and its `llm`'s roles, are refused on a way whose start is no change,
-  ``producer: way `goal` starts with an agent; only a change takes a
-  producer``. The call's values are the work's own
-  (3), resolved at the project's newest revision. `recipe` is refused: a
-  role is in no work. **Its refusals, in order:** a grant that doesn't
+- **With no grant,** a role starts the project's default way alone (2),
+  the stock's where its home holds no `ways.toml`, and sets no value.
+- **Its start,** a `start` call (`../agent/tools-start.md`, 3), its
+  brief listing its ways (5.1 there): `way` names the way; left out, the
+  role's default, the first way its grant names that the project offers
+  and that isn't a landing exit, or with no grant the project's
+  (`../../draft/ways-only.md`, 4.2). It starts what its way's start
+  makes, nothing fitted to the tool; the members only a change takes,
+  `producer`, `questions`, `llm`, `merge` and `repairs`, are refused on
+  a way whose start is no change, ``producer: way `goal` starts with an
+  agent; only a change takes a producer``. The call's values are the
+  work's own (3), resolved at the project's newest revision. `recipe` is
+  refused: a role is in no work; and `into`, which is its person's. A
+  run of the build before calls `change` or `goal`, answered as before,
+  with no way where its project's revision holds no `ways.toml`.
+  **Its refusals, in order:** a grant that doesn't
   read, naming its line; `way` named with no grant; a value its grant
   doesn't give, naming it; unread (2); a way its grant doesn't name, the
   call's or the default, naming those it names, ``way `x` is not in the
@@ -575,11 +577,12 @@ W5).
   what was given (`jig/docs/design/domain/authority-budgets.md`, 1, the
   one proposal it lets give `AsAllowed`). The call's answer
   names the proposal; the role hears its decision as any proposal's.
-- **Its delegation:** where the project's revision holds `ways.toml`, a
-  role makes work with `change` and `goal` alone. Its `delegate`, or its
-  `propose` of a batch, naming an agent that is no leaf
+- **Its delegation:** a role makes work with `start` alone, in every
+  project, so its `delegate` never makes a root of work
+  (`../../draft/ways-only.md`, 5.2). Its `delegate`, or its `propose` of
+  a batch, naming an agent that is no leaf
   (`jig/docs/design/domain/tasks/recipes.md`, 4) or the forge's change
-  procedure, is refused, naming those tools. Its person tasks, its
+  procedure, is refused, naming `start`. Its person tasks, its
   leaves and the procedures temper's tools make it (a follow,
   `../forge/follows.md`, 4) are made as today.
 - **Its amendments:** an amendment a role makes of a task of a way's
@@ -640,6 +643,11 @@ W5).
   record holds its recipes and never held a command. `ways.toml`'s
   `[default]` table is no longer read
   (`../../protocol/temper-dir.md`, 10).
+- **One start for agents** (`../../draft/ways-only.md`, 5.2 and 5.3):
+  the host tools' contract moves to version 22, adding `start`
+  (`../agent/tools-start.md`, 7); a run in flight keeps `goal` and
+  `change`. No stored value moves; a role with no grant in a project
+  with no `ways.toml` starts the stock's default from then on.
 - **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds no
   `ways.toml`, so `temper ctl` starts run as today, its roles hold no
   grant and their calls naming no way run as today, and nothing starts
@@ -704,16 +712,17 @@ temper's world.
   project whose `.temper/` holds them, end to end over the fake forge;
   and fabrig's own `.temper/` judged with no fault, its default and each
   of its ways started.
-- **Roles,** in temper's engine world: a granted way started by `change`
-  and by `goal`, and the grant's first way as either's default; each
+- **Roles,** in temper's engine world: granted ways started by `start`
+  by name, and the grant's first way as its default; each
   refusal of 10 in its order; a value set freely, one tightened and one
   loosening refused; no grant starting the project's default and setting
   nothing; a stock way named in a project without `ways.toml`, and a
-  call naming none there as today; another run's `way` refused. A
+  call naming none there starting the stock's default; another run's
+  `way` refused (`../agent/tools-start.md`, 8). A
   role's call naming a way that starts with a gathering proposed to its
   person, accepted as theirs with its recipes
   and a goal added along `gathers`, and rejected. Its `delegate` of an
-  agent refused where `ways.toml` is, a person task and a follow made;
+  agent refused in every project, a person task and a follow made;
   its amendment of a work's LLM choice refused without `llm` and taken
   with it.
 

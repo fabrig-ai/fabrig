@@ -3,8 +3,7 @@
 2026-12-03. Where the design lags or departs from [ways-only.md](ways-only.md).
 
 - **Design lags:**
-  - 3.3: `../domain/ways/README.md`, 2 and 10: a start of a template, or a role's call in a project whose home holds no `ways.toml`, runs with no way.
-  - 5.2, 5.3: `../domain/ways/README.md`, 10 and `../domain/agent/tools-goal.md`, 1 and `../domain/agent/tools-change.md`, 1: a standing role and running work start with `goal` and `change`, and a role with no grant in a project with no `ways.toml` runs as before ways.
+  - 3.3: `../domain/ways/README.md`, 2 and 10: a start of a template, or a `goal` or `change` call, a role's of the build before among them in a project whose home holds no `ways.toml`, runs with no way.
   - 5.5: `../domain/red-repairs.md`, 4.3 and 7: a repair goal takes kind 4's `repairs.goal` shape; `../domain/forge/follows.md`, 2: a follow's changes take kind 12's `producer`.
   - 6.3: `../client/ctl/ways.md`, 4: the clients' wire carries a work's way in `task show` alone.
   - 7, 2.4: `../protocol/configuration/settings.md`, 8: the three stock presets; `../protocol/configuration/settings-kinds.md`, 1: kind 7's `way`, `drafts`, `goals` and `changes`, and kind 10; `../client/pages/goal.md`, 3: the start sheet, its ways templates.
@@ -13,4 +12,4 @@
 - **Design departs:**
   - 5.1, 6.3 and 9: a chat starts by its own request on the clients' wire, `StartChat`, not through `StartWork` (`../domain/copies/README.md`, 6; `../client/ctl/ways.md`, 4), since a `StartWork` with no `command` can't say it starts a chat, and 3.1 and 8 keep the chat's own door; and a client of the build before is refused at its hello, as at every change of the clients' wire's layout (`../protocol/wires.md`, 9), so no engine reads its `command` to ignore it. The goal's designer, 2026-12-03.
   - 9: fabrig's own `ways.toml` drops `[default]` and lists `goal` first in `offer`, its default its first offered way under both builds, rather than naming `default`: the build dev.fabrig.ai runs refuses a `default` that isn't a table, at its check before landing too (`../protocol/temper-dir.md`, 10). `default = "goal"` is written once dev.fabrig.ai runs a build that reads it. Task 31919, the goal's requester, 2026-12-03.
-- **Open:** none.
+- **Open:** 5.2: a standing role's `into`: the design refuses it, sending the role to its person (`../domain/agent/tools-start.md`, 3), since adding beneath a gathering's root is the person's own delegate and no task's or proposal's (`jig/docs/design/domain/tasks/proposals.md`, 5); asked of the goal's requester, 2026-12-03.
