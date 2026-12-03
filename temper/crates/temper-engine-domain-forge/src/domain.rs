@@ -2639,6 +2639,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 crate::BriefSource::Home { .. }
                 | crate::BriefSource::Documents { .. }
                 | crate::BriefSource::Exits { .. }
+                | crate::BriefSource::Ways { .. }
+                | crate::BriefSource::Recipes { .. }
                 | crate::BriefSource::Request { .. }
                 | crate::BriefSource::Reviews { .. }
                 | crate::BriefSource::Pull { .. } => 0,
@@ -2648,7 +2650,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             brief::set_context(d, section, task, deadline, env.now);
         }
         Event::GatherBrief { owner, source, parts, bytes, max_job_bytes } => {
-            brief::gather(d, owner, source, parts, bytes, max_job_bytes, env.limits.brief_bytes, out);
+            brief::gather(d, owner, &source, parts, bytes, max_job_bytes, env.limits.brief_bytes, out);
         }
         Event::GatherBriefHeld { section, source, parts, bytes, max_job_bytes } => {
             held::gather(d, section, source, None, parts, bytes, max_job_bytes, env.limits.brief_bytes, out);

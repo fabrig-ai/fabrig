@@ -237,16 +237,12 @@ pub fn offerings(
             (None, Box::<[Box<[u8]>]>::default())
         } else {
             let recipe = start_recipe(&way);
+            let takes = start_inputs(recipe);
             let mut inputs = List::with_capacity(2);
-            let executor = start_executor(recipe);
-            let change = executor == StartExecutor::Change;
-            if change || recipe.holds == Some(method::Holding::Branch) {
-                inputs.push(b"repository".as_slice().into()).expect("one repository input");
+            for &input in takes {
+                inputs.push(input.into()).expect("at most two inputs");
             }
-            if change || executor == StartExecutor::Gathering || recipe.is_tracked() {
-                inputs.push(b"priority".as_slice().into()).expect("one priority input");
-            }
-            (Some(executor.name().into()), inputs.into_boxed())
+            (Some(start_executor(recipe).name().into()), inputs.into_boxed())
         };
         offered
             .push(OfferedWorkWay {
@@ -417,14 +413,24 @@ pub fn default(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
 pub fn granted(catalog: &Catalog<'_>, grant: &[method::Name]) -> Result<Option<Way>, Refusal> {
     let offered = names(catalog);
     for name in grant {
-        if offered.contains(name) {
-            let way = read_way(catalog, name)?;
-            if !is_landing(&way) {
-                return Ok(Some(way));
-            }
+        if let Some(way) = granted_way(catalog, &offered, name)? {
+            return Ok(Some(way));
         }
     }
     Ok(None)
+}
+
+/// One granted way, if offered and not a landing exit.
+pub fn granted_way(
+    catalog: &Catalog<'_>,
+    offered: &[method::Name],
+    name: &method::Name,
+) -> Result<Option<Way>, Refusal> {
+    if !offered.contains(name) {
+        return Ok(None);
+    }
+    let way = read_way(catalog, name)?;
+    if is_landing(&way) { Ok(None) } else { Ok(Some(way)) }
 }
 
 #[must_use]
@@ -493,6 +499,21 @@ pub const fn start_executor(recipe: &Recipe) -> StartExecutor {
         method::Executor::Change => StartExecutor::Change,
         method::Executor::Gathering => StartExecutor::Gathering,
         method::Executor::Person => StartExecutor::Person,
+    }
+}
+
+/// A way's start inputs in terminal and brief order.
+#[must_use]
+pub fn start_inputs(recipe: &Recipe) -> &'static [&'static [u8]] {
+    let executor = start_executor(recipe);
+    let change = executor == StartExecutor::Change;
+    let repository = change || recipe.holds == Some(method::Holding::Branch);
+    let priority = change || executor == StartExecutor::Gathering || recipe.is_tracked();
+    match (repository, priority) {
+        (true, true) => &[b"repository", b"priority"],
+        (true, false) => &[b"repository"],
+        (false, true) => &[b"priority"],
+        (false, false) => &[],
     }
 }
 

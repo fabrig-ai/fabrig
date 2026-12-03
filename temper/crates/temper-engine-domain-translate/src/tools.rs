@@ -166,6 +166,10 @@ pub enum Tool {
     Change {
         changes: Box<[ChangeCall]>,
     },
+    /// Start work by a way or a held recipe (domain/agent/tools-start.md, 2).
+    Start {
+        batch: Box<[StartCall]>,
+    },
     /// Create one authorized batch of direct task delegates.
     Delegate {
         batch: Box<[Delegate]>,
@@ -305,13 +309,24 @@ pub struct RoleWork {
     pub ci: Option<bool>,
     pub up_to_date: Option<bool>,
     pub approvals: Option<Box<[temper_protocol_ways::Approval]>>,
+    pub into: Option<u64>,
+    pub priority: Option<u32>,
+    pub deadline: Option<skein_lib::Duration>,
 }
 
 #[expect(clippy::derivable_impls, reason = "the Default derive is banned; no work members are named by default")]
 impl Default for RoleWork {
     fn default() -> Self {
-        Self { way: None, ci: None, up_to_date: None, approvals: None }
+        Self { way: None, ci: None, up_to_date: None, approvals: None, into: None, priority: None, deadline: None }
     }
+}
+
+/// One member of a `start` call, retaining fields named even when empty.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct StartCall {
+    pub call: ChangeCall,
+    pub advisor: Option<bool>,
+    pub agree: Option<bool>,
 }
 
 /// One change of a `change` call (domain/agent/tools-change.md, 1).
@@ -326,6 +341,8 @@ pub struct ChangeCall {
     pub branch: Option<ChangeBranch>,
     pub merge: Option<[u8; 32]>,
     pub after: Box<[ChangeAfter]>,
+    /// A named empty list still takes the plan and an executor that accepts it.
+    pub after_present: bool,
     pub questions: Option<ChangeQuestions>,
     pub repairs: Option<skein_forge::api::Commit>,
     pub producer: Option<u32>,
@@ -361,6 +378,7 @@ impl ChangeCall {
             branch: None,
             merge: None,
             after: Box::new([]),
+            after_present: false,
             producer: None,
             llm: ChangeLlm::default(),
             llm_present: false,

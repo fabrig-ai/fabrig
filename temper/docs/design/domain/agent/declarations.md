@@ -18,7 +18,7 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
 
 | Family | Its host tools |
 |---|---|
-| delegate | `delegate`, `goal`, `change`, `finding`, `red`, `follow` |
+| delegate | `delegate`, `start`, `goal`, `change`, `finding`, `red`, `follow` |
 | message | `message`, `introduce`, `mark_read` |
 | control | `decided`, `amend`, `cancel`, `release`, `measure` |
 | decide | `decide`, `decide_escalation`, `withdraw` |
@@ -56,7 +56,13 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
   room's `more`, paid where a charter takes the rest and grants
   sub-agents (`room.md`, 4.4).
 - **`change` in its plan form** is declared where the run's authority
-  also holds the control family (`tools-change.md`, 1); otherwise its short form.
+  also holds the control family (`tools-change.md`, 1); otherwise its
+  short form. So are `start`'s plan members (`tools-start.md`, 2).
+- **`start`, or `goal` and `change`:** of the delegate family's, a
+  standing role and a run in a way's work are declared `start` and
+  neither `goal` nor `change`, and every other run `goal` and `change`
+  and no `start` (`tools-start.md`, 1); each caller is declared
+  `start`'s members that are its own.
 - **One rule, in one place:** each declaration in `temper-engine-smith`
   carries its offer (`calls.rs`, `Offer`): the family whose tools it is,
   `read_docs`' every run but an asking one, or an asking charter's own.
@@ -82,8 +88,9 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
   - the goal's, charter 5 (every family but settings and asking, 1,023),
     under policy 1's authority, which leaves out decide, propose and
     effect: the delegate family's six, the message family's three, the
-    control family's four, the subscribe family's three, `note`, `recall`,
-    the read family's four and `read_docs`, 23 tools;
+    control family's five, the subscribe family's three, `note`, `recall`,
+    the read family's four and `read_docs`, 24 tools; in a way's work,
+    `start` in `goal`'s and `change`'s place, 23;
   - the chat's, charter 1, as the goal's; the drafter's, charter 12, as
     the chat's but the delegate family's; a standing role's, charters 13
     to 16, as the chat's and the settings family's; Ask temper's, charter

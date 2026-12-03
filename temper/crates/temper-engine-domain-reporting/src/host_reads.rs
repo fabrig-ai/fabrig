@@ -66,6 +66,7 @@ pub fn render(forge: &forge::Domain, flight: &Flight, to: ReplyTo, answer: CallA
         job: flight.job,
         page: flight.page,
         ask: if is_decided(&answer) { flight.how } else { AskHow::None },
+        start_view: flight.work.starts(),
         answer,
     }
 }

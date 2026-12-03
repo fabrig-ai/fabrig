@@ -390,6 +390,7 @@ pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> c
         },
         charter: assignment.charter,
         run: assignment.run,
+        in_work: parts.in_work,
         sections: parts.sections,
         messages: assignment.messages,
         saved: parts.saved,

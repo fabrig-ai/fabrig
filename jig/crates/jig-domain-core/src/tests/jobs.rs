@@ -325,6 +325,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                     run: ClaimedRun::Job { kind, spec, deadline, result, grants },
                     workspace,
                     requester,
+                    in_work: false,
                 } = *claimed
                 else {
                     panic!("unexpected job handoff: {claimed:?}");

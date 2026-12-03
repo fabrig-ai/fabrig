@@ -542,6 +542,7 @@ fn a_forge_call_during_project_deletion_is_forbidden() {
         .stage(
             OWNER,
             host_route::Staged {
+                start_contract: false,
                 task: key.task,
                 attempt: key.attempt,
                 reply_bound: None,

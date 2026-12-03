@@ -385,6 +385,7 @@ fn route_claim(
             attempt: fixtures::ATTEMPT.raw(),
             project: 1,
             workspace,
+            in_work: false,
             requester: jig_domain_tasks::Party::Person(1),
             run,
         }))))),

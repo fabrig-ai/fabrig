@@ -182,14 +182,23 @@ fn stock_release(
     use skein_codec::Record;
     use skein_lib::Reader;
     const STATUS: u32 = 9;
-    const TRIAGER: u32 = 14;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
+    // Charter number and the only parts whose words change, in addition to the shared words.
+    const CHARTERS: [(u32, &[usize]); 7] = [
+        (5, &[0, 2, 3]), // Designer's first wake, results and reds.
+        (STATUS, &[]),
+        (13, &[1]),
+        (14, &[0, 1]), // Triager also gains the holding lines on the first wake.
+        (15, &[1]),
+        (16, &[1]),
+        (CHAT, &[]),
+    ];
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
     let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
     let delegation = [settings::Setting::Policy(1), settings::Setting::Rules];
-    if [STATUS, TRIAGER, CHAT]
+    if CHARTERS
         .into_iter()
-        .map(default_key)
+        .map(|(number, _)| default_key(number))
         .chain(delegation.map(|setting| key(settings::Key::Default(setting))))
         .all(|key| before.store.get(&key) == after.store.get(&key))
     {
@@ -219,12 +228,11 @@ fn stock_release(
     let settings::Record::Revision { revision: recorded, .. } = decode(settings::Key::Held(newest), &bytes) else {
         panic!("release revision")
     };
-    let [status, triager, chat, policy, rules] = recorded.items.as_ref() else {
-        panic!("the release changes only status, triager, copy chat, policy 1 and rules")
-    };
+    assert_eq!(recorded.items.len(), CHARTERS.len() + delegation.len(), "only the named settings are released");
+    let (charter_items, delegation_items) = recorded.items.split_at(CHARTERS.len());
     let mut changed = std::collections::BTreeSet::from([held]);
     release_agents(source, target, newest, &recorded.applications, &mut changed);
-    for (number, item) in [(STATUS, status), (TRIAGER, triager), (CHAT, chat)] {
+    for ((number, parts), item) in CHARTERS.into_iter().zip(charter_items) {
         let setting = settings::Setting::Charter(number);
         assert_eq!(item.setting, setting);
         assert_eq!(item.replaced, settings::Replaced::Default);
@@ -235,7 +243,7 @@ fn stock_release(
         let prior = expected.revision;
         let wire::Value::Charter(charter) = &mut expected.value else { panic!("charter default") };
         assert_eq!(charter.number, number);
-        release_words(charter, stock, number == TRIAGER);
+        release_words(charter, stock, parts);
         if number == STATUS {
             // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
             assert_eq!(charter.policy.tools, 0);
@@ -271,8 +279,8 @@ fn stock_release(
         if number == STATUS {
             old.policy.tools = stock.policy.tools;
         }
-        if number == TRIAGER {
-            old.parts[0].instructions.clone_from(&stock.parts[0].instructions);
+        for &index in parts {
+            old.parts[index].instructions.clone_from(&stock.parts[index].instructions);
         }
         assert!(
             item.edit == settings::Edit::Set(settings::Value::Charter(old)),
@@ -280,7 +288,7 @@ fn stock_release(
         );
         changed.extend([default, kept]);
     }
-    for (setting, item) in delegation.into_iter().zip([policy, rules]) {
+    for (setting, item) in delegation.into_iter().zip(delegation_items) {
         let setting_key = settings::Key::Default(setting);
         let row = key(setting_key);
         let mut expected = read_default(&source.serving(&row).expect("source delegation default"));
@@ -427,19 +435,24 @@ fn release_write_executor(value: &mut jig_protocol_store::settings_v3::Value) {
 fn release_words(
     charter: &mut jig_protocol_store::settings_v3::Charter,
     stock: &jig_domain_core::Charter,
-    triager: bool,
+    parts: &[usize],
 ) {
     assert_ne!(charter.policy.instructions, stock.policy.instructions);
     charter.policy.instructions.clone_from(&stock.policy.instructions);
-    if !triager {
-        return;
+    assert_eq!(charter.parts.as_slice().len(), stock.parts.len());
+    for (index, (old, new)) in charter.parts.iter_mut().zip(&stock.parts).enumerate() {
+        assert_eq!(old.on, new.on.0, "charter {} part {index} keeps its wake", stock.number);
+        let changes = parts.contains(&index);
+        assert_eq!(
+            old.instructions != new.instructions,
+            changes,
+            "charter {} part {index} changes words only on named wakes",
+            stock.number
+        );
+        if changes {
+            old.instructions.clone_from(&new.instructions);
+        }
     }
-    // The triager reads its brief's holding lines on the first wake; other parts stay unchanged.
-    let first = stock.parts.iter().find(|part| part.on == tasks::Reasons::FIRST).expect("first wake in stock");
-    let part = charter.parts.get_mut(0).expect("first wake in source");
-    assert_eq!(part.on, first.on.0);
-    assert_ne!(part.instructions, first.instructions);
-    part.instructions.clone_from(&first.instructions);
 }
 
 fn source_models(

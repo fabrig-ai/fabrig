@@ -253,6 +253,7 @@ fn fixture_call(
     engine::Event::Worker(engine::WorkerInput::Call {
         channel,
         call: Box::new(engine::IncomingCall {
+            start_contract: false,
             run: Token::new(task),
             attempt: Token::new(attempt),
             name: name.to_be_bytes().into(),

@@ -41,7 +41,17 @@ pub fn decode_configured(
             }
         }
     };
-    engine::IncomingCall { run, attempt, name, tool, input, writes, deadline, decoded }
+    engine::IncomingCall {
+        run,
+        attempt,
+        name,
+        tool,
+        input,
+        writes,
+        deadline,
+        decoded,
+        start_contract: contract >= temper_engine_smith::wire::START_VERSION,
+    }
 }
 
 /// Translate a versioned tool already decoded to its typed input (also the
@@ -155,6 +165,7 @@ fn invalid(problem: Problem) -> Box<[u8]> {
         Problem::Beside(member) => {
             (b"host call member belongs in each change, not beside changes", Some(member))
         }
+        Problem::BesideStart(member) => (b"host call member belongs in each start, not beside batch", Some(member)),
         Problem::UnknownTool => (b"unknown tool", None),
         Problem::Unasked(_) => (b"host call answer of an unasked kind", None),
     };

@@ -1,4 +1,4 @@
-//! Standing-role batches and amendments before root admission.
+//! Standing-role batches and amendments before root admission (`temper/docs/design/domain/ways/README.md`, 10).
 use crate::work_tools;
 use alloc::boxed::Box;
 use jig_domain_contract::procedures::Delegate;
@@ -6,7 +6,6 @@ use jig_domain_core_vocabulary::tasks;
 use skein_lib::bytes;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_translate::CHANGE_CODE;
-use temper_engine_domain_ways::work::offers;
 use temper_protocol_ways::GrantValue;
 #[must_use]
 pub fn batch(
@@ -18,28 +17,23 @@ pub fn batch(
     if !work_tools::role(task) {
         return None;
     }
-    let project = task.project;
-    let home = forge.home(project)?;
-    let revision = forge.temper_revision(project)?;
-    if revision.home != home.provider || offers::file(revision, offers::WAYS_TOML).is_none() {
-        return None;
-    }
+    let home = forge.home(task.project);
     for member in members {
         if let tasks::Executor::Procedure { connector, code: CHANGE_CODE } = member.executor
             && connector == connector_number
         {
-            return Some(b"a standing role makes work with change and goal, not the raw forge change procedure");
+            return Some(b"a standing role starts work with start, not the raw forge change procedure");
         }
         if let tasks::Executor::Agent { .. } = member.executor
             && !leaf(member, home)
         {
-            return Some(b"a standing role makes work with change and goal; a raw agent must be an untracked leaf without delegation, named resources or holdings");
+            return Some(b"a standing role starts work with start; a raw agent must be an untracked leaf without delegation, named resources or holdings");
         }
     }
     None
 }
 
-fn leaf(member: &Delegate, home: &forge::Repository) -> bool {
+fn leaf(member: &Delegate, home: Option<&forge::Repository>) -> bool {
     let delegation = &member.authority.delegation;
     if (delegation.depth != 0 && delegation.tasks != 0 && !delegation.kinds.is_empty())
         || member.tracked.is_some()
@@ -52,8 +46,11 @@ fn leaf(member: &Delegate, home: &forge::Repository) -> bool {
             return false;
         }
     }
-    // A raw agent below a role would also take the home repository's implicit branch holding.
-    home.role == forge::Role::Context || !home.kinds.push
+    // A writable home would give a raw agent an implicit branch holding.
+    match home {
+        Some(home) => home.role == forge::Role::Context || !home.kinds.push,
+        None => true,
+    }
 }
 
 #[must_use]
