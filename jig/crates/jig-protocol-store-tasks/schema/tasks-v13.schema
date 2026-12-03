@@ -37,6 +37,7 @@ enum Contract { approval: Approval, report: Report, verdict: Choices, change: Ch
 record Tools { bits: u64 }
 record Models { bits: u64 all: bool }
 record ModelEffort { model: u8 effort: option u8 speed: option bytes 32 = none }
+record SavedEffort { model: u8 position: option u8 name: option bytes 32 held_default: bool }
 record LlmLater { main: ModelEffort subagents: list 64 ModelEffort }
 record LlmChoice { main: ModelEffort subagents: list 64 ModelEffort later: option LlmLater account: option u32 }
 record Scopes { bits: u8 }
@@ -201,7 +202,7 @@ record ProposedSettings { against: u32 items: list 128 SettingHead projects: lis
 enum ProposalAction { batch: ProposedBatch, effect: ProposedEffect, procedure_effect: ProposedProcedureEffect, amend: boxed ProposedAmendment, widen: ProposedWidening, release: Task, release_placed: ReleasePlaced, settings: ProposedSettings }
 record Proposal { number: u64 proposer: u64 project: u32 action: ProposalAction reason: bytes 524288 as_holder: bool state: ProposalState }
 enum Change { cancelled, released, amended, moved, proposed, proposal_passed, proposal_accepted, proposal_rejected, proposal_withdrawn, concluded, made }
-record Settings { tracked: option u32 addressed: option PersonAddress taken_by: option u64 instructions: option bytes 524288 spec: Spec wake: WakePolicy dependencies: list 64 Number authority: Authority llm: option LlmChoice name: option text 256 = none }
+record Settings { tracked: option u32 addressed: option PersonAddress taken_by: option u64 instructions: option bytes 524288 spec: Spec wake: WakePolicy dependencies: list 64 Number authority: Authority llm: option LlmChoice name: option text 256 = none effort_names: option list 130 SavedEffort = none }
 record AmendmentHistory { before: Settings after: Settings }
 record History { task: u64 revision: u64 by: Party change: Change reason: bytes 524288 proposal: option Proposal at: u64 amendment: option AmendmentHistory }
 record PendingPersonProposal { since: u64 }
@@ -389,6 +390,7 @@ record TaskDefinition {
     waiting_on: list 64 Number
     added: list 64 Added
     name: option text 256 = none
+    effort_names: option list 130 SavedEffort = none
 }
 enum InboxItem { word: Word, credit: boxed QuestionCredit, unrecorded: Word }
 record TaskInterests {
@@ -469,6 +471,7 @@ record HotDefinition {
     waiting_on: list 64 Number
     added: list 64 Added
     name: option text 256 = none
+    effort_names: option list 130 SavedEffort = none
 }
 record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }

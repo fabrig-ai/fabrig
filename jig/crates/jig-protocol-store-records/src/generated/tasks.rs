@@ -325,6 +325,51 @@ pub fn model_effort_to_domain(record: crate::tasks_v13::ModelEffort) -> Result<j
     })
 }
 
+#[must_use]
+pub fn saved_effort_to_record(value: &jig_domain_core_vocabulary::tasks::SavedEffort) -> crate::tasks_v13::SavedEffort {
+    let jig_domain_core_vocabulary::tasks::SavedEffort { model: field_000000, position: field_000001, name: field_000002, held_default: field_000003 } = value;
+    crate::tasks_v13::SavedEffort {
+        model: *field_000000,
+        position: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        name: match field_000002 {
+            Some(item) => {
+                let converted = crate::codec::tasks::effort_name_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        held_default: *field_000003
+    }
+}
+
+pub fn saved_effort_to_domain(record: crate::tasks_v13::SavedEffort) -> Result<jig_domain_core_vocabulary::tasks::SavedEffort, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::SavedEffort { model: field_000000, position: field_000001, name: field_000002, held_default: field_000003 } = record;
+    Ok(jig_domain_core_vocabulary::tasks::SavedEffort {
+        model: field_000000,
+        position: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        name: match field_000002 {
+            Some(item) => {
+                let converted = match crate::codec::tasks::effort_name_to_domain(item) { Ok(value) => value, Err(reason) => return Err(crate::tasks_v13::paths::SAVED_EFFORT_NAME.problem(reason)) };
+                Some(converted)
+            }
+            None => None,
+        },
+        held_default: field_000003
+    })
+}
+
 pub fn llm_later_to_record(value: &jig_domain_core_vocabulary::tasks::LlmLater) -> Result<crate::tasks_v13::LlmLater, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::LlmLater { main: field_000000, subagents: field_000001 } = value;
     Ok(crate::tasks_v13::LlmLater {
@@ -2498,7 +2543,7 @@ pub fn change_to_domain(record: crate::tasks_v13::Change) -> jig_domain_core_voc
 }
 
 pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Settings, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009 } = value;
+    let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009, effort_names: field_000010 } = value;
     Ok(crate::tasks_v13::Settings {
         tracked: match field_000000 {
             Some(item) => {
@@ -2554,12 +2599,28 @@ pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, c
                 Some(converted)
             }
             None => None,
+        },
+        effort_names: match field_000010 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::SETTINGS_EFFORT_NAMES.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = saved_effort_to_record(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Settings, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009 } = record;
+    let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009, effort_names: field_000010 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Settings {
         tracked: match field_000000 {
             Some(item) => {
@@ -2615,6 +2676,22 @@ pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crat
         name: match field_000009 {
             Some(item) => {
                 let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        effort_names: match field_000010 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = saved_effort_to_domain(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
                 Some(converted)
             }
             None => None,

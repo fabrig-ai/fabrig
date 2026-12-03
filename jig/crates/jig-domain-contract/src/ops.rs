@@ -1217,6 +1217,70 @@ impl ModelEffort {
     pub const GONE: u8 = u8::MAX;
 }
 
+/// A task-owned entry for an admitted effort (jig/docs/design/protocol/store/records.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SavedEffort {
+    pub model: u8,
+    /// The token kept on the choice, not a lookup in the current catalogue.
+    pub position: Option<u8>,
+    /// Absent only for a marked fallback from a choice with no effort.
+    pub name: Option<skein_lib::Name<32>>,
+    /// A staying task may use the held record's own effort if it cannot take the saved selection.
+    pub held_default: bool,
+}
+
+impl SavedEffort {
+    /// Check the sparse vocabulary without consulting a catalogue. `None` is legacy or no choice.
+    #[must_use]
+    pub fn valid_for(choice: Option<&LlmChoice>, names: Option<&[Self]>) -> bool {
+        let Some(names) = names else { return true };
+        let Some(choice) = choice else { return false };
+        let mut seen = 0;
+        if !Self::valid_group(choice.main, &choice.subagents, names, &mut seen) {
+            return false;
+        }
+        if let Some(later) = &choice.later
+            && !Self::valid_group(later.main, &later.subagents, names, &mut seen)
+        {
+            return false;
+        }
+        seen == names.len()
+    }
+
+    fn valid_group(main: ModelEffort, subagents: &[ModelEffort], names: &[Self], seen: &mut usize) -> bool {
+        if !Self::valid_key(main, names, seen) {
+            return false;
+        }
+        for chosen in subagents {
+            if !Self::valid_key(*chosen, names, seen) {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn valid_key(choice: ModelEffort, names: &[Self], seen: &mut usize) -> bool {
+        for (index, saved) in names.iter().enumerate() {
+            if saved.model != choice.model || saved.position != choice.effort {
+                continue;
+            }
+            if index < *seen {
+                return true;
+            }
+            if index != *seen {
+                return false;
+            }
+            *seen = index.checked_add(1).expect("index is within the slice");
+            return match (saved.position, saved.name) {
+                (Some(_), Some(name)) => !name.as_bytes().is_empty(),
+                (None, None) => saved.held_default,
+                (Some(_), None) | (None, Some(_)) => false,
+            };
+        }
+        choice.effort.is_none()
+    }
+}
+
 /// What an agent task's runs' LLMs are, including its creator's optional account preference
 /// (domain/tasks/README.md, section 3; domain/accounts-uses.md, section 1.3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

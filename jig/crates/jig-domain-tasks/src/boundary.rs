@@ -267,6 +267,8 @@ pub struct AgentPart {
     /// An agent task's LLM choice, kept as given and changed only by an amendment
     /// (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
     pub llm: Option<crate::LlmChoice>,
+    /// The choice's own effort names; absent for a legacy choice or no choice.
+    pub effort_names: Option<Box<[crate::SavedEffort]>>,
     /// Main account from the last successful checked claim, independent of its preference.
     pub kept_account: Option<u32>,
     /// The task's LLM choice changed while this Open run was live: the next message for it
@@ -409,6 +411,7 @@ impl ExecutorPart {
                 scope: None,
                 instructions: None,
                 llm: None,
+                effort_names: None,
                 kept_account: None,
                 llm_changed: false,
                 run_spent: 0,
@@ -690,6 +693,11 @@ impl TaskRecord {
     #[must_use]
     pub fn llm(&self) -> Option<&crate::LlmChoice> {
         self.agent()?.llm.as_ref()
+    }
+
+    #[must_use]
+    pub fn effort_names(&self) -> Option<&[crate::SavedEffort]> {
+        self.agent()?.effort_names.as_deref()
     }
 
     #[must_use]

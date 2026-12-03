@@ -36,6 +36,7 @@ pub struct CompoundTask<'a> {
     pub added: &'a [crate::Added],
     pub authority: &'a crate::Authority,
     pub llm: Option<&'a crate::LlmChoice>,
+    pub effort_names: Option<&'a [crate::SavedEffort]>,
     pub kept_account: Option<u32>,
     pub grace: Option<Grace>,
     pub question: Option<u64>,
@@ -82,6 +83,10 @@ impl CompoundTask<'_> {
             dependencies: self.dependencies.into(),
             authority: self.authority.clone(),
             llm: self.llm.cloned(),
+            effort_names: match self.effort_names {
+                Some(names) => Some(Box::from(names)),
+                None => None,
+            },
             name: match self.name {
                 Some(name) => Some(Box::from(name)),
                 None => None,
@@ -574,6 +579,7 @@ fn project_amend<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::Amend
             row.kept_account = None;
         }
         row.llm = Some(choice);
+        row.effort_names = None;
     }
     if let Some(value) = &amendment.spec {
         row.spec = value;
@@ -670,6 +676,7 @@ fn borrowed(base: &TaskRecord, question: Option<u64>) -> CompoundTask<'_> {
         added: &base.added,
         authority: &base.authority,
         llm: base.llm(),
+        effort_names: base.effort_names(),
         kept_account: base.kept_account(),
         grace: base.grace.clone(),
         question,

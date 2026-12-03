@@ -7,6 +7,7 @@ by hand crate::codec::tasks
 context mut crate::codec::tasks::Context<'_>
 refuses s::text_to_domain
 refuses crate::codec::convert::speed_name_to_domain
+refuses h::effort_name_to_domain
 refuses h::authority_to_domain
 refuses h::contract_to_record
 refuses h::contract_to_domain
@@ -95,6 +96,7 @@ enum Contract by hand # cross-field budgets, with framed verdict rules
 record Tools stands for bits via h::tools
 record Models by hand # bits and all jointly represent one selector
 record ModelEffort = d::ModelEffort { speed via crate::codec::convert::speed_name }
+record SavedEffort = d::SavedEffort { name via h::effort_name }
 record LlmLater = d::LlmLater { subagents slice }
 record LlmChoice = d::LlmChoice { subagents slice }
 record Scopes stands for bits via h::scopes
@@ -237,7 +239,7 @@ record ProposedSettings
 enum ProposalAction by hand # batch framing and settings count ceilings
 record Proposal = d::Proposal
 enum Change = d::Change
-record Settings = d::Settings { dependencies slice }
+record Settings = d::Settings { dependencies slice, effort_names slice }
 record AmendmentHistory = d::AmendmentHistory
 record History = d::History { proposal boxed, at via s::wall, amendment boxed }
 record PendingPersonProposal { since via s::wall }

@@ -111,6 +111,10 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         ended_by: task.flags.ended_by,
         flags: task.flags,
         llm: task.llm().cloned(),
+        effort_names: match task.effort_names() {
+            Some(names) => Some(Box::from(names)),
+            None => None,
+        },
         payer,
         task: number,
         root: task.root,

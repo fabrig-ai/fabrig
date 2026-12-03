@@ -92,6 +92,7 @@ pub struct Settings {
     pub authority: Authority,
     /// The agent task's LLM choice before or after the amendment.
     pub llm: Option<crate::LlmChoice>,
+    pub effort_names: Option<Box<[crate::SavedEffort]>>,
     pub name: Option<Box<[u8]>>,
 }
 
@@ -118,6 +119,10 @@ fn settings(task: &crate::TaskRecord) -> Settings {
         dependencies: task.dependencies.clone(),
         authority: task.authority.clone(),
         llm: task.llm().cloned(),
+        effort_names: match task.effort_names() {
+            Some(names) => Some(Box::from(names)),
+            None => None,
+        },
         name: task.name.clone(),
     }
 }
@@ -807,6 +812,7 @@ pub(crate) fn apply_amend(
             agent.kept_account = None;
         }
         agent.llm = Some(llm);
+        agent.effort_names = None;
         agent.llm_changed |= llm_changed;
     }
     if let Some(name) = amendment.name {

@@ -2,7 +2,7 @@
 
 use super::{
     Authority, Class, Contract, EndedBy, Executor, Flags, LlmChoice, MessageKind, Numbers, Party, PersonAddress, Phase,
-    Spec, TaskResult, Word,
+    SavedEffort, Spec, TaskResult, Word,
 };
 use crate::parts::ExecutorKind;
 use crate::recipes::{Name, Recipes};
@@ -208,6 +208,8 @@ pub struct RunContext {
     pub ended_by: EndedBy,
     pub flags: Flags,
     pub llm: Option<LlmChoice>,
+    /// Task-owned effort names; absent for a legacy choice or no choice.
+    pub effort_names: Option<Box<[SavedEffort]>>,
     /// Current financial payer; preparations must recheck it before admission.
     pub payer: Payer,
     pub task: u64,

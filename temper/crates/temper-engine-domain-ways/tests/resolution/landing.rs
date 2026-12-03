@@ -47,6 +47,7 @@ fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunCont
         ended_by: EndedBy::Result,
         flags: Flags::PLAIN,
         llm: None,
+        effort_names: None,
         payer: tasks::Payer::Party(1),
         task: 1,
         root: 1,

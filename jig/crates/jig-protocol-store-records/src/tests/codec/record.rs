@@ -180,6 +180,20 @@ fn agent_charter_and_budget_round_trip_live_and_ended() {
             later: Some(domain::LlmLater { main: domain::ModelEffort { model: 2, ..model }, subagents: Box::new([]) }),
             account: Some(31),
         });
+        agent.effort_names = Some(Box::new([
+            domain::SavedEffort {
+                model: 1,
+                position: Some(2),
+                name: skein_lib::Name::from_checked(b"medium"),
+                held_default: false,
+            },
+            domain::SavedEffort {
+                model: 2,
+                position: Some(2),
+                name: skein_lib::Name::from_checked(b"high"),
+                held_default: true,
+            },
+        ]));
         agent.kept_account = Some(41);
         agent.llm_changed = true;
         agent.run_spent = 5;
@@ -191,6 +205,61 @@ fn agent_charter_and_budget_round_trip_live_and_ended() {
         let ended = domain::Stored::Ended(Box::new(task));
         assert_eq!(saved_tasks(&ended), Ok(ended));
     }
+}
+
+#[test]
+fn an_empty_bound_vocabulary_is_distinct_from_a_legacy_choice() {
+    let mut row = current_record();
+    let agent = row.agent_mut().unwrap();
+    agent.llm = Some(domain::LlmChoice {
+        main: domain::ModelEffort { model: 1, effort: None, speed: None },
+        subagents: Box::new([]),
+        later: None,
+        account: None,
+    });
+    for names in [None, Some(Box::from([]))] {
+        row.agent_mut().unwrap().effort_names = names;
+        let live = live_record(row.clone());
+        assert_eq!(saved_tasks(&live).as_ref(), Ok(&live));
+        let mut ended = row.clone();
+        ended.phase = domain::Phase::Ended(domain::Ending::Failed { reason: Box::from(b"ended".as_slice()) });
+        let ended = domain::Stored::Ended(Box::new(ended));
+        assert_eq!(saved_tasks(&ended).as_ref(), Ok(&ended));
+    }
+}
+
+#[test]
+fn amendment_snapshots_keep_distinct_names_at_the_same_position() {
+    let mut history = fixtures::task_history();
+    let amendment = history.amendment.as_mut().unwrap();
+    let main = domain::ModelEffort { model: 1, effort: Some(0), speed: None };
+    let subagent = domain::ModelEffort { model: 2, effort: None, speed: None };
+    let choice = domain::LlmChoice {
+        main,
+        subagents: Box::new([subagent]),
+        later: Some(domain::LlmLater { main, subagents: Box::new([]) }),
+        account: Some(41),
+    };
+    amendment.before.llm = Some(choice.clone());
+    amendment.after.llm = Some(choice);
+    let legacy_bytes = domain::stored_bytes(&domain::Stored::History(history.clone())).unwrap();
+    let amendment = history.amendment.as_mut().unwrap();
+    let before = domain::SavedEffort {
+        model: main.model,
+        position: main.effort,
+        name: skein_lib::Name::from_checked(b"medium"),
+        held_default: false,
+    };
+    let after = domain::SavedEffort { name: skein_lib::Name::from_checked(b"high"), held_default: true, ..before };
+    let fallback = domain::SavedEffort { model: subagent.model, position: None, name: None, held_default: true };
+    amendment.before.effort_names = Some(Box::new([before]));
+    amendment.after.effort_names = Some(Box::new([after, fallback]));
+    let row = domain::Stored::History(history);
+    assert_eq!(saved_tasks(&row).as_ref(), Ok(&row));
+    assert_eq!(
+        domain::stored_bytes(&row).unwrap() - legacy_bytes,
+        3 * u64::try_from(size_of::<domain::SavedEffort>()).unwrap()
+    );
 }
 
 #[test]
