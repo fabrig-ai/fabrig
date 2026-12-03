@@ -3,7 +3,7 @@ after project-landing
 tui see "then press Approve."
 tui approve
 tui see "Ask temper"
-tui see "Nothing needs you."
+tui see "Hello is ready."
 tui see "/draft"
 tui mark
 tui key char "/"
