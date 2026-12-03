@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
-- **Not yet:** `Home { project }`'s row: the project's `summary` [in flight: change 31787].
 
 - **Not yet:** `Work { project, filter }`'s row: the subject `drafts` is
   not read, and no landed draft's card starts a goal [in flight: change 664].

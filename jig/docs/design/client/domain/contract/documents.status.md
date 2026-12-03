@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [documents.md](documents.md).
 
-- **Not yet:** 1, *a project's summary* [in flight: change 31784].
 
 
 
