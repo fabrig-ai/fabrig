@@ -973,9 +973,9 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert!(available.offered.iter().all(|way| way.ignored.is_empty()));
     assert_eq!(
         available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
-        [b"land".as_slice(), b"hand-it-over", b"milestone"]
+        [b"land".as_slice(), b"change", b"goal", b"milestone"]
     );
-    let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"hand-it-over");
+    let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"change");
     assert!(source.starts_with(b"stock at temper-engine "));
     let (gather, _, _) = started(start(&mut world, 152, call(Command::Milestone, Some(b"milestone"))), b"milestone");
     assert_eq!(test_access::core(world.root.test_engine()).work(change).unwrap().revision, 0);

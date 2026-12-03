@@ -414,7 +414,7 @@ fn a_named_way_is_refused_before_chat_reads_its_home() {
     let mut world = unadopted();
     world.sign_in();
     world.work_answers = Some(Vec::new());
-    for name in [b"land".as_slice(), b"hand-it-over", b"missing"] {
+    for name in [b"land".as_slice(), b"change", b"missing"] {
         let key = 180 + u8::try_from(name.len()).unwrap();
         assert_eq!(
             start(&mut world, key, call(Command::Chat, Some(name))),

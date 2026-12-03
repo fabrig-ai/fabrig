@@ -5,7 +5,9 @@ use crate::{Defaults, Recipe, StockWay, WaysToml, read_ways_toml};
 use alloc::boxed::Box;
 
 #[expect(clippy::disallowed_macros, reason = "stock and the gallery share the built-in way text")]
-pub(crate) const HAND_IT_OVER: &[u8] = include_bytes!("stock/hand-it-over.toml");
+pub(crate) const CHANGE: &[u8] = include_bytes!("stock/change.toml");
+#[expect(clippy::disallowed_macros, reason = "stock and the gallery share the built-in way text")]
+pub(crate) const GOAL: &[u8] = include_bytes!("stock/goal.toml");
 #[expect(clippy::disallowed_macros, reason = "stock and the gallery share the built-in way text")]
 pub(crate) const MILESTONE: &[u8] = include_bytes!("stock/milestone.toml");
 
@@ -20,7 +22,8 @@ const DEFAULTS: &[u8] = include_bytes!("stock/defaults.toml");
 pub fn stock_ways() -> &'static [StockWay] {
     const WAYS: &[StockWay] = &[
         STOCK_LAND,
-        StockWay { name: b"hand-it-over", text: HAND_IT_OVER },
+        StockWay { name: b"change", text: CHANGE },
+        StockWay { name: b"goal", text: GOAL },
         StockWay { name: b"milestone", text: MILESTONE },
     ];
     WAYS

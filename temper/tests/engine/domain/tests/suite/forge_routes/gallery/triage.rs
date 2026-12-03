@@ -14,7 +14,7 @@ const CHANNEL: Token = Token::new(7);
 const START_ROLE: u8 = 151;
 const ACCEPT_PROPOSAL: u8 = 152;
 const CALL: u64 = 91;
-const HAND: &[u8] = b"hand-it-over";
+const HAND: &[u8] = b"change";
 const MILESTONE: &[u8] = b"milestone";
 const ROLE_BUDGET: u64 = 190_000; // The standing-role fixture in work/use_tools.rs funds a stock change.
 
@@ -143,7 +143,7 @@ fn the_triagers_refusal_names_its_granted_change_way() {
     world.until(Until::Ready);
 
     let refusal = &world.call_errors.get(before).expect("ungranted change refused").text;
-    let expected = b"way `careful-newcomer` is not in the grant; granted ways for `change`: hand-it-over;";
+    let expected = b"way `careful-newcomer` is not in the grant; granted ways for `change`: change;";
     assert!(refusal.starts_with(expected), "{}", String::from_utf8_lossy(refusal));
     assert_eq!(live_task(&world, role.task).delegates, delegates, "the refusal made no task");
     world.close();

@@ -3,7 +3,7 @@ use super::*;
 use forge_top::{CopyOfferState as State, LandRefusal};
 
 const LAND: &[u8] = b"land";
-const HAND: &[u8] = b"hand-it-over";
+const HAND: &[u8] = b"change";
 const MILE: &[u8] = b"milestone";
 const EXITS: [&[u8]; 3] = [LAND, HAND, MILE];
 const PROMPTS: [&[u8]; 3] = [

@@ -18,7 +18,7 @@ use temper_protocol_reaches::{Class, Kind};
 
 const HOTFIX: &[u8] = b"hotfix";
 const NIGHT_BATCH: &[u8] = b"night-batch";
-const HAND: &[u8] = b"hand-it-over";
+const HAND: &[u8] = b"change";
 const MAIN: &[u8] = b"main";
 const CHANGE_BUDGET: u64 = 95_000;
 const GOAL_BUDGET: u64 = 148_632;
@@ -106,14 +106,14 @@ fn night_batch_squashes_four_whole_goals_and_stops_at_hand_it_over() {
         assert_taken(&world, first, owner, &[goal.change, change]);
     }
 
-    // A, B, Hand it over, D: the incompatible change must stop packing, not get skipped.
+    // A, B, Change, D: the incompatible change must stop packing, not get skipped.
     let second = gathering(&mut world, 106, NIGHT_BATCH, NIGHT_TURN - 1);
     let [a, b, d] = [(107, b"examples/e.md".as_slice()), (108, b"examples/f.md"), (109, b"examples/g.md")]
         .map(|(key, file)| build_goal(&mut world, second, key, file));
     let [a_branch, b_branch, (last, last_review)] = [&a, &b, &d].map(|goal| open_goal_branch(&mut world, goal));
     world.root.hold_landings(true);
     let first_two = [a_branch, b_branch].map(|(change, review)| approve_and_wait(&mut world, change, &review));
-    // Let the first two wait a queue window so the third slot is Hand it over's,
+    // Let the first two wait a queue window so the third slot is Change's,
     // without editing its priority or any of the ways' priorities.
     world.advance_to(world.env.now.saturating_add(world.env.limits.forge.queue_window));
     let hand = start_change(&mut world, 110, HAND, b"Fix an unrelated example");

@@ -6,8 +6,8 @@ use temper_client_protocol_wire::v1 as w;
 use temper_protocol_worker_wire::{decode_write_request, decode_written_parameter, v1::WriteRequest};
 
 const PROJECT: u32 = 1;
-const STOCK: &[u8] = b"hand-it-over";
-const STOCK_PATH: &[u8] = b".temper/ways/hand-it-over.toml";
+const STOCK: &[u8] = b"change";
+const STOCK_PATH: &[u8] = b".temper/ways/change.toml";
 const OWN_OFFER: &[&[u8]] = &[STOCK, b"milestone"];
 const OWN_DEFAULT: &[(w::Command, &[u8])] = &[(w::Command::Change, STOCK), (w::Command::Milestone, b"milestone")];
 const ADD: &[u8] = b"Add .temper/ with your ways";
@@ -106,7 +106,7 @@ fn first_ways_open_one_personal_change_and_replay_its_task() {
     let task = open(&apply(&mut world, 105, &value));
     let row = live_task(&world, task);
     assert_eq!(row.requester, tasks::Party::Person(person));
-    assert_eq!(row.spec.words.as_ref(), format!("Written by temper from the ways person {person} picked, over the last good .temper/ at {commit}.\n\n- .temper/charters/implementer.md (the stock's text)\n- .temper/charters/reviewer.md (the stock's text)\n- .temper/ways.toml\n- .temper/ways/hand-it-over.toml (the stock's text)").as_bytes());
+    assert_eq!(row.spec.words.as_ref(), format!("Written by temper from the ways person {person} picked, over the last good .temper/ at {commit}.\n\n- .temper/charters/implementer.md (the stock's text)\n- .temper/charters/reviewer.md (the stock's text)\n- .temper/ways.toml\n- .temper/ways/change.toml (the stock's text)").as_bytes());
     let write = payload(row, ADD);
     assert_eq!(write.files.len(), 4);
     assert_eq!(

@@ -14,7 +14,7 @@ use temper_protocol_ways::{Into, gallery, read_way, stock_ways};
 
 const DOCS_FAST_LANE: &[u8] = b"docs-fast-lane";
 const SENSITIVE_PATHS: &[u8] = b"sensitive-paths";
-const HAND_IT_OVER: &[u8] = b"hand-it-over";
+const HAND_IT_OVER: &[u8] = b"change";
 const DOCS: &[u8] = b"docs/guide.md";
 const AUTH: &[u8] = b"auth/login.rs";
 const SOURCE: &[u8] = b"src/lib.rs";
@@ -38,7 +38,7 @@ fn working_world(entry: &[u8]) -> World {
 }
 
 fn start(world: &mut World, key: u8, source_prefix: &[u8]) -> (u64, u64) {
-    const BUDGET: u64 = 95_000; // Room for Hand it over's producer and reviewer, as in hand_it_over.rs.
+    const BUDGET: u64 = 95_000; // Room for Change's producer and reviewer, as in hand_it_over.rs.
     world.sign_in();
     let party = test_access::core(world.root.test_engine())
         .people

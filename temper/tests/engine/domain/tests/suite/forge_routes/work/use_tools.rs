@@ -528,12 +528,10 @@ fn role_change(work: RoleWork) -> Tool {
 }
 
 fn granted_world(default: &[u8]) -> World {
-    let stock = temper_protocol_temper_dir::stock_ways()
-        .iter()
-        .find(|way| way.name == b"hand-it-over")
-        .expect("stock change way");
+    let stock =
+        temper_protocol_temper_dir::stock_ways().iter().find(|way| way.name == b"change").expect("stock change way");
     let offers = skein_lib::bytes::concat(&[
-        b"offer = ['hand-it-over', 'fast', 'deliver', 'grind', 'gather']\n[default]\nchange = '",
+        b"offer = ['change', 'fast', 'deliver', 'grind', 'gather']\n[default]\nchange = '",
         default,
         b"'\ngoal = 'grind'\n",
     ]);
@@ -544,7 +542,7 @@ fn granted_world(default: &[u8]) -> World {
             (CHARTER, CHARTER_WORDS),
             (b".temper/charters/implementer.md", CHARTER_WORDS),
             (b".temper/charters/reviewer.md", b"+++\nsettings = 'reviewer'\n+++\nReview the written change.\n"),
-            (b".temper/ways/hand-it-over.toml", stock.text),
+            (b".temper/ways/change.toml", stock.text),
             (b".temper/ways/fast.toml", GIVE),
             (b".temper/ways/deliver.toml", GOAL),
             (b".temper/ways/grind.toml", GOAL),
@@ -591,7 +589,7 @@ fn a_role_starts_its_granted_change_goal_and_default() {
 
 #[test]
 fn role_start_refusals_name_the_grant_before_checking_the_way() {
-    let mut world = granted_world(b"hand-it-over");
+    let mut world = granted_world(b"change");
     let bad = role_with(&mut world, 151, 25_000, b"Watch\n\nWays: missing\nMay tighten: llm\n");
     role_refused(&mut world, &bad, 91, role_change(named_way(b"missing")), b"line 4: `May tighten:` names `llm`");
     let none = role_with(&mut world, 152, 25_000, b"Watch");
@@ -599,13 +597,13 @@ fn role_start_refusals_name_the_grant_before_checking_the_way() {
     role_refused(&mut world, &none, 92, role_change(value.clone()), b"way: this standing role has no grant");
     let role = role_with(&mut world, 153, 25_000, b"Watch\n\nWays: fast, deliver, missing, gather\n");
     role_refused(&mut world, &role, 93, role_change(value), b"ci: the grant does not give this value");
-    for (call, work) in [(94, named_way(b"hand-it-over")), (95, RoleWork::default())] {
+    for (call, work) in [(94, named_way(b"change")), (95, RoleWork::default())] {
         role_refused(
             &mut world,
             &role,
             call,
             role_change(work),
-            b"way `hand-it-over` is not in the grant; granted ways for `change`: fast;",
+            b"way `change` is not in the grant; granted ways for `change`: fast;",
         );
     }
     role_refused(&mut world, &role, 96, role_change(named_way(b"missing")), b"way `missing` isn't offered");
@@ -691,9 +689,9 @@ contract = 'change'
 fn a_qualified_role_can_name_stock_without_changing_unnamed_calls() {
     let mut world = world();
     worker(&mut world);
-    let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: hand-it-over\n");
-    let stock = delegated(&mut world, &role, 91, role_change(named_way(b"hand-it-over")));
-    assert_role_work(&world, role.task, stock, b"hand-it-over");
+    let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: change\n");
+    let stock = delegated(&mut world, &role, 91, role_change(named_way(b"change")));
+    assert_role_work(&world, role.task, stock, b"change");
     let producer = test_access::core(world.root.test_engine()).charter_named(b"reviewer").unwrap();
     let legacy = delegated(
         &mut world,

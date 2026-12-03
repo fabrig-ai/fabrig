@@ -10,7 +10,7 @@ const ENTERED: &[u8] = b"Restoring still fails";
 fn a_landing_starts_a_quiet_work_line_that_settles_at_the_next_fence() {
     let limits = temper_engine_domain_world::forge_routes::box_limits();
     let mut world =
-        with_goal_way(message_world(&limits, 256), b"offer = ['deliver', 'hand-it-over']", &[(CHANGE_PATH, HANDOVER)]);
+        with_goal_way(message_world(&limits, 256), b"offer = ['deliver', 'change']", &[(CHANGE_PATH, HANDOVER)]);
     let (chat, _goal) = accept_goal(&mut world, 180, 181);
     let hand = say(&mut world, chat, 182);
     let title = long_title(chat);

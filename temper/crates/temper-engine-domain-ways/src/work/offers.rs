@@ -391,7 +391,7 @@ fn matches_own(catalog: &Catalog<'_>) -> bool {
 #[must_use]
 pub fn default<'a>(catalog: &'a Catalog<'_>, command: Command) -> Option<&'a [u8]> {
     match catalog {
-        Catalog::Stock if command == Command::Change => Some(b"hand-it-over"),
+        Catalog::Stock if command == Command::Change => Some(b"change"),
         Catalog::Stock => None,
         Catalog::Own { ways, .. } => {
             for (fit, name) in &ways.default {
@@ -565,8 +565,8 @@ mod tests {
     fn landing_exits_fit_no_direct_start_command() {
         let landing = method::read_way(b"ship", method::STOCK_LAND.text).expect("a named landing exit");
         assert_eq!(fits(&landing), (None, b"a landing exit, which only an accept starts".as_slice()));
-        let hand = method::stock_ways().get(1).expect("the second stock way is Hand it over");
-        assert_eq!(hand.name, b"hand-it-over");
+        let hand = method::stock_ways().get(1).expect("the second stock way is Change");
+        assert_eq!(hand.name, b"change");
         let change = method::read_way(hand.name, hand.text).expect("an agent-produced change");
         assert_eq!(fits(&change), (Some(Command::Change), b"a change".as_slice()));
     }
