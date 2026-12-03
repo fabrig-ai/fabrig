@@ -1,6 +1,6 @@
 # codec: status
 
-2026-12-02. Where skein's code lags or departs from [README.md](README.md).
+2026-12-03. Where skein's code lags or departs from [README.md](README.md).
 
 - **Not yet:**
   - 2: the other families with a codec crate apart from their owner keep their schema texts in the owner and run their drift tests outside the codec crate, until `temper/docs/design/draft/archive/own-files.execution.md`, 1.2.

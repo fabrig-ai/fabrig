@@ -523,6 +523,17 @@ impl Limits {
             model_given_name: self.model_given_name.min(most),
         }
     }
+
+    /// The first limit for this path, or none if the path has no limit.
+    #[must_use]
+    pub fn bound(&self, path: Path) -> Option<u32> {
+        for (index, candidate) in LIMIT_PATHS.iter().enumerate() {
+            if *candidate == path {
+                return self.values().as_slice().get(index).copied();
+            }
+        }
+        None
+    }
 }
 
 const LIMIT_PATHS: &[Path] = &[

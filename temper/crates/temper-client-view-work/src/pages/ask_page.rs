@@ -46,6 +46,7 @@ pub fn main(
                 heading: &heading,
                 name: &heading,
                 hint: None,
+                refused: None,
                 number: None,
                 draft: super::terminal::Draft::None,
             },
@@ -125,6 +126,10 @@ fn opening(
     bindings: &mut Bindings,
     project: u32,
 ) {
+    if let Some(refused) = ways.too_large(root.client()) {
+        crate::common::too_large::part(b, w, &w.say(Word::SettingsHowTab, &[]), refused);
+        return;
+    }
     match ways.state() {
         WaysState::Loading => return,
         WaysState::Ended => {

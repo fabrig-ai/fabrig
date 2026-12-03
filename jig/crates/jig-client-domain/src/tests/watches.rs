@@ -1,6 +1,9 @@
 use super::fixtures::{self, Client, ME, OTHER, OTHER_SUBJECT, SUBJECT_TASK, TASK, delivery, task};
 use crate::*;
 use skein_lib::{Duration, Time};
+
+mod too_large;
+
 const REFUSALS: [(contract::WatchEnd, Why); 4] = [
     (contract::WatchEnd::Unknown, Why::Unknown),
     (contract::WatchEnd::NotAllowed, Why::NotAllowed),
@@ -72,7 +75,10 @@ fn a_watch_moved_to_another_subject_keeps_its_document_behind() {
     c.told();
     let previous = c.domain.document(TASK).unwrap().latest.cloned();
     c.step(Event::Watch { handle: TASK, subject: task(OTHER_SUBJECT) });
-    assert_eq!(c.domain.document(TASK), Some(Document { state: State::Behind, latest: previous.as_ref() }));
+    assert_eq!(
+        c.domain.document(TASK),
+        Some(Document { state: State::Behind, latest: previous.as_ref(), too_large: None })
+    );
     assert_eq!(c.told().as_ref(), &[Told::Changed { handle: TASK }]);
     c.deliver(OTHER_SUBJECT);
     assert_eq!(c.domain.document(TASK).unwrap().state, State::Live);
@@ -151,7 +157,10 @@ fn a_watch_refused_busy_is_opened_again_after_a_backoff() {
     c.told();
     c.end(watch, contract::WatchEnd::Busy);
     assert_eq!(c.told().as_ref(), &[Told::Changed { handle: TASK }]);
-    assert_eq!(c.domain.document(TASK), Some(Document { state: State::Behind, latest: previous.as_ref() }));
+    assert_eq!(
+        c.domain.document(TASK),
+        Some(Document { state: State::Behind, latest: previous.as_ref(), too_large: None })
+    );
     let deadline = next_deadline(&c.domain).unwrap();
     c.at(Time::from_nanos(deadline.as_nanos() - 1));
     assert!(c.downs().is_empty());

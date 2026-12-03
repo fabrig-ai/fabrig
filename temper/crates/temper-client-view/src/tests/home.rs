@@ -3241,3 +3241,138 @@ fn dashboard_draws_the_local_days_bars_since_a_same_day_read() {
         }
     }
 }
+
+fn watch_event(root: &mut d::Domain, watch: Token, event: c::WatchEvent) {
+    drive(root, d::Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event } } });
+}
+fn refuse_watch(root: &mut d::Domain, watch: Token, field: &'static str) {
+    watch_event(
+        root,
+        watch,
+        c::WatchEvent::TooLarge { refused: jig_client::TooLarge { field, bound: 16 }, digest: Some([1; 32]) },
+    );
+}
+
+#[test]
+fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
+    let mut page = f::home::home_dashboard_entry();
+    f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
+    let mut job = tile_task(TILE_WORK);
+    job.chip.executor = c::ChipExecutor::Job { kind: 1 };
+    tile_rows(&mut page.root, page.working, List::from_boxed(Box::new([job])), false);
+    let entry = super::documents::entry(QUESTIONS[0], f::PROJECT, 1, f::NOW, None);
+    let inbox = super::documents::inbox(
+        List::from_boxed(Box::new([entry])),
+        1,
+        c::Count { value: 0, limited: false },
+        0,
+        false,
+    );
+    deliver(&mut page.root, page.needs, c::Delivery::Inbox(Box::new(inbox.clone())));
+    let before = status_view(&page.root, true);
+    let foot = home_foot(before.tree());
+    let landing = f::nodes_text(subtree(before.tree(), foot.id));
+    assert!(!landing.is_empty());
+    assert!(f::find(before.tree(), Role::Link, b"Needs you 1").is_some());
+
+    refuse_watch(&mut page.root, page.needs, "Charter.alternatives");
+    let mut view = status_view(&page.root, true);
+    let line = b"This couldn't be shown: it's too large to read.";
+    main_find(view.tree(), Role::Status, line);
+    let disclosure = main_find(view.tree(), Role::Disclosure, b"Details");
+    assert_eq!(
+        f::nodes_text(subtree(view.tree(), disclosure)).as_ref(),
+        b"Blocked: Charter.alternatives passes its bound of 16."
+    );
+    assert!(f::find(view.tree(), Role::Status, b"Live").is_some());
+    assert!(f::find(view.tree(), Role::Link, b"Needs you").is_some());
+    assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());
+    let foot = home_foot(view.tree());
+    assert_eq!(f::nodes_text(subtree(view.tree(), foot.id)), landing);
+    check_tile(
+        &mut view,
+        "In flight",
+        "1",
+        &["job 1"],
+        Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
+        true,
+    );
+
+    watch_event(
+        &mut page.root,
+        page.needs,
+        c::WatchEvent::Document { value: c::Delivery::Inbox(Box::new(inbox)), digest: [2; 32] },
+    );
+    let healed = status_view(&page.root, true);
+    assert!(f::find(healed.tree(), Role::Status, line).is_none());
+    assert!(f::find(healed.tree(), Role::Link, b"Needs you 1").is_some());
+}
+
+#[test]
+fn all_home_keeps_inbox_decisions_findings_and_follows_refusals_separate() {
+    use jig_client::{Down, UnlinkedRequest, Watchable};
+    let limits = home_limits();
+    let (mut root, _, _, standing) = f::root_at_with_needs(Address::Settings { project: f::PROJECT }, &limits);
+    let opening = drive(&mut root, d::Event::Went { place: d::Place::Address(Address::AllHome) });
+    let mut inbox = standing;
+    for request in &opening {
+        if let d::Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { project: None, .. }), .. },
+                },
+        } = request
+        {
+            inbox = *watch;
+        }
+    }
+    let mut family_watches = List::with_capacity(3);
+    for (subject, details) in [
+        (d::forge::decided::watch(f::PROJECT, &limits.forge), "Decided for you: Owned.record passes its bound of 16."),
+        (d::forge::findings::watch(f::PROJECT, &limits.forge), "Finding: Owned.record passes its bound of 16."),
+        (
+            d::forge::follows::watch(f::PROJECT, &limits.forge),
+            "What follows what: Owned.record passes its bound of 16.",
+        ),
+    ] {
+        let subject = subject.expect("served family");
+        let mut token = None;
+        for request in &opening {
+            if let d::Request::Unlinked {
+                request: UnlinkedRequest::Down { down: Down::Open { watch, subject: open, .. } },
+            } = request
+                && *open == subject
+            {
+                token = Some(*watch);
+            }
+        }
+        let Some(token) = token else { panic!("watch for {details}") };
+        family_watches.push((token, details)).unwrap();
+    }
+    refuse_watch(&mut root, inbox, "Charter.alternatives");
+    let view = status_view(&root, true);
+    let detail = "Needs you: Charter.alternatives passes its bound of 16.";
+    contains(&f::main_text(view.tree()), detail);
+
+    for (watch, _) in &family_watches {
+        refuse_watch(&mut root, *watch, "Owned.record");
+    }
+    let view = status_view(&root, true);
+    let main = f::main_text(view.tree());
+    contains(&main, detail);
+    for (_, detail) in &family_watches {
+        contains(&main, detail);
+    }
+    let empty = super::documents::inbox(List::with_capacity(0), 0, c::Count { value: 0, limited: false }, 0, false);
+    watch_event(
+        &mut root,
+        inbox,
+        c::WatchEvent::Document { value: c::Delivery::Inbox(Box::new(empty)), digest: [2; 32] },
+    );
+    let view = status_view(&root, true);
+    let main = f::main_text(view.tree());
+    absent(&main, detail);
+    for (_, detail) in &family_watches {
+        contains(&main, detail);
+    }
+}

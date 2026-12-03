@@ -148,6 +148,7 @@ fn gather_lists_each_person_once_the_reader_first() {
         assert_eq!(
             team::gather(&project(members, cut), YOU, yours, &others, None, Wall::EPOCH),
             Facts {
+                too_large: team::Refusals::default(),
                 member: is_member,
                 people: List::from_boxed(expected),
                 cut,
@@ -183,6 +184,7 @@ fn parts_show_what_the_facts_hold() {
             people.push(person(u64::try_from(at).unwrap(), false, b"Person", *role, None)).unwrap();
         }
         let facts = Facts {
+            too_large: team::Refusals::default(),
             member: true,
             people,
             cut,
@@ -526,7 +528,8 @@ fn read_shown(members: &[u64], waits: &[(u64, Waits)]) -> team::Shown {
         }
         people.push(person(*party, *party == YOU, b"Person", c::HeldRole::Member, count)).unwrap();
     }
-    team::Shown::Read(Facts {
+    team::Shown::Read(Box::new(Facts {
+        too_large: team::Refusals::default(),
         member: true,
         people,
         cut: false,
@@ -536,7 +539,7 @@ fn read_shown(members: &[u64], waits: &[(u64, Waits)]) -> team::Shown {
         roles_cut: false,
         selected: None,
         card: None,
-    })
+    }))
 }
 #[derive(Debug)]
 enum Feed {

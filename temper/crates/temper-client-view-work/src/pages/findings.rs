@@ -245,6 +245,10 @@ fn hand(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &m
     button(b, bindings, words, Word::FindingHand, Act::Hand { id: card.id }, !card.can_hand());
 }
 fn route(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
+    if let Some(refused) = root.pages().needs().findings().goals_too_large(card.id) {
+        crate::common::too_large::part(b, words, &words.say(Word::Goal, &[]), refused);
+        return;
+    }
     b.open(Role::Disclosure);
     b.name(&words.say(Word::Goal, &[]));
     for goal in root.pages().needs().findings().goals(card.id) {
@@ -415,6 +419,29 @@ fn group_when(group: &Group<'_>, words: &Words, times: &mut Times) -> Box<[u8]> 
         bytes::concat(&[&group.phrase, &words.say(Word::ToolSeparator, &[]), &age])
     }
 }
+/// Some projects' findings may be unavailable while the rest of the list is readable.
+pub(super) fn refused_list(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    filter: temper_client_domain::address::Filter,
+) {
+    for refused in root.pages().needs().findings().too_large(filter) {
+        crate::common::too_large::part(b, words, &words.say(Word::Finding, &[]), refused);
+    }
+}
+
+pub(crate) fn group_refused(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    need: temper_client_domain::pages::findings::Need<'_>,
+) {
+    if let Some(refused) = root.pages().needs().findings().group_too_large(need) {
+        crate::common::too_large::part(b, words, &words.say(Word::Finding, &[]), refused);
+    }
+}
+
 pub(crate) fn group_rows(
     b: &mut Builder,
     group: &Group<'_>,

@@ -64,10 +64,10 @@ pub(crate) fn task(task: u64) -> Watchable {
     Watchable::Jig(contract::Subject::Task { task })
 }
 pub(crate) fn delivery(task: u64) -> Up {
-    Up::Watched {
-        watch: INITIAL_TASK_WATCH,
-        event: contract::WatchEvent::Delivered(contract::Delivery::Task(Box::new(document(task)))),
-    }
+    Up::Watched { watch: INITIAL_TASK_WATCH, event: contract::WatchEvent::Delivered(task_document(task)) }
+}
+pub(crate) fn task_document(task: u64) -> contract::Delivery {
+    contract::Delivery::Task(Box::new(document(task)))
 }
 #[derive(Debug)]
 pub(crate) struct Client {
@@ -141,14 +141,12 @@ impl Client {
         }
         unreachable!("fixture watch exists")
     }
+    pub(crate) fn watched(&mut self, watch: Token, event: contract::WatchEvent) {
+        self.step(Event::Up { up: Up::Watched { watch, event } });
+    }
     pub(crate) fn deliver(&mut self, task: u64) {
         let watch = self.name(self::task(task));
-        self.step(Event::Up {
-            up: Up::Watched {
-                watch,
-                event: contract::WatchEvent::Delivered(contract::Delivery::Task(Box::new(document(task)))),
-            },
-        });
+        self.watched(watch, contract::WatchEvent::Delivered(task_document(task)));
     }
     pub(crate) fn end(&mut self, watch: Token, end: contract::WatchEnd) {
         self.step(Event::Up { up: Up::WatchEnded { watch, end } });

@@ -953,7 +953,10 @@ impl Task {
             Told::Pending { key } if self.pending_kind(key).is_some() => {}
 
             Told::Changed { handle } if handle == self.document => {
-                if let Some(Latest::Jig(c::Delivery::Task(task))) = latest(client, handle) {
+                if let Some(document) = client.document(handle)
+                    && document.too_large.is_none()
+                    && let Some(Latest::Jig(c::Delivery::Task(task))) = document.latest
+                {
                     self.document_read = DocumentRead::Ready;
                     self.changed(task, out);
                 }
@@ -978,22 +981,14 @@ impl Task {
                 self.activity_page(now, client, page, out);
             }
             Told::Changed { handle } if handle == self.tree => {
-                self.read_ended(out);
-                match latest(client, handle) {
-                    Some(Latest::Jig(c::Delivery::Tree(tree))) => {
-                        self.held(&tree.root, out);
-                        for row in &tree.rows {
-                            self.held(&row.chip, out);
-                        }
-                    }
-
-                    Some(Latest::Jig(_) | Latest::Family(_)) | None => {}
-                }
+                self.tree_changed(client, out);
             }
             Told::Text { handle } if handle == self.tree => {}
             Told::Changed { handle } | Told::Text { handle } if Some(handle) == self.run => {
                 if self.shape == Shape::Agent
-                    && let Some(Latest::Jig(c::Delivery::RunState(run))) = latest(client, handle)
+                    && let Some(document) = client.document(handle)
+                    && document.too_large.is_none()
+                    && let Some(Latest::Jig(c::Delivery::RunState(run))) = document.latest
                 {
                     self.thread.run(run, client.text(handle).or(run.writing.as_ref()));
                     self.current_call = match &run.call {
@@ -1020,6 +1015,21 @@ impl Task {
             page.configure(client, &self.limits, out);
         }
         true
+    }
+    fn tree_changed(&mut self, client: &Client, out: &mut Queue<Request>) {
+        let document = client.document(self.tree);
+        if let Some(jig_client::Document { too_large: Some(_), .. }) = document {
+            return;
+        }
+        self.read_ended(out);
+        if let Some(document) = document
+            && let Some(Latest::Jig(c::Delivery::Tree(tree))) = document.latest
+        {
+            self.held(&tree.root, out);
+            for row in &tree.rows {
+                self.held(&row.chip, out);
+            }
+        }
     }
     fn document_ended(&mut self, now: Time, client: &Client, why: jig_client::Why, out: &mut Queue<Request>) {
         let why = match why {

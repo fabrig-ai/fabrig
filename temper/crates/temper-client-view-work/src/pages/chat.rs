@@ -3,12 +3,13 @@ use crate::cards::CardWords as _;
 pub use crate::common::chat::asking;
 use crate::{
     bindings::Bindings,
+    common::too_large,
     words::{Shell, TimeForm, Times, Word, Words},
 };
 use crate::{cards::P, look};
 use alloc::boxed::Box;
 use jig_client::{
-    contract as c,
+    TooLarge, contract as c,
     thread::{Line, Thread, Words as WordState},
 };
 use skein_lib::List;
@@ -50,6 +51,8 @@ pub fn main(
     if let Some(chat) = root.pages().chat()
         && let Some(task) = chat.task(root.client())
     {
+        let refused = chat.task_refusal(root.client());
+        let subject = words.say(Word::Chat, &[Hole::Number(chat.task)]);
         let (short, title) = crate::shared::chat_heading_parts(&task.chip);
         let whole =
             words.say(Word::ChatTitle, &[Hole::Number(chat.task), Hole::Name(skein_lib::bytes::copy_of(title))]);
@@ -79,16 +82,22 @@ pub fn main(
                 super::terminal::Top {
                     project: Some(task.project),
                     heading: &short,
-                    name: &whole,
+                    name: if refused.is_some() { &subject } else { &whole },
                     hint,
+                    refused,
                     number: Some(task.chip.task),
                     draft,
                 },
             );
+            super::chat_sheet::goal_refused(b, root, words);
         } else {
-            let heading = match rename(root, task) {
-                Some(name) => super::session::Heading::Rename(name),
-                None => super::session::Heading::Chat { whole: &whole, short: &short, numbered: &numbered, hint },
+            let heading = if let Some(refused) = refused {
+                super::session::Heading::Refused { subject: &subject, refused }
+            } else {
+                match rename(root, task) {
+                    Some(name) => super::session::Heading::Rename(name),
+                    None => super::session::Heading::Chat { whole: &whole, short: &short, numbered: &numbered, hint },
+                }
             };
             super::session::top(
                 b,
@@ -100,7 +109,7 @@ pub fn main(
                 heading,
             );
             super::session::right(b);
-            if task.result.is_some() || super::chats::ended(&task.chip) {
+            if refused.is_none() && (task.result.is_some() || super::chats::ended(&task.chip)) {
                 let line = crate::choice::ran_line(root, task, &chat.thread, words);
                 super::session::closed_number(b, words, task.chip.task, line.as_deref());
             } else {
@@ -121,11 +130,15 @@ pub fn main(
                 b.bind(bindings.insert(Act::StartOver));
                 b.close();
             }
-            bar_actions(b, root, task, words, bindings);
+            if refused.is_none() {
+                bar_actions(b, root, task, words, bindings);
+            }
             if super::document::offers_group(root, chat, task) {
                 super::document::seg(b, chat, words, bindings);
             }
-            spend(b, task, words);
+            if refused.is_none() {
+                spend(b, task, words);
+            }
             b.close();
             b.close();
         }
@@ -135,6 +148,7 @@ pub fn main(
         b.open(Role::Slot);
         b.style(look::THREAD);
         let person = speakers(task, root.pages().me(root.client()));
+        let request = if refused.is_none() { Some(&task.spec) } else { None };
         if terminal {
             open_log(b, &chat.thread, words, bindings);
             conversation_lines(
@@ -143,7 +157,7 @@ pub fn main(
                 words,
                 (rows, text_limit),
                 person,
-                (Drawn::ChatPage { request: Some(&task.spec), root }, Some(times)),
+                (Drawn::ChatPage { request, root }, Some(times)),
                 bindings,
             );
             super::terminal::notes(b, root, words);
@@ -155,7 +169,7 @@ pub fn main(
                 words,
                 (rows, text_limit),
                 person,
-                (Drawn::ChatPage { request: Some(&task.spec), root }, Some(times)),
+                (Drawn::ChatPage { request, root }, Some(times)),
                 bindings,
             );
         }
@@ -170,6 +184,11 @@ pub fn main(
         session_composer(b, root, chat, task, words, bindings);
         b.close();
         super::document::pane(b, root, chat, task, words, times, bindings);
+    } else if let Some(chat) = root.pages().chat()
+        && let Some(refused) = chat.task_refusal(root.client())
+    {
+        let subject = words.say(Word::Chat, &[Hole::Number(chat.task)]);
+        too_large::part(b, words, &subject, refused);
     }
     if !terminal || !super::terminal::confirms(root) {
         crate::confirm::main(b, root, words, bindings, rows);
@@ -268,7 +287,9 @@ fn conversation_tail(
         b.close();
         b.close();
     }
-    if let Some(result) = &task.result {
+    if chat.task_refusal(root.client()).is_none()
+        && let Some(result) = &task.result
+    {
         b.open(Role::Slot);
         b.key(fixed_key(51));
         let clock = end_clock(task, words, times);
@@ -821,6 +842,7 @@ pub enum Drawn<'a> {
     /// An agent's page while a run is out (client/pages/task.md, 2).
     AgentRun {
         current: Option<&'a c::CurrentCall>,
+        refused: Option<TooLarge>,
     },
     Lines,
 }
@@ -831,6 +853,7 @@ struct Drawing<'a> {
     delegations: Option<(&'a Chat, &'a jig_client::Client)>,
     proposals: Option<&'a Domain>,
     agent_run: bool,
+    refused: Option<TooLarge>,
     current: Option<&'a c::CurrentCall>,
 }
 fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
@@ -844,6 +867,7 @@ fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
             delegations: Some((root.pages().chat().expect("chat page"), root.client())),
             proposals: Some(root),
             agent_run: false,
+            refused: root.pages().chat().expect("chat page").run_refusal(root.client()),
             current: None,
         },
         Drawn::Chat { request, delegations } => {
@@ -851,17 +875,32 @@ fn drawing(drawn: Drawn<'_>) -> Drawing<'_> {
                 Some(request) => Some((request.specification.words.bytes(), !request.specification.words.cut)),
                 None => None,
             };
-            Drawing { projected: true, request, delegations, proposals: None, agent_run: false, current: None }
+            Drawing {
+                projected: true,
+                request,
+                delegations,
+                proposals: None,
+                agent_run: false,
+                refused: None,
+                current: None,
+            }
         }
-        Drawn::AgentRun { current } => {
-            Drawing { projected: false, request: None, delegations: None, proposals: None, agent_run: true, current }
-        }
+        Drawn::AgentRun { current, refused } => Drawing {
+            projected: false,
+            request: None,
+            delegations: None,
+            proposals: None,
+            agent_run: true,
+            refused,
+            current,
+        },
         Drawn::Lines => Drawing {
             projected: false,
             request: None,
             delegations: None,
             proposals: None,
             agent_run: false,
+            refused: None,
             current: None,
         },
     }
@@ -975,7 +1014,8 @@ pub(crate) fn conversation_lines(
     bindings: &mut Bindings,
 ) {
     let (rows, _) = limits;
-    let Drawing { projected, request, delegations, proposals, agent_run, current: agent_current } = drawing(drawn);
+    let Drawing { projected, request, delegations, proposals, agent_run, refused, current: agent_current } =
+        drawing(drawn);
     let terminal = match proposals {
         Some(root) => super::terminal::shown(root, words),
         None => false,
@@ -1142,12 +1182,20 @@ pub(crate) fn conversation_lines(
     };
     let running_run = running && (!run.is_empty() || current.is_some());
     run.flush(b, current, running_run, words, terminal);
+    // The accepted prefix stays in the log while the watch holds a refusal.
+    if let Some(refused) = refused {
+        b.open(Role::Slot);
+        b.style(look::TURN);
+        b.key(fixed_key(57));
+        too_large::part(b, words, &words.say_card(P::ConversationLog, &[]), refused);
+        b.close();
+    }
     start_fact(b, &mut started, None, words, bindings);
     // The live delegates anchor follows the window's last line (client/view.md, 5).
     live_delegates(b, &mut tasks, delegations, &mut shown, words, bindings, terminal);
     if let Some(root) = proposals {
         conversation_tail(b, root, words, bindings, rows, times.expect("chat page times"), &places);
-        if words.shell == Shell::Browser && running && !running_run {
+        if words.shell == Shell::Browser && running && !running_run && refused.is_none() {
             b.open(Role::Slot);
             b.style(look::TYPING);
             b.key(fixed_key(55));

@@ -1725,6 +1725,18 @@ fn client_stream_failure_line_names_the_sign_in_and_bound() {
 }
 
 #[test]
+fn client_watch_failure_line_names_the_sign_in_path_and_reason() {
+    let note = temper_engine_service::Note::ClientWatchFailed {
+        sign_in: 41,
+        why: skein_codec::Path::new("Owned.record").problem(skein_codec::Reason::Bound),
+    };
+    assert_eq!(
+        super::note_line("temper", note),
+        "temper serve: client watch ended: sign_in=41 path=Owned.record reason=Bound\n"
+    );
+}
+
+#[test]
 fn head_refusal_line_names_the_task_only_when_concerned() {
     for (task, expected) in [
         (Some(7), "temper-engine serve: branch head refused task=7: WORDS\n"),

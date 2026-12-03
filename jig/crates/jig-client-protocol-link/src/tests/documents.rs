@@ -48,7 +48,10 @@ fn a_me_record_becomes_the_contract_s_me() {
 }
 #[test]
 fn a_task_one_row_past_the_client_s_limit_is_refused() {
-    assert_eq!(documents::task(fixtures::task_with_lineage(3), &fixtures::limits()), Err(Undecodable::TooLarge));
+    assert_eq!(
+        documents::task(fixtures::task_with_lineage(3), &fixtures::limits()),
+        Err(Undecodable::Bound(w::paths::OWNED_RECORD))
+    );
 }
 #[test]
 fn a_run_text_keeps_its_turn_retry_and_offsets() {
@@ -265,7 +268,10 @@ fn a_resource_path_at_its_segment_bound_is_decoded_past_the_row_bound() {
 
 #[test]
 fn a_resource_path_one_segment_past_its_bound_is_refused() {
-    assert_eq!(documents::task(fixtures::task_with_resource_path(5), &fixtures::limits()), Err(Undecodable::TooLarge));
+    assert_eq!(
+        documents::task(fixtures::task_with_resource_path(5), &fixtures::limits()),
+        Err(Undecodable::Bound(w::paths::PART_KEY_PATH_VALUE))
+    );
 }
 
 #[test]
@@ -275,7 +281,7 @@ fn an_authority_uses_its_own_bound_beyond_the_document_rows() {
     let (record, expected) = fixtures::task_with_authority_grants(limits.client().authority);
     assert_eq!(documents::task(record, &limits), Ok(expected));
     let (record, _) = fixtures::task_with_authority_grants(limits.client().authority + 1);
-    assert_eq!(documents::task(record, &limits), Err(Undecodable::TooLarge));
+    assert_eq!(documents::task(record, &limits), Err(Undecodable::Bound(w::paths::OWNED_RECORD)));
 }
 
 fn catalogue_frame(address: &[u8]) -> w::Me {
@@ -332,7 +338,10 @@ fn catalogue_repeated_providers_are_refused() {
 }
 #[test]
 fn catalogue_row_capacity_is_bounded() {
-    assert_eq!(documents::frame(repeated_catalogue(3), &fixtures::limits()), Err(Undecodable::TooLarge));
+    assert_eq!(
+        documents::frame(repeated_catalogue(3), &fixtures::limits()),
+        Err(Undecodable::Bound(w::paths::OWNED_RECORD))
+    );
 }
 
 fn redirect_frame(bound: u32) -> w::Me {
@@ -353,7 +362,7 @@ fn a_redirect_bound_past_the_wire_bound_is_refused() {
     let limits = fixtures::limits();
     assert_eq!(
         documents::frame(redirect_frame(limits.wire().keyed_value_some + 1), &limits),
-        Err(Undecodable::TooLarge)
+        Err(Undecodable::Bound(w::paths::OWNED_RECORD))
     );
 }
 
@@ -518,7 +527,7 @@ fn hold_words_decode_whole_past_the_text_preview_bound() {
             assert_eq!(words.bytes.bytes(), bytes.as_ref());
             assert!(!words.cut);
         } else {
-            assert_eq!(decoded, Err(Undecodable::TooLarge));
+            assert_eq!(decoded, Err(Undecodable::Bound(w::paths::OWNED_RECORD)));
         }
     }
 }
@@ -546,7 +555,7 @@ fn document_text_is_received_at_its_wire_ceiling_not_the_outgoing_bound() {
             assert_eq!(decoded.party.login.bytes.bytes(), record.bytes.as_ref());
             assert!(!decoded.party.login.cut);
         } else {
-            assert_eq!(decoded, Err(Undecodable::TooLarge));
+            assert_eq!(decoded, Err(Undecodable::Bound(w::paths::DOCUMENT_TEXT_BYTES)));
         }
     }
 }

@@ -443,6 +443,7 @@ impl Milestones {
             return;
         }
         let rows = if let Some(doc) = client.document(self.live)
+            && doc.too_large.is_none()
             && let Some(Latest::Jig(c::Delivery::Tasks(tasks))) = doc.latest
         {
             tasks.rows.as_slice()
@@ -611,7 +612,11 @@ impl Milestones {
         if !self.answered {
             return false;
         }
-        super::home::delivered(client, self.live)
+        self.too_large(client).is_some() || super::home::delivered(client, self.live)
+    }
+    #[must_use]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.live)?.too_large
     }
     #[must_use]
     pub fn lines(&self) -> &[c::TaskLine] {

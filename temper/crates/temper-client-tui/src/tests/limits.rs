@@ -446,6 +446,13 @@ fn chat_views() -> crate::view::chat::Chat {
         intro: None,
         entries: Box::new([Entry::Viewed(pieces)]),
         accepted: Box::default(),
-        notes: foot::Notes { lines: Box::default(), gave_up: None, log: None, stopping: None, link: None },
+        notes: foot::Notes {
+            lines: Box::default(),
+            gave_up: None,
+            log: None,
+            stopping: None,
+            link: None,
+            terminal_login_too_large: None,
+        },
     }
 }

@@ -3,8 +3,9 @@
 //! Transport admission counts unfinished exchanges (jig/docs/design/protocol/client/README.md, 10).
 //! The link gathers transport work until settling (protocol/client/wire.md, 2.3).
 //! Stream bounds and order refusals differ from unreadable records (protocol/client/versions.md, 1).
-use crate::{Event, Fact, Limits, Message, Request, Streamed, Unusable, hello, translate};
+use crate::{Event, Fact, Limits, Message, Request, Streamed, Undecodable, Unusable, hello, translate};
 use alloc::boxed::Box;
+use jig_client_domain::contract::{Delivery, TooLarge, WatchEvent};
 use jig_client_domain::{Answered, Ask, Family, Readable, Readout, Retry, Watchable};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire as wire;
@@ -52,9 +53,11 @@ pub(super) enum ExchangeKind {
 }
 #[derive(Debug)]
 enum StreamRefusal {
-    Record(crate::Undecodable),
+    Record(Undecodable),
     Order,
 }
+const DELIVERY: u8 = 1;
+const TEXT: u8 = 2;
 #[derive(Debug)]
 pub(super) enum Gathered {
     Exchange { exchange: Token, credential: Option<Secret>, message: Message },
@@ -403,7 +406,7 @@ impl Link {
         }
         out.push(Request::Answer { attempt: attempt.token, envelope, answer: None, why });
     }
-    fn final_answer(&self, attempt: &Attempt, record: w::Owned) -> Result<Answered, translate::Undecodable> {
+    fn final_answer(&self, attempt: &Attempt, record: w::Owned) -> Result<Answered, Undecodable> {
         if record.owner == attempt.owner && record.version == attempt.version {
             return match &record.owner {
                 w::Owner::Jig => match translate::answers::answer(w::KeyedAnswer::FinalAnswer(record), &self.limits) {
@@ -421,10 +424,10 @@ impl Link {
             let answer = translate::answers::answer(w::KeyedAnswer::FinalAnswer(record), &self.limits)?;
             return match answer {
                 answer @ jig_client_domain::contract::Answer::Refused { .. } => Ok(Answered::Jig(answer)),
-                jig_client_domain::contract::Answer::Done(_) => Err(translate::Undecodable::Version),
+                jig_client_domain::contract::Answer::Done(_) => Err(Undecodable::Version),
             };
         }
-        Err(translate::Undecodable::Version)
+        Err(Undecodable::Version)
     }
     fn read_answer(&mut self, attempt: Attempt, body: &[u8], out: &mut Queue<Request>) {
         if let ExchangeKind::Read { turn: Some(identity), .. } = attempt.kind {
@@ -458,7 +461,7 @@ impl Link {
                 return;
             }
             Ok(w::ReadAnswer::Value(record)) => read_value(&attempt, record, &self.limits),
-            Err(_) => Err(translate::Undecodable::Malformed),
+            Err(_) => Err(Undecodable::Malformed),
         };
         match result {
             Ok(result) => out.push(Request::Read { read: attempt.token, result }),
@@ -482,9 +485,9 @@ impl Link {
         }
     }
 }
-fn read_value(attempt: &Attempt, record: w::Owned, limits: &Limits) -> Result<Readout, translate::Undecodable> {
+fn read_value(attempt: &Attempt, record: w::Owned, limits: &Limits) -> Result<Readout, Undecodable> {
     if record.owner != attempt.owner || record.version != attempt.version {
-        return Err(translate::Undecodable::Version);
+        return Err(Undecodable::Version);
     }
     match &record.owner {
         w::Owner::Jig => {
@@ -933,17 +936,18 @@ impl Link {
         };
         if let Err(why) = result {
             match why {
-                StreamRefusal::Record(crate::Undecodable::Malformed | crate::Undecodable::Version) => {
+                StreamRefusal::Record(Undecodable::Malformed | Undecodable::Version) => {
                     out.push(Request::Fact { fact: Fact::UndecodableEvent });
                 }
-                StreamRefusal::Record(crate::Undecodable::TooLarge) | StreamRefusal::Order => {}
+                StreamRefusal::Record(Undecodable::TooLarge | Undecodable::Bound(_)) | StreamRefusal::Order => {}
             }
             self.drop_stream(out);
         }
     }
     fn stream_record(&mut self, record: &[u8], out: &mut Queue<Request>) -> Result<(), StreamRefusal> {
         let mut reader = Reader::new(record);
-        if reader.u8() == Some(hello::OPENED) {
+        let tag = reader.u8();
+        if tag == Some(hello::OPENED) {
             if self.stream_name().is_some() {
                 return Err(StreamRefusal::Order);
             }
@@ -960,25 +964,99 @@ impl Link {
                 Ok(document) => document,
                 Err(problem) => return Err(stream_problem(problem)),
             };
-            if !reader.is_empty() {
-                return Err(StreamRefusal::Record(crate::Undecodable::Malformed));
-            }
+            stream_tail(&reader)?;
             self.hello(&head.hello, layouts, jig, out)?;
-            if let Err(why) = self.watches.delivery(0, document, None, &self.limits, out) {
+            if let Err(why) = self.watches.delivery(Token::new(0), document, None, &self.limits, out) {
                 return Err(StreamRefusal::Record(why));
             }
             self.watches.alive(out);
             return Ok(());
+        }
+        if let Some(tag @ (DELIVERY | TEXT)) = tag {
+            return self.watch_record(tag, reader, out);
         }
         let mut reader = Reader::new(record);
         let record = match w::StreamEvent::read(self.limits.receiving(), &mut reader) {
             Ok(record) => record,
             Err(problem) => return Err(stream_problem(problem)),
         };
-        if !reader.is_empty() {
-            return Err(StreamRefusal::Record(crate::Undecodable::Malformed));
-        }
+        stream_tail(&reader)?;
         self.stream_event(record, out)
+    }
+    // A watch that has gone needs no body. A named watch's refusal is heard
+    // like a delivery, except on the stream's own watch.
+    fn watch_record(&mut self, tag: u8, mut body: Reader<'_>, out: &mut Queue<Request>) -> Result<(), StreamRefusal> {
+        let mut head = body.clone();
+        let name = head.u64().ok_or(StreamRefusal::Record(Undecodable::Malformed))?;
+        if self.stream_name().is_none() {
+            return Err(StreamRefusal::Order);
+        }
+        let Some(watch) = self.watches.named(name) else { return Ok(()) };
+        let opening = self.watches.0.get(&watch).expect("named watch");
+        if opening.closing {
+            return Ok(());
+        }
+        let (result, digest, whole) = if tag == DELIVERY {
+            // The digest follows the document bytes. Admit the envelope at
+            // the wire ceiling before judging the document at the client bound.
+            let value = match w::Delivery::read(&w::CEILINGS, &mut body) {
+                Ok(value) => value,
+                Err(problem) => return Err(stream_problem(problem)),
+            };
+            stream_tail(&body)?;
+            (
+                self.watches.delivery(watch, value.document, Some(value.digest), &self.limits, out),
+                Some(value.digest),
+                w::paths::OWNED_RECORD,
+            )
+        } else {
+            if opening.owner != w::Owner::Jig || opening.version != w::VERSION {
+                return Err(StreamRefusal::Record(Undecodable::Version));
+            }
+            (self.stream_text(watch, &mut head, out), None, w::paths::STREAM_TEXT_VALUE)
+        };
+        if let Err(why) = result {
+            if name == 0 {
+                return Err(StreamRefusal::Record(why));
+            }
+            let document_bytes = self.limits.client().document_bytes;
+            let (path, bound) = match why {
+                Undecodable::TooLarge => (whole, document_bytes),
+                Undecodable::Bound(path) => (
+                    path,
+                    match self.limits.receiving().bound(path) {
+                        Some(bound) => u64::from(bound),
+                        None => document_bytes,
+                    },
+                ),
+                Undecodable::Malformed | Undecodable::Version => return Err(StreamRefusal::Record(why)),
+            };
+            self.watches.answered(watch, out);
+            out.push(Request::Watch {
+                watch,
+                event: WatchEvent::TooLarge { refused: TooLarge { field: path.name(), bound }, digest },
+            });
+        }
+        self.watches.alive(out);
+        Ok(())
+    }
+    fn stream_text(
+        &mut self,
+        watch: Token,
+        body: &mut Reader<'_>,
+        out: &mut Queue<Request>,
+    ) -> Result<(), Undecodable> {
+        let record = match w::RunText::read(self.limits.receiving(), body) {
+            Ok(value) => value,
+            Err(problem) => return Err(translate::classify(problem)),
+        };
+        if !body.is_empty() {
+            return Err(Undecodable::Malformed);
+        }
+        let value = translate::live::run_text(record, &self.limits)?;
+        self.watches.answered(watch, out);
+        out.push(Request::Watch { watch, event: WatchEvent::Delivered(Delivery::Run(Box::new(value))) });
+        Ok(())
     }
     fn stream_event(&mut self, record: w::StreamEvent, out: &mut Queue<Request>) -> Result<(), StreamRefusal> {
         let stream = self.stream.as_mut().expect("active stream");
@@ -990,16 +1068,8 @@ impl Link {
                 let jig = hello::Judgement::at(&[], None, w::LAYOUT);
                 return self.hello(&hello, &[], jig, out);
             }
-            w::StreamEvent::Opened(_) => unreachable!("Opened is read head first"),
-            w::StreamEvent::Delivery(value) => {
-                if stream.name.is_none() {
-                    return Err(StreamRefusal::Order);
-                }
-                if let Err(why) =
-                    self.watches.delivery(value.watch, value.document, Some(value.digest), &self.limits, out)
-                {
-                    return Err(StreamRefusal::Record(why));
-                }
+            w::StreamEvent::Opened(_) | w::StreamEvent::Delivery(_) | w::StreamEvent::Text(_) => {
+                unreachable!("Opened, Delivery and Text are read head first");
             }
             w::StreamEvent::Unchanged(value) => {
                 if stream.name.is_none() {
@@ -1035,30 +1105,6 @@ impl Link {
                     if end == jig_client_domain::contract::WatchEnd::SignedOut {
                         self.end_sign_in(out);
                         out.push(Request::Signing { signing: crate::Signing::SignedOut });
-                    }
-                }
-            }
-            w::StreamEvent::Text(value) => {
-                if stream.name.is_none() {
-                    return Err(StreamRefusal::Order);
-                }
-                if let Some(watch) = self.watches.named(value.watch) {
-                    let opening = self.watches.0.get(&watch).expect("named run watch");
-                    if !opening.closing {
-                        if opening.owner != w::Owner::Jig || opening.version != w::VERSION {
-                            return Err(StreamRefusal::Record(crate::Undecodable::Version));
-                        }
-                        let value = match translate::live::run_text(value.value, &self.limits) {
-                            Ok(value) => value,
-                            Err(why) => return Err(StreamRefusal::Record(why)),
-                        };
-                        self.watches.opened(watch, out);
-                        out.push(Request::Watch {
-                            watch,
-                            event: jig_client_domain::contract::WatchEvent::Delivered(
-                                jig_client_domain::contract::Delivery::Run(Box::new(value)),
-                            ),
-                        });
                     }
                 }
             }
@@ -1234,6 +1280,13 @@ impl Link {
         }
         self.discard_watch_messages();
     }
+}
+
+fn stream_tail(reader: &Reader<'_>) -> Result<(), StreamRefusal> {
+    if !reader.is_empty() {
+        return Err(StreamRefusal::Record(Undecodable::Malformed));
+    }
+    Ok(())
 }
 
 fn stream_problem(problem: w::Problem) -> StreamRefusal {

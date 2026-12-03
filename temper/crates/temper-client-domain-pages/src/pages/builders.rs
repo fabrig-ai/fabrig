@@ -39,6 +39,7 @@ pub struct Builders {
 }
 #[derive(Debug)]
 pub enum Read<'a> {
+    TooLarge(jig_client::TooLarge),
     NoRole,
     Unknown,
     Hosts(&'a c::Deployment),
@@ -94,6 +95,9 @@ impl Builders {
         }
         let Some(handle) = self.handle else { return Read::Unknown };
         let Some(doc) = client.document(handle) else { return Read::Unknown };
+        if let Some(refused) = doc.too_large {
+            return Read::TooLarge(refused);
+        }
         if doc.state != State::Live {
             return Read::Unknown;
         }

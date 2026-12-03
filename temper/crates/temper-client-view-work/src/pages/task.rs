@@ -2,11 +2,12 @@
 use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,
+    common::too_large,
     look,
     words::{Times, Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::{Latest, contract as c};
+use jig_client::{Client, Latest, TooLarge, contract as c};
 use skein_lib::{List, bytes::copy_of};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
@@ -61,65 +62,95 @@ pub fn main(
     b.open(Role::Main);
     b.style(look::MAIN);
     b.style(look::PAGE);
-    if let Some(page) = root.pages().task()
-        && page.document(root.client()).is_none()
-    {
-        reading(b, page, words);
-    }
-    if let Some(page) = root.pages().task()
-        && let Some(task) = page.document(root.client())
-    {
-        b.open(Role::Slot);
-        b.style(look::PAGEBAR);
-        if let Some(panel) = root.forge().panel() {
-            let label = words.say(Word::Changes, &[]);
-            crate::bindings::link(
-                b,
-                &label,
-                bindings.insert(Act::Go { address: Address::Changes { project: panel.subject.project } }),
-            );
-            b.text(Run::Plain, &label);
-            b.close();
-        }
-        if let c::Requester::Task(number) = task.requester {
-            task_link(b, number, words, bindings);
-        }
-        text(b, Role::Paragraph, &words.say(Word::Task, &[Hole::Number(task.chip.task)]));
-        b.close();
-        let panel = temper_client_domain::forge::change::for_task(root.forge().panel(), task.chip.task);
-        let change = super::change::shown(panel);
-        header(b, task, root.pages().me(root.client()), words, bindings, panel);
-        if let Some(change) = change {
-            // Word capacity prices the full pull address and label; Limits::of
-            // guarantees at least this text bound for every view preset.
-            let text_bound = words.capacity().expect("checked text capacity");
-            super::change::toolbar(b, change, words, text_bound, super::serves_pages(root, change.forge()));
-        }
-        controls(b, &task.chip, root, words, bindings, rows);
-        crate::choice::composer(b, root, Some(task), words, bindings, times);
-        if let Some(change) = change {
-            super::change::start(b, change, words, bindings);
-        }
-        let part = Plan::of(page, task);
-        let tree = if let Some(document) = root.client().document(page.tree)
-            && let Some(Latest::Jig(tree)) = document.latest
-        {
-            Some(tree)
+    if let Some(page) = root.pages().task() {
+        if let Some(task) = page.document(root.client()) {
+            shown(b, root, page, task, words, bindings, rows, times);
         } else {
-            None
-        };
-        if tree.is_some() || part.ended.is_some() {
-            plan(b, tree, root, words, bindings, rows, part);
-        }
-        if let Some(change) = change {
-            super::change::finish(b, change, words);
+            reading(b, page, root.client(), words);
+            watched_plan(b, root, words, bindings, rows, page.tree, Plan { word: Word::Plan, ended: None });
         }
     }
     crate::confirm::main(b, root, words, bindings, rows);
     b.close();
 }
-pub fn reading(b: &mut Builder, page: &task::Task, words: &Words) {
+
+#[expect(clippy::too_many_arguments, reason = "the task's parts share the page's view inputs")]
+fn shown(
+    b: &mut Builder,
+    root: &Domain,
+    page: &task::Task,
+    task: &c::Task,
+    words: &Words,
+    bindings: &mut Bindings,
+    rows: u32,
+    times: &mut Times,
+) {
+    let refused = document_refusal(page, root.client());
+    b.open(Role::Slot);
+    b.style(look::PAGEBAR);
+    if let Some(panel) = root.forge().panel() {
+        let label = words.say(Word::Changes, &[]);
+        crate::bindings::link(
+            b,
+            &label,
+            bindings.insert(Act::Go { address: Address::Changes { project: panel.subject.project } }),
+        );
+        b.text(Run::Plain, &label);
+        b.close();
+    }
+    if refused.is_none()
+        && let c::Requester::Task(number) = task.requester
+    {
+        task_link(b, number, words, bindings);
+    }
+    text(b, Role::Paragraph, &words.say(Word::Task, &[Hole::Number(task.chip.task)]));
+    b.close();
+    let panel = temper_client_domain::forge::change::for_task(root.forge().panel(), task.chip.task);
+    let change = super::change::shown(panel);
+    if let Some(refused) = refused {
+        refused_document(b, page, words, refused);
+    } else {
+        header(b, task, root.pages().me(root.client()), words, bindings, panel);
+    }
+    if let Some(change) = change {
+        // Word capacity prices the full pull address and label; Limits::of
+        // guarantees at least this text bound for every view preset.
+        let text_bound = words.capacity().expect("checked text capacity");
+        super::change::toolbar(b, change, words, text_bound, super::serves_pages(root, change.forge()));
+    }
+    if refused.is_none() {
+        controls(b, &task.chip, root, words, bindings, rows);
+    }
+    crate::choice::composer(b, root, Some(task), words, bindings, times);
+    if let Some(change) = change {
+        super::change::start(b, change, words, bindings);
+    }
+    watched_plan(b, root, words, bindings, rows, page.tree, Plan::of(page, task));
+    if let Some(change) = change {
+        super::change::finish(b, change, words);
+    }
+}
+
+pub(crate) fn document_refusal(page: &task::Task, client: &Client) -> Option<TooLarge> {
+    client.document(page.document)?.too_large
+}
+
+pub(crate) fn refused_document(b: &mut Builder, page: &task::Task, words: &Words, refused: TooLarge) {
+    let subject = match page.shape {
+        Shape::Tracked => words.say(Word::Goal, &[]),
+        Shape::Unknown | Shape::Milestone | Shape::Agent | Shape::HeaderAndPlan => {
+            words.say(Word::Task, &[Hole::Number(page.number)])
+        }
+    };
+    too_large::part(b, words, &subject, refused);
+}
+
+pub fn reading(b: &mut Builder, page: &task::Task, client: &Client, words: &Words) {
     use task::{DocumentRead, ReadEnd};
+    if let Some(refused) = document_refusal(page, client) {
+        refused_document(b, page, words, refused);
+        return;
+    }
     let word = match page.document_read {
         DocumentRead::Ended { why: ReadEnd::TooLinked { joins }, .. } => {
             text(b, Role::Status, &words.say(Word::TaskTooLinked, &[Hole::Number(u64::from(joins))]));
@@ -330,9 +361,7 @@ pub fn header(
     };
     text(b, Role::Paragraph, &project);
     if let Some(panel) = panel {
-        if let Some(word) = temper_client_domain::forge::change::unavailable(&panel.state) {
-            text(b, Role::Paragraph, &super::change::say(words, word, &[]));
-        }
+        super::change::unavailable(b, words, panel);
     } else if let Some(part) = &task.chip.details.details.procedure {
         crate::forge::owner_part(b, part, words);
     }
@@ -680,6 +709,30 @@ fn owner_plan_row(b: &mut Builder, row: &c::TreeRow, root: &Domain, words: &Word
     dependencies(b, row.chip.task, &row.dependencies, facts, row.cut, root.pages().me(root.client()), words, bindings);
     controls(b, &row.chip, root, words, bindings, rows);
 }
+pub(crate) fn watched_plan(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    rows: u32,
+    handle: jig_client::Handle,
+    part: Plan<'_>,
+) {
+    let (tree, refused) = match root.client().document(handle) {
+        Some(document) => {
+            let tree = match document.latest {
+                Some(Latest::Jig(tree)) if document.too_large.is_none() => Some(tree),
+                Some(_) | None => None,
+            };
+            (tree, document.too_large)
+        }
+        None => (None, None),
+    };
+    if tree.is_some() || part.ended.is_some() || refused.is_some() {
+        plan_with_refusal(b, tree, root, words, bindings, rows, (part, refused));
+    }
+}
+
 pub fn plan(
     b: &mut Builder,
     tree: Option<&c::Delivery>,
@@ -689,9 +742,28 @@ pub fn plan(
     rows: u32,
     part: Plan<'_>,
 ) {
-    let mut ended_rows = EndedRows::new(part.ended, tree);
+    plan_with_refusal(b, tree, root, words, bindings, rows, (part, None));
+}
+
+pub(super) fn plan_with_refusal(
+    b: &mut Builder,
+    tree: Option<&c::Delivery>,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    rows: u32,
+    (part, refused): (Plan<'_>, Option<TooLarge>),
+) {
     part.heading(b, words);
     let Plan { word, ended } = part;
+    if let Some(refused) = refused {
+        too_large::part(b, words, &words.say(word, &[]), refused);
+        if ended.is_none() {
+            b.close();
+            return;
+        }
+    }
+    let mut ended_rows = EndedRows::new(ended, tree);
     b.open(Role::Tree);
     b.style(look::PLAN);
     b.name(&words.say(word, &[]));
@@ -740,7 +812,7 @@ pub fn plan(
     }
     has_tree_content |= ended_rows.before(b, None, root, words, bindings, rows);
     b.close();
-    if !has_tree_content {
+    if !has_tree_content && refused.is_none() {
         let word = match ended {
             None => Word::NoLiveTasks,
             Some((_, true)) => Word::ItsTasksNone,

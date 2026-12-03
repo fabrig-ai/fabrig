@@ -23,7 +23,7 @@ pub use words::name_to_edit;
 pub use words::{
     NeedKind, NeedLine, Run, RunCall, RunCount, RunLine, TerminalWord, after_title, all_home_headline, chat_heading,
     chat_heading_parts, chat_row_title, chat_state, closed_line, description, heading, hold_sentence, home_headline,
-    joined_brief, need_line, note, offered, only_title, row_title, running, say,
+    joined_brief, need_line, note, offered, only_title, row_title, running, say, too_large_details,
 };
 
 /// Ready's first usable ACCOUNT and whether its source is a program

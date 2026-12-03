@@ -1997,9 +1997,10 @@ pub fn asking_world(seed: u64, member: bool) -> World<Temper, Joint> {
     world_with(seed, Joint::with_asking(seed, limits, member))
 }
 
-pub(crate) fn asking_configuration(seed: u64, member: bool) -> engine::Config {
+pub(crate) fn asking_configuration(seed: u64, member: bool, connector: u16) -> engine::Config {
     use jig_domain_authority as authority;
     let mut config = temper_engine_domain_world::walking::config(seed);
+    config.core.connectors[0] = connector;
     config.core.kinds = temper_engine_service_stock::stock::kinds(
         &temper_engine_domain_world::walking::limits(),
         config.core.connectors[0],

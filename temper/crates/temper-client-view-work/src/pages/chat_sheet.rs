@@ -17,6 +17,9 @@ pub(crate) fn bar(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut 
         return;
     }
     let Some(chat) = root.pages().chat() else { return };
+    if goal_refused(b, root, words) {
+        return;
+    }
     if chat.goal_from(root).is_some() {
         if let Some(chip) = chat.goal_chip(root) {
             let name = words.say(Word::ChatGoalLink, &[Hole::Name(crate::common::chat::row_title(chip.title.bytes()))]);
@@ -42,6 +45,17 @@ pub(crate) fn bar(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut 
         chat: Some(chat.task),
     }));
     b.close();
+}
+
+pub(super) fn goal_refused(b: &mut Builder, root: &Domain, words: &Words) -> bool {
+    if !super::chat::asking(root)
+        && let Some(chat) = root.pages().chat()
+        && let Some(refused) = chat.goal_refusal(root.client())
+    {
+        crate::common::too_large::part(b, words, &words.say(Word::Goal, &[]), refused);
+        return true;
+    }
+    false
 }
 
 pub(crate) fn started(root: Option<&Domain>) -> Option<(u64, &c::Chip)> {

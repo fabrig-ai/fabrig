@@ -405,6 +405,10 @@ impl Standing {
         }
         self.rows = rows;
     }
+    pub(super) fn refusals(&self, client: &Client) -> (Option<jig_client::TooLarge>, Option<jig_client::TooLarge>) {
+        let card = if let Some((_, handle)) = self.card { Some(handle) } else { None };
+        (super::too_large(client, self.watch), super::too_large(client, card))
+    }
     pub(super) fn gather(&self, client: &Client, project: Option<&c::Project>, you: u64, facts: &mut Facts) {
         facts.selected = self.selected;
         if !self.read {
@@ -452,14 +456,16 @@ impl Standing {
                     now: current,
                     report: self.report.body.clone(),
                     sessions: List::with_capacity(0),
-                    rules: None,
+                    rules: if facts.too_large.card.is_some() { self.rules.facts() } else { None },
                     wakes: List::with_capacity(0),
                     wakes_cut: false,
                 }));
                 break;
             }
         }
-        if let Some(task) = self.document(client) {
+        if facts.too_large.card.is_none()
+            && let Some(task) = self.document(client)
+        {
             let mut requester = StartedBy::Requester(task.requester);
             if task.requester == c::Requester::Person(you) {
                 requester = StartedBy::You;

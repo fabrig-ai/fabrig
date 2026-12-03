@@ -228,7 +228,11 @@ impl Engine {
             Request::Redeemed { .. } | Request::Claimed { .. } => {
                 panic!("the world asks for no application sign-ins")
             }
-            Request::StreamFailed { .. } | Request::LocalLink { .. } | Request::LinkSignedIn | Request::Closed => {}
+            Request::StreamFailed { .. }
+            | Request::WatchFailed { .. }
+            | Request::LocalLink { .. }
+            | Request::LinkSignedIn
+            | Request::Closed => {}
         }
         None
     }

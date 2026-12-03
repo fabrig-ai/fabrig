@@ -1733,7 +1733,8 @@ fn configure_project_needs(
     if let Some(project) = &pages.needs.project {
         let latest = project.latest(client);
         if let Some(goals) = &mut pages.goals {
-            goals.project_needs(project.ended, latest);
+            let refused = pages.needs.project_too_large(client, project.number).is_some();
+            goals.project_needs(project.ended, refused, latest);
         }
         if pages.left_off.is_some() && pages.inbox.is_none() {
             let mut inbox = inbox::Inbox::for_launchpad(project, pages.next, &env.limits);
@@ -1744,7 +1745,7 @@ fn configure_project_needs(
             pages.inbox = Some(inbox);
         }
     } else if let Some(goals) = &mut pages.goals {
-        goals.project_needs(false, None);
+        goals.project_needs(false, false, None);
     }
 }
 
@@ -3142,8 +3143,9 @@ fn redirect_chat(pages: &Pages, client: &Client, out: &mut Queue<Request>) {
 
 // The resumed hello confirms me again; only a change to the live document needs a redraw on Home or Work.
 fn me_needs_redraw(pages: &mut Pages, client: &Client) -> bool {
-    let Some(jig_client::Document { state: jig_client::State::Live, latest: Some(Latest::Jig(Delivery::Me(me))) }) =
-        client.document(me_handle())
+    let Some(jig_client::Document {
+        state: jig_client::State::Live, latest: Some(Latest::Jig(Delivery::Me(me))), ..
+    }) = client.document(me_handle())
     else {
         pages.live_me_digest = None;
         return true;
@@ -3508,6 +3510,7 @@ fn default_chosen(pages: &mut Pages, client: &Client) {
 }
 
 /// The shared forges watch supplies Ready and Home (client/pages/README.md).
+/// Copy actions use the held rows; `forges_too_large` reports refusals to the parts that draw them.
 fn copy_rows(env: &Env<Limits>, client: &Client) -> crate::forge::forges::State {
     use crate::forge::forges;
     match client.document(forges::handle()) {

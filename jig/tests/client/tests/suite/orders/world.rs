@@ -1,6 +1,8 @@
 //! A surface world with a scripted caller, held transport and small-store
-//! completions. The loop observes only requests; no client state is inspected
-//! (jig/docs/design/client/domain/testing.md, 4).
+//! completions (jig/docs/design/client/domain/testing.md, 4). Order tests
+//! observe requests; watch stories also read the client's public documents.
+#[cfg(test)]
+mod watch_refusal;
 use jig_client::{self as client, Down, Event, Message, Told, Up, contract as c};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
@@ -116,7 +118,7 @@ enum ExchangeKind {
     Read(u32),
     OtherRead,
     Request([u8; 16]),
-    Watch,
+    Watch(w::Open),
 }
 
 enum ChildWrite {
@@ -268,7 +270,7 @@ impl World {
             .iter()
             .filter_map(
                 |exchange| {
-                    if matches!(exchange.kind, ExchangeKind::Watch) { Some(exchange.token) } else { None }
+                    if matches!(exchange.kind, ExchangeKind::Watch(_)) { Some(exchange.token) } else { None }
                 },
             )
             .collect();
@@ -286,7 +288,7 @@ impl World {
     fn execute(&mut self, command: Command) {
         match command {
             Command::Client(event) => self.deliver(event),
-            Command::Hello => self.deliver(Event::Streamed { message: client::Streamed::Record(hello()) }),
+            Command::Hello => self.deliver(Event::Streamed { message: client::Streamed::Record(hello(STREAM)) }),
             Command::Go(address) => {
                 self.root_event(root::Event::Went { place: root::Place::Address(root::Address::First(address)) });
             }
@@ -304,7 +306,7 @@ impl World {
                 let tokens: Vec<_> = self
                     .exchanges
                     .iter()
-                    .filter_map(|exchange| matches!(exchange.kind, ExchangeKind::Watch).then_some(exchange.token))
+                    .filter_map(|exchange| matches!(exchange.kind, ExchangeKind::Watch(_)).then_some(exchange.token))
                     .collect();
                 for exchange in tokens {
                     self.deliver(Event::Lost { exchange });
@@ -577,11 +579,11 @@ impl World {
                         } else {
                             self.push(Edge::WatchJig(subject));
                         }
-                        ExchangeKind::Watch
+                        ExchangeKind::Watch(open)
                     }
                     w::Owner::Family(_) => {
                         self.push(Edge::WatchFamily(family_item(open.subject.record.as_ref(), false)));
-                        ExchangeKind::Watch
+                        ExchangeKind::Watch(open)
                     }
                 }
             }
@@ -868,7 +870,7 @@ fn frame() -> w::Me {
     parts
 }
 
-fn hello() -> Box<[u8]> {
+fn hello(stream: [u8; 16]) -> Box<[u8]> {
     let mut served = Vec::new();
     for (owner, version) in [
         (w::Owner::Jig, jig_client_protocol_wire::VERSION),
@@ -878,7 +880,7 @@ fn hello() -> Box<[u8]> {
         served.push(w::Served { owner, first: version, last: version });
     }
     let event = jig_client_test_records::opened_with_layouts(
-        w::Hello { stream: STREAM, served: test::list(served), heartbeat: test::limits().client.domain.heartbeat },
+        w::Hello { stream, served: test::list(served), heartbeat: test::limits().client.domain.heartbeat },
         frame(),
         &[
             jig_client_test_records::family_layout(root::FIRST, jig_client_test_protocol_wire::LAYOUT),

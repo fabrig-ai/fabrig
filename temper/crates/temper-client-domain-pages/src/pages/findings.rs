@@ -114,6 +114,9 @@ struct Watched {
     goals_handle: Option<Handle>,
     goals: Option<Box<c::Tasks>>,
     document: Option<w::Findings>,
+    too_large: Option<jig_client::TooLarge>,
+    group_too_large: Option<jig_client::TooLarge>,
+    goals_too_large: Option<jig_client::TooLarge>,
     cards: List<Card>,
 }
 #[derive(Debug)]
@@ -143,7 +146,7 @@ impl Store {
         let project = card.project?;
         let parsed = question(need)?;
         for held in &self.projects {
-            if held.project != project || held.open_ended {
+            if held.project != project || held.open_ended || held.group_too_large.is_some() {
                 continue;
             }
             let document = held.open_document.as_ref()?;
@@ -174,21 +177,70 @@ impl Store {
         {
             for held in &self.projects {
                 if Some(held.project) == card.project {
-                    return held.open_document.is_some() || held.open_ended;
+                    return held.open_document.is_some() || held.open_ended || held.group_too_large.is_some();
                 }
             }
         }
         true
     }
     #[must_use]
+    pub fn too_large(&self, filter: Filter) -> Box<[jig_client::TooLarge]> {
+        let mut refusals = List::with_capacity(self.projects.len());
+        if filter.goal.is_none() && (filter.kind.is_none() || filter.kind == Some(Kind::Finding)) {
+            for held in &self.projects {
+                if (filter.project.is_none() || filter.project == Some(held.project))
+                    && let Some(refused) = held.too_large
+                {
+                    refusals.push(refused).expect("one refusal per watched project");
+                }
+            }
+        }
+        refusals.into_boxed()
+    }
+    #[must_use]
+    pub fn group_too_large(&self, need: Need<'_>) -> Option<jig_client::TooLarge> {
+        let Need::Existing(needs::Need::Card(card)) = need else { return None };
+        let project = card.project?;
+        if question(need)?.findings.is_empty() {
+            return None;
+        }
+        for held in &self.projects {
+            if held.project == project {
+                return held.group_too_large;
+            }
+        }
+        None
+    }
+    #[must_use]
+    pub fn goals_too_large(&self, id: Id) -> Option<jig_client::TooLarge> {
+        for held in &self.projects {
+            if held.project == id.project {
+                return held.goals_too_large;
+            }
+        }
+        None
+    }
+    #[must_use]
     pub fn cards(&self) -> Box<[&Card]> {
         let mut cards = List::with_capacity(CARDS);
         for project in &self.projects {
+            if project.too_large.is_some() {
+                continue;
+            }
             for card in &project.cards {
                 cards.push(card).expect("finding rows bounded");
             }
         }
         cards.into_boxed()
+    }
+    #[must_use]
+    pub fn project_too_large(&self, project: u32) -> Option<jig_client::TooLarge> {
+        for held in &self.projects {
+            if held.project == project {
+                return held.too_large;
+            }
+        }
+        None
     }
     pub(super) fn document(&self, project: u32) -> Option<&w::Findings> {
         for held in &self.projects {
@@ -213,6 +265,7 @@ impl Store {
     pub fn goals(&self, id: Id) -> &[c::TaskLine] {
         for project in &self.projects {
             if project.project == id.project
+                && project.goals_too_large.is_none()
                 && let Some(goals) = &project.goals
             {
                 return goals.rows.as_slice();
@@ -227,6 +280,7 @@ impl Store {
         }
         for held in &self.projects {
             if (project.is_none() || project == Some(held.project))
+                && held.too_large.is_none()
                 && let Some(document) = &held.document
                 && document.cut
             {
@@ -273,6 +327,10 @@ impl Store {
             if let Told::Changed { handle } = told {
                 if project.open_handle == Some(*handle) {
                     if let Some(document) = client.document(*handle) {
+                        project.group_too_large = document.too_large;
+                        if project.group_too_large.is_some() {
+                            return true;
+                        }
                         if document.state == jig_client::State::Ended {
                             project.open_document = None;
                             project.open_ended = true;
@@ -286,7 +344,9 @@ impl Store {
                     return true;
                 }
                 if *handle == project.handle {
-                    if let Some(document) = client.document(*handle)
+                    let Some(document) = client.document(*handle) else { return true };
+                    project.too_large = document.too_large;
+                    if project.too_large.is_none()
                         && let Some(Latest::Family(record)) = document.latest
                         && let Some(document) = forge::findings::document(record, &limits)
                         && document.project == project.project
@@ -333,29 +393,33 @@ impl Store {
                     return true;
                 }
                 if project.goals_handle == Some(*handle) {
-                    project.goals = match client.document(*handle) {
-                        Some(document) => match document.latest {
+                    let Some(document) = client.document(*handle) else { return true };
+                    project.goals_too_large = document.too_large;
+                    if project.goals_too_large.is_none() {
+                        project.goals = match document.latest {
                             Some(Latest::Jig(c::Delivery::Tasks(rows))) => Some(rows.clone()),
                             Some(Latest::Family(_) | Latest::Jig(_)) | None => None,
-                        },
-                        None => None,
-                    };
+                        };
+                    }
                     return true;
                 }
             }
             if let Told::Ended { handle, .. } = told {
                 if project.open_handle == Some(*handle) {
                     project.open_document = None;
+                    project.group_too_large = None;
                     project.open_ended = true;
                     return true;
                 }
                 if *handle == project.handle {
                     project.cards.clear();
                     project.document = None;
+                    project.too_large = None;
                     return true;
                 }
                 if project.goals_handle == Some(*handle) {
                     project.goals = None;
+                    project.goals_too_large = None;
                     return true;
                 }
             }
@@ -564,7 +628,7 @@ impl needs::Session {
     pub(super) fn finding_count(&self, project: Option<u32>) -> u32 {
         let mut count = 0_u32;
         for held in &self.findings.projects {
-            if project.is_none() || project == Some(held.project) {
+            if (project.is_none() || project == Some(held.project)) && held.too_large.is_none() {
                 for card in &held.cards {
                     if !self.finding_answered(card.id) {
                         count = count.checked_add(1).expect("finding rows bounded");
@@ -622,7 +686,9 @@ impl needs::Session {
         }
         if include_findings {
             for held in &self.findings.projects {
-                if inbox.filter.project.is_none() || inbox.filter.project == Some(held.project) {
+                if (inbox.filter.project.is_none() || inbox.filter.project == Some(held.project))
+                    && held.too_large.is_none()
+                {
                     for card in &held.cards {
                         if !self.finding_answered(card.id) {
                             rows.push(Need::Finding(card)).expect("needs fit");
@@ -1006,6 +1072,9 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
                 goals_handle: None,
                 goals: None,
                 document: None,
+                too_large: None,
+                group_too_large: None,
+                goals_too_large: None,
                 cards: List::with_capacity(ROWS),
             })
             .expect("four projects");
@@ -1029,6 +1098,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
             && let Some(handle) = held.open_handle.take()
         {
             held.open_document = None;
+            held.group_too_large = None;
             held.open_ended = false;
             requests.push(jig_client::Event::Unwatch { handle });
         }
@@ -1051,6 +1121,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
             }
         } else if !routing && let Some(handle) = held.goals_handle.take() {
             held.goals = None;
+            held.goals_too_large = None;
             requests.push(jig_client::Event::Unwatch { handle });
         }
     }

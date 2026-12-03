@@ -140,7 +140,11 @@ fn intro(b: &mut Builder, root: &Domain, words: &Words, project: u32) {
     let page = root.pages().goals();
     b.open(Role::Slot);
     b.style(look::GOALS_INTRO);
-    if ready(root)
+    if let Some(page) = page
+        && page.too_large(root.client()).is_some()
+    {
+        text(b, Role::Heading { level: 2 }, look::GOALS_HEADLINE, &words.say(Word::Goals, &[]));
+    } else if ready(root)
         && let Some(page) = page
     {
         let live = match page.live(root.client()) {
@@ -226,47 +230,28 @@ fn ready(root: &Domain) -> bool {
 }
 
 fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
-    let me = root.pages().me(root.client());
-    let page = root.pages().goals();
-    if ready(root)
-        && let Some(page) = page
-    {
+    let Some(page) = root.pages().goals() else { return };
+    let goals_refused = if page.filter == GoalsFilter::Ended { None } else { page.too_large(root.client()) };
+    let milestones_refused = match root.pages().milestones() {
+        Some(list) => list.too_large(root.client()),
+        None => None,
+    };
+    let ready = ready(root);
+    if ready || goals_refused.is_some() || milestones_refused.is_some() {
         let live = match page.live(root.client()) {
             Some(live) => live.rows.as_slice(),
             None => &[],
         };
         b.open(Role::Slot);
         b.style(look::GOALS_SECTION);
-        b.open(Role::Slot);
-        b.style(look::GOALS_SECTION_HEAD);
-        b.open(Role::Slot);
-        b.style(look::GOALS_FILTERS);
-        for (filter, word) in [
-            (GoalsFilter::All, Word::GoalsAll),
-            (GoalsFilter::Needs, Word::GoalsNeeds),
-            (GoalsFilter::Live, Word::GoalsLive),
-            (GoalsFilter::Ended, Word::GoalsEnded),
-        ] {
-            b.open(Role::Button);
-            b.name(&words.say(word, &[]));
-            if page.filter == filter {
-                b.state(skein_ui::State::Pressed);
-            }
-            b.bind(bindings.insert(Act::GoalsFilter { filter }));
-            b.close();
+        list_head(b, root, words, bindings, project, page.filter);
+        for refused in [goals_refused, milestones_refused].into_iter().flatten() {
+            crate::common::too_large::part(b, words, &words.say(Word::Goals, &[]), refused);
         }
-        b.close();
-        if let Some(me) = me
-            && !ways(me, project, words).is_empty()
-        {
-            let name = words.say(Word::GoalsStartDraft, &[]);
-            b.open(Role::Button);
-            b.name(&name);
-            b.bind(bindings.insert(Act::OpenStart { draft: None, chat: None }));
-            b.style(look::SHEET_LINK);
+        if !ready {
             b.close();
+            return;
         }
-        b.close();
         let names = Names::of(root);
         let mut shown = List::uncapped();
         for line in live.iter().chain(page.ended()) {
@@ -278,7 +263,9 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
             }
         }
         if shown.is_empty() {
-            text(b, Role::Paragraph, look::GOALS_EMPTY, &words.say(Word::GoalsEmpty, &[]));
+            if goals_refused.is_none() {
+                text(b, Role::Paragraph, look::GOALS_EMPTY, &words.say(Word::GoalsEmpty, &[]));
+            }
         } else {
             b.open(Role::Slot);
             b.style(look::GOALS_ROWS);
@@ -322,6 +309,46 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
         }
         b.close();
     }
+}
+
+fn list_head(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    current: GoalsFilter,
+) {
+    b.open(Role::Slot);
+    b.style(look::GOALS_SECTION_HEAD);
+    b.open(Role::Slot);
+    b.style(look::GOALS_FILTERS);
+    for (filter, word) in [
+        (GoalsFilter::All, Word::GoalsAll),
+        (GoalsFilter::Needs, Word::GoalsNeeds),
+        (GoalsFilter::Live, Word::GoalsLive),
+        (GoalsFilter::Ended, Word::GoalsEnded),
+    ] {
+        b.open(Role::Button);
+        b.name(&words.say(word, &[]));
+        if current == filter {
+            b.state(skein_ui::State::Pressed);
+        }
+        b.bind(bindings.insert(Act::GoalsFilter { filter }));
+        b.close();
+    }
+    b.close();
+    if let Some(me) = root.pages().me(root.client())
+        && !ways(me, project, words).is_empty()
+    {
+        let name = words.say(Word::GoalsStartDraft, &[]);
+        b.open(Role::Button);
+        b.name(&name);
+        b.bind(bindings.insert(Act::OpenStart { draft: None, chat: None }));
+        b.style(look::SHEET_LINK);
+        b.close();
+    }
+    b.close();
 }
 
 fn text(b: &mut Builder, role: Role, style: skein_ui::Style, value: &[u8]) {

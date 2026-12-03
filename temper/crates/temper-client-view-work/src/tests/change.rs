@@ -88,13 +88,16 @@ fn panel(parts: w::ChangePanel) -> w::ChangePanel {
 fn draw(parts: w::ChangePanel) -> Tree {
     let (mut root, watch) = opened();
     deliver(&mut root, watch, &panel(parts));
-    let words = f::words();
-    let limits = crate::Limits::of(&f::limits(), &words).unwrap();
+    draw_root(&root, &f::words())
+}
+
+fn draw_root(root: &Domain, words: &crate::words::Words) -> Tree {
+    let limits = crate::Limits::of(&f::limits(), words).unwrap();
     let mut builder = skein_ui::Builder::new(&limits.tree);
     crate::pages::task::main(
         &mut builder,
-        &root,
-        &words,
+        root,
+        words,
         &mut crate::bindings::Bindings::new(limits.tree.bindings),
         f::limits().client.domain.rows,
         &mut crate::words::Times::new(super::fixtures::NOW),
@@ -574,5 +577,40 @@ fn taking_names_the_source_and_its_kept_head_in_the_panel() {
         assert!(contains(&tree, expected));
         assert_eq!(styled(&tree, look::STEP_CURRENT).len(), 1);
         assert_eq!(styled(&tree, look::STEP_DONE).len(), 0);
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks rendered nodes and the absence of a close request")]
+fn change_panel_refusal_replaces_loading_and_held_forge_facts_then_heals() {
+    let (mut root, watch) = opened();
+    let words = f::browser_words();
+    let shown = parts(w::Step::Checking);
+    let notice = b"This couldn't be shown: it's too large to read.";
+    assert!(contains(&draw_root(&root, &words), "Loading the change from the forge."));
+    for (bound, details) in [
+        (16, "Change · Task 9: Owned.record passes its bound of 16."),
+        (32, "Change · Task 9: Owned.record passes its bound of 32."),
+    ] {
+        let out = event(&mut root, f::oversized_family(watch, bound));
+        for request in &out {
+            if let Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch: closed } },
+            } = request
+            {
+                assert_ne!(*closed, watch);
+            }
+        }
+        let tree = draw_root(&root, &words);
+        assert!(f::find(&tree, Role::Status, notice).is_some());
+        assert!(contains(&tree, details));
+        assert!(!contains(&tree, "Loading the change from the forge."));
+        assert!(!contains(&tree, "The forge knows no change for this task."));
+        assert!(!contains(&tree, "PR #23"));
+        assert!(tree.nodes().iter().any(|node| node.role == Role::Heading { level: 1 }));
+        deliver(&mut root, watch, &shown);
+        let tree = draw_root(&root, &words);
+        assert!(contains(&tree, "PR #23"));
+        assert!(f::find(&tree, Role::Status, notice).is_none());
     }
 }

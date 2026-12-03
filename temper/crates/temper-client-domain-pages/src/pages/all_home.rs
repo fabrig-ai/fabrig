@@ -22,6 +22,9 @@ pub const FOLLOWED: u32 = 4;
 pub struct Facts {
     pub projects: Box<[Project]>,
     pub needs: Needs,
+    pub needs_too_large: Option<jig_client::TooLarge>,
+    pub decided_too_large: Box<[jig_client::TooLarge]>,
+    pub follows_too_large: Box<[jig_client::TooLarge]>,
     pub decided: Box<[Decided]>,
     pub showing: u32,
     pub away: Option<Spell>,
@@ -237,7 +240,8 @@ impl AllHome {
         }
         self.follows = follows;
     }
-    fn relations(&self, client: &Client, projects: &[MeProject]) -> Box<[Relation]> {
+    fn relations(&self, client: &Client, projects: &[MeProject]) -> (Box<[Relation]>, Box<[jig_client::TooLarge]>) {
+        let mut refusals = List::with_capacity(FOLLOWED);
         let mut panels = List::with_capacity(FOLLOWED);
         for (_, handle) in &self.follows {
             let Some(document) = client.document(*handle) else { continue };
@@ -245,6 +249,10 @@ impl AllHome {
                 continue;
             }
 
+            if let Some(refused) = document.too_large {
+                refusals.push(refused).expect("first four panels fit");
+                continue;
+            }
             if let Some(jig_client::Latest::Family(record)) = document.latest
                 && let Some(limits) = forge::wire_limits(&self.limits)
                 && let Some(panel) = wire::decode_follows_panel(&record.bytes, &limits)
@@ -252,7 +260,7 @@ impl AllHome {
                 panels.push(panel).expect("first four panels fit");
             }
         }
-        relations(panels.as_slice(), projects)
+        (relations(panels.as_slice(), projects), refusals.into_boxed())
     }
     pub(super) fn told(
         &mut self,
@@ -361,7 +369,10 @@ pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
     if let Some(me) = root.pages().me(root.client()) {
         for row in me.projects.iter().take(usize::try_from(ACROSS).expect("project bound fits")) {
             let status = match status_home(root.pages(), row.project) {
-                Some(home) => home.shown_after_look(),
+                Some(home) => match home.status_too_large(root.client()) {
+                    Some(refused) => Status::TooLarge(refused),
+                    None => home.shown_after_look(),
+                },
                 None => Status::Unknown,
             };
             projects
@@ -369,8 +380,12 @@ pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
                 .expect("first ACROSS projects fit");
         }
     }
+    let needs_too_large = match root.pages().inbox() {
+        Some(inbox) if inbox.filter == Filter::ALL => inbox.too_large(root.client()),
+        Some(_) | None => None,
+    };
     let needs = match root.pages().inbox() {
-        Some(inbox) if inbox.filter == Filter::ALL && inbox.known() => {
+        Some(inbox) if inbox.filter == Filter::ALL && inbox.known() && needs_too_large.is_none() => {
             root.pages().needs().counted(inbox, root.forge().approvals())
         }
         Some(_) | None => Needs::Unknown,
@@ -379,7 +394,7 @@ pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
     for project in &projects {
         match &project.status {
             Status::Shown(document) => previous = previous.max(document.previous),
-            Status::Unknown => {}
+            Status::Unknown | Status::TooLarge(_) => {}
         }
     }
     let mut away: Option<Spell> = None;
@@ -402,15 +417,26 @@ pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
         Some(reads) => reads.rows(root, wall),
         None => (Box::default(), 0),
     };
-    let mut follows = Box::default();
-    if root.pages().address == crate::Address::AllHome
+    let (follows, follows_too_large) = if root.pages().address == crate::Address::AllHome
         && !root.pages().launchpad
         && let Some(reads) = &root.pages().all_home
         && let Some(me) = root.pages().me(root.client())
     {
-        follows = reads.relations(root.client(), me.projects.as_slice());
+        reads.relations(root.client(), me.projects.as_slice())
+    } else {
+        (Box::default(), Box::default())
+    };
+    Facts {
+        projects: projects.into_boxed(),
+        needs,
+        needs_too_large,
+        decided_too_large: root.pages().decided_too_large(None),
+        follows_too_large,
+        decided,
+        showing,
+        away,
+        follows,
     }
-    Facts { projects: projects.into_boxed(), needs, decided, showing, away, follows }
 }
 /// Reconcile only the seven displayed tasks, then send each settled project's entry look.
 pub(super) fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
@@ -476,7 +502,7 @@ pub fn intro(facts: &Facts) -> Intro {
     let mut landed = Landed::Nothing;
     for row in &facts.projects {
         match &row.status {
-            Status::Unknown => {}
+            Status::Unknown | Status::TooLarge(_) => {}
             Status::Shown(document) => {
                 if let Some(at) = &document.previous {
                     last_looked = last_looked.max(Some(Wall::from_nanos(*at)));
@@ -509,7 +535,7 @@ pub fn brief(facts: &Facts) -> Option<Brief> {
     let mut joined = Map::with_capacity(u32::try_from(facts.projects.len()).expect("project rows fit"));
     for row in &facts.projects {
         match &row.status {
-            Status::Unknown => {}
+            Status::Unknown | Status::TooLarge(_) => {}
             Status::Shown(document) => {
                 if let Some(brief) = home::fresh_brief(document)
                     && let Some(point) = brief.points.as_slice().first()

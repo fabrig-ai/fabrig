@@ -53,12 +53,14 @@ pub enum Document<'a> {
     Unknown,
     Ended,
     Delivered(&'a w::Decisions),
+    TooLarge(jig_client::TooLarge),
 }
 #[derive(Debug)]
 struct Watched {
     project: u32,
     handle: Option<Handle>,
     document: Option<Box<w::Decisions>>,
+    too_large: Option<jig_client::TooLarge>,
 }
 #[derive(Debug)]
 pub(super) struct Store {
@@ -82,7 +84,15 @@ impl Store {
         for project in self.projects.iter_mut() {
             match told {
                 Told::Changed { handle } if project.handle == Some(*handle) => {
-                    project.document = match client.document(*handle) {
+                    let document = client.document(*handle);
+                    project.too_large = match &document {
+                        Some(document) => document.too_large,
+                        None => None,
+                    };
+                    if project.too_large.is_some() {
+                        return true;
+                    }
+                    project.document = match document {
                         Some(document) if document.state != jig_client::State::Ended => match document.latest {
                             Some(Latest::Family(record)) => match forge::decided::document(record, limits) {
                                 Some(document) if document.project == project.project => Some(Box::new(document)),
@@ -97,6 +107,7 @@ impl Store {
                 Told::Ended { handle, .. } if project.handle == Some(*handle) => {
                     project.handle = None;
                     project.document = None;
+                    project.too_large = None;
                     out.push(super::Request::Client(jig_client::Event::Unwatch { handle: *handle }));
                     return true;
                 }
@@ -136,6 +147,20 @@ pub(super) fn task_read(page: &Readout, task: u64) -> Option<(&c::Task, Option<W
 }
 
 impl Pages {
+    /// Refusals from the watched projects that contribute to Decided.
+    #[must_use]
+    pub fn decided_too_large(&self, project: Option<u32>) -> Box<[jig_client::TooLarge]> {
+        let mut refusals = List::with_capacity(self.decided.projects.len());
+        for held in &self.decided.projects {
+            if (project.is_none() || project == Some(held.project))
+                && let Some(refused) = held.too_large
+            {
+                refusals.push(refused).expect("one refusal per watched project");
+            }
+        }
+        refusals.into_boxed()
+    }
+
     /// The rows showing at the wall, of one project or, with `None`, of every watched one, the session's marks applied.
     #[must_use]
     pub fn decided(&self, project: Option<u32>, wall: Wall) -> Option<Shown> {
@@ -146,6 +171,9 @@ impl Pages {
             if let Some(project) = project
                 && project != held.project
             {
+                continue;
+            }
+            if held.too_large.is_some() {
                 continue;
             }
             let Some(document) = &held.document else { continue };
@@ -169,6 +197,9 @@ impl Pages {
                 if let Some(project) = project
                     && project != held.project
                 {
+                    continue;
+                }
+                if held.too_large.is_some() {
                     continue;
                 }
                 let Some(document) = &held.document else { continue };
@@ -236,6 +267,9 @@ impl Pages {
         for held in &self.decided.projects {
             if held.project != project {
                 continue;
+            }
+            if let Some(refused) = held.too_large {
+                return Document::TooLarge(refused);
             }
             return match (&held.document, held.handle) {
                 (Some(document), _) => Document::Delivered(document),
@@ -359,7 +393,7 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
         } else {
             None
         };
-        kept.push(Watched { project, handle, document: None }).expect("four projects");
+        kept.push(Watched { project, handle, document: None, too_large: None }).expect("four projects");
     }
     pages.decided.projects = kept;
     pages.decided.more = more;

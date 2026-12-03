@@ -1,5 +1,5 @@
 //! Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 2–7).
-use super::{Binds, foot, front, text};
+use super::{Binds, foot, front, text, too_large};
 use crate::{
     Own, Row, Tui, look,
     words::{Word, Words},
@@ -37,6 +37,9 @@ pub(crate) struct Launchpad {
     pub version: Box<[u8]>,
     pub playground: bool,
     pub lines: List<Line>,
+    pub brief_too_large: Option<jig_client::TooLarge>,
+    pub left_off_too_large: [Option<jig_client::TooLarge>; 2],
+    pub needs_too_large: Option<jig_client::TooLarge>,
     pub start: Start,
     pub left_off: List<LeftOff>,
     pub left_off_ready: bool,
@@ -309,22 +312,41 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
     }
     let facts = home::facts(root, project, wall);
     let needs_count = launchpad::needs(root, project);
+    part.needs_too_large = match root.pages().inbox() {
+        Some(inbox) => inbox.too_large(root.client()),
+        None => None,
+    };
+    if let Some(reads) = root.pages().left_off() {
+        part.left_off_too_large = reads.too_large(root.client());
+    }
     if !part.playground {
         if needs_count != home::Needs::Unknown {
             let (headline, tick) =
                 headline(words, part.project.as_deref().unwrap_or_default(), &facts, needs_count, wall);
             push(&mut part.lines, Role::Paragraph, &headline, None);
             part.tick = tick;
+        } else if part.needs_too_large.is_some() && !facts.to_begin() {
+            let (headline, tick) = shared::home_headline(words.view(), b"", &facts, wall);
+            if !headline.is_empty() {
+                push(&mut part.lines, Role::Paragraph, &headline, None);
+            }
+            part.tick = tick;
         }
         if !facts.to_begin() {
-            brief(part, &facts, words, wall, tui.brief_shown());
+            if let home::Status::TooLarge(refused) = facts.status {
+                part.brief_too_large = Some(refused);
+            } else {
+                brief(part, &facts, words, wall, tui.brief_shown());
+            }
         }
     }
     part.team = team_rows(root, project, me, words, wall);
     part.left_off = left_off(root, tui, me, words, wall, &mut part.tick);
     if let Some(task) = tui.wanted_chat() {
         // Settle on the first frame with the section, or when the chat read shows no row.
+        let [chats_too_large, _] = part.left_off_too_large;
         part.left_off_ready = !part.left_off.is_empty()
+            || chats_too_large.is_some()
             || jig_client::shapes::template(me, project, jig_client::shapes::CHAT).is_none()
             || match root.pages().left_off() {
                 Some(reads) => reads.chats(root.client()).is_some(),
@@ -337,6 +359,10 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
                 break;
             }
         }
+    }
+    if part.needs_too_large.is_some() {
+        part.other_needs = other_needs(root, me, project, false, words);
+        return;
     }
     let mut needs = List::with_capacity(5);
     for prompt in shared::need_prompts(root, words.view()).into_iter().take(5) {
@@ -526,6 +552,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         playground: front::playground(root, number),
         // The headline, the brief's two paragraphs and byline, and the sign-in alert.
         lines: List::with_capacity(5),
+        brief_too_large: None,
+        left_off_too_large: [None, None],
+        needs_too_large: None,
         start: Start::Ordinary,
         left_off: List::with_capacity(3),
         left_off_ready: true,
@@ -718,16 +747,23 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     }
     b.open(Role::Group);
     b.style(look::SPACED);
-    if !part.lines.is_empty() {
+    if !part.lines.is_empty() || part.brief_too_large.is_some() {
         b.open(Role::Region);
         for line in &part.lines {
             text(b, line.role, &line.words, line.style);
         }
+        if let Some(refused) = part.brief_too_large {
+            too_large(b, words, &words.view().say(Shared::HomeBrief, &[]), refused);
+        }
         b.close();
     }
-    if !part.left_off.is_empty() {
+    if !part.left_off.is_empty() || part.left_off_too_large != [None, None] {
         b.open(Role::Region);
-        text(b, Role::Paragraph, &words.say(Word::LeftOff, &[]), Some(look::HEAD));
+        let heading = words.say(Word::LeftOff, &[]);
+        text(b, Role::Paragraph, &heading, Some(look::HEAD));
+        for refused in part.left_off_too_large.into_iter().flatten() {
+            too_large(b, words, &heading, refused);
+        }
         b.open(Role::List);
         b.style(look::LEFT_OFF);
         for left in &part.left_off {
@@ -751,9 +787,13 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         b.close();
         b.close();
     }
-    if !part.needs.is_empty() || part.other_needs.is_some() {
+    if !part.needs.is_empty() || part.other_needs.is_some() || part.needs_too_large.is_some() {
         b.open(Role::Region);
-        text(b, Role::Paragraph, &words.say(Word::NeedsYou, &[]), Some(look::HEAD));
+        let heading = words.say(Word::NeedsYou, &[]);
+        text(b, Role::Paragraph, &heading, Some(look::HEAD));
+        if let Some(refused) = part.needs_too_large {
+            too_large(b, words, &words.view().say(Shared::NeedsYou, &[]), refused);
+        }
         b.open(Role::List);
         b.style(look::LEFT_OFF);
         for (index, need) in part.needs.iter().take(5).enumerate() {
@@ -839,7 +879,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     } else {
         b.close();
     }
-    foot::draw_other_notes(b, &part.notes);
+    foot::draw_other_notes(b, &part.notes, words);
     foot::draw_link_note(b, &part.notes, words);
     if part.notes.follows_end() {
         b.close();

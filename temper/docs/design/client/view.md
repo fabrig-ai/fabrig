@@ -352,6 +352,22 @@ reads on in either shell. The engine's pages keep their own rows (its
 and agent task pages are priced by `turn_text`; cards and other fields
 retain `text`.
 
+A part whose watch's last delivery the client refused as too large (jig's
+`client/domain/client/watches.md`, 1, `too_large`) draws, in its own place and in
+place of what it would show from that watch, one line, "This couldn't be shown:
+it's too large to read.", and its details, the part's subject, the field the
+client refused and its bound: "Needs you: Charter.alternatives passes its bound of
+16." The subject is the part's own name, its heading's words where it has one,
+else its page's. The browser puts the details in a disclosure, "Details", under
+the line; the terminal prints them as a second line under it. The rest of the
+page draws as usual, the frame and the link's state among them: a part too large
+says nothing of the link, and draws whatever its watch's state, opening, live or
+behind, since what it holds is older than what the engine has. `me` is never
+such a part: a `me` too large ends the stream (jig's
+`client/domain/client/watches.md`, 2). The part heals by itself at its watch's
+next delivery the client takes. The words are the phrasebook's, shared by both
+shells, and the details' field and bound are the client's, never translated.
+
 ## 5. A delegation's card
 
 A chat's delegation shows as the card of the task it made, at the call

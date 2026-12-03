@@ -201,6 +201,7 @@ impl World {
                 | Request::Link { .. }
                 | Request::LocalLink { .. }
                 | Request::StreamFailed { .. }
+                | Request::WatchFailed { .. }
                 | Request::LinkSignedIn
                 | Request::TakeMoved { .. }
                 | Request::MintRefused { .. }

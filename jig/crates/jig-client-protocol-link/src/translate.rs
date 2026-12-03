@@ -22,6 +22,7 @@ pub use task_wait::waiting as run_wait;
 pub enum Undecodable {
     Malformed,
     TooLarge,
+    Bound(w::Path),
     Version,
 }
 pub(crate) fn too_large() -> w::Problem {
@@ -86,7 +87,7 @@ pub mod settings_proposals;
 
 pub(crate) fn classify(problem: w::Problem) -> Undecodable {
     match problem.reason {
-        skein_codec::Reason::Bound => Undecodable::TooLarge,
+        skein_codec::Reason::Bound => Undecodable::Bound(problem.path),
         skein_codec::Reason::Malformed
         | skein_codec::Reason::Tag
         | skein_codec::Reason::Utf8

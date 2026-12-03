@@ -781,7 +781,7 @@ impl Joint {
     /// activity pages and the TUI's pasted-link sign-in (client/testing.md).
     #[must_use]
     pub fn with_asking_printed_link(seed: u64, limits: client::Limits) -> Self {
-        let mut joint = Self::asking_chats(seed, limits, false, 1, 4);
+        let mut joint = Self::asking_chats(seed, limits, false, 1, 4, false);
         joint.offer_printed_link(limits);
         joint
     }
@@ -954,12 +954,26 @@ impl Joint {
     /// Asking proposals read across this many seeded projects.
     #[must_use]
     pub fn with_asking_projects(seed: u64, limits: client::Limits, member: bool, projects: u32) -> Self {
-        Self::asking_chats(seed, limits, member, projects, 1)
+        Self::asking_chats(seed, limits, member, projects, 1, false)
     }
 
-    fn asking_chats(seed: u64, limits: client::Limits, member: bool, projects: u32, chats: u32) -> Self {
-        let engine_limits = asking_limits(projects, chats);
-        let mut config = fixtures::asking_configuration(seed, member);
+    /// Two proposal runs sharing the allowance, with Work's forge documents served.
+    #[must_use]
+    pub fn with_asking_work(seed: u64, limits: client::Limits) -> Self {
+        Self::asking_chats(seed, limits, false, 1, 2, true)
+    }
+
+    fn asking_chats(seed: u64, limits: client::Limits, member: bool, projects: u32, chats: u32, work: bool) -> Self {
+        let mut engine_limits = asking_limits(projects, chats);
+        let connector = if work { fixtures::FORGE } else { 0 };
+        let mut config = fixtures::asking_configuration(seed, member, connector);
+        if work {
+            config.core.seed_projects[0].policy.permissions = Box::new([]);
+            // Keep the watched task's own document below the inbox with two reviews.
+            config.core.defaults.charters[1].policy.instructions = Box::from(&b"Propose the requested settings"[..]);
+            // Both chats can propose while their runs are active.
+            engine_limits.fleet.slots = chats;
+        }
         split_chat_allowance(&mut config, chats);
         let policy = config.core.seed_projects[0].policy.clone();
         config.core.seed_projects = (1..=projects)
@@ -992,7 +1006,11 @@ impl Joint {
         let mut joint = Self::with_driver(seed, &limits, driver, transport, component, false);
         joint.caller = caller;
         // The worker offers stock charter 11's run bounds.
-        let mut hello = temper_engine_domain_world::protocol::hello(fixtures::QUESTION_WORKER, Box::new([]));
+        let mut hello = temper_engine_domain_world::protocol::hello_slots(
+            fixtures::QUESTION_WORKER,
+            if work { chats } else { 1 },
+            Box::new([]),
+        );
         let engine::Event::Worker(engine::WorkerInput::Link {
             link: engine::Link::Hello { hello: offered, .. }, ..
         }) = &mut hello
@@ -1820,6 +1838,12 @@ impl Joint {
     /// Enable or inspect the link's read trace.
     pub fn trace_reads(&mut self) -> &mut crate::component::ReadTrace {
         self.component.read_trace.get_or_insert_with(crate::component::ReadTrace::default)
+    }
+
+    /// The transport token stays the same until this client opens another stream.
+    #[must_use]
+    pub fn client_stream(&self, client: ClientId) -> Option<Token> {
+        self.component.stream(client)
     }
 
     /// Send a family's ask through the same component as a page, retaining its answer for the story.

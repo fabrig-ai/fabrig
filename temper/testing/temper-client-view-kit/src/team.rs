@@ -28,6 +28,7 @@ pub fn owner_task(number: u64) -> w::AreaOwner {
 #[must_use]
 pub fn facts() -> Facts {
     Facts {
+        too_large: team::Refusals::default(),
         member: true,
         people: List::from_boxed(Box::new([
             person(true, b"Alex", HeldRole::Owner, Some(Waits::default())),

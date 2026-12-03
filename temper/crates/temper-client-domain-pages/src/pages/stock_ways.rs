@@ -203,6 +203,10 @@ impl StockWays {
             self.open = None;
         }
     }
+    #[must_use]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.handle?)?.too_large
+    }
     /// The project's rules, only while its `ways` read is shown.
     #[must_use]
     pub fn rules(&self) -> Option<&w::PathRules> {
@@ -370,6 +374,7 @@ impl StockWays {
         match told {
             Told::Changed { handle } if Some(*handle) == self.handle => {
                 let panel = match client.document(*handle) {
+                    Some(document) if document.too_large.is_some() => return true,
                     Some(document) => match document.state {
                         jig_client::State::Ended => None,
                         jig_client::State::Opening | jig_client::State::Behind => return true,

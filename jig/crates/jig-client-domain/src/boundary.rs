@@ -74,6 +74,7 @@ pub enum Latest {
 pub struct Document<'a> {
     pub state: State,
     pub latest: Option<&'a Latest>,
+    pub too_large: Option<contract::TooLarge>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Why {

@@ -22,6 +22,10 @@ pub enum Path {
 #[derive(Debug)]
 pub enum Heading<'a> {
     Words(&'a [u8]),
+    Refused {
+        subject: &'a [u8],
+        refused: jig_client::TooLarge,
+    },
     Rename(&'a chat_name::ChatName),
     /// A chat's: named `whole`, "TN · TITLE"; showing `short` in a browser and `numbered`,
     /// "TN · SHORT", in the terminal; with `hint`, the whole title, where it is cut.
@@ -79,6 +83,7 @@ pub fn top(
     b.close();
     match heading {
         Heading::Words(words) => text(b, Role::Heading { level: 1 }, words, None),
+        Heading::Refused { subject, refused } => crate::common::too_large::part(b, w, subject, refused),
         Heading::Rename(name) => rename_form(b, name, pages::shown(root.pages()), w, bindings),
         Heading::Chat { whole, short, numbered, hint } => {
             b.open(Role::Heading { level: 1 });

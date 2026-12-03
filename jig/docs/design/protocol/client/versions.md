@@ -105,9 +105,13 @@
   and tell no one. A record refused for a bound (past the client's
   limits) or for its order on the stream (a delivery, a run's text or
   an end before the hello names the stream) says nothing of a layout:
-  an engine of the same build can send it, and a new stream may not
-  meet it again. Such a record drops the stream, which opens again after
-  its backoff, as before.
+  an engine of the same build can send it. A delivery or a run's text
+  whose watch the link reads, and whose document or text alone is past
+  a bound, is that watch's: the stream and every other watch stay live,
+  and the watch's handles are told it was too large
+  (`../../client/domain/client/watches.md`, 1 and 2, *A record read head
+  first*). Any other such record drops the stream, which opens again
+  after its backoff, as before.
   The application says how to update; updated, the client sends what it
   kept at a layout it speaks, under its keys (`small-store.md`, section 1).
 - **One jig pin:** an application's `jig-client` and its engine come

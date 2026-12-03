@@ -780,6 +780,17 @@ impl Limits {
             end_refused_with_reason_reason: self.end_refused_with_reason_reason.min(most),
         }
     }
+
+    /// The first limit for this path, or none if the path has no limit.
+    #[must_use]
+    pub fn bound(&self, path: Path) -> Option<u32> {
+        for (index, candidate) in LIMIT_PATHS.iter().enumerate() {
+            if *candidate == path {
+                return self.values().as_slice().get(index).copied();
+            }
+        }
+        None
+    }
 }
 
 const LIMIT_PATHS: &[Path] = &[

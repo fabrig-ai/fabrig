@@ -39,7 +39,7 @@ fn a_family_document_past_the_bytes_limit_ends_its_handle() {
     client.step(Event::Up { up: delivery.clone() });
     assert_eq!(client.told().as_ref(), &[Told::Ended { handle: TASK, why: Why::Limit }]);
     assert_eq!(client.downs().as_ref(), &[Down::Close { watch }]);
-    assert_eq!(client.domain.document(TASK), Some(Document { state: State::Ended, latest: None }));
+    assert_eq!(client.domain.document(TASK), Some(Document { state: State::Ended, latest: None, too_large: None }));
     client.step(Event::Up { up: delivery });
     assert_eq!(client.told().as_ref(), &[]);
     assert_eq!(client.downs().as_ref(), &[]);

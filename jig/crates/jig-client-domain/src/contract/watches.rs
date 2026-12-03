@@ -133,6 +133,13 @@ pub struct WritingCall {
     pub cut: bool,
 }
 
+/// A delivery refused at the receiving bound for this field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TooLarge {
+    pub field: &'static str,
+    pub bound: u64,
+}
+
 /// A nonterminal watch event.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum WatchEvent {
@@ -142,6 +149,8 @@ pub enum WatchEvent {
     Delivered(Delivery),
     /// A whole document and the digest to name when reopening its watch.
     Document { value: Delivery, digest: [u8; 32] },
+    /// A refused delivery; streamed text has no digest.
+    TooLarge { refused: TooLarge, digest: Option<[u8; 32]> },
     /// A reopened watch's document is the one already held.
     Unchanged,
     /// The heartbeat.

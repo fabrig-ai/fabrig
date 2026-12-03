@@ -18,6 +18,10 @@ impl Terminal {
         Self { handle: None }
     }
     #[must_use]
+    pub fn too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+        client.document(self.handle?)?.too_large
+    }
+    #[must_use]
     pub fn login<'a>(&self, client: &'a jig_client::Client) -> Option<&'a c::TerminalLogin> {
         let document = client.document(self.handle?)?;
         if document.state != State::Live {

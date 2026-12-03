@@ -2408,6 +2408,9 @@ pub enum Word {
     NeedsTab,
     NeedsTabCount,
     NeedsTabCountCut,
+    PartTooLarge,
+    PartTooLargeDetails,
+    PartTooLargeReason,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2489,7 +2492,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
-const PHRASES: u32 = 3065;
+// A watch refused for size adds two literals and its details phrase (client/view.md, 4).
+const PHRASES: u32 = 3068;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2522,10 +2526,10 @@ const PHRASES: u32 = 3065;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5778;
+const SEGMENTS: u32 = 5787;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71573;
-const ALL: [Word; 2306] = [
+const ENGLISH_BYTES: u32 = 71651;
+const ALL: [Word; 2309] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -4832,6 +4836,9 @@ const ALL: [Word; 2306] = [
     Word::NeedsTab,
     Word::NeedsTabCount,
     Word::NeedsTabCountCut,
+    Word::PartTooLarge,
+    Word::PartTooLargeDetails,
+    Word::PartTooLargeReason,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -7182,6 +7189,9 @@ impl Word {
             Self::NeedsTab => 4477,
             Self::NeedsTabCount => 4478,
             Self::NeedsTabCountCut => 4479,
+            Self::PartTooLarge => 4541,
+            Self::PartTooLargeDetails => 4542,
+            Self::PartTooLargeReason => 4543,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -7248,6 +7258,10 @@ const FOLLOW_WORDS: [Word; 12] = [
 ];
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    // The field is a schema path, not limited by the client's display-name setting.
+    if word == Word::PartTooLargeReason && kind == HoleKind::Name {
+        return Ok(joined.max(256));
+    }
     // The failed end's diagnostic has its own wire bound (jig/docs/design/protocol/client/wire.md, 1).
     if word == Word::RunEndedUnreadableWhy && kind == HoleKind::Name {
         return Ok(128);
@@ -8644,6 +8658,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedsTab => (&[b"Needs"], &[]),
         Word::NeedsTabCount => (&[b"Needs ", b""], &[Number]),
         Word::NeedsTabCountCut => (&[b"Needs ", b"+"], &[Number]),
+        Word::PartTooLarge => (&[b"This couldn't be shown: it's too large to read."], &[]),
+        Word::PartTooLargeDetails => (&[b"Details"], &[]),
+        Word::PartTooLargeReason => (&[b"", b": ", b" passes its bound of ", b"."], &[Name, Name, Number]),
         Word::NeedsDecidedOne => (&[b"One was decided for you."], &[]),
         Word::NeedsAllowed => (&[b"Allowed: "], &[]),
         Word::NeedsDecidedLifetime => (&[b"for 24 hours, then in each task's history"], &[]),

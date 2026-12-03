@@ -108,7 +108,11 @@ fn limits(context: &Context<'_>, out: &mut String) {
     for (name, _, _) in bounds {
         line(out, &format!("            {name}: self.{name}.min(most),"));
     }
-    line(out, "        }\n    }\n}\n");
+    line(out, "        }\n    }\n");
+    line(
+        out,
+        "    /// The first limit for this path, or none if the path has no limit.\n    #[must_use]\n    pub fn bound(&self, path: Path) -> Option<u32> {\n        for (index, candidate) in LIMIT_PATHS.iter().enumerate() {\n            if *candidate == path {\n                return self.values().as_slice().get(index).copied();\n            }\n        }\n        None\n    }\n}\n",
+    );
     line(out, "const LIMIT_PATHS: &[Path] = &[");
     for (_, _, path) in bounds {
         line(out, &format!("    paths::{},", constant(path)));

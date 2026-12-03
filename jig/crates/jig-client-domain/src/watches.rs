@@ -2,7 +2,7 @@
 //! A stream its transport let go keeps its handles (jig/docs/design/client/domain/client/watches.md, 2).
 use crate::{
     Domain, Latest, Limits, Request, State, Told, Up, Watchable, Why,
-    contract::{Delivery, Inbox, PartFailure, RowPart, Tasks, WatchEnd, WatchEvent},
+    contract::{Delivery, Inbox, PartFailure, RowPart, Tasks, TooLarge, WatchEnd, WatchEvent},
     domain::tell,
 };
 use alloc::boxed::Box;
@@ -11,6 +11,12 @@ use skein_lib::{Duration, Env, Map, Queue, Time, Token, length::len_u64};
 #[derive(Clone, Debug)]
 pub(crate) struct Held {
     pub value: Latest,
+    pub digest: Option<[u8; 32]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RefusedDelivery {
+    pub reason: TooLarge,
     pub digest: Option<[u8; 32]>,
 }
 
@@ -27,6 +33,7 @@ pub(crate) struct Watch {
     pub name: Option<Token>,
     // Allocate the document and its digest only once the watch holds them.
     pub latest: Option<Box<Held>>,
+    pub refusal: Option<RefusedDelivery>,
     pub state: State,
     pub closing: bool,
     pub answered: bool,
@@ -139,6 +146,10 @@ impl Domain {
                     self.opened(id, name, out);
                     self.deliver(env, id, Latest::Jig(value), Some(digest), out);
                 }
+                WatchEvent::TooLarge { refused, digest } => {
+                    self.opened(id, name, out);
+                    self.keep_refusal(id, RefusedDelivery { reason: refused, digest }, out);
+                }
                 WatchEvent::Unchanged => {
                     self.opened(id, name, out);
                     let watch = self.watches.get(&id).expect("unchanged watch");
@@ -180,6 +191,18 @@ impl Domain {
         for (handle, held) in &self.handles {
             if held.watch == Some(id) {
                 self.scratch.push(*handle).expect("bounded handles");
+            }
+        }
+    }
+    fn keep_refusal(&mut self, id: u64, refusal: RefusedDelivery, out: &mut Queue<Request>) {
+        let watch = self.watches.get_mut(&id).expect("delivery watch");
+        if watch.closing || watch.refusal == Some(refusal) {
+            return;
+        }
+        watch.refusal = Some(refusal);
+        for (handle, held) in &self.handles {
+            if held.watch == Some(id) {
+                tell(out, Told::Changed { handle: *handle });
             }
         }
     }
@@ -235,6 +258,7 @@ impl Domain {
     }
     fn live(&mut self, id: u64, streamed: bool, changed: bool, out: &mut Queue<Request>) {
         let w = self.watches.get_mut(&id).expect("live watch");
+        let healed = w.refusal.take().is_some();
         w.state = State::Live;
         w.quiet_resume = false;
         w.span = None;
@@ -245,7 +269,7 @@ impl Domain {
             let held = self.handles.get_mut(&handle).expect("selected handle exists");
             held.state = State::Live;
             held.previous = None;
-            if changed {
+            if changed || healed {
                 tell(out, Told::Changed { handle });
             }
             if streamed {

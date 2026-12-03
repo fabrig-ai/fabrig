@@ -667,3 +667,46 @@ fn sign_in_again_follows_the_place_and_the_selected_source() {
         }
     }
 }
+
+#[test]
+fn setup_replaces_a_refused_trial_without_losing_the_forge_step() {
+    let (mut root, watch, _) = fed(d::WayKind::SignIn);
+    let answer = row(v::TrialStep::Answers, v::TrialState::Answered(v::TrialAnswered { seconds: 7 }));
+    let draw = |root: &d::Domain| {
+        let w = f::browser_words();
+        let limits = f::tree_limits();
+        let mut b = Builder::new(&limits);
+        crate::pages::welcome::main(
+            &mut b,
+            root,
+            &w,
+            &mut crate::bindings::Bindings::new(limits.bindings),
+            &mut bindings(),
+            &mut crate::forge::bindings::Bindings::new(200, 8, temper_client_view_kit::FORGE, limits.text_per_node),
+            Step::Model { way: None },
+            limits.text_per_node,
+            &crate::forge_sign_in::Forges::new(),
+        );
+        b.finish()
+    };
+    let notice = b"This couldn't be shown: it's too large to read.";
+    rows(&mut root, watch, core::slice::from_ref(&answer));
+    let before = draw(&root);
+    assert!(skein_lib::bytes::find(&f::text(&before), b"answered in 7 s").is_some());
+    up(&mut root, temper_client_view_kit::oversized_family(watch, 16));
+    let tree = draw(&root);
+    position(&tree, Role::Status, notice);
+    let at = position(&tree, Role::Disclosure, b"Details");
+    assert_eq!(
+        &*temper_client_view_kit::node_text(&tree, at.checked_add(1).unwrap()),
+        b"Model: Owned.record passes its bound of 16."
+    );
+    let hidden = f::text(&tree);
+    assert!(skein_lib::bytes::find(&hidden, b"answered in 7 s").is_none());
+    assert!(skein_lib::bytes::find(&hidden, b"Forge").is_some());
+    assert_eq!(root.forge().trials().len(), 1, "the held trial remains available");
+    rows(&mut root, watch, &[answer]);
+    let tree = draw(&root);
+    assert!(f::find(&tree, Role::Status, notice).is_none());
+    assert!(skein_lib::bytes::find(&f::text(&tree), b"answered in 7 s").is_some());
+}

@@ -20,10 +20,6 @@ fn text(b: &mut Builder, role: Role, value: &[u8]) {
     b.text(Run::Plain, value);
     b.close();
 }
-#[expect(
-    clippy::too_many_lines,
-    reason = "the agent page keeps its taskbar, brief, run and conversation in page order"
-)]
 pub(crate) fn main(
     b: &mut Builder,
     root: &Domain,
@@ -43,59 +39,31 @@ pub(crate) fn main(
             Some(me) => chat::paused(&task.chip, me),
             None => false,
         };
-        lineage(b, task, words, bindings);
-        b.open(Role::Slot);
-        b.style(look::TASKBAR);
-        b.open(Role::Slot);
-        text(
-            b,
-            Role::Heading { level: 1 },
-            &words.say(Word::ChatTitle, &[Hole::Number(task.chip.task), Hole::Name(copy_of(task.chip.title.bytes()))]),
-        );
-        super::task::state(b, task::header_state(task, me), words);
-        b.close();
-        b.open(Role::Slot);
-        super::task::executor(b, &task.chip.executor, words);
-        text(b, Role::Paragraph, &words.say(Word::RowSpent, &[Hole::Number(task.budget.numbers.spent)]));
-        if (task.result.is_some() || super::chats::ended(&task.chip))
-            && let Some(line) = crate::choice::ran_line(root, task, &page.thread, words)
-        {
-            text(b, Role::Paragraph, &line);
+        let refused = super::task::document_refusal(page, root.client());
+        if let Some(refused) = refused {
+            super::task::refused_document(b, page, words, refused);
+        } else {
+            header(b, root, page, task, words, bindings, paused);
         }
-        if root.pages().confirmation().is_none()
-            && match &page.amending {
-                Some(open) => open.done,
-                None => true,
-            }
-        {
-            if task::can_leave(task, me) {
-                super::task::act(b, task, c::ActKind::Leave, Word::LeaveTalk, Act::LeaveTalk, words, bindings);
-            }
-            super::task::act(b, task, c::ActKind::Amend, Word::Amend, Act::Amend, words, bindings);
-            if paused {
-                super::task::act(b, task, c::ActKind::Release, Word::Resume, Act::Resume, words, bindings);
-            } else {
-                super::task::act(b, task, c::ActKind::Stop, Word::Pause, Act::Pause, words, bindings);
-            }
-            super::task::act(b, task, c::ActKind::Cancel, Word::Close, Act::Close, words, bindings);
-        }
-        b.close();
-        b.close();
         b.open(Role::Slot);
         b.style(look::THREAD);
-        super::task::amendment(b, root, words, bindings);
+        if refused.is_none() {
+            super::task::amendment(b, root, words, bindings);
+        }
         // A browser's log is the one scroller, holding the column (client/pages/task.md, 2);
         // a terminal prints the column around its log.
         let scroller = words.shell == Shell::Browser;
         if scroller {
             super::chat::open_log(b, &page.thread, words, bindings);
         }
-        brief(b, task, me, words, bindings);
-        if let Some(run) = task::run(task) {
-            run_heading(b, run, words);
-        }
-        if !paused {
-            super::task::controls(b, &task.chip, root, words, bindings, rows);
+        if refused.is_none() {
+            brief(b, task, me, words, bindings);
+            if let Some(run) = task::run(task) {
+                run_heading(b, run, words);
+            }
+            if !paused {
+                super::task::controls(b, &task.chip, root, words, bindings, rows);
+            }
         }
         super::chat::older(b, &page.thread, words);
         if !scroller {
@@ -109,7 +77,10 @@ pub(crate) fn main(
             super::chat::speakers(task, me),
             (
                 match task::run(task) {
-                    Some(task::Run::Live { .. }) => super::chat::Drawn::AgentRun { current: page.current_call() },
+                    Some(task::Run::Live { .. }) => super::chat::Drawn::AgentRun {
+                        current: page.current_call(),
+                        refused: run_refusal(page, root.client()),
+                    },
                     Some(task::Run::Waiting { .. } | task::Run::Ended { .. } | task::Run::NoRun) | None => {
                         super::chat::Drawn::Lines
                     }
@@ -125,39 +96,10 @@ pub(crate) fn main(
         b.style(look::AGENT_FOOT);
         b.key(super::chat::fixed_key(56));
         super::task::outcome(b, root, words);
-        super::task::result(b, task, words, look::AGENT_RESULT);
-        if let Some(document) = root.client().document(page.tree)
-            && let Some(Latest::Jig(tree)) = document.latest
-        {
-            let delegates = match tree {
-                c::Delivery::Tree(tree) => !tree.rows.is_empty(),
-
-                c::Delivery::Project(_)
-                | c::Delivery::Me(_)
-                | c::Delivery::Task(_)
-                | c::Delivery::Proposal(_)
-                | c::Delivery::Chips(_)
-                | c::Delivery::Inbox(_)
-                | c::Delivery::Tasks(_)
-                | c::Delivery::Run(_)
-                | c::Delivery::RunState(_)
-                | c::Delivery::Settings(_)
-                | c::Delivery::Deployment(_)
-                | c::Delivery::Terminal(_)
-                | c::Delivery::Accounts(_) => false,
-            };
-            if delegates || !page.cards.is_empty() {
-                super::task::plan(
-                    b,
-                    Some(tree),
-                    root,
-                    words,
-                    bindings,
-                    rows,
-                    super::task::Plan { word: Word::Plan, ended: None },
-                );
-            }
+        if refused.is_none() {
+            super::task::result(b, task, words, look::AGENT_RESULT);
         }
+        plan(b, root, page, words, bindings, rows);
         b.close();
         if scroller {
             b.close();
@@ -169,6 +111,72 @@ pub(crate) fn main(
     crate::confirm::main(b, root, words, bindings, rows);
     b.close();
 }
+fn run_refusal(page: &task::Task, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+    client.document(page.run?)?.too_large
+}
+
+fn header(
+    b: &mut Builder,
+    root: &Domain,
+    page: &task::Task,
+    task: &c::Task,
+    words: &Words,
+    bindings: &mut Bindings,
+    paused: bool,
+) {
+    let me = root.pages().me(root.client());
+    lineage(b, task, words, bindings);
+    b.open(Role::Slot);
+    b.style(look::TASKBAR);
+    b.open(Role::Slot);
+    text(
+        b,
+        Role::Heading { level: 1 },
+        &words.say(Word::ChatTitle, &[Hole::Number(task.chip.task), Hole::Name(copy_of(task.chip.title.bytes()))]),
+    );
+    super::task::state(b, task::header_state(task, me), words);
+    b.close();
+    b.open(Role::Slot);
+    super::task::executor(b, &task.chip.executor, words);
+    text(b, Role::Paragraph, &words.say(Word::RowSpent, &[Hole::Number(task.budget.numbers.spent)]));
+    if (task.result.is_some() || super::chats::ended(&task.chip))
+        && let Some(line) = crate::choice::ran_line(root, task, &page.thread, words)
+    {
+        text(b, Role::Paragraph, &line);
+    }
+    if root.pages().confirmation().is_none()
+        && match &page.amending {
+            Some(open) => open.done,
+            None => true,
+        }
+    {
+        if task::can_leave(task, me) {
+            super::task::act(b, task, c::ActKind::Leave, Word::LeaveTalk, Act::LeaveTalk, words, bindings);
+        }
+        super::task::act(b, task, c::ActKind::Amend, Word::Amend, Act::Amend, words, bindings);
+        if paused {
+            super::task::act(b, task, c::ActKind::Release, Word::Resume, Act::Resume, words, bindings);
+        } else {
+            super::task::act(b, task, c::ActKind::Stop, Word::Pause, Act::Pause, words, bindings);
+        }
+        super::task::act(b, task, c::ActKind::Cancel, Word::Close, Act::Close, words, bindings);
+    }
+    b.close();
+    b.close();
+}
+
+fn plan(b: &mut Builder, root: &Domain, page: &task::Task, words: &Words, bindings: &mut Bindings, rows: u32) {
+    let Some(document) = root.client().document(page.tree) else { return };
+    let part = super::task::Plan { word: Word::Plan, ended: None };
+    if let Some(refused) = document.too_large {
+        super::task::plan_with_refusal(b, None, root, words, bindings, rows, (part, Some(refused)));
+    } else if let Some(Latest::Jig(delivery @ c::Delivery::Tree(tree))) = document.latest
+        && (!tree.rows.is_empty() || !page.cards.is_empty())
+    {
+        super::task::plan(b, Some(delivery), root, words, bindings, rows, part);
+    }
+}
+
 fn brief(b: &mut Builder, task: &c::Task, me: Option<&c::Me>, words: &Words, bindings: &mut Bindings) {
     b.open(Role::Region);
     b.style(look::AGENT_BRIEF);

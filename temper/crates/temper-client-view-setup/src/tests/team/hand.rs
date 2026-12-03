@@ -53,7 +53,7 @@ fn team_hand_and_give_controls_are_in_their_heads_and_follow_parts() {
             }
             let mut b = Builder::new(&f::tree_limits());
             let mut bindings = Bindings::new(f::tree_limits().bindings);
-            draw(&mut b, &w, b"vsr", &Shown::Read(facts), f::PROJECT, &mut bindings, &mut Times::new(f::NOW));
+            draw(&mut b, &w, b"vsr", &Shown::Read(Box::new(facts)), f::PROJECT, &mut bindings, &mut Times::new(f::NOW));
             let tree = b.finish();
             assert_eq!(f::find(&tree, Role::Button, b"+ Hand an area to a role").is_some(), member);
             if member {

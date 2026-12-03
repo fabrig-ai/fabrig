@@ -420,7 +420,11 @@ fn tell(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut 
     match Owner::of(asker) {
         Some(Owner::Pages) => pages(root, env, crate::pages::Event::Told { told }, out),
         Some(Owner::Forge) => {
-            if forge_ways(root, env, &told, out) || forge_playground(root, env, &told, out) {
+            if root.forge.held_refusal(&root.client, &told)
+                || forge::model::told(&mut root.forge, &told)
+                || forge_ways(root, env, &told, out)
+                || forge_playground(root, env, &told, out)
+            {
                 return;
             }
             if forge_forges(root, env, &told, out) {

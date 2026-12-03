@@ -32,6 +32,12 @@ pub(crate) fn path(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bin
             b.close();
             return;
         }
+        Path::TooLarge(refused) => {
+            b.close();
+            crate::common::too_large::part(b, w, &w.say(Word::HowPath, &[]), refused);
+            b.close();
+            return;
+        }
         Path::Shown => {}
     }
     let ways = root.pages().stock_ways().expect("parts has a shown read");
@@ -160,7 +166,7 @@ pub(crate) fn budgets(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
     draw_budgets(b, w, &how::parts(&how::facts(root, project)));
 }
 pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
-    if parts.budget.is_none() && parts.standing.is_empty() {
+    if parts.budget.is_none() && parts.standing.is_empty() && parts.standing_too_large.is_none() {
         return;
     }
     super::settings::section_head(b, &w.say(Word::HowBudgets, &[]));
@@ -168,6 +174,9 @@ pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
         text(b, Role::Text, &period_words(w, period), look::HOW_WAY);
     }
     b.close();
+    if let Some(refused) = parts.standing_too_large {
+        crate::common::too_large::part(b, w, &w.say(Word::HowBudgets, &[]), refused);
+    }
     for row in &parts.standing {
         b.open(Role::Slot);
         b.style(look::HOW_ROW);
@@ -330,7 +339,7 @@ pub(crate) fn follows(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
 }
 /// Shared boxes (client/pages/settings.md, 2, *What follows a landing*).
 pub fn draw_follows(b: &mut Builder, w: &Words, landed: &how::Landed) {
-    if landed.follows.is_empty() && landed.tiers.is_none() {
+    if landed.follows.is_empty() && landed.tiers.is_none() && landed.too_large.is_none() {
         return;
     }
     super::settings::section_head(b, &w.say(Word::HowFollows, &[]));
@@ -338,6 +347,9 @@ pub fn draw_follows(b: &mut Builder, w: &Words, landed: &how::Landed) {
     b.close();
     b.open(Role::Slot);
     b.style(look::HOW_FOLLOWS);
+    if let Some(refused) = landed.too_large {
+        crate::common::too_large::part(b, w, &w.say(Word::HowFollows, &[]), refused);
+    }
     for follow in &landed.follows {
         box_head(
             b,

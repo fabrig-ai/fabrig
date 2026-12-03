@@ -1,5 +1,5 @@
 //! A standing role's framed head (temper/docs/design/client/tui/pages/talk.md, 1).
-use super::{foot, launchpad, text};
+use super::{foot, launchpad, text, too_large};
 use crate::{
     Tui, look,
     words::{Word, Words},
@@ -23,6 +23,7 @@ pub(crate) struct Head {
     pub address: crate::Origin,
     pub line: Box<[u8]>,
     pub now: Option<Box<[u8]>>,
+    pub refused: Option<jig_client::TooLarge>,
     pub columns: u16,
 }
 pub(crate) fn available(root: &Domain, project: u32) -> bool {
@@ -55,9 +56,12 @@ pub(crate) fn areas(areas: Option<&team::HeldAreas>, task: u64) -> Box<[u8]> {
     concat(names.as_slice())
 }
 pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words) -> Option<Head> {
-    let talk = root.pages().chat()?.talk()?;
+    let chat = root.pages().chat()?;
+    let talk = chat.talk()?;
+    let refused = chat.task_refusal(root.client());
     let project = foot::project_name(root, Some(talk.project)).unwrap_or_default();
-    let name = name(talk, words);
+    let name =
+        if refused.is_some() { words.say(Word::RoleNumber, &[Hole::Number(talk.task)]) } else { name(talk, words) };
     let mut line = words.say(Word::StandingRole, &[]);
     let held = team::areas(root, talk.project);
     let areas = areas(held.as_ref(), talk.task);
@@ -69,7 +73,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words) -> Option<Head> {
     {
         line = concat(&[&line, &words.say(Word::TriagerOf, &[Hole::Name(project.clone())])]);
     }
-    if let Some((spent, budget)) = talk.spend() {
+    if refused.is_none()
+        && let Some((spent, budget)) = talk.spend()
+    {
         let period = if team::weekly(root, talk.project) { Word::ThisWeek } else { Word::ThisPeriod };
         line = concat(&[&line, &words.say(period, &[Hole::Number(spent), Hole::Number(budget)])]);
     }
@@ -87,7 +93,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words) -> Option<Head> {
         }
         None => None,
     };
-    Some(Head { project, name, address: tui.address().clone(), line, now, columns: tui.columns() })
+    Some(Head { project, name, address: tui.address().clone(), line, now, refused, columns: tui.columns() })
 }
 pub(crate) fn session(talk: &Talking, words: &Words, wall: Wall) -> Option<Box<[u8]>> {
     let open = talk.open()?;
@@ -120,6 +126,9 @@ pub(crate) fn draw(b: &mut Builder, head: &Head, words: &Words) {
     text(b, Role::Text, line.get(..name_end).expect("name prefix fits"), Some(look::NAME));
     text(b, Role::Text, line.get(name_end..).expect("line suffix fits"), Some(look::HINT));
     b.close();
+    if let Some(refused) = head.refused {
+        too_large(b, words, &words.view().say(Shared::Talk, &[]), refused);
+    }
     if let Some(now) = &head.now {
         text(b, Role::Paragraph, &launchpad::cut(now, room, words).0, Some(look::HINT));
     }

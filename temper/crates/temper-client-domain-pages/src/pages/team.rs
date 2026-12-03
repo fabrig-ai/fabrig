@@ -137,6 +137,7 @@ pub struct Signed {
 /// Team's facts: plain values its reads give.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
+    pub too_large: Refusals,
     /// The reader holds a role in this project, from me.
     pub member: bool,
     /// The project's members of kind person, the reader first, then in the document's order, each once.
@@ -151,6 +152,34 @@ pub struct Facts {
     /// The address’s requested role; falls back to the first listed.
     pub selected: Option<u64>,
     pub card: Option<Box<Card>>,
+}
+
+/// Refusals are projected from the watches even when the people read has not answered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusals {
+    pub areas: Option<jig_client::TooLarge>,
+    pub changes: Option<jig_client::TooLarge>,
+    pub follows: Option<jig_client::TooLarge>,
+    pub standing: Option<jig_client::TooLarge>,
+    pub card: Option<jig_client::TooLarge>,
+    pub waits: Box<[(u64, jig_client::TooLarge)]>,
+}
+#[expect(clippy::derivable_impls, reason = "the step crate makes defaults explicit")]
+impl Default for Refusals {
+    fn default() -> Self {
+        Self { areas: None, changes: None, follows: None, standing: None, card: None, waits: Box::default() }
+    }
+}
+impl Refusals {
+    #[must_use]
+    pub fn waits(&self, party: u64) -> Option<jig_client::TooLarge> {
+        for (whom, refused) in &self.waits {
+            if *whom == party {
+                return Some(*refused);
+            }
+        }
+        None
+    }
 }
 
 /// What Team draws (temper/docs/design/client/pages/team.md, 1, Its parts).
@@ -252,7 +281,7 @@ pub enum Shown {
     /// No answer yet: the intro, and "People" with no line under it.
     Reading,
     /// The project's document answered.
-    Read(Facts),
+    Read(Box<Facts>),
     /// A refused or failed read: "This project's people can't be read now."
     Unreadable,
     /// Roles are read independently of the project's people.
@@ -262,8 +291,7 @@ impl Shown {
     #[must_use]
     pub fn facts(&self) -> Option<&Facts> {
         match self {
-            Self::Read(facts) => Some(facts),
-            Self::PeopleUnread { facts, .. } => Some(facts),
+            Self::Read(facts) | Self::PeopleUnread { facts, .. } => Some(facts),
             Self::Reading | Self::Unreadable => None,
         }
     }
@@ -313,7 +341,13 @@ pub fn parts(facts: &Facts) -> Parts {
     };
     areas::parts(facts, &mut parts);
     parts.hand_area = parts.areas && facts.member;
-    if facts.member
+    if facts.too_large.areas.is_some() {
+        parts.lede_areas = false;
+        parts.hand_area = false;
+        parts.box_areas = List::with_capacity(0);
+        parts.owns = List::with_capacity(0);
+    }
+    if parts.hand_area
         && let Some(task) = parts.card
         && let Some(areas) = &facts.areas
     {
@@ -426,6 +460,7 @@ pub fn gather(
         member |= row.party == you;
     }
     Facts {
+        too_large: Refusals::default(),
         member,
         people,
         cut: project.cut,
@@ -884,16 +919,37 @@ pub fn shown_at(root: &dyn Root, project: u32, wall: Wall) -> Shown {
         Some(me) => me.party.number,
         None => 0,
     };
+    let client = root.client();
     let mut others = List::with_capacity(OTHERS);
+    let mut refused_waits = List::with_capacity(OTHERS.saturating_add(1));
+    let yours = if let Some(refused) = too_large(client, Some(super::needs::handle())) {
+        refused_waits.push((you, refused)).expect("reader's waits fit");
+        None
+    } else {
+        yours(root, project)
+    };
     for other in &state.others {
-        if let Some(waits) = other.waits {
+        if let Some(refused) = too_large(client, Some(other.handle)) {
+            refused_waits.push((other.party, refused)).expect("at most OTHERS watches");
+        } else if let Some(waits) = other.waits {
             others.push((other.party, waits)).expect("at most OTHERS waits");
         }
     }
+    let (standing, card) = state.standing.refusals(client);
+    let refused = Refusals {
+        areas: too_large(client, state.areas_handle),
+        changes: too_large(client, state.changes_handle),
+        follows: too_large(client, state.follows_handle),
+        standing,
+        card,
+        waits: refused_waits.into_boxed(),
+    };
+    let changes = if refused.changes.is_none() { state.changes.as_deref() } else { None };
     let mut facts = if let Some(document) = &state.document {
-        gather(document, you, yours(root, project), others.as_slice(), state.changes.as_deref(), wall)
+        gather(document, you, yours, others.as_slice(), changes, wall)
     } else {
         Facts {
+            too_large: Refusals::default(),
             member: false,
             people: List::with_capacity(0),
             cut: false,
@@ -907,14 +963,24 @@ pub fn shown_at(root: &dyn Root, project: u32, wall: Wall) -> Shown {
     };
     facts.member = hand::member(root, project);
     facts.areas.clone_from(&state.areas);
-    facts.follows = follows::gather(state.follows.as_deref());
-    state.standing.gather(root.client(), state.document.as_deref(), you, &mut facts);
+    if refused.follows.is_none() {
+        facts.follows = follows::gather(state.follows.as_deref());
+    }
+    facts.too_large = refused;
+    state.standing.gather(client, state.document.as_deref(), you, &mut facts);
     if let Some(card) = &mut facts.card {
         card.sessions = state.sessions.rows(wall);
     }
     if state.document.is_some() {
-        Shown::Read(facts)
-    } else if facts.roles.is_empty() && !facts.roles_cut && facts.areas.is_none() {
+        Shown::Read(Box::new(facts))
+    } else if facts.roles.is_empty()
+        && !facts.roles_cut
+        && facts.areas.is_none()
+        && facts.too_large.areas.is_none()
+        && facts.too_large.standing.is_none()
+        && facts.too_large.changes.is_none()
+        && facts.too_large.follows.is_none()
+    {
         if state.reading == Reading::Failed || state.reading == Reading::Gone {
             Shown::Unreadable
         } else {
@@ -962,6 +1028,9 @@ pub fn people(root: &dyn Root, project: u32) -> Option<u32> {
         None => 0,
     };
     Some(gather(state.document.as_deref()?, you, None, &[], None, Wall::EPOCH).people.len())
+}
+fn too_large(client: &Client, handle: Option<Handle>) -> Option<jig_client::TooLarge> {
+    client.document(handle?)?.too_large
 }
 fn yours(root: &dyn Root, project: u32) -> Option<Waits> {
     let client = root.client();

@@ -20,6 +20,7 @@ mod refused;
 mod screens;
 mod state;
 mod theme;
+mod watch_refusals;
 mod welcome;
 mod work;
 

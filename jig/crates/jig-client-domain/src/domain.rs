@@ -89,14 +89,21 @@ impl Domain {
             Some(previous) => Some(&previous.held.value),
             None => None,
         };
-        let latest = match held.watch {
-            Some(id) => match self.watches.get(&id) {
-                Some(w) => w.latest().or(previous),
-                None => previous,
-            },
-            None => previous,
+        let watch = match held.watch {
+            Some(id) => self.watches.get(&id),
+            None => None,
         };
-        Some(Document { state: held.state, latest })
+        let (latest, too_large) = match watch {
+            Some(watch) => {
+                let too_large = match watch.refusal {
+                    Some(refusal) => Some(refusal.reason),
+                    None => None,
+                };
+                (watch.latest().or(previous), too_large)
+            }
+            None => (previous, None),
+        };
+        Some(Document { state: held.state, latest, too_large })
     }
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
@@ -239,7 +246,7 @@ impl Domain {
             State::Opening
         };
         self.handles.insert(handle, HandleState { watch: Some(id), state, previous }).expect("handle admitted");
-        if state == State::Behind || state == State::Live {
+        if state == State::Behind || state == State::Live || w.refusal.is_some() {
             tell(out, Told::Changed { handle });
         }
     }
@@ -274,6 +281,7 @@ impl Domain {
                     subject,
                     name,
                     latest,
+                    refusal: None,
                     state,
                     closing: false,
                     answered: false,

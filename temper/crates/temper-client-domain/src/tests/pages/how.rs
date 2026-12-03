@@ -193,6 +193,9 @@ fn fixture(
     up(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
     match read {
         Read::Reading => {}
+        Read::TooLarge(refused) => {
+            up(&mut root, Up::Watched { watch, event: c::WatchEvent::TooLarge { refused, digest: Some([1; 32]) } });
+        }
         Read::Ended => {
             up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded });
         }
@@ -321,6 +324,7 @@ fn parts_and_facts_follow_the_project_rules() {
         ]
     );
     let facts = Facts {
+        standing_too_large: None,
         rules: List::with_capacity(0),
         period: Some(how::Period { week: true, next: Some(began) }),
         standing: rows,
@@ -348,6 +352,7 @@ fn parts_and_facts_follow_the_project_rules() {
             for (classes, several) in [(false, false), (true, false), (false, true), (true, true)] {
                 assert_eq!(
                     how::parts(&Facts {
+                        standing_too_large: None,
                         rules: List::with_capacity(0),
                         period: None,
                         standing: Box::default(),
@@ -360,6 +365,7 @@ fn parts_and_facts_follow_the_project_rules() {
                         several
                     }),
                     Parts {
+                        standing_too_large: None,
                         rules: None,
                         period: None,
                         standing: Box::default(),
@@ -388,6 +394,7 @@ fn parts_and_facts_follow_the_project_rules() {
         for (goals, expected) in [(false, None), (true, shown)] {
             assert_eq!(
                 how::parts(&Facts {
+                    standing_too_large: None,
                     rules: List::with_capacity(0),
                     period: None,
                     standing: Box::default(),
@@ -400,6 +407,7 @@ fn parts_and_facts_follow_the_project_rules() {
                     several: false
                 }),
                 Parts {
+                    standing_too_large: None,
                     rules: None,
                     period: None,
                     standing: Box::default(),
@@ -422,6 +430,7 @@ fn parts_and_facts_follow_the_project_rules() {
             None,
             Read::Reading,
             Facts {
+                standing_too_large: None,
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
@@ -440,6 +449,7 @@ fn parts_and_facts_follow_the_project_rules() {
             Some((true, SELECTED)),
             Read::Shown { current: Some(0) },
             Facts {
+                standing_too_large: None,
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
@@ -458,6 +468,7 @@ fn parts_and_facts_follow_the_project_rules() {
             Some((false, SELECTED)),
             Read::Shown { current: None },
             Facts {
+                standing_too_large: None,
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
@@ -476,6 +487,7 @@ fn parts_and_facts_follow_the_project_rules() {
             Some((true, 0)),
             Read::Ended,
             Facts {
+                standing_too_large: None,
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
@@ -494,6 +506,7 @@ fn parts_and_facts_follow_the_project_rules() {
             Some((true, OTHER)),
             Read::Reading,
             Facts {
+                standing_too_large: None,
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
@@ -512,6 +525,7 @@ fn parts_and_facts_follow_the_project_rules() {
             Some((true, SELECTED)),
             Read::Reading,
             Facts {
+                standing_too_large: None,
                 rules: List::with_capacity(0),
                 period: None,
                 standing: Box::default(),
@@ -543,6 +557,7 @@ fn parts_and_facts_follow_the_project_rules() {
             assert_eq!(
                 how::facts(&root, OTHER),
                 Facts {
+                    standing_too_large: None,
                     rules: List::with_capacity(0),
                     period: None,
                     standing: Box::default(),
@@ -710,6 +725,7 @@ fn parts_and_facts_follow_the_project_rules() {
     assert_eq!(
         how::facts(&root, f::PROJECT),
         Facts {
+            standing_too_large: None,
             rules: List::with_capacity(0),
             period: None,
             standing: Box::default(),
@@ -886,7 +902,7 @@ fn follows_boxes_follow_only_the_read_documents() {
             Some(&main),
             Some(vec![pat.clone()]),
             2,
-            Landed { follows: Box::new([base.clone()]), tiers: Some(tiers.clone()) },
+            Landed { too_large: None, follows: Box::new([base.clone()]), tiers: Some(tiers.clone()) },
         ),
         (
             "reader owns",
@@ -894,7 +910,7 @@ fn follows_boxes_follow_only_the_read_documents() {
             None,
             None,
             4,
-            Landed { follows: Box::new([Follow { owner: Owner::You, ..base.clone() }]), tiers: None },
+            Landed { too_large: None, follows: Box::new([Follow { owner: Owner::You, ..base.clone() }]), tiers: None },
         ),
         (
             "login",
@@ -903,6 +919,7 @@ fn follows_boxes_follow_only_the_read_documents() {
             Some(vec![login]),
             2,
             Landed {
+                too_large: None,
                 follows: Box::new([Follow { owner: Owner::Named(b"login".as_slice().into()), ..base.clone() }]),
                 tiers: None,
             },
@@ -913,7 +930,11 @@ fn follows_boxes_follow_only_the_read_documents() {
             None,
             None,
             2,
-            Landed { follows: Box::new([Follow { owner: Owner::Unknown, ..base.clone() }]), tiers: None },
+            Landed {
+                too_large: None,
+                follows: Box::new([Follow { owner: Owner::Unknown, ..base.clone() }]),
+                tiers: None,
+            },
         ),
         (
             "owner absent",
@@ -921,7 +942,11 @@ fn follows_boxes_follow_only_the_read_documents() {
             None,
             Some(vec![]),
             2,
-            Landed { follows: Box::new([Follow { owner: Owner::Unknown, ..base.clone() }]), tiers: None },
+            Landed {
+                too_large: None,
+                follows: Box::new([Follow { owner: Owner::Unknown, ..base.clone() }]),
+                tiers: None,
+            },
         ),
         (
             "code, no paths, no parity",
@@ -930,6 +955,7 @@ fn follows_boxes_follow_only_the_read_documents() {
             Some(vec![pat.clone()]),
             2,
             Landed {
+                too_large: None,
                 follows: Box::new([Follow {
                     paths: Box::default(),
                     code_starts: true,
@@ -947,6 +973,7 @@ fn follows_boxes_follow_only_the_read_documents() {
             Some(vec![pat.clone()]),
             2,
             Landed {
+                too_large: None,
                 follows: Box::new([Follow {
                     paths: Box::new([
                         b"src".as_slice().into(),
@@ -967,6 +994,7 @@ fn follows_boxes_follow_only_the_read_documents() {
             Some(vec![pat]),
             2,
             Landed {
+                too_large: None,
                 follows: Box::new([Follow {
                     paths: Box::default(),
                     lag: 0,
@@ -977,8 +1005,15 @@ fn follows_boxes_follow_only_the_read_documents() {
                 tiers: None,
             },
         ),
-        ("no follows read", None, Some(&main), None, 2, Landed { follows: Box::default(), tiers: Some(tiers) }),
-        ("neither read", None, None, None, 2, Landed { follows: Box::default(), tiers: None }),
+        (
+            "no follows read",
+            None,
+            Some(&main),
+            None,
+            2,
+            Landed { too_large: None, follows: Box::default(), tiers: Some(tiers) },
+        ),
+        ("neither read", None, None, None, 2, Landed { too_large: None, follows: Box::default(), tiers: None }),
     ] {
         assert_eq!(how::follows(panel.as_ref(), path, members.as_deref(), reader, &[]), expected, "{name}");
     }

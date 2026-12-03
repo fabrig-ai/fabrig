@@ -55,6 +55,7 @@ impl Drafts {
             Told::Changed { handle } if Some(*handle) == self.handle => {
                 let panel = match client.document(*handle) {
                     Some(document) if document.state == jig_client::State::Ended => None,
+                    Some(document) if document.too_large.is_some() => return true,
                     Some(document) => match document.latest {
                         Some(Latest::Family(record)) => forge::drafts::panel(record, limits),
                         Some(Latest::Jig(_)) => None,
@@ -94,5 +95,9 @@ impl Drafts {
     #[must_use]
     pub const fn state(&self) -> &State {
         &self.state
+    }
+    #[must_use]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.handle?)?.too_large
     }
 }

@@ -325,13 +325,26 @@ recipient.
   so the core can finish its watch and drain. A name the component has
   never issued is ignored. The core answers an unwatch
   whose watcher it does not know with an unwatched ending.
+- **A watch's own refusal ends that watch.** A delivery or a run's text
+  on any watch but `me`'s that fails translation, within the wire's
+  bounds or at its encoding, ends that watch alone: the client is sent
+  its end, subject ended (`../../client/domain/contract/watches.md`,
+  1.2), the core is told as at any ending, and its place is freed once
+  it has ended. The component emits one `WatchFailed` diagnostic,
+  carrying the sign-in number and the translation's schema path and
+  reason, never document bytes, and the host writes it to its operator
+  journal. The stream and its other watches go on: a record the engine
+  can't make is never a reason to end a person's stream. Its end is
+  subject ended, not an answer of its own, so that no layout moves for
+  a fault the engine's derived bounds rule out; a reason of its own is
+  open (`../../client/domain/contract/README.md`, section 9).
 - **A stream's own refusal is observable.** When its queued records pass
-  its byte ceiling, or a delivery, run text or ending fails translation,
-  the component emits one `StreamFailed` diagnostic as it starts closing.
-  It carries the sign-in number and either the queue ceiling or the
-  translation's schema path and reason, never document bytes. The host
-  writes this to its operator journal; later deliveries on that closing
-  stream add no diagnostic.
+  its byte ceiling, or `me`'s delivery, an `unchanged` or an ending
+  fails translation, the component emits one `StreamFailed` diagnostic
+  as it starts closing. It carries the sign-in number and either the
+  queue ceiling or the translation's schema path and reason, never
+  document bytes. The host writes this to its operator journal; later
+  deliveries on that closing stream add no diagnostic.
 - **A closing follows its opening's answer.** Exchanges cross
   independently, and a closing that overtook its opening would find no
   watch, be answered closed, and leave the watch admitted after it, which

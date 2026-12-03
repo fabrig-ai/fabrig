@@ -68,6 +68,11 @@ pub fn ask(what: PersonFact, limits: &Limits) -> Option<Ask> {
 }
 
 impl Side {
+    #[must_use]
+    pub fn dismissed_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+        client.document(handle())?.too_large
+    }
+
     /// The person's dismissal rows have been delivered.
     #[must_use]
     pub fn dismissals_delivered(&self) -> bool {

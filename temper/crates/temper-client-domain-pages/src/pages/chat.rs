@@ -330,6 +330,9 @@ impl Chat {
     #[must_use]
     pub fn goal_chip<'a>(&self, root: &'a dyn Root) -> Option<&'a c::Chip> {
         let (goal, _) = self.goal_from(root)?;
+        if self.goal_refusal(root.client()).is_some() {
+            return None;
+        }
         if let Some(document) = root.client().document(self.goal_read)
             && document.state != jig_client::State::Ended
             && let Some(Latest::Jig(c::Delivery::Chips(chips))) = document.latest
@@ -347,6 +350,19 @@ impl Chat {
         }
         None
     }
+    #[must_use]
+    pub fn goal_refusal(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        self.goal_watched?;
+        client.document(self.goal_read)?.too_large
+    }
+    #[must_use]
+    pub fn task_refusal(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.document)?.too_large
+    }
+    #[must_use]
+    pub fn run_refusal(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.run?)?.too_large
+    }
     fn read_goal(&mut self, out: &mut Queue<Request>) {
         if let Some(task) = self.goal_watched
             && let GoalRead::Unasked = self.goal_task
@@ -359,6 +375,7 @@ impl Chat {
         if let Some(goal) = self.goal_watched
             && let Some(document) = client.document(self.goal_read)
             && document.state == jig_client::State::Live
+            && document.too_large.is_none()
             && let Some(Latest::Jig(c::Delivery::Chips(chips))) = document.latest
             && named_chip(chips, goal).is_none()
         {
@@ -413,7 +430,10 @@ impl Chat {
         match told {
             Told::Changed { handle } if handle == crate::forge::ways::handle() => {}
             Told::Changed { handle } if handle == self.document => {
-                if let Some(Latest::Jig(c::Delivery::Task(task))) = latest(client, handle) {
+                if let Some(document) = client.document(handle)
+                    && document.too_large.is_none()
+                    && let Some(Latest::Jig(c::Delivery::Task(task))) = document.latest
+                {
                     ask_activity(&mut self.asking, self.activity, self.thread.document(task), out);
                     if self.talking.is_none() {
                         self.request.start(task, &mut self.next, out);
@@ -738,7 +758,11 @@ impl Chat {
         None
     }
     fn run_changed(&mut self, client: &Client, handle: Handle, out: &mut Queue<Request>) {
-        match latest(client, handle) {
+        let Some(document) = client.document(handle) else { return };
+        if document.too_large.is_some() {
+            return;
+        }
+        match document.latest {
             Some(Latest::Jig(c::Delivery::RunState(run))) => {
                 if run.attempt.is_none()
                     && match &self.current_run {

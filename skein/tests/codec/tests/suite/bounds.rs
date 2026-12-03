@@ -1,9 +1,12 @@
-//! At and one beyond each sample field ceiling (data/codec/golden.md, section 1).
+//! Field bounds and refusals (data/codec/README.md, section 4; data/codec/golden.md, section 1).
 
 #[cfg(test)]
 mod tests {
     use skein_codec::Reason;
-    use skein_codec_tests::v1::{CEILINGS, Effect, Field, Limits, Record, Report, check_limits, paths};
+    use skein_codec_tests::{
+        every_v3,
+        v1::{CEILINGS, Effect, Field, Limits, Record, Report, check_limits, paths},
+    };
     use skein_lib::{Reader, Writer, bytes};
 
     fn field_bytes(name_length: u32, value_length: u32) -> Box<[u8]> {
@@ -39,6 +42,29 @@ mod tests {
 
     fn field(value_length: usize) -> Field {
         Field { name: bytes::zeroed(0), value: bytes::zeroed(value_length) }
+    }
+
+    #[test]
+    fn field_path_reads_the_limit_from_the_given_values() {
+        const TITLE_CEILING: u32 = 8; // Report.title in sample-v1.schema.
+        const LOWER_LIMIT: u32 = 3;
+        let reduced = CEILINGS.at_most(LOWER_LIMIT);
+        for (limits, expected) in [(&CEILINGS, TITLE_CEILING), (&reduced, LOWER_LIMIT)] {
+            assert_eq!(limits.bound(paths::REPORT_TITLE), Some(expected));
+        }
+    }
+
+    #[test]
+    fn bounded_list_items_do_not_replace_the_count_bound() {
+        const WORD_COUNT_CEILING: u32 = 2; // Lists.words is list 2 text 4 in every-v3.schema.
+        assert_eq!(every_v3::CEILINGS.bound(every_v3::paths::LISTS_WORDS), Some(WORD_COUNT_CEILING));
+    }
+
+    #[test]
+    fn paths_without_limits_have_no_bound() {
+        for path in [paths::EFFECT_TAG, paths::REPORT_VERSION, paths::REPORT_TAIL, paths::REPORT_NONCE] {
+            assert_eq!(CEILINGS.bound(path), None, "{path:?}");
+        }
     }
 
     #[test]

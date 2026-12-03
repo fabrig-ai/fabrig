@@ -80,6 +80,9 @@ fn existing(
                 super::findings::group_context(b, &ask::read(card, w));
             }
         }
+        if group.is_none() {
+            super::findings::group_refused(b, root, w, findings::Need::Existing(*need));
+        }
         match need {
             needs::Need::Card(card) => {
                 if own_reason {

@@ -710,8 +710,16 @@ impl Inbox {
     pub const fn known(&self) -> bool {
         self.known
     }
+    /// The entries watch's refusal, whether or not its first document arrived.
+    #[must_use]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.entries)?.too_large
+    }
     pub(super) fn needs_answered(&self, client: &Client) -> bool {
         let Some(document) = client.document(self.entries) else { return false };
+        if document.too_large.is_some() {
+            return true;
+        }
         if let Some(Latest::Jig(Delivery::Inbox(_))) = document.latest {
             return document.state != jig_client::State::Ended && self.known();
         }
@@ -751,7 +759,9 @@ impl Inbox {
             && let Told::Changed { handle } = &told
             && *handle == self.entries
         {
-            self.refresh(source, out);
+            if self.too_large(source).is_none() {
+                self.refresh(source, out);
+            }
             return true;
         }
         if let Told::Ended { handle, .. } = &told

@@ -80,6 +80,9 @@ fn facts(projects: Vec<Project>) -> Facts {
     Facts {
         projects: projects.into_boxed_slice(),
         needs: Needs::Count { count: 0, cut: false, findings: Counted::default() },
+        needs_too_large: None,
+        decided_too_large: Box::default(),
+        follows_too_large: Box::default(),
         decided: Box::default(),
         showing: 0,
         away: None,
@@ -285,6 +288,7 @@ fn projects_for_briefs(projects: &[Project]) -> Vec<Project> {
             name: p.name.clone(),
             status: match &p.status {
                 Status::Unknown => Status::Unknown,
+                Status::TooLarge(refused) => Status::TooLarge(*refused),
                 Status::Shown(s) => Status::Shown(s.clone()),
             },
         })

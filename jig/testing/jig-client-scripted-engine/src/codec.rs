@@ -7,6 +7,7 @@ mod facts;
 mod front;
 mod turns;
 mod values;
+pub use front::delivery_record;
 pub(crate) use front::{answer, ask, delivery, none, read, selector, subject};
 use turns::turn_bytes;
 pub use values::{

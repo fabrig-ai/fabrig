@@ -30,6 +30,37 @@
   once its load frees. A row is the same row by its task's number, an
   inbox's by its `cursor` (../contract/cards.md, 4). A read's answer is
   kept as it comes.
+- **A delivery too large is its watch's alone.** A delivery, or a run's
+  text, that the link reads to its watch, and whose document or text it
+  refuses for a bound (2, *A record read head first*), ends nothing. The
+  link tells the watch it was too large, naming the field the decoder
+  refused, as its path names it (`Charter.alternatives`), and the bound
+  that field was judged by: the client's receiving limit for it (skein's
+  `data/codec/README.md`, 4, *A path's bound*), or its document bytes
+  where the refusal is the link's own measure of a whole, named by the
+  field that carries it (`Owned.record` for a document, `StreamText.value`
+  for a run's text); and for a document, the refused delivery's digest.
+  - *Its handles keep what they held:* the document, the digest an
+    opening again names, and their state. A refusal answers the watch's
+    opening as a delivery does, and moves no handle from opening, live or
+    behind. `client.document(handle)` gives the refusal beside the
+    document, its field and its bound (`too_large`). Its subject is the
+    handle's own, which the application named as it watched, so the
+    refusal names none.
+  - *Told once a refusal:* a refusal where the watch held none, or one of
+    another digest, field or bound, tells each of its handles `Changed`;
+    one equal to the refusal held tells nothing. A run's text carries no
+    digest, so its refusals are equal by field and bound.
+  - *Kept until healed:* the refusal stays with the watch while its
+    stream drops and opens again. A reopened watch names the digest of
+    the document it holds, not the refused one, so the engine may send
+    the refused document again (../contract/watches.md, 1.2), which is
+    refused again and tells nothing. A delivery or a run's text taken, or
+    `unchanged`, clears it, and tells `Changed` as it does: the part heals
+    when its subject changes.
+  - *The stream's own watch is not one:* a `me` refused for a bound ends
+    the stream, as before (2). A refusal is told to the client's
+    application alone, never to the engine.
 - **A watch waits for a sign-in.** A `Watch` while no sign-in is live
   (the link signed out, 2) is admitted, its handle opening, and
   nothing leaves for the transport: a stream opened with no credential
@@ -145,8 +176,9 @@
   stream (the hello, a delivery, a run's text, a watch's end) whose
   bytes, or whose translation, the link refuses as malformed or of
   another version, or an answer to a watch's opening or closing whose
-  bytes don't decode. A record refused for a bound or for its order on
-  the stream is not one: it drops the stream, which opens again after
+  bytes don't decode. A record refused for its order on the stream, or
+  for a bound where that is not its watch's alone (below, *A record read
+  head first*), is not one: it drops the stream, which opens again after
   its backoff, offline meanwhile. The link drops the stream
   as for any refused record, then the client is out of date and opens
   nothing again: no stream, no watch, `me`'s included, and no request
@@ -156,6 +188,32 @@
   version or layout, refused by name, or one that can't read what it was sent.
   Each tells its person to reload or update; neither leaves the person
   offline with no word.
+- **A record read head first.** The link reads a stream record's kind,
+  and for a delivery or a run's text its watch, before its body. Nothing
+  in the layout moves: a record's watch already comes first in it.
+  - *Its head:* a kind or a watch that doesn't read is malformed, as any
+    record that doesn't read is (`unreadable`, above). A record before
+    the hello that names the stream is out of its order, and drops the
+    stream, as before.
+  - *Its body past a bound,* on a watch the link names and isn't
+    closing, other than `me`'s, is that watch's alone (1). The stream,
+    the link and every other watch go on, and the record counts as
+    heard, as any other. On a watch the link no longer names, it is
+    dropped, as any record for such a watch is. A delivery's digest
+    follows its document, so the link reads the document's bytes up to
+    the wire's ceiling and judges them against its document bytes after:
+    a document past them is its watch's, `Owned.record`, with its digest.
+    A run's text past the document bytes, measured whole, is its watch's
+    too, `StreamText.value`.
+  - *Its body malformed or of another version,* or a delivery whose
+    owner or version differs from its watch's, makes the link out of
+    date, `unreadable`, as before: only a refusal for a bound is a
+    watch's.
+  - *What still drops the stream:* a record past its transport's bound,
+    which never reaches the link (`../../../protocol/client/default-http.md`,
+    2); the hello, `Opened` and `me` in it, an end or an `unchanged`
+    refused for a bound; and every record of `me`'s watch, the stream's
+    own.
 - **A stream its transport let go rests, then resumes,** not a drop.
   The browser's hidden tab lets its stream go where its connection
   isn't shared (skein's `ui/web/effects.md`, section 1), and its transport
@@ -267,6 +325,10 @@
   the thread's (`conversations.md`), fed the run's text at each `Text`.
 - **Opened again,** the watch starts from the beginning of the turn being
   written: the client keeps what it holds, and takes what lies past it.
+- **Refused for a bound,** a run's text is its watch's (1): the client
+  keeps the text it holds and says no `Text` for the refused one. The
+  engine counts it sent, so its next delivery starts past it and, past
+  what the client holds, takes its place marked cut (above).
 - **Committed turns are not in it.** A turn reaches the application
   committed only through its task's activity, read once the task's
   document says the activity has moved (../contract/watches.md, 1.3).
@@ -289,3 +351,12 @@
   are read takes the stream as dropped, offline until its next hello
   (2). Default: so, as any silence; a signal of the page's thaw waits
   for a tab seen offline after one.
+- **A row too large, not its watch**
+  (`temper/docs/design/draft/client-bounds.md`, 6): an inbox's or a page's rows cross as length-prefixed pieces, so
+  one row past a bound could be refused alone and its page drawn
+  without it. Default: the watch is the unit (1).
+- **An item's bound:** a list whose items are bounded too names both
+  limits by its one path, so a refusal of one item tells the list's
+  count as its bound (skein's `data/codec/README.md`, 4, *A path's
+  bound*). Default: so; telling the item's needs the decoder to name
+  the item apart.

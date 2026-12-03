@@ -1,5 +1,6 @@
 //! The protocol routing's vocabulary (protocol/client/README.md, section 2 and protocol/client/sign-in.md).
 use alloc::boxed::Box;
+use jig_client_protocol_wire as w;
 use jig_domain_core_vocabulary as core;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::views;
@@ -89,6 +90,11 @@ pub enum Request {
     StreamFailed {
         sign_in: u64,
         why: StreamFailure,
+    },
+    /// A watch ends after a translation refusal; no document bytes.
+    WatchFailed {
+        sign_in: u64,
+        why: w::Problem,
     },
     Transport(ToTransport),
     Party(Box<jig_domain_core_vocabulary::engine::party::In>),

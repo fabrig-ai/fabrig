@@ -31,6 +31,13 @@ pub fn main(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
                 b.close();
                 b.close();
             }
+            Read::TooLarge(refused) => {
+                let title = w.say(Word::SettingsBuildersTab, &[]);
+                settings::section_head(b, &title);
+                b.close();
+                crate::common::too_large::part(b, w, &title, refused);
+                b.close();
+            }
             Read::Hosts(deployment) => workers(b, root, deployment, w, bindings, times),
         }
     }

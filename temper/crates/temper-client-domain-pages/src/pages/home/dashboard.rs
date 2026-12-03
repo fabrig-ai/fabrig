@@ -77,6 +77,10 @@ fn watch(project: u32, phase: c::PhaseClass, next: &mut u64, window: u32, out: &
     handle
 }
 
+fn refusal(client: &Client, handle: Option<Handle>) -> Option<jig_client::TooLarge> {
+    client.document(handle?)?.too_large
+}
+
 fn tasks(client: &Client, handle: Option<Handle>) -> Option<&c::Tasks> {
     let document = client.document(handle?)?;
     if document.state != State::Ended
@@ -90,6 +94,8 @@ fn tasks(client: &Client, handle: Option<Handle>) -> Option<&c::Tasks> {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Tiles {
     pub flight: Option<Flight>,
+    pub flight_too_large: Option<jig_client::TooLarge>,
+    pub blocked_too_large: Option<jig_client::TooLarge>,
     pub blocked: Option<Blocked>,
     pub today: Option<Today>,
 }
@@ -139,6 +145,12 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
         Some(home) if home.project == project => home.dashboard.as_ref(),
         Some(_) | None => None,
     };
+    let client = root.client();
+    let (flight_too_large, blocked_tasks) = match reads {
+        Some(reads) => (refusal(client, reads.working), refusal(client, reads.held).or(refusal(client, reads.waiting))),
+        None => (None, None),
+    };
+    let blocked_too_large = root.pages().needs().project_too_large(client, project).or(blocked_tasks);
     let (working, held, waiting) = match reads {
         Some(reads) => {
             (tasks(root.client(), reads.working), tasks(root.client(), reads.held), tasks(root.client(), reads.waiting))
@@ -146,8 +158,8 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
         None => (None, None, None),
     };
     let flight = match working {
-        Some(rows) => Some(flight(rows, root.pages().me(root.client()))),
-        None => None,
+        Some(rows) if flight_too_large.is_none() => Some(flight(rows, root.pages().me(root.client()))),
+        Some(_) | None => None,
     };
     let inbox = match &root.pages().needs().project {
         Some(watch) if watch.number == project && !watch.ended => watch.latest(root.client()),
@@ -159,16 +171,18 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
         None => false,
     };
     let needs_cut = inbox_cut || root.forge().approvals().more() > 0;
-    let blocked = if inbox.is_some() || !needs.is_empty() || held.is_some() || waiting.is_some() || needs_cut {
+    let blocked = if blocked_too_large.is_none()
+        && (inbox.is_some() || !needs.is_empty() || held.is_some() || waiting.is_some() || needs_cut)
+    {
         Some(blocked(&needs, held, waiting, needs_cut))
     } else {
         None
     };
     let today = match status {
         Status::Shown(status) => Some(today(status, now, root.zone_minutes())),
-        Status::Unknown => None,
+        Status::Unknown | Status::TooLarge(_) => None,
     };
-    Tiles { flight, blocked, today }
+    Tiles { flight, flight_too_large, blocked_too_large, blocked, today }
 }
 
 fn flight(tasks: &c::Tasks, me: Option<&c::Me>) -> Flight {

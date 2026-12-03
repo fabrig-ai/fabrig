@@ -420,6 +420,10 @@ impl Composition {
         }
     }
 
+    pub(crate) fn stream(&self, client: ClientId) -> Option<Token> {
+        self.streams.get(&client).copied()
+    }
+
     pub fn receiving(&mut self, client: ClientId, limits: jig_client::DomainLimits) {
         let limits = link::Limits::new(limits, limits.requests.requests.max(64)).expect("client link bounds");
         self.receiving.insert(client, limits);
@@ -954,7 +958,7 @@ impl Composition {
                     self.linked_changed = true;
                 }
             }
-            Request::StreamFailed { .. } | Request::Closed => {}
+            Request::StreamFailed { .. } | Request::WatchFailed { .. } | Request::Closed => {}
             Request::Redeemed { .. } | Request::Claimed { .. } => panic!("world has no OAuth issuer"),
         }
     }

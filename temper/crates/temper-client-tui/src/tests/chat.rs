@@ -128,7 +128,14 @@ fn data(entries: Box<[Entry]>) -> Chat {
         accepted: Box::default(),
         pane: None,
         wall: f::NOW,
-        notes: foot::Notes { lines: Box::default(), gave_up: None, log: None, stopping: None, link: None },
+        notes: foot::Notes {
+            lines: Box::default(),
+            gave_up: None,
+            log: None,
+            stopping: None,
+            link: None,
+            terminal_login_too_large: None,
+        },
     }
 }
 struct Row {

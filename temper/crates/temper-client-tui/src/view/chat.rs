@@ -2,7 +2,7 @@
 use super::{
     copy, foot, pane,
     printed::{self, Printed},
-    text, working,
+    text, too_large, working,
 };
 use crate::{
     Tui,
@@ -14,7 +14,10 @@ use alloc::boxed::Box;
 use skein_lib::{List, Wall, Writer};
 use skein_ui::{Builder, Role, Run as TextRun, Style, phrases::Hole};
 use temper_client_domain::{Domain, pages::chat::document::Mode};
-use temper_client_view_parts::shared::{self, RunCall, RunLine, TerminalWord};
+use temper_client_view_parts::{
+    cards::{CardWords as _, P},
+    shared::{self, RunCall, RunLine, TerminalWord},
+};
 use temper_client_view_words::words::Word as Shared;
 
 pub(crate) mod read;
@@ -42,7 +45,8 @@ impl Chat {
                 | Entry::Viewed(_)
                 | Entry::Call(_)
                 | Entry::Delegation { .. }
-                | Entry::Proposal(_) => {}
+                | Entry::Proposal(_)
+                | Entry::LiveRefusal(_) => {}
             }
         }
         false
@@ -66,7 +70,8 @@ impl Chat {
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
                 | Entry::Delegation { .. }
-                | Entry::Proposal(_) => false,
+                | Entry::Proposal(_)
+                | Entry::LiveRefusal(_) => false,
             };
             if blinking {
                 let elapsed = self.wall.as_nanos().rem_euclid(BLINK.as_nanos());
@@ -87,6 +92,7 @@ pub(crate) enum Entry {
     Call(RunCall),
     Delegation { title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
+    LiveRefusal(jig_client::TooLarge),
 }
 #[derive(Debug)]
 pub(crate) enum Piece {
@@ -319,6 +325,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
             text(b, Role::Text, state, Some(look::HINT));
             b.close();
         }
+        Entry::LiveRefusal(refused) => too_large(b, words, &words.view().say_card(P::ConversationLog, &[]), *refused),
         Entry::Proposal(title) => {
             b.style(look::AGENT);
             b.open(Role::Paragraph);

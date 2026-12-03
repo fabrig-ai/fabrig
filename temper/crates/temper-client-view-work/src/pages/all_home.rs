@@ -40,7 +40,14 @@ fn page(
     b.style(look::MAIN);
     b.style(look::HOME);
     intro(b, facts, parts.brief, w, times);
-    if parts.needs {
+    if let Some(refused) = facts.needs_too_large {
+        section(b, w, Word::NeedsYou);
+        b.style(look::HOME_NEEDS);
+        let heading = w.say(Word::NeedsYou, &[]);
+        ask::text(b, Role::Heading { level: 2 }, &heading, look::HOME_SIGNAL);
+        crate::common::too_large::part(b, w, &heading, refused);
+        b.close();
+    } else if parts.needs {
         section(b, w, Word::NeedsYou);
         b.style(look::HOME_NEEDS);
         b.open(Role::Slot);
@@ -72,14 +79,21 @@ fn page(
         }
         b.close();
     }
-    if parts.decided {
+    if let Some(root) = root {
+        super::findings::refused_list(b, root, w, Filter::ALL);
+    }
+    if parts.decided || !facts.decided_too_large.is_empty() {
         decided(b, facts, root, w, bindings, times);
     }
     if parts.projects {
         projects(b, facts, w, bindings);
+    } else if let Some(row) = facts.projects.first()
+        && let Status::TooLarge(refused) = row.status
+    {
+        crate::common::too_large::part(b, w, &w.say(Word::RailHome, &[]), refused);
     }
-    if parts.follows {
-        follows(b, &facts.follows, w);
+    if parts.follows || !facts.follows_too_large.is_empty() {
+        follows(b, &facts.follows, &facts.follows_too_large, w);
     }
     if parts.ask
         && !facts.projects.is_empty()
@@ -93,7 +107,7 @@ fn page(
     b.close();
 }
 /// The boxes and their names are fixed by client/pages/home.md, 1, *What follows what*.
-fn follows(b: &mut Builder, relations: &[all_home::Relation], w: &Words) {
+fn follows(b: &mut Builder, relations: &[all_home::Relation], refused: &[jig_client::TooLarge], w: &Words) {
     section(b, w, Word::AllHomeFollows);
     if w.shell == Shell::Browser {
         b.style(look::HOME_WIDE);
@@ -105,6 +119,9 @@ fn follows(b: &mut Builder, relations: &[all_home::Relation], w: &Words) {
     b.close();
     b.open(Role::Slot);
     b.style(look::HOW_FOLLOWS);
+    for refused in refused {
+        crate::common::too_large::part(b, w, &w.say(Word::AllHomeFollows, &[]), *refused);
+    }
     let mut panel = None;
     let mut room = 0;
     let mut cut = false;
@@ -307,7 +324,9 @@ fn decided(
     }
     b.open(Role::Slot);
     b.style(look::DECIDED_HEAD);
-    ask::text(b, Role::Heading { level: 2 }, &head, look::HOME_HEAD);
+    let unavailable = w.say(Word::AllHomeDecidedTitle, &[]);
+    let heading = if facts.showing == 0 { &unavailable } else { &head };
+    ask::text(b, Role::Heading { level: 2 }, heading, look::HOME_HEAD);
     let open = match root {
         Some(root) => root.pages().project(),
         None => None,
@@ -325,6 +344,9 @@ fn decided(
     b.close();
     b.open(Role::Slot);
     b.style(look::DECIDED);
+    for refused in &facts.decided_too_large {
+        crate::common::too_large::part(b, w, &unavailable, *refused);
+    }
     let busy = match root {
         Some(root) => root.pages().overturn_busy(),
         None => false,
@@ -380,6 +402,8 @@ fn projects(b: &mut Builder, facts: &all_home::Facts, w: &Words, bindings: &mut 
             b.style(if status.red { look::CHIP_SIGNAL } else { look::CHIP_GOOD });
             b.text(Run::Plain, &branch);
             b.close();
+        } else if let Status::TooLarge(refused) = row.status {
+            crate::common::too_large::part(b, w, &w.say(Word::AllHomeProjects, &[]), refused);
         }
         b.close();
     }

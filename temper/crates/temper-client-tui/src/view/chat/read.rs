@@ -410,6 +410,7 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
         words,
     };
     if chat.thread.lines.edges.after == Edge::End
+        && chat.task_refusal(root.client()).is_none()
         && let Some((request, _whole)) = chat.request(root.client())
         && !request.is_empty()
     {
@@ -459,6 +460,9 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
     let current = if working { chat.current_call() } else { None };
     let running = working && (!reading.run.is_empty() || current.is_some());
     reading.flush(current, running);
+    if let Some(refused) = chat.run_refusal(root.client()) {
+        reading.push(Entry::LiveRefusal(refused));
+    }
     for delegation in &chat.delegations {
         if let Some(task) = chat.delegation(root.client(), delegation.task) {
             reading.push(delegated(task, words));

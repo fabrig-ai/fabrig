@@ -778,6 +778,193 @@ fn a_jig_delivery_before_the_opening_answer_admits_it() {
     harness.answer(exchange, &fixtures::open_answer(&w::OpenAnswer::Admitted));
     assert_eq!(harness.delivered(), Some(&c::Delivery::Me(Box::new(fixtures::frame()))));
 }
+const DIGEST: [u8; 32] = [0xD5; 32];
+const SIBLING: Token = Token::new(42);
+
+fn assert_watch_refusal(h: &fixtures::Harness, field: &'static str, bound: u64, digest: Option<[u8; 32]>) {
+    assert!(
+        h.has(&Request::Watch {
+            watch: fixtures::WATCH,
+            event: c::WatchEvent::TooLarge { refused: c::TooLarge { field, bound }, digest },
+        }),
+        "expected {field} at {bound}"
+    );
+    assert!(h.has(&Request::Watch { watch: fixtures::WATCH, event: c::WatchEvent::Opened }));
+    assert_eq!(h.delivered(), None);
+    for request in &h.out {
+        if let Request::FamilyDelivery { .. } = request {
+            panic!("a refusal is not a family delivery");
+        }
+    }
+    assert!(!h.has(&Request::Fact { fact: Fact::StreamDropped }));
+    assert!(!h.has(&Request::CloseStream));
+    assert_eq!(h.link.stream_name(), Some(fixtures::STREAM));
+}
+
+fn owned_delivery(watch: u64, owner: w::Owner, version: u32, record: Box<[u8]>) -> Box<[u8]> {
+    let document = w::Owned { owner, version, record };
+    fixtures::event_bytes(&w::StreamEvent::Delivery(w::Delivery { watch, document, digest: DIGEST }))
+}
+
+fn repeated_text(bytes: u64) -> Box<[u8]> {
+    let mut text = skein_lib::bytes::zeroed(usize::try_from(bytes).unwrap());
+    text.fill(b'x');
+    text
+}
+
+fn one_over(bound: u64, base: usize) -> u64 {
+    bound.checked_add(1).unwrap().checked_sub(u64::try_from(base).unwrap()).unwrap()
+}
+
+fn oversized_task(bound: u64) -> Box<[u8]> {
+    let mut task = fixtures::task_record();
+    let base = fixtures::encoded_delivery(&w::DeliveryValue::Task(Box::new(task.clone()))).len();
+    task.spec.specification.words.bytes = repeated_text(one_over(bound, base));
+    fixtures::encoded_delivery(&w::DeliveryValue::Task(Box::new(task)))
+}
+
+#[test]
+fn a_jig_delivery_past_document_bytes_refuses_only_its_watch() {
+    let bound = fixtures::limits().client().document_bytes;
+    let mut h = fixtures::Harness::streaming(fixtures::application_subject());
+    let (_, name) = h.opening();
+    h.clear();
+    h.open(SIBLING, fixtures::family_subject());
+    h.clear();
+    let record = oversized_task(bound);
+    assert_eq!(u64::try_from(record.len()).unwrap(), bound + 1);
+    h.stream_record(&owned_delivery(name, w::Owner::Jig, w::VERSION, record));
+    assert_watch_refusal(&h, "Owned.record", bound, Some(DIGEST));
+    for watch in [Token::new(0), SIBLING] {
+        assert!(h.has(&Request::Watch { watch, event: c::WatchEvent::Alive }));
+    }
+}
+
+#[test]
+fn a_jig_delivery_past_a_field_bound_names_the_field() {
+    let limits = fixtures::limits();
+    let bound = limits.receiving().bound(w::paths::TREE_FOLDED).unwrap();
+    let mut tree = fixtures::tree_record();
+    let mut folded = skein_lib::List::with_capacity(bound + 1);
+    for parent in 0..=u64::from(bound) {
+        let phases = w::PhaseCounts {
+            waiting: 0,
+            idle: 0,
+            starting: 0,
+            running: 0,
+            backing_off: 0,
+            closing: 0,
+            held: 0,
+            done: 0,
+            failed: 0,
+            cancelled: 0,
+        };
+        folded.push(w::TreeFold { parent, phases, held_below: 0 }).expect("fixture list room");
+    }
+    tree.folded = folded;
+    let record = fixtures::encoded_delivery(&w::DeliveryValue::Tree(tree));
+    assert!(u64::try_from(record.len()).unwrap() <= limits.client().document_bytes);
+    let mut h = fixtures::Harness::streaming(Watchable::Jig(c::Subject::Tree { task: 7, window: bound }));
+    let (_, name) = h.opening();
+    h.clear();
+    h.stream_record(&owned_delivery(name, w::Owner::Jig, w::VERSION, record));
+    assert_watch_refusal(&h, "Tree.folded", u64::from(bound), Some(DIGEST));
+}
+
+#[test]
+fn a_family_delivery_past_document_bytes_refuses_only_its_watch() {
+    let bound = fixtures::limits().client().document_bytes;
+    let mut h = fixtures::Harness::streaming(fixtures::family_subject());
+    let (_, name) = h.opening();
+    h.clear();
+    let owner = w::Owner::Family(w::Family { number: fixtures::OWNER.family });
+    let record = skein_lib::bytes::zeroed(usize::try_from(bound + 1).unwrap());
+    h.stream_record(&owned_delivery(name, owner, fixtures::OWNER.version, record));
+    assert_watch_refusal(&h, "Owned.record", bound, Some(DIGEST));
+}
+
+fn oversized_me(bound: u64) -> Box<[u8]> {
+    let opened = fixtures::opened(fixtures::HEARTBEAT);
+    let mut frame = fixtures::frame_record();
+    frame.party.name.bytes = repeated_text(one_over(bound, opened.me.record.len()));
+    fixtures::encoded_delivery(&w::DeliveryValue::Me(frame))
+}
+
+fn assert_bound_dropped_stream(h: &fixtures::Harness) {
+    assert!(h.has(&Request::Fact { fact: Fact::StreamDropped }));
+    assert!(h.has(&Request::CloseStream));
+    assert_eq!(h.ended(fixtures::WATCH), Some(c::WatchEnd::Dropped));
+    assert!(!h.has(&Request::Fact { fact: Fact::UndecodableEvent }));
+    for request in &h.out {
+        if let Request::Watch { event: c::WatchEvent::TooLarge { .. }, .. } = request {
+            panic!("the stream owns this refusal");
+        }
+    }
+}
+
+#[test]
+fn a_me_delivery_past_document_bytes_drops_the_stream() {
+    let mut h = fixtures::Harness::streaming(fixtures::application_subject());
+    h.clear();
+    let record = oversized_me(fixtures::limits().client().document_bytes);
+    h.stream_record(&owned_delivery(0, w::Owner::Jig, w::VERSION, record));
+    assert_bound_dropped_stream(&h);
+}
+
+#[test]
+fn opened_with_me_past_document_bytes_drops_the_stream() {
+    let limits = fixtures::limits();
+    let mut h = fixtures::Harness::new(&limits);
+    h.open(fixtures::WATCH, fixtures::application_subject());
+    h.clear();
+    let mut opened = fixtures::opened(fixtures::HEARTBEAT);
+    opened.me.record = oversized_me(limits.client().document_bytes);
+    h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Opened(opened)));
+    assert_bound_dropped_stream(&h);
+}
+
+#[test]
+fn an_ended_past_a_field_bound_drops_the_stream() {
+    let limits = fixtures::limits();
+    let mut h = fixtures::Harness::streaming(fixtures::application_subject());
+    let (_, name) = h.opening();
+    h.clear();
+    let mut bytes = fixtures::ending(
+        name,
+        w::WatchEnd::NotServed(w::NotServed { owner: w::Owner::Jig, served: skein_lib::List::with_capacity(0) }),
+    );
+    // The encoder cannot write a count above the schema ceiling.
+    let bound = limits.receiving().bound(w::paths::NOT_SERVED_SERVED).unwrap();
+    *bytes.last_chunk_mut::<4>().unwrap() = (bound + 1).to_be_bytes();
+    let problem = w::StreamEvent::read(limits.receiving(), &mut Reader::new(&bytes)).unwrap_err();
+    assert_eq!(problem, w::paths::NOT_SERVED_SERVED.problem(skein_codec::Reason::Bound));
+    h.stream_record(&bytes);
+    assert_bound_dropped_stream(&h);
+}
+
+#[test]
+fn a_record_rejected_by_the_transport_drops_the_stream() {
+    let mut h = fixtures::Harness::streaming(fixtures::application_subject());
+    h.clear();
+    // The transport reports its size refusal without handing bytes to the link.
+    h.link.step(Time::ZERO, Event::StreamGone, &mut h.out);
+    h.link.settle(&mut h.out);
+    assert_bound_dropped_stream(&h);
+}
+
+#[test]
+fn a_delivery_past_a_bound_for_a_closed_watch_is_ignored() {
+    let mut h = fixtures::Harness::streaming(fixtures::application_subject());
+    let (_, name) = h.opening();
+    h.stream_record(&fixtures::ending(name, w::WatchEnd::Closed));
+    assert_eq!(h.ended(fixtures::WATCH), Some(c::WatchEnd::Closed));
+    h.clear();
+    let record = oversized_task(fixtures::limits().client().document_bytes);
+    h.stream_record(&owned_delivery(name, w::Owner::Jig, w::VERSION, record));
+    assert!(h.out.is_empty());
+    assert_eq!(h.link.stream_name(), Some(fixtures::STREAM));
+}
+
 #[test]
 fn a_delivery_over_the_original_document_bound_is_refused() {
     let value = w::DeliveryValue::Me(fixtures::frame_record());
@@ -809,21 +996,33 @@ fn a_delivery_piece_that_does_not_split_is_refused() {
 #[test]
 fn an_owner_inbox_delivery_one_row_over_the_limit_is_refused() {
     let bytes = fixtures::encoded_delivery(&fixtures::inbox_with_rows(3));
-    assert_eq!(translate::watches::delivery(&bytes, &fixtures::limits()), Err(Undecodable::TooLarge));
+    assert_eq!(
+        translate::watches::delivery(&bytes, &fixtures::limits()),
+        Err(Undecodable::Bound(w::paths::OWNED_RECORD))
+    );
 }
 #[test]
 fn an_owner_tree_delivery_one_row_over_the_limit_is_refused() {
     let bytes = fixtures::encoded_delivery(&fixtures::tree_with_rows(3));
-    assert_eq!(translate::watches::delivery(&bytes, &fixtures::limits()), Err(Undecodable::TooLarge));
+    assert_eq!(
+        translate::watches::delivery(&bytes, &fixtures::limits()),
+        Err(Undecodable::Bound(w::paths::OWNED_RECORD))
+    );
 }
 
 #[test]
 fn a_malformed_stream_record_drops_the_stream_and_is_reported() {
-    let mut harness = fixtures::Harness::streaming(fixtures::application_subject());
-    harness.stream_record(&[255]);
-    assert_eq!(harness.ended(fixtures::WATCH), Some(c::WatchEnd::Dropped));
-    assert!(harness.has(&Request::Fact { fact: Fact::UndecodableEvent }));
-    assert!(harness.has(&Request::CloseStream));
+    let h = fixtures::Harness::streaming(fixtures::application_subject());
+    let (_, name) = h.opening();
+    let body = owned_delivery(name, w::Owner::Jig, w::VERSION, Box::from([255]));
+    for malformed in [&[255][..], &body[..9], &body[..]] {
+        let mut h = fixtures::Harness::streaming(fixtures::application_subject());
+        h.clear();
+        h.stream_record(malformed);
+        assert_eq!(h.ended(fixtures::WATCH), Some(c::WatchEnd::Dropped));
+        assert!(h.has(&Request::Fact { fact: Fact::UndecodableEvent }));
+        assert!(h.has(&Request::CloseStream));
+    }
 }
 
 #[test]
@@ -908,6 +1107,39 @@ fn run_delivery(bytes: &[u8]) -> w::RunText {
 }
 
 #[test]
+fn run_text_past_document_bytes_refuses_only_its_watch() {
+    let bound = fixtures::limits().client().document_bytes;
+    let mut h = fixtures::Harness::streaming(run_subject());
+    let (_, name) = h.opening();
+    h.clear();
+    let text = repeated_text(u64::from(w::CEILINGS.run_text_text));
+    let value = run_delivery(&text);
+    assert!(u64::from(value.measure(&w::CEILINGS).unwrap()) > bound);
+    h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Text(w::StreamText { watch: name, value })));
+    assert_watch_refusal(&h, "StreamText.value", bound, None);
+}
+
+fn run_subject() -> Watchable {
+    Watchable::Jig(c::Subject::Run { task: 7, turn: None, offset: 0 })
+}
+
+#[test]
+fn run_text_past_a_field_bound_names_the_field() {
+    let limits = fixtures::limits();
+    let bound = limits.receiving().bound(w::paths::CURRENT_CALL_TOOL).unwrap();
+    let mut h = fixtures::Harness::streaming(run_subject());
+    let (_, name) = h.opening();
+    h.clear();
+    let mut call = fixtures::current_call_record();
+    call.tool = repeated_text(u64::from(bound + 1));
+    let mut value = fixtures::text_record();
+    value.call = Some(w::LiveCall::Raw(w::LiveCallRaw { value: call }));
+    assert!(u64::from(value.measure(&w::CEILINGS).unwrap()) <= limits.client().document_bytes);
+    h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Text(w::StreamText { watch: name, value })));
+    assert_watch_refusal(&h, "CurrentCall.tool", u64::from(bound), None);
+}
+
+#[test]
 fn a_delivery_at_the_wire_text_ceiling_is_received_past_long_text() {
     let base = fixtures::limits();
     let client = jig_client_domain::Limits {
@@ -940,7 +1172,7 @@ fn a_delivery_past_the_wire_text_ceiling_is_refused() {
     let bytes = skein_lib::bytes::zeroed(usize::try_from(w::CEILINGS.run_text_text + 1).unwrap());
     let record = run_delivery(&bytes);
     assert_eq!(record.encode(limits.wire()).unwrap_err().path, w::paths::RUN_TEXT_TEXT);
-    assert_eq!(translate::live::run_text(record, &limits), Err(Undecodable::TooLarge));
+    assert_eq!(translate::live::run_text(record, &limits), Err(Undecodable::Bound(w::paths::RUN_TEXT_TEXT)));
 }
 
 #[test]

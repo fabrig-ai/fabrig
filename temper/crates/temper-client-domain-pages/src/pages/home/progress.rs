@@ -16,6 +16,39 @@ pub struct Progress {
     pub goals_only: bool,
 }
 
+/// Refusals on the lists from which Progress resolves the brief's pieces.
+#[must_use]
+pub fn progress_too_large(root: &dyn Root, project: u32) -> Option<jig_client::TooLarge> {
+    if root.pages().project() != Some(project) {
+        return None;
+    }
+    if let Some(changes) = root.pages().changes()
+        && let Some(refused) = changes.too_large(root.client())
+    {
+        return Some(refused);
+    }
+    let goals = match root.pages().goals() {
+        Some(goals) => Some(goals.live),
+        None => None,
+    };
+    let milestones = match root.pages().milestones() {
+        Some(milestones) => Some(milestones.live),
+        None => None,
+    };
+    let chats = match root.pages().chats() {
+        Some(chats) => Some(chats.live),
+        None => None,
+    };
+    for handle in [goals, milestones, chats].into_iter().flatten() {
+        if let Some(document) = root.client().document(handle)
+            && let Some(refused) = document.too_large
+        {
+            return Some(refused);
+        }
+    }
+    None
+}
+
 /// Count the latest brief's purposes independently of when the current sitting began.
 #[must_use]
 pub fn progress(root: &dyn Root, project: u32, wall: Wall, brief: &w::StatusBrief) -> List<Progress> {

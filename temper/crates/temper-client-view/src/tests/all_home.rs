@@ -77,6 +77,9 @@ fn facts(projects: Vec<Project>) -> Facts {
     Facts {
         projects: projects.into_boxed_slice(),
         needs: Needs::Count { count: 0, cut: false, findings: Counted::default() },
+        needs_too_large: None,
+        decided_too_large: Box::default(),
+        follows_too_large: Box::default(),
         decided: Box::default(),
         showing: 0,
         away: None,

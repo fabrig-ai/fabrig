@@ -64,6 +64,9 @@ pub(crate) fn draw(
         let parts = team::parts(facts);
         areas::draw(b, w, project, project_name, facts, &parts, bindings);
         standing(b, w, project, facts, bindings, times);
+        if let Some(refused) = facts.too_large.follows {
+            refusal_section(b, w, Word::TeamFollows, refused);
+        }
     }
     super::settings::section_head(b, &w.say(Word::TeamPeople, &[]));
     if let team::Shown::Read(facts) = shown
@@ -84,6 +87,11 @@ pub(crate) fn draw(
         b.close();
     }
     b.close();
+    if let Some(facts) = shown.facts()
+        && let Some(refused) = facts.too_large.changes
+    {
+        crate::common::too_large::part(b, w, &w.say(Word::Changes, &[]), refused);
+    }
     match shown {
         team::Shown::Reading | team::Shown::PeopleUnread { failed: false, .. } => {}
         team::Shown::Unreadable | team::Shown::PeopleUnread { failed: true, .. } => {
@@ -95,7 +103,7 @@ pub(crate) fn draw(
                 b.open(Role::Slot);
                 b.style(look::TEAM_PEOPLE);
                 for person in &facts.people {
-                    person_box(b, w, person, &parts);
+                    person_box(b, w, person, &parts, facts.too_large.waits(person.party));
                 }
                 b.close();
             }
@@ -126,7 +134,13 @@ fn lede(w: &Words, facts: &team::Facts) -> Box<[u8]> {
     w.say(if you { Word::TeamOfYou } else { Word::TeamPeopleCount }, &[Hole::Name(count)])
 }
 
-fn person_box(b: &mut Builder, w: &Words, person: &team::Person, parts: &team::Parts) {
+fn person_box(
+    b: &mut Builder,
+    w: &Words,
+    person: &team::Person,
+    parts: &team::Parts,
+    refused: Option<jig_client::TooLarge>,
+) {
     b.open(Role::Slot);
     b.style(look::TEAM_PERSON);
     let name = if person.you { w.say(Word::TeamYou, &[]) } else { person.name.clone() };
@@ -149,7 +163,9 @@ fn person_box(b: &mut Builder, w: &Words, person: &team::Person, parts: &team::P
         }
     }
     paragraph(b, &role, look::TEAM_ROLE);
-    if let Some(line) = crate::shared::person_line(w, person) {
+    if let Some(refused) = refused {
+        crate::common::too_large::part(b, w, &name, refused);
+    } else if let Some(line) = crate::shared::person_line(w, person) {
         paragraph(b, &line, look::TEAM_LINE);
     }
     if let Some(signed) = parts.signed(person.party) {
@@ -167,9 +183,19 @@ fn paragraph(b: &mut Builder, value: &[u8], style: Style) {
     b.close();
 }
 
+fn refusal_section(b: &mut Builder, w: &Words, word: Word, refused: jig_client::TooLarge) {
+    let title = w.say(word, &[]);
+    super::settings::section_head(b, &title);
+    b.close();
+    crate::common::too_large::part(b, w, &title, refused);
+    b.close();
+}
+
 fn standing(b: &mut Builder, w: &Words, project: u32, facts: &team::Facts, bindings: &mut Bindings, times: &mut Times) {
     let parts = team::parts(facts);
-    if parts.standing_roles {
+    if let Some(refused) = facts.too_large.standing {
+        refusal_section(b, w, Word::TeamStanding, refused);
+    } else if parts.standing_roles {
         super::settings::section_head(b, &w.say(Word::TeamStanding, &[]));
         b.close();
         if !parts.standing.is_empty() {
@@ -226,7 +252,7 @@ fn standing(b: &mut Builder, w: &Words, project: u32, facts: &team::Facts, bindi
                     Some(card) if card.task == role.task => Some(card),
                     Some(_) | None => None,
                 };
-                card(b, w, project, role, detail, &parts, bindings, times);
+                card(b, w, project, role, detail, &parts, facts.too_large.card, bindings, times);
                 break;
             }
         }
@@ -246,6 +272,7 @@ fn card(
     role: &team::Role,
     facts: Option<&team::Card>,
     parts: &team::Parts,
+    refused: Option<jig_client::TooLarge>,
     bindings: &mut Bindings,
     times: &mut Times,
 ) {
@@ -325,6 +352,9 @@ fn card(
         b.close();
     }
     b.close();
+    if let Some(refused) = refused {
+        crate::common::too_large::part(b, w, name, refused);
+    }
     if parts.now || parts.rules || parts.right || !parts.card_follows.is_empty() {
         b.open(Role::Slot);
         b.style(look::TEAM_COLUMNS);

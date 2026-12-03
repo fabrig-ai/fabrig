@@ -900,7 +900,7 @@ fn project_needs_watch(down: &[Down], project: u32) -> Option<Token> {
 fn empty_inbox() -> c::Inbox {
     temper_fixtures::client_documents::inbox(List::uncapped(), 0, c::Count { value: 0, limited: false }, 0, false)
 }
-fn inbox_with_selection(entries: &[(c::ObjectKey, &[u64])]) -> c::Inbox {
+pub(super) fn inbox_with_selection(entries: &[(c::ObjectKey, &[u64])]) -> c::Inbox {
     use temper_fixtures::client_documents::{entry, inbox};
 
     const FIRST_POSITION: u64 = 1;
