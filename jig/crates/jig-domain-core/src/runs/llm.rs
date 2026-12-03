@@ -6,8 +6,9 @@ pub use jig_domain_core_vocabulary::runs::llm::*;
 use alloc::boxed::Box;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::List;
+use skein_lib::{List, Name, bytes};
 
+use crate::documents::task_tree::{TaskLlm, TaskLlmGroup, TaskModel};
 use crate::settings;
 use crate::{CarriedModels, Core, Model, RunPolicy, Settings};
 
@@ -93,21 +94,33 @@ impl Core {
         Ok(())
     }
 
-    /// What a task's next run takes: its named choice, or its charter's models within
-    /// its authority, the first it can use its main (domain/accounts-uses.md, 1.3).
+    /// Which models and retained tokens the next run takes, before resolving efforts.
+    /// A default choice selects the first usable main (domain/accounts-uses.md, 1.3).
     pub(crate) fn next_llm(&self, row: &tasks::TaskRecord) -> Option<tasks::LlmChoice> {
-        self.task_llm(row, true)
+        self.task_llm(row, row.settings.run.unwrap_or(row.settings.task), true)
     }
 
-    /// A task given none names no model when no candidate serves it (domain/accounts-uses.md, 1.3).
-    pub(crate) fn document_llm(&self, row: &tasks::TaskRecord) -> Option<tasks::LlmChoice> {
-        self.task_llm(row, false)
+    /// The document reads the task revision, not the prepared run’s pin. A task given none
+    /// names no model when no candidate serves it (domain/accounts-uses.md, 1.3).
+    pub(crate) fn document_llm(&self, row: &tasks::TaskRecord) -> Option<TaskLlm> {
+        let agent = row.agent()?;
+        let choice = self.task_llm(row, row.settings.task, false)?;
+        let policy = match self.charter_at(agent.charter, row.settings.task) {
+            Some(charter) => Some(&charter.policy),
+            None => None,
+        };
+        let selection = Selection { settings: self.settings.configured(), policy, efforts: Efforts::of(row) };
+        let first = selection.document_group(choice.main, &choice.subagents)?;
+        let later = match choice.later {
+            Some(later) => Some(selection.document_group(later.main, &later.subagents)?),
+            None => None,
+        };
+        Some(TaskLlm { first, later, account: choice.account })
     }
 
-    fn task_llm(&self, row: &tasks::TaskRecord, fallback: bool) -> Option<tasks::LlmChoice> {
+    fn task_llm(&self, row: &tasks::TaskRecord, revision: u32, fallback: bool) -> Option<tasks::LlmChoice> {
         let agent = row.agent()?;
         let charter = agent.charter;
-        let revision = row.settings.run.unwrap_or(row.settings.task);
         if let Some(choice) = &agent.llm {
             if !agent.run.reasons.meets(tasks::Reasons::FIRST)
                 && let Some(later) = &choice.later
@@ -131,7 +144,6 @@ impl Core {
         if fallback && choice.subagents.is_empty() {
             let name = &self.settings.configured().models.get(usize::from(choice.main.model))?.name;
             let _model = charter_model(policy, name)?;
-            default_effort(self.settings.configured(), policy, &mut choice.main);
             return Some(choice);
         }
         let coverage = self.account_coverage(payer, Some(row.project));
@@ -184,7 +196,7 @@ impl Core {
             return None;
         }
         choice.main = selected.unwrap_or(choice.main);
-        Some(defaults(self.settings.configured(), policy, choice, candidates.as_slice()))
+        Some(with_main(choice, candidates.as_slice()))
     }
 
     /// A template's observation of the first offered charter candidate (domain/engine/views.md, 1).
@@ -223,8 +235,10 @@ impl Core {
         {
             return models.policy(policy);
         }
+        let selection =
+            Selection { settings: self.settings.configured(), policy: Some(policy), efforts: Efforts::of(row) };
         let chosen = match self.next_llm(row) {
-            Some(choice) => chosen(self.settings.configured(), policy, &choice),
+            Some(choice) => selection.chosen(&choice),
             None => None,
         };
         match chosen {
@@ -428,22 +442,29 @@ pub(super) fn candidates(choice: &tasks::LlmChoice) -> List<tasks::ModelEffort> 
     candidates
 }
 
-pub(super) fn defaults(
-    settings: &Settings,
-    policy: &RunPolicy,
-    mut choice: tasks::LlmChoice,
-    candidates: &[tasks::ModelEffort],
-) -> tasks::LlmChoice {
-    default_effort(settings, policy, &mut choice.main);
+fn with_main(mut choice: tasks::LlmChoice, candidates: &[tasks::ModelEffort]) -> tasks::LlmChoice {
     let mut others = List::with_capacity(tasks::MODELS);
     for candidate in candidates {
         if candidate.model != choice.main.model {
-            let mut candidate = *candidate;
-            default_effort(settings, policy, &mut candidate);
-            others.push(candidate).expect("charter alternatives");
+            others.push(*candidate).expect("charter alternatives");
         }
     }
     choice.subagents = others.into_boxed();
+    choice
+}
+
+/// Template previews are still expressed in their input catalogue's positions.
+pub(super) fn defaults(
+    settings: &Settings,
+    policy: &RunPolicy,
+    choice: tasks::LlmChoice,
+    candidates: &[tasks::ModelEffort],
+) -> tasks::LlmChoice {
+    let mut choice = with_main(choice, candidates);
+    preview_effort(settings, policy, &mut choice.main);
+    for candidate in &mut choice.subagents {
+        preview_effort(settings, policy, candidate);
+    }
     choice
 }
 
@@ -477,42 +498,135 @@ fn model_effort(value: people::ModelEffort) -> tasks::ModelEffort {
     tasks::ModelEffort { model: value.model, effort: value.effort, speed: value.speed }
 }
 
-fn chosen(settings: &Settings, policy: &RunPolicy, choice: &tasks::LlmChoice) -> Option<RunPolicy> {
-    let main = model(settings, policy, choice.main)?;
-    let mut alternatives = List::with_capacity(u32::try_from(choice.subagents.len()).ok()?);
-    for subagent in &choice.subagents {
-        alternatives.push(model(settings, policy, *subagent)?).ok()?;
-    }
-    let mut chosen = policy.clone();
-    chosen.model = main;
-    chosen.alternatives = alternatives.into_boxed();
-    Some(chosen)
+#[derive(Clone, Copy)]
+enum Efforts<'a> {
+    Charter,
+    Kept(&'a [tasks::SavedEffort]),
+    Legacy,
 }
 
-fn model(settings: &Settings, policy: &RunPolicy, chosen: tasks::ModelEffort) -> Option<Model> {
-    let configured = settings.models.get(usize::from(chosen.model))?;
-    let mut model = charter_model(policy, &configured.name)?.clone();
-    // The choice's index names an effort in the current catalogue. A held
-    // record takes that name if declared, otherwise its own recorded effort.
-    if let Some(index) = chosen.effort
-        && let Some(name) = configured.efforts.get(usize::from(index))
-        && effort_index(&model.efforts, name).is_some()
-    {
-        model.effort = Some(name.clone());
-    }
-    if let Some(speed) = chosen.speed {
-        let name = speed.as_bytes();
-        if name == tasks::STANDARD_SPEED {
-            model.speed = None;
-        } else {
-            model.speed = Some(model.speed_named(name)?.name.clone());
+impl Efforts<'_> {
+    fn of(row: &tasks::TaskRecord) -> Efforts<'_> {
+        match (row.llm(), row.effort_names()) {
+            (None, _) => Efforts::Charter,
+            (Some(_), Some(names)) => Efforts::Kept(names),
+            (Some(_), None) => Efforts::Legacy,
         }
     }
-    Some(model)
+
+    /// An error means the selection is not known or cannot be taken.
+    fn resolve(self, chosen: tasks::ModelEffort, held: Option<&Model>) -> Result<Option<Name<32>>, ()> {
+        match self {
+            Self::Charter => Ok(effort_name(held.ok_or(())?.default_effort())),
+            Self::Legacy => {
+                // No catalogue proves the meaning of an immutable positional choice.
+                if chosen.effort.is_some() {
+                    return Err(());
+                }
+                match held {
+                    Some(held) if !held.efforts.is_empty() => Err(()),
+                    Some(_) | None => Ok(None),
+                }
+            }
+            Self::Kept(names) => {
+                let (name, fallback) = match tasks::SavedEffort::entry(names, chosen) {
+                    Some(entry) => (entry.name, entry.held_default),
+                    None if chosen.effort.is_none() => (None, false),
+                    None => return Err(()),
+                };
+                let Some(held) = held else {
+                    // Without a held record, ended history can show the saved choice,
+                    // not what any past run took from its charter.
+                    return Ok(name);
+                };
+                let takes = match name {
+                    Some(name) => effort_index(&held.efforts, name.as_bytes()).is_some(),
+                    None => held.efforts.is_empty(),
+                };
+                if takes {
+                    Ok(name)
+                } else if fallback {
+                    Ok(effort_name(held.effort.as_deref()))
+                } else {
+                    Err(())
+                }
+            }
+        }
+    }
 }
 
-/// A task given no choice takes each charter model's default effort.
-fn default_effort(settings: &Settings, policy: &RunPolicy, choice: &mut tasks::ModelEffort) {
+fn effort_name(value: Option<&[u8]>) -> Option<Name<32>> {
+    match value {
+        Some(value) => Some(Name::from_checked(value).expect("checked effort name")),
+        None => None,
+    }
+}
+
+struct Selection<'a> {
+    settings: &'a Settings,
+    policy: Option<&'a RunPolicy>,
+    efforts: Efforts<'a>,
+}
+
+impl Selection<'_> {
+    fn chosen(&self, choice: &tasks::LlmChoice) -> Option<RunPolicy> {
+        let main = self.model(choice.main)?;
+        let mut alternatives = List::with_capacity(u32::try_from(choice.subagents.len()).expect("bounded sub-agents"));
+        for subagent in &choice.subagents {
+            alternatives.push(self.model(*subagent)?).expect("same capacity");
+        }
+        let mut chosen = self.policy?.clone();
+        chosen.model = main;
+        chosen.alternatives = alternatives.into_boxed();
+        Some(chosen)
+    }
+
+    fn model(&self, chosen: tasks::ModelEffort) -> Option<Model> {
+        let configured = self.settings.models.get(usize::from(chosen.model))?;
+        let held = charter_model(self.policy?, &configured.name)?;
+        let effort =
+            self.efforts.resolve(chosen, Some(held)).expect("the live choice fits its held effort declaration");
+        let mut model = held.clone();
+        model.effort = match effort {
+            Some(effort) => Some(bytes::copy_of(effort.as_bytes())),
+            None => None,
+        };
+        if let Some(speed) = chosen.speed {
+            let name = speed.as_bytes();
+            if name == tasks::STANDARD_SPEED {
+                model.speed = None;
+            } else {
+                model.speed = Some(model.speed_named(name)?.name.clone());
+            }
+        }
+        Some(model)
+    }
+
+    fn document_group(&self, main: tasks::ModelEffort, subagents: &[tasks::ModelEffort]) -> Option<TaskLlmGroup> {
+        let main = self.document_model(main)?;
+        let mut shown = List::with_capacity(u32::try_from(subagents.len()).expect("bounded sub-agents"));
+        for subagent in subagents {
+            shown.push(self.document_model(*subagent)?).expect("same capacity");
+        }
+        Some(TaskLlmGroup { main, subagents: shown.into_boxed() })
+    }
+
+    fn document_model(&self, chosen: tasks::ModelEffort) -> Option<TaskModel> {
+        let configured = self.settings.models.get(usize::from(chosen.model))?;
+        if configured.is_hole() {
+            return None;
+        }
+        let held = match self.policy {
+            Some(policy) => charter_model(policy, &configured.name),
+            None => None,
+        };
+        let effort = self.efforts.resolve(chosen, held).ok()?;
+        Some(TaskModel { model: chosen.model, effort, speed: chosen.speed })
+    }
+}
+
+/// A template preview uses the catalogue position of the charter model’s default.
+fn preview_effort(settings: &Settings, policy: &RunPolicy, choice: &mut tasks::ModelEffort) {
     let Some(configured) = settings.models.get(usize::from(choice.model)) else { return };
     let Some(model) = charter_model(policy, &configured.name) else { return };
     choice.effort = match model.default_effort() {

@@ -69,23 +69,12 @@ fn a_models_default_is_named_else_first_else_none() {
 
 #[test]
 fn an_omitted_choice_takes_each_models_own_default() {
-    for (main, subagent, main_index, subagent_index, main_name, subagent_name) in [
-        (None, None, 1, 2, "medium", "high"),
-        (Some("low"), Some("medium"), 0, 1, "low", "medium"),
-        (Some("high"), None, 2, 2, "high", "high"),
+    for (main, subagent, main_name, subagent_name) in [
+        (None, None, "medium", "high"),
+        (Some("low"), Some("medium"), "low", "medium"),
+        (Some("high"), None, "high", "high"),
     ] {
         let core = task_with_default(None, main, subagent);
-        let choice = core.next_llm(core.tasks.task(TASK).unwrap()).unwrap();
-        assert_eq!(
-            choice.main,
-            tasks::ModelEffort { model: 0, effort: Some(main_index), speed: None },
-            "{main:?}, {subagent:?}"
-        );
-        assert_eq!(
-            choice.subagents.as_ref(),
-            [tasks::ModelEffort { model: 1, effort: Some(subagent_index), speed: None }],
-            "{main:?}, {subagent:?}"
-        );
         let policy = core.chosen_policy(TASK);
         assert_eq!(policy.model.effort.as_deref(), Some(main_name.as_bytes()), "{main:?}, {subagent:?}");
         assert_eq!(policy.alternatives[0].effort.as_deref(), Some(subagent_name.as_bytes()), "{main:?}, {subagent:?}");
@@ -205,22 +194,40 @@ fn a_member_whose_authority_allows_none_of_its_charter_s_models_is_refused() {
 }
 
 #[test]
-fn a_chosen_effort_reads_its_name_in_the_held_record() {
-    const HELD_ALTERNATIVE: usize = 0;
-    const STOCK_MODEL: u8 = 1;
-    const STOCK_LOW: u8 = 2;
-    const STOCK_MEDIUM: u8 = 0;
-    for (stock_effort, expected) in [(STOCK_LOW, "low"), (STOCK_MEDIUM, "high")] {
-        let mut choice = chosen(stock_effort);
-        choice.main.model = STOCK_MODEL;
-        let mut core = task_with_default(Some(choice), None, Some("high"));
-        core.settings.configured_mut().models[usize::from(STOCK_MODEL)].efforts =
-            Box::new([b"medium".as_slice().into(), b"high".as_slice().into(), b"low".as_slice().into()]);
-        core.settings.current_mut().test_charter_mut(1).policy.alternatives[HELD_ALTERNATIVE].efforts =
-            Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
-        let chosen = core.chosen_policy(TASK);
-        assert_eq!(chosen.model.name.as_ref(), b"subagent", "an effort never falls back to the charter's main");
-        assert_eq!(chosen.model.effort.as_deref(), Some(expected.as_bytes()));
-        assert_eq!(chosen.model.efforts.as_ref(), [Box::from(b"low".as_slice()), Box::from(b"high".as_slice())]);
-    }
+fn a_held_charters_default_needs_no_current_catalogue_position() {
+    let mut core = task_with_default(None, None, None);
+    core.settings.current_mut().test_charter_mut(1).policy.model.effort = None;
+    core.settings.configured_mut().models[0].efforts = Box::new([b"high".as_slice().into()]);
+    let selected = core.chosen_policy(TASK);
+    assert_eq!(selected.model.effort.as_deref(), Some(b"low".as_slice()));
+}
+
+#[test]
+fn an_explicit_absence_does_not_take_a_level_added_to_the_catalogue() {
+    let mut configuration = config(17);
+    let mut model = scripted_model();
+    model.efforts = Box::new([]);
+    model.effort = None;
+    configuration.settings.models[0] = model.clone();
+    configuration.defaults.charters[0].policy.model = model;
+    let mut choice = chosen(0);
+    choice.main.effort = None;
+    let mut core = with_task(configuration, Some(choice));
+    core.settings.configured_mut().models[0] = scripted_model();
+    let row = core.tasks.task(TASK).unwrap();
+    assert_eq!(row.effort_names(), Some(&[][..]));
+    assert_eq!(core.chosen_policy(TASK).model.effort, None);
+    assert_eq!(core.document_llm(row).unwrap().first.main.effort, None);
+}
+
+#[test]
+fn a_legacy_ended_position_cannot_name_an_effort_even_when_that_slot_exists() {
+    let (core, limits) = tree_core();
+    let mut row = fixtures::ended_report(TASK, tasks::Party::Person(1));
+    row.agent_mut().expect("ended agent").llm = Some(chosen(1));
+    assert_eq!(row.effort_names(), None);
+    let shown = task_from_row(&core, &limits, 1, &row, Wall::EPOCH)
+        .expect("the ended task document survives the missing evidence");
+    assert!(shown.result.is_some());
+    assert_eq!(shown.llm, None);
 }

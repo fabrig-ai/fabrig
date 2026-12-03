@@ -327,7 +327,7 @@ fn lists_narrow_only_unclaimed_implicit_choices_and_their_previews() {
         );
         if !named && !kept {
             assert_eq!(
-                document(&core, &limits).llm.map(|choice| choice.main.model),
+                document(&core, &limits).llm.map(|choice| choice.first.main.model),
                 preview,
                 "{label}: task and preview agree"
             );
@@ -361,8 +361,9 @@ fn a_named_task_waits_for_its_provider() {
     key(&mut core, &limits, THIRD);
     assert_eq!(core.run_choice(TASK), Err(EMPTY));
     assert_eq!(core.tasks.task(TASK).unwrap().llm().cloned(), Some(named_choice()));
-    assert_eq!(document(&core, &limits).llm, Some(named_choice()));
-    assert_eq!(document(&core, &limits).llm, core.next_llm(core.tasks.task(TASK).unwrap()));
+    let shown = document(&core, &limits).llm.unwrap();
+    assert_eq!(shown.first.main.model, named_choice().main.model);
+    assert_eq!(shown.first.main.effort.unwrap().as_bytes(), b"low");
 }
 
 #[test]
@@ -504,10 +505,11 @@ fn a_busy_login_host_is_a_host_wait() {
 fn an_unnamed_document_shows_the_current_run_choice() {
     let (mut core, limits) = fixture(false);
     claude(&mut core, &limits, LoginState::Usable);
-    assert_eq!(document(&core, &limits).llm, core.next_llm(core.tasks.task(TASK).unwrap()));
-    let llm = document(&core, &limits).llm.unwrap();
-    assert_eq!(llm.main, tasks::ModelEffort { model: 2, effort: Some(0), speed: None });
-    assert_eq!(llm.subagents.iter().map(|model| model.model).collect::<Vec<_>>(), [0, 1, 3]);
+    let policy = core.run_choice(TASK).unwrap().policy;
+    let shown = document(&core, &limits).llm.unwrap().first;
+    assert_eq!(shown.main.model, 2);
+    assert_eq!(Some(shown.main.effort.unwrap().as_bytes()), policy.model.effort.as_deref());
+    assert_eq!(shown.subagents.iter().map(|model| model.model).collect::<Vec<_>>(), [0, 1, 3]);
 }
 
 #[test]

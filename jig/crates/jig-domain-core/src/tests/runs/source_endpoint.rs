@@ -624,4 +624,8 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
     );
     assert_eq!(core.tasks.task(WITH_SET).expect("parked task").settings.run, None);
     assert_eq!(core.chosen_policy(WITH_SET).model, own);
+    let row = core.tasks.task(WITH_SET).unwrap();
+    let shown = core.document_llm(row).unwrap().first.main;
+    assert_eq!(shown.model, STOCK);
+    assert_eq!(shown.effort.unwrap().as_bytes(), b"low");
 }

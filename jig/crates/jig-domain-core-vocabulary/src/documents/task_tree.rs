@@ -130,6 +130,28 @@ pub struct UnreadWords {
     pub bytes: u32,
 }
 
+/// A selection for a task document: the model number and the resolved effort's name.
+/// Speeds retain the choice's override (domain/tasks/README.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TaskModel {
+    pub model: u8,
+    pub effort: Option<skein_lib::Name<32>>,
+    pub speed: Option<skein_lib::Name<32>>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TaskLlmGroup {
+    pub main: TaskModel,
+    pub subagents: Box<[TaskModel]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TaskLlm {
+    pub account: Option<u32>,
+    pub first: TaskLlmGroup,
+    pub later: Option<TaskLlmGroup>,
+}
+
 /// A task page's header, overview, funding, authority and current held decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Task {
@@ -179,9 +201,8 @@ pub struct Task {
     pub words: Text,
     pub parameters: List<Parameter>,
     pub instructions: Option<Text>,
-    /// An agent task's LLM choice as kept, by the core's indices; `None` takes its charter's
-    /// default (domain/tasks/README.md, 3).
-    pub llm: Option<tasks::LlmChoice>,
+    /// The selection for the next run, or absent when it cannot be shown.
+    pub llm: Option<TaskLlm>,
     /// The last successfully claimed main account.
     pub kept_account: Option<u32>,
     pub run_wait: Option<super::TaskRunWait>,

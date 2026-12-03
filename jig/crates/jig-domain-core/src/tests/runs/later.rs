@@ -1,4 +1,5 @@
 //! A task's next run and document follow its activation (jig/docs/design/domain/tasks/README.md, 3).
+#![expect(clippy::disallowed_methods, reason = "the fixture inspects provider and document selections")]
 use crate::tests::*;
 use tasks::{LlmChoice, LlmLater, ModelEffort, Reasons};
 
@@ -23,29 +24,53 @@ fn later() -> LlmChoice {
 
 #[test]
 fn next_run_and_document_take_later_after_the_first_activation() {
-    let flattened = LlmChoice {
-        main: ModelEffort { model: 0, effort: Some(0), speed: None },
-        subagents: Box::new([ModelEffort { model: 0, effort: Some(1), speed: None }]),
-        ..first()
-    };
-    let default = LlmChoice { account: None, subagents: Box::new([]), ..flattened.clone() };
-    for (name, given, reasons, resumes, next, document) in [
-        ("first", Some(later()), Reasons::FIRST, false, later(), later()),
-        ("later", Some(later()), Reasons::EMPTY, false, flattened.clone(), flattened),
-        ("without later", Some(first()), Reasons::EMPTY, false, first(), first()),
-        ("now resuming", Some(later()), Reasons::EMPTY, true, later(), later()),
-        ("default", None, Reasons::EMPTY, false, default.clone(), default),
+    for (name, given, reasons, resumes, main, subagent, shows_later) in [
+        ("first", later(), Reasons::FIRST, false, b"high".as_slice(), None, true),
+        ("later", later(), Reasons::EMPTY, false, b"low".as_slice(), Some(b"high".as_slice()), false),
+        ("without later", first(), Reasons::EMPTY, false, b"high".as_slice(), None, false),
+        ("now resuming", later(), Reasons::EMPTY, true, b"high".as_slice(), None, true),
     ] {
-        let (mut core, limits) = core();
-        make_task(&mut core, &limits, 1);
-        super::run_choice::account(&mut core, &limits, accounts::Event::Want);
-        super::run_choice::granted(&mut core, &limits, 1);
-        core.settings.current_mut().test_charter_mut(1).policy.resume = resumes;
+        let (mut core, limits) = tree_core();
+        core.settings.current_mut().test_charter_mut(1).policy.resume = false;
+        let settings = core.settings.configured();
+        let charter = charters::one_models(core.charter(1).unwrap(), 1, settings);
+        let efforts = charters::efforts(settings);
+        send_task(&mut core, &limits, tasks::Event::Charters { newest: 1, charters: Box::new([charter]), efforts });
+        let mut new = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
+        new.llm = Some(given);
+        fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([new]));
         let mut row = core.tasks.task(1).unwrap().clone();
-        row.agent_mut().expect("agent fixture").llm = given;
+        let ledger = *core.tasks.funding(row.funder).unwrap();
         row.run_mut().unwrap().reasons = reasons;
-        assert_eq!(core.next_llm(&row), Some(next), "{name}: run");
-        assert_eq!(core.document_llm(&row), Some(document), "{name}: document");
+
+        let mut current = core.settings.configured().models[0].clone();
+        current.efforts = Box::new([b"low".as_slice().into()]);
+        core.settings.configured_mut().models[0] = current;
+        // Keep the bound row and its projected charter; only today's catalogue lacks high.
+        fixtures::restore(&mut core, &limits, Box::new([row]));
+        send_task(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) });
+        send_task(&mut core, &limits, tasks::Event::Check);
+        send_task(&mut core, &limits, tasks::Event::Restored);
+        core.settings.current_mut().test_charter_mut(1).policy.resume = resumes;
+        let row = core.tasks.task(1).unwrap();
+        let selected = core.chosen_policy(1);
+        assert_eq!(selected.model.effort.as_deref(), Some(main), "{name}: provider main");
+        assert_eq!(
+            selected.alternatives.first().and_then(|item| item.effort.as_deref()),
+            subagent,
+            "{name}: provider subagent"
+        );
+        let shown = core.document_llm(row).unwrap();
+        assert_eq!(shown.account, Some(0), "{name}: creator preference");
+        assert_eq!(shown.first.main.effort.unwrap().as_bytes(), main, "{name}: document");
+        assert_eq!(
+            shown.first.subagents.first().and_then(|item| item.effort).as_ref().map(skein_lib::Name::as_bytes),
+            subagent
+        );
+        assert_eq!(shown.later.is_some(), shows_later, "{name}: document later");
+        if let Some(later) = shown.later {
+            assert_eq!(later.subagents[0].effort.unwrap().as_bytes(), b"high");
+        }
     }
 }
 

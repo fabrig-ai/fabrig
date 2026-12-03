@@ -277,7 +277,7 @@ pub fn document(value: &d::Task, models: &[crate::Model], limits: &w::Limits) ->
         settings: settings(value.settings),
         dependency_facts: chips::dependencies(&value.dependency_facts),
         unread: unread(&value.unread),
-        llm: super::llm::choice(value.llm.as_ref(), models)?,
+        llm: super::llm::task_choice(value.llm.as_ref(), models)?,
         kept_account: value.kept_account,
         run_wait: super::task_wait::waiting(value.run_wait),
         label: value.label,
