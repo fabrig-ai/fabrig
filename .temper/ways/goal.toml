@@ -1,6 +1,7 @@
 headline = "Goal"
 line = "Build one goal on its own branch and land it when done."
 start = "goal"
+takes = ["words", "documents"]
 
 [tasks.goal]
 contract = "report"
