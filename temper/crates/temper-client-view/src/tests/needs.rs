@@ -1146,14 +1146,14 @@ fn the_sheet_from_home_names_its_controls_and_close_restores_the_pager() {
         assert_place(&view, place);
         let corner = styled_nodes(&view, look::NEED_NAV);
         let buttons: Vec<_> = corner.iter().filter(|node| node.role == Role::Button).collect();
-        for (button, (name, glyph, shortcut)) in buttons.iter().zip([
-            ("Previous need", "‹", Shortcut::LEFT),
-            ("Next need", "›", Shortcut::RIGHT),
-            ("Close", "×", Shortcut::ESCAPE),
+        for (button, (name, shortcut)) in buttons.iter().zip([
+            ("Previous need", Shortcut::LEFT),
+            ("Next need", Shortcut::RIGHT),
+            ("Close", Shortcut::ESCAPE),
         ]) {
             assert_eq!(button.name.as_deref(), Some(name.as_bytes()));
             let at = view.tree().nodes().iter().position(|n| n.id == button.id).unwrap();
-            assert_eq!(f::node_text(view.tree(), at).as_ref(), glyph.as_bytes());
+            assert!(f::node_text(view.tree(), at).is_empty(), "the web look draws the glyph for {name}");
             assert_eq!(button.shortcut, Some(shortcut));
         }
         assert_eq!(buttons.len(), 3);

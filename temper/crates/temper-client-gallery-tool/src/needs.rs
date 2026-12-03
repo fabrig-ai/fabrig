@@ -493,7 +493,8 @@ fn actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
                 view.tree()
                     .nodes()
                     .iter()
-                    .find(|n| n.styles.as_slice().contains(&temper_client_view::look::NEED_ROW))
+                    .filter(|n| n.styles.as_slice().contains(&temper_client_view::look::NEED_ROW))
+                    .nth(1)
                     .expect("second row")
                     .id
             } else {

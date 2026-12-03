@@ -329,28 +329,20 @@ impl Corner<'_> {
     fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings) {
         b.open(Role::Group);
         b.style(look::NEED_NAV);
-        step(b, bindings, &w.say(Word::NeedsPreviousNeed, &[]), "‹".as_bytes(), Shortcut::LEFT, self.previous);
+        step(b, bindings, &w.say(Word::NeedsPreviousNeed, &[]), Shortcut::LEFT, self.previous);
         b.text(Run::Plain, self.place);
-        step(b, bindings, &w.say(Word::NeedsNextNeed, &[]), "›".as_bytes(), Shortcut::RIGHT, self.next);
+        step(b, bindings, &w.say(Word::NeedsNextNeed, &[]), Shortcut::RIGHT, self.next);
         b.open(Role::Button);
         b.name(&w.say(Word::Close, &[]));
         b.style(look::NEED_CLOSE);
         b.bind(bindings.insert(Act::Needs(needs::Act::Close)));
         b.shortcut(Shortcut::ESCAPE);
-        b.text(Run::Plain, "×".as_bytes());
         b.close();
         b.close();
     }
 }
 
-fn step(
-    b: &mut Builder,
-    bindings: &mut Bindings,
-    name: &[u8],
-    glyph: &[u8],
-    shortcut: Shortcut,
-    need: Option<MergedNeed<'_>>,
-) {
+fn step(b: &mut Builder, bindings: &mut Bindings, name: &[u8], shortcut: Shortcut, need: Option<MergedNeed<'_>>) {
     b.open(Role::Button);
     b.name(name);
     if let Some(need) = need {
@@ -359,7 +351,6 @@ fn step(
     } else {
         b.state(State::Disabled);
     }
-    b.text(Run::Plain, glyph);
     b.close();
 }
 

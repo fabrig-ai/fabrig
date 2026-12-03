@@ -141,6 +141,12 @@ fn needs_sheet_dims_and_locks_only_with_a_wide_folding_form() {
     assert_eq!(property_values(pager, "display"), ["none"]);
     let corner = "#app > .temper-needs .temper-need-nav";
     assert_eq!(property_values_in(wide, corner, "display"), ["flex"]);
+    assert_eq!(property_values_in(wide, &format!("{corner} > button"), "font-size"), ["0"]);
+    for (control, glyph) in [("button:first-of-type", "‹"), ("button:nth-of-type(2)", "›"), (".temper-need-close", "×")]
+    {
+        let selector = format!("{corner} > {control}::before");
+        assert_eq!(property_values_in(wide, &selector, "content"), [format!("\"{glyph}\" / \"\"")], "{control}");
+    }
     let phone: Vec<_> = media_blocks("@media (max-width: 760px)")
         .into_iter()
         .flat_map(|block| property_values_in(block, corner, "display"))
