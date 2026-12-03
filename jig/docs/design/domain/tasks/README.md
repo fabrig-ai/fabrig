@@ -205,7 +205,14 @@ its executor (`record.md`):
   effort only if neither the catalogue model nor the bound model declares
   levels. These rules apply independently to the main and each sub-agent
   in the first and later choices. A task given no LLM choice is different:
-  it continues to take its charter's defaults (below).
+  it continues to take its charter's defaults (below). The task keeps the
+  admitted names with its choice (`../../protocol/store/records.md`, 1).
+  Its run, its saved state and its document read those names, even if a
+  level has since left the catalogue. An authority-only amendment does
+  not readmit the effort under today's declaration. A replacement choice
+  is compared by meaning: the same position can name a different effort,
+  and the same effort can arrive at a different position. A prepared run
+  keeps its own selection until it ends (../engine/settings.md, 4).
 
   A model's **speed** in a choice, its main's, each sub-agent's and
   its `later`'s alike, is one of the faster speeds the model declares,

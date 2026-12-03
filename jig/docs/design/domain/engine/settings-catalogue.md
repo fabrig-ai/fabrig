@@ -95,7 +95,13 @@ models and a charter name.
   - *What named the own model follows the name.* A choice of it, a
     template's or a task's, its `later` too, becomes a choice of the stock
     model: at its effort by name where the stock model declares it, else at
-    the stock model's default effort, none where it declares none; at its
+    the stock model's default effort, none where it declares none. For an
+    admitted choice the source is its saved **name**, never the latest
+    occupant of its position. The returning decision records the new name
+    or absence; where a staying task's held record cannot take it, the
+    choice explicitly permits that record's own effort until a compatible
+    move. This exception is not admission of a different level at an
+    ordinary move (`settings.md`, 4). The choice takes its
     speed where the stock model declares it, `standard` and none kept,
     else none. A mask naming it names the stock model. The decision moves
     live work so, as a restart would read it: each live task's choice,

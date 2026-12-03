@@ -1,6 +1,8 @@
 # tasks: status
 
-2026-12-02. Where jig's code lags or departs from [README.md](README.md).
+2026-12-03. Where jig's code lags or departs from [README.md](README.md).
+
+- **Not yet:** 3: check positional inputs by their names in the admitting model's declaration. [in flight: change 32495]
 
 
 
