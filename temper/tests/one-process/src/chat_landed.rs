@@ -312,11 +312,14 @@ pub fn run() {
     // Keep the chat and its change together, including the copy's named authority and landing recipe.
     document.jig_over_all([
         ("tasks.authority_bytes", u64::from(stock.authority_bytes)),
-        ("people.amendment_bytes", 2048),
+        // The create member holds the offer's way and repository-scoped authority.
+        ("people.amendment_bytes", 2055),
         ("tasks.tasks", 4),
         ("people.inbox_tasks", 8),
         ("tasks.project_tasks", 4),
         ("tasks.tree_tasks", 6),
+        // The accepted change carries the repository, base, title, source, copy holder and way.
+        ("tasks.parameters", 6),
         ("tasks.spec_bytes", 2048),
         ("fleet.attempts", 4),
         ("fleet.turns", 16),
