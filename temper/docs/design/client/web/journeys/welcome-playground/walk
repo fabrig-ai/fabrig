@@ -6,6 +6,6 @@ web see "This is the playground: a scripted model and in-memory forge. Use the w
 web see "New chat"
 web mark
 web press button "Add CSV export to widget"
-web see "Change · Export widget's table as CSV"
+web see "Change \xc2\xb7 Export widget's table as CSV"
 web press button "Accept"
 web see "The change landed on Playground forge."
