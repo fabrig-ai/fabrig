@@ -132,9 +132,10 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     wire.owned_record = document_bytes;
     // Hold explanations fit beside text previews (domain/tasks/lifecycle-holds.md, 3).
     wire.document_text_bytes = client.long_text.clamp(HOLD_WORDS, w::CEILINGS.document_text_bytes);
+    // Opaque pattern and resource segments and placed reasons keep their wire ceilings.
     #[rustfmt::skip]
     narrow(client.text, &mut [
-        &mut wire.task_text_words, &mut wire.placed_line_reason, &mut wire.model_set_names_names_item,
+        &mut wire.task_text_words, &mut wire.model_set_names_names_item,
         &mut wire.call_identity_id, &mut wire.run_work_tool_tool, &mut wire.taken_by_name_some,
         &mut wire.party_name, &mut wire.decision_rejected_reason, &mut wire.decision_left_held_reason,
         &mut wire.attempt_failure_reason, &mut wire.part_key_path_value_item, &mut wire.result_field_name,
@@ -143,8 +144,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.hold_reason_stalled_fields_waiting, &mut wire.result_value_approved_fields_state,
         &mut wire.person_answer_choice_reason, &mut wire.person_answer_approved_words_some,
         &mut wire.person_answer_words_value, &mut wire.person_answer_cannot_reason,
-        &mut wire.parameter_bytes_value, &mut wire.pattern_end_exact_value,
-        &mut wire.pattern_end_open_value, &mut wire.pattern_segments_item, &mut wire.amendment_instructions_some,
+        &mut wire.parameter_bytes_value, &mut wire.amendment_instructions_some,
         &mut wire.amend_reason, &mut wire.cancel_reason, &mut wire.move_reason, &mut wire.edit_note_description,
         &mut wire.make_service_name, &mut wire.read_notes_description_some, &mut wire.word_result_approved_state,
         &mut wire.field_rule_name,
@@ -154,7 +154,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.setting_model_speed_some, &mut wire.setting_speed_name, &mut wire.setting_speed_also_item,
         &mut wire.worker_setting_name, &mut wire.worker_state_name,
         &mut wire.catalogue_entry_shown_some, &mut wire.catalogue_entry_description_some,
-        &mut wire.charter_document_name_item, &mut wire.wait_resource_name_path_item,
+        &mut wire.charter_document_name_item,
     ]);
     narrow(
         client.long_text,

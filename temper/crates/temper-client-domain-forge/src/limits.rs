@@ -3,8 +3,8 @@ use crate::forge;
 use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
 
-/// The stock's 25 executors and one deployment charter fit the shipped clients whole.
-pub const AUTHORITY_ENTRIES: u32 = 26;
+/// The wire holds 32 delegation kinds; the stock engine admits 64.
+pub const AUTHORITY_ENTRIES: u32 = jig_client_protocol_wire::CEILINGS.delegation_kinds;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {

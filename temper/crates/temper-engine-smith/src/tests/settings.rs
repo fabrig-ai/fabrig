@@ -370,10 +370,11 @@ fn settings_neutral_form_preserves_ctls_bounds() {
         neutral.settings.authority_note_resources, ctl.settings.authority_note_resources,
         "authority_note_resources"
     );
-    // The 25 stock executors plus one deployment charter fit whole.
-    assert_eq!(neutral.settings.delegation_kinds, 26);
+    // Both clients take all delegation kinds the wire holds.
+    let kinds = jig_client_protocol_wire::CEILINGS.delegation_kinds;
+    assert_eq!(neutral.settings.delegation_kinds, kinds);
     assert_eq!(neutral.settings.delegation_kinds, ctl.settings.delegation_kinds, "delegation_kinds");
-    assert_eq!(neutral.authority, 26);
+    assert_eq!(neutral.authority, kinds);
     assert_eq!(neutral.authority, temper_client_tools::limits::form().authority, "authority");
     assert_eq!(neutral.settings.part_key_path_value, ctl.settings.part_key_path_value, "part_key_path_value");
     assert_eq!(

@@ -36,8 +36,8 @@ pub use text::{Text, text_end};
 /// Every jig family but settings and asking: a charter's `tools` when its file leaves it out.
 pub const CHARTER_TOOLS_DEFAULT: u64 = 1023;
 const SETTING_NAME_BYTES: u32 = 32;
-// The stock's 25 executors and one deployment charter fit a settings form whole.
-const AUTHORITY_ENTRIES: u32 = 26;
+// The wire holds 32 delegation kinds; the stock engine admits 64.
+const AUTHORITY_ENTRIES: u32 = jig_client_protocol_wire::CEILINGS.delegation_kinds;
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     pub settings: jig_client_protocol_wire::Limits,
@@ -98,10 +98,7 @@ impl Limits {
         settings.document_text_bytes = 32_768;
         settings.part_key_path_value = 9;
         settings.part_key_path_value_item = 32_768;
-        settings.pattern_end_exact_value = 32_768;
-        settings.pattern_end_open_value = 32_768;
         settings.pattern_segments = 9;
-        settings.pattern_segments_item = 32_768;
         settings.delegation_kinds = AUTHORITY_ENTRIES;
         settings.authority_grants = 1_048_576;
         settings.authority_note_resources = 1_048_576;
@@ -126,7 +123,7 @@ impl Limits {
         settings.setting_model_efforts_item =
             32_768_u32.min(jig_client_protocol_wire::CEILINGS.setting_model_efforts_item);
         settings.charter_document_name = settings.pattern_segments;
-        settings.charter_document_name_item = settings.pattern_segments_item;
+        settings.charter_document_name_item = 32_768;
         settings.setting_model_efforts = 32_u32.min(jig_client_protocol_wire::CEILINGS.setting_model_efforts);
         settings.setting_policy_projections = 32_u32.min(jig_client_protocol_wire::CEILINGS.setting_policy_projections);
         settings.setting_policy_roles = 32_u32.min(jig_client_protocol_wire::CEILINGS.setting_policy_roles);

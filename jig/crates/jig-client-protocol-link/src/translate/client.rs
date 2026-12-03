@@ -148,7 +148,8 @@ pub(crate) fn wait_resource_name_to_domain(
     record: w::WaitResourceName,
     limits: &Limits,
 ) -> Result<c::ResourceName, w::Problem> {
-    if !c::resource_path_fits(&record.path, limits.client().segments, limits.client().text) {
+    let wire = limits.receiving();
+    if !c::resource_path_fits(&record.path, wire.wait_resource_name_path, wire.wait_resource_name_path_item) {
         return Err(super::too_large());
     }
     Ok(c::ResourceName { connector: record.connector, path: record.path })

@@ -222,6 +222,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "temper-client-walk-tool::suite" = "simulated" # Native playground composition walking scratch journeys.
 "temper-client-walk-world::committed_scripts" = "step" # Walk reader and script join on committed files, without a world.
 "temper-client-walk::suite" = "end-to-end" # Shipped walk tool's command-line table.
+"temper-client-world::bounds" = "system"
 "temper-client-world::live_text" = "system"
 "temper-client-world::suite" = "system"
 "temper-codecs-world::suite" = "step"

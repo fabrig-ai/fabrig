@@ -180,7 +180,7 @@ pub(crate) fn held_role(value: &w::HeldRole) -> c::HeldRole {
 
 pub(crate) fn placed(value: Option<&w::PlacedLine>, limits: &Limits) -> Result<Option<c::PlacedHold>, w::Problem> {
     let Some(value) = value else { return Ok(None) };
-    if value.reason.len() > skein_lib::length::usize_of(limits.client().text) {
+    if value.reason.len() > skein_lib::length::usize_of(limits.receiving().placed_line_reason) {
         return Err(super::too_large());
     }
     Ok(Some(client::placed_line_to_domain(value.clone())))
