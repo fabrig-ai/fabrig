@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [configuration-engine.md](configuration-engine.md).
 
-- **Not yet:** 1: the optional `agent_kind_marks` member [in flight: change 32132].
 
 
 - **Not yet:** 1: a provider's `direct` endpoint, its checks, and a list read on it [in flight: change 927].

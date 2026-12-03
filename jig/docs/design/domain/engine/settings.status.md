@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [settings.md](settings.md).
 
-- **Not yet:** 1: the startup map of agent kind marks [in flight: change 32132].
 
 
 

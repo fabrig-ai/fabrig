@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [engine.md](engine.md).
 
-- **Not yet:** 9: stock agent kind marks supplied on omission [in flight: change 32147].
 
 
 
