@@ -220,6 +220,64 @@ fn refused_trees_draw_in_each_pages_tasks_section() {
 }
 
 #[test]
+fn a_refused_tree_neither_rereads_ended_children_nor_reopens_a_held_card() {
+    const OLD_HOLD: u64 = 1;
+    const NEW_HOLD: u64 = 2;
+
+    let mut page = Page::open(Address::Task { task: TASK });
+    let watch = tree_watch(&page);
+    let task = owner(PROCEDURE, None);
+    let c::Delivery::Tree(mut tree) = children(&task) else { panic!("tree delivery") };
+    let mut child = owner(AGENT, None);
+    child.chip.task = CHILD;
+    f::task::phase(&mut child, c::ChipPhase::Held { reason: c::HoldCategory::Budget, revision: NEW_HOLD });
+    tree.rows.get_mut(0).expect("child row").chip = child.chip.clone();
+
+    page.document(task_watch(&page), c::Delivery::Task(Box::new(task)));
+    let (read, _) = page.reads.last().expect("ended children read").clone();
+    let c::Read::Tasks { query, .. } = &read else { panic!("ended children read") };
+    assert_eq!(query.parent, Some(TASK));
+    let no_page = c::ReadResult::None(c::ReadNone::Unknown);
+    page.answer(read.clone(), no_page.clone());
+    page.document(watch, c::Delivery::Tree(tree));
+    assert!(page.root.pages().task().unwrap().ended.as_ref().unwrap().reading);
+    page.answer(read, no_page);
+
+    // The card reply can still describe an earlier hold than the chip in the tree.
+    f::task::phase(&mut child, c::ChipPhase::Held { reason: c::HoldCategory::Budget, revision: OLD_HOLD });
+    child.hold = Some(Box::new(c::ChipHold {
+        placed: None,
+        words: None,
+        circle: None,
+        account: None,
+        source: None,
+        reason: c::HoldCategory::Budget,
+        revision: OLD_HOLD,
+        before: c::PriorPhase::Active(c::RunStage::Idle),
+        escalation: None,
+        tries: c::FailureTries { transient: 0, permanent: 0, run: 0, agent: 0, lost: 0, invalid: 0, infrastructure: 0 },
+        hold_wait_since: None,
+    }));
+    let reply = c::ReadValue::Task(Box::new(child));
+    page.answer(c::Read::Task { task: CHILD }, c::ReadResult::Value(reply.clone()));
+    let task = page.root.pages().task().unwrap();
+    let card = task.cards.get(0).expect("held card");
+    let card_handle = card.handle;
+    assert_eq!(card.page.as_ref(), Some(&reply));
+    assert!(!task.ended.as_ref().unwrap().reading);
+    let reads = page.reads.len();
+
+    page.refused(watch, DOCUMENT, Some(REFUSED));
+
+    let task = page.root.pages().task().unwrap();
+    assert!(!task.ended.as_ref().unwrap().reading, "a refusal does not reread ended children");
+    let card = task.cards.get(0).expect("same held card");
+    assert_eq!(card.handle, card_handle, "a refusal does not reprocess the retained tree's newer hold");
+    assert_eq!(card.page.as_ref(), Some(&reply));
+    assert_eq!(page.reads.len(), reads);
+}
+
+#[test]
 fn an_opening_task_refusal_replaces_loading_until_delivery() {
     let mut page = Page::open(Address::Task { task: TASK });
     let watch = task_watch(&page);

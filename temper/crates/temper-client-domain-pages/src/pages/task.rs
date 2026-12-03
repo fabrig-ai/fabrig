@@ -1017,12 +1017,14 @@ impl Task {
         true
     }
     fn tree_changed(&mut self, client: &Client, out: &mut Queue<Request>) {
-        let Some(document) = client.document(self.tree) else { return };
-        if document.too_large.is_some() {
+        let document = client.document(self.tree);
+        if let Some(jig_client::Document { too_large: Some(_), .. }) = document {
             return;
         }
         self.read_ended(out);
-        if let Some(Latest::Jig(c::Delivery::Tree(tree))) = document.latest {
+        if let Some(document) = document
+            && let Some(Latest::Jig(c::Delivery::Tree(tree))) = document.latest
+        {
             self.held(&tree.root, out);
             for row in &tree.rows {
                 self.held(&row.chip, out);
