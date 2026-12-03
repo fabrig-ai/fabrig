@@ -7872,10 +7872,11 @@ pub fn move_to_newest_to_domain(record: jig_client_protocol_wire::v44::MoveToNew
 
 #[must_use]
 pub fn summary_name_to_domain(record: jig_client_protocol_wire::v44::SummaryName) -> jig_client_domain::contract::SummaryName {
-    let jig_client_protocol_wire::v44::SummaryName { name: field_000000, count: field_000001 } = record;
+    let jig_client_protocol_wire::v44::SummaryName { name: field_000000, count: field_000001, mark: field_000002 } = record;
     jig_client_domain::contract::SummaryName {
         name: field_000000,
-        count: field_000001
+        count: field_000001,
+        mark: field_000002
     }
 }
 

@@ -10,6 +10,7 @@ use crate::{
     rows::{self, Form, Required},
     source::{Lines, at, diagnostic},
 };
+use jig_domain_core_vocabulary::{documents::summary::AGENT_KIND_MARKS, people::is_name};
 use serde::Deserialize;
 use sites::{Children, Fields, Site};
 use std::{
@@ -224,6 +225,7 @@ impl Reader<'_> {
                 self.remember_reach_name(row.form, site.offset, &path, value);
             }
             match &site.children {
+                Children::Table(child) if row.form == Form::AgentKindMarks => self.kind_marks(child, value, &path),
                 Children::Table(child) => self.table(child, value, &path),
                 Children::Array(array) if row.form.is_records() => {
                     for (index, item) in array.iter().enumerate() {
@@ -248,6 +250,21 @@ impl Reader<'_> {
         self.required(value, parent, &template);
         if template == "reach.caches[]" {
             self.cache_path(value, parent);
+        }
+    }
+
+    fn kind_marks(&mut self, fields: &Fields<'_>, value: &Value, parent: &str) {
+        for (name, site) in fields {
+            let name = name.as_ref();
+            let key = format!("{parent}.{name}");
+            let line = self.lines.at(site.offset);
+            let mark = value.get(name).and_then(Value::as_integer);
+            if !is_name(name.as_bytes()) || name == "job" {
+                self.refusal.push(&key, Some(line), "a charter name other than job");
+            } else if !mark.is_some_and(|mark| (1..=5).contains(&mark)) {
+                self.refusal.push(&key, Some(line), "an integer from 1 to 5");
+            }
+            self.keys.sources.push((key, line));
         }
     }
 
@@ -401,6 +418,9 @@ fn valid(value: &Value, form: Form) -> bool {
     match form {
         Form::Format => value.as_integer().is_some_and(|n| n >= FIRST),
         Form::Table | Form::Environment => value.is_table(),
+        Form::AgentKindMarks => value
+            .as_table()
+            .is_some_and(|t| t.len() <= usize::try_from(AGENT_KIND_MARKS).expect("kind mark count fits usize")),
         Form::Members => value.as_array().is_some_and(|a| (1..=64).contains(&a.len())),
         Form::Records(max) => value.as_array().is_some_and(|a| max.is_none_or(|max| a.len() <= max)),
         Form::Boolean => value.is_bool(),
@@ -560,6 +580,16 @@ fn file(value: &Value, mut environment: Vec<(usize, String, String)>) -> File {
         push: lookup(value, "push").map(|v| Push {
             key: path(v, "key").expect("checked key"),
             subject: text(v, "subject").expect("checked subject"),
+        }),
+        agent_kind_marks: value.get("agent_kind_marks").map(|v| {
+            v.as_table()
+                .expect("checked kind marks table")
+                .iter()
+                .map(|(name, mark)| {
+                    let mark = mark.as_integer().expect("checked integer mark");
+                    (name.clone(), u8::try_from(mark).expect("checked mark from 1 to 5"))
+                })
+                .collect()
         }),
         programs: Programs {
             git: path(value, "programs.git"),

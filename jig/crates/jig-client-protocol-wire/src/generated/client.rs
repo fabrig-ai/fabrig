@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x5e, 0xc9, 0xf0, 0xf1, 0x11, 0x76, 0x8d, 0x2c, 0x23, 0x03, 0x8b, 0x29, 0x16, 0xa4, 0xe8, 0xd8, 0x1b, 0xbb, 0x4f,
-    0xfc, 0x88, 0x9e, 0xd6, 0x57, 0x55, 0x1d, 0x94, 0xd2, 0x5e, 0x70, 0x9d, 0x47,
+    0x86, 0xa7, 0xc7, 0x2f, 0xaa, 0xb5, 0x7f, 0xfb, 0xb7, 0x04, 0xb1, 0x4e, 0x25, 0x7f, 0x59, 0xa2, 0xdb, 0x55, 0xba,
+    0xa2, 0x99, 0xa9, 0xe1, 0x37, 0x2a, 0xf3, 0x36, 0xe6, 0xe4, 0x35, 0x93, 0x14,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -6275,6 +6275,7 @@ pub mod paths {
     pub const READ_VALUE_TAG: Path = Path::new("ReadValue (tag)");
     pub const SUMMARY_NAME_NAME: Path = Path::new("SummaryName.name");
     pub const SUMMARY_NAME_COUNT: Path = Path::new("SummaryName.count");
+    pub const SUMMARY_NAME_MARK: Path = Path::new("SummaryName.mark");
     pub const SUMMARY_NAME_TAIL: Path = Path::new("SummaryName (tail)");
     pub const SUMMARY_WHOM_VALUE: Path = Path::new("SummaryWhom.value");
     pub const SUMMARY_WHOM_TAIL: Path = Path::new("SummaryWhom (tail)");
@@ -75524,6 +75525,7 @@ impl Record for ReadValue {
 pub struct SummaryName {
     pub name: Box<[u8]>,
     pub count: u32,
+    pub mark: u8,
 }
 
 // Record: SummaryName.
@@ -75531,11 +75533,12 @@ impl SummaryName {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, summary_name_name) },
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
+    pub const ENCODED_AT_ZERO: u64 = 9;
 }
 
 impl Record for SummaryName {
@@ -75562,6 +75565,7 @@ impl Record for SummaryName {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Bytes { limit: limits.summary_name_name.min(CEILINGS.summary_name_name) }, &self.name, limits, out, paths::SUMMARY_NAME_NAME)?;
         field::write(field::U32, &self.count, limits, out, paths::SUMMARY_NAME_COUNT)?;
+        field::write(field::U8, &self.mark, limits, out, paths::SUMMARY_NAME_MARK)?;
         Ok(())
     }
 
@@ -75569,6 +75573,7 @@ impl Record for SummaryName {
         Ok(Self {
             name: field::read(field::Bytes { limit: limits.summary_name_name.min(CEILINGS.summary_name_name) }, limits, reader, paths::SUMMARY_NAME_NAME)?,
             count: field::read(field::U32, limits, reader, paths::SUMMARY_NAME_COUNT)?,
+            mark: field::read(field::U8, limits, reader, paths::SUMMARY_NAME_MARK)?,
         })
     }
 }
@@ -75793,7 +75798,7 @@ impl Record for ProjectSummary {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Sequence { limit: limits.project_summary_names.min(CEILINGS.project_summary_names), minimum: 8, item: field::Nested }, &self.names, limits, out, paths::PROJECT_SUMMARY_NAMES)?;
+        field::write(field::Sequence { limit: limits.project_summary_names.min(CEILINGS.project_summary_names), minimum: 9, item: field::Nested }, &self.names, limits, out, paths::PROJECT_SUMMARY_NAMES)?;
         field::write(field::U32, &self.queued, limits, out, paths::PROJECT_SUMMARY_QUEUED)?;
         field::write(field::U32, &self.idle, limits, out, paths::PROJECT_SUMMARY_IDLE)?;
         field::write(field::Sequence { limit: limits.project_summary_groups.min(CEILINGS.project_summary_groups), minimum: 14, item: field::Nested }, &self.groups, limits, out, paths::PROJECT_SUMMARY_GROUPS)?;
@@ -75802,7 +75807,7 @@ impl Record for ProjectSummary {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            names: field::read(field::Sequence { limit: limits.project_summary_names.min(CEILINGS.project_summary_names), minimum: 8, item: field::Nested }, limits, reader, paths::PROJECT_SUMMARY_NAMES)?,
+            names: field::read(field::Sequence { limit: limits.project_summary_names.min(CEILINGS.project_summary_names), minimum: 9, item: field::Nested }, limits, reader, paths::PROJECT_SUMMARY_NAMES)?,
             queued: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_QUEUED)?,
             idle: field::read(field::U32, limits, reader, paths::PROJECT_SUMMARY_IDLE)?,
             groups: field::read(field::Sequence { limit: limits.project_summary_groups.min(CEILINGS.project_summary_groups), minimum: 14, item: field::Nested }, limits, reader, paths::PROJECT_SUMMARY_GROUPS)?,

@@ -6,6 +6,15 @@ use skein_lib::{List, Wall};
 
 pub use jig_domain_contract::recipes::NAME_BYTES;
 
+/// The deployment's startup map has at most this many entries.
+pub const AGENT_KIND_MARKS: u32 = 256;
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AgentKindMark {
+    pub name: Box<[u8]>,
+    pub mark: u8,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectSummary {
     pub names: List<SummaryName>,
@@ -18,6 +27,7 @@ pub struct ProjectSummary {
 pub struct SummaryName {
     pub name: Box<[u8]>,
     pub count: u32,
+    pub mark: u8,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

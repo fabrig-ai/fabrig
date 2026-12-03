@@ -3409,7 +3409,7 @@ fn home_summary(name: &str, viewer: u64) -> c::ProjectSummary {
     }
     let mut names = List::with_capacity(6);
     for (name, count) in [("implementer", 5), ("goal", 2), ("agent", 1), ("job", 1), ("review", 1), ("triager", 1)] {
-        names.push(c::SummaryName { name: name.as_bytes().into(), count }).expect("six names");
+        names.push(c::SummaryName { name: name.as_bytes().into(), count, mark: 0 }).expect("six names");
     }
     c::ProjectSummary {
         names,

@@ -5595,10 +5595,11 @@ pub fn task_text_to_record(value: &jig_domain_core_vocabulary::reads::TaskText) 
 
 #[must_use]
 pub fn summary_name_to_record(value: &jig_domain_core_vocabulary::documents::SummaryName) -> jig_client_protocol_wire::v44::SummaryName {
-    let jig_domain_core_vocabulary::documents::SummaryName { name: field_000000, count: field_000001 } = value;
+    let jig_domain_core_vocabulary::documents::SummaryName { name: field_000000, count: field_000001, mark: field_000002 } = value;
     jig_client_protocol_wire::v44::SummaryName {
         name: field_000000.clone(),
-        count: *field_000001
+        count: *field_000001,
+        mark: *field_000002
     }
 }
 

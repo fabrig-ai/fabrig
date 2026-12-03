@@ -3,7 +3,7 @@ use super::{Bindings, Shell, TimeForm, Times, Word, Words, look};
 use crate::accounts::words::join;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Wall, bytes::copy_of};
-use skein_ui::{Builder, Fraction, Role, Run, Style, phrases::Hole};
+use skein_ui::{Builder, Fraction, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, WorkFilter,
     address::Filter,
@@ -38,16 +38,19 @@ pub(super) fn draw(
     );
     if let Some(counts) = facts.blocked {
         blocked.number(counts.count, counts.more);
-        for (group, word) in [
-            (counts.on_you, Word::HomeTileOnYou),
-            (counts.held, Word::HomeTileHeld),
-            (counts.on_others, Word::HomeTileOnOthers),
+        for (group, recent, aged) in [
+            (counts.on_you, Word::HomeTileOnYouNow, Word::HomeTileOnYou),
+            (counts.held, Word::HomeTileHeldNow, Word::HomeTileHeld),
+            (counts.on_others, Word::HomeTileOnOthersNow, Word::HomeTileOnOthers),
         ] {
             if let Some(group) = group {
-                blocked.line(w.say(
-                    word,
-                    &[Hole::Number(group.count), Hole::Name(times.say(w, TimeForm::ShortSpan, group.oldest))],
-                ));
+                let span = times.say(w, TimeForm::ShortSpan, group.oldest);
+                let count = Hole::Number(group.count);
+                blocked.line(if span.is_empty() {
+                    w.say(recent, &[count])
+                } else {
+                    w.say(aged, &[count, Hole::Name(span)])
+                });
             }
         }
     }
@@ -66,13 +69,17 @@ pub(super) fn draw(
         if let Status::Shown(status) = status {
             let branch =
                 if status.branch.is_empty() { w.say(Word::ChangesLanding, &[]) } else { status.branch.clone() };
+            let clip = status.branch.len() > b"main".len();
             if status.red {
-                queue.add(w.say(Word::ChangesRed, &[Hole::Name(branch)]), Some(look::HOME_TILE_RED));
+                queue.add(w.say(Word::ChangesRed, &[Hole::Name(branch)]), LineLook::Branch { red: true, clip });
             } else if let Some(at) = status.last_main {
-                queue.line(w.say(
-                    Word::HomeTileMoved,
-                    &[Hole::Name(branch), Hole::Name(times.say(w, TimeForm::ShortSpan, Wall::from_nanos(at)))],
-                ));
+                let span = times.say(w, TimeForm::ShortSpan, Wall::from_nanos(at));
+                let words = if span.is_empty() {
+                    w.say(Word::HomeTileMovedNow, &[Hole::Name(branch)])
+                } else {
+                    w.say(Word::HomeTileMoved, &[Hole::Name(branch), Hole::Name(span)])
+                };
+                queue.add(words, LineLook::Branch { red: false, clip });
             } else {
                 queue.line(w.say(Word::ChangesNothingLanded, &[]));
             }
@@ -106,25 +113,27 @@ fn running(
     let mut tile = Tile::new(w, Word::HomeRunning, Address::Work { project, filter: WorkFilter::All });
     if let Some(counts) = counts {
         tile.number(counts.count, false);
-        for name in &counts.names {
-            tile.line(
-                w.say(Word::HomeTileNamedCount, &[Hole::Name(name.name.clone()), Hole::Number(u64::from(name.count))]),
+        for row in counts.names.into_boxed() {
+            let name = row.name;
+            tile.add(
+                w.say(Word::HomeTileNamedCount, &[Hole::Name(name.name), Hole::Number(u64::from(name.count))]),
+                LineLook::Name { mark: name.mark, faded: name.count == 0, wide_only: row.wide_only },
             );
         }
-        if counts.other > 0 {
-            tile.line(w.say(Word::HomeTileOther, &[Hole::Number(counts.other)]));
+        if counts.wide_other > 0 {
+            tile.add(w.say(Word::HomeTileOther, &[Hole::Number(counts.wide_other)]), LineLook::WideOther);
+        }
+        if w.shell == Shell::Browser && counts.narrow_other > 0 {
+            tile.add(w.say(Word::HomeTileOther, &[Hole::Number(counts.narrow_other)]), LineLook::NarrowOther);
         }
         let queued = Hole::Number(u64::from(counts.queued));
         let idle = Hole::Number(u64::from(counts.idle));
-        let tail = match (counts.queued, counts.idle) {
+        tile.footer = match (counts.queued, counts.idle) {
             (0, 0) => None,
             (_, 0) => Some(w.say(Word::HomeTileQueued, &[queued])),
             (0, _) => Some(w.say(Word::HomeTileIdle, &[idle])),
             (_, _) => Some(w.say(Word::HomeTileQueuedIdle, &[queued, idle])),
         };
-        if let Some(tail) = tail {
-            tile.add(tail, Some(look::HOME_TILE_QUEUED_IDLE));
-        }
     }
     tile.draw(b, w, bindings, refused);
 }
@@ -145,7 +154,12 @@ fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Ti
         Some(LandingActivity::First { checks_since }) => {
             tile.line(w.say(Word::HomeTileFirstChange, &[]));
             if let Some(at) = checks_since {
-                tile.line(w.say(Word::HomeTileChecksRunning, &[Hole::Name(times.say(w, TimeForm::ShortSpan, at))]));
+                let span = times.say(w, TimeForm::ShortSpan, at);
+                tile.line(if span.is_empty() {
+                    w.say(Word::HomeTileChecksStarted, &[])
+                } else {
+                    w.say(Word::HomeTileChecksRunning, &[Hole::Name(span)])
+                });
             }
             waiting.checked_sub(1).expect("first change is part of the queue")
         }
@@ -164,30 +178,31 @@ fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Ti
 }
 
 fn landing_step(tile: &mut Tile, w: &Words, step: LandingStep, since: Option<Wall>, times: &mut Times) {
-    let (word, span, style) = match step {
-        LandingStep::Preparing => (Word::HomeTilePreparing, since, None),
-        LandingStep::Proving => (Word::HomeTileGateRunning, since, None),
-        LandingStep::Probing | LandingStep::ProbingByTest => (Word::HomeTileBisecting, since, None),
-        LandingStep::Judging => (Word::HomeTileJudging, since, None),
-        LandingStep::Leaving => (Word::HomeTileEndingRound, since, None),
-        LandingStep::Held => (Word::HomeTileBatchHeld, since, Some(look::HOME_TILE_RED)),
+    let (word, span, look) = match step {
+        LandingStep::Preparing => (Word::HomeTilePreparing, since, LineLook::Plain),
+        LandingStep::Proving => (Word::HomeTileGateRunning, since, LineLook::Plain),
+        LandingStep::Probing | LandingStep::ProbingByTest => (Word::HomeTileBisecting, since, LineLook::Plain),
+        LandingStep::Judging => (Word::HomeTileJudging, since, LineLook::Plain),
+        LandingStep::Leaving => (Word::HomeTileEndingRound, since, LineLook::Plain),
+        LandingStep::Held => (Word::HomeTileBatchHeld, since, LineLook::Signal),
         LandingStep::Proved | LandingStep::Turn | LandingStep::Recording | LandingStep::Telling => {
-            (Word::HomeTileMerging, None, None)
+            (Word::HomeTileMerging, None, LineLook::Plain)
         }
-        LandingStep::Waiting => (Word::HomeTileStarting, None, None),
+        LandingStep::Waiting => (Word::HomeTileStarting, None, LineLook::Plain),
         LandingStep::Landed | LandingStep::Cancelled => return,
     };
-    let words = w.say(word, &[]);
-    let line = match span {
-        Some(at) => {
-            w.say(Word::HomeTileActivitySpan, &[Hole::Name(words), Hole::Name(times.say(w, TimeForm::ShortSpan, at))])
+    let mut line = w.say(word, &[]);
+    if let Some(at) = span {
+        let span = times.say(w, TimeForm::ShortSpan, at);
+        if !span.is_empty() {
+            line = w.say(Word::HomeTileActivitySpan, &[Hole::Name(line), Hole::Name(span)]);
         }
-        None => words,
-    };
-    tile.add(line, style);
+    }
+    tile.add(line, look);
 }
 
-const MAX_LINES: u32 = 6;
+// A wide cut has five rows; the browser can hold the sixth, narrow overflow row.
+const RUNNING_LINES: u32 = 6;
 
 struct Tile {
     address: Address,
@@ -195,13 +210,25 @@ struct Tile {
     number: Box<[u8]>,
     lines: List<Line>,
     running: bool,
+    footer: Option<Box<[u8]>>,
     hours: Option<Today>,
 }
 
 #[derive(Debug)]
 struct Line {
     words: Box<[u8]>,
-    style: Option<Style>,
+    look: LineLook,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum LineLook {
+    Plain,
+    Signal,
+    Branch { red: bool, clip: bool },
+    Name { mark: u8, faded: bool, wide_only: bool },
+    WideOther,
+    NarrowOther,
+    QueueIdle,
 }
 
 impl Tile {
@@ -212,13 +239,14 @@ impl Tile {
             label: w.say(word, &[]),
             number: Box::default(),
             lines: List::with_capacity(if running {
-                MAX_LINES
+                RUNNING_LINES
             } else if word == Word::HomeLandingQueue {
                 4
             } else {
                 3
             }),
             running,
+            footer: None,
             hours: None,
         }
     }
@@ -229,12 +257,12 @@ impl Tile {
     }
 
     fn line(&mut self, words: Box<[u8]>) {
-        self.add(words, None);
+        self.add(words, LineLook::Plain);
     }
 
-    fn add(&mut self, words: Box<[u8]>, style: Option<Style>) {
+    fn add(&mut self, words: Box<[u8]>, look: LineLook) {
         self.lines
-            .push(Line { words, style })
+            .push(Line { words, look })
             .expect("at most three tile lines, four for Landing queue and six for Running");
     }
 
@@ -260,27 +288,21 @@ impl Tile {
         super::text(b, Role::Text, &self.label, Some(look::HOME_TILE_LABEL));
         super::text(b, Role::Text, &self.number, Some(look::HOME_TILE_NUMBER));
         b.open(Role::Slot);
-        b.style(look::HOME_TILE_FOOT);
-        if self.running {
-            b.style(look::HOME_TILE_RUNNING);
-        }
+        b.style(if self.running { look::HOME_TILE_RUNNING } else { look::HOME_TILE_FOOT });
         if let Some(today) = &self.hours {
             hours(b, w, today);
         }
         for line in &self.lines {
-            b.open(Role::Text);
-            b.style(look::HOME_TILE_LINE);
-            if let Some(style) = line.style {
-                b.style(style);
-            }
-            b.run(Run::Plain, &line.words);
-            b.close();
+            browser_line(b, &line.words, line.look);
         }
         b.close();
+        if let Some(footer) = &self.footer {
+            browser_line(b, footer, LineLook::QueueIdle);
+        }
     }
 
     fn terminal(&self) -> Box<[u8]> {
-        let mut parts: List<&[u8]> = List::with_capacity(3 + 2 * MAX_LINES);
+        let mut parts: List<&[u8]> = List::with_capacity(3 + 2 * RUNNING_LINES);
         parts.push(&self.label).expect("label fits");
         if !self.number.is_empty() {
             parts.push(b" ").expect("space fits");
@@ -290,8 +312,51 @@ impl Tile {
             parts.push(b" \xc2\xb7 ").expect("separator fits");
             parts.push(&line.words).expect("line fits");
         }
+        if let Some(footer) = &self.footer {
+            parts.push(b" \xc2\xb7 ").expect("separator fits");
+            parts.push(footer).expect("queue and idle fit");
+        }
         join(parts.as_slice())
     }
+}
+
+fn browser_line(b: &mut Builder, words: &[u8], line: LineLook) {
+    b.open(Role::Text);
+    b.style(look::HOME_TILE_LINE);
+    match line {
+        LineLook::Plain => {}
+        LineLook::Signal => b.style(look::HOME_TILE_RED),
+        LineLook::Branch { red, clip } => {
+            if red {
+                b.style(look::HOME_TILE_RED);
+            }
+            if clip {
+                b.style(look::HOME_TILE_BRANCH_CLIP);
+            }
+        }
+        LineLook::Name { mark, faded, wide_only } => {
+            b.style(look::HOME_TILE_KIND);
+            if let Some(index) = mark.checked_sub(1)
+                && let Some(style) = look::HOME_TILE_KIND_MARKS.get(usize::from(index))
+            {
+                b.style(*style);
+            }
+            if faded {
+                b.style(look::HOME_TILE_FADED);
+            }
+            if wide_only {
+                b.style(look::HOME_TILE_WIDE_ONLY);
+            }
+        }
+        LineLook::WideOther => b.style(look::HOME_TILE_WIDE_ONLY),
+        LineLook::NarrowOther => b.style(look::HOME_TILE_NARROW_ONLY),
+        LineLook::QueueIdle => {
+            b.style(look::HOME_TILE_QUEUED_IDLE);
+            b.style(look::HOME_TILE_FOOT);
+        }
+    }
+    b.run(Run::Plain, words);
+    b.close();
 }
 
 fn hours(b: &mut Builder, w: &Words, today: &Today) {

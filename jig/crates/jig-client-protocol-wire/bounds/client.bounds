@@ -702,7 +702,7 @@ ProjectPolicySetting: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded
 ProjectResource: ceilings encoded=2097290 decoded=2097664; at_most(3) encoded=31 decoded=57
 ProjectResourceRole: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ProjectSpend: ceilings encoded=16777273 decoded=16777216; at_most(3) encoded=60 decoded=3
-ProjectSummary: ceilings encoded=16777168 decoded=23434752; at_most(3) encoded=118 decoded=177
+ProjectSummary: ceilings encoded=17043472 decoded=23434752; at_most(3) encoded=121 decoded=177
 Proposal: ceilings encoded=105779617 decoded=105784128; at_most(3) encoded=832 decoded=1692
 ProposalAction: ceilings encoded=88935177 decoded=88938944; at_most(3) encoded=617 decoded=1458
 ProposalActionAmend: ceilings encoded=88935176 decoded=88937984; at_most(3) encoded=616 decoded=498
@@ -983,7 +983,7 @@ SubscriptionKindTimer: ceilings encoded=17 decoded=0; at_most(3) encoded=17 deco
 SubscriptionKindTopic: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 Subscriptions: ceilings encoded=836 decoded=1024; at_most(3) encoded=82 decoded=96
 SummaryGroup: ceilings encoded=23 decoded=0; at_most(3) encoded=23 decoded=0
-SummaryName: ceilings encoded=40 decoded=32; at_most(3) encoded=11 decoded=3
+SummaryName: ceilings encoded=41 decoded=32; at_most(3) encoded=12 decoded=3
 SummaryOn: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 SummaryWhom: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 SuspendWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

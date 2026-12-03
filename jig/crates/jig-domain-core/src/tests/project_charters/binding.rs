@@ -1,6 +1,6 @@
 //! Creation checks and preparation use the held project charter (jig/docs/design/domain/engine/project-charters.md, 4–6).
 use super::*;
-use crate::documents::task_from_row;
+use crate::documents::{AgentKindMark, task_from_row};
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
@@ -33,7 +33,12 @@ pub(in crate::tests) fn fixture_with_roles(resources: &[u16], roles: &[u32]) -> 
 }
 
 fn fixture_with_room(resources: &[u16], roles: &[u32], room: u32) -> (Core, Env<Limits>) {
+    fixture_with_marks(resources, roles, room, Box::new([]))
+}
+
+fn fixture_with_marks(resources: &[u16], roles: &[u32], room: u32, marks: Box<[AgentKindMark]>) -> (Core, Env<Limits>) {
     let mut cfg = config(17);
+    cfg.settings.agent_kind_marks = marks;
     let mut careful_model = scripted_model();
     careful_model.name = b"careful-model".as_slice().into();
     cfg.settings.models = Box::new([scripted_model(), careful_model.clone()]);
@@ -1166,7 +1171,9 @@ fn proposal_admission_checks_the_work_edge_after_a_move() {
 
 #[test]
 fn a_summary_folds_two_preparing_charters_under_their_project_binding_name() {
-    let (mut core, env) = fixture(&[]);
+    const BINDING_MARK: u8 = 3;
+    let marks = Box::new([AgentKindMark { name: PROJECT_ONLY.into(), mark: BINDING_MARK }]);
+    let (mut core, env) = fixture_with_marks(&[], &[0, 1, PROJECT], 2, marks);
     for (task, revision, settings, key, executor) in
         [(CHILD, REVISION, b"careful".as_slice(), 72, CAREFUL), (CHILD + 1, NEXT_SET, NAME, 73, REQUESTED)]
     {
@@ -1198,5 +1205,5 @@ fn a_summary_folds_two_preparing_charters_under_their_project_binding_name() {
     )
     .expect("visible summary");
     let Document::Summary(summary) = document else { panic!("project summary") };
-    assert_eq!(summary.names.as_slice(), [SummaryName { name: PROJECT_ONLY.into(), count: 2 }]);
+    assert_eq!(summary.names.as_slice(), [SummaryName { name: PROJECT_ONLY.into(), count: 2, mark: BINDING_MARK }]);
 }

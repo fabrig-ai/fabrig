@@ -12,7 +12,7 @@
 | `chips` | a bounded set of tasks the client names, as chips | likewise, each |
 | `inbox` | the party's own, across projects or in the one it names, within a window, each row with its card and its parts (`cards.md`) | the party; naming a project, with a role in it |
 | `tasks{query}` | the live task lines a query selects (`reads.md`, 1.1), in its order, within the watch's window, saying whether there are more | a party with a role in the project it names; a query naming no project, only the party, for tasks whose requester they are |
-| `summary{project}` | the project's summary (`documents.md`, 1): its live tasks counted, whole, never within a window; one snapshot for every watch of it, made at its pace (1.2) | a party with a role in the project |
+| `summary{project}` | the project's summary (`documents.md`, 1): its live tasks counted, whole, never within a window; one snapshot for every watch of it, made at its pace (1.2). Each `SummaryName` appends `mark`, a `u8`: 1 to 5 for an agent kind, 0 for `job` and the default when converting a layout without the field | a party with a role in the project |
 | `run{n}` | a task's live run: its attempt, its provisional text and current call (1.3) | a party who may see the task |
 | `deployment` | hosts, accounts, capacity | a party with a deployment role |
 | `settings` | the settings (`documents.md`, 1) | a party with a deployment role; a project's items, a party with a role there |

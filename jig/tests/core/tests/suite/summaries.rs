@@ -7,7 +7,7 @@ use jig_core_world::{
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core::{
     self as core,
-    documents::{Document, ProjectSummary, SummaryGroup, SummaryOn, Watched, Window},
+    documents::{AgentKindMark, Document, ProjectSummary, SummaryGroup, SummaryOn, Watched, Window},
     engine::party::{In, Out},
 };
 use jig_domain_people as people;
@@ -68,8 +68,8 @@ fn latest(world: &World) -> &ProjectSummary {
     snapshot(world, WATCHER)
 }
 
-fn names(summary: &ProjectSummary) -> Vec<(&[u8], u32)> {
-    summary.names.iter().map(|name| (name.name.as_ref(), name.count)).collect()
+fn names(summary: &ProjectSummary) -> Vec<(&[u8], u32, u8)> {
+    summary.names.iter().map(|name| (name.name.as_ref(), name.count, name.mark)).collect()
 }
 
 fn stop(world: &mut World, key: u8, task: u64, project: u32) {
@@ -88,6 +88,10 @@ fn a_summary_counts_whole_past_the_project_query_window() {
     let seed = 12001;
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture_with_document_rows(seed, 1);
     configuration.core.defaults.charters[0].name = Some(b"implementer".as_slice().into());
+    configuration.core.settings.agent_kind_marks = Box::new([
+        AgentKindMark { name: b"implemente".as_slice().into(), mark: 5 },
+        AgentKindMark { name: b"implementer".as_slice().into(), mark: 4 },
+    ]);
     let mut second = configuration.core.defaults.charters[0].clone();
     second.number = 2;
     second.name = Some(b"goal".as_slice().into());
@@ -118,7 +122,8 @@ fn a_summary_counts_whole_past_the_project_query_window() {
     }
     assert_eq!(world.assignments.len(), 3);
     listen(&mut world, seed);
-    assert_eq!(names(latest(&world)), [(b"implementer".as_slice(), 2), (b"goal".as_slice(), 1)]);
+    // The exact charter name takes the override; FNV-1a of `goal` gives mark 1.
+    assert_eq!(names(latest(&world)), [(b"implementer".as_slice(), 2, 4), (b"goal".as_slice(), 1, 1)]);
 }
 
 #[test]
@@ -250,20 +255,20 @@ fn a_summary_counts_queued_running_retry_and_idle_work() {
     let seed = 12005;
     let (mut world, _, job) = super::jobs::start(seed);
     listen(&mut world, seed);
-    assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 1)]);
+    assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 1, 3)]);
     assert_eq!((latest(&world).queued, latest(&world).idle), (1, 0));
     job_worker(&mut world);
     world.advance(PACE);
     watches::open(&mut world, WATCHER + 1, Watched::Summary { project: PROJECT });
     let value = snapshot(&world, WATCHER + 1);
-    assert_eq!(names(value), [(b"agent".as_slice(), 1), (b"job".as_slice(), 1)]);
+    assert_eq!(names(value), [(b"agent".as_slice(), 1, 3), (b"job".as_slice(), 1, 0)]);
     assert_eq!((value.queued, value.idle), (0, 0));
     world.park_for_message(0);
     world.advance(PACE);
     watches::open(&mut world, WATCHER + 2, Watched::Summary { project: PROJECT });
     let value = snapshot(&world, WATCHER + 2);
     assert_eq!(fixtures::live_row(&world, world.assignments[0].0).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(names(value), [(b"job".as_slice(), 1)]);
+    assert_eq!(names(value), [(b"job".as_slice(), 1, 0)]);
     assert_eq!((value.queued, value.idle), (0, 1));
     world.advance(PACE);
     end_job(
@@ -355,7 +360,7 @@ fn a_quiet_summary_updates_at_once_then_folds_two_moves_until_two_seconds_after_
     assert!(matches!(fixtures::live_row(&world, job).phase, tasks::Phase::Active(tasks::Active::Running { .. })));
     assert_eq!((makings(&world), delivered(&world)), (2, 2));
     assert_eq!((latest(&world).queued, latest(&world).idle), (0, 0));
-    assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 1), (b"job".as_slice(), 1)]);
+    assert_eq!(names(latest(&world)), [(b"agent".as_slice(), 1, 3), (b"job".as_slice(), 1, 0)]);
     ack(&mut world, WATCHER);
 
     world.advance(Duration::from_millis(500));
