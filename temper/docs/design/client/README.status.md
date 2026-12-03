@@ -4,6 +4,8 @@
 
 
 - **Not yet:** 2: there is no `temper-client-web-page`: the shell is the bundle's `cdylib`.
+- **Not yet:** 2: a charter's alternatives: the shells read only `rows`, 16, through
+  jig's link, and `temper-settings-form`'s `Limits::standard` keeps 32 [in flight: change 31320]
 
 
 

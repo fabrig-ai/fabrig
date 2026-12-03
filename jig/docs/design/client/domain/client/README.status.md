@@ -37,3 +37,8 @@ independent of readable turns.
 
 - **Not yet:** 14, 16: the one-shot mode and its story, and a service in a host or world
   (the client takes `With::Service`).
+
+- **Not yet:** 11: a charter's alternatives are still narrowed by `rows`:
+  `jig-client-protocol-link/src/limits.rs`'s `wire` narrows
+  `Charter.alternatives` and `Overlay.alternatives` with the rows class, and
+  the wire schema's header says they are capped at 16 [in flight: change 31320]
