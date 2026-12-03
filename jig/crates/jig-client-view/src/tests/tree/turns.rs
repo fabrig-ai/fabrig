@@ -425,6 +425,35 @@ fn current_identity(id: &[u8]) -> CallIdentity {
 }
 
 #[test]
+fn an_open_current_call_clips_only_the_drawn_input() {
+    use crate::tests::tree::cards::CLIENT;
+
+    const INPUT_BYTES: u32 = 65_000;
+    let (mut d, _, run, _) = ready();
+    let mut input = skein_lib::bytes::zeroed(skein_lib::usize_of(INPUT_BYTES));
+    input.fill(b'x');
+    let field = skein_lib::usize_of(CLIENT.client.text);
+    // The view's byte bound falls inside this character.
+    input[field - 1..=field].copy_from_slice("é".as_bytes());
+    let raw = CurrentCall {
+        identity: current_identity(b"live-call"),
+        began: None,
+        tool: text(b"inspect"),
+        input: Text::new(input, INPUT_BYTES).unwrap(),
+        cut: false,
+    };
+    let state = RunState { task: 8, attempt: Some(2), committed_turn: 0, writing: None, call: Some(raw.clone()) };
+    deliver(&mut d, run, Delivery::RunState(Box::new(state.clone())));
+    drive(&mut d, Event::Act { action: Act::FoldCurrentCall { identity: raw.identity, open: true } });
+    let tree = build(&d, 3, words()).0;
+    assert!(tree.nodes().iter().flat_map(|node| &node.text).any(|run| {
+        run.run == skein_ui::Run::Code && run.text.len() == field - 1 && run.text.iter().all(|byte| *byte == b'x')
+    }));
+    assert!(tree.nodes().iter().any(|node| node.name.as_deref() == Some(b"Some turn content did not fit")));
+    assert_eq!(d.conversation().current_run, Some(&state));
+}
+
+#[test]
 fn whole_run_call_only_is_visible_once_without_a_turn_and_uses_normal_document_ack() {
     let mut goldens = Goldens::new("tree/turns/whole_run_call");
     let words = words();

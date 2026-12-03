@@ -228,15 +228,11 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
 fn receiving(mut wire: w::Limits, client: &jig_client_domain::Limits) -> Option<w::Limits> {
     let document_bytes = wire.owned_record;
     narrow(client.long_text, &mut [&mut wire.run_text_text]);
-    #[rustfmt::skip]
-    narrow(client.text, &mut [
-        &mut wire.call_tool, &mut wire.call_input, &mut wire.call_outcome_some, &mut wire.current_call_tool,
-        &mut wire.current_call_input, &mut wire.chip_work_tool_call, &mut wire.chip_work_tool_tool,
-        &mut wire.escalation_decision_reject_reason,
-    ]);
+    // A worker's tool fits the text class; its input spends the engine's live views budget.
+    narrow(client.text, &mut [&mut wire.current_call_tool, &mut wire.escalation_decision_reject_reason]);
     #[rustfmt::skip]
     narrow(client.rows, &mut [
-        &mut wire.call_objects, &mut wire.deployment_projects, &mut wire.deployment_hello_refusals,
+        &mut wire.deployment_projects, &mut wire.deployment_hello_refusals,
         &mut wire.deployment_person_room_refusals, &mut wire.deployment_task_room_refusals,
         &mut wire.deployment_connectors, &mut wire.project_members, &mut wire.project_pools,
         &mut wire.project_configured_pools, &mut wire.project_policy_permissions_some,
@@ -246,7 +242,7 @@ fn receiving(mut wire: w::Limits, client: &jig_client_domain::Limits) -> Option<
     ]);
     #[rustfmt::skip]
     narrow(document_bytes, &mut [
-        &mut wire.call_parts, &mut wire.deployment_hosts, &mut wire.deployment_attempts,
+        &mut wire.deployment_hosts, &mut wire.deployment_attempts,
         &mut wire.deployment_accounts, &mut wire.accounts_accounts, &mut wire.accounts_signing,
         &mut wire.account_line_sources, &mut wire.account_sources, &mut wire.project_acts,
         &mut wire.project_resources, &mut wire.project_spend, &mut wire.project_recurring,

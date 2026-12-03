@@ -346,7 +346,7 @@ fn activity(b: &mut Builder, client: &Borrowed<'_>, doc: &Task, words: &Words, b
                 let ChipPhaseFacts { details, .. } = doc.chip.details.as_ref();
 
                 if let Some(observation) = &details.observation {
-                    crate::tree::fragments::chip::observation(b, observation, words);
+                    crate::tree::fragments::chip::observation(b, observation, words, bindings.text_limit());
                 }
             }
             if let Some(context) = &doc.context {

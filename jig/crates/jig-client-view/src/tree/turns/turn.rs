@@ -47,7 +47,7 @@ pub(super) fn turn(
                     words.text(b, JigPhrase::OpaqueDialect, &[crate::words::name(dialect.bytes())]);
                     words.text(b, JigPhrase::OpaqueBytes, &[Hole::Number(*size)]);
                 }
-                Block::Call(call) => super::call::call(b, client, name, call, words, bindings),
+                Block::Call(call) => super::call::call(b, client, name, call, words, bindings, false),
                 Block::Result { call, summary, failed } => {
                     words.text(b, JigPhrase::CallNumber, &[Hole::Number(*call)]);
                     words.text(b, if *failed { JigPhrase::CallFailed } else { JigPhrase::CallCompleted }, &[]);

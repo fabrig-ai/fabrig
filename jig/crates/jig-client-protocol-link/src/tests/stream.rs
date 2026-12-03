@@ -931,8 +931,8 @@ fn a_delivery_past_a_fields_text_is_received_within_long_text() {
         };
         assert_eq!(value.text.bytes(), bytes.as_ref());
         assert_eq!(limits.receiving().run_text_text, length);
-        assert_eq!(limits.receiving().current_call_input, client.text);
-        assert_eq!(limits.receiving().call_input, client.text);
+        assert_eq!(limits.receiving().current_call_input, w::CEILINGS.current_call_input);
+        assert_eq!(limits.receiving().call_input, w::CEILINGS.call_input);
     }
 }
 
