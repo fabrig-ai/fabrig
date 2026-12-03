@@ -84,8 +84,10 @@ is judged at its end by the tier that filed it. What waits is section
   alone: dropped, saying so. It stays uncleared, so it files nothing
   more until a run passes it (`red-findings.md`, section 7).
 - **Blamed wrongly:** moved with `blame` (section 3), then sorted as
-  above. Suspected blame is confirmed or moved before any repair: the
-  charter says so; `repair` doesn't refuse it.
+  above. The triager reads the finding's current blame, not just its
+  filing body. It keeps `owned` or `moved` blame if still right and
+  confirms or moves `suspected` blame on evidence before any repair:
+  the charter says so; `repair` doesn't refuse it.
 - **A culprit still live,** a goal whose changes land straight into
   main, may have its red routed to it (`findings.md`, section 6), as
   news would have reached it; it is judged at its end (section 5).
@@ -100,7 +102,11 @@ is judged at its end by the tier that filed it. What waits is section
   section 1) holds as a landing of the finding's repository on the
   branch its tier follows. The finding's blame then names that landing
   alone, with its members' goals, milestones and persons as filing
-  takes them (`red-findings.md`, section 3).
+  takes them (`red-findings.md`, section 3). If the log no longer holds
+  the commit, the act can name it only when it is the finding's sole
+  `owned` or `moved` landing. It then keeps that landing's recorded goals,
+  milestones and persons. A tier must still follow a branch, and a
+  landing the log holds on another branch is refused.
 - **To none:** no landing.
 - **Either way** its strength becomes `moved`, and the move's author
   (the acting task or party) and its why, 1 to 200 bytes in a line, are
@@ -614,7 +620,10 @@ the root's world (`temper-engine-domain-world`):
   past `repair_deadline` ends failed and is judged; a finding routed by
   `route` is judged at its goal's end;
 - blame: `blame` moves a finding's blame to another landing or to
-  none, its strength `moved`, its mover and why kept;
+  none, its strength `moved`, its mover and why kept; after the log
+  drops a commit, confirming its `owned` or `moved` attribution keeps
+  the finding's recorded goals, but suspected or changed attribution
+  to a dropped commit is refused;
 - the class: on the stock tables, the triager's `repair` makes its goal
   and writes its Decided-for-you row naming the goal, with no `decided`
   called, its question the words' title line and `?` and its `why` the

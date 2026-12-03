@@ -405,21 +405,47 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
     assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ntier nightly, no longer run\n\nreproduce".as_bytes());
 }
 
-#[test]
-fn finding_show_separates_the_body_and_outlook() {
-    let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+fn show_red(blame: Option<f::FindingBlame>, body: &[u8], outlook: &[u8]) -> smith_domain_run::HostAnswer {
+    let finding =
+        f::FindingAnswer { row: row(12), body: body.into(), filer: f::Filer::Task(2), blame, outlook: outlook.into() };
+    answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
         project: 3,
         number: 12,
-        finding: Some(Box::new(f::FindingAnswer {
-            row: row(12),
-            body: b"reproduce".as_slice().into(),
-            filer: f::Filer::Task(2),
-            blame: None,
-            outlook: b"Repair: you decide\nAttempts: 0 of 2".as_slice().into(),
-        })),
-    })));
+        finding: Some(Box::new(finding)),
+    })))
+}
+
+#[test]
+fn finding_show_separates_the_body_and_outlook() {
+    let shown = show_red(None, b"reproduce", b"Repair: you decide\nAttempts: 0 of 2");
     assert!(!shown.error());
     assert!(shown.text().ends_with(b"\n\nreproduce\n\nRepair: you decide\nAttempts: 0 of 2"));
+}
+
+#[test]
+fn finding_show_distinguishes_current_blame_from_the_filing_body() {
+    const CULPRIT: u64 = 91;
+    let landing = f::BlamedLanding {
+        commit: [0xab; 32],
+        goals: Box::new([f::BlamedGoal { goal: CULPRIT, milestone: None, person: None }]),
+    };
+    let moved = f::BlameMove { by: f::Filer::Task(40), why: b"better evidence".as_slice().into() };
+    let body = b"Suspected: 2 landings.";
+    let shown = show_red(
+        Some(f::FindingBlame { strength: f::BlameStrength::Moved, landings: Box::new([landing]), moved: Some(moved) }),
+        body,
+        b"",
+    );
+    assert!(!shown.error());
+    assert!(
+        shown.text().ends_with(
+            concat!(
+                "\nblame: moved, landing abababababababababababababababababababababababababababababababab: goal 91",
+                "\n\nSuspected: 2 landings.",
+            )
+            .as_bytes()
+        )
+    );
 }
 
 #[test]
