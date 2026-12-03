@@ -389,6 +389,7 @@ fn task_with_lineage(
                 name: recipes.name.clone(),
                 source: recipes.source.clone(),
                 revision: recipes.revision,
+                shown: recipes.shown.clone(),
             }),
             None => None,
         },

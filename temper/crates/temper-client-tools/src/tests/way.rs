@@ -597,8 +597,12 @@ fn task_show_prints_a_way_only_for_work_members() {
         if member {
             task.work = task.chip.task;
             task.recipe = Some(b"producer".as_slice().into());
-            task.recipes =
-                Some(c::WorkRecipes { name: NAME.as_bytes().into(), source: SOURCE.into(), revision: REVISION });
+            task.recipes = Some(c::WorkRecipes {
+                name: NAME.as_bytes().into(),
+                source: SOURCE.into(),
+                revision: REVISION,
+                shown: Box::new([]),
+            });
         }
         root.serve(call, f::task_result(task));
         let answer = root.answer(call).expect("task show");
@@ -614,7 +618,12 @@ fn task_show_prints_the_chat_source_instead_of_a_way() {
     let (mut root, call, mut task) = f::task_read();
     task.work = task.chip.task;
     task.recipe = Some(b"chat".as_slice().into());
-    task.recipes = Some(c::WorkRecipes { name: b"chat".as_slice().into(), source: SOURCE.into(), revision: REVISION });
+    task.recipes = Some(c::WorkRecipes {
+        name: b"chat".as_slice().into(),
+        source: SOURCE.into(),
+        revision: REVISION,
+        shown: Box::new([]),
+    });
     root.serve(call, f::task_result(task));
     let answer = root.answer(call).expect("task show");
     assert!(skein_lib::bytes::find(&answer.stdout, b"\nchat: shop/.temper/ways\n").is_some());

@@ -9,6 +9,7 @@ pub type Parameters = Box<[Parameter]>;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Recipes {
     pub name: Name,
+    pub shown: Box<[u8]>,
     pub source: Box<[u8]>,
     pub revision: u64,
     pub parameters: Parameters,
@@ -128,6 +129,8 @@ pub struct RecipeFault {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum InvalidRecipe {
     Name,
+    ShownBound,
+    ShownText,
     Source,
     Count,
     Duplicate,
@@ -147,6 +150,8 @@ pub enum MoveRefusal {
 
 /// The byte bound for a charter, template or policy's name (jig/docs/design/domain/engine/settings.md, 1).
 pub const NAME_BYTES: u32 = 32;
+/// The byte bound for a work's recipe set display name (jig/docs/design/domain/tasks/recipes.md, 2).
+pub const SHOWN_BYTES: u32 = 120;
 /// The byte bound for a work's recipe source (jig/docs/design/domain/tasks/recipes.md, 2).
 pub const SOURCE_BYTES: u32 = 256;
 
@@ -190,6 +195,8 @@ impl InvalidRecipe {
     pub const fn words(self) -> &'static [u8] {
         match self {
             Self::Name => b"invalid name",
+            Self::ShownBound => b"shown name exceeds its bound",
+            Self::ShownText => b"shown name is not UTF-8",
             Self::Source => b"source exceeds its bound",
             Self::Count => b"recipe count is outside 1 to 8",
             Self::Duplicate => b"repeated recipe name",

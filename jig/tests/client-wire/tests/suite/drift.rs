@@ -117,6 +117,46 @@ fn the_previous_task_layout_defaults_received_questions() {
 }
 
 #[test]
+fn the_previous_task_layout_defaults_the_recipe_shown_name() {
+    use jig_client_protocol_wire as w;
+    use skein_codec::{layout, schema};
+    use skein_lib::{Buffer, Reader};
+
+    let text = w::CLIENT_SCHEMA;
+    let (before, rest) = text.split_once("\nrecord WorkRecipes {").expect("work recipes declaration");
+    let (_, after) = rest.split_once('\n').expect("rest of the client text");
+    let previous_text =
+        format!("{before}\nrecord WorkRecipes {{ name: text 32 source: bytes 256 revision: u64 }}\n{after}");
+    let previous = schema::parse(previous_text.as_bytes()).expect("previous client layout");
+    let current = schema::parse(text.as_bytes()).expect("current client layout");
+    let old = previous.root(b"Task", None).expect("previous task root");
+    let new = current.root(b"Task", None).expect("current task root");
+    let write_previous = layout::Plan::between(layout::Mode::Read, &current, new, &[], &previous, old, &[])
+        .expect("the previous task layout can omit the shown name");
+    let read_previous =
+        layout::Plan::derive(&previous, old, &[], &current, new, &[]).expect("the recipe shown name has a default");
+
+    let mut task = jig_client_test_records::task_record();
+    task.recipes = Some(w::WorkRecipes {
+        name: b"review".as_slice().into(),
+        source: b"stock".as_slice().into(),
+        revision: 1,
+        shown: b"Review".as_slice().into(),
+    });
+    let bytes = task.encode(&w::CEILINGS).expect("task with recipes fits");
+    let capacity = u32::try_from(bytes.len()).unwrap();
+    let mut previous_bytes = Buffer::with_capacity(capacity);
+    let mut current_bytes = Buffer::with_capacity(capacity);
+    let mut work = layout::Workspace::new();
+    assert!(work.fit(&write_previous));
+    write_previous.convert(&bytes, &mut previous_bytes, &mut work).expect("write the previous task");
+    assert!(work.fit(&read_previous));
+    read_previous.convert(previous_bytes.as_slice(), &mut current_bytes, &mut work).expect("read the previous task");
+    task.recipes.as_mut().expect("fixture recipes").shown = Box::new([]);
+    assert_eq!(w::Task::decode(&w::CEILINGS, &mut Reader::new(current_bytes.as_slice())), Ok(task));
+}
+
+#[test]
 fn a_wait_with_each_deferral_condition_round_trips() {
     use jig_client_protocol_wire as w;
     use skein_lib::Reader;

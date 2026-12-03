@@ -116,7 +116,7 @@ record RecipeSymbol { connector: u16 symbol: u16 }
 record RecipeTemplate { executor: RecipeExecutor contract: Contract shallower: u32 budget: RecipeBudget deadline: RecipeDeadline tracked: option u32 flags: Flags label: u32 grace: option duration llm: option LlmChoice resources: list 32 RecipeSymbol wake: option WakePolicy }
 record RecipeEdge { recipe: bytes 32 at_most: option u32 }
 record Recipe { name: bytes 32 template: RecipeTemplate delegates: list 8 RecipeEdge gathers: option bytes 32 parameters: list 64 Parameter }
-record Recipes { name: bytes 32 source: bytes 256 revision: u64 parameters: list 64 Parameter recipes: list 8 Recipe }
+record Recipes { name: bytes 32 shown: bytes 120 = 0x source: bytes 256 revision: u64 parameters: list 64 Parameter recipes: list 8 Recipe }
 record RecipeCount { recipe: bytes 32 made: u32 }
 record WorkRecord { root: u64 project: u32 charters: u64 start: bytes 32 recipes: Recipes }
 record WorkStamp { work: u64 recipe: option bytes 32 counts: list 8192 RecipeCount }

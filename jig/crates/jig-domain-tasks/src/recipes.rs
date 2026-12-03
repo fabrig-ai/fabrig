@@ -7,7 +7,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 pub use jig_domain_contract::recipes::Edge;
-use jig_domain_contract::recipes::{NAME_BYTES, SOURCE_BYTES, is_name};
+use jig_domain_contract::recipes::{NAME_BYTES, SHOWN_BYTES, SOURCE_BYTES, is_name};
 use skein_lib::{Env, List, Queue, bytes::concat, usize_of};
 
 const RECIPES: usize = 8;
@@ -140,6 +140,12 @@ fn valid_recipes_at(limits: &Limits, recipes: &Recipes, report_floor: u32) -> Re
     use InvalidRecipe as Fault;
     if !is_name(&recipes.name) {
         return Err(invalid(None, Fault::Name));
+    }
+    if recipes.shown.len() > usize_of(SHOWN_BYTES) {
+        return Err(invalid(None, Fault::ShownBound));
+    }
+    if !skein_lib::bytes::is_utf8(&recipes.shown) {
+        return Err(invalid(None, Fault::ShownText));
     }
     if recipes.source.len() > usize_of(SOURCE_BYTES) {
         return Err(invalid(None, Fault::Source));

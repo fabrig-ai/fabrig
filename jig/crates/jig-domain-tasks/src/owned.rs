@@ -602,6 +602,7 @@ fn recipes_bytes(recipes: Option<&crate::Recipes>) -> Option<u64> {
     let mut owned = bytes(size_of::<crate::Recipes>())?
         .checked_add(bytes(size_of_val(recipes.recipes.as_ref()))?)?
         .checked_add(bytes(recipes.name.len())?)?
+        .checked_add(bytes(recipes.shown.len())?)?
         .checked_add(bytes(recipes.source.len())?)?
         .checked_add(recipe_parameters(&recipes.parameters)?)?;
     for recipe in &recipes.recipes {

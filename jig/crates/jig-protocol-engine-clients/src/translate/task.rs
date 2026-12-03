@@ -266,6 +266,7 @@ pub fn document(value: &d::Task, models: &[crate::Model], limits: &w::Limits) ->
                 name: recipes.name.clone(),
                 source: recipes.source.clone(),
                 revision: recipes.revision,
+                shown: recipes.shown.clone(),
             }),
             None => None,
         },

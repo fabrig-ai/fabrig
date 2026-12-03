@@ -1482,13 +1482,14 @@ pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &mut crate::c
 }
 
 pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Recipes, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Recipes { name: field_000000, source: field_000001, revision: field_000002, parameters: field_000003, recipes: field_000004 } = value;
+    let jig_domain_core_vocabulary::tasks::Recipes { name: field_000000, shown: field_000001, source: field_000002, revision: field_000003, parameters: field_000004, recipes: field_000005 } = value;
     Ok(crate::tasks_v13::Recipes {
         name: field_000000.clone(),
-        source: field_000001.clone(),
-        revision: *field_000002,
+        shown: field_000001.clone(),
+        source: field_000002.clone(),
+        revision: *field_000003,
         parameters: {
-            let source = field_000003;
+            let source = field_000004;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPES_PARAMETERS.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -1498,7 +1499,7 @@ pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, con
             translated
         },
         recipes: {
-            let source = field_000004;
+            let source = field_000005;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPES_RECIPES.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -1511,13 +1512,14 @@ pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, con
 }
 
 pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Recipes, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Recipes { name: field_000000, source: field_000001, revision: field_000002, parameters: field_000003, recipes: field_000004 } = record;
+    let crate::tasks_v13::Recipes { name: field_000000, shown: field_000001, source: field_000002, revision: field_000003, parameters: field_000004, recipes: field_000005 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Recipes {
         name: field_000000,
-        source: field_000001,
-        revision: field_000002,
+        shown: field_000001,
+        source: field_000002,
+        revision: field_000003,
         parameters: {
-            let source = field_000003;
+            let source = field_000004;
             let count = source.len();
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {
@@ -1527,7 +1529,7 @@ pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &mut crate:
             Box::from(translated)
         },
         recipes: {
-            let source = field_000004;
+            let source = field_000005;
             let count = source.len();
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {

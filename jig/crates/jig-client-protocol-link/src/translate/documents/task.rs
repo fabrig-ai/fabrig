@@ -187,9 +187,12 @@ pub(crate) fn task_from_record(value: w::Task, limits: &Limits) -> Result<c::Tas
         work: value.work,
         recipe: value.recipe,
         recipes: match value.recipes {
-            Some(recipes) => {
-                Some(c::WorkRecipes { name: recipes.name, source: recipes.source, revision: recipes.revision })
-            }
+            Some(recipes) => Some(c::WorkRecipes {
+                name: recipes.name,
+                source: recipes.source,
+                revision: recipes.revision,
+                shown: recipes.shown,
+            }),
             None => None,
         },
         tasks_left: value.tasks_left,

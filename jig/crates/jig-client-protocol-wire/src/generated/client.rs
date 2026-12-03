@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x6f, 0xe8, 0x18, 0x59, 0xaa, 0x3c, 0x9f, 0x56, 0x07, 0x93, 0x6a, 0x69, 0x99, 0x99, 0x7e, 0xec, 0x03, 0xa7, 0xf6,
-    0x6f, 0x10, 0x95, 0xe5, 0x6e, 0x43, 0x38, 0xd3, 0xfa, 0x51, 0xb0, 0x43, 0x06,
+    0x2f, 0xaf, 0xed, 0x88, 0x93, 0x1f, 0xb6, 0x11, 0x11, 0x01, 0x69, 0x7d, 0x27, 0xa9, 0xa0, 0x91, 0xb5, 0x71, 0x2a,
+    0xbe, 0x45, 0x4b, 0x4a, 0x1f, 0x98, 0xd7, 0x0c, 0xc7, 0xcb, 0x35, 0xe0, 0xbc,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -223,6 +223,7 @@ pub struct Limits {
     pub unread_words_head: u32,
     pub work_recipes_name: u32,
     pub work_recipes_source: u32,
+    pub work_recipes_shown: u32,
     pub task_waits: u32,
     pub task_lineage_chips: u32,
     pub task_inputs: u32,
@@ -657,6 +658,7 @@ pub const CEILINGS: Limits = Limits {
     unread_words_head: 256,
     work_recipes_name: 32,
     work_recipes_source: 256,
+    work_recipes_shown: 120,
     task_waits: 32,
     task_lineage_chips: 16_777_216,
     task_inputs: 16_777_216,
@@ -1091,6 +1093,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "unread_words_head",
     "work_recipes_name",
     "work_recipes_source",
+    "work_recipes_shown",
     "task_waits",
     "task_lineage_chips",
     "task_inputs",
@@ -1529,6 +1532,7 @@ impl Limits {
             self.unread_words_head,
             self.work_recipes_name,
             self.work_recipes_source,
+            self.work_recipes_shown,
             self.task_waits,
             self.task_lineage_chips,
             self.task_inputs,
@@ -1968,6 +1972,7 @@ impl Limits {
             unread_words_head: self.unread_words_head.min(most),
             work_recipes_name: self.work_recipes_name.min(most),
             work_recipes_source: self.work_recipes_source.min(most),
+            work_recipes_shown: self.work_recipes_shown.min(most),
             task_waits: self.task_waits.min(most),
             task_lineage_chips: self.task_lineage_chips.min(most),
             task_inputs: self.task_inputs.min(most),
@@ -2415,6 +2420,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::UNREAD_WORDS_HEAD,
     paths::WORK_RECIPES_NAME,
     paths::WORK_RECIPES_SOURCE,
+    paths::WORK_RECIPES_SHOWN,
     paths::TASK_WAITS,
     paths::TASK_LINEAGE_CHIPS,
     paths::TASK_INPUTS,
@@ -4817,6 +4823,7 @@ pub mod paths {
     pub const WORK_RECIPES_NAME: Path = Path::new("WorkRecipes.name");
     pub const WORK_RECIPES_SOURCE: Path = Path::new("WorkRecipes.source");
     pub const WORK_RECIPES_REVISION: Path = Path::new("WorkRecipes.revision");
+    pub const WORK_RECIPES_SHOWN: Path = Path::new("WorkRecipes.shown");
     pub const WORK_RECIPES_TAIL: Path = Path::new("WorkRecipes (tail)");
     pub const TASK_CONCLUDED: Path = Path::new("Task.concluded");
     pub const TASK_TALK: Path = Path::new("Task.talk");
@@ -50508,6 +50515,7 @@ pub struct WorkRecipes {
     pub name: Box<[u8]>,
     pub source: Box<[u8]>,
     pub revision: u64,
+    pub shown: Box<[u8]>,
 }
 
 // Record: WorkRecipes.
@@ -50516,11 +50524,12 @@ impl WorkRecipes {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_recipes_name) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_recipes_source) },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_recipes_shown) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for WorkRecipes {
@@ -50548,6 +50557,7 @@ impl Record for WorkRecipes {
         field::write(field::Text { limit: limits.work_recipes_name.min(CEILINGS.work_recipes_name) }, &self.name, limits, out, paths::WORK_RECIPES_NAME)?;
         field::write(field::Bytes { limit: limits.work_recipes_source.min(CEILINGS.work_recipes_source) }, &self.source, limits, out, paths::WORK_RECIPES_SOURCE)?;
         field::write(field::U64, &self.revision, limits, out, paths::WORK_RECIPES_REVISION)?;
+        field::write(field::Text { limit: limits.work_recipes_shown.min(CEILINGS.work_recipes_shown) }, &self.shown, limits, out, paths::WORK_RECIPES_SHOWN)?;
         Ok(())
     }
 
@@ -50556,6 +50566,7 @@ impl Record for WorkRecipes {
             name: field::read(field::Text { limit: limits.work_recipes_name.min(CEILINGS.work_recipes_name) }, limits, reader, paths::WORK_RECIPES_NAME)?,
             source: field::read(field::Bytes { limit: limits.work_recipes_source.min(CEILINGS.work_recipes_source) }, limits, reader, paths::WORK_RECIPES_SOURCE)?,
             revision: field::read(field::U64, limits, reader, paths::WORK_RECIPES_REVISION)?,
+            shown: field::read(field::Text { limit: limits.work_recipes_shown.min(CEILINGS.work_recipes_shown) }, limits, reader, paths::WORK_RECIPES_SHOWN)?,
         })
     }
 }
@@ -50705,7 +50716,7 @@ impl Task {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1151;
+    pub const ENCODED_AT_ZERO: u64 = 1155;
 }
 
 impl Record for Task {
@@ -52626,7 +52637,7 @@ impl Escalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1155;
+    pub const ENCODED_AT_ZERO: u64 = 1159;
 }
 
 impl Record for Escalation {
@@ -53173,7 +53184,7 @@ impl Card {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1156;
+    pub const ENCODED_AT_ZERO: u64 = 1160;
 }
 
 impl Record for Card {
@@ -53269,7 +53280,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1604;
+    pub const ENCODED_AT_ZERO: u64 = 1608;
 }
 
 impl Record for InboxEntry {
@@ -54080,7 +54091,7 @@ impl EndedValueTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1251;
+    pub const ENCODED_AT_ZERO: u64 = 1255;
 }
 
 impl Record for EndedValueTask {
@@ -55120,7 +55131,7 @@ impl EndedValueEscalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1263;
+    pub const ENCODED_AT_ZERO: u64 = 1267;
 }
 
 impl Record for EndedValueEscalation {
@@ -55298,7 +55309,7 @@ impl EndedValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1264;
+    pub const ENCODED_AT_ZERO: u64 = 1268;
 }
 
 impl Record for EndedValue {
@@ -55369,7 +55380,7 @@ impl Ended {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1301;
+    pub const ENCODED_AT_ZERO: u64 = 1305;
 }
 
 impl Record for Ended {
@@ -75398,7 +75409,7 @@ impl ReadValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1302;
+    pub const ENCODED_AT_ZERO: u64 = 1306;
 }
 
 impl Record for ReadValue {
@@ -75817,7 +75828,7 @@ impl DeliveryValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1152;
+    pub const ENCODED_AT_ZERO: u64 = 1156;
 }
 
 impl Record for DeliveryValue {
@@ -77541,6 +77552,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.unread_words_head,
     CEILINGS.work_recipes_name,
     CEILINGS.work_recipes_source,
+    CEILINGS.work_recipes_shown,
     CEILINGS.task_waits,
     CEILINGS.task_lineage_chips,
     CEILINGS.task_inputs,

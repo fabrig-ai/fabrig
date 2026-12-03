@@ -819,6 +819,7 @@ fn work_recipes(start: tasks::Recipe, child: tasks::Recipe) -> tasks::Recipes {
     start.delegates = Box::new([tasks::recipes::Edge { recipe: child.name.clone(), at_most: Some(2) }]);
     tasks::Recipes {
         name: b"sample".as_slice().into(),
+        shown: b"Change".as_slice().into(),
         source: b"opaque application source".as_slice().into(),
         revision: 1,
         parameters: Box::new([]),
@@ -918,6 +919,31 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     let metadata = doc.recipes.expect("work metadata");
     assert_eq!((doc.work, doc.recipe), (CHILD, Some(b"start".as_slice().into())));
     assert_eq!((metadata.name, metadata.source, metadata.revision), (recipes.name, recipes.source, recipes.revision));
+    assert_eq!(metadata.shown.as_ref(), b"Change");
+}
+
+#[test]
+fn a_work_root_reads_the_moved_shown_name() {
+    const MOVED_REVISION: u64 = 2;
+    let (mut core, mut env) = fixture(&[]);
+    env.limits.documents.executors = 4;
+    let mut root = maker(&core, Executor::Agent { charter: 1 });
+    let mut recipes =
+        work_recipes(recipe(b"start", 1, root.contract.clone()), recipe(b"child", 2, delegate(&core).contract));
+    root.recipe = Some(b"start".as_slice().into());
+    root.recipes = Some(Box::new(recipes.clone()));
+    parent(&mut core, &env, root);
+
+    recipes.revision = MOVED_REVISION;
+    recipes.shown = b"Fix".as_slice().into();
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Application(application::In::MoveRecipes { root: PARENT, recipes: Box::new(recipes) }),
+    ));
+    let row = core.tasks.task(PARENT).expect("live work root");
+    let doc = task_from_row(&core, &env.limits, 1, row, env.wall).expect("party reads its work");
+    assert_eq!(doc.recipes.expect("work metadata").shown.as_ref(), b"Fix");
 }
 
 fn project_facts(facts: &contract::settings::Facts) -> &contract::settings::Project {

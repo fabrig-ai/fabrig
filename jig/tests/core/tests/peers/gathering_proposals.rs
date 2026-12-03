@@ -15,6 +15,7 @@ const SEED: u64 = 462;
 const ROOT_RECIPE: &[u8] = b"gather";
 const WORDS: &[u8] = b"Read the two reports";
 const WAY: &[u8] = b"reports";
+const SHOWN: &[u8] = b"Read reports";
 const SOURCE: &[u8] = b"a work's method";
 const REVISION: u64 = 41;
 const GATHERING: tasks::Executor = tasks::Executor::Procedure { connector: core::RECURRING, code: core::GATHERING };
@@ -63,6 +64,7 @@ fn gathering(world: &World, budget: tasks::TemplateBudget) -> core::Delegate {
     };
     member.recipes = Some(Box::new(tasks::Recipes {
         name: WAY.into(),
+        shown: SHOWN.into(),
         source: SOURCE.into(),
         revision: REVISION,
         parameters: Box::new([]),
@@ -140,7 +142,10 @@ fn an_application_gathering_uses_its_accepters_pool_after_restart() {
     assert_eq!((live.requester, live.funder, live.numbers.budget), (tasks::Party::Person(person), funder, cap));
     assert_eq!((live.work, live.recipe.as_deref()), (task, Some(ROOT_RECIPE)));
     let held = world.domain.core().work(task).expect("retained work recipes");
-    assert_eq!((held.name.as_ref(), held.source.as_ref(), held.revision), (WAY, SOURCE, REVISION));
+    assert_eq!(
+        (held.name.as_ref(), held.shown.as_ref(), held.source.as_ref(), held.revision),
+        (WAY, SHOWN, SOURCE, REVISION)
+    );
     assert_eq!(held.named(ROOT_RECIPE).expect("root recipe").template.budget, tasks::TemplateBudget::Given);
 }
 

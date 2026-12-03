@@ -63,6 +63,7 @@ fn lineage_names_requesters_and_their_work_nearest_first() {
     let procedure = tasks::RecipeExecutor::Procedure { connector: 2, code: 1 };
     root.recipes = Some(Box::new(tasks::Recipes {
         name: b"sample".as_slice().into(),
+        shown: Box::new([]),
         source: b"example work".as_slice().into(),
         revision: 8,
         parameters: Box::new([]),
@@ -351,6 +352,7 @@ fn a_closer_sees_the_goals_recipe_and_bound_charters() {
     start.template.tracked = goal.tracked;
     goal.recipes = Some(Box::new(tasks::Recipes {
         name: WAY.into(),
+        shown: Box::new([]),
         source: b"closable work".as_slice().into(),
         revision: RECIPES,
         parameters: Box::new([]),
