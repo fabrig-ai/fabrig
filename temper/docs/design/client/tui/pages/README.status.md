@@ -1,10 +1,17 @@
 # pages: status
 
-2026-12-02. Where the tree's code lags or departs from [README.md](README.md).
+2026-12-03. Where the tree's code lags or departs from [README.md](README.md).
 
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
+- **Not yet:** 1, *The quiet line*: on the launchpad the count is
+  across the person's projects (`Session::count_across`); 2, *The
+  TUI's own commands*: `/needs` is offered while Needs you stands [in
+  flight: change 31353].
+- **Not yet:** 2, *The TUI's own commands*, *`/project`* and *Words
+  after a command that takes none*: no `/project` [in flight: change
+  31355].
 - **Not yet:** 2, *`/quit`*: the commands reference's notes for bare
   `temper` (`temper-shell`'s `rows.rs`, printed into
   `../../../../../crates/temper-docs/help/reference/commands.md` and held by `temper-box-shell`'s

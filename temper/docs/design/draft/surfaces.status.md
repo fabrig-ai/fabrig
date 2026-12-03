@@ -1,6 +1,6 @@
 # surfaces: status
 
-2026-11-27. Where the design lags or departs from [surfaces.md](surfaces.md).
+2026-12-03. Where the design lags or departs from [surfaces.md](surfaces.md).
 
 - **Design lags:**
   - 3: `../client/pages/home.md`, 1, *Home on All projects*, has no owners'
