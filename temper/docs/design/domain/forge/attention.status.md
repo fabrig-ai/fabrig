@@ -2,8 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [attention.md](attention.md).
 
-- **Not yet:** 2, *Its document*: no `writing_since`, the wall at which
-  the watcher's run in flight began [in flight: change 31859].
 
 
 - **Not yet:** 2: a landing is marked the main one by the forge's
