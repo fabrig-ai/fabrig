@@ -15,7 +15,7 @@ use temper_engine_domain_reporting::host_reads;
 
 pub use temper_engine_domain_boundary::{AskHow, HostDelivery, HostRequest};
 
-use temper_engine_domain_reporting::calls::{self, ChangeChoice, JigCall, JigRender};
+use temper_engine_domain_reporting::calls::{self, ChangeChoice, JigCall, JigRender, WorkView};
 pub(crate) use temper_engine_domain_reporting::calls::{DocumentFlight, Flight, FlightRender, Staged};
 
 pub(super) fn jig_call(
@@ -41,7 +41,7 @@ pub(super) fn jig_call(
         // While the forge settles, take up live calls only to answer busy.
         // Staging the refusal preserves the fleet's envelope fence first.
         let body = Call { completion, position, tool: crate::Tool::Unavailable };
-        call.decoded = stage(domain, channel.0, key.task, key.attempt, &call.name, &call.tool, body);
+        call.decoded = stage(domain, channel.0, key.task, key.attempt, (&call.name, &call.tool, false), body);
         let outputs = super::forge_route::step_engine(domain, env, engine::Event::Host(channel, host::In::Call(call)));
         super::route_engine_requests(domain, env, decision, outputs);
         return;
@@ -101,7 +101,7 @@ pub(super) fn bind_jig(domain: &mut Domain, to: ReplyTo, key: CallKey) -> ReplyT
 }
 
 pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
-    let IncomingCall { run, attempt, name, tool, input, writes, deadline, decoded } = call;
+    let IncomingCall { run, attempt, name, tool, input, writes, deadline, decoded, start_contract } = call;
     let status = if let Some(run) = domain.claimed_run(run.raw(), attempt.raw()) {
         super::forge_route::status_route::status_agent(run.executor)
     } else {
@@ -110,7 +110,7 @@ pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
     let decoded = match decoded {
         CallInput::Tool(Call { tool: crate::Tool::See { .. }, .. }) if status => {
             let CallInput::Tool(body) = decoded else { unreachable!("see call") };
-            stage(domain, channel, run.raw(), attempt.raw(), &name, &tool, body)
+            stage(domain, channel, run.raw(), attempt.raw(), (&name, &tool, start_contract), body)
         }
         CallInput::Jig { .. } | CallInput::Tool(_) if status => host::Decoded::Answered(SettledAnswer::Host {
             error: true,
@@ -122,7 +122,7 @@ pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
             domain.work.push(Work::JigCall { channel, call, from });
             return;
         }
-        CallInput::Tool(body) => stage(domain, channel, run.raw(), attempt.raw(), &name, &tool, body),
+        CallInput::Tool(body) => stage(domain, channel, run.raw(), attempt.raw(), (&name, &tool, start_contract), body),
     };
     domain.work.push(Work::Engine(engine::Event::Host(
         Channel(channel),
@@ -135,8 +135,7 @@ fn stage(
     channel: Token,
     task: u64,
     attempt: u64,
-    name: &[u8],
-    tool: &[u8],
+    (name, tool, start_contract): (&[u8], &[u8], bool),
     body: Call,
 ) -> host::Decoded {
     let body = super::checked_call(body, &domain.limits);
@@ -166,7 +165,16 @@ fn stage(
         .host_calls
         .stage(
             owner,
-            Staged { task, attempt, name: name.into(), tool: tool.into(), body, reply_bound, first_read_check },
+            Staged {
+                task,
+                attempt,
+                name: name.into(),
+                tool: tool.into(),
+                body,
+                reply_bound,
+                first_read_check,
+                start_contract,
+            },
         )
         .expect("the staged call lives only through its fence");
     host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks, answers }
@@ -350,7 +358,7 @@ pub(super) fn take_up(
     let requests::Ask::Call { owner, to, key, caller, disposition, named_tasks, deadline, answering } = ask else {
         unreachable!("call take-up")
     };
-    let Staged { name, tool, body, reply_bound, .. } =
+    let Staged { name, tool, body, reply_bound, start_contract, .. } =
         domain.host_calls.take_staged(&owner).expect("take up the one staged call");
     if domain.settling.active() || domain.stopping {
         crate::stopping::call(domain, to);
@@ -377,7 +385,15 @@ pub(super) fn take_up(
     }
     flight.reply_bound = reply_bound;
     flight.how = call_how(&caller);
-    flight.work_member = caller.context.recipes.is_some();
+    let offers_start =
+        start_contract && caller.tools.0 & caller.context.authority.tools.0 & caller.tool_families.delegate.0 != 0;
+    flight.work =
+        match (caller.context.recipes.is_some(), offers_start, caller.context.ended_by == ops::EndedBy::Standing) {
+            (true, true, _) => WorkView::RecipeStart,
+            (true, false, _) => WorkView::LegacyMember,
+            (false, true, true) => WorkView::StandingStart,
+            (false, true, false) | (false, false, _) => WorkView::Plain,
+        };
     assert!(domain.host_calls.begin_render(right, flight).is_ok(), "typed flights fit fleet calls");
     if disposition == requests::Disposition::Fresh && !admit_archive(domain, right, key, &body.tool) {
         return;
@@ -405,7 +421,17 @@ pub(super) fn take_up(
             checked: None,
         }))
     } else if let crate::Tool::Change { changes } = &body.tool {
-        change_choice(domain, caller.delegation.project, changes)
+        let mut calls = List::with_capacity(u32::try_from(changes.len()).expect("admitted change batch"));
+        for change in changes {
+            calls.push(change).expect("one call per change");
+        }
+        change_choice(domain, caller.delegation.project, calls.as_slice())
+    } else if let crate::Tool::Start { batch } = &body.tool {
+        let mut calls = List::with_capacity(u32::try_from(batch.len()).expect("admitted start batch"));
+        for start in batch {
+            calls.push(&start.call).expect("one call per start");
+        }
+        change_choice(domain, caller.delegation.project, calls.as_slice())
     } else if let crate::Tool::Delegate { .. } = &body.tool {
         FlightRender::PersonRoles(Box::new([]))
     } else if let crate::Tool::Amend { amendment, .. } = &body.tool {
@@ -439,7 +465,7 @@ fn call_how(caller: &requests::Caller) -> AskHow {
     }
 }
 
-fn change_choice(domain: &Domain, project: u32, changes: &[crate::ChangeCall]) -> FlightRender {
+fn change_choice(domain: &Domain, project: u32, changes: &[&crate::ChangeCall]) -> FlightRender {
     let mut producers = List::with_capacity(u32::try_from(changes.len()).expect("admitted change batch"));
     for change in changes {
         let charter = change.producer.unwrap_or(domain.forge.charters().change);
@@ -567,6 +593,7 @@ pub(crate) fn read(domain: &mut Domain, to: ReplyTo, answer: CallAnswer) {
         job: flight.job,
         page: flight.page,
         ask: AskHow::None,
+        start_view: false,
         answer,
     })));
     assert!(super::now(domain, request), "read render door reserved");

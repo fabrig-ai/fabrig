@@ -25,8 +25,9 @@ fn decided(tool: &[u8], json: &[u8]) -> Result<engine::Call, Problem> {
     }
 }
 
-fn assignment() -> engine::Assignment {
+pub(super) fn assignment() -> engine::Assignment {
     engine::Assignment {
+        in_work: false,
         task: 23,
         attempt: 7,
         conversation: 7,
@@ -188,7 +189,13 @@ fn each_family_needs_both_charter_and_authority() {
         for (charter, authority, allowed) in
             [(family, all, true), (family, tasks::Tools(all.0 & !family.0), false), (tasks::Tools(0), all, false)]
         {
-            let offered = crate::calls::tools_for(Duration::from_secs(1), charter, authority, false, false);
+            let offered = crate::calls::tools_for(
+                Duration::from_secs(1),
+                charter,
+                authority,
+                crate::calls::WorkTools::Legacy,
+                false,
+            );
             let mut offered = offered.iter();
             if allowed {
                 for name in names {
@@ -211,7 +218,13 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
         (2_048, 1_024, &[]),
     ];
     for &(charter, authority, names) in rows {
-        let offered = crate::calls::tools_for(timeout, tasks::Tools(charter), tasks::Tools(authority), false, false);
+        let offered = crate::calls::tools_for(
+            timeout,
+            tasks::Tools(charter),
+            tasks::Tools(authority),
+            crate::calls::WorkTools::Legacy,
+            false,
+        );
         assert_eq!(offered.len(), names.len());
         for (tool, name) in offered.iter().zip(names) {
             assert_eq!(tool.name.as_ref(), *name);
@@ -228,7 +241,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
     }
     let all = engine::RunPolicy::EVERY_FAMILY;
     assert!(!engine::asking(all));
-    let offered = crate::calls::tools_for(timeout, all, all, false, false);
+    let offered = crate::calls::tools_for(timeout, all, all, crate::calls::WorkTools::Legacy, false);
     for name in [b"see".as_slice(), b"document", b"remember"] {
         assert!(declaration_named(&offered, name).is_none());
     }
@@ -245,7 +258,13 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
 
 #[test]
 fn stock_coder_and_goal_offers_follow_their_family_intersection() {
-    let coder = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(514), tasks::Tools(514), false, false);
+    let coder = crate::calls::tools_for(
+        Duration::from_secs(1),
+        tasks::Tools(514),
+        tasks::Tools(514),
+        crate::calls::WorkTools::Legacy,
+        false,
+    );
     assert_eq!(coder.len(), 8);
     for tool in &coder {
         assert!(
@@ -255,7 +274,13 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
                 || tool.name.starts_with(b"read_")
         );
     }
-    let goal = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(1_023), tasks::Tools(4_007), false, false);
+    let goal = crate::calls::tools_for(
+        Duration::from_secs(1),
+        tasks::Tools(1_023),
+        tasks::Tools(4_007),
+        crate::calls::WorkTools::Legacy,
+        false,
+    );
     for name in [b"decide".as_slice(), b"decide_escalation", b"withdraw", b"propose", b"effect_forge"] {
         assert!(declaration_named(&goal, name).is_none(), "{name:?}");
     }
@@ -267,7 +292,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
         Duration::from_secs(10),
         engine::RunPolicy::EVERY_FAMILY,
         tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0),
-        false,
+        crate::calls::WorkTools::Legacy,
         false,
     );
     let mut decided = None;
@@ -286,7 +311,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
         Duration::from_secs(10),
         engine::RunPolicy::EVERY_FAMILY,
         tasks::Tools(jig_domain_core::ToolFamilies::JIG.control.0),
-        false,
+        crate::calls::WorkTools::Legacy,
         false,
     );
     let decided = declaration_named(&control, b"decided").expect("control declaration");
@@ -2130,6 +2155,7 @@ fn change_decodes_a_plan_member_each() {
                 branch: None,
                 merge: None,
                 after: Box::new([engine::ChangeAfter::Task(4), engine::ChangeAfter::Name(b"w".as_slice().into())]),
+                after_present: true,
                 producer: None,
                 llm: engine::ChangeLlm::default(),
                 llm_present: false,
@@ -2340,6 +2366,7 @@ fn change_decodes_several_changes_in_order() {
             branch: None,
             merge: None,
             after: Box::new([engine::ChangeAfter::Task(1)]),
+            after_present: true,
             producer: None,
             llm: engine::ChangeLlm::default(),
             llm_present: false,
@@ -2640,14 +2667,16 @@ fn change_offers_its_plan_members_only_with_control() {
     let after = rest.strip_prefix(role_pointer).unwrap();
     let non_standing_plan = skein_lib::bytes::concat(&[before, after]);
     for standing in [false, true] {
-        for (authority, plan) in [(stock, false), (stock | 0b100, true)] {
-            let tool = change_offer(crate::calls::tools_for(
-                timeout,
-                engine::RunPolicy::EVERY_FAMILY,
-                tasks::Tools(authority),
-                standing,
-                false,
-            ));
+        for authority in [stock, stock | 0b100] {
+            let plan = authority & jig_domain_core::ToolFamilies::JIG.control.0 != 0;
+            let mut selected = None;
+            for spec in crate::calls::SPECS {
+                if spec.name == b"change" {
+                    selected = Some(spec);
+                    break;
+                }
+            }
+            let tool = crate::calls::declaration(selected.unwrap(), timeout, plan, standing);
             let schema = crate::json::parse(&tool.schema).expect("change schema");
             let properties = schema.required(b"properties").unwrap();
             assert_eq!(properties.field(b"changes").unwrap().is_some(), plan);
@@ -2971,6 +3000,7 @@ fn goal_and_change_decode_role_work_members() {
             engine::WorkApproval { role: 0, people: 1, freshness: engine::WorkFreshness::Clean },
             engine::WorkApproval { role: 42, people: 16, freshness: engine::WorkFreshness::Clean },
         ])),
+        ..engine::RoleWork::default()
     };
     let single = br#"{"words":"fix","way":"fast","ci":false,"up_to_date":true,"approvals":[{"role":"owner","people":1},{"role":42,"people":16}]}"#;
     let goal = decided(b"goal", single).unwrap();
@@ -3312,6 +3342,20 @@ fn an_authority_refusal_ends_with_no_separator() {
     };
     let rendered = crate::answer_for_tool(&denied, b"change", 1024, crate::ForgeReadBounds::STOCK);
     assert_eq!(rendered.text(), b"Authority refused: missing executor permission (task authority.delegation.kinds). For a change to a repository, call change with what to change.");
+}
+
+#[test]
+fn a_start_view_denial_points_to_start() {
+    use jig_domain_authority::{Answer, Finding, Source};
+    let denied = engine::CallAnswer::DelegationDenied {
+        answer: Answer::Refuse,
+        findings: Box::new([Finding::Executor { source: Source::Task, executor: None }]),
+    };
+    let rendered = crate::answer_for_tool(&denied, b"start", 1024, crate::ForgeReadBounds::STOCK);
+    assert_eq!(
+        rendered.text(),
+        b"Authority refused: missing executor permission (task authority.delegation.kinds). To start work, call start."
+    );
 }
 
 #[test]
@@ -3976,7 +4020,7 @@ fn task_reads_declare_read_effect_and_decode_continuations() {
             Duration::from_secs(10),
             engine::RunPolicy::EVERY_FAMILY,
             tasks::Tools(authority),
-            false,
+            crate::calls::WorkTools::Legacy,
             false,
         );
         let mut found = false;
@@ -4447,4 +4491,35 @@ fn task_reads_name_the_wait_hold_with_its_words() {
     assert!(!result.error());
     assert!(skein_lib::bytes::find(result.text(), b"Hold revision 9: wait past its bound\n").is_some());
     assert!(skein_lib::bytes::find(result.text(), WORDS).is_some());
+}
+
+#[test]
+fn start_decodes_one_batch_and_checks_its_boundaries() {
+    let body = decided(b"start", br#"{"batch":[{"words":"Fix","way":"change","priority":0,"deadline":60,"ci":false},{"words":"Read","recipe":"survey","agree":true}]}"#).unwrap();
+    let engine::Tool::Start { batch } = body.tool else { panic!("start") };
+    let [first, second] = batch.as_ref() else { panic!("two starts") };
+    assert_eq!(first.call.words.as_ref(), b"Fix");
+    assert_eq!(first.call.work.way.as_deref(), Some(b"change".as_slice()));
+    assert_eq!(first.call.work.priority, Some(0));
+    assert_eq!(first.call.work.deadline, Some(Duration::from_secs(60)));
+    assert_eq!(first.call.work.ci, Some(false));
+    assert_eq!(second.call.words.as_ref(), b"Read");
+    assert_eq!(second.call.recipe.as_deref(), Some(b"survey".as_slice()));
+    assert_eq!(second.agree, Some(true));
+    for (input, problem) in [
+        (br#"{"batch":[{"words":"Fix"}],"ci":true,"way":"change"}"#.as_slice(), Problem::BesideStart(b"way")),
+        (br#"{"batch":[{"words":"Fix"}],"words":"Fix"}"#, Problem::Range(b"batch")),
+        (br#"{"batch":[]}"#, Problem::Range(b"batch")),
+        (
+            br#"{"batch":[{"words":"Fix","branch":"mine"}]}"#,
+            Problem::ActMember { tool: b"start", member: b"branch".as_slice().into() },
+        ),
+        (
+            br#"{"words":"Fix","landing":"main"}"#,
+            Problem::ActMember { tool: b"start", member: b"landing".as_slice().into() },
+        ),
+        (br#"{"words":"Fix","deadline":0}"#, Problem::Range(b"deadline")),
+    ] {
+        assert_eq!(decided(b"start", input), Err(problem));
+    }
 }

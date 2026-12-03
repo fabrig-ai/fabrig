@@ -15,7 +15,7 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 
 pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled {
-    let core::Claimed { task, attempt, project, workspace, requester, run } = claimed;
+    let core::Claimed { task, attempt, project, workspace, requester, run, in_work } = claimed;
     let (workspace, workstream, dropped_design) = take_workspace(domain, task, &workspace);
     match run {
         core::ClaimedRun::Agent { mut assignment, saved, settled_parts, unrendered, kinds, version } => {
@@ -36,6 +36,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
             let answered = call_records(domain, &assignment.answered, settled_parts, unrendered);
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
+                in_work,
                 sections: take_sections(domain, task, brief, dropped_design),
                 saved: forge_route::saved_tags(&saved, domain.config.forge_connector)
                     .expect("task saved names were admitted by the root"),

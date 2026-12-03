@@ -137,6 +137,7 @@ fn owned_capacity_refusal_preserves_the_opaque_address_without_a_tool_effect() {
         engine.step(root::Event::Worker(root::WorkerInput::Call {
             channel: Token::new(channel),
             call: Box::new(root::IncomingCall {
+                start_contract: false,
                 run: Token::new(run.task),
                 attempt: Token::new(run.attempt),
                 name: name.into(),

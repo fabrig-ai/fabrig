@@ -220,8 +220,8 @@ fn answers_names_a_positive_integer() {
 fn the_copy_chats_message_offer_adds_only_decided_with_answers() {
     let message = jig_domain_tasks::Tools(2);
     let timeout = skein_lib::Duration::from_secs(1);
-    let ordinary = crate::calls::tools_for(timeout, message, message, false, false);
-    let copy = crate::calls::copy_chat_tools(timeout, message, message, false);
+    let ordinary = crate::calls::tools_for(timeout, message, message, crate::calls::WorkTools::Legacy, false);
+    let copy = crate::calls::copy_chat_tools(timeout, message, message, crate::calls::WorkTools::Legacy, false);
     let extra = copy_decided(&copy).expect("copy chat's decided");
     assert_eq!(copy.len(), ordinary.len() + 1);
     for tool in &ordinary {
@@ -234,7 +234,16 @@ fn the_copy_chats_message_offer_adds_only_decided_with_answers() {
     }
     assert!(requires_answers);
     for (charter, authority) in [(message, jig_domain_tasks::Tools(0)), (jig_domain_tasks::Tools(0), message)] {
-        assert!(copy_decided(&crate::calls::copy_chat_tools(timeout, charter, authority, false)).is_none());
+        assert!(
+            copy_decided(&crate::calls::copy_chat_tools(
+                timeout,
+                charter,
+                authority,
+                crate::calls::WorkTools::Legacy,
+                false
+            ))
+            .is_none()
+        );
     }
 }
 

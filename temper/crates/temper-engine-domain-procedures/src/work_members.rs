@@ -47,6 +47,16 @@ pub fn make(
     if row.project != values.call.project {
         return Err(Refusal::Core(people::Refusal::Unknown));
     }
+    let (recipes, recipe) = edge(inputs.connector, row, recipe, executor)?;
+    fill(inputs, wall, values, Some(row), recipes, recipe)
+}
+
+pub(crate) fn edge<'a>(
+    connector: u16,
+    row: &'a tasks::RunContext,
+    recipe: Option<&[u8]>,
+    executor: Delegates,
+) -> Result<(&'a Recipes, &'a Recipe), Refusal> {
     let Some(recipes) = row.recipes.as_deref() else {
         return Err(words(b"the task has no way; start from a template instead"));
     };
@@ -54,9 +64,8 @@ pub fn make(
         return Err(recipe_refusal(&recipes.name, &[]));
     };
     let from = recipes.named(from).expect("a live task's recipe is kept");
-    let recipe =
-        delegated(inputs.connector, temper_engine_domain_translate::CHANGE_CODE, recipes, from, recipe, executor)?;
-    fill(inputs, wall, values, Some(row), recipes, recipe)
+    let recipe = delegated(connector, temper_engine_domain_translate::CHANGE_CODE, recipes, from, recipe, executor)?;
+    Ok((recipes, recipe))
 }
 
 pub fn gather(inputs: Inputs<'_>, wall: Wall, row: &tasks::RunContext, values: Making<'_>) -> Result<Member, Refusal> {

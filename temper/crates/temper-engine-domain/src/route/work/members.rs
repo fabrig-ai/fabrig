@@ -5,7 +5,7 @@ use temper_engine_domain_procedures::work_members::{self, Inputs};
 pub(crate) use temper_engine_domain_procedures::work_members::{Making, Member};
 pub(crate) use temper_engine_domain_ways::work::Delegates;
 
-fn inputs(domain: &Domain) -> Inputs<'_> {
+pub(in crate::route) fn inputs(domain: &Domain) -> Inputs<'_> {
     Inputs {
         forge: &domain.forge,
         settings: &domain.work_settings,

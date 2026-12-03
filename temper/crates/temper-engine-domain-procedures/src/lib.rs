@@ -21,6 +21,7 @@ pub mod recipe_terms;
 pub mod registration;
 pub mod relay;
 pub mod role_control;
+pub mod start_work;
 pub mod status;
 pub mod tier;
 pub mod work_members;

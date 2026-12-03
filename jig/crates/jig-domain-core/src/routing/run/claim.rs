@@ -318,6 +318,7 @@ pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pend
         attempt,
         project: row.project,
         workspace: workspace.parts,
+        in_work: core.tasks.work(task).is_some(),
         requester: row.requester,
         run,
     }))))));

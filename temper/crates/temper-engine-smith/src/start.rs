@@ -1,6 +1,7 @@
 //! A root assignment as one Smith activation. The caller supplies Smith's
 //! already decoded history and mounts; no encoding or file access occurs here.
 
+use crate::calls::WorkTools;
 use alloc::boxed::Box;
 use jig_domain_core::brief;
 use jig_domain_core::tasks;
@@ -156,15 +157,22 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
         engine::CarriedModels::All => false,
     };
     let policy = &assignment.run.policy;
+    let work = if assignment.run.ended_by == tasks::EndedBy::Standing {
+        WorkTools::Standing
+    } else if assignment.in_work {
+        WorkTools::Recipe
+    } else {
+        WorkTools::Legacy
+    };
     let declarations = if stock_copy_chat(assignment) {
-        crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools, more)
+        crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools, work, more)
     } else {
         crate::calls::tools_for_charter(
             assignment.charter,
             policy.call_timeout,
             policy.tools,
             assignment.run.authority.tools,
-            assignment.run.ended_by == tasks::EndedBy::Standing,
+            work,
             more,
         )
     };

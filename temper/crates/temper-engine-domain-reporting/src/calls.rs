@@ -12,6 +12,33 @@ use temper_engine_domain_store::{
 };
 mod remember;
 pub use remember::RememberFlight;
+/// The call's work membership and the work tools its contract offers.
+#[derive(Clone, Copy, Hash, Debug, PartialEq, Eq)]
+pub enum WorkView {
+    Plain,
+    LegacyMember,
+    StandingStart,
+    RecipeStart,
+}
+
+impl WorkView {
+    #[must_use]
+    pub const fn starts(self) -> bool {
+        match self {
+            Self::StandingStart | Self::RecipeStart => true,
+            Self::Plain | Self::LegacyMember => false,
+        }
+    }
+
+    #[must_use]
+    pub const fn member(self) -> bool {
+        match self {
+            Self::LegacyMember | Self::RecipeStart => true,
+            Self::Plain | Self::StandingStart => false,
+        }
+    }
+}
+
 #[derive(Hash, Debug)]
 pub struct Flight {
     pub task: u64,
@@ -24,7 +51,7 @@ pub struct Flight {
     pub see_access: Access,
     pub reply_bound: Option<u32>,
     pub how: AskHow,
-    pub work_member: bool,
+    pub work: WorkView,
     pub kept: Option<Box<KeptAnswer>>,
     pub key: Option<CallKey>,
     pub note_decoding: bool,
@@ -50,7 +77,7 @@ impl Flight {
             see_access: Access::General,
             reply_bound: None,
             how: AskHow::None,
-            work_member: false,
+            work: WorkView::Plain,
             kept: None,
             key: Some(key),
             note_decoding: false,
@@ -237,6 +264,7 @@ pub struct Staged {
     pub body: Call,
     pub reply_bound: Option<u32>,
     pub first_read_check: u32,
+    pub start_contract: bool,
 }
 
 /// Render context for replies that jig routes, by their call key rather than a staged part.
@@ -386,7 +414,7 @@ impl Calls {
     #[must_use]
     pub fn work_member(&self, parent: u64) -> bool {
         for (_, flight) in &self.renders {
-            if flight.task == parent && flight.work_member {
+            if flight.task == parent && flight.work.member() {
                 return true;
             }
         }

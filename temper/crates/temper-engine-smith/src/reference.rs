@@ -28,7 +28,7 @@ pub(crate) fn render(specs: &[Spec], out: &mut Writer) -> Result<(), Overflow> {
     }
     let schemas = schemas.into_boxed();
     let forms = forms::discover(&schemas);
-    out.put(b"# Host tools\n\nKind: reference\n\nEvery tool temper adds to its runs' own: what it does, as a run reads it, whether it reads or writes, and the members of its input.\n\nA run calls only the tools in its own list: a tool here that your list lacks is not yours.\n\nMembers are optional unless marked required. Numeric bounds in brackets are inclusive.\n\nFile, pull-file and compare replies fit min(core.call_answer_bytes minus tool name, agents setting declared.tool_payload); raising the former cannot override the latter. Oversized comparisons give measured size and recovery. Forge refusals name the bound and exact size or at least bytes read; unknown checks say an unnamed bound, and figureless forge bounds say a bound of the forge's. All refusals say how to read on. Fitted file prefixes keep [file truncated] and size/recovery feedback if room permits. max_bytes selects a raw prefix without offset; cuts are incomplete. If metadata leaves no content room, shorten the path or raise the allowance. Oversized pull-file pages keep paths as room permits, distinguishing omitted contents from absent sides. Recover omitted paths by listing head/base directories; read paths at head/base commits, resolving base separately. Later pages list other files.\n")?;
+    out.put(b"# Host tools\n\nKind: reference\n\nTemper tools: effects and inputs. Call only listed tools. Optional unless required; bounds inclusive.\n\nFile, pull-file and compare replies fit the lesser of core.call_answer_bytes minus tool name and agents' declared.tool_payload. Oversized compares give size and recovery. Refusals give the bound (an unnamed bound for unknown checks, a forge bound where figureless), exact size or bytes read at least, and recovery. File prefixes retain [file truncated], size and recovery as room permits; max_bytes sets a raw prefix without offset. Cuts are incomplete. If metadata won't fit, shorten the path or raise the allowance. Oversized pull-file pages keep paths as room permits, distinguishing omitted from absent contents. For missing paths list head/base dirs; read files at head/base commits, resolving base separately. Later pages list other files.\n")?;
     for (spec, schema) in specs.iter().zip(&schemas) {
         out.put(b"\n## ")?;
         out.put(spec.name)?;
@@ -103,9 +103,9 @@ fn description(schema: &Value, out: &mut Writer) -> Result<(), Overflow> {
 }
 
 fn link(form: &Form, out: &mut Writer) -> Result<(), Overflow> {
-    out.put(b" the `")?;
+    out.put(b" Shared form: `")?;
     out.put(&form.name)?;
-    out.put(b"` form, under Shared forms.")
+    out.put(b"`.")
 }
 
 fn carried<'a>(schema: &Value, forms: &'a [Form]) -> Option<&'a Form> {
@@ -139,11 +139,14 @@ fn members(schema: &Value, depth: u32, forms: &[Form], out: &mut Writer) -> Resu
         if let Some(items) = field(member, b"items") {
             description(items, out)?;
         }
-        if let Some(form) = form {
+        let repeats = repeats_single_form(schema, name, member);
+        if repeats {
+            out.put(b" Each entry takes this same form without `batch`, with `words` required.")?;
+        } else if let Some(form) = form {
             link(form, out)?;
         }
         out.put(b"\n")?;
-        if form.is_none() {
+        if !repeats && form.is_none() {
             members(member, depth.checked_add(1).expect("schema depth"), forms, out)?;
         }
     }
@@ -172,6 +175,33 @@ fn members(schema: &Value, depth: u32, forms: &[Form], out: &mut Writer) -> Resu
         }
     }
     Ok(())
+}
+
+/// Render a repeated item form by reference to its surrounding members.
+pub(crate) fn repeats_single_form(schema: &Value, name: &[u8], member: &Value) -> bool {
+    if name != b"batch" {
+        return false;
+    }
+    let Some(items) = field(member, b"items") else { return false };
+    let Some(Value::Array(required)) = field(items, b"required") else { return false };
+    let [Value::String(words)] = required.as_ref() else { return false };
+    if words.as_ref() != b"words" {
+        return false;
+    }
+    let mut repeated = properties(items).iter();
+    for (key, shape) in properties(schema) {
+        if key.as_ref() == name {
+            continue;
+        }
+        if let Some((other, form)) = repeated.next()
+            && key == other
+            && shape == form
+        {
+            continue;
+        }
+        return false;
+    }
+    repeated.next().is_none()
 }
 
 fn field<'a>(value: &'a Value, name: &'static [u8]) -> Option<&'a Value> {

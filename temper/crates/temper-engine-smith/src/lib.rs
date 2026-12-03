@@ -60,6 +60,8 @@ pub mod room;
 mod see;
 mod settings;
 mod start;
+mod start_call;
+mod start_schema;
 pub mod wire;
 
 pub use answers::{
@@ -127,6 +129,7 @@ pub enum Problem {
     Range(&'static [u8]),
     /// A member beside `changes` belongs in each change (domain/agent/tools-change.md, 1).
     Beside(&'static [u8]),
+    BesideStart(&'static [u8]),
     /// A tool act refuses a member by its supplied name (forge/reds.md, 3).
     ActMember {
         tool: &'static [u8],

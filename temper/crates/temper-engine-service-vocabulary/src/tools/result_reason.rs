@@ -50,6 +50,7 @@ pub(super) fn translate(problem: Problem) -> tasks::End {
         Problem::Needs { kind, member } => invalid(&[PREFIX, kind, b" needs ", member]),
         Problem::Type(member) => invalid(&[PREFIX, member, b" has the wrong type"]),
         Problem::Range(member) => invalid(&[PREFIX, member, b" is out of range"]),
+        Problem::BesideStart(member) => invalid(&[PREFIX, member, b" belongs in each start, not beside batch"]),
         Problem::Beside(member) => invalid(&[PREFIX, member, b" belongs in each change, not beside changes"]),
         Problem::ActMember { tool, member } => {
             invalid(&[PREFIX, tool, b": member ", &member, b" does not belong to this act"])

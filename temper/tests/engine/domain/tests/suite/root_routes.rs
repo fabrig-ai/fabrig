@@ -5800,6 +5800,7 @@ fn typed_call(driver: &mut Driver, assignment: &engine::Assignment, name: &[u8])
     driver.send(engine::Event::Worker(engine::WorkerInput::Call {
         channel: Token::new(7),
         call: Box::new(engine::IncomingCall {
+            start_contract: false,
             run: Token::new(assignment.task),
             attempt: Token::new(assignment.attempt),
             name: name.into(),

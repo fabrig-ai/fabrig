@@ -292,10 +292,10 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    assert_eq!(wire::VERSION, 21);
+    assert_eq!(wire::VERSION, 22);
     for version in wire::FLOOR..wire::VERSION {
         // Kept declarations before v18 do not offer `answers`.
-        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=20).contains(&version), "version {version}");
+        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=21).contains(&version), "version {version}");
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };
@@ -323,6 +323,24 @@ fn version_fourteen_change_and_goal_keep_their_input() {
             assert_eq!(changes[0].work, engine::RoleWork::default());
         }
     }
+}
+
+#[test]
+fn start_adds_one_door_without_adapting_either_v21_door() {
+    for (tool, input) in [
+        (b"change".as_slice(), br#"{"words":"Fix", "way":"change", "ci":true}"#.as_slice()),
+        (b"goal", br#"{"words":"Plan", "recipe":"survey"}"#),
+    ] {
+        assert!(CONTRACT.unchanged(21, tool));
+        assert!(CONTRACT.adapter(21, tool).is_none());
+        let Decoded::Call(previous) = decode(&CONTRACT, 21, tool, input).unwrap() else { panic!("v21 call") };
+        let Decoded::Call(current) = decode(&CONTRACT, 22, tool, input).unwrap() else { panic!("v22 call") };
+        assert_eq!(previous, current);
+    }
+    let input = br#"{"words":"Fix"}"#;
+    assert_eq!(decode(&CONTRACT, 21, b"start", input).unwrap_err(), Problem::UnknownTool);
+    let Decoded::Call(current) = decode(&CONTRACT, 22, b"start", input).unwrap() else { panic!("v22 start") };
+    let engine::Tool::Start { .. } = current.tool else { panic!("start") };
 }
 
 #[test]

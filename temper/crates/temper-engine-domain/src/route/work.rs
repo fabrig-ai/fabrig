@@ -1,6 +1,6 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
 mod copies;
-mod members;
+pub(super) mod members;
 mod offers;
 pub(super) mod role_control;
 pub(super) mod tool;
