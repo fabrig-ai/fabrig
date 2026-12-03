@@ -2178,6 +2178,11 @@ pub(crate) fn add_gathering_shape(config: &mut engine::Config) {
     config.core.defaults.templates = templates.into_boxed_slice();
 }
 
+/// A way start keeps the work's classes and landing values together on its root.
+pub(crate) fn work_recipe_limits(limits: &mut engine::Limits) {
+    limits.tasks.parameters = 2;
+}
+
 /// The joined work-start stories hold neither an agent branch nor a review.
 /// Their two ways use the fixture's scripted charter settings.
 pub(crate) fn adopt_work_ways(front: &mut Joint, milestone: bool) {
@@ -2185,7 +2190,7 @@ pub(crate) fn adopt_work_ways(front: &mut Joint, milestone: bool) {
     const GOAL: &[u8] = br#"headline = "Goal"
 start = "goal"
 [tasks.goal]
-executor = { agent = "scripted", sub_agents = [{ model = "scripted", effort = "medium" }] }
+executor = { agent = "scripted", sub_agents = [{ model = "scripted", effort = "medium" }, { model = "effort-model", effort = "high" }] }
 contract = "report"
 tracked = true
 "#;
@@ -2230,6 +2235,7 @@ pub fn person_task_tools(seed: u64) -> (Joint, crate::app::Root) {
     limits.tasks.executor_kinds = PERSON_KINDS;
     limits.documents.executors = PERSON_KINDS;
     limits.templates = PERSON_TEMPLATES;
+    work_recipe_limits(&mut limits);
     limits.tasks.contract_choices = 2; // Two choices may admit the same reason.
     limits.tasks.tasks = PERSON_TASKS;
     limits.tasks.project_tasks = PERSON_TASKS;

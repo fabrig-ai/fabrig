@@ -513,9 +513,15 @@ fn an_outcome_past_its_retention_is_encoded_unknown() {
 #[test]
 fn a_core_refusal_uses_jigs_refusal_record() {
     use jig_client_protocol_wire as j;
+    const RECIPE_WORDS: &[u8] = b"Work goal, creator recipe (none), requested recipe goal: invalid parameters";
     let limits = fixtures::engine().jig.limits.clients.wire;
     for (row, input, expected) in [
         ("unknown", people::Refusal::Unknown, j::Refusal::Unknown),
+        (
+            "recipe",
+            people::Refusal::Recipe { words: RECIPE_WORDS.into() },
+            j::Refusal::Recipe(j::RefusalRecipe { words: RECIPE_WORDS.into() }),
+        ),
         ("name taken", people::Refusal::NameTaken, j::Refusal::NameTaken),
         ("not offered", people::Refusal::NotOffered, j::Refusal::NotOffered),
         ("taken", people::Refusal::Taken { by: 7 }, j::Refusal::Taken(j::RefusalTaken { by: 7 })),

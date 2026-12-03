@@ -107,6 +107,11 @@ fn a_person_starts_waiting_goals_beneath_a_gathering() {
 
 #[test]
 fn a_persons_start_flags_hold_after_the_goals_first_run() {
+    const CHOICE: &str = concat!(
+        "\nmain model: effort-model/high\n",
+        "sub-agent model: scripted/medium\n",
+        "sub-agent model: effort-model/high\n",
+    );
     let (mut front, mut root) = accounts::goal_choice_fixture(fixtures::SEED);
     let started = call(
         &mut front,
@@ -132,12 +137,7 @@ fn a_persons_start_flags_hold_after_the_goals_first_run() {
     assert_eq!(started.status, 0, "{started:?}");
     let goal = fixtures::done_task(&started);
     let before = shown(&mut front, &mut root, 2, goal);
-    assert!(
-        before.contains(
-            "\nmain model: effort-model/high\nsub-agent model: scripted/medium\nsub-agent model: scripted/medium\n"
-        ),
-        "{before}"
-    );
+    assert!(before.contains(CHOICE), "{before}");
     let run = front.assignments.last().expect("goal assigned to the worker").clone();
     assert_eq!(run.task, goal);
     front.engine.answer(
@@ -150,12 +150,7 @@ fn a_persons_start_flags_hold_after_the_goals_first_run() {
     );
     front.engine.settle();
     let after = shown(&mut front, &mut root, 3, goal);
-    assert!(
-        after.contains(
-            "\nmain model: effort-model/high\nsub-agent model: scripted/medium\nsub-agent model: scripted/medium\n"
-        ),
-        "{after}"
-    );
+    assert!(after.contains(CHOICE), "{after}");
 }
 
 #[test]
