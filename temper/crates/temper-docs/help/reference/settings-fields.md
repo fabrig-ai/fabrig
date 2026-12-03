@@ -39,7 +39,7 @@ Task-creation revision's run policy.
 - reserve_turns:u32;Of `turns`, finish/report reserve.
 - reserve_time:ns;Finish/report reserve from `time`. With `modify`, worker admission requires >= check_timeout ms in each applicable current or held charter. Held-revision recovery: settings help.
 - model:model;Default: first payable of `model`/`alternatives`.
-- alternatives:[32] model;After `model`, each once; sub-agents may use them.
+- alternatives:[63] model;After `model`, each once; sub-agents may use them.
 - inspect:bool;May read/list/search workspace?
 - modify:bool;May write/edit/remove workspace files?
 - shell:bool;May run workspace commands?

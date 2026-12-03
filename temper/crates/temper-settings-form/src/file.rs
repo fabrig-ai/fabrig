@@ -55,7 +55,11 @@ pub(super) fn error(member: &[u8], rule: &'static [u8]) -> Error {
     Error { member: member.into(), rule: rule.into(), bound: None }
 }
 fn bound(member: &[u8], maximum: u32) -> Error {
-    Error { member: member.into(), rule: b"bound".as_slice().into(), bound: Some(u64::from(maximum)) }
+    let rule = match member {
+        b"charter_alternatives" | b"overlay.alternatives" => b"at most".as_slice(),
+        _ => b"bound".as_slice(),
+    };
+    Error { member: member.into(), rule: rule.into(), bound: Some(u64::from(maximum)) }
 }
 fn message(item: Option<u32>, why: Error) -> Box<[u8]> {
     let mut measured = crate::Text::measure();
