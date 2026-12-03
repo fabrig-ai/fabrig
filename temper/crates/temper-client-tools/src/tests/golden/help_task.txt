@@ -18,8 +18,8 @@ task answer TASK --rev REV --cannot REASON [--key KEY]
   Answer a numbered question or a revisioned person task
 task release TASK --hold REV [--again] [--key KEY]
   Lift a task's hold
-task measure TASK --hold REV [--key KEY]
-  Ask for one fresh measurement of what a held procedure judged
+task runs TASK [--after CURSOR]
+  Read a task's attempts and what their runs were told from
 task stop TASK REASON [--key KEY]
   Hold a task and every task below it, stopping their runs
 task cancel TASK [--grace DURATION] REASON [--key KEY]
@@ -38,7 +38,7 @@ task hand-back TASK [--key KEY]
   Return your person task to its role
 task notes TASK --project PROJECT [--after CURSOR]
   Read a task's notes, each body whole
-task runs TASK [--after CURSOR]
-  Read a task's attempts and what their runs were told from
+task measure TASK --hold REV [--key KEY]
+  Ask for one fresh measurement of what a held procedure judged
 task accept TASK OFFER --key KEY (--budget AMOUNT | --as-allowed)
   Accept an offer of your chat

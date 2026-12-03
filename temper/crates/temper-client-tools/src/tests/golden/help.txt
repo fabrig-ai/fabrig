@@ -23,7 +23,6 @@ need  Needs: ask a person with choices and why
 tier  Tiers: hold or release a repository's after-landing tier
 follow  Follows: read a project's follows and their lag and parity
 landing  Landings: read one or a project's landings
-draft  Landed drafts: say ready or not ready, list them
 repository  Repositories: make, copy or adopt one into a project
 forge  Forges: read them, set one up, connect it, accept an installation, read what it reaches
 account  LLM accounts: read them, connect one, manage its keys and sources, move one in or out

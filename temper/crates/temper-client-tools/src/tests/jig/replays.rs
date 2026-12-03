@@ -302,8 +302,6 @@ const DIRECT_CALLS: &[&[&str]] = &[
     f::ADOPTION,
     f::OPEN_CHANGE,
     f::ACCEPT_OFFER,
-    &["draft", "ready", "--project", "1", "draft.md", "--key", "draft-ready"],
-    &["draft", "not-ready", "--project", "1", "draft.md", "--key", "draft-not-ready"],
     &["repository", "make", "--project", "1", "team/widget", "--key", "make-widget"],
     &["repository", "copy", "--project", "1", "source.invalid/team/widget", "--key", "copy-widget"],
     &["account", "connect", "9", "--key", "connect"],

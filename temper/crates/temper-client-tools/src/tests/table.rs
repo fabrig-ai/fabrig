@@ -49,6 +49,7 @@ fn each_host_tool_parses_into_its_call_and_prints_back() {
 }
 const UNKNOWN: &[(&[&str], Usage)] = &[
     (&["absent"], Usage::NoGroup { at: 0 }),
+    (&["draft", "list", "--project", "acme"], Usage::NoGroup { at: 0 }),
     (&["me", "--kind", "replies"], Usage::Unknown { at: 0 }),
     (&["me", "extra"], Usage::Extra { at: 0 }),
     (&["task", "measure", "41", "--hold", "2", "--again"], Usage::Unknown { at: 3 }),

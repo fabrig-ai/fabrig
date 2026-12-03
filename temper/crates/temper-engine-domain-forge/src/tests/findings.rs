@@ -306,7 +306,6 @@ fn findings_filter_keys_are_bounded_invertible_and_apart_from_other_subjects() {
             DISMISSED_SUBJECT,
             APPROVALS_SUBJECT,
             decided_subject(project),
-            drafts_subject(project),
             status_subject(project),
             changes_subject(project),
             landings_subject(project, false),

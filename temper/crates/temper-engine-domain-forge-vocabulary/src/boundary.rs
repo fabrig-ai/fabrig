@@ -261,7 +261,6 @@ pub enum Ask {
         into: Option<crate::MakeInto>,
     },
     Adopt(Adoption),
-    SetDraft(crate::SetDraft),
     SetUp {
         forge: Making,
         first: SetUpFirst,
@@ -353,7 +352,6 @@ pub enum Answered {
     FileFinding(crate::FileFindingAnswer),
     HandFinding(crate::HandFindingAnswer),
     TriageFinding(crate::TriageFindingAnswer),
-    SetDraft(crate::SetDraftAnswer),
 }
 /// Making admission (temper/docs/design/domain/forge/adoption.md, 9).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -920,11 +918,18 @@ pub enum WorkOutcome {
     Moved { revision: u64 },
 }
 
+/// A repository named by owner and name in a forge request.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DraftRepository {
+    pub owner: Box<[u8]>,
+    pub name: Box<[u8]>,
+}
+
 /// Opening a person's own change (temper/docs/design/domain/forge/change/opened.md, 2 and 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OpenChange {
     pub project: u32,
-    pub repository: Option<crate::DraftRepository>,
+    pub repository: Option<DraftRepository>,
     pub branch: Box<[u8]>,
     pub at: Option<Box<[u8]>>,
     pub into: Option<Box<[u8]>>,
@@ -939,7 +944,7 @@ pub enum OpenBudget {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum OpenRefusal {
-    Several(Box<[crate::DraftRepository]>),
+    Several(Box<[DraftRepository]>),
     NoRepository,
     NotARepository,
     UnderPrefix { owner: Box<[u8]>, name: Box<[u8]>, prefix: Box<[u8]> },
@@ -2874,12 +2879,6 @@ pub enum Event {
         device: u32,
         endpoint: Box<[u8]>,
         answer: crate::PushAnswer,
-    },
-    SetDraft {
-        request: Token,
-        token: Token,
-        party: u64,
-        call: crate::SetDraft,
     },
     SetAway {
         request: Token,

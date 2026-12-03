@@ -30,7 +30,6 @@ fn copy_subjects_are_disjoint_from_other_forge_subjects() {
                 temper_engine_domain_trials::TRIALS_SUBJECT,
                 temper_engine_domain_ways::subject(project),
                 decided_subject(project),
-                drafts_subject(project),
                 status_subject(project),
                 changes_subject(project),
                 landings_subject(project, false),

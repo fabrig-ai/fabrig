@@ -1251,7 +1251,6 @@ fn world_in_layout(
                         | w::Watch::Follows(_)
                         | w::Watch::Decided(_)
                         | w::Watch::Status(_)
-                        | w::Watch::Drafts(_)
                         | w::Watch::Ways(_)
                         | w::Watch::Trials
                         | w::Watch::Approvals

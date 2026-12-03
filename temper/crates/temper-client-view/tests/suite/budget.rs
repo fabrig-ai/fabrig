@@ -101,10 +101,10 @@ mod tests {
                     use temper_client_protocol_wire::{self as wire, v1 as f};
                     let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref()))
                         .expect("family scope and window");
-                    match &wire::decode_watching(envelope.record.as_ref(), &f::CEILINGS).expect("watch").watch {
-                        f::Watch::Changes(_) => order.push("changes".into()),
-                        f::Watch::Drafts(_) => order.push("drafts".into()),
-                        _ => {}
+                    if let f::Watch::Changes(_) =
+                        &wire::decode_watching(envelope.record.as_ref(), &f::CEILINGS).expect("watch").watch
+                    {
+                        order.push("changes".into());
                     }
                 }
                 w::Owner::Family(_) => {}

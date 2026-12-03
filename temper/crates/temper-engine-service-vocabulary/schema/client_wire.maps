@@ -90,9 +90,6 @@ enum MakeFrom = f::MakeFrom
 record MakeInto by hand
 record MakeRepository by hand
 record DraftRepository = f::DraftRepository both ways
-record ReadyDraft
-record StartedDraft
-record LandedDraft by hand
 record FollowAt
 record FollowReasonAct
 record FollowMergeAct { afters slice }
@@ -107,9 +104,6 @@ record FindingAreas stands for areas slice
 record FindingsFull stands for count
 record FindingWords stands for field
 
-enum DraftChange = f::DraftChange to domain
-record SetDraft = f::SetDraft to domain
-enum DraftRefusal = f::DraftRefusal
 enum FollowAct = f::follows::FollowAct to domain
 record AddDevice = f::AddDevice to domain
 
@@ -463,7 +457,6 @@ record CheckpointFailed { path via s::text, error via s::text }
 enum CheckpointWhy = d::CheckpointWhy
 
 enum Outcome by hand
-record DraftsPanel = f::DraftsView { drafts = rows slice }
 record DependencyView = f::DependencyView
 record FollowRepository = api::Repository
 record FollowSource = f::settings::FollowSource { paths slice }
