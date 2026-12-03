@@ -17,7 +17,8 @@ use skein_lib::{Name, Wall};
 
 const CHARTER: u32 = 1;
 const OLD: u32 = 1;
-const NEWEST: u32 = 2;
+const REORDERED: u32 = 2;
+const NEWEST: u32 = 3;
 const OTHER: u8 = 0;
 const STOCK: u8 = 1;
 const OWN: u8 = 3;
@@ -73,6 +74,10 @@ fn home() -> Harness {
 }
 
 fn return_models(h: &mut Harness) -> Vec<Request> {
+    return_in_order(h, [Some(SAME_NAME_AT_STOCK), Some(FALLBACK)])
+}
+
+fn return_in_order(h: &mut Harness, mapping: [Option<u8>; 2]) -> Vec<Request> {
     h.send(Event::Charters {
         newest: NEWEST,
         charters: Box::new([charter(OLD, STOCK, OWN_LEVELS, None), charter(NEWEST, STOCK, STOCK_LEVELS, Some(fast()))]),
@@ -83,7 +88,7 @@ fn return_models(h: &mut Harness) -> Vec<Request> {
             moves: Box::new([ModelMove {
                 from: OWN,
                 to: STOCK,
-                efforts: Box::new([Some(SAME_NAME_AT_STOCK), Some(FALLBACK)]),
+                efforts: Box::new(mapping),
                 unset: Some(FALLBACK),
                 speeds: Box::new([fast()]),
             }]),
@@ -104,7 +109,8 @@ fn a_return_saves_live_choices_that_their_version_takes() {
     let mut h = home();
     let mut given = choice(OWN, OWN_ONLY);
     given.main.speed = Some(fast());
-    given.subagents = Box::new([given.main]);
+    let other = ModelEffort { model: OTHER, effort: Some(0), speed: None };
+    given.subagents = Box::new([given.main, other]);
     given.later = Some(LlmLater {
         main: ModelEffort { model: OWN, effort: Some(0), speed: Some(fast()) },
         subagents: Box::new([ModelEffort {
@@ -123,15 +129,24 @@ fn a_return_saves_live_choices_that_their_version_takes() {
     h.send(Event::EffectsSettled { task: ENDED });
     h.send(Event::Settled { task: ENDED });
     let ended = h.stored.get(&Key::Ended(ENDED)).expect("ended row").clone();
+    let reordered: &[&[u8]] = &[b"own-only", b"low"];
+    h.send(Event::Charters {
+        newest: REORDERED,
+        charters: Box::new([
+            charter(OLD, OWN, OWN_LEVELS, Some(fast())),
+            charter(REORDERED, OWN, reordered, Some(fast())),
+        ]),
+        efforts: Box::new([effort_names(OTHER_LEVELS), Box::default(), Box::default(), effort_names(reordered)]),
+    });
 
-    let out = return_models(&mut h);
+    let out = return_in_order(&mut h, [Some(FALLBACK), Some(SAME_NAME_AT_STOCK)]);
     assert_eq!(saves(&out), [Key::Live(LIVE)]);
     assert_eq!(h.stored.get(&Key::Ended(ENDED)), Some(&ended));
     let main = ModelEffort { model: STOCK, effort: Some(FALLBACK), speed: None };
     let standard = given.later.expect("later choice").subagents.first().expect("standard sub-agent").speed;
     let wanted = LlmChoice {
         main,
-        subagents: Box::new([main]),
+        subagents: Box::new([main, other]),
         account: None,
         later: Some(LlmLater {
             main: ModelEffort { effort: Some(SAME_NAME_AT_STOCK), ..main },
@@ -140,12 +155,22 @@ fn a_return_saves_live_choices_that_their_version_takes() {
     };
     for number in [LIVE, UNCHANGED] {
         let row = h.domain.task(number).expect("live task");
-        assert_eq!(crate::stored::fit::choice(&h.domain, row), Ok(()));
+        assert_eq!(crate::stored::fit::choice(&h.domain, row), Ok(None));
     }
     h.restart();
     let live = h.domain.task(LIVE).expect("restored live task");
     assert_eq!(live.llm(), Some(&wanted));
     assert_eq!(live.authority.models, AFTER);
+    let names = live.effort_names().expect("return saved new keys");
+    let shown: Vec<_> = names.iter().map(|n| (n.model, n.position, n.name.unwrap(), n.held_default)).collect();
+    assert_eq!(
+        shown,
+        [
+            (STOCK, Some(FALLBACK), Name::from_checked(b"default").unwrap(), true),
+            (OTHER, Some(0), Name::from_checked(b"low").unwrap(), false),
+            (STOCK, Some(SAME_NAME_AT_STOCK), Name::from_checked(b"low").unwrap(), false),
+        ]
+    );
 }
 
 fn proposal_actions(model: u8, effort: u8, models: Models) -> [ProposalAction; 5] {

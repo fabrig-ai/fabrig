@@ -2178,6 +2178,10 @@ pub(crate) fn make_admitted(
                     Some(Some(binding)) => Some(binding.scope.clone()),
                     Some(None) | None => None,
                 };
+                agent.effort_names = match &new.llm {
+                    Some(choice) => Some(crate::llm::bind(domain, choice)),
+                    None => None,
+                };
                 agent.llm = new.llm;
             }
             crate::ExecutorPart::Procedure(_) | crate::ExecutorPart::Person(_) | crate::ExecutorPart::Job(_) => {}

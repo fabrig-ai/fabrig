@@ -1433,7 +1433,7 @@ const OTHER_MODEL: u8 = 0;
 const HELD_LEVELS: &[&[u8]] = &[b"high", b"low"];
 const CURRENT_LEVELS: &[&[u8]] = &[b"low", b"new"];
 
-fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial_model: u8) -> Harness {
+fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial: crate::LlmChoice) -> Harness {
     use crate::tests::effort_names;
     const HELD: u32 = 1;
     const NEWEST: u32 = 2;
@@ -1452,7 +1452,9 @@ fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial_model: u8) -> Har
         charters: Box::new([older.clone()]),
         efforts: Box::new([Box::default(), effort_names(held)]),
     });
-    h.make(vec![settings_agent(EFFORT_TASK, initial_model)]);
+    let mut member = settings_agent(EFFORT_TASK, initial.main.model);
+    member.llm = Some(initial);
+    h.make(vec![member]);
     h.send(Event::Charters {
         newest: NEWEST,
         charters: Box::new([older, version(NEWEST, current)]),
@@ -1475,12 +1477,53 @@ fn effort_choices(effort: Option<u8>) -> [crate::LlmChoice; 4] {
 #[test]
 fn an_amendment_finds_the_catalogue_name_at_a_different_held_position() {
     const CURRENT_LOW: u8 = 0;
-    let mut h = effort_amendment(HELD_LEVELS, CURRENT_LEVELS, OTHER_MODEL);
+    let mut h = effort_amendment(HELD_LEVELS, CURRENT_LEVELS, settings_choice(OTHER_MODEL));
     for choice in effort_choices(Some(CURRENT_LOW)) {
         let mut change = amendment();
         change.llm = Some(choice.clone());
         h.amend(EFFORT_TASK, change);
         assert_eq!(h.domain.task(EFFORT_TASK).unwrap().llm(), Some(&choice));
+    }
+}
+
+#[test]
+fn creation_binds_names_and_replacement_compares_them_not_tokens() {
+    const INITIAL_LOW: u8 = 1;
+    const REORDERED_LOW: u8 = 0;
+    let reordered: &[&[u8]] = &[b"low", b"high"];
+    for (initial, equal) in effort_choices(Some(INITIAL_LOW)).into_iter().zip(effort_choices(Some(REORDERED_LOW))) {
+        let mut h = effort_amendment(HELD_LEVELS, reordered, initial.clone());
+        let low = selected_effort(INITIAL_LOW, b"low");
+        let row = h.domain.task(EFFORT_TASK).unwrap();
+        assert_eq!(row.effort_names(), Some(&[low][..]));
+        let before = row.revisions.spec;
+        h.amend(EFFORT_TASK, Amendment { llm: Some(equal), ..amendment() });
+        let row = h.domain.task(EFFORT_TASK).unwrap();
+        assert_eq!(row.revisions.spec, before, "reordering alone changes no spec");
+        assert_eq!(row.llm(), Some(&initial), "an equal request retains the original tokens");
+        assert_eq!(row.effort_names(), Some(&[low][..]));
+
+        h.amend(EFFORT_TASK, Amendment { llm: Some(initial.clone()), ..amendment() });
+        let row = h.domain.task(EFFORT_TASK).unwrap();
+        assert_eq!(row.llm(), Some(&initial), "the same token now names high");
+        assert_eq!(row.revisions.spec, before + 1);
+        let high = selected_effort(INITIAL_LOW, b"high");
+        assert_eq!(row.effort_names(), Some(&[high][..]));
+        let Stored::History(history) = &h.stored[&Key::History { task: EFFORT_TASK, revision: row.revision }] else {
+            panic!("amendment history")
+        };
+        let saved = history.amendment.as_ref().unwrap();
+        assert_eq!(saved.before.effort_names.as_deref(), Some(&[low][..]));
+        assert_eq!(saved.after.effort_names.as_deref(), Some(&[high][..]));
+    }
+}
+
+fn selected_effort(position: u8, name: &[u8]) -> crate::SavedEffort {
+    crate::SavedEffort {
+        model: EFFORT_MODEL,
+        position: Some(position),
+        name: Some(skein_lib::Name::from_checked(name).unwrap()),
+        held_default: false,
     }
 }
 
@@ -1492,7 +1535,7 @@ fn an_amendment_refuses_an_effort_missing_from_either_declaration() {
         (&[][..], CURRENT_LEVELS, None),
         (HELD_LEVELS, &[][..], None),
     ] {
-        let mut h = effort_amendment(held, current, OTHER_MODEL);
+        let mut h = effort_amendment(held, current, settings_choice(OTHER_MODEL));
         let before = h.domain.task(EFFORT_TASK).unwrap().clone();
         for choice in effort_choices(effort) {
             let mut change = amendment();
@@ -1512,7 +1555,7 @@ fn an_amendment_refuses_an_effort_missing_from_either_declaration() {
 #[test]
 fn narrowing_authority_keeps_a_choice_admitted_without_levels() {
     const CHARTER_MODEL_ONLY: Models = Models::Named(1 << EFFORT_MODEL);
-    let mut h = effort_amendment(&[], CURRENT_LEVELS, EFFORT_MODEL);
+    let mut h = effort_amendment(&[], CURRENT_LEVELS, settings_choice(EFFORT_MODEL));
     let mut authority = h.domain.task(EFFORT_TASK).unwrap().authority.clone();
     authority.models = CHARTER_MODEL_ONLY;
     let mut change = amendment();

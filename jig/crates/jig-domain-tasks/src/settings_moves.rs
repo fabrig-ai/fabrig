@@ -1,9 +1,12 @@
 //! Moving live agent tasks to the newest settings (domain/engine/settings.md, 4).
 use crate::domain::{Domain, task_mut};
-use crate::{CharterModels, Executor, Limits, Request, Stored, TaskRecord};
+use crate::{
+    CharterModels, Executor, Limits, LlmChoice, LlmLater, ModelEffort, Request, SAVED_EFFORTS, SavedEffort, Stored,
+    TaskRecord,
+};
 use alloc::boxed::Box;
-use jig_domain_contract::ModelMoves;
-use skein_lib::{Env, List, Map, Queue};
+use jig_domain_contract::{ModelMoves, ops::LlmGroup};
+use skein_lib::{Env, List, Map, Name, Queue};
 
 fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], moves: Option<&ModelMoves>) -> bool {
     let Executor::Agent { charter } = task.executor() else { return false };
@@ -28,8 +31,8 @@ fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], moves: Option
 fn takes_choices(
     version: &CharterModels,
     models: &[u8],
-    main: crate::ModelEffort,
-    subagents: &[crate::ModelEffort],
+    main: ModelEffort,
+    subagents: &[ModelEffort],
     moves: Option<&ModelMoves>,
 ) -> bool {
     if !takes_choice(version, models, main, moves) {
@@ -43,12 +46,7 @@ fn takes_choices(
     true
 }
 
-fn takes_choice(
-    version: &CharterModels,
-    models: &[u8],
-    choice: crate::ModelEffort,
-    moves: Option<&ModelMoves>,
-) -> bool {
+fn takes_choice(version: &CharterModels, models: &[u8], choice: ModelEffort, moves: Option<&ModelMoves>) -> bool {
     let choice = match moves {
         Some(moves) => moves.choice(choice),
         None => choice,
@@ -117,12 +115,14 @@ pub(crate) fn models_moved(
     let Mapping::Returning(moves) = &mapping else { unreachable!("returning mapping") };
     for (_, &id) in &domain.names {
         let task = domain.tasks.get_mut(id).expect("live task name");
-        if !mapping.returning_task(&mut task.record) {
-            continue;
-        }
-        if moving && selected(&task.record, None, newest) && may(&task.record, newest, &domain.charters, None) {
-            // Its destination already takes this choice. The old version can have been
-            // dropped from the new table; MoveToNewest publishes the final row once.
+        // Use the existing move judgement. It reads model membership and
+        // speed; selecting the returned effort by name does not change it.
+        let going =
+            moving && selected(&task.record, None, newest) && may(&task.record, newest, &domain.charters, Some(moves));
+        let changed = mapping.returning_task(&mut task.record)
+            | return_task_choice(&mut task.record, &domain.efforts, &domain.charters, moves, going);
+        if !changed || going {
+            // MoveToNewest publishes the final row once for a task that moves.
             continue;
         }
         trim_speeds(&mut task.record, &domain.charters, moves);
@@ -138,6 +138,117 @@ pub(crate) fn models_moved(
         if mapping.returning_person(proposal) {
             out.push(Request::Save { record: Stored::PersonProposal(Box::new(proposal.clone())) });
         }
+    }
+}
+
+fn return_task_choice(
+    record: &mut TaskRecord,
+    stock: &[Box<[Name<32>]>],
+    charters: &[CharterModels],
+    moves: &ModelMoves,
+    going: bool,
+) -> bool {
+    let revision = record.settings.task;
+    let Some(agent) = record.agent_mut() else { return false };
+    let Some(choice) = &agent.llm else { return false };
+    let held = if going { None } else { crate::llm::version(charters, agent.charter, revision) };
+    let names = agent.effort_names.as_deref().expect("admitted live choice is bound");
+    let Some(returned) = returned_choice(choice, names, stock, moves, held) else { return false };
+    agent.llm = Some(returned.choice);
+    agent.effort_names = Some(returned.names);
+    true
+}
+
+pub(crate) struct ReturnedChoice {
+    pub(crate) choice: LlmChoice,
+    pub(crate) names: Box<[SavedEffort]>,
+}
+
+/// Rekey only the returned selections, taking their admitted names where stock
+/// declares them. With no staying version, there is no held fallback to mark.
+pub(crate) fn returned_choice(
+    choice: &LlmChoice,
+    names: &[SavedEffort],
+    stock: &[Box<[Name<32>]>],
+    moves: &ModelMoves,
+    held: Option<&CharterModels>,
+) -> Option<ReturnedChoice> {
+    if !crate::stored::models::names_move(choice, moves) {
+        return None;
+    }
+    let [first, later] = choice.groups();
+    let selection = ReturnSelection { names, stock, moves, held };
+    let mut names = List::with_capacity(SAVED_EFFORTS);
+    let first = selection.group(first.expect("choice has a first group"), &mut names);
+    let mut next = None;
+    if let Some(later) = later {
+        next = Some(selection.group(later, &mut names));
+    }
+    Some(ReturnedChoice {
+        choice: LlmChoice { main: first.main, subagents: first.subagents, later: next, account: choice.account },
+        names: names.into_boxed(),
+    })
+}
+
+struct ReturnSelection<'a> {
+    names: &'a [SavedEffort],
+    stock: &'a [Box<[Name<32>]>],
+    moves: &'a ModelMoves,
+    held: Option<&'a CharterModels>,
+}
+
+impl ReturnSelection<'_> {
+    fn group(&self, group: LlmGroup<'_>, names: &mut List<SavedEffort>) -> LlmLater {
+        let main = self.select(group.main, names);
+        let mut subagents = List::with_capacity(u32::try_from(group.subagents.len()).expect("bounded subagents"));
+        for chosen in group.subagents {
+            subagents.push(self.select(*chosen, names)).expect("one per selection");
+        }
+        LlmLater { main, subagents: subagents.into_boxed() }
+    }
+
+    fn select(&self, chosen: ModelEffort, names: &mut List<SavedEffort>) -> ModelEffort {
+        let saved = SavedEffort::entry(self.names, chosen);
+        for movement in &self.moves.moves {
+            if chosen.model != movement.from {
+                continue;
+            }
+            // Read only the movement's model, unset effort, and speed rule.
+            let mut stock = self.moves.choice(ModelEffort { effort: None, ..chosen });
+            let levels = self.stock.get(usize::from(stock.model)).expect("returned stock is configured");
+            if let Some(SavedEffort { name: Some(name), .. }) = saved {
+                for (at, level) in levels.iter().enumerate() {
+                    if level == name {
+                        stock.effort = Some(u8::try_from(at).expect("bounded stock effort position"));
+                        break;
+                    }
+                }
+            }
+            let name = match stock.effort {
+                Some(at) => Some(*levels.get(usize::from(at)).expect("declared stock effort")),
+                None => None,
+            };
+            let held = match self.held {
+                Some(version) => version.efforts_for(stock.model),
+                None => None,
+            };
+            let held_default = match held {
+                Some(levels) => !crate::llm::takes_name(levels, name),
+                None => false,
+            };
+            if name.is_some() || held_default {
+                crate::llm::remember(
+                    names,
+                    stock,
+                    SavedEffort { model: stock.model, position: stock.effort, name, held_default },
+                );
+            }
+            return stock;
+        }
+        if let Some(saved) = saved {
+            crate::llm::remember(names, chosen, *saved);
+        }
+        chosen
     }
 }
 
@@ -158,7 +269,7 @@ fn trim_speeds(record: &mut TaskRecord, charters: &[CharterModels], moves: &Mode
     }
 }
 
-fn trim_speed(choice: &mut crate::ModelEffort, version: &CharterModels, moves: &ModelMoves) {
+fn trim_speed(choice: &mut ModelEffort, version: &CharterModels, moves: &ModelMoves) {
     for movement in &moves.moves {
         if movement.to == choice.model && !version.takes_speed(*choice) {
             choice.speed = None;

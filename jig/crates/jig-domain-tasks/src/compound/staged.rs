@@ -578,8 +578,10 @@ fn project_amend<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::Amend
         if crate::llm::replaces_account(row.kept_account, choice) {
             row.kept_account = None;
         }
-        row.llm = Some(choice);
-        row.effort_names = None;
+        if let Some(names) = plan.effort_names.as_deref() {
+            row.llm = Some(choice);
+            row.effort_names = Some(names);
+        }
     }
     if let Some(value) = &amendment.spec {
         row.spec = value;

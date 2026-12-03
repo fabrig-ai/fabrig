@@ -20,7 +20,7 @@ pub use jig_domain_contract::ops::{LlmChoice, LlmLater, ModelEffort, STANDARD_SP
 use skein_lib::{List, Name};
 
 use crate::domain::Domain;
-use crate::{Authority, Executor, Models, Refusal};
+use crate::{Authority, Executor, Models, Refusal, SAVED_EFFORTS, SavedEffort};
 
 /// Most catalogue rows, the bits of `Models` (`../../../docs/design/protocol/configuration-engine.md`, section 1). A
 /// choice's sub-agents name at most this many.
@@ -107,10 +107,10 @@ pub(crate) fn valid_member(new: &crate::New) -> bool {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ChoiceSource {
+#[derive(Clone, Copy)]
+pub(crate) enum ChoiceSource<'a> {
     Fresh,
-    Kept,
+    Kept(Option<&'a [SavedEffort]>),
 }
 
 /// Check `choice` for a task run by `executor` within `authority` (domain/tasks/README.md, section 4;
@@ -122,7 +122,7 @@ pub(crate) fn check(
     revision: u32,
     authority: &Authority,
     choice: &LlmChoice,
-    source: ChoiceSource,
+    source: ChoiceSource<'_>,
 ) -> Result<(), Refusal> {
     let charter = match executor {
         Executor::Agent { charter } => charter,
@@ -156,38 +156,34 @@ fn check_agent(
     revision: u32,
     allowed: Models,
     choice: &LlmChoice,
-    source: ChoiceSource,
+    source: ChoiceSource<'_>,
 ) -> Result<(), ChoiceRefusal> {
+    if let ChoiceSource::Kept(names) = source
+        && (names.is_none() || !SavedEffort::valid_for(Some(choice), names))
+    {
+        return Err(choice_refusal(choice.main, LlmFault::Effort));
+    }
     let version = version(&domain.charters, charter, revision);
-    check_models(domain, version, allowed, choice.main, &choice.subagents, source)?;
-    if let Some(later) = &choice.later {
-        if let Some(version) = version
+    for (index, group) in choice.groups().into_iter().enumerate() {
+        let Some(group) = group else { continue };
+        if let ChoiceSource::Fresh = source
+            && index != 0
+            && let Some(version) = version
             && version.resumes
         {
-            return Err(choice_refusal(later.main, LlmFault::Charter));
+            return Err(choice_refusal(group.main, LlmFault::Charter));
         }
-        check_models(domain, version, allowed, later.main, &later.subagents, source)?;
-    }
-    Ok(())
-}
-
-fn check_models(
-    domain: &Domain,
-    version: Option<&CharterModels>,
-    allowed: Models,
-    main: ModelEffort,
-    subagents: &[ModelEffort],
-    source: ChoiceSource,
-) -> Result<(), ChoiceRefusal> {
-    fits(domain, version, allowed, main, source)?;
-    for (at, chosen) in subagents.iter().enumerate() {
-        for earlier in subagents.iter().take(at) {
-            if earlier.model == chosen.model {
-                return Err(choice_refusal(*chosen, LlmFault::Repeated));
+        fits(domain, version, allowed, group.main, source)?;
+        for (at, chosen) in group.subagents.iter().enumerate() {
+            if let ChoiceSource::Fresh = source {
+                for earlier in group.subagents.iter().take(at) {
+                    if earlier.model == chosen.model {
+                        return Err(choice_refusal(*chosen, LlmFault::Repeated));
+                    }
+                }
             }
+            fits(domain, version, allowed, *chosen, source)?;
         }
-        // Each passing entry names another configured model, so the loop ends by `MODELS`.
-        fits(domain, version, allowed, *chosen, source)?;
     }
     Ok(())
 }
@@ -197,37 +193,28 @@ fn fits(
     version: Option<&CharterModels>,
     allowed: Models,
     chosen: ModelEffort,
-    source: ChoiceSource,
+    source: ChoiceSource<'_>,
 ) -> Result<(), ChoiceRefusal> {
-    let Some(catalogue) = domain.efforts.get(usize::from(chosen.model)) else {
-        return Err(choice_refusal(chosen, LlmFault::Unconfigured));
-    };
-    let fault = choice_refusal(chosen, LlmFault::Effort);
-    let name = match chosen.effort {
-        Some(index) => {
-            let Some(name) = catalogue.get(usize::from(index)) else { return Err(fault) };
-            Some(name)
+    let saved = match source {
+        ChoiceSource::Fresh => {
+            let Some(catalogue) = catalogue_efforts(domain, chosen.model) else {
+                return Err(choice_refusal(chosen, LlmFault::Unconfigured));
+            };
+            match fresh_effort(catalogue, chosen) {
+                Ok(saved) => saved,
+                Err(why) => return Err(choice_refusal(chosen, why)),
+            }
         }
-        None => None,
+        ChoiceSource::Kept(names) => SavedEffort::entry(names.expect("checked vocabulary"), chosen).copied(),
     };
-    if source == ChoiceSource::Fresh && name.is_none() && !catalogue.is_empty() {
-        return Err(fault);
-    }
     let Some(version) = version else {
         return Err(choice_refusal(chosen, LlmFault::Charter));
     };
     let Some(held) = version.efforts_for(chosen.model) else {
         return Err(choice_refusal(chosen, LlmFault::Charter));
     };
-    let takes_effort = match source {
-        ChoiceSource::Fresh => match name {
-            Some(name) => held.contains(name),
-            None => held.is_empty(),
-        },
-        ChoiceSource::Kept => kept_effort_fits(catalogue, held, chosen.effort),
-    };
-    if !takes_effort {
-        return Err(fault);
+    if !takes_effort(held, saved) {
+        return Err(choice_refusal(chosen, LlmFault::Effort));
     }
     if !version.takes_speed(chosen) {
         return Err(choice_refusal(chosen, LlmFault::Speed));
@@ -238,13 +225,90 @@ fn fits(
     Ok(())
 }
 
-/// A saved positional choice keeps its existing reading, including a model that
-/// had no levels when the task was made.
-pub(crate) fn kept_effort_fits(catalogue: &[Name<32>], held: &[Name<32>], effort: Option<u8>) -> bool {
-    match effort {
-        Some(index) => usize::from(index) < catalogue.len(),
-        None => catalogue.is_empty() || held.is_empty(),
+pub(crate) fn catalogue_efforts(domain: &Domain, model: u8) -> Option<&[Name<32>]> {
+    Some(domain.efforts.get(usize::from(model))?)
+}
+
+fn fresh_effort(catalogue: &[Name<32>], chosen: ModelEffort) -> Result<Option<SavedEffort>, LlmFault> {
+    match chosen.effort {
+        Some(position) => Ok(Some(SavedEffort {
+            model: chosen.model,
+            position: Some(position),
+            name: Some(*catalogue.get(usize::from(position)).ok_or(LlmFault::Effort)?),
+            held_default: false,
+        })),
+        None if catalogue.is_empty() => Ok(None),
+        None => Err(LlmFault::Effort),
     }
+}
+
+/// The selected name or absence fits the held declaration, or that record's own effort may be used.
+pub(crate) fn takes_effort(held: &[Name<32>], saved: Option<SavedEffort>) -> bool {
+    match saved {
+        Some(saved) => saved.held_default || takes_name(held, saved.name),
+        None => held.is_empty(),
+    }
+}
+
+pub(crate) fn takes_name(held: &[Name<32>], name: Option<Name<32>>) -> bool {
+    match name {
+        Some(name) => held.contains(&name),
+        None => held.is_empty(),
+    }
+}
+
+/// Freeze a choice checked in this decision, from the very catalogue that admitted it.
+pub(crate) fn bind(domain: &Domain, choice: &LlmChoice) -> Box<[SavedEffort]> {
+    let mut names = List::with_capacity(SAVED_EFFORTS);
+    for group in choice.groups().into_iter().flatten() {
+        for chosen in group.selections() {
+            let catalogue = catalogue_efforts(domain, chosen.model).expect("admitted model");
+            if let Some(saved) = fresh_effort(catalogue, chosen).expect("admitted effort") {
+                remember(&mut names, chosen, saved);
+            }
+        }
+    }
+    names.into_boxed()
+}
+
+pub(crate) fn remember(names: &mut List<SavedEffort>, chosen: ModelEffort, saved: SavedEffort) {
+    if SavedEffort::entry(names.as_slice(), chosen).is_none() {
+        names.push(saved).expect("one key per bounded selection");
+    }
+}
+
+/// Neither an index reorder nor an allowance to fall back changes the selected name or absence.
+pub(crate) fn same_choice(
+    old: &LlmChoice,
+    old_names: &[SavedEffort],
+    new: &LlmChoice,
+    new_names: &[SavedEffort],
+) -> bool {
+    if old.account != new.account {
+        return false;
+    }
+    for (old, new) in old.groups().into_iter().zip(new.groups()) {
+        match (old, new) {
+            (None, None) => {}
+            (Some(old), Some(new)) => {
+                if old.subagents.len() != new.subagents.len() {
+                    return false;
+                }
+                for (old, new) in old.selections().zip(new.selections()) {
+                    if old.model != new.model || old.speed != new.speed || name(old_names, old) != name(new_names, new)
+                    {
+                        return false;
+                    }
+                }
+            }
+            (Some(_), None) | (None, Some(_)) => return false,
+        }
+    }
+    true
+}
+
+fn name(names: &[SavedEffort], chosen: ModelEffort) -> Option<Name<32>> {
+    SavedEffort::entry(names, chosen)?.name
 }
 
 fn allows(models: Models, model: u8) -> bool {

@@ -4,7 +4,8 @@ use crate::{
     New, Numbers, Parameter, PersonAction, PersonProposal, Phase, ProposalAction, RestoreBound, RestoreCause,
     RestoreLlmWhy, ResultField, ResultKind, Separate, Spec, TaskRecord, TaskResult, Was,
 };
-use skein_lib::length::len_u64;
+use alloc::boxed::Box;
+use skein_lib::{List, length::len_u64};
 
 pub(crate) fn bound(which: RestoreBound, held: u64, limit: u64) -> Result<(), RestoreCause> {
     if held > limit { Err(RestoreCause::Bound { which, held, limit }) } else { Ok(()) }
@@ -642,37 +643,74 @@ pub(super) fn settings(domain: &Domain, value: &TaskRecord) -> Result<(), Restor
     bound(RestoreBound::HeldRevisions, held, u64::from(domain.holders.capacity()))
 }
 
-pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<(), RestoreCause> {
-    let Some(agent) = value.agent() else { return Ok(()) };
-    let Some(choice) = &agent.llm else { return Ok(()) };
-    let version = crate::llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked");
-    model(domain, version, choice.main)?;
-    for chosen in &choice.subagents {
-        model(domain, version, *chosen)?;
+/// Check a bound choice, or prepare the one-time binding of a legacy live choice.
+pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<Option<Box<[crate::SavedEffort]>>, RestoreCause> {
+    use crate::{SavedEffort, llm};
+
+    let names = value.effort_names();
+    let Some(choice) = value.llm() else {
+        return if names.is_none() { Ok(None) } else { Err(RestoreCause::Accounting) };
+    };
+    if let Some(names) = names
+        && (names.len() > skein_lib::usize_of(crate::SAVED_EFFORTS)
+            || !SavedEffort::valid_for(Some(choice), Some(names)))
+    {
+        return Err(RestoreCause::LlmChoice { chosen: choice.main, why: RestoreLlmWhy::Effort });
     }
-    if let Some(later) = &choice.later {
-        model(domain, version, later.main)?;
-        for chosen in &later.subagents {
-            model(domain, version, *chosen)?;
+    let agent = value.agent().expect("only an agent keeps an LLM choice");
+    let version = llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked");
+    let mut migrated = List::with_capacity(crate::SAVED_EFFORTS);
+    for group in choice.groups().into_iter().flatten() {
+        for chosen in group.selections() {
+            let catalogue = llm::catalogue_efforts(domain, chosen.model);
+            let Some(held) = version.efforts_for(chosen.model) else {
+                let why = if catalogue.is_none() { RestoreLlmWhy::Unconfigured } else { RestoreLlmWhy::Charter };
+                return Err(RestoreCause::LlmChoice { chosen, why });
+            };
+            let fault = RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort };
+            match names {
+                Some(names) => {
+                    if !llm::takes_effort(held, SavedEffort::entry(names, chosen).copied()) {
+                        return Err(fault);
+                    }
+                }
+                None => {
+                    if let Some(saved) = legacy_effort(catalogue, held, chosen)? {
+                        llm::remember(&mut migrated, chosen, saved);
+                    }
+                }
+            }
+            if !version.takes_speed(chosen) {
+                return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Speed });
+            }
         }
     }
-    Ok(())
+    if names.is_none() { Ok(Some(migrated.into_boxed())) } else { Ok(None) }
 }
 
-fn model(domain: &Domain, version: &crate::CharterModels, chosen: crate::ModelEffort) -> Result<(), RestoreCause> {
-    let Some(efforts) = domain.efforts.get(usize::from(chosen.model)) else {
-        return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Unconfigured });
+/// The stored current order identifies the old token first. The held declaration
+/// supplies a name only where the stored catalogue no longer identifies that token.
+fn legacy_effort(
+    catalogue: Option<&[skein_lib::Name<32>]>,
+    held: &[skein_lib::Name<32>],
+    chosen: crate::ModelEffort,
+) -> Result<Option<crate::SavedEffort>, RestoreCause> {
+    let fault = RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort };
+    let name = match chosen.effort {
+        Some(position) => {
+            let index = usize::from(position);
+            Some(*catalogue.unwrap_or_default().get(index).or(held.get(index)).ok_or(fault)?)
+        }
+        None if held.is_empty() => return Ok(None),
+        None if catalogue == Some(&[]) => None,
+        None => return Err(fault),
     };
-    let Some(held) = version.efforts_for(chosen.model) else {
-        return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Charter });
-    };
-    if !crate::llm::kept_effort_fits(efforts, held, chosen.effort) {
-        return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort });
-    }
-    if !version.takes_speed(chosen) {
-        return Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Speed });
-    }
-    Ok(())
+    Ok(Some(crate::SavedEffort {
+        model: chosen.model,
+        position: chosen.effort,
+        name,
+        held_default: !crate::llm::takes_name(held, name),
+    }))
 }
 
 #[cfg(test)]

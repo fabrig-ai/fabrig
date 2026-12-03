@@ -234,6 +234,8 @@ pub(crate) struct AmendPlan {
     pub(crate) number: u64,
     pub(crate) message: u64,
     pub(crate) amendment: Amendment,
+    /// A replacement by meaning; an equal request retains the old choice and its tokens.
+    pub(crate) effort_names: Option<Box<[crate::SavedEffort]>>,
     pub(crate) changed: bool,
     pub(crate) person_changed: bool,
     pub(crate) attempt: Option<u64>,
@@ -556,7 +558,7 @@ fn check_amend_fields(
     } else if stop_run {
         return Err(Refusal::State);
     }
-    check_llm(domain, &old, &amendment)?;
+    let effort_names = check_llm(domain, &old, &amendment)?;
     let funding = match funder {
         Some(destination) if destination != old.funder => {
             let budget = match &amendment.authority {
@@ -591,7 +593,7 @@ fn check_amend_fields(
             None => false,
         }
         || match &amendment.llm {
-            Some(llm) => old.llm != Some(llm) || crate::llm::replaces_account(old.kept_account, llm),
+            Some(llm) => effort_names.is_some() || crate::llm::replaces_account(old.kept_account, llm),
             None => false,
         };
     let address_changed = match amendment.addressed {
@@ -613,10 +615,7 @@ fn check_amend_fields(
     let attempt = if stop_run { crate::run::run_attempt(&old.phase) } else { None };
     let llm_changed = old.flags.ended_by == crate::EndedBy::Requester
         && crate::run::run_attempt(&old.phase).is_some()
-        && match &amendment.llm {
-            Some(llm) => old.llm != Some(llm),
-            None => false,
-        };
+        && effort_names.is_some();
     let name_only = amendment.name.is_some()
         && amendment.spec_fields_omitted()
         && amendment.tracked.is_none()
@@ -678,6 +677,7 @@ fn check_amend_fields(
         number,
         message,
         amendment,
+        effort_names,
         changed,
         person_changed,
         attempt,
@@ -729,17 +729,29 @@ fn drops_failed_dependencies(domain: &Domain, before: &[u64], amendment: &Amendm
 /// A new choice is checked as a batch's is, against the task's resulting authority; a kept one
 /// again when the amendment changes the authority's models (domain/tasks/changes.md). It is for
 /// the next run: the run in flight keeps its own models.
-fn check_llm(domain: &Domain, old: &crate::CompoundTask<'_>, amendment: &Amendment) -> Result<(), Refusal> {
+fn check_llm(
+    domain: &Domain,
+    old: &crate::CompoundTask<'_>,
+    amendment: &Amendment,
+) -> Result<Option<Box<[crate::SavedEffort]>>, Refusal> {
     use crate::llm::{ChoiceSource, check};
 
     let authority = amendment.authority.as_ref().unwrap_or(old.authority);
     if let Some(choice) = &amendment.llm {
-        return check(domain, old.executor, old.settings.task, authority, choice, ChoiceSource::Fresh);
+        check(domain, old.executor, old.settings.task, authority, choice, ChoiceSource::Fresh)?;
+        let names = crate::llm::bind(domain, choice);
+        if let (Some(kept), Some(kept_names)) = (old.llm, old.effort_names)
+            && crate::llm::same_choice(kept, kept_names, choice, &names)
+        {
+            return Ok(None);
+        }
+        return Ok(Some(names));
     }
     if authority.models != old.authority.models
         && let Some(choice) = old.llm
     {
-        return check(domain, old.executor, old.settings.task, authority, choice, ChoiceSource::Kept);
+        check(domain, old.executor, old.settings.task, authority, choice, ChoiceSource::Kept(old.effort_names))?;
+        return Ok(None);
     }
     if let crate::Executor::Agent { charter } = old.executor
         && let Some(models) = domain.charter_models(charter, old.settings.task)
@@ -748,7 +760,7 @@ fn check_llm(domain: &Domain, old: &crate::CompoundTask<'_>, amendment: &Amendme
     {
         return Err(Refusal::Llm { model: *first, why: crate::LlmFault::Authority });
     }
-    Ok(())
+    Ok(None)
 }
 
 #[expect(clippy::too_many_lines, reason = "one committed amendment applies its fields, queue transition and history")]
@@ -764,6 +776,7 @@ pub(crate) fn apply_amend(
         number,
         message,
         mut amendment,
+        effort_names,
         changed,
         person_changed,
         attempt,
@@ -808,8 +821,10 @@ pub(crate) fn apply_amend(
         if crate::llm::replaces_account(agent.kept_account, &llm) {
             agent.kept_account = None;
         }
-        agent.llm = Some(llm);
-        agent.effort_names = None;
+        if let Some(names) = effort_names {
+            agent.llm = Some(llm);
+            agent.effort_names = Some(names);
+        }
         agent.llm_changed |= llm_changed;
     }
     if let Some(name) = amendment.name {

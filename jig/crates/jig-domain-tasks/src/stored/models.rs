@@ -90,9 +90,6 @@ impl Mapping {
 
     pub(crate) fn returning_task(&self, row: &mut crate::TaskRecord) -> bool {
         let mut changed = self.authority(&mut row.authority);
-        if let Some(agent) = row.agent_mut() {
-            changed |= self.llm(&mut agent.llm);
-        }
         if let Some(proposal) = &mut row.proposal {
             match proposal.state {
                 crate::ProposalState::Pending { .. } => changed |= self.proposal(proposal),
@@ -109,27 +106,14 @@ impl Mapping {
     }
 }
 
-fn names_move(choice: &crate::LlmChoice, moved: &ModelMoves) -> bool {
-    for movement in &moved.moves {
-        if names(choice.main, &choice.subagents, movement.from) {
-            return true;
-        }
-        if let Some(later) = &choice.later
-            && names(later.main, &later.subagents, movement.from)
-        {
-            return true;
-        }
-    }
-    false
-}
-
-fn names(main: crate::ModelEffort, subagents: &[crate::ModelEffort], model: u8) -> bool {
-    if main.model == model {
-        return true;
-    }
-    for choice in subagents {
-        if choice.model == model {
-            return true;
+pub(crate) fn names_move(choice: &crate::LlmChoice, moved: &ModelMoves) -> bool {
+    for group in choice.groups().into_iter().flatten() {
+        for chosen in group.selections() {
+            for movement in &moved.moves {
+                if chosen.model == movement.from {
+                    return true;
+                }
+            }
         }
     }
     false

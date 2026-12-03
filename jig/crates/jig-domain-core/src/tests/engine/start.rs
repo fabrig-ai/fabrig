@@ -2,6 +2,7 @@
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
 
 mod call_facts;
+mod efforts;
 
 use super::{Engine, Event, Request, SEED, config, engine, environment, fresh_engine};
 use crate::engine::Class;

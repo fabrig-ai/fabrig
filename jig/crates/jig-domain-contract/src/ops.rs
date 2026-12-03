@@ -1236,32 +1236,36 @@ impl SavedEffort {
         let Some(names) = names else { return true };
         let Some(choice) = choice else { return false };
         let mut seen = 0;
-        if !Self::valid_group(choice.main, &choice.subagents, names, &mut seen) {
-            return false;
-        }
-        if let Some(later) = &choice.later
-            && !Self::valid_group(later.main, &later.subagents, names, &mut seen)
-        {
-            return false;
+        for group in choice.groups().into_iter().flatten() {
+            for chosen in group.selections() {
+                if !Self::valid_key(chosen, names, &mut seen) {
+                    return false;
+                }
+            }
         }
         seen == names.len()
     }
 
-    fn valid_group(main: ModelEffort, subagents: &[ModelEffort], names: &[Self], seen: &mut usize) -> bool {
-        if !Self::valid_key(main, names, seen) {
-            return false;
-        }
-        for chosen in subagents {
-            if !Self::valid_key(*chosen, names, seen) {
-                return false;
+    /// Look up the task's entry by its retained token, never by today's catalogue.
+    /// A bound choice with no entry for an omitted token selected absence without fallback.
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step code scans the bounded vocabulary without a closure")]
+    pub fn entry(names: &[Self], chosen: ModelEffort) -> Option<&Self> {
+        for saved in names {
+            if saved.matches(chosen) {
+                return Some(saved);
             }
         }
-        true
+        None
+    }
+
+    fn matches(self, chosen: ModelEffort) -> bool {
+        self.model == chosen.model && self.position == chosen.effort
     }
 
     fn valid_key(choice: ModelEffort, names: &[Self], seen: &mut usize) -> bool {
         for (index, saved) in names.iter().enumerate() {
-            if saved.model != choice.model || saved.position != choice.effort {
+            if !saved.matches(choice) {
                 continue;
             }
             if index < *seen {
@@ -1294,6 +1298,33 @@ pub struct LlmChoice {
     /// smith chooses within a run.
     pub subagents: Box<[ModelEffort]>,
     pub later: Option<LlmLater>,
+}
+
+impl LlmChoice {
+    /// The groups in encounter order, preserving an absent later group.
+    #[must_use]
+    pub fn groups(&self) -> [Option<LlmGroup<'_>>; 2] {
+        let first = LlmGroup { main: self.main, subagents: &self.subagents };
+        match &self.later {
+            Some(later) => [Some(first), Some(LlmGroup { main: later.main, subagents: &later.subagents })],
+            None => [Some(first), None],
+        }
+    }
+}
+
+/// One borrowed group of a choice, in main-then-subagents order.
+#[derive(Debug)]
+pub struct LlmGroup<'a> {
+    pub main: ModelEffort,
+    pub subagents: &'a [ModelEffort],
+}
+
+impl LlmGroup<'_> {
+    pub fn selections(
+        &self,
+    ) -> core::iter::Chain<core::iter::Once<ModelEffort>, core::iter::Copied<core::slice::Iter<'_, ModelEffort>>> {
+        core::iter::once(self.main).chain(self.subagents.iter().copied())
+    }
 }
 
 /// The choice every run whose reasons hold no `first` takes
