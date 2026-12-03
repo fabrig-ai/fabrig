@@ -380,13 +380,7 @@ fn snapshot(rows: &BTreeMap<root::Key, root::Record>) -> rules::Snapshot {
                 jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
             )) => {
                 snapshot.tasks.insert(task.number, jig_conformance::core::task(task, &records).into());
-                // Accepting a copy offer starts a work root funded and authorized by
-                // the accepting person. The offering chat remains the requester and
-                // receives the results.
-                if task.work == task.number
-                    && let jig_domain_tasks::Party::Task(_) = task.requester
-                    && let jig_domain_tasks::Funder::Pool { person, .. } = task.funder
-                {
+                if let Some(person) = jig_conformance::core::party_work_funder(task) {
                     snapshot.party_work.insert(task.number, person);
                 }
                 snapshot.receipts.insert(rules::Receipt::Task(task.number));
