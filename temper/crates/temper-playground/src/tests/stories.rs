@@ -17,15 +17,16 @@ const REVIEW: &str = "Review the change with read-only authority.\n\n## Task\n\n
 const CSV: &str = "Add CSV export to widget";
 const COPY_CSV: &str =
     "Add CSV export to widget\n[Report: at most 128 bytes]\n[This task: 2, in project 1]\n[Requested by person 1]\n";
-const COPY_CSV_CUE: &str = "## Task\n\nAdd CSV export to widget\n[Report: at most ";
-const COPY_CSV_REPLY: &str = "I can plan CSV export in this copy of widget.";
-const BRIEFS: [(&str, &str, usize, run::Mode); 6] = [
+const BRIEFS: [(&str, &str, usize, run::Mode); 8] = [
     (CSV, "asked", 0, run::Mode::Open),
     ("Add a dark theme to widget", "asked", 1, run::Mode::Open),
     ("Fix widget's empty search state", "asked", 2, run::Mode::Open),
     (CODING, "cued", 0, run::Mode::Finite),
     (REVIEW, "cued", 1, run::Mode::Finite),
-    (COPY_CSV, "cued", 2, run::Mode::Open),
+    // A copy's brief is carried in the system text, not the user request.
+    (COPY_CSV, "cued", 2, run::Mode::Finite),
+    ("Add a dark theme to widget\n[Report: at most 128 bytes]", "cued", 3, run::Mode::Finite),
+    ("Fix widget's empty search state\n[Report: at most 128 bytes]", "cued", 4, run::Mode::Finite),
 ];
 
 #[test]
@@ -259,24 +260,7 @@ fn story_as_scripts_are_the_binarys() {
     let story: Value = serde_json::from_slice(A.llm).expect("story LLM");
     let template: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("binary scripts");
     for scripts in ["asked", "cued"] {
-        let templates = template[scripts].as_array().expect("template scripts");
-        for script in story[scripts].as_array().expect("story scripts") {
-            let matching = templates.iter().find(|candidate| candidate["cue"] == script["cue"]).expect("template cue");
-            let mut expected = matching.clone();
-            if scripts == "asked" && script["cue"] == CSV {
-                // The standalone story prices its delegate with its own model.
-                expected["turns"][0]["lines"][1]["arguments"]["batch"][0]["authority"]["budget"]["spend"] =
-                    json!(21_140_u64);
-                expected["turns"][0]["tokens"] = json!(269_u32);
-            } else if scripts == "cued" && script["cue"] == COPY_CSV_CUE {
-                // The native playground walk waits for a text reply; the box
-                // walk uses the same brief to write and hand over a change.
-                expected["turns"] = json!([
-                    {"lines":[{"text":COPY_CSV_REPLY}],"finish":"stop","tokens":COPY_CSV_REPLY.len().div_ceil(4)}
-                ]);
-            }
-            assert_eq!(script, &expected, "{scripts}");
-        }
+        assert_eq!(story[scripts], template[scripts], "{scripts}");
     }
     assert_eq!(
         story["otherwise"],
@@ -288,7 +272,7 @@ fn story_as_scripts_are_the_binarys() {
 fn story_as_cues_are_matched_apart() {
     let value: Value = serde_json::from_slice(A.llm).expect("story LLM");
     assert_eq!(value["asked"].as_array().expect("asked scripts").len(), 3);
-    assert_eq!(value["cued"].as_array().expect("cued scripts").len(), 3);
+    assert_eq!(value["cued"].as_array().expect("cued scripts").len(), 5);
     for (own, list, index, _) in BRIEFS {
         let script = &value[list][index];
         let cue = script["cue"].as_str().expect("cue").as_bytes();
@@ -300,12 +284,9 @@ fn story_as_cues_are_matched_apart() {
             llm::Document::decode(&serde_json::to_vec(&only).expect("isolated script")).expect("script document");
         for (words, _, _, mode) in BRIEFS {
             let opening = opening(words, mode);
-            // The bare CSV cue is also inside the copy brief. In isolation it
-            // answers both; with all scripts present the copy cue wins below.
-            let matches = words == own || (own == CSV && words == COPY_CSV);
-            let has_cue = skein_lib::bytes::find(&opening.system, cue).is_some()
-                || skein_lib::bytes::find(&opening.prompt, cue).is_some();
-            assert_eq!(has_cue, matches, "{list}[{index}] against {words:?}");
+            let matches = words == own;
+            let place = if list == "asked" { &opening.prompt } else { &opening.system };
+            assert_eq!(skein_lib::bytes::find(place, cue).is_some(), matches, "{list}[{index}] against {words:?}");
             let answer = answer(&document, opening);
             if matches {
                 assert_first_line(script, &answer);

@@ -80,8 +80,23 @@ impl NativeClient {
         seed: u64,
         start: Start,
     ) -> Result<Self, jig_client_protocol_http::Unlinked> {
+        Self::new_for_view(settings, directory, user, seed, start, view::words::Shell::Terminal)
+    }
+
+    /// Use the native transport with the chosen semantic view.
+    /// # Errors
+    /// Refuses a printed link that does not name the configured engine.
+    pub fn new_for_view(
+        settings: Settings,
+        directory: Fd,
+        user: u32,
+        seed: u64,
+        start: Start,
+        surface: view::words::Shell,
+    ) -> Result<Self, jig_client_protocol_http::Unlinked> {
         let bounds = settings.limits;
-        let (view_limits, forge_words) = limits::checked(&bounds).expect("native capacities are checked");
+        let (view_limits, forge_words) =
+            limits::checked_for_view(&bounds, surface).expect("native capacities are checked");
         let mut shell = Shell::new(jig_client_shell_native::Settings {
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
                 .expect("temper mapping"),

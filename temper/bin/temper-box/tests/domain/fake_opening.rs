@@ -60,10 +60,28 @@ fn demo_chat_fixtures_select_their_opening_requests() {
     let value: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("binary scripts");
     let value = &value;
     for (words, prefix) in [
-        ("Add CSV export to widget", "I’ll delegate this change"),
+        ("Add CSV export to widget", "Start a playground chat in its own copy"),
         ("Add a dark theme to widget", "I would give widget a dark theme"),
         ("Fix widget's empty search state", "I would have widget say"),
     ] {
         says(&answer(value, words, run::Mode::Open), prefix);
+    }
+    // Give each copy brief the system-text placement it has in the playground.
+    for (brief, prefix) in [
+        ("Add a dark theme to widget\n[Report: at most 128 bytes]", "I would give widget a dark theme"),
+        ("Fix widget's empty search state\n[Report: at most 128 bytes]", "I would have widget say"),
+    ] {
+        says(&answer(value, brief, run::Mode::Finite), prefix);
+    }
+    for (words, mode, tool) in [
+        ("Add CSV export to widget\n[Report: at most 128 bytes]", run::Mode::Finite, "write"),
+        ("Export widget's table as CSV", run::Mode::Finite, "read"),
+        (
+            "Review this change at the named head\nChange words:\nExport widget's table as CSV",
+            run::Mode::Finite,
+            "finish",
+        ),
+    ] {
+        calls(&answer(value, words, mode), tool);
     }
 }

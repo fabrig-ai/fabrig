@@ -7,6 +7,7 @@ use std::{ffi::OsString, path::Path};
 // jig's ToolFamilies::JIG.subscribe, in the producer's charter settings.
 pub(crate) const SUBSCRIBE: u64 = 32;
 const CSV_CHAT: &str = "Add CSV export to widget";
+const CSV_COPY: &str = "## Task\n\nAdd CSV export to widget\n[Report: at most ";
 const CSV_TITLE: &str = "Export widget's table as CSV";
 const BOARD_TITLE: &str =
     "Export widget's table as CSV with visible columns, localized headings and a readable filename for monthly reports";
@@ -87,11 +88,11 @@ fn through_shell(mut steps: [Step; 2], script: &str, answer: &Path) -> [Step; 2]
 
 fn board_scripts() -> Value {
     let mut value: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("embedded scripts");
-    let chat = value["asked"]
+    let chat = value["cued"]
         .as_array_mut()
-        .expect("asked scripts")
+        .expect("cued scripts")
         .iter_mut()
-        .find(|script| script["cue"] == CSV_CHAT)
+        .find(|script| script["cue"] == CSV_COPY)
         .expect("CSV chat");
     chat["turns"] = json!(["The public board is ready for its change."]);
 
@@ -129,11 +130,11 @@ mod tests {
         let bytes = joined.into_bytes();
         Document::decode_with_scripts(&document, Some(&bytes)).expect("the standalone fake admits the joined scripts");
         let joined: Value = serde_json::from_slice(&bytes).expect("joined scripts");
-        let chat = joined["asked"]
+        let chat = joined["cued"]
             .as_array()
-            .expect("asked scripts")
+            .expect("cued scripts")
             .iter()
-            .find(|script| script["cue"] == CSV_CHAT)
+            .find(|script| script["cue"] == CSV_COPY)
             .expect("admitted CSV chat");
         assert_eq!(chat["turns"], json!(["The public board is ready for its change."]));
         let cue = format!("## Task\n\n{BOARD_TITLE}");

@@ -8450,6 +8450,7 @@ dependencies = [
  "temper-client-shell-cli",
  "temper-client-shell-terminal",
  "temper-client-tools",
+ "temper-client-view",
  "temper-config-shell",
  "temper-deployment-fixtures",
  "temper-engine-domain",

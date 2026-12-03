@@ -181,6 +181,9 @@ pub(crate) type ServiceHost = temper_playground::service::ServiceHost<OneProcess
 impl Harness for OneProcess {
     type Service = ServiceObserver;
     type Process = HarnessProcess;
+    fn agent_workspace_roots() -> u32 {
+        if stories::playground() { 2 } else { 1 } // the playground's copy and its documents
+    }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         OWNER_SETS.with(std::cell::Cell::get)
     }
@@ -688,8 +691,14 @@ impl Person {
             self.setup = Some(crate::ctl::Caller::new(self.root.expect("client parent"), link));
             return;
         }
+        // Story A presses the web chat page's Accept on the native transport.
+        let surface = if matches!(self.story, Story::PlaygroundA) {
+            temper_client_view::words::Shell::Browser
+        } else {
+            temper_client_view::words::Shell::Terminal
+        };
         self.client = Some(
-            NativeClient::new(
+            NativeClient::new_for_view(
                 ClientSettings {
                     engine: skein_io::Addr::Ip(fixtures::CLIENTS),
                     directory: b"private".as_slice().into(),
@@ -699,6 +708,7 @@ impl Person {
                 1000,
                 fixtures::SEED,
                 Start::Link(link.into()),
+                surface,
             )
             .expect("service's printed link"),
         );

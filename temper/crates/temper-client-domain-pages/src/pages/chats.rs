@@ -12,7 +12,7 @@ use jig_client::contract::{
     self as c, Delivery, EndedGroup, Me, Read, ReadResult, ReadValue, TaskPage, TaskQuery, Text,
 };
 use jig_client::{Client, Handle, Key, Latest, Readable, Readout, Told, Watchable};
-use skein_lib::{Env, List, Map, Queue, Set};
+use skein_lib::{List, Map, Queue, Set};
 use temper_client_domain_forge::parts;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -307,29 +307,8 @@ impl Chats {
     pub fn write(&mut self, words: Box<[u8]>, limits: &Limits) {
         (self.words, self.beyond) = super::composer::held(words, limits.client.domain.long_text);
     }
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "suggested words share the composer's identity, choice and send state"
-    )]
-    pub fn suggest(
-        &mut self,
-        env: &Env<Limits>,
-        me: Option<&Me>,
-        project: Option<u32>,
-        words: &[u8],
-        choice: &super::choice::Draft,
-        serial: &mut u64,
-        out: &mut Queue<Request>,
-    ) {
-        if words.len() > usize::try_from(temper_client_protocol_wire::CUE_BYTES).expect("cue bound fits") {
-            return;
-        }
-        self.send(env, me, project, jig_client::shapes::CHAT, words.into(), Some(choice), serial, out);
-    }
-    #[expect(clippy::too_many_arguments, reason = "Ask starts share the composer's identity, choice and send state")]
     pub(crate) fn ask_chat(
         &mut self,
-        env: &Env<Limits>,
         me: Option<&Me>,
         project: Option<u32>,
         how: bool,
@@ -346,54 +325,18 @@ impl Chats {
         if super::composer::over(&words, beyond, me.words_bytes) > 0 {
             return;
         }
-        let template = ASKING_TEMPLATE;
-        if let Some(project) = project
-            && jig_client::shapes::template(me, project, template).is_none()
+        let Some(project) = project else { return };
+        if words.is_empty() || !choice.valid(me) || jig_client::shapes::template(me, project, ASKING_TEMPLATE).is_none()
         {
             return;
         }
-        self.send(env, Some(me), project, template, words, Some(choice), serial, out);
-        if self.start.is_some() {
-            self.keep_words = how;
-        }
-    }
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "chat starts supply their template and words and borrow the same bounded draft"
-    )]
-    fn send(
-        &mut self,
-        _env: &Env<Limits>,
-        me: Option<&Me>,
-        project: Option<u32>,
-        template: u32,
-        words: Box<[u8]>,
-        choice: Option<&super::choice::Draft>,
-        serial: &mut u64,
-        out: &mut Queue<Request>,
-    ) {
-        if self.start.is_some() || words.is_empty() {
-            return;
-        }
-        let (Some(me), Some(project)) = (me, project) else { return };
-        if let Some(choice) = choice
-            && !choice.valid(me)
-        {
-            return;
-        }
-        // Callers bound typed words or cues before sending.
         let Ok(words) = Text::new(words, u32::MAX) else { return };
-        let ask = if template == jig_client::shapes::CHAT {
-            jig_client::shapes::chat(me, project, words)
-        } else {
-            jig_client::shapes::chat_from(me, project, template, words)
-        };
+        let ask = jig_client::shapes::chat_from(me, project, ASKING_TEMPLATE, words);
         self.copy_refusal = None;
         match ask {
             Ok(mut ask) => {
                 if let c::Ask::Create { tasks, .. } = &mut ask
                     && let Some(task) = tasks.get_mut(0)
-                    && let Some(choice) = choice
                     && choice.context.is_some()
                 {
                     task.llm.clone_from(&choice.requested);
@@ -401,7 +344,7 @@ impl Chats {
                 *serial = serial.checked_add(1).expect("page keys fit");
                 let key = Key { asker: Owner::Pages.asker(), number: *serial };
                 self.start = Some(key);
-                self.keep_words = false;
+                self.keep_words = how;
                 self.refusal = None;
                 self.outcome = None;
                 out.push(Request::Client(jig_client::Event::Send {

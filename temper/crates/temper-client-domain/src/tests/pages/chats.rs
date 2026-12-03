@@ -582,20 +582,26 @@ fn suggestions_keep_the_cue_bound_when_receiving_grows() {
         let mut out = Queue::with_capacity(OUTPUTS);
         let mut serial = SERIAL;
         chats.suggest(
-            &fixtures::env(&limits),
-            Some(&me),
-            Some(fixtures::PROJECT),
+            &limits,
+            &me,
+            fixtures::PROJECT,
             &words,
             &crate::pages::choice::Draft::default(),
             &mut serial,
             &mut out,
         );
-        let sent = fixtures::acts::sent(&mut out);
-        assert_eq!(sent.len(), usize::from(length == bound), "length={length}");
         if length == bound {
-            let words = Text::new(words, temper_client_protocol_wire::CUE_BYTES).unwrap();
-            assert_eq!(sent.as_ref(), [jig_client::shapes::chat(&me, fixtures::PROJECT, words).unwrap()]);
+            let Some(Request::Client(Event::Send { request: jig_client::Ask::Family { record, .. }, .. })) = out.pop()
+            else {
+                panic!("cue at its bound starts a copy")
+            };
+            let w::Request::StartChat(start) = wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request
+            else {
+                panic!("StartChat")
+            };
+            assert_eq!(start.words, words);
         }
+        assert!(out.is_empty(), "length={length}");
     }
 }
 

@@ -73,9 +73,9 @@ const HOME: &[u8] = b"/projects/1";
 #[test]
 fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
     const WORDS: &str = "Add CSV export to widget";
-    let tier = Tier::demo_asked(
+    let tier = Tier::demo_cued(
         "history-chat-filter-address",
-        WORDS,
+        "## Task\n\nAdd CSV export to widget\n[Report: at most ",
         serde_json::json!([
             {"lines":[{"call":"read_docs","arguments":{"topic":"hold"}}],"finish":"tool_calls","tokens":8},
             {"lines":[{"call":"read_docs","arguments":{"topic":"chat"}}],"finish":"tool_calls","tokens":8},

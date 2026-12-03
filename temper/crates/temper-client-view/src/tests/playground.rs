@@ -40,16 +40,24 @@ fn suggestions_show_only_in_the_playground_project() {
 }
 
 #[test]
-fn suggestion_buttons_wait_for_a_start_and_press_their_own_cue() {
+fn suggestion_buttons_and_send_wait_for_a_suggestion_to_start() {
     for (row, pending) in [("ready", false), ("start pending", true)] {
         let mut root = f::playground_root(Address::NewChat, f::PROJECT, true);
+        f::root_event(
+            &mut root,
+            Event::Act { action: Action::Pages(Act::ChatWords { words: b"My draft".as_slice().into() }) },
+        );
         if pending {
-            for act in [Act::ChatWords { words: b"My draft".as_slice().into() }, Act::StartChat] {
-                f::root_event(&mut root, Event::Act { action: Action::Pages(act) });
-            }
+            f::root_event(&mut root, Event::Act { action: Action::Pages(Act::Suggest { cue: 0 }) });
             assert!(root.pages().chats().unwrap().start.is_some());
         }
         let mut view = f::page_view(&root);
+        let send = f::find(view.tree(), Role::Button, b"Send").expect("send button");
+        assert_eq!(
+            crate::act(&mut view, send, skein_ui::Act::Press),
+            if pending { None } else { Some(Action::Pages(Act::StartChat)) },
+            "{row}"
+        );
         for (cue, name) in [(0, f::PLAYGROUND_CUE), (1, f::PLAYGROUND_OTHER_CUE)] {
             let button = f::find(view.tree(), Role::Button, name).expect("suggestion");
             let mut node = None;

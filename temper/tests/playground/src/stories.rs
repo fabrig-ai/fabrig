@@ -1,6 +1,6 @@
 //! The native person's stories (temper/docs/design/playground.md, 5.2 and 9).
 
-use skein_fake_person::{Find, Step};
+use skein_fake_person::{Find, Step, Target};
 use skein_lib::Duration;
 use skein_ui::Role;
 use temper_client_domain::Address;
@@ -27,13 +27,17 @@ pub fn a() -> Vec<Step<Address>> {
             steps.push(see(Find::named(Role::Button, script["cue"].as_str().expect("suggestion").as_bytes())));
         }
         steps.push(press(Role::Button, script["cue"].as_str().expect("suggestion").as_bytes()));
-        for turn in script["turns"].as_array().expect("scripted turns") {
-            for line in turn["lines"].as_array().expect("reply lines") {
-                if let Some(text) = line["text"].as_str() {
-                    steps.push(see(Find::text(text.as_bytes())));
-                }
-            }
-        }
+        let reply = if index == 0 {
+            let offer = || Box::new([Target::Role { role: Role::Region, name: b"Offers".as_slice().into() }]);
+            steps.push(see(Find::text("Change · Export widget's table as CSV".as_bytes()).within(offer())));
+            let accept = Find::exactly_named(Role::Button, b"Accept").within(offer());
+            steps.push(see(accept.clone()));
+            steps.push(Step::Press { find: accept });
+            &scripts["cued"][2]["turns"][3]["lines"][0]["text"]
+        } else {
+            &script["turns"][0]["lines"][0]["text"]
+        };
+        steps.push(see(Find::text(reply.as_str().expect("scripted reply").as_bytes())));
         if index == 0 {
             steps.push(see(Find::exactly_named(Role::Status, b"Landed")));
         }
