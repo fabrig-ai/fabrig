@@ -2697,6 +2697,20 @@ fn the_message_says_question_and_took() {
     ])));
 }
 #[test]
+fn overturning_a_titled_repair_quotes_its_question() {
+    const GOAL: u64 = 41;
+    let words = forge::decided::overturn_words(
+        b"Repair 10 tests that broke when handed-work tracking landed?",
+        b"A repair goal",
+        Some(GOAL),
+    );
+    assert_eq!(
+        words.as_ref(),
+        b"I overturn your decision. Repair 10 tests that broke when handed-work tracking landed? You took A repair goal. Cancel goal 41 if it is still live; its findings come back to you, and their next repair asks me."
+    );
+}
+
+#[test]
 fn overturning_a_goal_decision_sends_the_cancel_instruction_whole() {
     const GOAL: u64 = u64::MAX;
     const LIMIT: usize = 512;

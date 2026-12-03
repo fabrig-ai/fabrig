@@ -238,6 +238,36 @@ fn repair_words_keep_the_act_attempt_evidence_and_whole_findings_with_character_
 }
 
 #[test]
+fn repair_words_take_only_a_bounded_title_with_an_empty_line() {
+    const BOUND: usize = 60; // red-repairs.md, 4.4, counts characters.
+    const SPEC_BYTES: u32 = 8192; // The minimum for repairs (red-repairs.md, 7).
+    const ATTEMPTS: u8 = 2; // The default for repairs (red-repairs.md, 7).
+    const FIRST: u32 = 1;
+    const FALLBACK: &str = "Repair 1 test failing in tier-a";
+    const EXAMPLE: &str = "Repair 10 tests that broke when handed-work tracking landed";
+    const SORT: &str = "Fix both from their common cause.\nMore detail.";
+    const DETAILS: &str = "Repository: org/repo. Tier: tier-a.\nName each finding a change repairs in its pull request's body, by its line:\nFixes-finding: 1\n\nFinding 1/1: test fails\nAttempt 1 of 2.\nreproduce\n";
+    let at_bound = format!("{}é", "x".repeat(BOUND - 1));
+    let too_long = format!("{at_bound}x\n\nSort");
+    let writes = [FindingWrite { row: row(FIRST), erase: None }];
+    for (input, prefix) in [
+        (format!("{EXAMPLE}\n\n{SORT}"), format!("{EXAMPLE}\n\n{SORT}\n\n")),
+        ("Title\r\n\r\nSort".into(), "Title\n\nSort\n\n".into()),
+        (format!("{at_bound}\n\nSort"), format!("{at_bound}\n\nSort\n\n")),
+        (too_long.clone(), format!("{FALLBACK}\n\n{too_long}\n\n")),
+        ("Title\nSort".into(), format!("{FALLBACK}\n\nTitle\nSort\n\n")),
+        ("Title\n".into(), format!("{FALLBACK}\n\nTitle\n\n\n")),
+        ("Title\n \nSort".into(), format!("{FALLBACK}\n\nTitle\n \nSort\n\n")),
+        ("\n\nSort".into(), format!("{FALLBACK}\n\n\n\nSort\n\n")),
+        ("Title\n\n".into(), "Title\n\n".into()),
+    ] {
+        let spec = crate::findings::repair_words(b"org/repo", &writes, input.as_bytes(), ATTEMPTS, SPEC_BYTES)
+            .expect("repair spec");
+        assert_eq!(spec.as_ref(), format!("{prefix}{DETAILS}").as_bytes(), "{input:?}");
+    }
+}
+
+#[test]
 fn repair_words_refuse_a_spec_that_cannot_keep_the_header_and_omissions_whole() {
     let writes = [FindingWrite { row: row(1), erase: None }];
     assert!(crate::findings::repair_words(b"org/repo", &writes, &act(&[]).words, 2, 64).is_none());
