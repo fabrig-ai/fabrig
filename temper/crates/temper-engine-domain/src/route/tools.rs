@@ -1,6 +1,5 @@
 //! The decoded engine tools, translated into core or connector vocabulary
 //! (domain/routing.md, 2; jig's `domain/engine/executors-tools.md`, 1).
-use super::work::role_control;
 use super::{
     Decision, Delegate, Domain, Env, Limits, MessageForm, ProposedAction, ReplyTo, Tool, Work, delegate_call,
     forge_route, relay_call,
@@ -10,6 +9,7 @@ use jig_domain_contract::{ops, requests::Disposition};
 use jig_domain_core as core;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::Token;
+use temper_engine_domain_procedures::role_control;
 
 /// Resolve a read's project repository before either read is admitted.
 fn read_repository(
@@ -221,8 +221,9 @@ pub(crate) fn relay_payload(
             named_answer(domain, reply_to, key, core::CallPart::ProposalRefused(tasks::Problem::new(None, why)));
         }
         Tool::Delegate { batch } => {
-            if let Some(words) = role_control::batch(domain, &facts.expect("delegate caller").caller.context, &batch) {
-                refuse_role_call(domain, reply_to, words.into());
+            let caller = &facts.expect("delegate caller").caller.context;
+            if let Some(words) = super::roots::run(domain, caller, &batch, b"delegate") {
+                refuse_host_call(domain, reply_to, words);
             } else {
                 delegate_call(domain, env, reply_to, key, batch);
             }
@@ -264,7 +265,7 @@ pub(crate) fn relay_payload(
                 super::work::named(facts.expect("amend facts").named, target),
                 &amendment,
             ) {
-                refuse_role_call(domain, reply_to, words);
+                refuse_host_call(domain, reply_to, words);
                 return;
             }
             super::run_act(
@@ -530,7 +531,7 @@ fn goal_grant(
     Ok(grant)
 }
 
-fn refuse_role_call(domain: &mut Domain, to: ReplyTo, body: Box<[u8]>) {
+fn refuse_host_call(domain: &mut Domain, to: ReplyTo, body: Box<[u8]>) {
     super::host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
 }
 
@@ -543,8 +544,8 @@ fn propose_batch(
     reason: Box<[u8]>,
     as_holder: bool,
 ) {
-    if let Some(words) = role_control::batch(domain, caller, &batch) {
-        refuse_role_call(domain, to, words.into());
+    if let Some(words) = super::roots::run(domain, caller, &batch, b"propose") {
+        refuse_host_call(domain, to, words);
         return;
     }
     super::run_act(

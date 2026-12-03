@@ -1,57 +1,9 @@
-//! Standing-role batches and amendments before root admission (`temper/docs/design/domain/ways/README.md`, 10).
+//! Standing-role amendments before root admission (`temper/docs/design/domain/ways/README.md`, 10).
 use crate::work_tools;
 use alloc::boxed::Box;
-use jig_domain_contract::procedures::Delegate;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::bytes;
-use temper_engine_domain_forge as forge;
-use temper_engine_domain_translate::CHANGE_CODE;
 use temper_protocol_ways::GrantValue;
-#[must_use]
-pub fn batch(
-    forge: &forge::Domain,
-    connector_number: u16,
-    task: &tasks::RunContext,
-    members: &[Delegate],
-) -> Option<&'static [u8]> {
-    if !work_tools::role(task) {
-        return None;
-    }
-    let home = forge.home(task.project);
-    for member in members {
-        if let tasks::Executor::Procedure { connector, code: CHANGE_CODE } = member.executor
-            && connector == connector_number
-        {
-            return Some(b"a standing role starts work with start, not the raw forge change procedure");
-        }
-        if let tasks::Executor::Agent { .. } = member.executor
-            && !leaf(member, home)
-        {
-            return Some(b"a standing role starts work with start; a raw agent must be an untracked leaf without delegation, named resources or holdings");
-        }
-    }
-    None
-}
-
-fn leaf(member: &Delegate, home: Option<&forge::Repository>) -> bool {
-    let delegation = &member.authority.delegation;
-    if (delegation.depth != 0 && delegation.tasks != 0 && !delegation.kinds.is_empty())
-        || member.tracked.is_some()
-        || !member.symbolic_grants.is_empty()
-    {
-        return false;
-    }
-    for parameter in &member.spec.parameters {
-        if let tasks::Parameter::Resource { .. } = parameter {
-            return false;
-        }
-    }
-    // A writable home would give a raw agent an implicit branch holding.
-    match home {
-        Some(home) => home.role == forge::Role::Context || !home.kinds.push,
-        None => true,
-    }
-}
 
 #[must_use]
 pub fn amendment(

@@ -19,6 +19,16 @@ pub(super) fn select(
     offers::select(project_name(domain, project, &digits), catalog, wanted)
 }
 
+pub(super) fn check_party_start(
+    domain: &Domain,
+    project: u32,
+    catalog: &Catalog<'_>,
+    way: &Way,
+) -> Result<(), Refusal> {
+    let digits = Decimal::of(u64::from(project));
+    offers::check_party_start(project_name(domain, project, &digits), catalog, way)
+}
+
 pub(super) fn select_chat(domain: &Domain, project: u32, catalog: &Catalog<'_>) -> Result<Recipe, Refusal> {
     let digits = Decimal::of(u64::from(project));
     offers::select_chat(project_name(domain, project, &digits), catalog)
@@ -29,7 +39,7 @@ pub(super) fn named(domain: &Domain, project: u32, catalog: &Catalog<'_>, wanted
     offers::named(project_name(domain, project, &digits), catalog, wanted)
 }
 
-fn project_name<'a>(domain: &'a Domain, project: u32, digits: &'a Decimal) -> &'a [u8] {
+pub(in crate::route) fn project_name<'a>(domain: &'a Domain, project: u32, digits: &'a Decimal) -> &'a [u8] {
     match domain.work_settings.project_name(project) {
         Some(name) => name,
         None => digits.as_bytes(),

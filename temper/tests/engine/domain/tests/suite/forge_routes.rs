@@ -73,7 +73,7 @@ mod temper_dir;
 mod temper_dir_goal;
 mod ways;
 #[path = "forge_routes/work.rs"]
-mod work;
+pub(super) mod work;
 pub(crate) use work::{seeded_copy_accepts, seeded_multiple_exits};
 mod written;
 

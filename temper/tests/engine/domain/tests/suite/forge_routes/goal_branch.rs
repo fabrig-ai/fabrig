@@ -25,7 +25,7 @@ const STOCK_GOAL_BUDGET: u64 = 148_632;
 pub(super) const GOAL_PLAN_LINE: &str = "The goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
                                         delivered as design, left out of what lands and kept on the goal's record.";
 
-pub(super) fn stock_defaults() -> jig_domain_core::settings::Defaults {
+pub(crate) fn stock_defaults() -> jig_domain_core::settings::Defaults {
     static DEFAULTS: std::sync::OnceLock<jig_domain_core::settings::Defaults> = std::sync::OnceLock::new();
     temper_engine_domain_world::oracle::config::copy_defaults(DEFAULTS.get_or_init(build_stock_defaults))
 }

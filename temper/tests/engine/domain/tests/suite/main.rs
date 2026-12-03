@@ -54,6 +54,7 @@ mod reset;
 mod restore_fit;
 mod roles;
 mod root_routes;
+mod roots;
 mod settings;
 mod switch;
 mod trials;
