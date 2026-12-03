@@ -607,10 +607,11 @@
   where the look is the terminal's, as on the pages it draws. The
   browser's Home sends neither `ChatWords` nor `StartChat` and draws no
   picker, so it is unmoved. Given `boundary::Event::Launchpad`, which
-  the TUI's host alone gives, Home also holds the launchpad's reads
-  across the person's projects: Home on All projects' statuses, the
-  inbox unfiltered, the decided documents of the needs' projects and
-  the person's chats and goals across projects (`../tui/pages/launchpad.md`, 2).
+  the TUI's host alone gives, Home keeps its own reads, as here, and
+  also holds the launchpad's: the person's chats and goals in the
+  project, its standing roles' Nows, and, while the TUI's list of
+  projects stands (`boundary::Event::Projects`), the statuses of the
+  person's other projects, with no `Looked` (`../tui/pages/launchpad.md`, 2).
 ### 1.3 A page's parts
 
 - **A page's parts** (`../../draft/surfaces.md`, section 12): what Home,

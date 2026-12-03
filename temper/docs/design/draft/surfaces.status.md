@@ -69,8 +69,8 @@
     routed or fixed."
   - 11: `../client/tui/host.md`, 1, `../client/tui/pages/launchpad.md` and
     `../client/tui/pages/README.md` hold the launchpad as 11.1 draws it, its
-    brief, Where you left off and Needs you across the person's projects,
-    its team lines and `/talk` in Start, 11.4's commands, `/talk` and
+    brief, Where you left off and Needs you the root project's alone (as
+    **Design departs** says), its team lines and `/talk` in Start, 11.4's commands, `/talk` and
     `/tell` among them, and 11.5's printed views (the plan
     `tui-whole-t1`, T1's repair and T3, goal 1984); a walked need says why it reached
     the person but offers no Stop asking, which stays the web's, and a
@@ -219,12 +219,21 @@
     has "asked by the change 20 min ago" and the Team mockup "asked by
     Kit": no read names who asked, as none does for the web's from line
     (4). Decided by T1's repair's design, 2026-11-11.
-  - 3, 11.1 and 13: `../client/tui/pages/launchpad.md`, 3, heads the
-    launchpad's first section with Home on All projects' headline, code's, over
-    the joined briefs, each project's name and its brief's first
-    sentence, where the at-scale mockup has one brief across projects in
-    the status agent's words: the engine keeps one brief a project (15's
-    default). Decided by T1's repair's design, 2026-11-11.
+  - 11.1: the launchpad is one project's, the root's, where 11.1 has the
+    brief, Where you left off and Needs you across the person's projects
+    (`../client/tui/pages/launchpad.md`, 1 to 5): its headline and brief
+    are the project's Home's, its rows name no project, and while another
+    project has open needs Needs you ends with one line, "Also 2 in shop
+    · /project shop"; `/project` lists the person's other projects, each
+    with its open needs and last activity, or goes to one by name
+    (`../client/tui/pages/launchpad.md`, 7, *Another project*), offered to
+    a person in two projects or more; and the TUI opens on the project
+    last visited at its deployment (`../client/tui/host.md`, 1, *The
+    project visited*; `../client/tui/directory.md`, 1). The user's word of
+    2026-12-02, "what about limiting the launchpad to 1 project? we could
+    have a /project command and save the last visited project", after
+    every row of Where you left off named the one project the user was
+    in.
   - 11.1: the brief is not framed: it stands in the launchpad's first
     section, under a two-line header with no frame
     (`../client/tui/pages/README.md`, 3), where 11.1 frames it: the
