@@ -221,7 +221,9 @@ fn make(
     mut made: procedures::Up,
     goal: u64,
 ) -> Result<(), FindingRefusal> {
-    let procedures::Up::Make { reply, .. } = &mut made else { unreachable!("a seeded repair makes one goal") };
+    let procedures::Up::MakeSameDecision { reply, .. } = &mut made else {
+        unreachable!("a seeded repair makes work in the same decision")
+    };
     let to = skein_lib::Token::new(goal);
     *reply = Some(skein_lib::ReplyTo::new(to));
     let connector = Connector(domain.config.forge_connector);

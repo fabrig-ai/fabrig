@@ -2944,7 +2944,12 @@ fn an_owner_can_change_and_reset_welcome_through_the_runs_named_tools() {
 fn an_owners_follow_proposal_is_accepted_kept_and_read_after_restart() {
     use serde_json::json;
     use temper_engine_domain_forge as forge;
-    let mut world = World::stock();
+
+    const FOLLOW_SPEC_BYTES: u32 = 2048;
+    let mut bounds = stock_limits();
+    // Acceptance resolves the stock change way, including its recipe parameters.
+    bounds.tasks.spec_bytes = FOLLOW_SPEC_BYTES;
+    let mut world = World::with_limits(config(), &bounds);
     world.driver.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with(&[
         (b"org", b"source", 12),
         (b"org", b"target", 13),

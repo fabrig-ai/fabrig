@@ -34,7 +34,9 @@ one account.
 - **Design departs:** 6.3, *Checked before it is sent*, decided
   2026-12-03 for temper's repairs starting a way: the application
   doesn't call `Core::check_make`, which the engine's closed surface
-  (`engine/peers.md`, 5.2) doesn't offer. jig's handling of a seeded
-  `procedures::Up::Make` runs that check before it changes anything
-  and refuses through the Make's reply, and temper writes its own rows
-  only after the making's answer (`jig/crates/jig-domain-core/src/routing/connectors.rs`).
+  (`engine/peers.md`, 5.2) doesn't offer. For a seeded goal or work,
+  `procedures::Up::MakeSameDecision` runs jig's admission check and
+  answers in that decision; temper writes its rows only on success.
+  Ordinary connector `Make` can wait for missing resource reports
+  (`tasks/holds.md`, 2). Both can name a reply; the reply does not
+  choose between them (`jig/crates/jig-domain-core/src/routing/connectors.rs`).
