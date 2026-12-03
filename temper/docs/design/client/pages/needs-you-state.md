@@ -85,8 +85,22 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     A line shows on
     *Needs you* for 10 minutes and on Home for 2, and an answered card
     leaves the open ones at once.
-  - *At,* the card a Home row asked for, until it is answered or marked
-    later, or the person leaves the page.
+  - *At,* the open need: the card a Home row asked for or the one the
+    person opened, a closed row's press or the sheet's ‹ and ›
+    (`needs::Act::Open`; a finding's `findings::Act::Open`), none on
+    arrival. `needs::Session::open_all(&self, inbox: &Inbox, approvals:
+    &Approvals) -> Option<findings::Need<'_>>` gives it among the open
+    cards, in `needs::Session::all`'s order (*Later*, below), and none
+    where what it names has left them; `needs::Session::shown_all`, the
+    shown one, is the open one, else the first, which a phone's pager
+    shows (`needs-you.md`, 1, *The pager's card*). `needs::Act::Close`
+    leaves none open, closing the Stop asking offers and an open reply
+    with it. A held answer of the open one (a choice, "Send", a finding's
+    "Backlog"; *The held send*, below) opens the next in that order, the
+    one after it, and none after the last; Undo opens nothing. An act
+    that sends at once (Accept, Release and the others below) leaves it
+    open until its card leaves the open cards, then none. Leaving the page
+    leaves none open, a finding's as a need's.
   - *The held send.* jig has no retraction, so a choice or a reply is
     held in the client for 5 seconds, a deadline of the domain's as
     `next_deadline` has. The card moves to answered at once, with the

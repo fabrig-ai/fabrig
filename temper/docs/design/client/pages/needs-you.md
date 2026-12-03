@@ -14,13 +14,16 @@
   each card's from line opening with its project's chip. On a wide page
   it is a list of the open cards (1, *What the client keeps*), every
   open need among them, whether its card is read or not, in
-  their order, oldest first as the inbox orders them: the shown one, the
-  one a Home row asked for, else the first, open as *The card*; each other
-  closed, a `temper-need-row`, its from line and its SHORT (below), a
+  their order, oldest first as the inbox orders them, each a closed row,
+  a `temper-need-row`, its from line and its SHORT (below), a
   held card's why it's held in its SHORT's place and a person task's
   none, since their SHORT is the title the from line names (*Its title
   once*, below), the
   whole a button that opens it (`needs::Act::Open`), closing the one open.
+  None is open on arrival: the open one is the one a Home row asked for
+  or the one the person opened (`needs-you-state.md`, 1, *At*), drawn as
+  *The card* in *The sheet* (below), over the list, its own closed row
+  staying drawn under it, so that nothing in the list moves.
   A need whose card is not read (1, *What the client keeps*, *The needs'
   rows*) is a closed row drawn from its row alone: its from line, the
   project's chip on the unfiltered address, its task's TITLE from the
@@ -34,7 +37,8 @@
   once that read answers, closed until then. In the terminal's inbox
   such a need is its row alone, its kind's tag, "PROJECT › TN TITLE" and
   its wait, with "Open TN ↗".
-  On a phone it is one card at a time, the shown one, as below. Until the
+  On a phone it is one card at a time, the shown one: the open one, else
+  the first (*The pager's card*, below). Until the
   inbox has answered, the column is empty, so that "Nothing needs you."
   never flashes, and what it said stands through each refresh after that.
   - *The column,* as the mock's `.col.narrow.flow`: 600 wide, centred,
@@ -53,7 +57,8 @@
     the sentence counts findings), "N+" where the read is cut, and at its right "oldest
     first", muted. Its place, "2 of 3": the total is what is answered of
     this session's page plus the open needs; where the read is cut, "2 of 3+",
-    drawn in the phone's bar (*On a phone,* below).
+    drawn in the phone's bar (*On a phone,* below) and in the sheet's
+    corner (*The sheet,* below).
   - *On a phone* (the whole story's `phone-need.html`;
     `../../draft/surfaces.md`, section 10), the browser's alone, at 760 px and
     under, while a card is open: the page's own top bar,
@@ -61,11 +66,44 @@
     not drawn there, the night switch keeping its place at the right (`../view-navigation.md`, 1).
     It holds "‹ Needs you", a link named "Needs you" to Home, where Done's
     "Home" goes (*Done,* below), the "‹" drawn by style; then its place,
-    "1 of 2", muted, small. Over 760 px it is not drawn. Under it the open
+    "1 of 2", muted, small. Over 760 px it is not drawn. Under it the shown
     card alone: no intro, no head, no dots and no "Next:" line; its question
     19 px; its choices stacked, full width, each at least 44 px tall, its
     words at the left, the recommended first; then *Tell it something
-    else*.
+    else*. The sheet's corner is not drawn on a phone.
+  - *The sheet,* over 760 px, the open need's card (*The card*, below),
+    `.temper-ask`, shown over the page as the look of 2026-12-02 draws it:
+    fixed, 6vh from the top, centred, `min(720px, 100vw - 64px)` wide, at
+    most 88vh tall, a longer need scrolling inside it; padding 22px 26px,
+    gap 14, its border `--gf-line`, its shadow `0 24px 64px
+    rgba(0,0,0,.22)`; its question 22 px; its choices gap 6, each at least
+    42 px tall, padding 7px 14px, 15 px; its from line clear of the corner
+    (150 px at its right). So five needs fit a 689 px viewport, a browser
+    full screen on a 1366 x 768 screen, with none open.
+    - *Over the page:* while it shows, the page behind is dimmed,
+      `rgba(20,20,24,.36)`, and does not scroll.
+    - *A form that folds away* (skein's `ui/tree.md`, 1.2): Escape,
+      wherever the focus is, and a press outside the sheet press its ×,
+      the press still going on to what it lands on. The open card is the
+      same form on a phone, where a press below it closes it to the
+      pager's card, the first.
+    - *Its corner,* `temper-need-nav`, the sheet's first child, at its
+      top right, 13 px, muted: "‹", a button named "Previous need"; its
+      place, "2 of 5", as *Its head* counts it, the phone's bar's words;
+      "›", a button named "Next need"; then "×", `temper-need-close`, a
+      button named "Close", 22 px. ‹ and › open the previous and the next
+      need in the list's order, as pressing its closed row does
+      (`findings::Need::open`), disabled at the ends, never wrapping; they
+      name ← and → (skein's `ui/README.md`, 6.1), so the keys step the
+      same way, never while a field has the focus. × names Escape and
+      sends `needs::Act::Close`, which leaves no need open
+      (`needs-you-state.md`, 1, *At*).
+    - *With none open* (on arrival, after Close, after the last is
+      answered): no sheet; the list whole and the page undimmed.
+  - *The pager's card:* with none open, the first need's card is still
+    drawn, as *The card*, with `temper-ask-pager` and no corner, for a
+    phone, which keeps its pager: over 760 px it is not shown, and it
+    neither dims the page nor stops its scroll.
   - *The card,* on no ground (`.ask`, no background, no shadow, padding
     0), gap 16:
     - a `.mono` line, its from line: the project's chip, `temper-chip`, on
@@ -111,7 +149,14 @@
       question alone `.rec`, "recommended", at the far right, 12px, 400,
       opacity .72;
     - *Tell it something else,* `temper-need-tell`, on a question and a
-      person task in words, always open under the choices: a textarea named
+      person task in words. With choices it is their last row, a
+      disclosure, `details`, its summary "Tell it something else" in the
+      choices' look (quiet in the sheet: no border, no ground, muted, 15
+      px), holding the textarea and "Send", folded at first but drawn open
+      where the card holds a reply's words or its reply is open
+      (`needs-you-state.md`, 1, *The held send* and *A press stays under
+      the finger*), so that words written or refused stay in view; with no
+      choices it is always open under the question. Its textarea is named
       "Or tell it something else", min-height 72, `--gf-line-2`, radius 8,
       `--gf-paper`, its placeholder the same words; its words are the
       card's reply, kept as a reply's are (1, *What the client keeps*),
@@ -264,24 +309,29 @@
     line does, as Home's *More* line and a goal's needs bands say it;
     under a from line, a closed row and Home's card say a held card's
     why it's held instead, and a person task's nothing (*Its title
-    once*).
+    once*). A closed row draws SHORT alone, never the "TITLE: SHORT"
+    sentence of Home's *More* line, its from line naming TITLE: "triager
+    · a question · 1 d", then "Should a goal …".
   - *Answered,* under it when any: the section title "Answered", then
     the `.answered` lines.
   - *Only you,* after them, and in the done state after "Home", while an
     item shows (1, **Only you**), before *Decided for you*.
   - *Decided for you,* after them, while a row shows (`home.md`, 1, **Decided for
     you**): the page's filter's project's rows, or, unfiltered, every
-    watched project's.
+    watched project's, a row in two lines, under the head's rule alone
+    (`home-decisions.md`, 1, *The region*).
   - *Done,* with none open, `.col.narrow` with no head: the kicker "Needs
     you", the level-1 heading "Nothing needs you.", the lede "Every
     question is answered. Work carries on; Home tells you what changed.",
     the `.answered` lines, and a plain button-link "Home": to `AllHome`
     while `me` lists two projects or more, else to the open project's
     `Home`, else the first project's.
-  - *Its acts.* A choice answers and opens the next card, but for one
-    longer than its person task's report bound, which stays and says so
-    (`needs-you-state.md`, 1, *A press stays under the finger*). "Send" answers
-    in words. On the terminal's inbox "Later" marks it and moves on, the
+  - *Its acts.* A choice answers and opens the next card, the one after
+    it in the list's order, in the sheet; after the last the sheet closes,
+    and a phone's pager shows the first left (`needs-you-state.md`, 1,
+    *At*); but for one longer than its person task's report bound, which
+    stays and says so (`needs-you-state.md`, 1, *A press stays under the
+    finger*). "Send" answers in words and opens the next the same way. On the terminal's inbox "Later" marks it and moves on, the
     toast saying "Later: it stays in Needs you, after the others."
   - *Why it reached you* (`../../draft/what-reaches-you.md`, section 5): one
     line of a card, in `temper-why`, over its choices on this page and
@@ -398,7 +448,8 @@
     its sentence alone.
     - *On this page,* as the whole story's `needs.html` draws it, the
       line's sentence is followed by two acts, buttons in the `.link`'s
-      look, joined by " · ": "Keep asking" (*Keep asking,* below), then
+      look, inline with no least height of their own, so that the line
+      takes one or two rows of the column, joined by " · ": "Keep asking" (*Keep asking,* below), then
       the narrower rule, "Stop asking: let agents decide RULE",
       `State::Expanded` while open. RULE names what the kit's first offer
       narrows to: for `Decide(subject)`, OBJECT (*Its offers in words,*

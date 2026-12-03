@@ -37,6 +37,14 @@ This document holds decided for you, split from [`home.md`](home.md).
     · 01:05", the milestone's name first (`../../draft/milestones.md`, 5.1),
     after PROJECT where PROJECT is said; muted, the question; `temper-decision-took` (500), what it took;
     `temper-decision-allowed` (13.5 px, muted), what allowed it (below).
+    *On Needs you* the row is two lines in the page's sans, as the look
+    of 2026-12-02 draws it: first its question, in ink, 14.5 px; then,
+    muted, 13 px, one run joined by " · ": TITLE (or PROJECT · TITLE, the
+    milestone's name first) and its time, what it took, what it started,
+    what allowed it, "triager · 11:23 · A repair goal · started goal N ·
+    Allowed: routine repairs after landing."; Overturn 28 px high; and the
+    list draws no top rule, the head's own rule standing alone. Home on
+    All projects keeps the row above.
     The agent's why is left to the task's page, which keeps its call
     whole (`../../draft/home-for-a-person.md`, 3): no row draws it. At
     the right, by the first that holds:

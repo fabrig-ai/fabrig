@@ -192,14 +192,17 @@ fake person. What waits is in section 15, and what is open in section
 - **A bound node may name a key it answers to:** a letter `a` to `z` or
   a digit `0` to `9`, with no modifier, with the platform's primary one
   (Control; Command on Apple's platforms), or with Alt (`Shortcut { key,
-  modifier }`); `\` with the primary one; or Escape.
+  modifier }`); `\` with the primary one; ← or → with no modifier
+  (`Shortcut::LEFT`, `Shortcut::RIGHT`), as a pager's previous and next;
+  or Escape.
 - **The primary modifier is a fact of the platform,** which a shell reads
   from its platform once, at start, and maps and matches shortcuts by:
   not the look's, which is the application's and the same on every
   platform, and not both modifiers, since each platform has one.
 - **A shell with keys** turns the key into a press of the first node in
   preorder that names it, unless that node is disabled; a shortcut with
-  no modifier never while a field or a component has the focus. A key
+  no modifier never while a field or a component has the focus, and an
+  arrow never while an open menu or a field's options take it. A key
   presses only with its shortcut's modifier held and no other: none, the
   primary one alone, or Alt alone. Any other set, Shift held among it,
   or Control on Apple's platforms, is no shortcut.
@@ -209,7 +212,10 @@ fake person. What waits is in section 15, and what is open in section
   the focus is in the dialog. Outside every open dialog, while the focus
   is in a form, it presses the first bound, enabled node naming it in
   the innermost form that holds the focus: a field edited in place, in
-  a landmark of its own, is cancelled by Escape as a dialog is. In a
+  a landmark of its own, is cancelled by Escape as a dialog is. Where
+  that form names none, or the focus is in no form, Escape presses the
+  first bound, enabled node naming it in the first form in preorder that
+  folds away (`tree.md`, 1.2), wherever the focus is. In a
   dialog or a form naming none, Escape does nothing of its own: its
   buttons decide.
 - **No new act:** a shortcut is a `Press`. The text shell and the fake

@@ -72,7 +72,9 @@
   - *the key,* the event's `key`, lowercased, when it is a letter `a` to
     `z` or a digit; else the letter or digit its `code` names (`KeyK`,
     `Digit5`), as when Alt on macOS composes another character, or a
-    layout gives other letters;
+    layout gives other letters; `ArrowLeft` and `ArrowRight`, with no
+    modifier, ← and →, after an open menu's keys and a field's options
+    and never while a field has the focus;
   - *a key that presses a node* has its default prevented, so that the
     browser does not act on it as well.
 - **Escape:** the platform's Escape key in an open dialog, which the
@@ -83,14 +85,22 @@
   while it is in the tree is shown again. Outside every open dialog,
   the Escape key's `keydown` while the focus is in a `<form>` presses
   the first bound, enabled node naming Escape in the innermost form
-  holding the focus (`../README.md`, 6.1), its default prevented; with none,
-  it does nothing. An open menu takes Escape first, to close itself; a
+  holding the focus (`../README.md`, 6.1), its default prevented; where
+  that form names none, or the focus is in no form, it presses the first
+  bound, enabled node naming Escape in the first form that folds away
+  (`../tree.md`, 1.2), its default prevented; with none,
+  it does nothing. An open menu takes Escape first, to close itself, then
+  an open disclosure that folds away; a
   component that takes Escape for itself keeps it.
 - **Menus and disclosures are the page part's to fold,** with no step. A
   disclosure is `<details>` and `<summary>`. An open disclosure that folds
   away (`../tree.md`, 1.2) folds on a press outside it, the press still going to
   what it lands on, and on Escape, after an open menu and before a form's
-  Escape; a press inside it leaves it open. A menu is a button of the
+  Escape; a press inside it leaves it open. A form that folds away is
+  its owner's to close: a press outside it presses its first bound,
+  enabled node naming Escape, the press still going on to what it lands
+  on, as Escape does (above); a press inside it, or while a dialog is
+  open, presses nothing of it. A menu is a button of the
   page part's, named by the menu's name, or reading and named by the
   menu's button where it has one (`../tree.md`, 1.2; `elements.md`), that opens its items with the
   platform's keys (arrows, Escape): ARIA's menu-button pattern. A patch
