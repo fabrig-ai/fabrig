@@ -95,7 +95,9 @@ pub fn value(bytes: &[u8], limits: &Limits) -> Result<c::ReadValue, Undecodable>
 }
 
 fn task_text(value: w::TaskText, limits: &Limits) -> Result<c::TaskText, Undecodable> {
-    let Ok(text) = c::Text::new(value.words, limits.client().text) else { return Err(Undecodable::TooLarge) };
+    let Ok(text) = c::Text::new(value.words, limits.receiving().task_text_words) else {
+        return Err(Undecodable::TooLarge);
+    };
     let end = value.from.checked_add(len_u64(text.bytes().len())).ok_or(Undecodable::Malformed)?;
     let next = if end < value.total { Some(end) } else { None };
     if end > value.total || value.next != next || (value.next.is_some() && text.bytes().is_empty()) {

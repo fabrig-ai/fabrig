@@ -499,6 +499,37 @@ fn source_text_reads_keep_offsets_and_reject_false_continuations() {
 }
 
 #[test]
+fn a_source_text_read_accepts_the_members_wire_ceiling() {
+    const TASK: u64 = 7;
+    const FROM: u64 = 127;
+    const PIECE_BYTES: u32 = w::CEILINGS.task_text_words;
+    // Room for the full piece plus the read value and owned envelope.
+    const DOCUMENT_BYTES: u64 = 131_072;
+    let limits = fixtures::read_byte_limits(DOCUMENT_BYTES);
+    let mut harness = fixtures::Harness::with_hello(&limits);
+    let field = c::TaskTextField::Result;
+    let exchange = harness.read(Readable::Jig(c::Read::TaskText { task: TASK, field, from: FROM }));
+    let mut words = skein_lib::bytes::zeroed(skein_lib::length::usize_of(PIECE_BYTES));
+    words.fill(b'x');
+    let total = FROM.checked_add(u64::from(PIECE_BYTES)).expect("the source offset fits");
+    let value = w::ReadValue::TaskText(w::TaskText {
+        task: TASK,
+        field: w::TaskTextField::Result,
+        from: FROM,
+        total,
+        next: None,
+        words: words.clone(),
+    });
+    harness.answer(exchange, &fixtures::jig_read_value_answer(&value));
+    let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::TaskText(page)))) = harness.read_answered() else {
+        panic!("the source text must decode: {:?}", harness.read_answered());
+    };
+    assert_eq!((page.task, page.field, page.from, page.total, page.next), (TASK, field, FROM, total, None));
+    assert!(page.text.bytes() == words.as_ref(), "the chunk must be kept whole");
+    assert!(!harness.has(&Request::Fact { fact: Fact::UndecodableDocument }));
+}
+
+#[test]
 fn a_tasks_read_is_sent_with_its_project() {
     let read = c::Read::Notes { scope: c::NoteScope::Tasks { project: 7 }, description: None, after: None };
     let w::Read::Notes(value) = translate::reads::read(&read) else { panic!("notes read") };

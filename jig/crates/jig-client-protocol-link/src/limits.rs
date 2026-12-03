@@ -118,6 +118,7 @@ fn narrow(knob: u32, members: &mut [&mut u32]) {
     }
 }
 fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
+    // TaskText.words names the text class's ceiling; the engine's chunks keep that ceiling.
     if client.rows > w::CEILINGS.circle_tasks
         || client.text > w::CEILINGS.task_text_words
         || client.segments > w::CEILINGS.pattern_segments
@@ -137,7 +138,6 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     // Opaque pattern and resource segments and placed reasons keep their wire ceilings.
     #[rustfmt::skip]
     narrow(client.text, &mut [
-        &mut wire.task_text_words,
         &mut wire.call_identity_id, &mut wire.run_work_tool_tool, &mut wire.taken_by_name_some,
         &mut wire.party_name, &mut wire.decision_rejected_reason, &mut wire.decision_left_held_reason,
         &mut wire.attempt_failure_reason, &mut wire.part_key_path_value_item, &mut wire.result_field_name,

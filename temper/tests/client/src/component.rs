@@ -48,6 +48,14 @@ pub struct Composition {
     callbacks: Vec<Incoming>,
     events: Vec<root::Event>,
     admissions: Vec<Token>,
+    pub(crate) read_trace: Option<ReadTrace>,
+}
+
+/// The link's read terminals and decoding facts, recorded on request by a story.
+#[derive(Default)]
+pub struct ReadTrace {
+    pub answers: Vec<(ClientId, Token, jig_client::Readout)>,
+    pub undecodable_documents: Vec<ClientId>,
 }
 
 impl Composition {
@@ -221,6 +229,7 @@ impl Composition {
             callbacks: Vec::new(),
             events: Vec::new(),
             admissions: Vec::new(),
+            read_trace: None,
         }
     }
 
@@ -1027,7 +1036,12 @@ impl Composition {
             link::Request::Answer { attempt, envelope, answer, why } => {
                 jig_client::Up::Answer { attempt, envelope, answer, why }
             }
-            link::Request::Read { read, result } => jig_client::Up::ReadDone { read, result },
+            link::Request::Read { read, result } => {
+                if let Some(trace) = &mut self.read_trace {
+                    trace.answers.push((client, read, result.clone()));
+                }
+                jig_client::Up::ReadDone { read, result }
+            }
             link::Request::ReadAgain { read, what } => {
                 self.link(client, link::Event::ReadAgain { read, what });
                 return;
@@ -1052,6 +1066,12 @@ impl Composition {
             }
             link::Request::Fact { fact: link::Fact::StreamDropped } => {
                 self.stream_again.insert(client, self.env.now.saturating_add(self.limits.client().backoff.first));
+                return;
+            }
+            link::Request::Fact { fact: link::Fact::UndecodableDocument } => {
+                if let Some(trace) = &mut self.read_trace {
+                    trace.undecodable_documents.push(client);
+                }
                 return;
             }
             link::Request::Fact { .. } | link::Request::ServiceCredential { .. } | link::Request::AskedLink(_) => {

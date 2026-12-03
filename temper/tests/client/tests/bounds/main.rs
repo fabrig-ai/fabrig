@@ -4,3 +4,4 @@ mod authorities;
 mod forge;
 mod proposals;
 mod settings;
+mod task_text;
