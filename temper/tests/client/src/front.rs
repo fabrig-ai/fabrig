@@ -1134,6 +1134,28 @@ impl Joint {
         self.settle();
     }
 
+    /// A `NewChat` start can take both refs on the project's adopted home.
+    #[must_use]
+    pub fn copy_chats(seed: u64, limits: client::Limits, refuse_hello: bool) -> Joint {
+        let mut engine_limits = engine_limits();
+        let configs = std::array::from_fn(|_| {
+            let mut config = walking::config(seed);
+            fixtures::configure_copy_chat_run(&mut config, &mut engine_limits);
+            config
+        });
+        let mut front = Self::with_engine_with_refused_hello(
+            seed,
+            &limits,
+            Store::with_limits(&engine_limits),
+            configs,
+            &engine_limits,
+            1,
+            refuse_hello,
+        );
+        fixtures::adopt_change_repository(&mut front);
+        front
+    }
+
     /// Chats end only when their requester closes them.
     #[must_use]
     pub fn open_chats(seed: u64, limits: client::Limits) -> Joint {

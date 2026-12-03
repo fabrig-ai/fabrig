@@ -317,6 +317,18 @@ pub fn tui_question_world(seed: u64, words: &[u8]) -> (World<Temper, Joint>, u64
 pub fn adoption_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::adoption(seed, domain_limits()))
 }
+/// A project whose home repository can admit a `NewChat` start.
+#[must_use]
+pub fn copy_chat_world(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, Joint::copy_chats(seed, domain_limits(), false))
+}
+
+/// The copy can be made, but no worker has joined to run it.
+#[must_use]
+pub fn copy_chat_refused_hello_world(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, Joint::copy_chats(seed, domain_limits(), true))
+}
+
 #[must_use]
 pub fn open_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::open_chats(seed, domain_limits()))
@@ -2186,6 +2198,31 @@ pub fn configure_copy_chat(config: &mut engine::Config, limits: &mut engine::Lim
     limits.tasks.holdings = limits.tasks.holdings.max(3);
     add_gathering_shape(config);
     config.core.defaults.charters[0].name = Some(b"chat".as_slice().into());
+}
+
+/// A copy run needs the writer allowance for both of its held refs.
+pub fn configure_copy_chat_run(config: &mut engine::Config, limits: &mut engine::Limits) {
+    use jig_domain_authority::{Grant, Last, Pattern};
+    configure_copy_chat(config, limits);
+    limits.authority.writes = limits.authority.writes.max(2);
+    // forge / host / owner / repository / branch / prefix / root / ref
+    limits.authority.segments = limits.authority.segments.max(8);
+    // One copy news slot beside a person's message, even when the inbox is empty.
+    let news = limits.tasks.result_bytes.max(limits.tasks.message_bytes);
+    limits.tasks.inbox_bytes = limits.tasks.inbox_bytes.max(news + limits.tasks.message_bytes);
+    let grant = Grant {
+        connector: config.core.connectors[0],
+        kind: 2, // Push.
+        pattern: Pattern {
+            segments: [b"forge".as_slice(), FORGE_HOST, b"acme"].map(Box::from).into(),
+            last: Last::Open(b"shop".as_slice().into()),
+        },
+    };
+    limits.tasks.authority_segments = limits.tasks.authority_segments.max(4);
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    config.core.defaults.rules.ceiling.grants = Box::new([grant.clone()]);
+    policy.ceiling.grants = Box::new([grant.clone()]);
+    policy.roles[0].authority.grants = Box::new([grant]);
 }
 
 /// The joined work-start stories hold neither an agent branch nor a review.
