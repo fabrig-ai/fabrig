@@ -2,13 +2,13 @@
   ▄█▀▀   temper 0.0.0 (000000000000)
  ▄█▄█▄█  127.0.0.1:10001
 
- One thing needs you.
+ Hello is ready.
 
  Where you left off
-   Hello   Add a CSV export to the report, a chat · today 09:00 · waiting on 1…
+   Add a CSV export to the report, a chat · today 09:00 · waiting on 1 delegate
 
  Needs you
-   ? Hello   Add a CSV export to the report: csv-export:…     /needs walks them
+   ? Add a CSV export to the report: csv-export: comma or…    /needs walks them
 
  Start
    /draft   a design session that ends in a draft and a goal
