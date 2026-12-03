@@ -271,7 +271,8 @@ pub fn a_live_change_and_uncertain_write_reach_the_opening_without_network(
     assert!(
         lines.contains(&concat!(
             "temper-engine upgrade: worker local may not stay: wires: ",
-            "wire smith-charter Charter: no plan to the worker: no default at Conventions.checks",
+            "wire smith-pieces: the worker's layout 52a2d3c56ef3b207 is not the engine's ddee67dd72728029, ",
+            "and pieces cross as written",
         )),
         "{text}"
     );
