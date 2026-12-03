@@ -27,14 +27,14 @@
      The model and effort are the composer's, and the account leaves the bar
      (`composer.md`, 1, *The work's account and model*). An Ask temper chat's is a chat's,
      then " · Ask temper", in the look of its tag in Chats.
-  2. *Its document's act:* "Start goal…" or its goal's link, once it has a
-     document; on an Ask temper chat "Start over" in their place, with or
-     without one (`document.md`, 1, *The bar*).
+  2. *Start over,* on an Ask temper chat alone, with or without a document
+     (`document.md`, 1, *The bar*). No chat's bar draws "Start goal…" or a
+     goal's link (`../goal.md`, 3).
   3. *Rename, Pause or Resume, and Close,* while allowed, each quiet and
      small. The mock has none of them; they are the only way to name, pause
      or end a chat on the web (*Renaming a chat*, below).
   4. *The view group,* "The draft": Chat, Split and Draft, at the bar's far
-     right, on every chat that has a document or offers one
+     right, on an Ask temper chat, which has a document or offers one
      (`document.md`, 1, *The bar*), so that it stands in one place through
      the chat: at rest, working, and in each mode with or without a
      document. Measured at 1366 px, it stays at 1119 to 1342 px.
@@ -63,6 +63,31 @@
   width. The terminal shell prints it as a line before the composer; the
   browser's terminal look keeps its own running line (`terminal.md`, 1).
   Its look is `../../web/look.md`'s, *A chat's status line*.
+- **A chat in its own copy** (`../../../draft/ways-only.md`, 5.1; the
+  engine's `../../../domain/copies/README.md`): the page watches every
+  chat's copy, in a browser as in the terminal (`../../tui/pages/copy.md`,
+  2), and a chat whose watch answered a copy draws its standing offers, so
+  that a person starts work from the web by accepting one. Until the user's
+  design of the web's chat (`../../../draft/one-door.md`, 8.2), they are
+  drawn plainly, in the page's existing looks, with the terminal's words:
+  - *Where:* a list, a region named "Offers", under the conversation and
+    above the status line, while an offer stands; nothing while none does,
+    or while the watch is unknown or answered no copy.
+  - *Which and in what order:* the terminal's (`../../tui/pages/copy.md`,
+    4, *Which*); each offer one row: its exit's headline, " · " and its
+    title, as the terminal words its choice (*An offer, one choice*), its
+    prompt under it as the engine words it, and a button "Accept".
+  - *Accept* acts the root's `Act::AcceptOffer { offer }`, as Enter does in
+    the terminal (`../../tui/pages/copy.md`, 5): one keyed request, no
+    budget asked, every Accept disabled while an accept is out.
+  - *Its answer,* a line under the list, until the next accept or another
+    page: an accept's line or a refusal's, in the terminal's words without
+    its "●" (`../../tui/pages/copy.md`, 5, *Its line*, and 6, the offer
+    drawn again where the engine made it again). The work an accept starts
+    is the chat's delegate, drawn as a delegate's card is (`../../view.md`,
+    5).
+  - *Not drawn on the web:* the terminal's first line, its list's keys and
+    "Tell it something else", setting the list aside, and attending.
 - **A chat's heading is short** (the request `chat-title`): it shows its
   title's short form, which a browser draws alone and the terminal after
   "TN · ". The short form is worked out in the view, in one function
@@ -194,46 +219,45 @@
 ## 2. A new chat
 
 - **A new chat** (the greenfield mock's `chat.html?id=new`): `NewChat`,
-  at `/chats/new`, for the open project. The domain's `Chats` state holds
-  its words and start, and `NewChat` opens that state with the page's
-  watches, so that `Act::StartChat`, `Act::ChatWords` and `Act::Suggest`
-  are the page's, as they are Ask temper's page's. On the layout every
-  chat takes:
+  at `/chats/new`, for the open project, starts a chat in its own copy
+  of the project's home repository (`../../../draft/ways-only.md`, 5.1), the
+  terminal's launchpad's chat (`../../tui/pages/copy.md`, 1). The domain's
+  `Chats` state holds its words and start, and `NewChat` opens that state
+  with the page's watches, so that `Act::StartChat`, `Act::ChatWords` and
+  `Act::Suggest` are the page's, as they are Ask temper's page's. On
+  `NewChat`, `Act::StartChat` sends the client wire's `StartChat { project,
+  words, budget: as_allowed { cap: none }, llm }`, the request the
+  launchpad's `Act::StartCopyChat` sends, `llm` the composer's picker's
+  choice where the person made one; no chat of a template starts here. A
+  query after the path, `?draft=1` among them, is dropped. On the layout
+  every chat takes:
   - *Its bar:* the path "Chats /", naming no project (1, *One layout for
     every chat*), "‹" on a phone a link to `Chats`, and the level-1
     heading "New chat", in the playground's start too.
   - *In the thread,* centred, `.meta-line`: "Say what you want; the agent
     works in OWNER/NAME.", OWNER/NAME the project's home repository, read as
-    Home reads it; or, with none, "Say what you want. PROJECT has no
-    repository yet, so the agent can talk and plan but not change code."
+    Home reads it; or, with none, "PROJECT has no repository yet, so a chat
+    can't start here.", the engine refusing the start (`../../../domain/copies/README.md`, 2).
   - *The composer,* the session's: its name and placeholder "What do you
     want done?", focused as the page opens, the hint "Enter sends ·
     Shift+Enter for a new line". There is no "Start" button: the send arrow
     is the act, grey while the words are empty or the composer cannot send.
     Sent, while it is out, the arrow is disabled and the words stay; made,
-    `Chat { task }` opens in place of this address; refused, jig's words
-    stay under the composer, the words kept.
+    `Started { task }`, `Chat { task }` opens in place of this address;
+    refused, `WorkRefused`'s engine words or `CoreRefused`'s jig words stay
+    under the composer, the words kept.
   - *With no usable model,* "No model yet · Connect a model" sits above the
     composer (`../accounts-words.md`, 1).
   - *The playground's start* (`../../forge/family.md`, 7, `../welcome.md`, 2): its status, its failure and "Try
     again" and its context line draw above the `.meta-line`'s place, and its
     suggestions as `.starters` under it.
-  - *With a draft,* `NewChat { draft: true }`, `/chats/new?draft=1`: Split or
-    Draft in the bar's view group (while `drafts_offered`, `document.md`, 1, *The
-    bar*) moves there, and Chat back to `draft: false`. The empty document in Split, `.meta-line` "A chat that writes a
-    draft. Say what it should hold.", the placeholder "What should this draft
-    hold?". The first message starts a design session from template 6 where `me`
-    lists it among the project's templates (`../../../domain/agent/agents.md`, 4), and
-    otherwise a chat from the project's chat template, either with, under the
-    person's words after a blank line, "Write this up as a draft beside us.";
-    those words are visible as sent. The chat opens in Split.
-- **A suggested request** (`chats.html`) starts a chat with the
-  cue's words as its first message, as the composer's send does: one
-  act, one request (`../../root.md`, 1.6), the suggestions and the send disabled while
-  it is pending. The engine puts that message in the run's brief, and
-  the scripted model finds the cue there (`../../../protocol/setup/playground.md`), so
-  the chat plays the cue's script; the composer's text is left as it
-  was.
+- **A suggested request** (`chats.html`) starts a chat in its own copy with
+  the cue's words as its first words, as the composer's send does: one
+  act, one `StartChat` (`../../root.md`, 1.6), the suggestions and the send
+  disabled while it is pending. The engine puts those words in the chat's
+  brief, and the scripted model finds the cue there
+  (`../../../protocol/setup/playground.md`, 4), so the chat plays the cue's
+  script; the composer's text is left as it was.
 
 ## 3. Open questions on its frame
 
