@@ -8,7 +8,6 @@ use super::fixtures;
 use crate::stock::{ASK_INSTRUCTIONS, CHAT_INSTRUCTIONS};
 use jig_domain_core::test_access;
 use jig_protocol_config as config;
-use temper_client_protocol_wire::v1::Record;
 
 /// The complete startup document emitted by init for fixed machine facts.
 pub(super) fn generated() -> Box<[u8]> {
@@ -1972,13 +1971,8 @@ fn kinds_are_declared_with_their_bounds() {
                 number: 4,
                 scope: KindScope::Project,
                 connector: CONNECTOR,
-                value_bytes: u32::try_from(
-                    temper_client_protocol_wire::v1::ProjectLanding::encoded_bound(
-                        &temper_client_protocol_wire::v1::CEILINGS
-                    )
-                    .expect("landing bound")
-                )
-                .expect("bounded encoding"),
+                // Fixed members, optional repairs (two u8s and a u64), and optional flake reruns.
+                value_bytes: 36 + (1 + 1 + 1 + 8) + (1 + 1 + 4),
                 per_scope: 1,
                 charters: 0
             },
@@ -2042,7 +2036,7 @@ fn kinds_are_declared_with_their_bounds() {
                 number: 12,
                 scope: KindScope::Project,
                 connector: CONNECTOR,
-                // Repositories, branch length prefixes, paths, owner/start/options, producer and check.
+                // Repositories, branch lengths and paths, owner, start, optional way and check.
                 value_bytes: 6
                     + 4
                     + 9
@@ -2055,7 +2049,7 @@ fn kinds_are_declared_with_their_bounds() {
                     + 1
                     + 1
                     + 4
-                    + 8192
+                    + 32
                     + 4
                     + 256
                     + 4

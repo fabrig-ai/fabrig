@@ -558,7 +558,7 @@ fn optional_worker(field: &Field) -> bool {
 
 fn optional_landing(field: &Field) -> bool {
     field.shape == Shape::ProjectLanding
-        || (field.shape == Shape::RepairSettings && field.name != b"goal")
+        || field.shape == Shape::RepairSettings
         || field.shape == Shape::LandingCombineSettings
         || (field.shape == Shape::RepositoryGatesSettings && [b"gates".as_slice(), b"tiers"].contains(&field.name))
         || (field.shape == Shape::GateCheckSettings
@@ -570,7 +570,7 @@ fn optional_landing(field: &Field) -> bool {
 }
 
 fn optional_follow(field: &Field) -> bool {
-    (field.shape == Shape::Follow && [b"start".as_slice(), b"producer"].contains(&field.name))
+    (field.shape == Shape::Follow && [b"start".as_slice(), b"way"].contains(&field.name))
         || (field.shape == Shape::FollowSource && [b"branch".as_slice(), b"paths"].contains(&field.name))
         || (field.shape == Shape::FollowTarget && field.name == b"branch")
 }

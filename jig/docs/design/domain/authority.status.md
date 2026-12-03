@@ -31,4 +31,10 @@ one account.
   application narrows the task's own, as temper's `goal` tool does
   (`temper/crates/temper-engine-domain/src/route/goal.rs`); `RepairSeed::goal`
   checks its money, room and depth, and `Make` its closer's kind and `llm`.
-- **Not yet:** 6.3, *A work's root*: `RepairSeed` makes no task carrying a work's recipes [in flight: change 32058].
+- **Design departs:** 6.3, *Checked before it is sent*, decided
+  2026-12-03 for temper's repairs starting a way: the application
+  doesn't call `Core::check_make`, which the engine's closed surface
+  (`engine/peers.md`, 5.2) doesn't offer. jig's handling of a seeded
+  `procedures::Up::Make` runs that check before it changes anything
+  and refuses through the Make's reply, and temper writes its own rows
+  only after the making's answer (`jig/crates/jig-domain-core/src/routing/connectors.rs`).

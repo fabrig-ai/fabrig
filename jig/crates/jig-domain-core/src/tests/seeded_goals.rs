@@ -175,7 +175,7 @@ fn a_seeded_work_is_admitted_as_its_own_root_under_a_task() {
     let made = seed.work(TASK, &context, delegate, Box::new([]), Box::new([]), Wall::EPOCH).expect("work fits");
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    assert_eq!(engine.check_make(&env.limits, &made), Ok(()));
+    assert_eq!(engine.core.check_make(&env.limits, &made), Ok(()));
     make_goal(&mut engine, &env, made);
     let core = test_access::core(&engine);
     let row = core.tasks.task(number).expect("the work was made");

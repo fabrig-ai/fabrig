@@ -106,6 +106,54 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> R
     }
 }
 
+/// Select the offered start of a follow, excluding landing exits from the alternatives.
+/// # Errors
+/// The way is not offered or it does not start with a change.
+pub fn follow_change(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> Result<Way, Refusal> {
+    let way = select_follow(project, catalog, name)?;
+    let executor = start_executor(start_recipe(&way));
+    if executor != StartExecutor::Change {
+        return Err(Refusal::Words(bytes::concat(&[
+            b"way `",
+            &way.name,
+            b"` starts with ",
+            executor.subject(),
+            b"; a follow's changes start a way whose start is a change",
+        ])));
+    }
+    check_start(&way)?;
+    Ok(way)
+}
+
+fn select_follow(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> Result<Way, Refusal> {
+    let result = select(project, catalog, name);
+    // As with the default, landing exits are not alternatives for this start.
+    if let Some(name) = name
+        && let Err(Refusal::Words(_)) = &result
+    {
+        let offered = read_offered(catalog)?;
+        let mut names: List<&[u8]> = List::uncapped();
+        for way in &offered {
+            if method::exit_kind(way) != Some(method::ExitKind::Landing) {
+                if !names.is_empty() {
+                    names.push(b", ").expect("separator per offered way");
+                }
+                names.push(&way.name).expect("one name per offered way");
+            }
+        }
+        let listed = bytes::concat(names.as_slice());
+        return Err(Refusal::Words(bytes::concat(&[
+            b"way `",
+            name,
+            b"` isn't offered in ",
+            project,
+            b"; it offers ",
+            if listed.is_empty() { b"none".as_slice() } else { &listed },
+        ])));
+    }
+    result
+}
+
 /// The named way at this revision, also used to move an already running work.
 pub fn named(project: &[u8], catalog: &Catalog<'_>, wanted: &[u8]) -> Result<Way, Refusal> {
     let names = names(catalog);

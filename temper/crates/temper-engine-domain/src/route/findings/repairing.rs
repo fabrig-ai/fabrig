@@ -221,9 +221,6 @@ fn make(
     mut made: procedures::Up,
     goal: u64,
 ) -> Result<(), FindingRefusal> {
-    if let Err(why) = domain.engine.check_make(&crate::limits::core_limits(&env.limits), &made) {
-        return Err(refused(why));
-    }
     let procedures::Up::Make { reply, .. } = &mut made else { unreachable!("a seeded repair makes one goal") };
     let to = skein_lib::Token::new(goal);
     *reply = Some(skein_lib::ReplyTo::new(to));

@@ -4,9 +4,9 @@ use super::{
 };
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Roster;
-use skein_lib::{Decimal, List, bytes};
-use temper_engine_domain_ways::work::offers::{self, Catalog, StartExecutor, start_executor, start_recipe};
-use temper_protocol_temper_dir::{self as method, Way};
+use skein_lib::{Decimal, bytes};
+use temper_engine_domain_ways::work::offers;
+use temper_protocol_temper_dir as method;
 
 pub(in crate::route) struct FollowWay<'a> {
     pub project: u32,
@@ -24,49 +24,9 @@ pub(in crate::route) fn resolve(
     let FollowWay { project, person, name, roster } = input;
     let catalog = catalog(domain, project)?;
     let label = bytes::concat(&[b"project ", Decimal::of(u64::from(project)).as_bytes()]);
-    let way = select(&label, &catalog, name)?;
-    let executor = start_executor(start_recipe(&way));
-    if executor != StartExecutor::Change {
-        return Err(Refusal::Words(bytes::concat(&[
-            b"way `",
-            &way.name,
-            b"` starts with ",
-            executor.subject(),
-            b"; a follow's changes start a way whose start is a change",
-        ])));
-    }
-    offers::check_start(&way)?;
+    let way = offers::follow_change(&label, &catalog, name)?;
     let selection = Selection { person, start: StartRecipe::Way(way), origin: catalog.origin(), grant: None, roster };
     resolution(domain, env, decision, project, &selection, &WorkValues::EMPTY)
-}
-
-fn select(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> Result<Way, Refusal> {
-    let result = offers::select(project, catalog, name);
-    // As with the default, landing exits are not alternatives for this start.
-    if let Some(name) = name
-        && let Err(Refusal::Words(_)) = &result
-    {
-        let offered = offers::read_offered(catalog)?;
-        let mut names: List<&[u8]> = List::uncapped();
-        for way in &offered {
-            if method::exit_kind(way) != Some(method::ExitKind::Landing) {
-                if !names.is_empty() {
-                    names.push(b", ").expect("separator per offered way");
-                }
-                names.push(&way.name).expect("one name per offered way");
-            }
-        }
-        let listed = bytes::concat(names.as_slice());
-        return Err(Refusal::Words(bytes::concat(&[
-            b"way `",
-            name,
-            b"` isn't offered in ",
-            project,
-            b"; it offers ",
-            if listed.is_empty() { b"none".as_slice() } else { &listed },
-        ])));
-    }
-    result
 }
 
 pub(in crate::route) fn refusal_words(domain: &mut Domain, project: u32, why: Refusal) -> Box<[u8]> {

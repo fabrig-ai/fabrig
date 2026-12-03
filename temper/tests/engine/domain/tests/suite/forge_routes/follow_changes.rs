@@ -622,7 +622,7 @@ pub(crate) fn produce(world: &mut World, change: u64, producer: &engine::Assignm
     );
     world.send(event);
 }
-fn approve_review(world: &mut World, change: u64) -> bool {
+pub(crate) fn approve_review(world: &mut World, change: u64) -> bool {
     let review = world.assigned.iter().rev().find(|run| {
         matches!(world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(run.task)))),
             Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))

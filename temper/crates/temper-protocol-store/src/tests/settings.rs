@@ -657,6 +657,7 @@ fn numeric_area_and_triager_owners_read_from_the_preceding_store_layout() {
         layout::{Mode, Plan, Workspace},
         schema::parse,
     };
+    // No deployed layout has repairs.goal, so this fixture uses the current kind 4 shape.
     let before = include_bytes!("fixtures/store-before-named-owners.schema");
     let old = parse(before).unwrap();
     let new = parse(crate::OWNER_SET.families.first().unwrap().current.as_bytes()).unwrap();

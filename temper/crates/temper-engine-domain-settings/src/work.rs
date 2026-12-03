@@ -1,4 +1,6 @@
 //! Settings offered to work at the accepted revision (domain/ways/README.md, 4–5).
+pub mod resolution;
+
 use alloc::boxed::Box;
 use jig_domain_contract::settings;
 use jig_domain_core_vocabulary::{ProjectCharters, Template, authority::Rules};

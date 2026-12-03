@@ -7382,11 +7382,13 @@ dependencies = [
  "temper-charter-set",
  "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
  "temper-engine-domain-limits",
  "temper-engine-domain-room",
  "temper-engine-domain-translate",
  "temper-engine-domain-ways",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
 ]
 
 [[package]]
