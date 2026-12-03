@@ -484,10 +484,8 @@ change, as a test's words change with the control.
 | `welcome-set-up` | its `walk`: welcome marked, Set up temper, Forge choices marked, Run on this machine's sheet marked, Run pressed, then marks at fetching, preparing, starting and connected; the world's box peer plays the box's side | `01.html` welcome; `02.html` Forge choices; `03.html` the sheet; `04.html` to `07.html` Model with the progress and connected Forgejo. Its [README](journeys/welcome-set-up/README.md) describes each mark. |
 | `welcome-playground` | its `walk`: welcome seen and marked, Try the playground pressed, the banner and New chat seen and marked | `01.html` welcome; `02.html` the playground's New chat. Its [README](journeys/welcome-playground/README.md) describes both marks. |
 | `project-landing` | its `walk`: Forgejo run with the sample, Continue with ChatGPT, Create your project, Home seen, `/projects/1` reloaded, "Hello is ready." seen and marked; the world's tab plays sign-in | `01.html` Home in Hello, with its model plan, forge and To begin. Its [README](journeys/project-landing/README.md) describes the mark. |
-| `chat-draft` | its `walk`, `after project-landing`, and `scripts.json`: settings seen with drafts on, a chat started, Split's Write it up from this chat, a follow-up, Chat/Split/Draft, Start goal's sheet, the landed goal's report and Draft back to the chat | `01.html` Chat's first reply; `02.html` Split's first revision; `03.html` Chat's second turn; `04.html` and `05.html` Split and Draft's second revision; `06.html` Start goal; `07.html` the goal report; `08.html` the chat. Its [README](journeys/chat-draft/README.md) describes each mark. |
 
-Each row is its directory's `walk`, `README.md` and, for `chat-draft`,
-`scripts.json`: sources read by the world's walker. The pages column
+Each row is its directory's `walk` and `README.md`: sources read by the world's walker. The pages column
 names what its marks print, not a promise that main already holds that
 print. Main's pages follow from the writer's run (`../journey-writer.md`,
 4); a new walk needs no page to land.
