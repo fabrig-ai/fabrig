@@ -4,7 +4,6 @@
 
 
 
-- **Not yet:** 1, *Its offers in words*: Decided for you's line for starting work on findings under an item with words still names the object and the words, not the words alone [in flight: change 31330].
 - **Not yet:** 1, **What the client keeps**, *The needs' rows*, the count after *Later* and *The rail's count*: a needs page answering without its value marks the read cut while its rows stand, a stopped chain's rows stand cut on first load, a page's own `cut` is not read, no transient end is asked again, and the rail is cut wherever its watch's `next` is set, updates past the window included, and never says the page's count [in flight: change 8571].
 - **Not yet:** 1, **Needs you**: a need whose card is not read is neither listed nor opened, and the terminal's inbox draws no row for it [in flight: change 7587].
 - **Not yet:** 1, *A group of findings*: no test pins a person task asked under a standing role as a group's card [in flight: change 7584].

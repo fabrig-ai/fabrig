@@ -12,4 +12,3 @@
 - **Not yet:** 6, *A way names it*: Draft first's kind 15, `charter 14`, and its triager started by the way's act [in flight: change 748].
 - **Not yet:** 7, *Through*: `temper ctl`'s `finding` group [in flight: change 749].
 - **Not yet:** 7, *Through*: the agents' `finding` tool [in flight: change 750].
-- **Not yet:** 6, *Its groups*: charter 14 doesn't yet tell the triager to write its question, context and choices, and `decided`'s, for someone who knows software but not the code [in flight: change 31325].
