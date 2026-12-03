@@ -814,7 +814,7 @@ fn start(
     } else if connector == domain.config.forge_connector && code == forge_route::STATUS_CODE {
         forge_route::start_status_step(domain, env, context);
     } else if connector == domain.config.forge_connector && code == forge_route::FOLLOW_CODE {
-        forge_route::follow_route::step(domain, env, context);
+        forge_route::follow_route::step(domain, env, decision, context);
     } else if connector == domain.config.forge_connector && code == forge_route::AFTER_LANDING_CODE {
         forge_route::start_tier_step(domain, env, context);
     } else {

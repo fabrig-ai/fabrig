@@ -60,13 +60,15 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
         },
         owner: settings::FollowOwner::Person(1),
         start: settings::FollowStart::Code,
-        producer: Some(word(8192)),
+        way: Some(word(32)),
         check: settings::FollowCheck {
             workflow: word(256),
             artifact: word(256),
             format: temper_engine_domain_forge_tiers::Format::Lines,
         },
     }));
+    // Pending proposals still carry the old value's byte count after the producer is dropped.
+    let follow_bytes = follow_bytes.checked_add(8192 - 32 - 1).expect("bounded legacy follow value");
     let mut areas = List::with_capacity(16);
     for _ in 0_u32..16 {
         areas

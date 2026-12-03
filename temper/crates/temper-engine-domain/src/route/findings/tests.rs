@@ -103,6 +103,7 @@ fn setting(domain: &mut Domain, env: &Env<Limits>, kind: u32, value: forge::sett
             .push(jig_domain_contract::settings::Task {
                 number: row.number,
                 project: row.project,
+                requester: row.requester,
                 label: row.label,
                 phase: row.phase.clone(),
                 executor: row.executor(),

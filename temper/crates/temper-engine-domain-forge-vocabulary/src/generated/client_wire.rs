@@ -564,39 +564,39 @@ pub fn follow_check_to_domain(record: temper_client_protocol_wire::v1::FollowChe
 }
 
 pub fn follow_to_record(value: &crate::settings::Follow) -> Result<temper_client_protocol_wire::v1::Follow, temper_client_protocol_wire::v1::Problem> {
-    let crate::settings::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, producer: field_000004, check: field_000005 } = value;
+    let crate::settings::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, check: field_000004, way: field_000005 } = value;
     Ok(temper_client_protocol_wire::v1::Follow {
         source: follow_source_to_record(field_000000)?,
         target: follow_target_to_record(field_000001),
         owner: follow_owner_to_record(field_000002),
         start: follow_start_to_record(field_000003),
-        producer: match field_000004 {
+        verification: follow_check_to_record(field_000004),
+        way: match field_000005 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
             }
             None => None,
-        },
-        verification: follow_check_to_record(field_000005)
+        }
     })
 }
 
 #[must_use]
 pub fn follow_to_domain(record: temper_client_protocol_wire::v1::Follow) -> crate::settings::Follow {
-    let temper_client_protocol_wire::v1::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, producer: field_000004, verification: field_000005 } = record;
+    let temper_client_protocol_wire::v1::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, verification: field_000004, way: field_000005 } = record;
     crate::settings::Follow {
         source: follow_source_to_domain(field_000000),
         target: follow_target_to_domain(field_000001),
         owner: follow_owner_to_domain(field_000002),
         start: follow_start_to_domain(field_000003),
-        producer: match field_000004 {
+        check: follow_check_to_domain(field_000004),
+        way: match field_000005 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
-        },
-        check: follow_check_to_domain(field_000005)
+        }
     }
 }
 

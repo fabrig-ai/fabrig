@@ -2536,6 +2536,7 @@ fn outputs_judging(
                 }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
+                    follow_route::ways_read(domain, project);
                 }
                 save(
                     decision,

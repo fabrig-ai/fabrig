@@ -174,7 +174,7 @@ fn row(number: u32) -> f::FollowView {
             },
             owner: s::FollowOwner::Task(52),
             start: s::FollowStart::Owner,
-            producer: None,
+            way: None,
             check: s::FollowCheck {
                 workflow: b"test.yml".as_slice().into(),
                 artifact: b"results".as_slice().into(),
@@ -215,7 +215,7 @@ fn follow_reads_match_ctl_and_fit_whole_lines() {
     let cut = format!("{expected}\nand 2 more");
     assert_eq!(crate::answer_bounded(&listed, u32::try_from(cut.len()).unwrap()).text(), cut.as_bytes());
     let shown = engine::CallAnswer::Follow(Box::new(Answer::Show { follow: 1, view: Some(Box::new(row(1))) }));
-    assert_eq!(answer(&shown).text(), format!("{expected}\nsource: org/vsr (1/12)\nbranch: main\npaths: src\ntarget: org/vsr-rs (1/13)\nbranch: port\nowner: task 52\nstart: owner\nproducer: default\ncheck: test.yml · artifact results · lines\ntask: 53\nlag: 1\n  a1b2a1b2a1b2 · change 54 · held by its owner: waits for the handoff fix\nskips:\n  c3d4c3d4c3d4 · build only\nparity: no check yet\n").as_bytes());
+    assert_eq!(answer(&shown).text(), format!("{expected}\nsource: org/vsr (1/12)\nbranch: main\npaths: src\ntarget: org/vsr-rs (1/13)\nbranch: port\nowner: task 52\nstart: owner\nway: default\ncheck: test.yml · artifact results · lines\ntask: 53\nlag: 1\n  a1b2a1b2a1b2 · change 54 · held by its owner: waits for the handoff fix\nskips:\n  c3d4c3d4c3d4 · build only\nparity: no check yet\n").as_bytes());
     for bound in 0..=answer(&shown).text().len() {
         let rendered = crate::answer_bounded(&shown, u32::try_from(bound).unwrap());
         assert!(rendered.text().len() <= bound);

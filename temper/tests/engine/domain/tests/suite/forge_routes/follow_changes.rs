@@ -1,4 +1,6 @@
 //! The standing follow and its target-project work, on the independent fake forge.
+#[path = "follow_changes/following_ways.rs"]
+mod following_ways;
 #[path = "follow_changes/proof.rs"]
 pub(crate) mod proof;
 #[path = "follow_changes/role.rs"]
@@ -283,7 +285,7 @@ fn setting(start: s::FollowStart) -> s::Follow {
         target: s::FollowTarget { repository: TARGET, branch: b"main".as_slice().into() },
         owner: s::FollowOwner::Person(1),
         start,
-        producer: None,
+        way: None,
         check: s::FollowCheck {
             workflow: b"test.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),
@@ -373,6 +375,18 @@ fn unaccepted_follow_with_tables(
     tiny: bool,
     message_bytes: Option<u32>,
 ) -> World {
+    unaccepted_follow_with_files(passes, gate, cued, context, tiny, message_bytes, &[])
+}
+
+fn unaccepted_follow_with_files(
+    passes: u32,
+    gate: Gate,
+    cued: bool,
+    context: bool,
+    tiny: bool,
+    message_bytes: Option<u32>,
+    files: &[raw::File],
+) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -383,6 +397,7 @@ fn unaccepted_follow_with_tables(
         StoryLimits {
             second_project: true,
             forge_entries: tiny.then_some(2),
+            forge_files: (!files.is_empty()).then_some(16),
             forge_pending: tiny.then_some(2),
             forge_calls: tiny.then_some(2),
             sign_ins: tiny.then_some(2),
@@ -406,6 +421,7 @@ fn unaccepted_follow_with_tables(
                 )
             }),
             kinds: true,
+            follow_ways: true,
             workflow_dispatch: true,
             // A seeded source stream and its ports retain more than the basic fake's 16 commits.
             forge_commits: cued.then_some(256),
@@ -434,7 +450,10 @@ fn unaccepted_follow_with_tables(
     }
     world.fake = fake::Domain::new(&world.fake_env.limits, 71);
     world.sign_in();
-    if !context {
+    if !files.is_empty() {
+        world.fake_env.limits.limits.content_bytes = 2048;
+        super::context_projects::adopt_follow_with_files(&mut world, passes, files);
+    } else if !context {
         super::context_projects::adopt_pair_without_context(&mut world);
     } else if cued {
         super::context_projects::adopt_pair_cued(&mut world);
@@ -603,6 +622,47 @@ pub(crate) fn produce(world: &mut World, change: u64, producer: &engine::Assignm
     );
     world.send(event);
 }
+fn approve_review(world: &mut World, change: u64) -> bool {
+    let review = world.assigned.iter().rev().find(|run| {
+        matches!(world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(run.task)))),
+            Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))
+                if row.requester == tasks::Party::Task(change) && matches!(row.contract, tasks::Contract::Verdict { .. })
+                    && matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { attempt }) if attempt == run.attempt))
+    });
+    if let Some(review) = review {
+        let event = world.protocol.answer(
+            Token::new(7),
+            review.task,
+            review.attempt,
+            0,
+            tasks::End::Finished {
+                result: tasks::TaskResult::Verdict {
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"Approved".as_slice().into(),
+                },
+                cancel_delegates: false,
+            },
+            engine::Parts::none(),
+        );
+        world.send(event);
+        true
+    } else {
+        false
+    }
+}
+
+pub(crate) fn pass_review(world: &mut World, change: u64) {
+    for _ in 0..temper_engine_domain_world::tier_runs::RUN_TICKS {
+        world.tick();
+        if approve_review(world, change) {
+            return;
+        }
+        advance_follow_timer(world);
+    }
+    panic!("the way's review should run: {:?}", questions::row(world, change).change.state);
+}
+
 fn ended_task(world: &World, task: u64) -> &tasks::TaskRecord {
     let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
         world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task))))
@@ -614,9 +674,18 @@ fn ended_task(world: &World, task: u64) -> &tasks::TaskRecord {
 pub(crate) fn next_delegate(world: &mut World, change: u64, previous: u64) -> engine::Assignment {
     for _ in 0..temper_engine_domain_world::tier_runs::RUN_TICKS {
         world.tick();
+        // A way can review the head before its follow check asks for a repair.
+        if approve_review(world, change) {
+            continue;
+        }
         if let Some((child, _)) = questions::row(world, change).delegate
             && child != previous
-            && let Some(run) = world.assigned.iter().find(|run| run.task == child)
+            && let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
+                world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(child))))
+            && let tasks::Phase::Active(tasks::Active::Claimed { attempt } | tasks::Active::Running { attempt }) =
+                row.phase
+            && !matches!(row.contract, tasks::Contract::Verdict { .. })
+            && let Some(run) = world.assigned.iter().rev().find(|run| run.task == child && run.attempt == attempt)
         {
             return run.clone();
         }
@@ -674,6 +743,7 @@ fn accepted_follow_makes_owner_waiting_changes_with_code_words_and_chain() {
     let producer = next_delegate(&mut world, a, 0);
     assert_eq!(row(&world).queue[0].state, FollowState::Producing);
     produce(&mut world, a, &producer);
+    pass_review(&mut world, a);
     for _ in 0..temper_engine_domain_world::tier_runs::RUN_TICKS {
         world.tick();
         if row(&world).queue.len() == 1 && row(&world).queue[0].state == FollowState::WaitsWord {
@@ -1047,6 +1117,7 @@ fn code_follow_waits_for_landing_even_after_a_pushed_head() {
     assert_eq!(live_task(&world, b).started_from(), NO_STARTED_FROM);
     assert_eq!(questions::row(&world, b).change.early, temper_engine_domain_forge_change::Early::None);
     produce(&mut world, a, &producer);
+    pass_review(&mut world, a);
     let next = next_delegate(&mut world, b, 0);
     assert_eq!(live_task(&world, next.task).project, 2);
     assert!(live_task(&world, b).waiting_on.is_empty());

@@ -84,7 +84,7 @@ fn row() -> w::FollowView {
         },
         owner: w::FollowOwner::Person(w::FollowPerson { person: 4 }),
         start: w::FollowStart::Owner,
-        producer: Some(b"6;3.1;".as_slice().into()),
+        way: Some(b"change".as_slice().into()),
         verification: w::FollowCheck {
             workflow: b"tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),
@@ -209,7 +209,7 @@ fn follow_show_prints_the_whole_setting_and_oldest_first_entries() {
     let panel = panel(&[parts]);
     let answer = read(&panel, true, false);
     assert_eq!(answer.status, 0);
-    assert_eq!(answer.stdout.as_ref(), "follow 1: org/vsr main → org/vsr-rs main · 7 behind · many failing at abababababab\nsource: org/vsr (1/12)\nbranch: main\npaths: src include\ntarget: org/vsr-rs (1/13)\nbranch: main\nowner: person 4\nstart: owner\nproducer: 6;3.1;\ncheck: tests.yml · artifact results · junit\ntask: 71\nlag: 7\n  070707070707 · not made yet\n  060606060606 · change 81 · waits for its owner's word\n  050505050505 · change 81 · held by its owner: account\n  040404040404 · change 81 · waits for change 80\n  030303030303 · change 81 · producing as change 81\n  020202020202 · change 81 · held: account\n  010101010101 · change 81 · ended without landing: account\nskips:\n  111111111111 · not ported\nparity: many failing at abababababab · target cdcdcdcdcdcd · https://forge.example/run/2\n".as_bytes());
+    assert_eq!(answer.stdout.as_ref(), "follow 1: org/vsr main → org/vsr-rs main · 7 behind · many failing at abababababab\nsource: org/vsr (1/12)\nbranch: main\npaths: src include\ntarget: org/vsr-rs (1/13)\nbranch: main\nowner: person 4\nstart: owner\nway: change\ncheck: tests.yml · artifact results · junit\ntask: 71\nlag: 7\n  070707070707 · not made yet\n  060606060606 · change 81 · waits for its owner's word\n  050505050505 · change 81 · held by its owner: account\n  040404040404 · change 81 · waits for change 80\n  030303030303 · change 81 · producing as change 81\n  020202020202 · change 81 · held: account\n  010101010101 · change 81 · ended without landing: account\nskips:\n  111111111111 · not ported\nparity: many failing at abababababab · target cdcdcdcdcdcd · https://forge.example/run/2\n".as_bytes());
     let json = read(&panel, true, true);
     assert_eq!(json.status, 0);
     for expected in [

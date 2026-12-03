@@ -18,7 +18,7 @@ type Clients = World<Temper, Joint>;
 fn call(world: &mut Clients, agent: ClientId, words: &[&[u8]]) -> String {
     let number = fixtures::give(world, agent, words);
     let printed = fixtures::answered(world, agent, number);
-    assert_eq!(printed.status, 0, "{printed:?}");
+    assert_eq!(printed.status, 0, "{}", String::from_utf8_lossy(&printed.stderr));
     String::from_utf8(printed.stdout.into_vec()).expect("follow fixture value")
 }
 #[test]
@@ -162,7 +162,7 @@ fn an_accepted_follow_queues_a_landing_and_ctl_reads_its_lag() {
     );
     assert!(shown.contains("source: acme/shop (1/7)\n"), "{shown}");
     assert!(shown.contains("target: acme/second (1/8)\n"), "{shown}");
-    assert!(shown.contains("owner: person 1\nstart: owner\nproducer: default\n"), "{shown}");
+    assert!(shown.contains("owner: person 1\nstart: owner\nway: default\n"), "{shown}");
     assert!(shown.ends_with("skips: none\nparity: no check yet\n"), "{shown}");
     assert_eq!(call(&mut world, agent, &[b"follow", b"list", b"--project", b"2"]), "no follows\n");
     let number = fixtures::give_with_file(

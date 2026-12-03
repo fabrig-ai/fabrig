@@ -730,7 +730,7 @@ enum FollowOwner { person: FollowPerson task: FollowOwnerTask }
 enum FollowStart { owner, code }
 enum FollowFormat { junit, lines }
 record FollowCheck { workflow: bytes 256 artifact: bytes 256 format: FollowFormat }
-record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart producer: option bytes 8192 verification: FollowCheck }
+record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart dropped producer: option bytes 8192 = none verification: FollowCheck way: option text 32 = none }
 enum FollowState { not_made, waits_word, held_by_owner: FollowWords, waits_for: FollowWait, producing, held: FollowWords, ended: FollowWords }
 record FollowEntry { after: fixed 32 change: option u64 state: FollowState }
 enum FollowVerdict { passed, failing: FollowFailing, many }

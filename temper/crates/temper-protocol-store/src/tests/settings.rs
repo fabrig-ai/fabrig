@@ -354,7 +354,7 @@ fn a_replaced_row_has_store_v25_golden_bytes() {
     assert_eq!(records::decode(bytes, &bounds), Ok(row));
 }
 
-fn follow_value() -> d::Follow {
+pub(super) fn follow_value() -> d::Follow {
     d::Follow {
         source: d::FollowSource {
             repository: skein_forge::api::Repository { forge: 1, repository: 12 },
@@ -367,7 +367,7 @@ fn follow_value() -> d::Follow {
         },
         owner: d::FollowOwner::Person(4),
         start: d::FollowStart::Code,
-        producer: Some(b"6;3.1;".as_slice().into()),
+        way: Some(b"change".as_slice().into()),
         check: d::FollowCheck {
             workflow: b"tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),

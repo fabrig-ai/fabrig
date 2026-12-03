@@ -196,7 +196,7 @@ fn check(
             &decision.batch,
             reads_project,
             bindings,
-            crate::RecipeOrigin::Procedure,
+            crate::RecipeOrigin::ProcedureStep,
         )?;
     }
     let started_from = started_from(task, &env.limits, &decision.started_from)?;

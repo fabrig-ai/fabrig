@@ -22,8 +22,8 @@ pub fn defaults(forge: &temper_engine_domain_forge::Domain, edit: &mut settings:
     {
         follow.target.branch.clone_from(&target.landing);
     }
-    if follow.producer.as_deref() == Some(b"") {
-        follow.producer = None;
+    if follow.way.as_deref() == Some(b"") {
+        follow.way = None;
     }
     if let Some(record) = settings::follow_record(follow) {
         value.size =
@@ -119,18 +119,6 @@ pub(crate) fn refusal(
                 ));
             }
         }
-    }
-    let charter = match &follow.producer {
-        Some(producer) => settings::producer_charter(producer).flatten(),
-        None => None,
-    }
-    .unwrap_or(forge.charters().change);
-    if super::offered(&facts.current, charter).is_none() {
-        let charter = Decimal::of(u64::from(charter));
-        return Some(words(
-            asked.number,
-            &[b"its producer's charter ", charter.as_bytes(), b" is not offered by the settings"],
-        ));
     }
     if let Some(current) = forge.follow(asked.scope, asked.number)
         && (current.source.repository != source

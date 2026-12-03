@@ -1577,7 +1577,7 @@ fn follow_value() -> settings::Follow {
         },
         owner: settings::FollowOwner::Person(1),
         start: settings::FollowStart::Owner,
-        producer: None,
+        way: None,
         check: settings::FollowCheck {
             workflow: b"tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),
@@ -1612,8 +1612,50 @@ fn follow_repository(number: u32, role: forge::Role, push: bool) -> forge::Repos
     repository
 }
 
+pub(crate) fn follow_way_settings(domain: &mut Domain, env: &mut Env<RootLimits>) {
+    use jig_domain_people as people;
+    use jig_domain_tasks as tasks;
+    // The tiny fixture's spec bound holds a task's words but not a stock change recipe.
+    env.limits.tasks.spec_bytes = 2048;
+    let mut facts = facts(domain);
+    let exemplar = facts.current.charters.first().expect("the test's charter").made.clone();
+    facts.current.charters = [(2, b"implementer".as_slice()), (4, b"reviewer")]
+        .map(|(number, name)| {
+            let mut charter = exemplar.clone();
+            charter.number = number;
+            charter.name = Some(name.into());
+            jig_domain_contract::settings::CharterFacts {
+                made: charter.clone(),
+                offered: Some(Box::new(charter)),
+                overlay: None,
+            }
+        })
+        .into();
+    facts.current.templates = [1, 2, 8]
+        .map(|number| jig_domain_core::Template {
+            name: None,
+            number,
+            shown: b"way".as_slice().into(),
+            executor: people::TemplateExecutor::Chosen,
+            contract: tasks::Contract::Report { words: 32 },
+            shallower: 1,
+            budget: people::TemplateBudget::Given,
+            deadline: people::TemplateDeadline::Given,
+            tracked: None,
+            flags: tasks::Flags::PLAIN,
+            label: 0,
+            grace: None,
+            llm: None,
+            resources: Box::new([]),
+        })
+        .into();
+    domain.give_deployment_charters(&facts.current.charters, &facts.current.catalogue);
+    domain.work_settings.revision(&facts);
+}
+
 fn follow_root() -> (Domain, Env<RootLimits>) {
-    let (mut domain, env) = reader_in(Some(jig_domain_people::Role::Observer), 2);
+    let (mut domain, mut env) = reader_in(Some(jig_domain_people::Role::Observer), 2);
+    follow_way_settings(&mut domain, &mut env);
     domain.forge.give_settings_defaults(Box::new([settings::Stock {
         kind: 3,
         scope: 0,
@@ -1672,7 +1714,7 @@ fn make_follow_owner_task(
     new.flags = standing.flags;
     new.spec = standing.spec.clone();
     new.contract = standing.contract.clone();
-    start_task(domain, env, jig_domain_tasks::Party::Deployment { project }, [READ_REPLY, READ_REPLY], false, new);
+    start_task(domain, env, jig_domain_tasks::Party::Person(1), [READ_REPLY, READ_REPLY], false, new);
 }
 
 #[test]
@@ -1796,8 +1838,6 @@ fn a_follow_refusal_names_the_follow_and_the_failing_member() {
         ("src/", "follow 1: a malformed path or one past 256 bytes"),
         ("a//b", "follow 1: a malformed path or one past 256 bytes"),
         ("", "follow 1: a malformed path or one past 256 bytes"),
-        ("producer", "follow 1: its producer does not spell change parameter 11"),
-        ("charter", "follow 1: its producer's charter 99 is not offered by the settings"),
         ("workflow empty", "follow 1: a check with an empty member or one past 256 bytes"),
         ("workflow long", "follow 1: a check with an empty member or one past 256 bytes"),
         ("artifact empty", "follow 1: a check with an empty member or one past 256 bytes"),
@@ -1837,8 +1877,6 @@ fn a_follow_refusal_names_the_follow_and_the_failing_member() {
                 value.source.paths = paths.into_boxed();
             }
             "/src" | "src/" | "a//b" | "" => value.source.paths = Box::new([fault.as_bytes().into()]),
-            "producer" => value.producer = Some(b"6;3.x;".as_slice().into()),
-            "charter" => value.producer = Some(b"99;;".as_slice().into()),
             "workflow empty" => value.check.workflow = Box::new([]),
             "workflow long" => value.check.workflow = Box::new([b'w'; 257]),
             "artifact empty" => value.check.artifact = Box::new([]),
@@ -1912,7 +1950,7 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
     let mut value = follow_value();
     value.source.branch = Box::new([]);
     value.target.branch = Box::new([]);
-    value.producer = Some(Box::new([]));
+    value.way = Some(Box::new([]));
     let expected = follow_value();
     let size = settings::follow_record(&expected)
         .unwrap()

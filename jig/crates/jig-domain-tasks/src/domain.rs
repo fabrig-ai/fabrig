@@ -1665,6 +1665,7 @@ fn task_fact(row: &TaskRecord) -> jig_domain_contract::settings::Task {
     jig_domain_contract::settings::Task {
         number: row.number,
         project: row.project,
+        requester: row.requester,
         label: row.label,
         phase: row.phase.clone(),
         executor: row.executor(),

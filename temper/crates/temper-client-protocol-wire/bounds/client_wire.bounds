@@ -204,7 +204,7 @@ FirstAsk: ceilings encoded=2124 decoded=2112; at_most(3) encoded=21 decoded=9
 FirstEmpty: ceilings encoded=2058 decoded=2048; at_most(3) encoded=16 decoded=6
 FirstRepository: ceilings encoded=2135 decoded=2112; at_most(3) encoded=32 decoded=9
 FirstState: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-Follow: ceilings encoded=83504 decoded=86528; at_most(3) encoded=84 decoded=72
+Follow: ceilings encoded=75344 decoded=78368; at_most(3) encoded=84 decoded=72
 FollowAct: ceilings encoded=8229 decoded=8192; at_most(3) encoded=101 decoded=96
 FollowActRequest: ceilings encoded=8237 decoded=8192; at_most(3) encoded=109 decoded=96
 FollowAt: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
@@ -227,10 +227,10 @@ FollowStart: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FollowState: ceilings encoded=8197 decoded=8192; at_most(3) encoded=9 decoded=3
 FollowTarget: ceilings encoded=4106 decoded=4096; at_most(3) encoded=13 decoded=3
 FollowVerdict: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
-FollowView: ceilings encoded=4321448 decoded=4334080; at_most(3) encoded=489 decoded=468
+FollowView: ceilings encoded=4313288 decoded=4325920; at_most(3) encoded=489 decoded=468
 FollowWait: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FollowWords: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
-FollowsPanel: ceilings encoded=1106292750 decoded=1109633024; at_most(3) encoded=1505 decoded=2676
+FollowsPanel: ceilings encoded=1104203790 decoded=1107544064; at_most(3) encoded=1505 decoded=2676
 FollowsSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ForgeAsk: ceilings encoded=8728 decoded=8702; at_most(3) encoded=41 decoded=15
 ForgeCharter: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0

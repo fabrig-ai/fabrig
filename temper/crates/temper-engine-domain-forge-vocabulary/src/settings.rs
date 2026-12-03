@@ -212,7 +212,7 @@ pub struct Follow {
     pub target: FollowTarget,
     pub owner: FollowOwner,
     pub start: FollowStart,
-    pub producer: Option<Box<[u8]>>,
+    pub way: Option<Box<[u8]>>,
     pub check: FollowCheck,
 }
 
@@ -250,7 +250,7 @@ pub struct FollowCheck {
 
 #[path = "settings/follow.rs"]
 mod follow;
-pub use follow::{follow_from, follow_record, producer_charter};
+pub use follow::{follow_from, follow_record};
 
 /// A dependency on another project (temper/docs/design/domain/forge/dependencies.md, 2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -448,7 +448,7 @@ pub enum Refusal {
     Overrides(OverrideFault),
     FollowPaths,
     FollowPath,
-    FollowProducer,
+    FollowWay,
     FollowCheck,
     FollowBranch,
     FollowFixed,
@@ -538,7 +538,7 @@ impl Refusal {
             Self::Replaced => b"the replaced value is no longer kept",
             Self::FollowPaths => b"more paths than forge.follow_paths",
             Self::FollowPath => b"a malformed path or one past 256 bytes",
-            Self::FollowProducer => b"its producer does not spell change parameter 11",
+            Self::FollowWay => b"its way must name a way in 1 to 32 bytes",
             Self::FollowCheck => b"a check with an empty member or one past 256 bytes",
             Self::FollowBranch => b"a branch past forge.name_bytes",
             Self::FollowFixed => b"its source and target are fixed; remove it and add another",

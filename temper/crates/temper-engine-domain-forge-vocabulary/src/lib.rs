@@ -683,8 +683,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 for path in &follow.source.paths {
                     held = held.checked_add(bytes(path))?;
                 }
-                if let Some(producer) = &follow.producer {
-                    held = held.checked_add(bytes(producer))?;
+                if let Some(way) = &follow.way {
+                    held = held.checked_add(bytes(way))?;
                 }
                 Some(held)
             }

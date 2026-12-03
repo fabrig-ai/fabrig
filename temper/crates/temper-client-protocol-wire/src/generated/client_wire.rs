@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xec, 0xf4, 0xff, 0xe6, 0x1f, 0xc7, 0xf2, 0x7e, 0x4b, 0xc3, 0x28, 0x89, 0xad, 0x63, 0xb5, 0x40, 0x9a, 0x8a, 0x03,
-    0x74, 0x72, 0x22, 0xba, 0xfe, 0x5b, 0xc4, 0x50, 0x62, 0x01, 0x70, 0x0b, 0x53,
+    0x23, 0x5f, 0xff, 0xf9, 0xbb, 0xa9, 0x67, 0x43, 0xa5, 0x72, 0x3e, 0x37, 0x26, 0x84, 0xb9, 0xde, 0x24, 0x5c, 0x64,
+    0xf0, 0xe6, 0x2f, 0x5e, 0x7d, 0x82, 0x8a, 0x10, 0xe7, 0x57, 0x0f, 0x1f, 0xcf,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -476,7 +476,7 @@ pub struct Limits {
     pub follow_skip_reason: u32,
     pub follow_check_workflow: u32,
     pub follow_check_artifact: u32,
-    pub follow_producer_some: u32,
+    pub follow_way_some: u32,
     pub follow_parity_run: u32,
     pub follow_view_source: u32,
     pub follow_view_source_branch: u32,
@@ -964,7 +964,7 @@ pub const CEILINGS: Limits = Limits {
     follow_skip_reason: 8_192,
     follow_check_workflow: 256,
     follow_check_artifact: 256,
-    follow_producer_some: 8_192,
+    follow_way_some: 32,
     follow_parity_run: 2_048,
     follow_view_source: 2_048,
     follow_view_source_branch: 4_096,
@@ -1452,7 +1452,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "follow_skip_reason",
     "follow_check_workflow",
     "follow_check_artifact",
-    "follow_producer_some",
+    "follow_way_some",
     "follow_parity_run",
     "follow_view_source",
     "follow_view_source_branch",
@@ -1944,7 +1944,7 @@ impl Limits {
             self.follow_skip_reason,
             self.follow_check_workflow,
             self.follow_check_artifact,
-            self.follow_producer_some,
+            self.follow_way_some,
             self.follow_parity_run,
             self.follow_view_source,
             self.follow_view_source_branch,
@@ -2437,7 +2437,7 @@ impl Limits {
             follow_skip_reason: self.follow_skip_reason.min(most),
             follow_check_workflow: self.follow_check_workflow.min(most),
             follow_check_artifact: self.follow_check_artifact.min(most),
-            follow_producer_some: self.follow_producer_some.min(most),
+            follow_way_some: self.follow_way_some.min(most),
             follow_parity_run: self.follow_parity_run.min(most),
             follow_view_source: self.follow_view_source.min(most),
             follow_view_source_branch: self.follow_view_source_branch.min(most),
@@ -2938,7 +2938,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FOLLOW_SKIP_REASON,
     paths::FOLLOW_CHECK_WORKFLOW,
     paths::FOLLOW_CHECK_ARTIFACT,
-    paths::FOLLOW_PRODUCER,
+    paths::FOLLOW_WAY,
     paths::FOLLOW_PARITY_RUN,
     paths::FOLLOW_VIEW_SOURCE,
     paths::FOLLOW_VIEW_SOURCE_BRANCH,
@@ -5049,8 +5049,8 @@ pub mod paths {
     pub const FOLLOW_TARGET: Path = Path::new("Follow.target");
     pub const FOLLOW_OWNER: Path = Path::new("Follow.owner");
     pub const FOLLOW_START: Path = Path::new("Follow.start");
-    pub const FOLLOW_PRODUCER: Path = Path::new("Follow.producer");
     pub const FOLLOW_VERIFICATION: Path = Path::new("Follow.verification");
+    pub const FOLLOW_WAY: Path = Path::new("Follow.way");
     pub const FOLLOW_TAIL: Path = Path::new("Follow (tail)");
     pub const FOLLOW_STATE_TAG: Path = Path::new("FollowState (tag)");
     pub const FOLLOW_ENTRY_AFTER: Path = Path::new("FollowEntry.after");
@@ -43903,8 +43903,8 @@ pub struct Follow {
     pub target: FollowTarget,
     pub owner: FollowOwner,
     pub start: FollowStart,
-    pub producer: Option<Box<[u8]>>,
     pub verification: FollowCheck,
+    pub way: Option<Box<[u8]>>,
 }
 
 // Record: Follow.
@@ -43914,10 +43914,10 @@ impl Follow {
         skein_codec::bounds::Node::Named("FollowTarget"),
         skein_codec::bounds::Node::Named("FollowOwner"),
         skein_codec::bounds::Node::Named("FollowStart"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, follow_producer_some) },
-        skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("FollowCheck"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, follow_way_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -43950,8 +43950,8 @@ impl Record for Follow {
         field::write(field::Nested, &self.target, limits, out, paths::FOLLOW_TARGET)?;
         field::write(field::Nested, &self.owner, limits, out, paths::FOLLOW_OWNER)?;
         field::write(field::Nested, &self.start, limits, out, paths::FOLLOW_START)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.follow_producer_some.min(CEILINGS.follow_producer_some) } }, &self.producer, limits, out, paths::FOLLOW_PRODUCER)?;
         field::write(field::Nested, &self.verification, limits, out, paths::FOLLOW_VERIFICATION)?;
+        field::write(field::Optional { item: field::Text { limit: limits.follow_way_some.min(CEILINGS.follow_way_some) } }, &self.way, limits, out, paths::FOLLOW_WAY)?;
         Ok(())
     }
 
@@ -43961,8 +43961,8 @@ impl Record for Follow {
             target: field::read(field::Nested, limits, reader, paths::FOLLOW_TARGET)?,
             owner: field::read(field::Nested, limits, reader, paths::FOLLOW_OWNER)?,
             start: field::read(field::Nested, limits, reader, paths::FOLLOW_START)?,
-            producer: field::read(field::Optional { item: field::Bytes { limit: limits.follow_producer_some.min(CEILINGS.follow_producer_some) } }, limits, reader, paths::FOLLOW_PRODUCER)?,
             verification: field::read(field::Nested, limits, reader, paths::FOLLOW_VERIFICATION)?,
+            way: field::read(field::Optional { item: field::Text { limit: limits.follow_way_some.min(CEILINGS.follow_way_some) } }, limits, reader, paths::FOLLOW_WAY)?,
         })
     }
 }
@@ -46377,7 +46377,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.follow_skip_reason,
     CEILINGS.follow_check_workflow,
     CEILINGS.follow_check_artifact,
-    CEILINGS.follow_producer_some,
+    CEILINGS.follow_way_some,
     CEILINGS.follow_parity_run,
     CEILINGS.follow_view_source,
     CEILINGS.follow_view_source_branch,

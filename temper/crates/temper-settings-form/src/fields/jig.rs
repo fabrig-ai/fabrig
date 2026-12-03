@@ -1434,7 +1434,7 @@ pub static FIELDS: [Field; 385] = [
     Field { shape: Shape::Follow, name: b"target", value: Value::Shape(Shape::FollowTarget), list: None, null: false, line: b"Owned target; repository and branch fixed once accepted." },
     Field { shape: Shape::Follow, name: b"owner", value: Value::Shape(Shape::FollowOwner), list: None, null: false, line: b"Follow changes' owner; required." },
     Field { shape: Shape::Follow, name: b"start", value: Value::Words(&[Word { word: b"owner", line: b"Wait for owner (default)." }, Word { word: b"code", line: b"Start after the previous change lands." }]), list: None, null: false, line: b"When changes start; absent/empty: owner." },
-    Field { shape: Shape::Follow, name: b"producer", value: Value::Text(Bound::Most(8192)), list: None, null: false, line: b"Change parameter 11, C;P;R. Absent/empty: change charter and its defaults." },
+    Field { shape: Shape::Follow, name: b"way", value: Value::Text(Bound::Most(32)), list: None, null: false, line: b"An offered way whose start is a change, not a landing exit. Absent/empty: the project's default way." },
     Field { shape: Shape::Follow, name: b"check", value: Value::Shape(Shape::FollowCheck), list: None, null: false, line: b"Required follow check." },
     Field { shape: Shape::FollowSource, name: b"forge", value: Value::Integer(Width::U16), list: None, null: false, line: b"Forge number." },
     Field { shape: Shape::FollowSource, name: b"repository", value: Value::Integer(Width::U32), list: None, null: false, line: b"Repository id on this forge." },

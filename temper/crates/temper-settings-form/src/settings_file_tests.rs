@@ -1388,7 +1388,7 @@ fn a_templates_closer_reads_and_writes() {
 fn follows_use_the_binding_json_form_and_default_optional_members() {
     use temper_client_protocol_wire::v1 as w;
     let selector = br#"{"kind":"follow","project":2,"number":1}"#;
-    let explicit = br#"{"source":{"forge":1,"repository":12,"branch":"main","paths":["src","include"]},"target":{"forge":1,"repository":13,"branch":""},"owner":{"person":4},"start":"owner","producer":"6;3.1;","check":{"workflow":".forgejo/workflows/vsr-tests.yml","artifact":"results","format":"junit"}}"#;
+    let explicit = br#"{"source":{"forge":1,"repository":12,"branch":"main","paths":["src","include"]},"target":{"forge":1,"repository":13,"branch":""},"owner":{"person":4},"start":"owner","way":"change","check":{"workflow":".forgejo/workflows/vsr-tests.yml","artifact":"results","format":"junit"}}"#;
     let defaults = br#"{"source":{"forge":1,"repository":12},"target":{"forge":1,"repository":13},"owner":{"person":4},"check":{"workflow":"tests.yml","artifact":"results","format":"lines"}}"#;
     for (json, optional) in [(explicit.as_slice(), false), (defaults.as_slice(), true)] {
         let items = file::decode(&kind_file(selector, json), &Limits::standard()).unwrap();
@@ -1403,7 +1403,7 @@ fn follows_use_the_binding_json_form_and_default_optional_members() {
         assert_eq!(&record.start, &w::FollowStart::Owner);
         assert_eq!(record.source.paths.is_empty(), optional);
         assert_eq!(record.source.branch.is_empty(), optional);
-        assert_eq!(record.producer.is_none(), optional);
+        assert_eq!(record.way.is_none(), optional);
         assert_eq!(record.target.branch.len(), 0);
         let document = c::ReadValue::Setting(Box::new(c::SettingDocument {
             overlay: None,
@@ -1422,6 +1422,11 @@ fn follows_use_the_binding_json_form_and_default_optional_members() {
         crate::render::encode_setting(item.setting, &mut out);
         out.measured().unwrap();
     }
+    let retired = br#"{"source":{"forge":1,"repository":12},"target":{"forge":1,"repository":13},"owner":{"person":4},"producer":"6;3.1;","check":{"workflow":"tests.yml","artifact":"results","format":"lines"}}"#;
+    assert_eq!(
+        file::decode(&kind_file(selector, retired), &Limits::standard()).unwrap_err().as_ref(),
+        b"settings file item 1: follow.producer: unknown member"
+    );
     for selector in [br#"{"kind":"follow","number":1}"#.as_slice(), br#"{"kind":"follow","project":2}"#] {
         file::decode(&kind_file(selector, explicit), &Limits::standard()).unwrap_err();
     }

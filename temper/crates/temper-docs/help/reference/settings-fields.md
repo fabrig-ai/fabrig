@@ -508,7 +508,7 @@ Context-to-owned follow by project/number (1 to forge.follows); no stock default
 - target:follow-target;Owned target; repository and branch fixed once accepted.
 - owner:follow-owner;Follow changes' owner; required.
 - start:choice;When changes start; absent/empty: owner. `owner`: Wait for owner (default). `code`: Start after the previous change lands.
-- producer:t[8192];Change parameter 11, C;P;R. Absent/empty: change charter and its defaults.
+- way:t[32];offered way whose start is a change, not a landing exit. Absent/empty: the project's default way.
 - check:follow-check;! follow check.
 
 ## follow-source

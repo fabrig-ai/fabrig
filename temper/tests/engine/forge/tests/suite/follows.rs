@@ -17,7 +17,7 @@ fn setting(paths: &[&[u8]]) -> s::Follow {
         },
         owner: s::FollowOwner::Person(4),
         start: s::FollowStart::Owner,
-        producer: None,
+        way: None,
         check: s::FollowCheck {
             workflow: b"tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),

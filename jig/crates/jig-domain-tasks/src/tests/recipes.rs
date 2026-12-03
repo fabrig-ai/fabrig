@@ -287,6 +287,61 @@ fn gathering_edges_and_procedure_children_have_distinct_origins() {
 }
 
 #[test]
+fn a_procedure_outside_work_starts_separate_works_in_one_step() {
+    let mut h = Harness::new();
+    let mut start = task(1, &[]);
+    start.executor = Executor::Procedure { connector: 1, code: 1 };
+    h.make(vec![start]);
+    let set = recipes(1, 3);
+    let mut first = child(2, Some(b"start"));
+    first.recipes = Some(Box::new(set.clone()));
+    let mut second = child(4, Some(b"start"));
+    second.recipes = Some(Box::new(set.clone()));
+    procedure_step(&mut h, Box::new([first, child(3, None), second]));
+    for number in [2, 4] {
+        let row = h.domain.task(number).expect("new work root");
+        assert_eq!((row.work, row.recipe.as_deref()), (number, Some(b"start".as_slice())));
+        assert_eq!(row.requester, Party::Task(1));
+        assert_eq!(h.domain.work(number), Some(&set));
+    }
+    let ordinary = h.domain.task(3).expect("ordinary procedure child");
+    assert_eq!((ordinary.work, ordinary.recipe.as_deref()), (0, None));
+    h.restart();
+    assert_eq!(h.domain.work(2), Some(&set));
+    assert_eq!(h.domain.work(4), Some(&set));
+}
+
+#[test]
+fn a_procedure_in_work_cannot_start_another_work_in_its_step() {
+    let mut h = Harness::new();
+    let mut set = recipes(1, 3);
+    set.recipes[0].template.executor = RecipeExecutor::Procedure { connector: 1, code: 1 };
+    let mut start = root(set);
+    start.executor = Executor::Procedure { connector: 1, code: 1 };
+    h.make(vec![start]);
+    let mut member = child(3, Some(b"start"));
+    member.recipes = Some(Box::new(recipes(1, 3)));
+    let out = procedure_step(&mut h, Box::new([child(2, None), member]));
+    let problem = out
+        .iter()
+        .find_map(|request| match request {
+            Request::ProcedureRefused { problem, .. } => Some(problem),
+            _ => None,
+        })
+        .expect("step refused");
+    assert!(problem.recipe.as_deref().expect("recipe refusal").ends_with(b"only a work's root can carry recipes"));
+    assert!(h.domain.task(2).is_none());
+    assert!(h.domain.task(3).is_none());
+}
+
+fn procedure_step(h: &mut Harness, batch: Box<[New]>) -> Vec<Request> {
+    let (_, _, step) = h.domain.procedure_due(1).expect("procedure is due");
+    let read = h.domain.procedure_offered(1);
+    let decision = crate::ProcedureDecision { batch, ..crate::ProcedureDecision::new(crate::StepEnd::Wait) };
+    h.send(Event::Procedure { reads_project: false, reply_to: to(), task: 1, step, read, decision })
+}
+
+#[test]
 fn a_gathering_recipe_can_name_its_closer() {
     const CLOSE: crate::Closer = crate::Closer { connector: 1, code: 6 };
     let mut h = Harness::new();

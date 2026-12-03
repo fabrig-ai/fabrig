@@ -220,7 +220,7 @@ FindingsTopic: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 FinishHook: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FirstIntent: ceilings encoded=8271 decoded=8448; at_most(3) encoded=26 decoded=57
 Flight: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
-Follow: ceilings encoded=83504 decoded=86528; at_most(3) encoded=84 decoded=72
+Follow: ceilings encoded=75344 decoded=78368; at_most(3) encoded=84 decoded=72
 FollowAct: ceilings encoded=8229 decoded=8192; at_most(3) encoded=101 decoded=96
 FollowAt: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 FollowCheck: ceilings encoded=521 decoded=512; at_most(3) encoded=15 decoded=6

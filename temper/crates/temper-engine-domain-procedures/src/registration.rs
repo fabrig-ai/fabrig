@@ -219,7 +219,7 @@ pub fn start(
         None => false,
     };
     let mut route =
-        route.unwrap_or(if follows.is_some() { forge_change::Route::Up } else { forge_change::Route::None });
+        if follows.is_some() { forge_change::Route::Up } else { route.unwrap_or(forge_change::Route::None) };
     match context.requester {
         tasks::Party::Task(_) => {}
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => route = forge_change::Route::None,

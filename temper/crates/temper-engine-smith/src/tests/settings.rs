@@ -1266,7 +1266,7 @@ fn a_runs_follow_selector_and_proposal_carry_project_number_and_defaults() {
     let Value::Follow(value) = &kinds[0].value.value else { panic!("typed follow") };
     assert_eq!(value.owner, FollowOwner::Person(4));
     assert_eq!(value.start, FollowStart::Owner);
-    assert!(value.producer.is_none());
+    assert!(value.way.is_none());
     assert!(value.source.branch.is_empty() && value.target.branch.is_empty() && value.source.paths.is_empty());
 }
 

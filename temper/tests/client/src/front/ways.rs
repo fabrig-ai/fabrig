@@ -87,8 +87,20 @@ fn configured(
     templates.push(stock.templates.iter().find(|template| template.number == 4).expect("stock draft goal").clone());
     config.core.defaults.templates = templates.into_boxed_slice();
     let mut charters = config.core.defaults.charters.into_vec();
+    if projects {
+        // Follow changes resolve the stock ways, but use this world's short, scripted agents.
+        let mut templates = config.core.defaults.templates.into_vec();
+        templates.push(stock.templates.iter().find(|template| template.number == 8).expect("stock milestone").clone());
+        config.core.defaults.templates = templates.into_boxed_slice();
+        for charter in &mut charters {
+            if let Some(named) = stock.charters.iter().find(|named| named.number == charter.number) {
+                charter.name.clone_from(&named.name);
+            }
+        }
+    }
     let mut coordinator = charters[0].clone();
     coordinator.number = 5;
+    coordinator.name = None;
     charters.push(coordinator);
     config.core.defaults.charters = charters.into_boxed_slice();
     config.core.defaults.rules.ceiling.delegation.kinds = Box::new([

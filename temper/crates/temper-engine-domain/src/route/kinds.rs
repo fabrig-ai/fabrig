@@ -17,7 +17,7 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let bounds = temper_engine_domain_settings::kinds::bounds(&env.limits);
             let mut judged = List::uncapped();
             for item in &items {
-                let answer = judge(domain, &bounds, env.limits.authority.roles, &facts, proposal, item);
+                let answer = judge(domain, env, decision, &bounds, &facts, proposal, item);
                 judged.push(answer).expect("one judgement per asked item");
             }
             super::forge_up(domain, Up::Settings(application::Up::Judged { owner, judged: judged.into_boxed() }));
@@ -124,23 +124,72 @@ fn restore(
 }
 
 fn judge(
-    domain: &Domain,
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
     bounds: &settings::Bounds,
-    owner_roles: u32,
     facts: &Facts,
     proposal: Option<u64>,
     item: &application::Item,
 ) -> application::Judged {
-    settings_routes::judge(
+    let answer = settings_routes::judge(
         &domain.forge,
         offer_bounds(domain),
         &domain.kinds,
         bounds,
-        owner_roles,
+        env.limits.authority.roles,
         facts,
         proposal,
         item,
-    )
+    );
+    if item.kind == 12
+        && let application::Judged::Accept { .. } | application::Judged::Same = answer
+        && let application::Edit::Set(_) = item.edit
+    {
+        let asked = typed_items(domain, proposal, core::slice::from_ref(item));
+        let Some(settings::Asked { edit: settings::Edit::Set(setting), .. }) = asked.first() else {
+            unreachable!("a follow setting was judged")
+        };
+        let settings::Value::Follow(follow) = &setting.value else { unreachable!("kind 12 sets a follow") };
+        if let Some(why) = follow_way_refusal(domain, env, decision, facts, item.scope, follow) {
+            return application::Judged::Refuse { why: project_settings::follow_words(item.number, &[&why]) };
+        }
+    }
+    answer
+}
+
+fn follow_way_refusal(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    facts: &Facts,
+    project: u32,
+    follow: &settings::Follow,
+) -> Option<Box<[u8]>> {
+    use super::work::following::{self, FollowWay};
+    let person = match follow.owner {
+        settings::FollowOwner::Person(person) => person,
+        settings::FollowOwner::Task(task) => {
+            let owner = project_settings::task(facts, project, task)
+                .expect("structural judgement verified the live owning role");
+            let super::tasks::Party::Person(person) = owner.requester else {
+                return Some(b"its owning role has no person requester".as_slice().into());
+            };
+            person
+        }
+    };
+    let mut roster = None;
+    for given in &facts.rosters {
+        if given.scope == project {
+            roster = Some(given);
+            break;
+        }
+    }
+    match following::resolve(domain, env, decision, FollowWay { project, person, name: follow.way.as_deref(), roster })
+    {
+        Ok(_) => None,
+        Err(why) => Some(following::refusal_words(domain, project, why)),
+    }
 }
 
 // temper/docs/design/domain/forge/change/gates.md, 3: eligibility joins the forge's rule with the core's people.

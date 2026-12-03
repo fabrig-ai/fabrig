@@ -21,6 +21,7 @@ pub enum RecipeOrigin {
     Delegate,
     Party,
     Procedure,
+    ProcedureStep,
 }
 
 /// Durable work state, independent of the live lifetime of the task that started it.
@@ -323,7 +324,11 @@ fn check(
         Some(parent) => parent.recipe.as_deref(),
         None => None,
     };
-    if own.is_some() && (inherited.is_some() || origin == RecipeOrigin::Procedure) {
+    if own.is_some()
+        && (inherited.is_some()
+            || origin == RecipeOrigin::Procedure
+            || origin == RecipeOrigin::ProcedureStep && parent.is_none())
+    {
         return Err(denied(recipes, from, asked, b"only a work's root can carry recipes"));
     }
     let Some(recipes) = recipes else {
@@ -343,7 +348,7 @@ fn check(
     let Some(asked) = asked else {
         // A gathering never runs: its makerless batches come from the application.
         let machinery = match origin {
-            RecipeOrigin::Procedure => true,
+            RecipeOrigin::Procedure | RecipeOrigin::ProcedureStep => true,
             RecipeOrigin::Party => false,
             RecipeOrigin::Delegate => match parent {
                 Some(parent) => crate::gathering::executor(parent.executor()),
@@ -356,8 +361,10 @@ fn check(
         return Ok(());
     };
     let why = match origin {
-        RecipeOrigin::Procedure => Some(b"a procedure step cannot name a recipe".as_slice()),
-        RecipeOrigin::Party | RecipeOrigin::Delegate if own.is_some() => None,
+        RecipeOrigin::ProcedureStep | RecipeOrigin::Party | RecipeOrigin::Delegate if own.is_some() => None,
+        RecipeOrigin::Procedure | RecipeOrigin::ProcedureStep => {
+            Some(b"a procedure step cannot name a recipe".as_slice())
+        }
         RecipeOrigin::Party | RecipeOrigin::Delegate => edge(recipes, parent, from, asked, earlier, origin),
     };
     if let Some(why) = why {

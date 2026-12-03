@@ -44,6 +44,7 @@ pub(crate) use projection_settled::{funded_task, live_task, make_task, make_task
 pub(crate) mod host_ports;
 mod kinds;
 pub(crate) use kinds::facts as settings_facts;
+pub(crate) use kinds::follow_way_settings;
 mod release;
 mod removal;
 mod restore_fit;
