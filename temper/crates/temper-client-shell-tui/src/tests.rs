@@ -381,7 +381,6 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     let now = Time::from_nanos(host.env.limits.client.domain.backoff.first.as_nanos());
     duties.asked.extend(report(&mut host, now, Report::Due).asked);
     let w::Subject::Tasks(mut subject) = home_subject(&duties) else { panic!("chat tasks subject") };
-    subject.query.project = None;
     subject.query.parts = List::with_capacity(0);
     let chats = watch(&duties, &w::Subject::Tasks(subject));
     let tasks = tasks_with_parts(&home_tasks(false), 0);
@@ -3269,6 +3268,20 @@ fn shared_question(host: &Host) -> jig_client::contract::ObjectKey {
         .object
 }
 
+fn inbox_subject(window: u32, project: Option<u32>) -> w::Subject {
+    let mut parts = List::with_capacity(1);
+    if project.is_some() {
+        parts
+            .push(w::PartAsk {
+                owner: w::Family { number: temper_client_protocol_wire::FORGE },
+                version: temper_client_protocol_wire::CLIENT_VERSION,
+                kind: temper_client_protocol_wire::NEED_PART,
+            })
+            .unwrap();
+    }
+    w::Subject::Inbox(w::SubjectInbox { window, project, parts })
+}
+
 fn waiting_at(chat: bool) -> Host {
     let (mut host, _, mut watches) = signed_host(true);
     // The fixture supplies the terminal look so event rows isolate event translation.
@@ -3311,11 +3324,10 @@ fn waiting_at(chat: bool) -> Host {
     let duties = admit(&mut host, duties);
     let window = host.root.pages().inbox().expect("waiting inbox").window;
     watches.asked.extend(duties.asked);
-    let inbox_watch =
-        watch(&watches, &w::Subject::Inbox(w::SubjectInbox { window, project: None, parts: List::with_capacity(0) }));
+    let inbox_watch = watch(&watches, &inbox_subject(window, (!chat).then_some(3)));
     let entry = w::InboxEntry {
-        parts: List::with_capacity(0),
-        card: None,
+        parts: if chat { List::with_capacity(0) } else { List::from_boxed(Box::new([w::RowPart::Unknown])) },
+        card: (!chat).then_some(w::Card::LeftOff),
         projects: List::with_capacity(0),
         reply: None,
         task: records::stored_link_record(),
@@ -3813,7 +3825,6 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
     let w::Subject::Tasks(subject) = subject else { panic!("chat tasks subject") };
     let mut subject = subject;
     let mut query = subject.query;
-    query.project = None;
     query.parts = skein_lib::List::with_capacity(0);
     subject.query = query;
     let subject = w::Subject::Tasks(subject);
@@ -3821,17 +3832,16 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
         if maybe_watch(&duties, &subject).is_some() {
             break;
         }
-        let due = root::next_deadline(&host.root).expect("across chat watch retry");
+        let due = root::next_deadline(&host.root).expect("left-off chat watch retry");
         host.clocks(due, Wall::EPOCH);
         let again = host.report(Report::Due);
         duties.asked.extend(admit(&mut host, again).asked);
     }
-    let across = watch(&duties, &subject);
-    let arrived = delivery(&mut host, across, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
+    let left_off = watch(&duties, &subject);
+    let arrived = delivery(&mut host, left_off, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
     duties.asked.extend(admit(&mut host, arrived).asked);
     let window = host.root.pages().inbox().expect("launchpad inbox").window;
-    let inbox_watch =
-        watch(&duties, &w::Subject::Inbox(w::SubjectInbox { window, project: None, parts: List::with_capacity(0) }));
+    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3)));
     let mut inbox = records::owner_inbox_record();
     inbox.needs = Box::default();
     inbox.updates = Box::default();
@@ -3845,7 +3855,7 @@ fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
     host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
     host.draw();
     host.frame();
-    (host, across)
+    (host, left_off)
 }
 
 fn deliver_brief(host: &mut Host, duties: &mut Duties) {
@@ -3895,7 +3905,7 @@ fn deliver_brief(host: &mut Host, duties: &mut Duties) {
     host.report(Report::Heard(jig_client::Event::Streamed {
         message: jig_client::Streamed::Record(stream_bytes(&event)),
     }));
-    // The look's answer makes the delivered status visible.
+    // Complete the outstanding look request.
     for request in &duties.asked {
         let Request::Exchange { exchange, message: Message::Request(bytes), .. } = request else { continue };
         let ask = w::Keyed::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("keyed ask");
@@ -4134,24 +4144,8 @@ fn bare_chats_opens_the_project_chat_list() {
 }
 
 #[test]
-fn up_and_enter_open_the_newer_chat_of_shop() {
-    let mut tasks = home_tasks(false);
-    let mut reader = Reader::new(&tasks.rows);
-    let mut rows = Vec::new();
-    while let Some(bytes) = skein_codec::piece::split(&mut reader).expect("task piece") {
-        let mut row = w::TaskLine::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("task line");
-        if row.last_activity == 2 {
-            row.project = 5;
-        }
-        let row = row;
-        let mut writer = Writer::new(
-            usize::try_from(row.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-                .expect("row size"),
-        );
-        row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("row fits");
-        rows.push(writer.finish());
-    }
-    tasks.rows = pieces(&rows);
+fn up_and_enter_open_the_newest_chat_in_the_project() {
+    let tasks = home_tasks(false);
     let mut host = home_with_brief(&tasks, false);
     assert!(!text(&mut host).contains("/chats "));
     host.report(Report::Key(Key::Up));

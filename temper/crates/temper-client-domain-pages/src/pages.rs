@@ -1706,7 +1706,7 @@ fn configure_project_needs(
         if let Some(goals) = &mut pages.goals {
             goals.project_needs(project.ended, latest);
         }
-        if !pages.launchpad && pages.home.is_some() && pages.inbox.is_none() {
+        if pages.home.is_some() && pages.inbox.is_none() {
             let mut inbox = inbox::Inbox::for_project(project, pages.next, &env.limits);
             if let Some(latest) = latest {
                 inbox.show_project(project, latest, out);
@@ -2432,9 +2432,7 @@ fn went(
         if let Address::Home { project } = address {
             pages.home = Some(home::Home::new(project));
             if pages.launchpad {
-                pages.all_home = Some(all_home::AllHome::new(true, None, env.limits.forge));
                 pages.left_off = Some(launchpad::LeftOff::new(project, &mut pages.next));
-                pages.inbox = Some(inbox::Inbox::new(crate::address::Filter::ALL, pages.next, &env.limits, out));
             }
         }
         if let Address::Settings { .. } | Address::Ask { .. } | Address::Tell { .. } | Address::NewChat { .. } = address
@@ -3234,7 +3232,6 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.accounts = accounts::Accounts::default();
             leave_project_needs(pages, out);
             if let Address::Home { .. } = pages.address
-                && !pages.launchpad
                 && let Some(inbox) = pages.inbox.take()
             {
                 pages.next = pages.next.max(inbox.leave(out));

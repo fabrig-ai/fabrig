@@ -157,7 +157,7 @@ fn ctrl_c(host: &mut Host, asks: bool, seed: u64, last: Option<&Read>) {
 fn host_with_live_chats(hosts: &Hosts, seed: u64, hello: &[u8]) -> (Host, u64) {
     let (host, duties) = signed_front(hosts, seed, hello);
     let watch = watch_where(&duties, |subject| {
-        matches!(subject, w::Subject::Tasks(tasks) if tasks.query.project == Some(PROJECT) && tasks.query.label == Some(LABEL))
+        matches!(subject, w::Subject::Tasks(tasks) if tasks.query.project == Some(PROJECT) && !tasks.query.parts.is_empty() && tasks.query.label == Some(LABEL))
     }).unwrap_or_else(|| panic!("seed {seed}: no project chat watch"));
     (host, watch)
 }
@@ -165,7 +165,7 @@ fn host_with_live_chats(hosts: &Hosts, seed: u64, hello: &[u8]) -> (Host, u64) {
 fn host_with_open_chat(hosts: &Hosts, seed: u64, hello: &[u8], left_off: &w::Owned) -> (Host, u64) {
     let (mut host, duties) = signed_front(hosts, seed, hello);
     let watch = watch_where(&duties, |subject| {
-        matches!(subject, w::Subject::Tasks(tasks) if tasks.query.project.is_none() && tasks.query.label == Some(LABEL))
+        matches!(subject, w::Subject::Tasks(tasks) if tasks.query.project == Some(PROJECT) && tasks.query.parts.is_empty() && tasks.query.label == Some(LABEL))
     }).unwrap_or_else(|| panic!("seed {seed}: no left-off chat watch"));
     read_document(&mut host, watch, left_off, seed, Read::Starting);
     // Only the chat rows are delivered; the other start reads wait to the bound.

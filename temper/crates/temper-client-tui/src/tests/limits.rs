@@ -80,9 +80,6 @@ pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
 #[expect(clippy::too_many_lines, reason = "one table checks all own phrases and both sources of the tree bound")]
 #[expect(clippy::disallowed_macros, reason = "boundary fixtures format full notice holes and their expected phrases")]
 fn the_trees_fit_their_limits() {
-    // The launchpad shows the four newest briefs, with three spaces when joined.
-    const BRIEFS: usize = 4;
-    const GAPS: usize = BRIEFS - 1;
     let domain = f::limits();
     let bounds = crate::limits(&domain, &skein_ui::Limits::EMPTY, 512).expect("fixture limits fit");
     assert!(skein_ui::valid(&bounds));
@@ -315,7 +312,7 @@ fn the_trees_fit_their_limits() {
     }
     // Either brief header fits at its bound alongside three left-off rows, five needs and Start.
     let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
-    let named_sentence = usize::try_from(domain.client.domain.text + 2 + forge.status_brief_sentence).unwrap();
+    let sentence = usize::try_from(forge.status_brief_sentence).unwrap();
     let lede = usize::try_from(forge.status_brief_lede).unwrap();
     for opened in [false, true] {
         use crate::view::{self, launchpad};
@@ -332,22 +329,20 @@ fn the_trees_fit_their_limits() {
             })
             .unwrap();
         if opened {
-            for _project in 0..BRIEFS {
-                for length in [named_sentence, lede] {
-                    part.lines
-                        .push(launchpad::Line {
-                            role: Role::Paragraph,
-                            words: "b".repeat(length).as_bytes().into(),
-                            style: None,
-                        })
-                        .unwrap();
-                }
+            for length in [sentence, lede] {
+                part.lines
+                    .push(launchpad::Line {
+                        role: Role::Paragraph,
+                        words: "b".repeat(length).as_bytes().into(),
+                        style: None,
+                    })
+                    .unwrap();
             }
         } else {
             part.lines
                 .push(launchpad::Line {
                     role: Role::Paragraph,
-                    words: "s".repeat(named_sentence * BRIEFS + GAPS).as_bytes().into(),
+                    words: "s".repeat(sentence).as_bytes().into(),
                     style: None,
                 })
                 .unwrap();
@@ -368,7 +363,6 @@ fn the_trees_fit_their_limits() {
             part.left_off
                 .push(launchpad::LeftOff {
                     task,
-                    project: name.into(),
                     title: title.as_bytes().into(),
                     kind: launchpad::LeftKind::Chat { session: false },
                     at: b"Fri 18:40".as_slice().into(),
@@ -385,12 +379,12 @@ fn the_trees_fit_their_limits() {
                     overdue: true,
                     since: Some(skein_lib::Wall::EPOCH),
                     mark: temper_client_view_parts::shared::NeedMark::SignOff,
-                    project: name.into(),
                     words: Box::new([b'w'; 512]),
                 })
                 .unwrap();
         }
         part.needs = needs.into_boxed();
+        part.other_needs = Some(skein_lib::bytes::concat(&[b"Also 3+ in ", &name, " · /project ".as_bytes(), &name]));
         let foot = view::foot::read(&root, &tui, &words, f::NOW);
         view::signed(
             &mut view,

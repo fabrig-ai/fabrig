@@ -1,9 +1,9 @@
 //! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
-use super::{Pages, Request, Root, all_home, team};
-use crate::{Address, Limits, address::Filter, owner::Owner};
+use super::{Pages, Request, Root, Routing, needs::Need, team};
+use crate::{Address, Limits, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Key, Latest, Outcome, Told, Watchable, contract as c, shapes};
-use skein_lib::Queue;
+use skein_lib::{Env, Queue};
 
 /// Whether the open launchpad Home has whole answers for its start's reads.
 #[must_use]
@@ -12,17 +12,45 @@ pub fn answered(root: &dyn Root, project: u32) -> bool {
     if pages.address() != &(Address::Home { project }) {
         return false;
     }
-    let (Some(left_off), Some(inbox)) = (pages.left_off(), pages.inbox()) else { return false };
+    let (Some(left_off), Some(inbox), Some(home)) = (pages.left_off(), pages.inbox(), pages.home()) else {
+        return false;
+    };
     let client = root.client();
     let approvals = root.forge().approvals();
-    inbox.filter == Filter::ALL
+    inbox.filter.project == Some(project)
         && inbox.needs_answered(client)
         && approvals.known()
         && left_off.answered(client)
-        && all_home::statuses_answered(root)
+        && home.status_answered()
         && team::launchpad_answered(root, project)
         && root.forge().ways(project).is_some()
         && pages.needs().launchpad_answered(inbox, approvals)
+}
+
+/// Keep the asking tasks for the displayed needs, without adding reads to browser Home.
+pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
+    let pages = root.pages();
+    let (Some(_), Some(inbox)) = (pages.left_off(), pages.inbox()) else { return };
+    if !inbox.known() {
+        return;
+    }
+    let cards = pages.needs().launchpad_needs(inbox, root.forge().approvals()).map(card_handle);
+    let mut requests = Queue::uncapped();
+    let pages = root.pages_mut();
+    let inbox = pages.inbox.as_mut().expect("launchpad inbox");
+    inbox.next = inbox.next.max(pages.next);
+    inbox.launchpad_tasks(&cards, &mut requests);
+    pages.next = inbox.next;
+    while let Some(request) = requests.pop() {
+        root.request(env, request);
+    }
+}
+
+fn card_handle(need: Option<Need<'_>>) -> Option<Handle> {
+    match need {
+        Some(Need::Card(card)) => Some(card.handle),
+        Some(Need::Approval(_) | Need::Follow { .. }) | None => None,
+    }
 }
 
 #[derive(Debug)]
@@ -72,7 +100,7 @@ impl LeftOff {
             let query = match shapes::template(me, self.project, template) {
                 Some(template) => Some(c::TaskQuery {
                     parts: skein_lib::List::with_capacity(0),
-                    project: None,
+                    project: Some(self.project),
                     requester: Some(c::Requester::Person(me.party.number)),
                     root: None,
                     parent: None,

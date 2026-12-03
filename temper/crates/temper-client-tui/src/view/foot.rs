@@ -366,13 +366,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         pause: rename.is_none() && talking.is_none() && shared::offered(root, task, Command::Pause),
         session,
         launchpad: place.is_none() && chat.is_none(),
-        needs: if chat.is_none() {
-            root.pages().needs().count_across(root.client(), root.forge().approvals())
-        } else {
-            match project {
-                Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
-                None => Count::default(),
-            }
+        needs: match project {
+            Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
+            None => Count::default(),
         },
         closed: if talking.is_none() && project.is_some() && root.pages().choice().context.is_some() {
             Some(shared::closed_line(root, task, words.view()))

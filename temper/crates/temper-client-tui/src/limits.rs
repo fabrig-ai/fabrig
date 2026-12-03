@@ -65,13 +65,16 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let prompt = forge.standing_offer_prompt_some.checked_mul(3)?;
     let offer_text = offers.checked_mul(offer_name.checked_add(offer_side)?.checked_add(prompt)?)?;
     line = line.max(offer_name);
-    let named = domain.client.domain.text.checked_add(2)?;
-    let brief = named.checked_add(forge.status_brief_sentence)?.checked_add(1)?.checked_add(forge.status_brief_lede)?;
-    // Four named sentences, separated by spaces. The open header replaces them with four whole briefs.
-    let joined = named.checked_add(forge.status_brief_sentence)?.checked_mul(4)?.checked_add(3)?;
-    let byline = Word::Byline.capacity(domain)?;
-    let closed_byline = byline.checked_add(Word::BriefMore.capacity(domain)?)?;
-    let brief_header = joined.checked_add(closed_byline)?.max(brief.checked_mul(4)?.checked_add(byline)?);
+    let sentence = forge.status_brief_sentence;
+    let lede = forge.status_brief_lede;
+    let closed_byline = Word::Byline.capacity(domain)?.checked_add(Word::BriefMore.capacity(domain)?)?;
+    let brief_header = sentence.checked_add(lede)?.checked_add(closed_byline)?;
+    let other_needs = 2_u32.checked_add(Word::AlsoNeeds.capacity(domain)?)?.checked_add(
+        Word::NeedsCutInProject
+            .capacity(domain)?
+            .checked_add(Word::NamedProjectHint.capacity(domain)?)?
+            .max(Word::NeedsCutInProjects.capacity(domain)?.checked_add(Word::ProjectHint.capacity(domain)?)?),
+    )?;
     let need = domain
         .client
         .domain
@@ -79,7 +82,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    line = line.max(brief).max(joined).max(closed_byline).max(need);
+    line = line.max(sentence).max(lede).max(closed_byline).max(need).max(other_needs);
     let launchpad = Word::Title
         .capacity(domain)?
         .checked_add(Word::Separator.capacity(domain)?)?
@@ -91,7 +94,8 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(domain.client.domain.text)?
         .checked_add(256)?
         .checked_add(Word::NeedsYou.capacity(domain)?)?
-        .checked_add(need.checked_mul(5)?)?;
+        .checked_add(need.checked_mul(5)?)?
+        .checked_add(other_needs)?;
     // The TUI owns its form and command menu even with no supplied page bound.
     // The browser page bound covers model, effort, chat and question lists.
     let projects = domain.client.domain.projects;

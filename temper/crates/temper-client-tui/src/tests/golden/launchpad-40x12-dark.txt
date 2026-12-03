@@ -2,10 +2,10 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- 4 pieces of work landed across two
- projects. One thing needs you.
- shop: One change landed in shop.
- Hello: 3 changes landed overnight.
+ Three pieces of work landed since you
+ last looked. One thing needs you.
+ 3 changes landed overnight.
+    written by the status agent 07:42 ·
 ────────────────────────────────────────
 ❯ What do you want to do in Hello?  / fo
 ────────────────────────────────────────
@@ -18,7 +18,7 @@
 ........................................
 ........................................
 ........................................
-........................................
+....eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 ffffffffffffffffffffffffffffffffffffffff
 ggffffffffffffffffffffffffffffffffffffff
 ffffffffffffffffffffffffffffffffffffffff

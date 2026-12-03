@@ -253,9 +253,6 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
             if pages.me(root.client()).is_none() {
                 return wanted;
             }
-            if pages.left_off.is_some() {
-                return launchpad_projects(root);
-            }
             wanted.push(project).expect("one Home project");
         }
         Address::Talk { project, .. } | Address::Tell { project } => {
@@ -313,37 +310,6 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
         | Address::Members
         | Address::Limits
         | Address::Adopt { .. } => {}
-    }
-    wanted
-}
-fn launchpad_projects(root: &dyn Root) -> List<u32> {
-    let pages = root.pages();
-    let capacity = u32::try_from(DECIDED_PROJECTS).expect("decision bound fits");
-    let mut wanted = List::with_capacity(capacity);
-    if let Address::Home { project } = pages.address {
-        wanted.push(project).expect("root's project first");
-    }
-    if let Some(inbox) = &pages.inbox {
-        for need in pages.needs.needs(inbox, root.forge().approvals()) {
-            if let Some(project) = need.project()
-                && !wanted.as_slice().contains(&project)
-            {
-                wanted.push(project).expect("four needs' projects");
-                if wanted.len() == capacity {
-                    return wanted;
-                }
-            }
-        }
-    }
-    if let Some(me) = pages.me(root.client()) {
-        for row in &me.projects {
-            if wanted.len() == capacity {
-                break;
-            }
-            if !wanted.as_slice().contains(&row.project) {
-                wanted.push(row.project).expect("four projects");
-            }
-        }
     }
     wanted
 }

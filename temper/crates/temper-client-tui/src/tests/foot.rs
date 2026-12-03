@@ -2994,7 +2994,6 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
     body.left_off
         .push(LeftOff {
             task: 7,
-            project: b"Hello".as_slice().into(),
             title: b"csv-export".as_slice().into(),
             kind: LeftKind::Goal,
             at: b"today 07:42".as_slice().into(),
@@ -3009,7 +3008,6 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
                 overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Question,
-                project: b"Hello".as_slice().into(),
                 words: b"csv-export: comma or semicolon?".as_slice().into(),
             },
             NeedRow {
@@ -3017,7 +3015,6 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
                 overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Money,
-                project: b"Demo".as_slice().into(),
                 words: b"Porter: raise its weekly budget?".as_slice().into(),
             },
             NeedRow {
@@ -3025,7 +3022,6 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
                 overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::SignOff,
-                project: b"Hello".as_slice().into(),
                 words: b"Monthly totals: ready for review".as_slice().into(),
             },
             NeedRow {
@@ -3033,7 +3029,6 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
                 overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Other,
-                project: b"Demo".as_slice().into(),
                 words: b"Proposal: review the new way".as_slice().into(),
             },
         ])
@@ -3043,17 +3038,16 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             overdue: false,
             since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
             mark: NeedMark::Question,
-            project: b"Hello".as_slice().into(),
             words: b"csv-export: comma or semicolon?".as_slice().into(),
         }])
     };
-    let mut facts = d::pages::all_home::facts(&root, now);
+    let mut facts = d::pages::home::facts(&root, 1, now);
     facts.needs = d::pages::home::Needs::Count {
         count: u32::try_from(body.needs.len()).unwrap(),
         cut: false,
         findings: Counted::default(),
     };
-    body.lines.get_mut(0).unwrap().words = shared::all_home_headline(words.view(), &facts, now).0;
+    body.lines.get_mut(0).unwrap().words = shared::home_headline(words.view(), b"Hello", &facts, now).0;
     let root = walk_root(true);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Walk { first: None });

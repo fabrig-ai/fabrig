@@ -16,10 +16,10 @@ fn offer_goals(fixture: &mut Across) {
     }
     fixture.frame_me(me);
 }
-fn task_subject(fixture: &Across, project: Option<u32>, tracked: Option<bool>) -> Watchable {
+fn task_subject(fixture: &Across, project: u32, tracked: Option<bool>, parts: bool) -> Watchable {
     Watchable::Jig(c::Subject::Tasks {
         query: c::TaskQuery {
-            parts: if project.is_some() && tracked.is_none() {
+            parts: if parts {
                 List::from_boxed(Box::new([
                     temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHAT_PART),
                     temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHANGE_PART),
@@ -27,7 +27,7 @@ fn task_subject(fixture: &Across, project: Option<u32>, tracked: Option<bool>) -
             } else {
                 List::with_capacity(0)
             },
-            project,
+            project: Some(project),
             requester: Some(c::Requester::Person(f::PARTY)),
             root: None,
             parent: None,
@@ -42,58 +42,19 @@ fn task_subject(fixture: &Across, project: Option<u32>, tracked: Option<bool>) -
 }
 fn inbox_watch(fixture: &Across) -> Token {
     let inbox = fixture.root.pages().inbox().expect("Home inbox");
-    let parts = if inbox.filter.project.is_some() {
-        List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART)]))
-    } else {
-        List::with_capacity(0)
-    };
-    fixture.watch(Watchable::Jig(c::Subject::Inbox { window: inbox.window, project: inbox.filter.project, parts }))
+    fixture.watch(Watchable::Jig(c::Subject::Inbox {
+        window: inbox.window,
+        project: Some(FIRST),
+        parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::NEED_PART)])),
+    }))
 }
-fn inbox(fixture: &mut Across, projects: &[u32]) -> Queue<Request> {
-    let mut rows = List::uncapped();
-    for (index, &project) in projects.iter().enumerate() {
-        rows.push(f::inbox_entry(
-            c::ObjectKey::Question {
-                task: u64::from(project),
-                message: f::acts::MESSAGE
-                    .checked_add(u64::try_from(index).expect("fixture index fits"))
-                    .expect("fixture messages fit"),
-            },
-            c::InboxGroup::Questions,
-            project,
-            u64::try_from(index).expect("fixture position fits"),
-        ))
-        .expect("fixture rows grow");
-    }
-    let document = crate::tests::documents::inbox(
-        rows,
-        u32::try_from(projects.len()).expect("fixture count fits"),
-        c::Count { value: 0, limited: false },
-        0,
-        false,
-    );
+fn inbox(fixture: &mut Across, rows: List<c::InboxEntry>) -> Queue<Request> {
+    let count = rows.len();
+    let document = crate::tests::documents::inbox(rows, count, c::Count { value: 0, limited: false }, 0, false);
     fixture.up(Up::Watched {
         watch: inbox_watch(fixture),
         event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))),
     })
-}
-fn questions(fixture: &mut Across, out: &Queue<Request>) {
-    for request in out {
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Read { read, what: Readable::Jig(c::Read::Question { task, message }) },
-                },
-        } = request
-        {
-            let mut value = f::acts::question();
-            if let c::ReadValue::Question(question) = &mut value {
-                question.task.task = *task;
-                question.message = *message;
-            }
-            fixture.up(Up::ReadDone { read: *read, result: Readout::Jig(c::ReadResult::Value(value)) });
-        }
-    }
 }
 fn task_line(project: u32, tracked: Option<bool>) -> c::TaskLine {
     let mut line = super::super::chats::chat_line();
@@ -124,15 +85,15 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
         for project in [FIRST, SECOND, THIRD] {
             assert_eq!(
                 fixture.watches(forge::status::watch(project, &fixture.limits.forge).expect("status subject")),
-                usize::from(enabled || project == FIRST),
+                usize::from(project == FIRST),
                 "enabled={enabled}, project={project}"
             );
         }
         assert_eq!(
             fixture.root.pages().inbox().expect("Home inbox").filter,
-            if enabled { Filter::ALL } else { Filter { project: Some(FIRST), kind: None, goal: None } }
+            Filter { project: Some(FIRST), ..Filter::ALL }
         );
-        let out = inbox(&mut fixture, &[]);
+        let out = inbox(&mut fixture, List::with_capacity(0));
         for request in &out {
             if let Request::Unlinked {
                 request:
@@ -145,7 +106,7 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
             }
         }
         for tracked in [None, Some(true)] {
-            assert_eq!(fixture.watches(task_subject(&fixture, None, tracked)), usize::from(enabled));
+            assert_eq!(fixture.watches(task_subject(&fixture, FIRST, tracked, false)), usize::from(enabled));
         }
         let mut across_tasks = 0_u32;
         for (_, subject) in &fixture.opened {
@@ -153,7 +114,7 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
                 across_tasks = across_tasks.checked_add(1).expect("two left-off reads");
             }
         }
-        assert_eq!(across_tasks, if enabled { 2 } else { 0 }, "only the two left-off queries");
+        assert_eq!(across_tasks, 0, "no across-project task queries");
         assert_eq!(fixture.root.pages().left_off().is_some(), enabled);
         if !enabled {
             fixture.event(Event::Launchpad);
@@ -166,51 +127,46 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
 }
 
 #[test]
-fn left_off_delivers_independently_and_across_reads_leave_and_return() {
+fn left_off_delivers_independently_and_reopens_only_project_reads() {
     let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::Accounts);
     offer_goals(&mut fixture);
     fixture.event(Event::Launchpad);
     fixture.go(Address::Home { project: FIRST });
-    let chats = task_subject(&fixture, None, None);
-    let goals = task_subject(&fixture, None, Some(true));
+    let chats = task_subject(&fixture, FIRST, None, false);
+    let goals = task_subject(&fixture, FIRST, Some(true), false);
     let chat_watch = fixture.watch(chats.clone());
     let goal_watch = fixture.watch(goals.clone());
     let inbox_handle = fixture.root.pages().inbox().expect("Home inbox").entries;
-    let owned = [fixture.status_watch(SECOND), fixture.status_watch(THIRD), chat_watch, goal_watch];
+    let owned = [fixture.status_watch(FIRST), inbox_watch(&fixture), chat_watch, goal_watch];
     let left = fixture.root.pages().left_off().expect("Home holds left-off handles");
     assert!(left.chats(fixture.root.client()).is_none());
     assert!(left.goals(fixture.root.client()).is_none());
-    tasks(&mut fixture, chat_watch, SECOND, None, true);
+    tasks(&mut fixture, chat_watch, FIRST, None, true);
     let left = fixture.root.pages().left_off().expect("Home holds left-off handles");
     let delivered = left.chats(fixture.root.client()).expect("chats delivered");
     assert!(delivered.more);
     assert_eq!(delivered.rows.len(), 1);
-    assert_eq!(delivered.rows.as_slice().first(), Some(&task_line(SECOND, None)));
+    assert_eq!(delivered.rows.as_slice().first(), Some(&task_line(FIRST, None)));
     assert!(left.goals(fixture.root.client()).is_none(), "goals still unknown");
-    tasks(&mut fixture, goal_watch, THIRD, Some(true), false);
+    tasks(&mut fixture, goal_watch, FIRST, Some(true), false);
     let left = fixture.root.pages().left_off().expect("Home holds left-off handles");
     let delivered = left.goals(fixture.root.client()).expect("goals delivered");
     assert!(!delivered.more);
-    assert_eq!(delivered.rows.as_slice().first(), Some(&task_line(THIRD, Some(true))));
+    assert_eq!(delivered.rows.as_slice().first(), Some(&task_line(FIRST, Some(true))));
     fixture.ack();
     let out = fixture.go(Address::Chat { task: f::acts::TASK });
     for watch in owned {
-        assert!(closes(&out).contains(&watch), "left across watch {watch:?}");
+        assert!(closes(&out).contains(&watch), "left project watch {watch:?}");
     }
     assert!(fixture.root.pages().left_off().is_none());
-    assert!(fixture.root.client().document(inbox_handle).is_none(), "Home's unfiltered inbox unwatched; rail's stays");
+    assert!(fixture.root.client().document(inbox_handle).is_none(), "Home's project inbox unwatched; rail's stays");
     fixture.go(Address::Home { project: FIRST });
-    for subject in [
-        chats,
-        goals,
-        forge::status::watch(SECOND, &fixture.limits.forge).expect("status subject"),
-        forge::status::watch(THIRD, &fixture.limits.forge).expect("status subject"),
-    ] {
+    for subject in [chats, goals, forge::status::watch(FIRST, &fixture.limits.forge).expect("status subject")] {
         assert_eq!(fixture.watches(subject), 2, "reads remade on return");
     }
     let returned = fixture.root.pages().inbox().expect("returned inbox");
-    assert_eq!(returned.filter, Filter::ALL);
-    assert_ne!(returned.entries, inbox_handle, "new unfiltered inbox watch");
+    assert_eq!(returned.filter, Filter { project: Some(FIRST), ..Filter::ALL });
+    assert_ne!(returned.entries, inbox_handle, "new project inbox watch");
     assert!(fixture.root.client().document(returned.entries).is_some());
     let left = fixture.root.pages().left_off().expect("returned handles");
     assert!(left.chats(fixture.root.client()).is_none(), "old delivery not reused");
@@ -241,89 +197,54 @@ fn own_chats(fixture: &mut Across, out: &Queue<Request>) {
             });
         }
     }
-    let watch = fixture.watch(task_subject(fixture, Some(FIRST), None));
+    let watch = fixture.watch(task_subject(fixture, FIRST, None, true));
     tasks(fixture, watch, FIRST, None, false);
 }
 
 #[test]
-fn launchpad_looks_once_per_project_and_joins_home_and_across_statuses() {
+fn launchpad_looks_only_at_the_root_project() {
     let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::Accounts);
     fixture.event(Event::Launchpad);
     let out = fixture.go(Address::Home { project: FIRST });
     own_chats(&mut fixture, &out);
     assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "forge unsettled");
-    let out = fixture.settle();
-    assert_eq!(looks(&out).as_ref(), [SECOND, THIRD]);
-    let last = last_key(&fixture);
-    fixture.told(
-        Key { number: last.number.checked_sub(1).expect("two looks"), ..last },
-        family_answer(w::Outcome::Looked),
-    );
-    fixture.told(last, family_answer(w::Outcome::Looked));
-    let mut dismissed = List::with_capacity(wire::DISMISSED);
-    dismissed.push(w::PersonFact::ToBegin(w::ToBegin { project: FIRST })).expect("fixture rows grow");
+    assert!(looks(&fixture.settle()).is_empty(), "root is still To begin");
+    let dismissed = List::from_boxed(Box::new([w::PersonFact::ToBegin(w::ToBegin { project: FIRST })]));
     let out = fixture.family(
         fixture.watch(forge::dismissed::watch(&fixture.limits.forge).expect("dismissals subject")),
         wire::dismissals(&w::Dismissals { dismissed }),
     );
-    assert_eq!(looks(&out).as_ref(), [FIRST], "Home's own look, no across duplicate");
-    let own = last_key(&fixture);
-    fixture.told(own, family_answer(w::Outcome::Looked));
+    assert_eq!(looks(&out).as_ref(), [FIRST]);
+    fixture.told(last_key(&fixture), family_answer(w::Outcome::Looked));
     assert!(looks(&fixture.settle()).is_empty(), "no second look");
-    assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "reconfiguration keeps looks");
-    for (project, at) in [(FIRST, 10), (SECOND, 20), (THIRD, 30)] {
-        let mut document = crate::tests::fixtures::status::document(3, 1, Some(3));
-        document.project = project;
-        document.previous = Some(5);
-        if project == THIRD {
-            document.brief = None;
-        } else if let Some(brief) = document.brief.take() {
-            let mut brief = brief;
-            brief.at = at;
-            brief.lede = b"Ready! More follows.".as_slice().into();
-            document.brief = Some(brief);
-        }
-        fixture.family(fixture.status_watch(project), wire::project_status(&document));
-    }
-    let out = inbox(&mut fixture, &[THIRD, SECOND]);
-    questions(&mut fixture, &out);
-    let facts = all_home::facts(&fixture.root, Wall::EPOCH);
-    for row in &facts.projects {
-        match &row.status {
-            Status::Shown(document) => {
-                assert_eq!(document.project, row.project);
-                assert_eq!(document.landed, 3);
-                assert_eq!(document.seen, 1);
-            }
-            Status::Unknown => panic!("status not shown for {}", row.project),
-        }
-    }
-    assert_eq!(facts.projects.len(), 3);
-    assert_eq!(facts.needs, Needs::Count { count: 2, cut: false, findings: Counted::default() });
-    assert_eq!(all_home::brief(&facts), Some(joined(&[SECOND, FIRST], 20)));
-    assert_eq!(all_home::intro(&facts).landed, Landed::Across { count: 6, projects: 3 });
-    assert_eq!(pages::home::facts(&fixture.root, FIRST, Wall::EPOCH).needs, Needs::Unknown);
+    assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "no look across projects");
 }
 
 #[test]
-fn launchpad_decided_prioritizes_root_then_distinct_open_needs_then_me_to_four() {
-    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
-    let mut fixture = Across::waiting(Address::Accounts);
+fn launchpad_reads_only_its_projects_decisions_and_findings() {
+    let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::Accounts);
     fixture.event(Event::Launchpad);
     fixture.go(Address::Home { project: FIRST });
-    let out = inbox(&mut fixture, &[THIRD, THIRD, SECOND]);
-    questions(&mut fixture, &out);
-    fixture.frame(&[FIRST, SECOND, THIRD, FOURTH, FIFTH]);
-    let mut projects = List::uncapped();
-    for (_, subject) in &fixture.opened {
-        if let Watchable::Family { record, .. } = subject
-            && let w::Watch::Decided(row) =
-                &wire::decode_watching(&record.bytes, &w::CEILINGS).expect("forge subject").watch
-        {
-            projects.push(row.project).expect("fixture projects grow");
+    let watches: [fn(u32, &forge::Limits) -> Option<Watchable>; 2] = [forge::decided::watch, forge::findings::watch];
+    for watch in watches {
+        for project in [FIRST, SECOND, THIRD] {
+            assert_eq!(fixture.watches(watch(project, &fixture.limits.forge).unwrap()), usize::from(project == FIRST));
         }
     }
-    assert_eq!(projects.as_slice(), [FIRST, THIRD, SECOND, FOURTH]);
+}
+
+#[test]
+fn launchpad_home_counts_and_explains_its_project_needs() {
+    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
+    let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::Accounts);
+    fixture.event(Event::Launchpad);
+    fixture.go(Address::Home { project: FIRST });
+    let task = f::acts::TASK;
+    let c::ReadValue::Question(mut question) = f::acts::question() else { panic!("question fixture") };
+    question.task.task = task;
+    let mut row = f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, FIRST, 0);
+    row.card = Some(c::Card::Question(question));
+    inbox(&mut fixture, List::from_boxed(Box::new([row])));
     let reach = Reach {
         kind: Kind::Implementation,
         class: Class::Ask,
@@ -333,62 +254,24 @@ fn launchpad_decided_prioritizes_root_then_distinct_open_needs_then_me_to_four()
         matched: 0,
         away: false,
     };
-    let mut asked = List::with_capacity(1);
-    asked
-        .push(w::Asked {
-            number: 1,
-            task: u64::from(THIRD),
-            at: 0,
-            reach: temper_protocol_reaches::reach_record(&reach),
-            answered: None,
-            suggestion: None,
-        })
-        .expect("fixture rows grow");
+    let asked = List::from_boxed(Box::new([w::Asked {
+        number: 1,
+        task,
+        at: 0,
+        reach: temper_protocol_reaches::reach_record(&reach),
+        answered: None,
+        suggestion: None,
+    }]));
     fixture.family(
-        fixture.decided_watch(THIRD),
-        wire::decisions(&w::Decisions { project: THIRD, rows: List::with_capacity(0), asked, cut: false }),
+        fixture.decided_watch(FIRST),
+        wire::decisions(&w::Decisions { project: FIRST, rows: List::with_capacity(0), asked, cut: false }),
     );
-    let open = fixture
-        .root
-        .pages()
-        .needs()
-        .needs(fixture.root.pages().inbox().expect("Home inbox"), fixture.root.forge().approvals());
-    let need = *open.first().expect("project 3 need");
-    assert_eq!(needs::why(&fixture.root, need), Some(needs::Why::Reach { project: THIRD, reach }));
-    let rows = [crate::tests::decided::decision(1, 0)];
-    let out = fixture.decisions(THIRD, &rows);
-    assert!(task_reads(&out).is_empty(), "the launchpad uses the row’s task facts");
-    assert_eq!(all_home::decided(&fixture.root, Wall::EPOCH).len(), 1);
-    assert_eq!(parts::needs_facts(&fixture.root, Wall::EPOCH).showing, 1);
-}
-
-#[test]
-fn launchpad_findings_and_decided_keep_the_root_once_before_needs() {
-    for needs in [Box::<[u32]>::from([SECOND, THIRD, FOURTH, FIFTH]), Box::from([SECOND, FIRST, THIRD, FOURTH, FIFTH])]
-    {
-        let mut fixture = Across::waiting(Address::Accounts);
-        fixture.event(Event::Launchpad);
-        fixture.go(Address::Home { project: FIRST });
-        let out = inbox(&mut fixture, &needs);
-        questions(&mut fixture, &out);
-        fixture.frame(&[FIFTH, FOURTH, THIRD, SECOND, FIRST]);
-        for kind in ["findings", "decided"] {
-            let mut projects = List::uncapped();
-            for (_, subject) in &fixture.opened {
-                if let Watchable::Family { record, .. } = subject {
-                    let watch = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("forge subject");
-                    if kind == "findings" {
-                        if let w::Watch::Findings(row) = &watch.watch {
-                            projects.push(row.project).expect("fixture projects grow");
-                        }
-                    } else if let w::Watch::Decided(row) = &watch.watch {
-                        projects.push(row.project).expect("fixture projects grow");
-                    }
-                }
-            }
-            assert_eq!(projects.as_slice(), [FIRST, SECOND, THIRD, FOURTH], "{kind}: needs {needs:?}");
-        }
-    }
+    let root = &fixture.root;
+    let facts = pages::home::facts(root, FIRST, Wall::EPOCH);
+    assert_eq!(facts.needs, Needs::Count { count: 1, cut: false, findings: Counted::default() });
+    let open = root.pages().needs().needs(root.pages().inbox().expect("Home inbox"), root.forge().approvals());
+    let [need] = *open else { panic!("one project need") };
+    assert_eq!(needs::why(root, need), Some(needs::Why::Reach { project: FIRST, reach }));
 }
 
 fn now_reads(out: &Queue<Request>) -> Box<[(u64, Token)]> {
@@ -531,7 +414,7 @@ enum StartRead {
     Inbox,
     Card,
     Approvals,
-    Status(u32),
+    Status,
     Chats,
     Goals,
     AskingTask,
@@ -570,8 +453,7 @@ impl StartFixture {
     }
     fn settle_looks(&mut self, entered: &Queue<Request>, to_begin: bool) {
         own_chats(&mut self.across, entered);
-        assert_eq!(looks(&self.across.settle()).as_ref(), [SECOND]);
-        self.across.told(last_key(&self.across), family_answer(w::Outcome::Looked));
+        assert!(looks(&self.across.settle()).is_empty(), "no looks outside Home");
         if to_begin {
             assert!(pages::home::beginning(&self.across.root, FIRST, Wall::EPOCH));
         } else {
@@ -579,7 +461,6 @@ impl StartFixture {
             let dismissed = List::from_boxed(Box::new([w::PersonFact::ToBegin(w::ToBegin { project: FIRST })]));
             let out = self.across.family(watch, wire::dismissals(&w::Dismissals { dismissed }));
             assert_eq!(looks(&out).as_ref(), [FIRST]);
-            self.across.told(last_key(&self.across), family_answer(w::Outcome::Looked));
         }
     }
     fn deliver_project_and_ways(&mut self, initial: &Queue<Request>, entered: &Queue<Request>) {
@@ -641,20 +522,28 @@ impl StartFixture {
         }
     }
     fn deliver_needs(&mut self) {
-        let mut rows = List::with_capacity(6);
+        const LISTED: u64 = 5;
+        let mut rows = List::with_capacity(u32::try_from(LISTED + 1).unwrap());
         match self.held {
-            Some(StartRead::Card) => rows
-                .push(f::inbox_entry(c::ObjectKey::Proposal(f::acts::PROPOSAL), c::InboxGroup::Proposals, FIRST, 0))
-                .unwrap(),
+            Some(StartRead::Card) => {
+                let mut row =
+                    f::inbox_entry(c::ObjectKey::Proposal(f::acts::PROPOSAL), c::InboxGroup::Proposals, FIRST, 0);
+                row.card = Some(c::Card::LeftOff);
+                rows.push(row).unwrap();
+            }
             Some(StartRead::AskingTask) => {
-                for task in 1..=6 {
-                    rows.push(f::inbox_entry(
+                for task in 1..=LISTED + 1 {
+                    let mut row = f::inbox_entry(
                         c::ObjectKey::Question { task, message: f::acts::MESSAGE },
                         c::InboxGroup::Questions,
                         FIRST,
                         task,
-                    ))
-                    .unwrap();
+                    );
+                    let c::ReadValue::Question(mut question) = f::acts::question() else { panic!("question fixture") };
+                    question.task.task = task;
+                    question.since = Wall::from_nanos(task);
+                    row.card = Some(c::Card::Question(question));
+                    rows.push(row).unwrap();
                 }
             }
             _ => {}
@@ -681,22 +570,14 @@ impl StartFixture {
                     StartRead::Card,
                     value(*read, f::acts::proposal(c::ActKind::Accept, c::Admission::Allowed)),
                 );
-            } else if let c::Read::Question { task, message } = what {
-                let c::ReadValue::Question(mut question) = f::acts::question() else { panic!("question fixture") };
-                question.task.task = *task;
-                question.message = *message;
-                question.since = Wall::from_nanos(*task);
-                let out = self.across.up(value(*read, c::ReadValue::Question(question)));
-                let [(source, read)] = *task_reads(&out) else { panic!("one request for the asking task") };
-                assert_eq!(source, *task);
+            } else if let c::Read::Task { task } = what {
+                assert!(*task <= LISTED, "no asking-task read for the sixth card");
                 let mut document = f::chat::task();
-                document.chip.task = source;
-                let event = value(read, c::ReadValue::Task(Box::new(document)));
-                if source == 5 {
-                    self.answer(StartRead::AskingTask, event);
-                } else if source != 6 {
-                    self.across.up(event);
-                }
+                document.chip.task = *task;
+                self.answer(
+                    if *task == LISTED { StartRead::AskingTask } else { StartRead::Inbox },
+                    value(*read, c::ReadValue::Task(Box::new(document))),
+                );
             }
         }
     }
@@ -705,17 +586,14 @@ impl StartFixture {
         let watch = self.across.watch(forge::approvals::watch(&limits).unwrap());
         let approvals = w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
         self.answer(StartRead::Approvals, family_frame(watch, wire::approvals(&approvals)));
-        for project in [FIRST, SECOND] {
-            if project == FIRST && to_begin {
-                continue;
-            }
+        if !to_begin {
             let mut status = f::status::document(0, 0, None);
-            status.project = project;
-            let watch = self.across.status_watch(project);
-            self.answer(StartRead::Status(project), family_frame(watch, wire::project_status(&status)));
+            status.project = FIRST;
+            let watch = self.across.status_watch(FIRST);
+            self.answer(StartRead::Status, family_frame(watch, wire::project_status(&status)));
         }
         for (tracked, kind) in [(None, StartRead::Chats), (Some(true), StartRead::Goals)] {
-            let watch = self.across.watch(task_subject(&self.across, None, tracked));
+            let watch = self.across.watch(task_subject(&self.across, FIRST, tracked, false));
             self.answer(kind, tasks_frame(watch, List::with_capacity(0)));
         }
         let watch = self.across.watch(forge::findings::watch(FIRST, &limits).unwrap());
@@ -761,8 +639,7 @@ fn launchpad_start_waits_for_each_answer() {
     for (case, expected) in [
         (Hold(Inbox), true),
         (Hold(Approvals), true),
-        (Hold(Status(FIRST)), true),
-        (Hold(Status(SECOND)), true),
+        (Hold(Status), true),
         (Hold(Chats), true),
         (Hold(Goals), true),
         (Hold(AskingTask), true),

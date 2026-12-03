@@ -34,7 +34,7 @@ fn left_off_watch(host: &mut Host, duties: Duties) -> u64 {
             open.subject.owner == w::Owner::Jig
                 && matches!(
                     w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).expect("subject"),
-                    w::Subject::Tasks(tasks) if tasks.query.project.is_none() && tasks.query.label == Some(8)
+                    w::Subject::Tasks(tasks) if tasks.query.project == Some(3) && tasks.query.parts.is_empty() && tasks.query.label == Some(8)
                 )
         }) {
             return open.watch;
@@ -44,7 +44,7 @@ fn left_off_watch(host: &mut Host, duties: Duties) -> u64 {
         let again = host.report(Report::Due);
         duties.asked.extend(admit(host, again).asked);
     }
-    panic!("the launchpad reads chats across projects")
+    panic!("the launchpad reads the project’s chats")
 }
 
 fn left_off(host: &mut Host, watched: u64, tasks: &w::Tasks) {
@@ -58,7 +58,7 @@ fn picked(host: &mut Host, task: u64, title: &str, words: &[u8]) {
     let field = host.tree().find(host.view.box_node().expect("composer")).expect("box node");
     assert!(field.styles.as_slice().contains(&temper_client_tui::look::HINT));
     assert!(host.frame().cursor().is_none());
-    assert!(text(host).lines().any(|line| line.starts_with(&format!(" ❯ Project   {title}"))));
+    assert!(text(host).lines().any(|line| line.starts_with(&format!(" ❯ {title}"))));
     assert_eq!(host.event_of(&Key::Enter), Some(go(task)));
     let mut appended = words.to_vec();
     appended.push(b'x');

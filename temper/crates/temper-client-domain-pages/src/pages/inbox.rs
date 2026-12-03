@@ -652,6 +652,23 @@ impl Inbox {
         self.add(&row, out);
         self.release_previous(out);
     }
+    pub(super) fn launchpad_tasks(&mut self, shown: &[Option<Handle>], out: &mut Queue<Request>) {
+        // Free the reads of cards that dropped out before opening their replacements.
+        for card in self.cards.iter_mut() {
+            if let Some(task) = &card.task
+                && (card.source() != Some(task.number) || !shown.contains(&Some(card.handle)))
+                && let Some(task) = card.task.take()
+            {
+                task.leave(out);
+            }
+        }
+        for index in 0..self.cards.len() {
+            let card = self.cards.get(index).expect("bounded card index");
+            if shown.contains(&Some(card.handle)) {
+                self.read_task(index, out);
+            }
+        }
+    }
     fn read_task(&mut self, index: u32, out: &mut Queue<Request>) {
         let card = self.cards.get_mut(index).expect("bounded card index");
         let Some(source) = card.source() else { return };

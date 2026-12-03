@@ -193,7 +193,7 @@ fn arrows_and_emacs_aliases_select_and_draw_launchpad_rows() {
         let frame = host.frame();
         assert_eq!(frame.cursor(), None);
         let text = String::from_utf8(frame.text().into_vec()).expect("frame text");
-        assert!(text.lines().any(|line| line.starts_with(&format!(" ❯ Project   {title}, a chat"))));
+        assert!(text.lines().any(|line| line.starts_with(&format!(" ❯ {title}, a chat"))));
     }
 }
 
@@ -205,7 +205,7 @@ fn enter_and_right_open_and_watch_the_left_off_chat() {
     for key in [Key::Enter, Key::Right] {
         assert_eq!(host.event_of(&key), Some(Event::Act { act: Act::Go { address: address.clone() } }));
     }
-    // The cross-project chat test gives Enter; here Right follows the same address.
+    // Right follows the same address as Enter.
     let duties = host.report(Report::Key(Key::Right));
     read_exchange(&duties, "activity");
     watch(&duties, &w::Subject::Task(w::SubjectTask { task: NEWEST }));

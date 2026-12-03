@@ -13,7 +13,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, Run, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{all_home, chats, home, launchpad::answered, team},
+    pages::{chats, home, launchpad::answered, team},
 };
 use temper_client_view_parts::shared::{self, NeedMark};
 use temper_client_view_words::words::{TimeForm, Word as Shared};
@@ -39,6 +39,7 @@ pub(crate) struct Launchpad {
     pub left_off_ready: bool,
     pub picked: Option<(Row, bool)>,
     pub needs: Box<[NeedRow]>,
+    pub other_needs: Option<Box<[u8]>>,
     pub team: List<TeamRow>,
     pub columns: u16,
     pub notes: foot::Notes,
@@ -54,7 +55,6 @@ pub(crate) enum Start {
 #[derive(Debug)]
 pub(crate) struct LeftOff {
     pub task: u64,
-    pub project: Box<[u8]>,
     pub title: Box<[u8]>,
     pub kind: LeftKind,
     pub at: Box<[u8]>,
@@ -70,7 +70,6 @@ pub(crate) enum LeftKind {
 pub(crate) struct NeedRow {
     pub object: c::ObjectKey,
     pub mark: NeedMark,
-    pub project: Box<[u8]>,
     pub words: Box<[u8]>,
     pub since: Option<Wall>,
     pub overdue: bool,
@@ -226,6 +225,7 @@ fn name(me: &c::Me, number: u32) -> Option<Box<[u8]>> {
 fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tick: &mut Option<Wall>) -> List<LeftOff> {
     let mut lines = List::with_capacity(3);
     let Some(reads) = root.pages().left_off() else { return lines };
+    let Address::Home { project } = *root.pages().address() else { return lines };
     let tasks = reads.chats(root.client());
     let mut goal: Option<&c::TaskLine> = None;
     if let Some(tasks) = reads.goals(root.client()) {
@@ -269,7 +269,7 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
                     None => true,
                 } {
                     newest = Some(row);
-                    kind = LeftKind::Chat { session: chats::drafting(me, row.project, &row.chip.executor) };
+                    kind = LeftKind::Chat { session: chats::drafting(me, project, &row.chip.executor) };
                 }
             }
         }
@@ -279,7 +279,6 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
         lines
             .push(LeftOff {
                 task: row.chip.task,
-                project: name(me, row.project).unwrap_or_default(),
                 title: match kind {
                     LeftKind::Chat { .. } => shared::chat_row_title(&row.chip),
                     LeftKind::Goal => copy_of(row.chip.title.bytes()),
@@ -305,12 +304,17 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
     if root.pages().address() != &(Address::Home { project }) {
         return;
     }
-    let facts = all_home::facts(root, wall);
-    if !part.playground && facts.needs != home::Needs::Unknown {
-        let (headline, tick) = shared::all_home_headline(words.view(), &facts, wall);
-        push(&mut part.lines, Role::Paragraph, &headline, None);
-        part.tick = tick;
-        briefs(part, &facts, words, wall, tui.brief_shown());
+    let facts = home::facts(root, project, wall);
+    if !part.playground {
+        if facts.needs != home::Needs::Unknown {
+            let (headline, tick) =
+                shared::home_headline(words.view(), part.project.as_deref().unwrap_or_default(), &facts, wall);
+            push(&mut part.lines, Role::Paragraph, &headline, None);
+            part.tick = tick;
+        }
+        if !facts.to_begin() {
+            brief(part, &facts, words, wall, tui.brief_shown());
+        }
     }
     part.team = team_rows(root, project, me, words, wall);
     part.left_off = left_off(root, tui, me, words, wall, &mut part.tick);
@@ -332,10 +336,6 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
     }
     let mut needs = List::with_capacity(5);
     for prompt in shared::need_prompts(root, words.view()).into_iter().take(5) {
-        let project = match prompt.project {
-            Some(number) => name(me, number).unwrap_or_default(),
-            None => Box::default(),
-        };
         if let Some(since) = prompt.since {
             let (_, tick) = words.view().time(TimeForm::Ago, since, wall);
             part.tick = [part.tick, tick].into_iter().flatten().min();
@@ -352,7 +352,6 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
             .push(NeedRow {
                 object: prompt.object,
                 mark: prompt.mark,
-                project,
                 words: prompt.line.words,
                 since: prompt.since,
                 overdue,
@@ -360,35 +359,59 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
             .expect("five launchpad needs");
     }
     part.needs = needs.into_boxed();
+    if facts.needs != home::Needs::Unknown {
+        part.other_needs = other_needs(root, me, project, !part.needs.is_empty(), words);
+    }
 }
-fn briefs(part: &mut Launchpad, facts: &all_home::Facts, words: &Words, wall: Wall, opened: bool) {
-    let Some(brief) = all_home::brief(facts) else { return };
-    let mut joined: Box<[u8]> = Box::default();
-    for line in &brief.lines {
-        for project in &facts.projects {
-            if project.project == line.project
-                && let home::Status::Shown(document) = &project.status
-                && let Some(brief) = &document.brief
-            {
-                if opened {
-                    push(&mut part.lines, Role::Paragraph, &concat(&[&line.name, b": ", &brief.sentence]), None);
-                    push(&mut part.lines, Role::Paragraph, &brief.lede, None);
-                } else {
-                    let gap: &[u8] = if joined.is_empty() { b"" } else { b" " };
-                    joined = concat(&[&joined, gap, &line.name, b": ", &brief.sentence]);
-                }
-                break;
-            }
-        }
+fn brief(part: &mut Launchpad, facts: &home::Facts, words: &Words, wall: Wall, opened: bool) {
+    let Some(brief) = facts.brief() else { return };
+    push(&mut part.lines, Role::Paragraph, &brief.sentence, None);
+    if opened {
+        push(&mut part.lines, Role::Paragraph, &brief.lede, None);
     }
-    if !joined.is_empty() {
-        push(&mut part.lines, Role::Paragraph, &joined, None);
-    }
-    let (clock, tick) = words.view().time(TimeForm::Clock, brief.at, wall);
+    let (clock, tick) = words.view().time(TimeForm::Clock, Wall::from_nanos(brief.at), wall);
     part.tick = [part.tick, tick].into_iter().flatten().min();
     let byline = words.say(Word::Byline, &[Hole::Name(clock)]);
     let byline = if opened { byline } else { concat(&[&byline, &words.say(Word::BriefMore, &[])]) };
     push(&mut part.lines, Role::Paragraph, &byline, Some(look::BYLINE));
+}
+fn other_needs(root: &Domain, me: &c::Me, project: u32, local: bool, words: &Words) -> Option<Box<[u8]>> {
+    let mut total = 0_u64;
+    let mut projects = 0_u64;
+    let mut cut_count = false;
+    let mut name: &[u8] = b"";
+    for row in &me.projects {
+        if row.project == project {
+            continue;
+        }
+        let count = root.pages().needs().count(root.client(), root.forge().approvals(), row.project);
+        if count.count == 0 {
+            continue;
+        }
+        total = total.checked_add(u64::from(count.count)).expect("project counts fit");
+        projects = projects.checked_add(1).expect("projects fit");
+        cut_count |= count.cut;
+        name = row.name.bytes();
+    }
+    let (count, hint) = match projects {
+        0 => return None,
+        1 => (
+            words.say(
+                if cut_count { Word::NeedsCutInProject } else { Word::NeedsInProject },
+                &[Hole::Number(total), Hole::Name(copy_of(name))],
+            ),
+            words.say(Word::NamedProjectHint, &[Hole::Name(copy_of(name))]),
+        ),
+        _ => (
+            words.say(
+                if cut_count { Word::NeedsCutInProjects } else { Word::NeedsInProjects },
+                &[Hole::Number(total), Hole::Number(projects)],
+            ),
+            words.say(Word::ProjectHint, &[]),
+        ),
+    };
+    let also = if local { words.say(Word::AlsoNeeds, &[]) } else { Box::default() };
+    Some(concat(&[&also, &count, &hint]))
 }
 fn held_areas(areas: Option<&team::HeldAreas>, holder: &team::Holder, words: &Words) -> Box<[u8]> {
     let Some(areas) = areas else { return Box::default() };
@@ -461,13 +484,14 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         plain: tui.plain(),
         version: copy_of(tui.version()),
         playground: front::playground(root, number),
-        // The headline, four opened brief pairs, the byline and the sign-in alert.
-        lines: List::with_capacity(11),
+        // The headline, the brief's two paragraphs and byline, and the sign-in alert.
+        lines: List::with_capacity(5),
         start: Start::Ordinary,
         left_off: List::with_capacity(3),
         left_off_ready: true,
         picked: tui.picked(),
         needs: Box::default(),
+        other_needs: None,
         team: List::with_capacity(4),
         columns: tui.columns(),
         notes: foot::read_notes(root, tui, words),
@@ -575,7 +599,6 @@ fn span(b: &mut Builder, bytes: &[u8], style: Option<Style>) {
 fn row(
     b: &mut Builder,
     part: &Launchpad,
-    project: &[u8],
     title: &[u8],
     tail: &[u8],
     signal: &[u8],
@@ -584,34 +607,16 @@ fn row(
     picked: bool,
     words: &Words,
 ) {
-    let mut longest = 0;
-    for left in &part.left_off {
-        longest = longest.max(columns(&left.project));
-    }
-    for need in part.needs.iter().take(5) {
-        longest = longest.max(columns(&need.project));
-    }
     // Sections have one column of padding on each side and two for the item mark.
     let room = if part.columns == 0 { 80 } else { usize::from(part.columns) }
         .saturating_sub(4)
         .saturating_sub(mark)
         .saturating_sub(columns(signal));
-    let mut project_width = longest.saturating_add(3);
-    if !signal.is_empty() {
-        project_width = project_width.min(room);
-    }
-    let project = if columns(project) <= project_width {
-        padded(project, project_width)
-    } else {
-        cut(project, project_width, words).0
-    };
-    let room = room.saturating_sub(columns(&project));
     let with_hint = room.saturating_sub(columns(hint)).saturating_sub(2);
     let hint = if hint.is_empty() || with_hint < 24 { b"" } else { hint };
     let room = if hint.is_empty() { room } else { with_hint };
     let (line, end) = cut(&concat(&[title, tail]), room, words);
     let split = title.len().min(end);
-    span(b, &project, ink(picked, look::NAME));
     span(b, line.get(..split).expect("title boundary"), None);
     span(b, line.get(split..).expect("tail boundary"), ink(picked, look::HINT));
     if !signal.is_empty() {
@@ -700,13 +705,13 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
                 &words.say(Word::Separator, &[]),
                 &left.state,
             ]);
-            row(b, part, &left.project, &left.title, &tail, b"", b"", 0, picked, words);
+            row(b, part, &left.title, &tail, b"", b"", 0, picked, words);
             b.close();
         }
         b.close();
         b.close();
     }
-    if !part.needs.is_empty() {
+    if !part.needs.is_empty() || part.other_needs.is_some() {
         b.open(Role::Region);
         text(b, Role::Paragraph, &words.say(Word::NeedsYou, &[]), Some(look::HEAD));
         b.open(Role::List);
@@ -739,10 +744,15 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
             } else {
                 Box::default()
             };
-            row(b, part, &need.project, &need.words, &tail, &signal, &hint, 2, picked, words);
+            row(b, part, &need.words, &tail, &signal, &hint, 2, picked, words);
             b.close();
         }
         b.close();
+        if let Some(line) = &part.other_needs {
+            let room = if part.columns == 0 { 80 } else { usize::from(part.columns) }.saturating_sub(4);
+            let (line, _) = cut(line, room, words);
+            text(b, Role::Paragraph, &concat(&[b"  ", &line]), Some(look::HINT));
+        }
         b.close();
     }
     draw_team(b, part, words);

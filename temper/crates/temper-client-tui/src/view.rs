@@ -984,10 +984,9 @@ fn page_address(origin: &crate::Origin, page: &Address) -> Box<[u8]> {
     crate::origin::page(origin, &temper_client_domain::address::print(page))
 }
 fn has_needs(root: &Domain) -> bool {
-    match root.pages().inbox() {
-        Some(inbox) => !root.pages().needs().needs(inbox, root.forge().approvals()).is_empty(),
-        None => false,
-    }
+    let Address::Home { project } = *root.pages().address() else { return false };
+    let Some(inbox) = root.pages().inbox() else { return false };
+    inbox.filter.project == Some(project) && !root.pages().needs().needs(inbox, root.forge().approvals()).is_empty()
 }
 /// The whole web address of the displayed focus (client/tui/pages/README.md).
 #[must_use]

@@ -253,7 +253,7 @@ pub fn full() -> jig_client_protocol_wire::SignInAnswer {
 }
 pub fn me(names: &[&[u8]]) -> c::Me {
     use c::{DocumentText, HeldRole, Me, MeParty, MeProject, Needs, PartyKind};
-    let mut projects = List::with_capacity(limits().client.domain.projects);
+    let mut projects = List::with_capacity(u32::try_from(names.len()).unwrap());
     for (index, name) in names.iter().enumerate() {
         projects
             .push(MeProject {

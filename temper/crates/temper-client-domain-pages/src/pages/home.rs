@@ -225,11 +225,10 @@ impl Home {
         }
     }
     pub(super) const fn status_answered(&self) -> bool {
-        match self.look {
-            Look::ToBegin => true,
-            Look::Answered => self.document.is_some(),
-            Look::NotSent | Look::Out(_) => false,
+        if let Look::ToBegin = self.look {
+            return true;
         }
+        self.document.is_some()
     }
     pub(super) fn copying(&self) -> bool {
         !self.copies.is_empty()
