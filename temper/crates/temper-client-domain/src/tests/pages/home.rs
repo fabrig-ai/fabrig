@@ -60,10 +60,11 @@ struct Fixture {
     decided: Token,
     changes: Token,
     away: Token,
-    dashboard: [Token; 3],
+    summary: Token,
+    approvals: Token,
 }
 fn open_home_watches(f: &mut Fixture) {
-    for watch in [f.status, f.live, f.inbox].into_iter().chain(f.dashboard) {
+    for watch in [f.status, f.live, f.inbox, f.summary] {
         up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
     }
 }
@@ -80,7 +81,7 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
     let mut root = crate::unlinked(&limits, f::SEED);
     let me = f::start(&mut root, List::with_capacity(EMPTY));
     let out = deliver(&mut root, me, c::Delivery::Me(Box::new(frame)));
-    assert!(crate::tests::approvals::opening(&out).is_some());
+    let approvals = crate::tests::approvals::opening(&out).expect("session approvals watch");
     let dismissed = opened(&out, &forge::dismissed::watch(&f::limits().forge).unwrap()).unwrap();
     let forges = opened(&out, &forge::forges::watch(&f::limits().forge).unwrap()).unwrap();
     let settings = opened(&out, &Watchable::Jig(c::Subject::Settings)).unwrap();
@@ -140,27 +141,11 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
             decided,
             changes,
             away,
-            dashboard: [c::PhaseClass::Working, c::PhaseClass::Held, c::PhaseClass::Waiting]
-                .map(|phase| dashboard_watch(&out, phase)),
+            summary: opened(&out, &Watchable::Jig(c::Subject::Summary { project: f::PROJECT })).unwrap(),
+            approvals,
         },
         out,
     )
-}
-fn dashboard_watch(out: &Queue<Request>, phase: c::PhaseClass) -> Token {
-    for request in out {
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. },
-                },
-        } = request
-            && query.project == Some(f::PROJECT)
-            && query.phase == Some(phase)
-        {
-            return *watch;
-        }
-    }
-    panic!("Home opens the {phase:?} tasks watch");
 }
 fn settings(fixture: &mut Fixture, follows: c::SettingFollows) -> Queue<Request> {
     setting(fixture, c::Setting::Application { kind: 2, scope: f::PROJECT, number: 1 }, follows)
@@ -1451,7 +1436,7 @@ fn a_second_entry_looks_again() {
     event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     let out = looked(&mut f, first, family_answer(w::Outcome::Looked));
     assert_eq!(look_sends(&out), 0, "an answer after leaving sends nothing");
-    for watch in [f.status, f.live, f.inbox].into_iter().chain(f.dashboard) {
+    for watch in [f.status, f.live, f.inbox, f.summary] {
         up(&mut f.root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
     }
     let out = go(&mut f.root, f::PROJECT);
@@ -3303,87 +3288,112 @@ fn home_read_and_refresh_are_optimistic_on_separate_look_routes() {
 }
 
 const TILE_WORK: u64 = 100;
-const TILE_CHARTER: u32 = 7;
 const TILE_MINUTE: u64 = 60_000_000_000;
 const TILE_DAY: u64 = 24 * 60 * TILE_MINUTE;
 const TILE_NOW: u64 = 6 * TILE_DAY;
-
-fn tile_task(task: u64, executor: c::ChipExecutor) -> c::TaskLine {
-    let mut row = super::goals::line(task, Wall::EPOCH);
-    row.chip.executor = executor;
-    row
-}
-
-fn tile_agent(scope: Option<&[u8]>) -> c::ChipExecutor {
-    let scope = match scope {
-        Some(name) => Some(Box::from(name)),
-        None => None,
-    };
-    c::ChipExecutor::Agent { charter: TILE_CHARTER, scope }
-}
-
-fn tile_rows(f: &mut Fixture, phase: usize, rows: List<c::TaskLine>, more: bool) {
-    deliver(&mut f.root, f.dashboard[phase], c::Delivery::Tasks(Box::new(c::Tasks { rows, more, ended_mark: 0 })));
-}
 
 fn tile_facts(f: &Fixture, now: Wall) -> home::dashboard::Tiles {
     home::dashboard::facts(&f.root, f::PROJECT, &home::facts(&f.root, f::PROJECT, now).status, now)
 }
 
+fn deliver_summary(f: &mut Fixture, doc: c::ProjectSummary) {
+    deliver(&mut f.root, f.summary, c::Delivery::Summary(doc));
+}
+
 #[test]
-#[expect(clippy::disallowed_methods, reason = "the fixture table compares owned names with its expected ranked lines")]
-fn dashboard_ranks_only_running_agents_and_jobs() {
-    const IMPLEMENTERS: u64 = 5;
-    const GOALS: u64 = 2;
-    const FULL: u32 = 9; // Five implementers, two goals, one job, one unbound agent.
-    let implementer: (&[u8], u32) = (b"implementer", 5);
-    let goal: (&[u8], u32) = (b"goal", 2);
-    let job: (&[u8], u32) = (b"job", 1);
-    for (charter, extra, count, lines, other, cut) in [
-        (true, None, FULL, &[implementer, goal, job, (b"status", 1)][..], 0, false),
-        (true, Some(b"reviewer".as_slice()), FULL + 1, &[implementer, goal, job][..], 2, true),
-        (false, None, FULL, &[implementer, goal, (b"agent", 1), job][..], 0, false),
-    ] {
-        let mut me = f::chats::me();
-        if charter {
-            me.charters =
-                List::from_boxed(Box::new([c::MeCharter { number: TILE_CHARTER, name: Box::from(*b"status") }]));
-        }
-        let mut fixture = fixture_with_me(me);
-        let mut rows = List::uncapped();
-        for (copies, scope) in [(IMPLEMENTERS, b"implementer".as_slice()), (GOALS, b"goal")] {
-            for _ in 0..copies {
-                rows.push(tile_task(TILE_WORK + u64::from(rows.len()), tile_agent(Some(scope)))).unwrap();
+#[expect(clippy::disallowed_methods, reason = "the fixture counts opens and finds the matching close")]
+fn dashboard_summary_follows_home_and_stays_ended_until_return() {
+    let (mut f, requests) = opening_fixture(f::chats::me(), f::limits());
+    let mut summaries = 0;
+    for request in &requests {
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { subject: Watchable::Jig(subject), .. } },
+        } = request
+        {
+            match subject {
+                c::Subject::Summary { project } => {
+                    assert_eq!(*project, f::PROJECT);
+                    summaries = u32::checked_add(summaries, 1).unwrap();
+                }
+                c::Subject::Tasks { query, .. } => assert!(query.phase.is_none(), "no phase-class watches on Home"),
+                c::Subject::Settings
+                | c::Subject::Me
+                | c::Subject::Task { .. }
+                | c::Subject::Tree { .. }
+                | c::Subject::Chips { .. }
+                | c::Subject::Inbox { .. }
+                | c::Subject::Run { .. }
+                | c::Subject::Deployment
+                | c::Subject::Accounts
+                | c::Subject::Terminal { .. } => {}
             }
         }
-        for executor in [
-            c::ChipExecutor::Job { kind: 1 },
-            tile_agent(None),
-            c::ChipExecutor::Procedure { connector: FORGE, kind: 1 },
-            c::ChipExecutor::Party { party: 1 },
-            c::ChipExecutor::Role { project: f::PROJECT, role: 1 },
-        ] {
-            rows.push(tile_task(TILE_WORK + u64::from(rows.len()), executor)).unwrap();
+    }
+    assert_eq!(summaries, 1);
+    open_home_watches(&mut f);
+    let out = event(
+        &mut f.root,
+        Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All }) },
+    );
+    assert!(out.iter().any(|request| {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } =
+            request
+        {
+            *watch == f.summary
+        } else {
+            false
         }
-        if let Some(scope) = extra {
-            rows.push(tile_task(TILE_WORK + u64::from(rows.len()), tile_agent(Some(scope)))).unwrap();
+    }));
+    let subject = Watchable::Jig(c::Subject::Summary { project: f::PROJECT });
+    let returned = opened(&go(&mut f.root, f::PROJECT), &subject).unwrap();
+    assert_ne!(returned, f.summary);
+    f.summary = returned;
+    let empty = c::ProjectSummary { names: List::with_capacity(0), queued: 0, idle: 0, groups: List::with_capacity(0) };
+    deliver_summary(&mut f, empty.clone());
+    assert!(tile_facts(&f, Wall::EPOCH).running.is_some());
+    let ended = up(&mut f.root, Up::WatchEnded { watch: f.summary, end: c::WatchEnd::SubjectEnded });
+    assert!(opened(&ended, &subject).is_none());
+    deliver_summary(&mut f, empty);
+    assert!(tile_facts(&f, Wall::EPOCH).running.is_none(), "an ended watch cannot supply a late count");
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture compares summary names in delivery order")]
+fn dashboard_keeps_the_summarys_running_order_and_counts() {
+    let names =
+        [(b"implementer".as_slice(), 5), (b"goal", 2), (b"agent", 1), (b"job", 1), (b"review", 1), (b"triager", 1)];
+    let mut f = fixture();
+    for (delivered, shown, count, other, queued, idle) in [(0, 0, 0, 0, 0, 0), (5, 5, 10, 0, 1, 3), (6, 4, 11, 2, 2, 0)]
+    {
+        let mut rows = List::uncapped();
+        for (name, count) in &names[..delivered] {
+            rows.push(c::SummaryName { name: Box::from(*name), count: *count }).unwrap();
         }
-        tile_rows(&mut fixture, 0, rows, cut);
-        let flight = tile_facts(&fixture, Wall::EPOCH).flight.unwrap();
-        let names: Box<[_]> = flight.names.iter().map(|(name, n)| (name.as_ref(), *n)).collect();
-        assert_eq!((flight.count, names.as_ref(), flight.other, flight.more), (count, lines, other, cut));
+        deliver_summary(&mut f, c::ProjectSummary { names: rows, queued, idle, groups: List::with_capacity(0) });
+        let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
+        let drawn: Box<[_]> = running.names.iter().map(|name| (name.name.as_ref(), name.count)).collect();
+        assert_eq!(
+            (running.count, drawn.as_ref(), running.other, running.queued, running.idle),
+            (count, &names[..shown], other, queued, idle)
+        );
     }
 }
 
 #[test]
 fn dashboard_attributes_each_blocked_task_to_one_group() {
-    const NEEDS: u32 = 4;
-    const HELD: u32 = 3;
-    const WAITING: u32 = 3;
+    use c::{
+        SummaryOn::{Other, SignOff, Whom},
+        Whom::{Person, Role},
+    };
+    const NEEDS: u32 = 3;
     const NEED_AGE: u64 = 23 * 60 * TILE_MINUTE;
     const HOLD_AGE: u64 = 4 * TILE_DAY;
     const WAIT_AGE: u64 = 5 * TILE_MINUTE;
-    let mut fixture = fixture();
+    const ROLE: u32 = 7;
+    let mut me = f::chats::me();
+    let person = me.party.number;
+    me.projects.get_mut(0).unwrap().role = c::HeldRole::Policy { role: ROLE };
+    let mut f = fixture_with_me(me);
     let mut needs = List::with_capacity(NEEDS);
     for n in 0..NEEDS {
         needs
@@ -3396,45 +3406,47 @@ fn dashboard_attributes_each_blocked_task_to_one_group() {
             ))
             .unwrap();
     }
-    deliver_needs(&mut fixture, needs, NEEDS);
-    let mut held = List::with_capacity(HELD + 1);
-    for n in 0..=HELD {
-        let task = if n == HELD { TILE_WORK } else { TILE_WORK + u64::from(NEEDS + n) };
-        let mut row = tile_task(task, tile_agent(None));
-        row.changed = Wall::from_nanos(TILE_NOW - HOLD_AGE + u64::from(n) * TILE_MINUTE);
-        held.push(row).unwrap();
+    let mut approvals = [
+        crate::tests::approvals::row(TILE_WORK, f::PROJECT, None),
+        crate::tests::approvals::row(TILE_WORK + u64::from(NEEDS), f::PROJECT, None),
+        crate::tests::approvals::row(TILE_WORK + u64::from(NEEDS) + 1, OTHER_PROJECT, None),
+    ];
+    for row in &mut approvals {
+        row.since = TILE_NOW - TILE_MINUTE;
     }
-    tile_rows(&mut fixture, 1, held, false);
-    let mut waiting = List::uncapped();
-    for (n, kind) in [c::WaitKind::Party, c::WaitKind::Question, c::WaitKind::SignOff, c::WaitKind::Dependency]
-        .into_iter()
-        .enumerate()
-    {
-        let task = TILE_WORK + u64::from(NEEDS + HELD) + u64::try_from(n).unwrap();
-        let mut row = tile_task(task, tile_agent(None));
-        row.wait = Some(c::Wait {
-            task,
-            kind,
-            object: c::WaitObject::Task(task),
-            since: Wall::from_nanos(TILE_NOW - WAIT_AGE + u64::try_from(n).unwrap() * TILE_MINUTE),
-            bound: c::waits::Bound::None(c::Unbounded::NoDeadline),
-            hears: None,
-            deferral: None,
-        });
-        waiting.push(row).unwrap();
+    crate::tests::approvals::deliver(&mut f.root, f.approvals, &approvals, 0);
+    let at = |age| Wall::from_nanos(TILE_NOW - age);
+    let group = |held, on, count, age| c::SummaryGroup { held, on, count, oldest: at(age) };
+    let line = |count, age| Some(home::dashboard::Group { count, oldest: at(age) });
+    for (sign_off, total, on_others, oldest) in [(3, NEEDS, 3, WAIT_AGE), (1, NEEDS + 1, 2, TILE_MINUTE)] {
+        deliver_needs(&mut f, needs.clone(), total);
+        deliver_summary(
+            &mut f,
+            c::ProjectSummary {
+                names: List::with_capacity(0),
+                queued: 0,
+                idle: 0,
+                groups: List::from_boxed(Box::new([
+                    group(false, Whom(Person(person)), 1, TILE_NOW),
+                    group(false, SignOff, sign_off, WAIT_AGE),
+                    group(false, Other, 2, TILE_MINUTE),
+                    group(true, Whom(Role { project: f::PROJECT, role: ROLE }), 2, TILE_NOW),
+                    group(true, Whom(Role { project: OTHER_PROJECT, role: ROLE }), 1, HOLD_AGE),
+                    group(true, Other, 2, HOLD_AGE - TILE_MINUTE),
+                ])),
+            },
+        );
+        assert_eq!(
+            tile_facts(&f, Wall::from_nanos(TILE_NOW)).blocked,
+            Some(home::dashboard::Blocked {
+                count: 4 + 3 + on_others,
+                more: total > NEEDS,
+                on_you: line(4, NEED_AGE),
+                held: line(3, HOLD_AGE),
+                on_others: line(on_others, oldest),
+            }),
+        );
     }
-    tile_rows(&mut fixture, 2, waiting, true);
-    let group = |count, age| Some(home::dashboard::Group { count, oldest: Wall::from_nanos(TILE_NOW - age) });
-    assert_eq!(
-        tile_facts(&fixture, Wall::from_nanos(TILE_NOW)).blocked,
-        Some(home::dashboard::Blocked {
-            count: NEEDS + HELD + WAITING,
-            more: true,
-            on_you: group(NEEDS, NEED_AGE),
-            held: group(HELD, HOLD_AGE),
-            on_others: group(WAITING, WAIT_AGE),
-        })
-    );
 }
 
 #[test]

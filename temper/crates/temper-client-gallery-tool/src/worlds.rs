@@ -980,10 +980,8 @@ fn world_in_layout(
                                 goals.filter(|name| name.starts_with("chat-work-")).map(chat_work::run)
                             }
                         }
-                        c::Subject::Me
-                        | c::Subject::Terminal { .. }
-                        | c::Subject::Chips { .. }
-                        | c::Subject::Summary { .. } => None,
+                        c::Subject::Me | c::Subject::Terminal { .. } | c::Subject::Chips { .. } => None,
+                        c::Subject::Summary { .. } => Some(c::Delivery::Summary(empty_summary())),
                     };
                     if let Some(document) = document {
                         deliver(&mut root, watch, document, &mut out);
@@ -5313,6 +5311,10 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
 }
 
 /// Home's computed facts (client/pages/README.md), delivered by its status watch.
+pub(super) fn empty_summary() -> c::ProjectSummary {
+    c::ProjectSummary { names: List::with_capacity(0), queued: 0, idle: 0, groups: List::with_capacity(0) }
+}
+
 pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1::ProjectStatus> {
     use temper_client_protocol_wire::v1 as w;
     let (landed, seen, queued, red, previous, last) = match name {

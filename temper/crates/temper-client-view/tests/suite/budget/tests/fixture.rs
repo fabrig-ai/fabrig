@@ -424,14 +424,20 @@ impl Project {
                     w::Subject::Tasks(tasks) => {
                         assert_eq!(tasks.window, limits().client.domain.rows, "no narrower twin");
                         assert_eq!((&tasks.query.project), &Some(PROJECT), "the project's tasks");
-                        let rows = match (tasks.query.label, tasks.query.phase) {
-                            (None, Some(w::PhaseClass::Working | w::PhaseClass::Held | w::PhaseClass::Waiting)) => &[],
-                            (label, _) => self.rows(label, false),
-                        };
+                        let rows = self.rows(tasks.query.label, false);
                         w::DeliveryValue::Tasks(w::Tasks {
                             rows: pieces(rows.iter().map(wire_line)),
                             more: false,
                             ended_mark: self.ended_mark_for(tasks.query.label),
+                        })
+                    }
+                    w::Subject::Summary(summary) => {
+                        assert_eq!(summary.project, PROJECT, "the project's summary");
+                        w::DeliveryValue::Summary(w::ProjectSummary {
+                            names: List::with_capacity(0),
+                            queued: 0,
+                            idle: 0,
+                            groups: List::with_capacity(0),
                         })
                     }
                     other => panic!("unexpected jig watch (no chips or deployment on Work): {other:?}"),

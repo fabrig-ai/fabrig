@@ -3018,6 +3018,7 @@ fn home_domain(name: &str) -> Domain {
                             pending: List::with_capacity(0),
                         }))
                     }
+                    c::Subject::Summary { .. } => c::Delivery::Summary(home_summary(name, me.party.number)),
                     c::Subject::Tasks { query, .. } if query.tracked == Some(true) => {
                         let mut rows = List::with_capacity(0);
                         if let Some(source) = &goals_source {
@@ -3401,6 +3402,32 @@ fn home_since(name: &str, minutes: u64) -> skein_lib::Wall {
             .expect("Home time follows epoch"),
     )
 }
+fn home_summary(name: &str, viewer: u64) -> c::ProjectSummary {
+    use skein_lib::List;
+    if name != "home-at-work" {
+        return crate::worlds::empty_summary();
+    }
+    let mut names = List::with_capacity(6);
+    for (name, count) in [("implementer", 5), ("goal", 2), ("agent", 1), ("job", 1), ("review", 1), ("triager", 1)] {
+        names.push(c::SummaryName { name: name.as_bytes().into(), count }).expect("six names");
+    }
+    c::ProjectSummary {
+        names,
+        queued: 2,
+        idle: 1,
+        groups: List::from_boxed(Box::new([
+            c::SummaryGroup {
+                held: false,
+                on: c::SummaryOn::Whom(c::Whom::Person(viewer)),
+                count: 1,
+                oldest: home_since(name, 14),
+            },
+            c::SummaryGroup { held: false, on: c::SummaryOn::SignOff, count: 2, oldest: home_since(name, 5) },
+            c::SummaryGroup { held: true, on: c::SummaryOn::Other, count: 3, oldest: home_since(name, 240) },
+        ])),
+    }
+}
+
 fn home_title(task: u64) -> &'static str {
     match task {
         3 => "Add a README",

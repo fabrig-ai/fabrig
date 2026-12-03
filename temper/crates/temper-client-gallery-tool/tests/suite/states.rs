@@ -2928,6 +2928,10 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named { role: Role::Button, name: "Brief" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
+            Part::Named { role: Role::Link, name: "Running" },
+            Part::Text { text: "implementer 5" },
+            Part::Text { text: "queued 2 · idle 1" },
+            Part::Text { text: "2 on others, oldest 5 min" },
             Part::NoStyle { style: temper_client_view::look::HOME_DECIDED },
             Part::NoStyle { style: temper_client_view::look::HOME_NEEDS },
         ],
