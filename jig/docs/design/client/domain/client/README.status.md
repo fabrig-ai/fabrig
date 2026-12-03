@@ -1,6 +1,16 @@
 # client: status
 
-2026-11-18. Where jig's code lags or departs from [README.md](README.md).
+2026-12-03. Where jig's code lags or departs from [README.md](README.md).
+
+- **Not yet:** 11, the receiving rule: a current call's input, a written call's input and a decoded call's members keep their ceilings, and the link converts them at their members' bounds [in flight: change 31479]
+- **Not yet:** 11, the receiving rule: a task's text piece keeps its ceiling [in flight: change 31481]
+- **Not yet:** 11, the receiving rule and `rows`: a circle's and a full refusal's tasks keep their ceilings [in flight: change 31483]
+- **Not yet:** 11, the receiving rule: contracts' and results' names, states, values and fields, and an approval part's path segment, keep their ceilings [in flight: change 31489]
+- **Not yet:** 11, the receiving rule: a proposed goal's parameters and a rejected proposal's reason keep their ceilings, and a proposed goal's words convert at their member's bound [in flight: change 31491]
+- **Not yet:** 11, the receiving rule and an authority's entries: a pattern's segments, a held resource's path segment and a placed hold's reason keep their ceilings [in flight: change 31493]
+- **Not yet:** 11, the receiving rule: configured model names, a catalogue's shown names and a policy's lists past `rows` keep their ceilings [in flight: change 31495]
+- **Not yet:** 11, `DomainLimits.long_text`: a run's text, a document's text, a goal's words and an activity line's words leave the `long_text` class [in flight: change 31497]
+- **Not yet:** 11, the receiving rule: members of variants no engine makes keep their ceilings, and the application's check of every narrowing [in flight: change 31502]
 
 
 
