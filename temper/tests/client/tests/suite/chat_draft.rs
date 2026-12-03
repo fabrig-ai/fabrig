@@ -329,6 +329,8 @@ fn an_older_goals_page_still_names_its_draft_and_chat() {
 fn a_goal_asks_its_person_and_the_answer_under_needs_you_wakes_it() {
     let (mut front, _, mut probe) = opened_with_goal(true);
     let goal = older_goal(&mut front, b"Ask the person which colour.");
+    // Creation can settle before the placement timer assigns the goal to the worker.
+    front.engine.settle();
     answer_person_task(&mut front, goal, &mut probe);
 }
 
