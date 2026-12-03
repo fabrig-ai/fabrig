@@ -139,7 +139,7 @@ pub(crate) fn leave_page(domain: &mut Ui, out: &mut Queue<Request>, lent: &jig_c
         0,
         &jig_client::thread::Limits {
             lines: rows,
-            bytes: lent.domain_limits().document_bytes,
+            bytes: lent.domain_limits().document_bytes.min(crate::state::ui::CONVERSATION_BYTES),
             text: domain.text_limit,
             live: domain.text_limit,
         },

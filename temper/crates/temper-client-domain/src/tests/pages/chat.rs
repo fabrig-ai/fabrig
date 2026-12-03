@@ -1416,10 +1416,11 @@ fn a_named_window_bounds_the_thread_and_its_lines() {
     assert_eq!(u64::from(whole.lines), limits.client.domain.document_bytes / u64::from(c::LINE_ROOM));
 }
 #[test]
-fn a_window_is_refused_outside_long_text_and_document_bytes() {
+fn a_window_is_refused_outside_long_text_and_the_draw_bound() {
     let mut limits = fixtures::limits();
+    limits.client.domain.document_bytes = u64::from(jig_client_protocol_wire::CEILINGS.owned_record);
     let least = u64::from(limits.client.domain.long_text);
-    let most = limits.client.domain.document_bytes;
+    let most = 1_048_576;
     for edge in [least, most] {
         limits.window_bytes = Some(edge);
         assert!(crate::valid(&limits), "window edge {edge} is admitted");
@@ -1435,9 +1436,9 @@ fn a_chats_window_holds_more_than_sixteen_lines() {
     const DOCUMENT_LINES: u32 = 1024;
     let limits = fixtures::limits();
     assert_eq!(crate::pages::chat::thread_limits(&limits).lines, DOCUMENT_LINES);
-    let mut saturated = fixtures::limits();
-    saturated.client.domain.document_bytes = u64::MAX;
-    assert_eq!(crate::pages::chat::thread_limits(&saturated).lines, u32::MAX);
+    let mut full = fixtures::limits();
+    full.client.domain.document_bytes = u64::from(jig_client_protocol_wire::CEILINGS.owned_record);
+    assert_eq!(crate::pages::chat::thread_limits(&full).lines, 16_384);
     let (mut chat, client, mut out) = reading_chat(&limits);
     for page in 0..WINDOW_PAGES {
         if page > 0 {

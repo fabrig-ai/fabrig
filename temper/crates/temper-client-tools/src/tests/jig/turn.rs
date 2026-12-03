@@ -7,9 +7,10 @@ use jig_client::{
 fn a_turn_past_the_read_bound_exits_0() {
     let mut root = fixtures::signed_in(fixtures::PARTY);
     let call = root.submit(fixtures::TURN_CALL);
-    root.serve(call, fixtures::turn_too_large(fixtures::TOO_LARGE));
+    root.serve(call, fixtures::turn_too_large(fixtures::TURN_TOO_LARGE));
     let printed = root.answer(call).expect("sized answer");
-    assert_eq!((printed.status, printed.stdout), (0, fixtures::golden("turn_limit")));
+    assert_eq!(printed.status, 0);
+    fixtures::check_golden("turn_limit", &printed.stdout);
 }
 #[test]
 fn a_large_page_turn_prints_its_read_call() {

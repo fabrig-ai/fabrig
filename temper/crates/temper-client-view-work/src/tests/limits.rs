@@ -211,7 +211,7 @@ fn a_window_full_of_long_words_builds() {
 
 #[test]
 fn kept_words_at_the_threads_bytes_build() {
-    for mut domain in [f::domain_limits(), long_limits()] {
+    for (mut domain, priced_extra) in [(f::domain_limits(), 65_536), (long_limits(), 0)] {
         domain.client.domain.long_text = domain.client.domain.long_text.max(c::LINE_ROOM);
         let bound = domain.client.domain.long_text;
         let mut limits = temper_client_domain::pages::chat::thread_limits(&domain);
@@ -237,12 +237,11 @@ fn kept_words_at_the_threads_bytes_build() {
         draw_words(&domain, &thread, None, b"");
         let words = f::words();
         let before = crate::Limits::of(&domain, &words).unwrap();
-        let extra = 65_536;
-        domain.client.domain.document_bytes += u64::from(extra);
+        domain.client.domain.document_bytes += 65_536;
         let after = crate::Limits::of(&domain, &words).unwrap();
-        // Extra bytes price the read window, live turns and pending words,
-        // with ten structural nodes per line in each of the two windows.
-        assert_eq!(after.tree.nodes - before.tree.nodes, 6 * extra + 20 * (extra / c::LINE_ROOM));
+        // Below the draw cap, more room prices the read window, live turns
+        // and pending words. Above it, only the receiving bound grows.
+        assert_eq!(after.tree.nodes - before.tree.nodes, 6 * priced_extra + 20 * (priced_extra / c::LINE_ROOM));
     }
 }
 

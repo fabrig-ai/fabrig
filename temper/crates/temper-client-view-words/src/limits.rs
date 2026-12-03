@@ -16,6 +16,7 @@ impl Limits {
     )]
     pub fn of(domain: &temper_client_domain::Limits, words: &Words) -> Option<Limits> {
         let receiving = &domain.client.domain;
+        let draw_bytes = domain.draw_document_bytes();
         let phrase = words.ordinary_capacity()?;
         let classes_phrase = words.classes_capacity()?;
         // A follow box has its title, composed words, status and optional stopped line;
@@ -35,9 +36,9 @@ impl Limits {
             .checked_mul(temper_client_domain::pages::all_home::FOLLOWED)?;
         let home_nodes = home_boxes.checked_mul(24)?.checked_add(8)?;
         // Source names occur in the group name and twice in its chip; stopped
-        // words twice. Each panel is admitted within document_bytes. Project
+        // words twice. Home draws within the draw bound per panel. Project
         // names come from me: at most six copies per box, plus its fixed words.
-        let home_text = u32::try_from(receiving.document_bytes)
+        let home_text = u32::try_from(draw_bytes)
             .ok()?
             .checked_mul(temper_client_domain::pages::all_home::FOLLOWED)?
             .checked_mul(3)?
@@ -68,7 +69,7 @@ impl Limits {
         // The window charges LINE_ROOM for each line, message, block, object
         // and part. Ten nodes per room cover block shells and per-document
         // Markdown wrappers (client/view.md, 4, and client/pages/chat/conversation.md, 2).
-        let bytes = u32::try_from(receiving.document_bytes).ok()?;
+        let bytes = u32::try_from(draw_bytes).ok()?;
         let lines = bytes.checked_div(jig_client::contract::LINE_ROOM)?;
         let window_structure = lines.checked_mul(10)?;
         let window_nodes = skein_ui::markdown::max_nodes(bytes)?.checked_add(window_structure)?;
@@ -79,8 +80,8 @@ impl Limits {
         // per newline. The shared structural room covers ten nodes a line.
         let pending_nodes = skein_ui::markdown::max_nodes(bytes)?;
         // Each live turn has `live` bytes; prune_live bounds their total by
-        // document_bytes. Price the smaller of these two independent bounds.
-        let live = u64::from(receiving.long_text).checked_mul(u64::from(lines))?.min(receiving.document_bytes);
+        // the window's bytes. Price the smaller of these two independent bounds.
+        let live = u64::from(receiving.long_text).checked_mul(u64::from(lines))?.min(draw_bytes);
         let live = u32::try_from(live).ok()?;
         let live_nodes =
             skein_ui::markdown::max_nodes(live)?.checked_add(pending_nodes)?.checked_add(window_structure)?;

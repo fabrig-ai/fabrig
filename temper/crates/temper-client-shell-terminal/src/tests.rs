@@ -72,6 +72,7 @@ fn the_native_limits_cover_wire_and_transport() {
     assert_eq!(limits.client.client.domain.authority, jig_client_protocol_wire::CEILINGS.delegation_kinds);
     assert_eq!(limits.client.client.domain.rows, 16);
     assert_eq!(limits.client.client.domain.delegates, 80);
+    assert_eq!(limits.client.client.domain.document_bytes, u64::from(jig_client_protocol_wire::CEILINGS.owned_record));
     let wire = client::forge::wire_limits(&limits.client.forge).expect("client wire bounds");
     let demo = temper_client_protocol_wire::v1::PlaygroundAnswer::encoded_bound(&wire).expect("demo bound");
     assert!(demo <= limits.client.client.domain.document_bytes, "family read answer fits");

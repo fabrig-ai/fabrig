@@ -105,15 +105,40 @@ fn follows(b: &mut Builder, relations: &[all_home::Relation], w: &Words) {
     b.close();
     b.open(Role::Slot);
     b.style(look::HOW_FOLLOWS);
+    let mut panel = None;
+    let mut room = 0;
+    let mut cut = false;
     for relation in relations {
         let (name, chip, line, stopped, who) = match relation {
-            all_home::Relation::Follow { name, source, line, stopped, .. } => (
-                name,
-                w.say(Word::AllHomeFollowChip, &[Hole::Name(source.clone())]),
-                line.clone(),
-                stopped.as_ref(),
-                crate::common::how::Who::Code,
-            ),
+            all_home::Relation::Follow { project, name, source, line, stopped } => {
+                if panel != Some(*project) {
+                    panel = Some(*project);
+                    room = temper_client_domain::limits::DRAW_DOCUMENT_BYTES;
+                    cut = false;
+                }
+                if cut {
+                    continue;
+                }
+                // The other text in a box is project names and fixed phrases;
+                // the view prices those per row, independently of the panel.
+                let mut bytes = skein_lib::len_u64(source.len());
+                if let Some(stopped) = stopped {
+                    bytes = bytes.saturating_add(skein_lib::len_u64(stopped.len()));
+                }
+                let Some(left) = room.checked_sub(bytes) else {
+                    ask::text(b, Role::Paragraph, "…".as_bytes(), look::HOW_REACH_NOTE);
+                    cut = true;
+                    continue;
+                };
+                room = left;
+                (
+                    name,
+                    w.say(Word::AllHomeFollowChip, &[Hole::Name(source.clone())]),
+                    line.clone(),
+                    stopped.as_ref(),
+                    crate::common::how::Who::Code,
+                )
+            }
             all_home::Relation::Dependency { name, dependency, .. } => (
                 name,
                 w.say(Word::AllHomeDependencyChip, &[Hole::Name(dependency.clone())]),
