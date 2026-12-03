@@ -146,7 +146,10 @@ questions, is `../engine/waits.md`, 2 and 4.
     by the tree requester's role, room for the subscription and room
     for its notice (`messages.md`, 4 and 5). A delegate's result, a
     person task's answer and a change landing are each a task's end.
-    Met by its notice of T's end; dead by its notice `unreadable`.
+    Met by its notice of T's end; dead by its notice `unreadable`. T may
+    be the holder itself: the holding then stays deferred until the
+    holder's end, which ends the holding too, and the watch holds off
+    no closer (`lifecycle-endings.md`, 3).
   - *at:* TIME after the act's instant, at most six hours after it,
     and, for a question, before N's bound, for a proposal or an
     escalation, before its stall (`proposals.md`, 7); a timer subscription, once,
@@ -241,7 +244,8 @@ questions, is `../engine/waits.md`, 2 and 4.
   follows (`stuck.md`, 2).
 - **Nothing left to await** counts each live question the task holds,
   open at its first holding, passed up to it or deferred, as something
-  awaited (`lifecycle.md`, 2).
+  awaited (`lifecycle.md`, 2), and a `task` until's watch as a watch,
+  but for its closer a watch of the holder's own end (`lifecycle-endings.md`, 3).
 - **The owed-question reminder** (`lifecycle-endings.md`, 1), about the
   task's own question to its requester, is untouched.
 

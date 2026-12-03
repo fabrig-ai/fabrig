@@ -217,6 +217,25 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   `domain/finding-holdings.md`, 5, a routed goal's end). Its
   reminders still wake the task as any entry does. The notice of a task
   its result ends still waits for its holdings (`lifecycle.md`, 2).
+- **Nor does a watch of its own end.** A task subscription of the task's
+  own whose target is the task itself and that hears no hold, such as
+  the watch a deferral until the task's own end installs
+  (`deferrals.md`, 3), is not awaited for its closer: nothing but the
+  task's end, which its closer brings, can meet it. It stays installed
+  while the closer runs, so a holding deferred so stays deferred, owes
+  no reminder, and ends with the task, its owner told `ended` once
+  (`holdings.md`, 2); its six hours still end it dead if the task
+  outlives them (`deferrals.md`, 4). A watch of any other task, a hold
+  watch of itself and a timer still hold the closer off, and the notice
+  of a task its result ends counts every watch as before (`lifecycle.md`,
+  2).
+- **Judged again at restart.** A restore asks again, of each idle task
+  its closer ends that has no closer, whether its closer is due, by the
+  rule its park used (2, or a gathering's, `gatherings.md`, section 3),
+  and makes it where it is, as that park would have, with no run
+  between and no try spent. So a task parked while a build counted more
+  as awaited closes once a build that counts less restarts, without
+  waiting for a wake.
 - **Also when its last awaited thing ends while it is idle.** A
   delegate's end, an answer or a watch's end that leaves an idle task
   nothing to await, by the same conditions, makes its closer too, with
