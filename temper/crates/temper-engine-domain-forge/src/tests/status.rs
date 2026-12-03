@@ -31,6 +31,7 @@ fn look_row(party: u64, project: u32) -> Looked {
         next_seen_main: 1,
         read: None,
         read_main: 0,
+        brief_deferred: Some(false),
     }
 }
 fn restore(d: &mut Domain, env: &Env<Limits>, row: Stored) {
@@ -73,8 +74,13 @@ fn rows(mut out: Queue<Request>) -> Box<[Request]> {
     rows.into_boxed()
 }
 fn outputs(d: &mut Domain, event: Event) -> Box<[Request]> {
+    outputs_at(d, env().wall, event)
+}
+fn outputs_at(d: &mut Domain, now: Wall, event: Event) -> Box<[Request]> {
+    let mut env = env();
+    env.wall = now;
     let mut out = Queue::uncapped();
-    step(d, &env(), event, &mut out);
+    step(d, &env, event, &mut out);
     rows(out)
 }
 fn marked() -> Request {
@@ -280,6 +286,7 @@ fn a_first_look_has_no_previous_and_nothing_new() {
         next_seen_main: 2,
         read: None,
         read_main: 0,
+        brief_deferred: Some(false),
     };
     assert_eq!(
         rows(out).as_ref(),
@@ -1080,13 +1087,14 @@ fn findings_make_facts_for_a_project_that_has_landed_nothing_only_with_room() {
 }
 
 fn asks_run(out: Queue<Request>) -> Option<Box<[u8]>> {
+    let mut asked = None;
     for request in rows(out) {
         if let Request::StatusRun { project, words, .. } = request {
             assert_eq!(project, PROJECT);
-            return Some(words);
+            assert!(asked.replace(words).is_none(), "one run for the look");
         }
     }
-    None
+    asked
 }
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test checks the status request's lines as text")]
@@ -1201,6 +1209,7 @@ fn only_main_landings_or_findings_make_news_for_the_brief() {
 fn a_first_look_asks_none() {
     let mut d = restored();
     assert!(asks_run(look(&mut d, OTHER_PARTY, after(1800))).is_none());
+    assert!(!view_at(&d, OTHER_PARTY, after(1800)).brief_deferred);
 }
 #[test]
 fn a_look_within_the_sitting_asks_none() {
@@ -1217,6 +1226,7 @@ fn nothing_new_asks_none() {
         d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief =
             if landed == 0 { None } else { Some(brief(Wall::EPOCH, landed)) };
         assert!(asks_run(look(&mut d, PARTY, after(1800))).is_none());
+        assert!(!view_at(&d, PARTY, after(1800)).brief_deferred);
     }
 }
 #[test]
@@ -1228,6 +1238,222 @@ fn a_brief_under_an_hour_old_asks_none() {
             assert_eq!(asks_run(look_with(&mut d, PARTY, after(seconds), act)).is_some(), expected);
         }
     }
+}
+
+// A normal boundary one second before the brief's hour, with two prior looks' counts.
+const COOLDOWN_BOUNDARY: u64 = 3599;
+const AT_HOUR: u64 = 3600;
+const PAST_HOUR: u64 = 3601;
+const PRIOR_LOOK: u64 = COOLDOWN_BOUNDARY - 1800;
+const COVERED_MAIN: u64 = 2;
+const UNCOVERED_MAIN: u64 = 3;
+const REPORT_POINT: &[u8] = b"The work landed.";
+
+fn near_cooldown(main: u64) -> Domain {
+    let mut d = restored();
+    d.project_facts.get_mut(&PROJECT).unwrap().main = main;
+    let row = d.looked.get_mut(&(PARTY, PROJECT)).unwrap();
+    row.latest = after(PRIOR_LOOK);
+    row.next_seen_main = COVERED_MAIN;
+    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(BEFORE, COVERED_MAIN));
+    d
+}
+
+fn assert_cooldown_view(d: &Domain, now: Wall, deferred: bool, writing_since: Option<Wall>) {
+    let shown = view_at(d, PARTY, now);
+    assert_eq!((shown.previous, shown.seen, shown.seen_main), (Some(after(PRIOR_LOOK)), 2, COVERED_MAIN));
+    assert_eq!(
+        (shown.brief_deferred, shown.writing, shown.writing_since),
+        (deferred, writing_since.is_some(), writing_since)
+    );
+}
+
+#[test]
+fn a_cooldown_deferral_starts_once_without_moving_the_sitting() {
+    let mut d = near_cooldown(UNCOVERED_MAIN);
+    let boundary = after(COOLDOWN_BOUNDARY);
+    assert_cooldown_view(&d, boundary, true, None);
+    for now in [boundary, boundary, after(AT_HOUR)] {
+        let out = look(&mut d, PARTY, now);
+        let expected = Looked {
+            previous: Some(after(PRIOR_LOOK)),
+            latest: now,
+            seen: 2,
+            next_seen: UNCOVERED_MAIN,
+            seen_main: COVERED_MAIN,
+            next_seen_main: UNCOVERED_MAIN,
+            brief_deferred: Some(true),
+            ..look_row(PARTY, PROJECT)
+        };
+        assert_saved_look(&d, &out, &expected);
+        assert!(asks_run(out).is_none());
+        assert_cooldown_view(&d, now, true, None);
+    }
+    let due = after(PAST_HOUR);
+    assert_cooldown_view(&d, due, true, None);
+    let out = look(&mut d, PARTY, due);
+    let looked = d.looked.get(&(PARTY, PROJECT)).unwrap();
+    assert_eq!(looked.brief_deferred, Some(false));
+    assert_saved_look(&d, &out, looked);
+    assert!(asks_run(out).is_some());
+    assert_cooldown_view(&d, due, false, Some(due));
+    assert!(asks_run(look(&mut d, PARTY, due)).is_none(), "a second client arrives before task assignment");
+    outputs_at(&mut d, due, Event::StatusTask { project: PROJECT, party: PARTY, task: TIER_TASK });
+    outputs_at(&mut d, due, Event::StatusHeard { task: TIER_TASK, report: Some(REPORT_POINT.into()) });
+    assert_cooldown_view(&d, due, false, None);
+    let got = view_at(&d, PARTY, due).brief.unwrap();
+    assert_eq!((got.points, got.at, got.main), (Box::from([Box::from(REPORT_POINT)]), due, UNCOVERED_MAIN));
+}
+
+fn pending_look(d: &mut Domain) -> Looked {
+    let now = after(COOLDOWN_BOUNDARY);
+    look(d, PARTY, now);
+    d.looked.get(&(PARTY, PROJECT)).unwrap().clone()
+}
+
+fn restore_pending(row: Looked) -> Domain {
+    let mut d = near_cooldown(UNCOVERED_MAIN);
+    restore(&mut d, &env(), Stored::Looked(row));
+    d
+}
+
+#[test]
+fn a_restored_deferral_is_spent_even_if_the_run_fails() {
+    let mut d = near_cooldown(UNCOVERED_MAIN);
+    let row = pending_look(&mut d);
+    let mut d = restore_pending(row);
+    let now = after(PAST_HOUR);
+    assert!(asks_run(look(&mut d, PARTY, now)).is_some());
+    outputs_at(&mut d, now, Event::StatusTask { project: PROJECT, party: PARTY, task: TIER_TASK });
+    outputs_at(&mut d, now, Event::StatusHeard { task: TIER_TASK, report: None });
+    assert!(asks_run(look(&mut d, PARTY, now)).is_none());
+    assert_cooldown_view(&d, now, false, None);
+}
+
+fn legacy_sitting() -> Looked {
+    Looked {
+        previous: Some(after(PRIOR_LOOK)),
+        latest: after(COOLDOWN_BOUNDARY),
+        seen: 2,
+        seen_main: COVERED_MAIN,
+        next_seen: UNCOVERED_MAIN,
+        next_seen_main: UNCOVERED_MAIN,
+        brief_deferred: None,
+        ..look_row(PARTY, PROJECT)
+    }
+}
+
+#[test]
+fn an_open_legacy_sitting_recovers_once_even_after_refusal() {
+    let row = legacy_sitting();
+    let mut d = restore_pending(row.clone());
+    let now = after(PAST_HOUR);
+    assert_cooldown_view(&d, now, true, None);
+    assert_eq!(d.looked.get(&(PARTY, PROJECT)), Some(&row), "projection leaves the decision unknown");
+    assert!(asks_run(look(&mut d, PARTY, now)).is_some());
+    assert_cooldown_view(&d, now, false, Some(now));
+    assert!(asks_run(look(&mut d, PARTY, now)).is_none());
+    outputs_at(&mut d, now, Event::StatusRefused { project: PROJECT, party: PARTY });
+    assert!(asks_run(look(&mut d, PARTY, now)).is_none());
+    assert_cooldown_view(&d, now, false, None);
+    assert!(view_at(&d, PARTY, now).unpaid);
+}
+
+#[test]
+fn legacy_looks_do_not_infer_deferrals_without_boundary_evidence() {
+    for (row, earlier, refused, started, now) in [
+        (Looked { previous: None, ..legacy_sitting() }, brief(BEFORE, COVERED_MAIN), None, None, PAST_HOUR),
+        (legacy_sitting(), brief(after(PRIOR_LOOK + 1), COVERED_MAIN), None, None, PAST_HOUR),
+        (Looked { seen_main: 1, ..legacy_sitting() }, brief(BEFORE, COVERED_MAIN), None, None, PAST_HOUR),
+        (
+            Looked { previous: Some(after(PRIOR_LOOK + 2)), latest: after(PAST_HOUR), ..legacy_sitting() },
+            brief(BEFORE, COVERED_MAIN),
+            None,
+            None,
+            PAST_HOUR,
+        ),
+        (legacy_sitting(), brief(BEFORE, COVERED_MAIN), Some(after(COOLDOWN_BOUNDARY)), None, PAST_HOUR),
+        (legacy_sitting(), brief(BEFORE, COVERED_MAIN), None, Some(after(COOLDOWN_BOUNDARY)), PAST_HOUR),
+        (
+            Looked { latest: after(COOLDOWN_BOUNDARY + AT_HOUR), ..legacy_sitting() },
+            brief(BEFORE, COVERED_MAIN),
+            None,
+            Some(after(COOLDOWN_BOUNDARY)),
+            COOLDOWN_BOUNDARY + PAST_HOUR,
+        ),
+        (
+            Looked { next_seen_main: COVERED_MAIN, ..legacy_sitting() },
+            brief(BEFORE, COVERED_MAIN),
+            None,
+            None,
+            PAST_HOUR,
+        ),
+    ] {
+        let mut d = restore_pending(row);
+        let person = d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap();
+        person.brief = Some(earlier);
+        person.unpaid = refused;
+        if let Some(since) = started {
+            running(&mut d, TIER_TASK, since);
+        }
+        let now = after(now);
+        assert!(!view_at(&d, PARTY, now).brief_deferred);
+        assert!(asks_run(look(&mut d, PARTY, now)).is_none());
+        assert_eq!(d.looked.get(&(PARTY, PROJECT)).unwrap().brief_deferred, Some(false));
+        assert!(!view_at(&d, PARTY, now).brief_deferred, "do not infer again after recording the new look's counts");
+    }
+}
+
+#[test]
+fn news_arriving_mid_sitting_does_not_make_a_deferral() {
+    let mut d = near_cooldown(COVERED_MAIN);
+    look(&mut d, PARTY, after(COOLDOWN_BOUNDARY));
+    log_change(&mut d, u8::try_from(CHANGE).unwrap(), b"main", None, REPO, after(AT_HOUR));
+    let now = after(PAST_HOUR);
+    assert!(asks_run(look(&mut d, PARTY, now)).is_none());
+    assert_cooldown_view(&d, now, false, None);
+}
+
+#[test]
+fn a_findings_only_deferral_is_consumed_when_news_reverts() {
+    let mut d = near_cooldown(COVERED_MAIN);
+    let finding = high_a();
+    restore(&mut d, &env(), Stored::Finding(finding.clone()));
+    let boundary = after(COOLDOWN_BOUNDARY);
+    assert!(asks_run(look(&mut d, PARTY, boundary)).is_none());
+    assert_cooldown_view(&d, boundary, true, None);
+    restore(&mut d, &env(), Stored::Finding(Finding { state: FindingState::Dropped, ..finding.clone() }));
+    let now = after(PAST_HOUR);
+    assert!(asks_run(look(&mut d, PARTY, now)).is_none());
+    restore(&mut d, &env(), Stored::Finding(finding));
+    assert!(asks_run(look(&mut d, PARTY, now)).is_none());
+    assert_cooldown_view(&d, now, false, None);
+}
+
+#[test]
+fn a_run_in_flight_is_not_a_cooldown_deferral() {
+    let mut d = near_cooldown(UNCOVERED_MAIN);
+    running(&mut d, TIER_TASK, BEFORE);
+    let boundary = after(COOLDOWN_BOUNDARY);
+    assert!(asks_run(look(&mut d, PARTY, boundary)).is_none());
+    assert_cooldown_view(&d, boundary, false, Some(BEFORE));
+    let now = after(PAST_HOUR);
+    assert!(asks_run(look(&mut d, PARTY, now)).is_none());
+    assert_cooldown_view(&d, now, false, None);
+}
+
+#[test]
+fn a_read_marked_refresh_uses_up_the_pending_deferral() {
+    let mut d = near_cooldown(UNCOVERED_MAIN);
+    let boundary = after(COOLDOWN_BOUNDARY);
+    look_with(&mut d, PARTY, boundary, LookAct::Read);
+    assert_cooldown_view(&d, boundary, true, None);
+    assert!(asks_run(look_with(&mut d, PARTY, after(AT_HOUR), LookAct::Refresh)).is_some());
+    let shown = view_at(&d, PARTY, after(AT_HOUR));
+    assert_eq!((shown.previous, shown.seen_main), (Some(boundary), UNCOVERED_MAIN));
+    assert_eq!((shown.brief_deferred, shown.writing_since), (false, Some(after(AT_HOUR))));
+    outputs_at(&mut d, after(AT_HOUR), Event::StatusRefused { project: PROJECT, party: PARTY });
+    assert!(asks_run(look(&mut d, PARTY, after(PAST_HOUR))).is_none());
 }
 
 const READ_AT: u64 = 150;

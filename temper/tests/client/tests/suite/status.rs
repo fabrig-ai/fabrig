@@ -625,6 +625,7 @@ impl Story {
                             next_seen_main: 0,
                             read: None,
                             read_main: 0,
+                            brief_deferred: Some(false),
                         })),
                     },
                 ]

@@ -2529,7 +2529,7 @@ fn home_top_line_follows_the_read_and_refreshes_in_place() {
     for browser in [false, true] {
         let view = home_view_at(&root, browser, now);
         let text = f::main_text(view.tree());
-        assert_writing_brief(&view, browser);
+        assert_writing_brief(&view, browser, None);
         absent(&text, BRIEF_SENTENCE);
         absent(&text, "Written by the status agent");
     }
@@ -3156,6 +3156,7 @@ fn latest_draws_event_marks_names_and_clocks_in_kept_rows() {
 }
 
 const WRITING_BRIEF: &str = "The status agent is writing your brief";
+const DEFERRED_BRIEF: &str = "Your next brief is delayed by the one-hour cooldown.";
 
 fn assert_empty_shape(node: &skein_ui::Node, style: skein_ui::Style) {
     assert_eq!(node.role, Role::Text);
@@ -3164,7 +3165,7 @@ fn assert_empty_shape(node: &skein_ui::Node, style: skein_ui::Style) {
     assert!(node.name.is_none() && node.binding.is_none() && node.text.is_empty());
 }
 
-fn assert_writing_brief(view: &crate::View, browser: bool) {
+fn assert_writing_brief(view: &crate::View, browser: bool, elapsed: Option<&str>) {
     use crate::look;
     const PALE_POINTS: usize = 4;
     let tree = view.tree();
@@ -3172,14 +3173,23 @@ fn assert_writing_brief(view: &crate::View, browser: bool) {
     assert_eq!(byline.role, Role::Paragraph);
     assert!(byline.styles.as_slice().contains(&look::HOME_BYLINE));
     let byline = subtree(tree, byline.id);
-    assert_eq!(f::nodes_text(byline).as_ref(), WRITING_BRIEF.as_bytes());
     let parts = children(byline);
-    for part in &parts {
-        assert!(!part.styles.as_slice().contains(&look::HOME_WRITING_TIME));
+    if let Some(elapsed) = elapsed {
+        assert_writing_time(view, elapsed);
+    } else {
+        assert_eq!(f::nodes_text(byline).as_ref(), WRITING_BRIEF.as_bytes());
+        for part in &parts {
+            assert!(!part.styles.as_slice().contains(&look::HOME_WRITING_TIME));
+        }
     }
+    let part_count = match (browser, elapsed.is_some()) {
+        (true, true) => 3, // Spinner, words, time.
+        (true, false) | (false, true) => 2,
+        (false, false) => 1, // Words alone.
+    };
+    assert_eq!(parts.len(), part_count);
     let points = children(subtree(tree, styled(tree, look::HOME_POINTS).id));
     if browser {
-        assert_eq!(parts.len(), 2, "spinner, then words");
         assert_empty_shape(parts[0], look::HOME_SPINNER);
         assert_eq!(points.len(), PALE_POINTS);
         for point in points {
@@ -3191,8 +3201,9 @@ fn assert_writing_brief(view: &crate::View, browser: bool) {
         }
     } else {
         assert!(points.is_empty(), "the terminal draws no blank points");
-        assert_eq!(parts.len(), 1, "only the words");
-        contains(&printed(view), "The status agent is writing your brief\n");
+        if elapsed.is_none() {
+            contains(&printed(view), "The status agent is writing your brief\n");
+        }
     }
 }
 
@@ -3203,10 +3214,12 @@ fn home_brief_uses_the_unpaid_point_or_writing_byline() {
         status.brief = None;
         status.unpaid = unpaid;
         status.writing = true;
+        status.brief_deferred = true;
         let root = status_home(status, false, false, false);
         for browser in [false, true] {
             let mut view = status_view(&root, browser);
             let text = f::main_text(view.tree());
+            absent(&text, DEFERRED_BRIEF);
             if unpaid {
                 let points = styled(view.tree(), crate::look::HOME_POINTS);
                 contains(
@@ -3219,9 +3232,102 @@ fn home_brief_uses_the_unpaid_point_or_writing_byline() {
                     assert!(!node.styles.as_slice().contains(&crate::look::HOME_PALE));
                 }
             } else {
-                assert_writing_brief(&view, browser);
+                assert_writing_brief(&view, browser, None);
                 absent(&text, "No brief:");
             }
+        }
+    }
+}
+
+fn assert_no_writing_shapes(view: &crate::View) {
+    use crate::look;
+    for node in main_nodes(view.tree()) {
+        for style in [look::HOME_WRITING, look::HOME_SPINNER, look::HOME_PALE] {
+            assert!(!node.styles.as_slice().contains(&style));
+        }
+    }
+}
+
+#[test]
+fn a_deferred_brief_writes_and_arrives_in_place() {
+    use crate::look;
+    use f::home::{deliver_status, home_status_entry};
+    const HEADLINE: &[u8] = b"Two pieces of work landed since your last sitting.";
+    const WRITTEN: &str = "Written by the status agent at 00:00";
+    const NEW_POINT: &str = "Settings now save correctly.";
+    const LAST_SITTING: u64 = STATUS_NOW - 30 * STATUS_MINUTE;
+    const OLD_BRIEF: u64 = STATUS_NOW - 60 * STATUS_MINUTE;
+    const ELAPSED: u64 = 40 * WRITING_SECOND;
+    let (mut root, watch, _) = home_status_entry();
+    let mut status = brief_parts(status_parts().seen_main, BRIEF_LEDE, OLD_BRIEF);
+    status.previous = Some(LAST_SITTING);
+    status.brief_deferred = true;
+    deliver_status(&mut root, watch, &status);
+    for browser in [false, true] {
+        let view = status_view(&root, browser);
+        let tree = view.tree();
+        main_find(tree, Role::Heading { level: 1 }, HEADLINE);
+        let byline = styled(tree, look::HOME_BYLINE);
+        assert_eq!(byline.styles.as_slice(), &[look::HOME_BYLINE]);
+        assert_eq!(f::nodes_text(subtree(tree, byline.id)).as_ref(), DEFERRED_BRIEF.as_bytes());
+        let text = f::main_text(tree);
+        for hidden in [BRIEF_SENTENCE, BRIEF_LEDE, "Refresh", WRITING_BRIEF] {
+            absent(&text, hidden);
+        }
+        assert_no_writing_shapes(&view);
+        contains(&printed(&view), DEFERRED_BRIEF);
+    }
+
+    // A later delivery's sitting may move, but this open page keeps its first one.
+    status.previous = Some(STATUS_NOW);
+    status.seen_main = status.main;
+    status.brief_deferred = false;
+    status.writing = true;
+    status.writing_since = Some(STATUS_NOW - ELAPSED);
+    deliver_status(&mut root, watch, &status);
+    for browser in [false, true] {
+        let view = status_view(&root, browser);
+        main_find(view.tree(), Role::Heading { level: 1 }, HEADLINE);
+        absent(&f::main_text(view.tree()), DEFERRED_BRIEF);
+        assert_writing_brief(&view, browser, Some(" · 40 s"));
+        contains(&printed(&view), "The status agent is writing your brief · 40 s");
+    }
+
+    status.writing = false;
+    status.writing_since = None;
+    status.brief = Some(w::StatusBrief {
+        points: List::from_boxed(Box::new([NEW_POINT.as_bytes().into()])),
+        purposes: List::with_capacity(0),
+        at: STATUS_NOW,
+        landed: status.landed,
+        main: status.main,
+    });
+    deliver_status(&mut root, watch, &status);
+    for browser in [false, true] {
+        let view = status_view(&root, browser);
+        main_find(view.tree(), Role::Heading { level: 1 }, HEADLINE);
+        let text = f::main_text(view.tree());
+        contains(&text, NEW_POINT);
+        contains(&text, WRITTEN);
+        absent(&text, DEFERRED_BRIEF);
+        absent(&text, WRITING_BRIEF);
+        assert_no_writing_shapes(&view);
+    }
+}
+
+#[test]
+fn findings_only_deferral_opens_brief_unless_read() {
+    for (read, pressed) in [(None, b"Brief".as_slice()), (Some(STATUS_NOW), b"Dashboard")] {
+        let mut status = status_parts();
+        status.main = status.seen_main;
+        status.read = read;
+        status.brief_deferred = true;
+        let root = status_home(status, true, false, false);
+        for browser in [false, true] {
+            let view = status_view(&root, browser);
+            let button = main_find(view.tree(), Role::Button, pressed);
+            let node = view.tree().find(button).unwrap();
+            assert!(node.states.as_slice().contains(&skein_ui::State::Pressed));
         }
     }
 }

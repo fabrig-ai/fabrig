@@ -3620,6 +3620,7 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
                     next_seen_main: count,
                     read: present.then_some(Wall::from_nanos(count)),
                     read_main: if present { count } else { 0 },
+                    brief_deferred: Some(present),
                 });
                 let person = forge::Stored::PersonBrief(forge::PersonBrief {
                     party,
@@ -3716,7 +3717,7 @@ fn status_written_before_points_read_marks_and_recent_landings_reads_at_current_
         .replace(" more: list 3 bytes 200 = [] purposes: list 4 StatusPurpose = []", "")
         .replace("record StatusPurpose { name: bytes 80 pieces: list 16 u64 }\n", "")
         .replace(" recent_main: list 512 u64 = []", "")
-        .replace(" read: option u64 = none read_main: u64 = 0", "");
+        .replace(" read: option u64 = none read_main: u64 = 0 brief_deferred: option bool = none", "");
     let old = schema::parse(before.as_bytes()).unwrap();
     let new = schema::parse(current.as_bytes()).unwrap();
     let (old_root, new_root) = (old.root(b"Row", None).unwrap(), new.root(b"Row", None).unwrap());
@@ -3745,6 +3746,7 @@ fn status_written_before_points_read_marks_and_recent_landings_reads_at_current_
         next_seen_main: 4,
         read: None,
         read_main: 0,
+        brief_deferred: None,
     });
     let person = forge::Stored::PersonBrief(forge::PersonBrief {
         party: 8,

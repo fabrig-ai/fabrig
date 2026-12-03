@@ -16,6 +16,7 @@ pub(super) fn document(landed: u64, seen: u64, brief: Option<u64>) -> w::Project
         writing: false,
         recent_main: skein_lib::List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         brief: match brief {
             Some(landed) => Some(w::StatusBrief {
                 points: skein_lib::List::from_boxed(Box::new([
@@ -85,7 +86,8 @@ fn watch_and_look_name_the_projects_scope() {
 }
 #[test]
 fn documents_require_the_family_version_and_valid_bytes() {
-    let document = document(4, 2, Some(3));
+    let mut document = document(4, 2, Some(3));
+    document.brief_deferred = true;
     let valid = record(&document);
     assert_eq!(status::document(&valid, f::limits().forge), Some(document));
     for record in [

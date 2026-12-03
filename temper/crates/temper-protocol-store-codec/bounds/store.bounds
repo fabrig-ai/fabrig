@@ -429,7 +429,7 @@ LoggedMany: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 LoggedRed: ceilings encoded=65815 decoded=66560; at_most(3) encoded=44 decoded=57
 LoggedTier: ceilings encoded=65852 decoded=66592; at_most(3) encoded=52 decoded=60
 LoggedVerdict: ceilings encoded=65816 decoded=66560; at_most(3) encoded=45 decoded=57
-Looked: ceilings encoded=78 decoded=0; at_most(3) encoded=78 decoded=0
+Looked: ceilings encoded=80 decoded=0; at_most(3) encoded=80 decoded=0
 Made: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 MakeFailure: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
 MakeFrom: ceilings encoded=517 decoded=512; at_most(3) encoded=8 decoded=3
