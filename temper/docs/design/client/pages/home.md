@@ -224,16 +224,19 @@
     says "here" of one project.
   - *Its tiles,* Dashboard's area, `temper-home-tiles`: four tiles, each a
     link, 12 px apart, with 10 px corners and a 1 px `--gf-line` border on
-    `--gf-surface`, 14 px 16 px 12 px padding, filling the area's height;
-    under 760 px, 2 x 2, 8 px apart. A tile is its label, 12 px mono and
+    `--gf-surface`, 14 px 14 px 12 px padding, filling the area's height;
+    under 760 px, 2 x 2, 8 px apart. A tile is its label, 12.5 px mono and
     muted; its number, 500 weight, 34 px, 28 on a phone, tabular, with
     "+" where what it counts is cut, Blocked's needs alone, since the
-    summary is whole; and at its foot its lines, 12.5 px and muted, each
-    one line ending in "…" where it doesn't fit, three at most, the
-    Landing queue's four and Running's six. A tile's ages and spans are `../view.md`, 6's short
-    span, one unit rounded down, so that a line fits its tile: "58 min",
-    "1 h", "3 d". In the terminal a tile is one run, its label, number
-    and lines, a link. Running and Blocked count from the project's
+    summary is whole; and its lines, 13.5 px and muted, three at most,
+    the Landing queue's four and Running's six. Each fits one line for
+    the stock words in the tile's 151 px at 1366 x 745; only a branch
+    name longer than "main" on the branch line may give it a trailing
+    "…". Ages and spans use `../view.md`, 6's short span: no span under
+    a minute, then one unit rounded down, "58 min", "1 h", "3 d". In
+    the terminal a tile is one run, its label, number and lines in the
+    wide cut's order, with the same words and timing but no colour.
+    Running and Blocked count from the project's
     summary (jig's `client/domain/contract/watches.md`, 1.1; jig's
     `domain/engine/views.md`, 7), which counts every live task of the
     project, whole, and Blocked from the needs watch too: no tile reads a
@@ -246,18 +249,43 @@
       name, its chip's scope where a project's charter bound it, else its
       charter's name, "agent" for a charter with none; every job, whatever
       its kind (`../../domain/worker/jobs.md`), "job"; a procedure, a person
-      or a role counted by the agents and jobs under it, never itself. The
-      most first, a tie by name, as the summary orders them: up to five
-      names, a line each; past five, four, then "other N" for the rest.
-      Then one line, "queued N · idle N", each part only where it isn't 0:
-      the summary's agents and jobs due or backing off, and its agents
-      idle, waiting for a word: "queued 2", "queued 1 · idle 3". With
-      nothing running, queued or idle, no line. At 1366 x 745 the tile is
-      181 x 205 px and holds its six lines. Under 760 px, where the tiles
-      are 2 x 2 at about 219 x 147 px, its name lines take two columns
-      8 px apart, filled row by row, and its last line spans both, so that
-      its lines stay at four rows. It counts the tasks a worker has, not
-      Work's pieces of work, so its number and Work's "In flight" differ.
+      or a role counted by the agents and jobs under it, never itself.
+      It counts the tasks a worker has, not Work's pieces of work, so its
+      number and Work's "In flight" differ.
+      - *Still rows.* Its names start just below the number, in byte
+        order with `job` last, never ordered by count on the tile. When
+        a usable summary replaces a positive count with none, the client
+        holds that name and mark for 60 s on its monotonic clock, as
+        "NAME 0" at opacity 0.5. The previous count was current until
+        that delivery; refusal or loss of the watch is not a zero count.
+        A positive count restores the row at full opacity, and expiry
+        wakes the client even with no new delivery. The headline counts
+        only the current summary. A reload forgets the held names.
+      - *Two cuts.* At 1366 x 745 the tile stays 181 x 205 px and takes
+        up to five rows of names. Under 760 px, the tiles stay 2 x 2 at
+        about 219 x 147 px and Running takes up to three rows of names in
+        one column. In either cut, zeros fill only spare rows in name
+        order. When there are more live names than rows, take the four
+        (narrow: two) with the highest counts, a tie by name in byte
+        order. Draw them in the fixed display order, then "other N", N
+        the sum of omitted counts. The browser's view marks rows omitted
+        by the narrow cut as wide-only, and gives the narrow cut its own
+        "other N" when it needs one. Neither cut moves any row above a
+        name as it appears.
+      - *A dot for each name.* Its 7 px round dot sits 7 px before the
+        name, at `vertical-align: 1px`; the words stay muted. `job` (mark
+        0) uses `--gf-line-2`; "other N" has no dot. The frame's
+        `--gf-kind-1` to `--gf-kind-5` tokens follow the summary's marks
+        (jig's `client/domain/contract/watches.md`, 1.1): teal `#16b09b`
+        in both themes; violet `#ba93fb` and `#ab79f5`; blue `#305eb7`
+        and `#286cab`; magenta `#a82571` and `#ae2c77`; amber `#e19b1b`
+        and `#a36e09`, light then night. The marks belong to the kinds,
+        independent of project or page, and only Running draws them here.
+      - *At the foot,* "queued N · idle N", each part only where it
+        isn't 0: the summary's agents and jobs due or backing off, and
+        its agents idle, waiting for a word: "queued 2", "queued 1 ·
+        idle 3". It stays there however many name rows show. With no
+        names to show and nothing queued or idle, no line.
     - *Blocked,* to *Needs you* filtered to the project, in the signal's
       colours, a `--gf-signal-line` border and its label and number in
       `--gf-signal`: what won't move until someone acts, each task once,
@@ -275,7 +303,8 @@
       held groups left; "N on others, oldest AGE", the waiting groups
       left. AGE is the short span of the oldest: a need's age as its
       card's from line words it, a group's from its oldest, a hold's
-      `changed` or a wait's `since`: "4 on you, oldest 23 h".
+      `changed` or a wait's `since`: "4 on you, oldest 23 h". Under a
+      minute the suffix is absent: "4 on you", "2 held", "12 on others".
     - *Landing queue,* to `Changes` (the request of 2026-12-03): the
       train of BRANCH, the landing branch of the project's home
       repository (`../../domain/landing-turn.md`, 2), what a person asks of it being
@@ -298,28 +327,32 @@
         `proved`, `turn`, `recording` and `telling` "merging"; `waiting`
         "starting"; `landed` and `cancelled`, never in flight, no line. A
         `since` of 0, a landing stored before its step's start was kept,
-        says the words alone: "gate running". Then "4 waiting behind"
+        or a short span under a minute, says the words alone: "gate
+        running", "bisecting", "held". Then "4 waiting behind"
         while `waiting` isn't 0.
       - *By turn,* none in flight: "4 waiting", while `waiting` isn't 0.
       - *By queue* (`way` `queue`), one change at a time
         (`../../domain/forge/queues.md`): while `waiting` isn't 0, "1
         change"; "checks running 4 min", the span since the first row's
-        `checks_since`, no line where that row isn't listed; then "N
-        waiting behind", N `waiting` less one, while it isn't 0.
+        `checks_since`, "checks running" under a minute, no line where
+        that row isn't listed; then "N waiting behind", N `waiting` less
+        one, while it isn't 0.
       - *Nothing,* none in flight and none waiting, or no queue `home`:
         "nothing queued".
       - *The branch line,* last: "BRANCH red", in the signal's colour,
         while `status`'s `red`; else "BRANCH moved SPAN ago", SPAN
-        `last_main`'s short span, "main moved 1 h ago", or "nothing has
-        landed yet". BRANCH is `status`'s `branch`, "landing" where it
-        is empty.
+        `last_main`'s short span, "main moved 1 h ago"; "BRANCH moved
+        just now" under a minute; or "nothing has landed yet" with no
+        `last_main`. BRANCH is `status`'s `branch`, "landing" where it is
+        empty.
 
       The number and the lines above the branch line wait for `changes`,
       the branch line for `status`; either refused too large draws the
       tile's refusal. Its words fit the 181 px tile at 1366 x 745 and the
       2 x 2 tiles under 760 px on one line, the longest "batch of 32
       changes" and "main moved 59 min ago". *The foot* keeps `queued` and
-      the full span: "main last moved 1 h 58 min ago".
+      the full span: "main last moved just now", "main last moved 1 h 58
+      min ago".
     - *Landed today,* to `Changes`, its number in `--gf-good`: the pieces of
       work landed into main in the person's own day, by their clock from
       its midnight, from `recent_main`. Under it the day's hours, 24 bars
@@ -446,9 +479,7 @@
     "waiting on you · 4 min", "closed · 1 h", any other state as `Chats`
     words it, the age as `../view.md`, 6's span. Empty, once its reads have answered:
     "No chats yet." Once the chats are delivered,
-    after its rows, in the foot's face: "A chat suits one change. For
-    bigger work, a chat can write a draft beside it and start a goal from
-    it: a plan, its tasks, landing."; and "Show goals", to
+    after its rows, in the foot's face: "A chat suits one change."; and "Show goals", to
     `Settings`, once `Settings` has that switch, not before.
   - *The foot,* `temper-home-facts`, after the last section, 13.5 px and
     muted: "Landing: ", then the landing's line (`../forge/pages.md`, *Changes*), the

@@ -390,7 +390,7 @@ pub fn reading_client(world: &mut World<Temper, Joint>, task: u64) -> jig_client
     world.front().next_client_limits(limits);
     world.client_with(PARTY, chat_page(task), limits, reading_root)
 }
-/// A larger window that still refuses lines past the 1,024-byte long-text bound.
+/// A larger window; the client still refuses activity pages past its document byte bound.
 #[must_use]
 pub fn roomy_reading_limits() -> Limits {
     let mut limits = reading_limits();
@@ -626,23 +626,15 @@ pub fn project() -> temper_client_domain::Address {
 }
 /// Start a change from the rail's new box (temper/docs/design/client/view-navigation.md, 1).
 #[must_use]
-pub fn start_change(drafts: bool) -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
+pub fn start_change() -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};
     use skein_ui::Role;
-    if drafts {
-        vec![
-            Step::See { find: Find::exactly_named(Role::Menu, b"New draft or change"), within: WITHIN },
-            // The terminal exposes menu items in the printed tree.
-            Step::See { find: Find::exactly_named(Role::MenuItem, b"Change"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::MenuItem, b"Change") },
-        ]
-    } else {
-        vec![
-            Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
-        ]
-    }
+    vec![
+        Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
+        Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
+    ]
 }
+
 #[must_use]
 pub fn adopt(owner: &[u8], name: &[u8]) -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};
@@ -2178,6 +2170,19 @@ pub(crate) fn add_gathering_shape(config: &mut engine::Config) {
     config.core.defaults.templates = templates.into_boxed_slice();
 }
 
+/// A way start keeps the work's classes and landing values together on its root.
+pub(crate) fn work_recipe_limits(limits: &mut engine::Limits) {
+    limits.tasks.parameters = 2;
+}
+
+/// A short fixture's charter also answers to the stock copy recipe's name.
+pub fn configure_copy_chat(config: &mut engine::Config, limits: &mut engine::Limits) {
+    // The pair of copy refs and the repository's ordinary work ref.
+    limits.tasks.holdings = limits.tasks.holdings.max(3);
+    add_gathering_shape(config);
+    config.core.defaults.charters[0].name = Some(b"chat".as_slice().into());
+}
+
 /// The joined work-start stories hold neither an agent branch nor a review.
 /// Their two ways use the fixture's scripted charter settings.
 pub(crate) fn adopt_work_ways(front: &mut Joint, milestone: bool) {
@@ -2185,7 +2190,7 @@ pub(crate) fn adopt_work_ways(front: &mut Joint, milestone: bool) {
     const GOAL: &[u8] = br#"headline = "Goal"
 start = "goal"
 [tasks.goal]
-executor = { agent = "scripted", sub_agents = [{ model = "scripted", effort = "medium" }] }
+executor = { agent = "scripted", sub_agents = [{ model = "scripted", effort = "medium" }, { model = "effort-model", effort = "high" }] }
 contract = "report"
 tracked = true
 "#;
@@ -2230,6 +2235,7 @@ pub fn person_task_tools(seed: u64) -> (Joint, crate::app::Root) {
     limits.tasks.executor_kinds = PERSON_KINDS;
     limits.documents.executors = PERSON_KINDS;
     limits.templates = PERSON_TEMPLATES;
+    work_recipe_limits(&mut limits);
     limits.tasks.contract_choices = 2; // Two choices may admit the same reason.
     limits.tasks.tasks = PERSON_TASKS;
     limits.tasks.project_tasks = PERSON_TASKS;

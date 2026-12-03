@@ -71,7 +71,7 @@ fn accept_offer_keeps_its_tag_with_both_budgets_and_typed_answers() {
             request: w::Request::AcceptOffer(w::AcceptOffer { project: 1, task: u64::MAX, offer: u32::MAX, budget }),
         };
         let bytes = crate::requesting(&request);
-        assert_eq!(request.request.encode(&w::CEILINGS).unwrap().first(), Some(&29), "AcceptOffer follows MoveWork");
+        assert_eq!(request.request.encode(&w::CEILINGS).unwrap().first(), Some(&28), "AcceptOffer follows MoveWork");
         assert_eq!(crate::decode_requesting(&bytes, &w::CEILINGS), Some(request));
     }
     for outcome in [

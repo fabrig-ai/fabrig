@@ -23,7 +23,7 @@ pub(crate) fn adoption() -> bool {
 }
 
 pub(crate) fn playground() -> bool {
-    STORY.with(|slot| matches!(slot.get(), Story::PlaygroundA))
+    STORY.with(|slot| slot.get().is_playground())
 }
 
 pub(crate) fn model_list() -> bool {
@@ -80,7 +80,7 @@ pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
         see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
         press(Role::Button, b"Adopt acme/app"),
         see(Find::text(b"acme/app")),
-        Step::Go { address: temper_client_domain::Address::NewChat { draft: false } },
+        Step::Go { address: temper_client_domain::Address::NewChat },
         see(Find::named(Role::TextArea, b"What do you want done?")),
         ty(Role::TextArea, b"What do you want done?", PLAN_REQUEST),
         press(Role::Button, b"Send"),
@@ -245,10 +245,10 @@ pub(crate) fn forge_with_files(
     let mut identity = documents::hosted_git::identity();
     identity.login = b"temper".as_slice().into();
     transport.authenticate(Some(&(identity.login, identity.token)));
-    assert_eq!(
-        transport.commit_tree(base, None, BTreeMap::from([(b"conflict.txt".to_vec(), b"topic\n".to_vec())]), b"topic"),
-        fixtures::BRANCH_HEAD
-    );
+    // The topic changes conflict.txt, not the home's ways and charters.
+    let mut topic = BTreeMap::from([(b"conflict.txt".to_vec(), b"topic\n".to_vec())]);
+    topic.extend(files.iter().map(|(path, content)| (path.to_vec(), content.to_vec())));
+    assert_eq!(transport.commit_tree(base, None, topic, b"topic"), fixtures::BRANCH_HEAD);
 
     transport
         .push(b"http://127.0.0.1:3000/acme/app", b"topic", fixtures::BRANCH_HEAD, None)

@@ -34,7 +34,7 @@ pub struct BriefDocument {
 }
 
 /// Which forge context the connector owns for a brief.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum BriefSource {
     /// A document at its branch head.
     Document,
@@ -52,6 +52,24 @@ pub enum BriefSource {
     Documents { directory: u64, from: DocumentsBrief },
     /// The chat's exits from the project's newest good ways revision.
     Exits { project: u32 },
+    /// A role's grant, applied to the project's newest good ways revision.
+    Ways { project: u32, grant: BriefGrant },
+    /// The delegate edges of this task's recipe in its work's record.
+    Recipes { delegates: Box<[BriefRecipe]> },
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum BriefGrant {
+    ProjectDefault,
+    Named(Box<[Box<[u8]>]>),
+    Fault(Box<[u8]>),
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct BriefRecipe {
+    pub name: Box<[u8]>,
+    pub subject: &'static [u8],
+    pub at_most: Option<u32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -261,7 +279,6 @@ pub enum Ask {
         into: Option<crate::MakeInto>,
     },
     Adopt(Adoption),
-    SetDraft(crate::SetDraft),
     SetUp {
         forge: Making,
         first: SetUpFirst,
@@ -353,7 +370,6 @@ pub enum Answered {
     FileFinding(crate::FileFindingAnswer),
     HandFinding(crate::HandFindingAnswer),
     TriageFinding(crate::TriageFindingAnswer),
-    SetDraft(crate::SetDraftAnswer),
 }
 /// Making admission (temper/docs/design/domain/forge/adoption.md, 9).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -920,11 +936,18 @@ pub enum WorkOutcome {
     Moved { revision: u64 },
 }
 
+/// A repository named by owner and name in a forge request.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DraftRepository {
+    pub owner: Box<[u8]>,
+    pub name: Box<[u8]>,
+}
+
 /// Opening a person's own change (temper/docs/design/domain/forge/change/opened.md, 2 and 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OpenChange {
     pub project: u32,
-    pub repository: Option<crate::DraftRepository>,
+    pub repository: Option<DraftRepository>,
     pub branch: Box<[u8]>,
     pub at: Option<Box<[u8]>>,
     pub into: Option<Box<[u8]>>,
@@ -939,7 +962,7 @@ pub enum OpenBudget {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum OpenRefusal {
-    Several(Box<[crate::DraftRepository]>),
+    Several(Box<[DraftRepository]>),
     NoRepository,
     NotARepository,
     UnderPrefix { owner: Box<[u8]>, name: Box<[u8]>, prefix: Box<[u8]> },
@@ -2875,12 +2898,6 @@ pub enum Event {
         endpoint: Box<[u8]>,
         answer: crate::PushAnswer,
     },
-    SetDraft {
-        request: Token,
-        token: Token,
-        party: u64,
-        call: crate::SetDraft,
-    },
     SetAway {
         request: Token,
         token: Token,
@@ -3533,13 +3550,14 @@ pub enum Event {
         task: u64,
         repository: skein_forge::api::Repository,
     },
-    /// Read fresh containment for the named closer step.
+    /// Read fresh containment for the named closer step, optionally proving an unchanged repair.
     CheckCloser {
         task: u64,
         step: u64,
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         base: Box<[u8]>,
+        repair: Option<skein_forge::api::Commit>,
     },
     /// A change's task ending before its resources finish releasing.
     ChangeEnding {

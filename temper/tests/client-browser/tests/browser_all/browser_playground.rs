@@ -94,7 +94,8 @@ impl Play for Walk {
 }
 
 /// Choosing the playground opens `NewChat`. Later native moves use the rail's Change menu:
-/// a document navigation would start a fresh worker.
+/// a document navigation would start a fresh worker. The CSV offer and its Accept
+/// are ordinary page acts, carried across from the native story unchanged.
 fn story_steps() -> Vec<Step> {
     let mut first_new_chat = true;
     temper_playground_world::stories::a()

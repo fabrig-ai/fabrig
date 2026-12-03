@@ -33,7 +33,9 @@ fn wire_summary(value: &c::ProjectSummary) -> w::ProjectSummary {
     let mut names = skein_lib::List::with_capacity(value.names.len());
     let mut groups = skein_lib::List::with_capacity(value.groups.len());
     for name in &value.names {
-        names.push(w::SummaryName { name: name.name.clone(), count: name.count }).expect("one wire name per name");
+        names
+            .push(w::SummaryName { name: name.name.clone(), count: name.count, mark: name.mark })
+            .expect("one wire name per name");
     }
     for group in &value.groups {
         let on = match &group.on {

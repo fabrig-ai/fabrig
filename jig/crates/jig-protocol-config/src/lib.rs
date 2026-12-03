@@ -3,7 +3,10 @@
 #![forbid(unsafe_code)]
 extern crate alloc;
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::documents::summary::AgentKindMark;
 mod acts;
+mod agent_kind_marks;
+pub use agent_kind_marks::agent_kind_marks;
 mod fixed;
 pub use fixed::{Fixed, FixedClients};
 mod charters;
@@ -66,6 +69,8 @@ pub struct Engine {
     pub deployment: Deployment,
     pub owners: Box<[jig_domain_core_vocabulary::people::InitialOwner]>,
     pub acts: Box<[jig_domain_core_vocabulary::people::ActGrant]>,
+    /// `None` leaves an application free to supply its stock map.
+    pub agent_kind_marks: Option<Box<[AgentKindMark]>>,
     pub providers: Box<[IdentityProvider]>,
     pub rules: jig_domain_core_vocabulary::authority::Rules,
     pub projects: Box<[Project]>,
@@ -197,6 +202,10 @@ pub fn engine_over(
     } else {
         acts::parse(&mut object, document, &path, connectors.as_deref().unwrap_or(&[]), &mut problems)
     };
+    let agent_kind_marks = match object.member(document, b"agent_kind_marks") {
+        Some(at) => agent_kind_marks(document, at, &path.member(b"agent_kind_marks"), &mut problems),
+        None => None,
+    };
     fixed::check(fixed, &limits, &mut problems);
     limits.core.people.act_grants = u32::try_from(acts.len()).expect("act-grant count fits u32");
     let memory = check::optional_integer(&mut object, document, b"memory_bytes", &path, &mut problems);
@@ -217,6 +226,7 @@ pub fn engine_over(
         connectors: connectors.expect("required member checked"),
         owners: Box::default(),
         acts,
+        agent_kind_marks,
         memory,
         charters: offers.charters.expect("required member checked"),
         templates: offers.templates.expect("required member checked"),

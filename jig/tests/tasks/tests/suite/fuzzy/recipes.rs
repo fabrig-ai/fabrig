@@ -35,6 +35,7 @@ fn recipes(revision: u64, max: u32) -> Recipes {
     root.delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(max) }]);
     Recipes {
         name: b"sample".as_slice().into(),
+        shown: Box::new([]),
         source: b"application source".as_slice().into(),
         revision,
         parameters: Box::new([]),

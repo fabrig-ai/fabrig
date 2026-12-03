@@ -478,11 +478,11 @@ fn own_demo_listeners(file: &mut temper_config_shell::File, reserve: impl FnOnce
     file.webhooks = Some(webhooks);
 }
 
-/// Replace the turns of exactly one request offered by the demo.
-pub(crate) fn demo_asked(directory: &Path, cue: &str, turns: serde_json::Value) {
+/// Replace the turns of exactly one demo brief.
+pub(crate) fn demo_cued(directory: &Path, cue: &str, turns: serde_json::Value) {
     let mut value: serde_json::Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("embedded scripts");
-    let scripts = value["asked"].as_array_mut().expect("asked scripts");
-    let script = scripts.iter_mut().find(|script| script["cue"] == cue).expect("offered demo request");
+    let scripts = value["cued"].as_array_mut().expect("cued scripts");
+    let script = scripts.iter_mut().find(|script| script["cue"] == cue).expect("demo brief cue");
     script["turns"] = turns;
     crate::scripted::write(directory, &value);
 }

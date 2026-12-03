@@ -21,7 +21,7 @@
 ────────────────────────────────────────────── cowsql / Raft to vsr T2 on box ──
 ❯ 1
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · cowsql · drafter · Opus 5.5 · xhigh       pane: folded · Ctrl-o opens
+ ● Live · cowsql · Opus 5.5 · xhigh                 pane: folded · Ctrl-o opens
 --
 abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ................................................................................
@@ -46,7 +46,7 @@ c...............................................................................
 fffffffffffffffffffffffffffffffffffffffffffffffggggggfffgggggggggggddddddddddfff
 cc..............................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-.hhhhhhfffddddddfffdddddddfffdddddddddddddddd.......ddddddddddddddddddddddddddd.
+.hhhhhhfffddddddfffdddddddddddddddd.................ddddddddddddddddddddddddddd.
 --
 a: fore #9A9388 back #2D2C2A
 b: back #2D2C2A

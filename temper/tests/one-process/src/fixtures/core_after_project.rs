@@ -209,7 +209,7 @@ fn provider_document() -> temper_fake::llm::Document {
     let finish_goal = call("finish", &json!({"form":"report","text":"Done: earlier goal ended","fields":{}}));
     value["cued"] = json!([
         {"cue":"@incident-goal","turns":[
-            call("change", &json!({"words":"@incident-edit"})), call("wait", &json!({})),
+            call("start", &json!({"recipe":"change","words":"@incident-edit"})), call("wait", &json!({})),
             finish_goal, finish_goal]},
         {"cue":"@incident-edit","turns":[
             call("shell", &json!({"command":"echo fixed > conflict.txt"})),
@@ -232,6 +232,7 @@ fn provider_document() -> temper_fake::llm::Document {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
     Setup,
+    ReadWays,
     Goal,
     PriorRevisions,
     Forget,
@@ -464,20 +465,6 @@ impl Judge {
                             "--key",
                             "incident-adoption",
                         ],
-                        vec![
-                            "work",
-                            "start",
-                            "--project",
-                            "2",
-                            "--way",
-                            "goal",
-                            "--as-allowed",
-                            "--deadline",
-                            "2030-01-01T00:00Z",
-                            "@incident-goal",
-                            "--key",
-                            "earlier-goal",
-                        ],
                     ];
                     for words in &commands {
                         if crate::worker_openings::active() && words.starts_with(&["account", "declare"]) {
@@ -485,9 +472,8 @@ impl Judge {
                         }
                         Self::command(caller, words);
                     }
-                    Self::command(caller, &["settings", "show", "charter", "1", "--json"]);
                     self.target = caller.commands.len();
-                    self.stage = Stage::Goal;
+                    self.stage = Stage::ReadWays;
                 } else {
                     Self::command(caller, &["project", "make", "Earlier work", "--key", "earlier-project"]);
                     self.target = 2;
@@ -535,6 +521,38 @@ impl Judge {
         self.check_answers(caller, now)?;
         if self.handed && caller.answers.len() >= self.target {
             match self.stage {
+                Stage::ReadWays => {
+                    // An explicit --way sends the keyed start directly. Wait for the adopted home first.
+                    let Some(revision) =
+                        service.service.engine_domain().and_then(|root| root.forge().temper_revision(2))
+                    else {
+                        return Ok(());
+                    };
+                    if let Some(refused) = &revision.refused {
+                        return Err(format!("Earlier work's .temper/: {}", String::from_utf8_lossy(&refused.words)));
+                    }
+                    self.queue(
+                        caller,
+                        &[
+                            &[
+                                "work",
+                                "start",
+                                "--project",
+                                "2",
+                                "--way",
+                                "goal",
+                                "--as-allowed",
+                                "--deadline",
+                                "2030-01-01T00:00Z",
+                                "@incident-goal",
+                                "--key",
+                                "earlier-goal",
+                            ],
+                            &["settings", "show", "charter", "1", "--json"],
+                        ],
+                        Stage::Goal,
+                    );
+                }
                 Stage::Goal if !self.whole || self.ended_goal() => {
                     if crate::worker_openings::active() {
                         let (number, attempt) = self

@@ -577,7 +577,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::AllHome
                 | Address::Inbox { .. }
                 | Address::Chats { .. }
-                | Address::NewChat { .. }
+                | Address::NewChat
                 | Address::Ask { .. }
                 | Address::Tell { .. }
                 | Address::Told
@@ -858,40 +858,18 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     for command in Command::ALL {
         let screen = match command {
             Command::Model | Command::Effort | Command::Speed => project && picker,
-            Command::Draft => match root.pages().chat() {
-                Some(chat) => chat.draft.is_some() || chat.writing,
-                None => false,
-            },
             Command::Pause => chat,
             Command::Close => chat && (no_delegate || in_copy),
             Command::StartOver => chat && no_delegate && !in_copy,
             Command::New | Command::Chats => project,
             Command::Help | Command::Exit => true,
-            Command::Goal => goal_offered(root),
-            Command::Font | Command::Theme => false,
+            Command::Draft | Command::Font | Command::Theme => false,
         };
         if screen && temper_client_view_parts::shared::offered(root, task, command) {
             commands.push(command).expect("at most Command::ALL commands");
         }
     }
     commands.into_boxed()
-}
-
-/// Whether /goal is offered on this chat (client/tui/pages/README.md, Offered).
-#[must_use]
-pub fn goal_offered(root: &Domain) -> bool {
-    use temper_client_domain::pages::{chat::document, terminal::Command};
-    let Some(chat) = root.pages().chat() else { return false };
-    if !temper_client_view_parts::shared::offered(root, chat.task(root.client()), Command::Goal) {
-        return false;
-    }
-    let Some(draft) = &chat.draft else { return false };
-    for section in document::sections(&draft.body) {
-        if !section.heading.is_empty() {
-            return true;
-        }
-    }
-    false
 }
 
 /// The launchpad's selection keys (temper/docs/design/client/tui/pages/launchpad.md).
@@ -1086,7 +1064,6 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
             && !tui.quitting();
         for command in Own::ALL {
             let offered = match command {
-                Own::Draft => temper_client_domain::pages::drafts_offered(root, project),
                 Own::Ask | Own::Open | Own::Tell => true,
                 Own::Rename => rename_target(root, tui).is_some(),
                 Own::Close => picked_closable_chat(root, tui).is_some(),

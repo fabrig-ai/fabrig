@@ -107,6 +107,8 @@ pub(crate) fn start_closer_step(
         submit(domain, env, row, decision, None);
         return;
     }
+    let mut close_job =
+        if domain.config.close_kind.is_some() { c::CloseJob::Declared } else { c::CloseJob::Undeclared };
     let branch =
         match temper_engine_domain_procedures::closer::goal_branch(&domain.forge, env, goal, context.root, &repository)
         {
@@ -119,6 +121,14 @@ pub(crate) fn start_closer_step(
                     };
                     submit(domain, env, row, ProcedureStep::new(StepEnd::Wait), Some(wait));
                     return;
+                }
+                if close_job == c::CloseJob::Declared
+                    && row.close_changes.is_empty()
+                    && row.closer.running.is_none()
+                    && row.closer.landing.is_none()
+                    && let Some(head) = domain.forge.unchanged_repair_head(context.project, goal, &name)
+                {
+                    close_job = c::CloseJob::InspectRepair { head };
                 }
                 Some(branch)
             }
@@ -150,7 +160,7 @@ pub(crate) fn start_closer_step(
         landing_check,
         observation,
         view::Options {
-            close_job: domain.config.close_kind.is_some(),
+            close_job,
             merge_job: domain.config.merge_kind.is_some(),
             default_attempts: crate::LANDING_ATTEMPTS,
         },
@@ -281,7 +291,14 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> b
                 ));
                 return true;
             }
-            super::holds::hold(domain, task, b"the goal closer's next change was refused");
+            let reason = b"the goal closer's next change was refused";
+            if let Why::Problem(problem) = why {
+                let words = problem.why.words();
+                let detail = words.strip_prefix(b"Refused: ").unwrap_or(&words);
+                super::holds::hold(domain, task, &skein_lib::bytes::concat(&[reason, b": ", detail]));
+            } else {
+                super::holds::hold(domain, task, reason);
+            }
             true
         }
     }

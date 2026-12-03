@@ -126,7 +126,11 @@ fn summary_watch_translates_its_project_and_delivers_whole_counts() {
     let (_, name) = h.opening();
     h.clear();
     let value = w::ProjectSummary {
-        names: skein_lib::List::from_boxed(Box::new([w::SummaryName { name: b"agent".as_slice().into(), count: 6 }])),
+        names: skein_lib::List::from_boxed(Box::new([w::SummaryName {
+            name: b"agent".as_slice().into(),
+            count: 6,
+            mark: 4,
+        }])),
         queued: 3,
         idle: 1,
         groups: skein_lib::List::from_boxed(Box::new([w::SummaryGroup {
@@ -138,7 +142,11 @@ fn summary_watch_translates_its_project_and_delivers_whole_counts() {
     };
     h.stream_record(&fixtures::jig_delivery(&w::DeliveryValue::Summary(value), name));
     let expected = c::ProjectSummary {
-        names: skein_lib::List::from_boxed(Box::new([c::SummaryName { name: b"agent".as_slice().into(), count: 6 }])),
+        names: skein_lib::List::from_boxed(Box::new([c::SummaryName {
+            name: b"agent".as_slice().into(),
+            count: 6,
+            mark: 4,
+        }])),
         queued: 3,
         idle: 1,
         groups: skein_lib::List::from_boxed(Box::new([c::SummaryGroup {

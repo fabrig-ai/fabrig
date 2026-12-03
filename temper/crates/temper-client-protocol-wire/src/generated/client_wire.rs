@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x23, 0x5f, 0xff, 0xf9, 0xbb, 0xa9, 0x67, 0x43, 0xa5, 0x72, 0x3e, 0x37, 0x26, 0x84, 0xb9, 0xde, 0x24, 0x5c, 0x64,
-    0xf0, 0xe6, 0x2f, 0x5e, 0x7d, 0x82, 0x8a, 0x10, 0xe7, 0x57, 0x0f, 0x1f, 0xcf,
+    0x68, 0xf3, 0xd4, 0x90, 0x73, 0x6a, 0xf1, 0x3e, 0x6b, 0xd4, 0x12, 0xf7, 0x4f, 0x10, 0x83, 0x63, 0x0c, 0x0b, 0x82,
+    0x8e, 0xfd, 0x96, 0xe6, 0xdf, 0xc3, 0x75, 0x7f, 0x35, 0x07, 0x86, 0x21, 0xba,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -74,12 +74,6 @@ pub struct Limits {
     pub dismiss_making_name: u32,
     pub draft_repository_owner: u32,
     pub draft_repository_name: u32,
-    pub landed_draft_owner: u32,
-    pub landed_draft_name: u32,
-    pub landed_draft_path: u32,
-    pub landed_draft_branch: u32,
-    pub landed_draft_commit: u32,
-    pub landed_draft_title: u32,
     pub follow_reason_act_reason: u32,
     pub follow_merge_act_afters: u32,
     pub follow_outcome_refusal_some: u32,
@@ -89,7 +83,6 @@ pub struct Limits {
     pub finding_areas_areas: u32,
     pub finding_areas_areas_item: u32,
     pub finding_words_field: u32,
-    pub set_draft_path: u32,
     pub add_device_endpoint: u32,
     pub add_device_label: u32,
     pub device_row_label: u32,
@@ -467,7 +460,6 @@ pub struct Limits {
     pub path_set_patterns_item: u32,
     pub project_classes_items: u32,
     pub project_classes_sets: u32,
-    pub drafts_panel_drafts: u32,
     pub follow_source_branch: u32,
     pub follow_source_paths: u32,
     pub follow_source_paths_item: u32,
@@ -562,12 +554,6 @@ pub const CEILINGS: Limits = Limits {
     dismiss_making_name: 1_024,
     draft_repository_owner: 1_024,
     draft_repository_name: 1_024,
-    landed_draft_owner: 1_024,
-    landed_draft_name: 1_024,
-    landed_draft_path: 1_024,
-    landed_draft_branch: 1_024,
-    landed_draft_commit: 64,
-    landed_draft_title: 200,
     follow_reason_act_reason: 8_192,
     follow_merge_act_afters: 32,
     follow_outcome_refusal_some: 8_192,
@@ -577,7 +563,6 @@ pub const CEILINGS: Limits = Limits {
     finding_areas_areas: 16,
     finding_areas_areas_item: 32,
     finding_words_field: 1_024,
-    set_draft_path: 1_024,
     add_device_endpoint: 1_024,
     add_device_label: 60,
     device_row_label: 60,
@@ -955,7 +940,6 @@ pub const CEILINGS: Limits = Limits {
     path_set_patterns_item: 80,
     project_classes_items: 20,
     project_classes_sets: 6,
-    drafts_panel_drafts: 64,
     follow_source_branch: 4_096,
     follow_source_paths: 256,
     follow_source_paths_item: 256,
@@ -1050,12 +1034,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "dismiss_making_name",
     "draft_repository_owner",
     "draft_repository_name",
-    "landed_draft_owner",
-    "landed_draft_name",
-    "landed_draft_path",
-    "landed_draft_branch",
-    "landed_draft_commit",
-    "landed_draft_title",
     "follow_reason_act_reason",
     "follow_merge_act_afters",
     "follow_outcome_refusal_some",
@@ -1065,7 +1043,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "finding_areas_areas",
     "finding_areas_areas_item",
     "finding_words_field",
-    "set_draft_path",
     "add_device_endpoint",
     "add_device_label",
     "device_row_label",
@@ -1443,7 +1420,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "path_set_patterns_item",
     "project_classes_items",
     "project_classes_sets",
-    "drafts_panel_drafts",
     "follow_source_branch",
     "follow_source_paths",
     "follow_source_paths_item",
@@ -1542,12 +1518,6 @@ impl Limits {
             self.dismiss_making_name,
             self.draft_repository_owner,
             self.draft_repository_name,
-            self.landed_draft_owner,
-            self.landed_draft_name,
-            self.landed_draft_path,
-            self.landed_draft_branch,
-            self.landed_draft_commit,
-            self.landed_draft_title,
             self.follow_reason_act_reason,
             self.follow_merge_act_afters,
             self.follow_outcome_refusal_some,
@@ -1557,7 +1527,6 @@ impl Limits {
             self.finding_areas_areas,
             self.finding_areas_areas_item,
             self.finding_words_field,
-            self.set_draft_path,
             self.add_device_endpoint,
             self.add_device_label,
             self.device_row_label,
@@ -1935,7 +1904,6 @@ impl Limits {
             self.path_set_patterns_item,
             self.project_classes_items,
             self.project_classes_sets,
-            self.drafts_panel_drafts,
             self.follow_source_branch,
             self.follow_source_paths,
             self.follow_source_paths_item,
@@ -2035,12 +2003,6 @@ impl Limits {
             dismiss_making_name: self.dismiss_making_name.min(most),
             draft_repository_owner: self.draft_repository_owner.min(most),
             draft_repository_name: self.draft_repository_name.min(most),
-            landed_draft_owner: self.landed_draft_owner.min(most),
-            landed_draft_name: self.landed_draft_name.min(most),
-            landed_draft_path: self.landed_draft_path.min(most),
-            landed_draft_branch: self.landed_draft_branch.min(most),
-            landed_draft_commit: self.landed_draft_commit.min(most),
-            landed_draft_title: self.landed_draft_title.min(most),
             follow_reason_act_reason: self.follow_reason_act_reason.min(most),
             follow_merge_act_afters: self.follow_merge_act_afters.min(most),
             follow_outcome_refusal_some: self.follow_outcome_refusal_some.min(most),
@@ -2050,7 +2012,6 @@ impl Limits {
             finding_areas_areas: self.finding_areas_areas.min(most),
             finding_areas_areas_item: self.finding_areas_areas_item.min(most),
             finding_words_field: self.finding_words_field.min(most),
-            set_draft_path: self.set_draft_path.min(most),
             add_device_endpoint: self.add_device_endpoint.min(most),
             add_device_label: self.add_device_label.min(most),
             device_row_label: self.device_row_label.min(most),
@@ -2428,7 +2389,6 @@ impl Limits {
             path_set_patterns_item: self.path_set_patterns_item.min(most),
             project_classes_items: self.project_classes_items.min(most),
             project_classes_sets: self.project_classes_sets.min(most),
-            drafts_panel_drafts: self.drafts_panel_drafts.min(most),
             follow_source_branch: self.follow_source_branch.min(most),
             follow_source_paths: self.follow_source_paths.min(most),
             follow_source_paths_item: self.follow_source_paths_item.min(most),
@@ -2536,12 +2496,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DISMISS_MAKING_NAME,
     paths::DRAFT_REPOSITORY_OWNER,
     paths::DRAFT_REPOSITORY_NAME,
-    paths::LANDED_DRAFT_OWNER,
-    paths::LANDED_DRAFT_NAME,
-    paths::LANDED_DRAFT_PATH,
-    paths::LANDED_DRAFT_BRANCH,
-    paths::LANDED_DRAFT_COMMIT,
-    paths::LANDED_DRAFT_TITLE,
     paths::FOLLOW_REASON_ACT_REASON,
     paths::FOLLOW_MERGE_ACT_AFTERS,
     paths::FOLLOW_OUTCOME_REFUSAL,
@@ -2551,7 +2505,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FINDING_AREAS_AREAS,
     paths::FINDING_AREAS_AREAS,
     paths::FINDING_WORDS_FIELD,
-    paths::SET_DRAFT_PATH,
     paths::ADD_DEVICE_ENDPOINT,
     paths::ADD_DEVICE_LABEL,
     paths::DEVICE_ROW_LABEL,
@@ -2929,7 +2882,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PATH_SET_PATTERNS,
     paths::PROJECT_CLASSES_ITEMS,
     paths::PROJECT_CLASSES_SETS,
-    paths::DRAFTS_PANEL_DRAFTS,
     paths::FOLLOW_SOURCE_BRANCH,
     paths::FOLLOW_SOURCE_PATHS,
     paths::FOLLOW_SOURCE_PATHS,
@@ -3252,25 +3204,6 @@ pub mod paths {
     pub const DRAFT_REPOSITORY_OWNER: Path = Path::new("DraftRepository.owner");
     pub const DRAFT_REPOSITORY_NAME: Path = Path::new("DraftRepository.name");
     pub const DRAFT_REPOSITORY_TAIL: Path = Path::new("DraftRepository (tail)");
-    pub const READY_DRAFT_CHAT: Path = Path::new("ReadyDraft.chat");
-    pub const READY_DRAFT_TAIL: Path = Path::new("ReadyDraft (tail)");
-    pub const STARTED_DRAFT_GOAL: Path = Path::new("StartedDraft.goal");
-    pub const STARTED_DRAFT_TAIL: Path = Path::new("StartedDraft (tail)");
-    pub const LANDED_DRAFT_FORGE: Path = Path::new("LandedDraft.forge");
-    pub const LANDED_DRAFT_OWNER: Path = Path::new("LandedDraft.owner");
-    pub const LANDED_DRAFT_NAME: Path = Path::new("LandedDraft.name");
-    pub const LANDED_DRAFT_PATH: Path = Path::new("LandedDraft.path");
-    pub const LANDED_DRAFT_BRANCH: Path = Path::new("LandedDraft.branch");
-    pub const LANDED_DRAFT_COMMIT: Path = Path::new("LandedDraft.commit");
-    pub const LANDED_DRAFT_TITLE: Path = Path::new("LandedDraft.title");
-    pub const LANDED_DRAFT_WRITER: Path = Path::new("LandedDraft.writer");
-    pub const LANDED_DRAFT_AT: Path = Path::new("LandedDraft.at");
-    pub const LANDED_DRAFT_CHAT: Path = Path::new("LandedDraft.chat");
-    pub const LANDED_DRAFT_GOAL: Path = Path::new("LandedDraft.goal");
-    pub const LANDED_DRAFT_READY: Path = Path::new("LandedDraft.ready");
-    pub const LANDED_DRAFT_TAIL: Path = Path::new("LandedDraft (tail)");
-    pub const DRAFTS_SUBJECT_PROJECT: Path = Path::new("DraftsSubject.project");
-    pub const DRAFTS_SUBJECT_TAIL: Path = Path::new("DraftsSubject (tail)");
     pub const FOLLOW_AT_AFTER: Path = Path::new("FollowAt.after");
     pub const FOLLOW_AT_TAIL: Path = Path::new("FollowAt (tail)");
     pub const FOLLOW_REASON_ACT_AFTER: Path = Path::new("FollowReasonAct.after");
@@ -3306,15 +3239,6 @@ pub mod paths {
     pub const FINDING_READ_PROJECT: Path = Path::new("FindingRead.project");
     pub const FINDING_READ_NUMBER: Path = Path::new("FindingRead.number");
     pub const FINDING_READ_TAIL: Path = Path::new("FindingRead (tail)");
-    pub const DRAFT_CHANGE_TAG: Path = Path::new("DraftChange (tag)");
-    pub const SET_DRAFT_PROJECT: Path = Path::new("SetDraft.project");
-    pub const SET_DRAFT_REPOSITORY: Path = Path::new("SetDraft.repository");
-    pub const SET_DRAFT_PATH: Path = Path::new("SetDraft.path");
-    pub const SET_DRAFT_CHANGE: Path = Path::new("SetDraft.change");
-    pub const SET_DRAFT_TAIL: Path = Path::new("SetDraft (tail)");
-    pub const DRAFT_REFUSAL_TAG: Path = Path::new("DraftRefusal (tag)");
-    pub const DRAFT_REFUSED_REASON: Path = Path::new("DraftRefused.reason");
-    pub const DRAFT_REFUSED_TAIL: Path = Path::new("DraftRefused (tail)");
     pub const FOLLOW_ACT_TAG: Path = Path::new("FollowAct (tag)");
     pub const FOLLOW_ACT_REQUEST_PROJECT: Path = Path::new("FollowActRequest.project");
     pub const FOLLOW_ACT_REQUEST_FOLLOW: Path = Path::new("FollowActRequest.follow");
@@ -4998,10 +4922,6 @@ pub mod paths {
     pub const PROJECT_CLASSES_ITEMS: Path = Path::new("ProjectClasses.items");
     pub const PROJECT_CLASSES_SETS: Path = Path::new("ProjectClasses.sets");
     pub const PROJECT_CLASSES_TAIL: Path = Path::new("ProjectClasses (tail)");
-    pub const DRAFTS_PANEL_PROJECT: Path = Path::new("DraftsPanel.project");
-    pub const DRAFTS_PANEL_DRAFTS: Path = Path::new("DraftsPanel.drafts");
-    pub const DRAFTS_PANEL_VERSION: Path = Path::new("DraftsPanel (version)");
-    pub const DRAFTS_PANEL_TAIL: Path = Path::new("DraftsPanel (tail)");
     pub const DEPENDENCY_PROJECT: Path = Path::new("Dependency.project");
     pub const DEPENDENCY_TAIL: Path = Path::new("Dependency (tail)");
     pub const DEPENDENCY_VIEW_NUMBER: Path = Path::new("DependencyView.number");
@@ -9967,253 +9887,6 @@ impl Record for DraftRepository {
     }
 }
 
-// Type: ReadyDraft.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ReadyDraft {
-    pub chat: Option<u64>,
-}
-
-// Record: ReadyDraft.
-impl ReadyDraft {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
-}
-
-impl Record for ReadyDraft {
-    type Limits = Limits;
-    const TAIL: Path = paths::READY_DRAFT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReadyDraft")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReadyDraft")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Optional { item: field::U64 }, &self.chat, limits, out, paths::READY_DRAFT_CHAT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            chat: field::read(field::Optional { item: field::U64 }, limits, reader, paths::READY_DRAFT_CHAT)?,
-        })
-    }
-}
-
-// Type: StartedDraft.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct StartedDraft {
-    pub goal: u64,
-}
-
-// Record: StartedDraft.
-impl StartedDraft {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for StartedDraft {
-    type Limits = Limits;
-    const TAIL: Path = paths::STARTED_DRAFT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StartedDraft")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StartedDraft")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.goal, limits, out, paths::STARTED_DRAFT_GOAL)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            goal: field::read(field::U64, limits, reader, paths::STARTED_DRAFT_GOAL)?,
-        })
-    }
-}
-
-// Type: LandedDraft.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct LandedDraft {
-    pub forge: u16,
-    pub owner: Box<[u8]>,
-    pub name: Box<[u8]>,
-    pub path: Box<[u8]>,
-    pub branch: Box<[u8]>,
-    pub commit: Box<[u8]>,
-    pub title: Box<[u8]>,
-    pub writer: u64,
-    pub at: u64,
-    pub chat: Option<u64>,
-    pub goal: Option<u64>,
-    pub ready: bool,
-}
-
-// Record: LandedDraft.
-impl LandedDraft {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(2),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landed_draft_owner) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landed_draft_name) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landed_draft_path) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landed_draft_branch) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landed_draft_commit) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landed_draft_title) },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 9 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 11 },
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 61;
-}
-
-impl Record for LandedDraft {
-    type Limits = Limits;
-    const TAIL: Path = paths::LANDED_DRAFT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandedDraft")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandedDraft")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U16, &self.forge, limits, out, paths::LANDED_DRAFT_FORGE)?;
-        field::write(field::Bytes { limit: limits.landed_draft_owner.min(CEILINGS.landed_draft_owner) }, &self.owner, limits, out, paths::LANDED_DRAFT_OWNER)?;
-        field::write(field::Bytes { limit: limits.landed_draft_name.min(CEILINGS.landed_draft_name) }, &self.name, limits, out, paths::LANDED_DRAFT_NAME)?;
-        field::write(field::Bytes { limit: limits.landed_draft_path.min(CEILINGS.landed_draft_path) }, &self.path, limits, out, paths::LANDED_DRAFT_PATH)?;
-        field::write(field::Bytes { limit: limits.landed_draft_branch.min(CEILINGS.landed_draft_branch) }, &self.branch, limits, out, paths::LANDED_DRAFT_BRANCH)?;
-        field::write(field::Bytes { limit: limits.landed_draft_commit.min(CEILINGS.landed_draft_commit) }, &self.commit, limits, out, paths::LANDED_DRAFT_COMMIT)?;
-        field::write(field::Bytes { limit: limits.landed_draft_title.min(CEILINGS.landed_draft_title) }, &self.title, limits, out, paths::LANDED_DRAFT_TITLE)?;
-        field::write(field::U64, &self.writer, limits, out, paths::LANDED_DRAFT_WRITER)?;
-        field::write(field::U64, &self.at, limits, out, paths::LANDED_DRAFT_AT)?;
-        field::write(field::Optional { item: field::U64 }, &self.chat, limits, out, paths::LANDED_DRAFT_CHAT)?;
-        field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::LANDED_DRAFT_GOAL)?;
-        field::write(field::Boolean, &self.ready, limits, out, paths::LANDED_DRAFT_READY)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            forge: field::read(field::U16, limits, reader, paths::LANDED_DRAFT_FORGE)?,
-            owner: field::read(field::Bytes { limit: limits.landed_draft_owner.min(CEILINGS.landed_draft_owner) }, limits, reader, paths::LANDED_DRAFT_OWNER)?,
-            name: field::read(field::Bytes { limit: limits.landed_draft_name.min(CEILINGS.landed_draft_name) }, limits, reader, paths::LANDED_DRAFT_NAME)?,
-            path: field::read(field::Bytes { limit: limits.landed_draft_path.min(CEILINGS.landed_draft_path) }, limits, reader, paths::LANDED_DRAFT_PATH)?,
-            branch: field::read(field::Bytes { limit: limits.landed_draft_branch.min(CEILINGS.landed_draft_branch) }, limits, reader, paths::LANDED_DRAFT_BRANCH)?,
-            commit: field::read(field::Bytes { limit: limits.landed_draft_commit.min(CEILINGS.landed_draft_commit) }, limits, reader, paths::LANDED_DRAFT_COMMIT)?,
-            title: field::read(field::Bytes { limit: limits.landed_draft_title.min(CEILINGS.landed_draft_title) }, limits, reader, paths::LANDED_DRAFT_TITLE)?,
-            writer: field::read(field::U64, limits, reader, paths::LANDED_DRAFT_WRITER)?,
-            at: field::read(field::U64, limits, reader, paths::LANDED_DRAFT_AT)?,
-            chat: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDED_DRAFT_CHAT)?,
-            goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDED_DRAFT_GOAL)?,
-            ready: field::read(field::Boolean, limits, reader, paths::LANDED_DRAFT_READY)?,
-        })
-    }
-}
-
-// Type: DraftsSubject.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DraftsSubject {
-    pub project: u32,
-}
-
-// Record: DraftsSubject.
-impl DraftsSubject {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
-}
-
-impl Record for DraftsSubject {
-    type Limits = Limits;
-    const TAIL: Path = paths::DRAFTS_SUBJECT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftsSubject")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftsSubject")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.project, limits, out, paths::DRAFTS_SUBJECT_PROJECT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::DRAFTS_SUBJECT_PROJECT)?,
-        })
-    }
-}
-
 // Type: FollowAt.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FollowAt {
@@ -10983,257 +10656,6 @@ impl Record for FindingRead {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::FINDING_READ_PROJECT)?,
             number: field::read(field::U32, limits, reader, paths::FINDING_READ_NUMBER)?,
-        })
-    }
-}
-
-// Type: DraftChange.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum DraftChange {
-    Ready(ReadyDraft),
-    NotReady,
-    Started(StartedDraft),
-}
-
-// Record: DraftChange.
-impl DraftChange {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("ReadyDraft"),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Named("StartedDraft"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
-}
-
-impl Record for DraftChange {
-    type Limits = Limits;
-    const TAIL: Path = paths::DRAFT_CHANGE_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftChange")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftChange")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Ready(value) => { field::put(out, &[0], paths::DRAFT_CHANGE_TAG)?; value.write(limits, out) },
-            Self::NotReady => field::put(out, &[1], paths::DRAFT_CHANGE_TAG),
-            Self::Started(value) => { field::put(out, &[2], paths::DRAFT_CHANGE_TAG)?; value.write(limits, out) },
-        }
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::DRAFT_CHANGE_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Ready(ReadyDraft::read(limits, reader)?)),
-            1 => Ok(Self::NotReady),
-            2 => Ok(Self::Started(StartedDraft::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::DRAFT_CHANGE_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
-// Type: SetDraft.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct SetDraft {
-    pub project: u32,
-    pub repository: Option<DraftRepository>,
-    pub path: Box<[u8]>,
-    pub change: DraftChange,
-}
-
-// Record: SetDraft.
-impl SetDraft {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("DraftRepository"),
-        skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, set_draft_path) },
-        skein_codec::bounds::Node::Named("DraftChange"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 4] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 27;
-}
-
-impl Record for SetDraft {
-    type Limits = Limits;
-    const TAIL: Path = paths::SET_DRAFT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SetDraft")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SetDraft")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.project, limits, out, paths::SET_DRAFT_PROJECT)?;
-        field::write(field::Optional { item: field::Nested }, &self.repository, limits, out, paths::SET_DRAFT_REPOSITORY)?;
-        field::write(field::Bytes { limit: limits.set_draft_path.min(CEILINGS.set_draft_path) }, &self.path, limits, out, paths::SET_DRAFT_PATH)?;
-        field::write(field::Nested, &self.change, limits, out, paths::SET_DRAFT_CHANGE)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::SET_DRAFT_PROJECT)?,
-            repository: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SET_DRAFT_REPOSITORY)?,
-            path: field::read(field::Bytes { limit: limits.set_draft_path.min(CEILINGS.set_draft_path) }, limits, reader, paths::SET_DRAFT_PATH)?,
-            change: field::read(field::Nested, limits, reader, paths::SET_DRAFT_CHANGE)?,
-        })
-    }
-}
-
-// Type: DraftRefusal.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum DraftRefusal {
-    NoRepository,
-    Path,
-    Missing,
-    NotAFile,
-    Unreachable,
-    Unknown,
-    Full,
-}
-
-// Record: DraftRefusal.
-impl DraftRefusal {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
-}
-
-impl Record for DraftRefusal {
-    type Limits = Limits;
-    const TAIL: Path = paths::DRAFT_REFUSAL_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftRefusal")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftRefusal")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::NoRepository => field::put(out, &[0], paths::DRAFT_REFUSAL_TAG),
-            Self::Path => field::put(out, &[1], paths::DRAFT_REFUSAL_TAG),
-            Self::Missing => field::put(out, &[2], paths::DRAFT_REFUSAL_TAG),
-            Self::NotAFile => field::put(out, &[3], paths::DRAFT_REFUSAL_TAG),
-            Self::Unreachable => field::put(out, &[4], paths::DRAFT_REFUSAL_TAG),
-            Self::Unknown => field::put(out, &[5], paths::DRAFT_REFUSAL_TAG),
-            Self::Full => field::put(out, &[6], paths::DRAFT_REFUSAL_TAG),
-        }
-    }
-
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::DRAFT_REFUSAL_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::NoRepository),
-            1 => Ok(Self::Path),
-            2 => Ok(Self::Missing),
-            3 => Ok(Self::NotAFile),
-            4 => Ok(Self::Unreachable),
-            5 => Ok(Self::Unknown),
-            6 => Ok(Self::Full),
-            7..=u8::MAX => Err(Problem { path: paths::DRAFT_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
-// Type: DraftRefused.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DraftRefused {
-    pub reason: DraftRefusal,
-}
-
-// Record: DraftRefused.
-impl DraftRefused {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("DraftRefusal"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
-}
-
-impl Record for DraftRefused {
-    type Limits = Limits;
-    const TAIL: Path = paths::DRAFT_REFUSED_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftRefused")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftRefused")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.reason, limits, out, paths::DRAFT_REFUSED_REASON)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            reason: field::read(field::Nested, limits, reader, paths::DRAFT_REFUSED_REASON)?,
         })
     }
 }
@@ -16894,7 +16316,6 @@ pub enum Request {
     SetAway(SetAway),
     Overturn(Overturn),
     TryAccount(TryAccount),
-    SetDraft(SetDraft),
     FollowAct(FollowActRequest),
     AddDevice(AddDevice),
     RemoveDevice(RemoveDevice),
@@ -16934,7 +16355,6 @@ impl Request {
         skein_codec::bounds::Node::Named("SetAway"),
         skein_codec::bounds::Node::Named("Overturn"),
         skein_codec::bounds::Node::Named("TryAccount"),
-        skein_codec::bounds::Node::Named("SetDraft"),
         skein_codec::bounds::Node::Named("FollowActRequest"),
         skein_codec::bounds::Node::Named("AddDevice"),
         skein_codec::bounds::Node::Named("RemoveDevice"),
@@ -16952,7 +16372,7 @@ impl Request {
         skein_codec::bounds::Node::Named("Attend"),
         skein_codec::bounds::Node::Named("WriteWays"),
         skein_codec::bounds::Node::Named("StartChat"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -16999,24 +16419,23 @@ impl Record for Request {
             Self::SetAway(value) => { field::put(out, &[14], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::Overturn(value) => { field::put(out, &[15], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::TryAccount(value) => { field::put(out, &[16], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::SetDraft(value) => { field::put(out, &[17], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::FollowAct(value) => { field::put(out, &[18], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::AddDevice(value) => { field::put(out, &[19], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::RemoveDevice(value) => { field::put(out, &[20], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::FileFinding(value) => { field::put(out, &[21], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::HandFinding(value) => { field::put(out, &[22], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::TriageFinding(value) => { field::put(out, &[23], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::TierAct(value) => { field::put(out, &[24], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::OpenChange(value) => { field::put(out, &[25], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::Checkpoint => field::put(out, &[26], paths::REQUEST_TAG),
-            Self::StartWork(value) => { field::put(out, &[27], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::MoveWork(value) => { field::put(out, &[28], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::AcceptOffer(value) => { field::put(out, &[29], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::LinkClient(value) => { field::put(out, &[30], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::LinkAccount(value) => { field::put(out, &[31], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::Attend(value) => { field::put(out, &[32], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::WriteWays(value) => { field::put(out, &[33], paths::REQUEST_TAG)?; value.write(limits, out) },
-            Self::StartChat(value) => { field::put(out, &[34], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::FollowAct(value) => { field::put(out, &[17], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::AddDevice(value) => { field::put(out, &[18], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::RemoveDevice(value) => { field::put(out, &[19], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::FileFinding(value) => { field::put(out, &[20], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::HandFinding(value) => { field::put(out, &[21], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::TriageFinding(value) => { field::put(out, &[22], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::TierAct(value) => { field::put(out, &[23], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::OpenChange(value) => { field::put(out, &[24], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::Checkpoint => field::put(out, &[25], paths::REQUEST_TAG),
+            Self::StartWork(value) => { field::put(out, &[26], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::MoveWork(value) => { field::put(out, &[27], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::AcceptOffer(value) => { field::put(out, &[28], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::LinkClient(value) => { field::put(out, &[29], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::LinkAccount(value) => { field::put(out, &[30], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::Attend(value) => { field::put(out, &[31], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::WriteWays(value) => { field::put(out, &[32], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::StartChat(value) => { field::put(out, &[33], paths::REQUEST_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -17040,25 +16459,24 @@ impl Record for Request {
             14 => Ok(Self::SetAway(SetAway::read(limits, reader)?)),
             15 => Ok(Self::Overturn(Overturn::read(limits, reader)?)),
             16 => Ok(Self::TryAccount(TryAccount::read(limits, reader)?)),
-            17 => Ok(Self::SetDraft(SetDraft::read(limits, reader)?)),
-            18 => Ok(Self::FollowAct(FollowActRequest::read(limits, reader)?)),
-            19 => Ok(Self::AddDevice(AddDevice::read(limits, reader)?)),
-            20 => Ok(Self::RemoveDevice(RemoveDevice::read(limits, reader)?)),
-            21 => Ok(Self::FileFinding(FileFinding::read(limits, reader)?)),
-            22 => Ok(Self::HandFinding(HandFinding::read(limits, reader)?)),
-            23 => Ok(Self::TriageFinding(TriageFinding::read(limits, reader)?)),
-            24 => Ok(Self::TierAct(TierActRequest::read(limits, reader)?)),
-            25 => Ok(Self::OpenChange(OpenChange::read(limits, reader)?)),
-            26 => Ok(Self::Checkpoint),
-            27 => Ok(Self::StartWork(StartWork::read(limits, reader)?)),
-            28 => Ok(Self::MoveWork(MoveWork::read(limits, reader)?)),
-            29 => Ok(Self::AcceptOffer(AcceptOffer::read(limits, reader)?)),
-            30 => Ok(Self::LinkClient(LinkClient::read(limits, reader)?)),
-            31 => Ok(Self::LinkAccount(LinkAccount::read(limits, reader)?)),
-            32 => Ok(Self::Attend(Attend::read(limits, reader)?)),
-            33 => Ok(Self::WriteWays(WriteWays::read(limits, reader)?)),
-            34 => Ok(Self::StartChat(StartChat::read(limits, reader)?)),
-            35..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
+            17 => Ok(Self::FollowAct(FollowActRequest::read(limits, reader)?)),
+            18 => Ok(Self::AddDevice(AddDevice::read(limits, reader)?)),
+            19 => Ok(Self::RemoveDevice(RemoveDevice::read(limits, reader)?)),
+            20 => Ok(Self::FileFinding(FileFinding::read(limits, reader)?)),
+            21 => Ok(Self::HandFinding(HandFinding::read(limits, reader)?)),
+            22 => Ok(Self::TriageFinding(TriageFinding::read(limits, reader)?)),
+            23 => Ok(Self::TierAct(TierActRequest::read(limits, reader)?)),
+            24 => Ok(Self::OpenChange(OpenChange::read(limits, reader)?)),
+            25 => Ok(Self::Checkpoint),
+            26 => Ok(Self::StartWork(StartWork::read(limits, reader)?)),
+            27 => Ok(Self::MoveWork(MoveWork::read(limits, reader)?)),
+            28 => Ok(Self::AcceptOffer(AcceptOffer::read(limits, reader)?)),
+            29 => Ok(Self::LinkClient(LinkClient::read(limits, reader)?)),
+            30 => Ok(Self::LinkAccount(LinkAccount::read(limits, reader)?)),
+            31 => Ok(Self::Attend(Attend::read(limits, reader)?)),
+            32 => Ok(Self::WriteWays(WriteWays::read(limits, reader)?)),
+            33 => Ok(Self::StartChat(StartChat::read(limits, reader)?)),
+            34..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -32283,7 +31701,6 @@ pub enum Watch {
     Trials,
     Approvals,
     Ways(WaysSubject),
-    Drafts(DraftsSubject),
     Follows(FollowsSubject),
     Devices,
     Findings(FindingsSubject),
@@ -32307,14 +31724,13 @@ impl Watch {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("WaysSubject"),
-        skein_codec::bounds::Node::Named("DraftsSubject"),
         skein_codec::bounds::Node::Named("FollowsSubject"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("FindingsSubject"),
         skein_codec::bounds::Node::Named("CopySubject"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("ChatsSubject"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -32356,13 +31772,12 @@ impl Record for Watch {
             Self::Trials => field::put(out, &[9], paths::WATCH_TAG),
             Self::Approvals => field::put(out, &[10], paths::WATCH_TAG),
             Self::Ways(value) => { field::put(out, &[11], paths::WATCH_TAG)?; value.write(limits, out) },
-            Self::Drafts(value) => { field::put(out, &[12], paths::WATCH_TAG)?; value.write(limits, out) },
-            Self::Follows(value) => { field::put(out, &[13], paths::WATCH_TAG)?; value.write(limits, out) },
-            Self::Devices => field::put(out, &[14], paths::WATCH_TAG),
-            Self::Findings(value) => { field::put(out, &[15], paths::WATCH_TAG)?; value.write(limits, out) },
-            Self::Copy(value) => { field::put(out, &[16], paths::WATCH_TAG)?; value.write(limits, out) },
-            Self::Offers => field::put(out, &[17], paths::WATCH_TAG),
-            Self::Chats(value) => { field::put(out, &[18], paths::WATCH_TAG)?; value.write(limits, out) },
+            Self::Follows(value) => { field::put(out, &[12], paths::WATCH_TAG)?; value.write(limits, out) },
+            Self::Devices => field::put(out, &[13], paths::WATCH_TAG),
+            Self::Findings(value) => { field::put(out, &[14], paths::WATCH_TAG)?; value.write(limits, out) },
+            Self::Copy(value) => { field::put(out, &[15], paths::WATCH_TAG)?; value.write(limits, out) },
+            Self::Offers => field::put(out, &[16], paths::WATCH_TAG),
+            Self::Chats(value) => { field::put(out, &[17], paths::WATCH_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -32381,14 +31796,13 @@ impl Record for Watch {
             9 => Ok(Self::Trials),
             10 => Ok(Self::Approvals),
             11 => Ok(Self::Ways(WaysSubject::read(limits, reader)?)),
-            12 => Ok(Self::Drafts(DraftsSubject::read(limits, reader)?)),
-            13 => Ok(Self::Follows(FollowsSubject::read(limits, reader)?)),
-            14 => Ok(Self::Devices),
-            15 => Ok(Self::Findings(FindingsSubject::read(limits, reader)?)),
-            16 => Ok(Self::Copy(CopySubject::read(limits, reader)?)),
-            17 => Ok(Self::Offers),
-            18 => Ok(Self::Chats(ChatsSubject::read(limits, reader)?)),
-            19..=u8::MAX => Err(Problem { path: paths::WATCH_TAG, reason: skein_codec::Reason::Tag }),
+            12 => Ok(Self::Follows(FollowsSubject::read(limits, reader)?)),
+            13 => Ok(Self::Devices),
+            14 => Ok(Self::Findings(FindingsSubject::read(limits, reader)?)),
+            15 => Ok(Self::Copy(CopySubject::read(limits, reader)?)),
+            16 => Ok(Self::Offers),
+            17 => Ok(Self::Chats(ChatsSubject::read(limits, reader)?)),
+            18..=u8::MAX => Err(Problem { path: paths::WATCH_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -40748,8 +40162,6 @@ pub enum Outcome {
     OverturnRefused(OverturnRefused),
     Tried,
     NotTheirs,
-    Drafted(LandedDraft),
-    DraftRefused(DraftRefused),
     Follow(FollowOutcome),
     DeviceAdded(DeviceAdded),
     DeviceRemoved,
@@ -40807,8 +40219,6 @@ impl Outcome {
         skein_codec::bounds::Node::Named("OverturnRefused"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Named("LandedDraft"),
-        skein_codec::bounds::Node::Named("DraftRefused"),
         skein_codec::bounds::Node::Named("FollowOutcome"),
         skein_codec::bounds::Node::Named("DeviceAdded"),
         skein_codec::bounds::Node::Scalar(0),
@@ -40834,7 +40244,7 @@ impl Outcome {
         skein_codec::bounds::Node::Named("OfferStarted"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("WaysRefused"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -40891,33 +40301,31 @@ impl Record for Outcome {
             Self::OverturnRefused(value) => { field::put(out, &[24], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::Tried => field::put(out, &[25], paths::OUTCOME_TAG),
             Self::NotTheirs => field::put(out, &[26], paths::OUTCOME_TAG),
-            Self::Drafted(value) => { field::put(out, &[27], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::DraftRefused(value) => { field::put(out, &[28], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Follow(value) => { field::put(out, &[29], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::DeviceAdded(value) => { field::put(out, &[30], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::DeviceRemoved => field::put(out, &[31], paths::OUTCOME_TAG),
-            Self::DeviceRefused(value) => { field::put(out, &[32], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Filed(value) => { field::put(out, &[33], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Handed => field::put(out, &[34], paths::OUTCOME_TAG),
-            Self::Triaged(value) => { field::put(out, &[35], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::FindingRefused(value) => { field::put(out, &[36], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Tier(value) => { field::put(out, &[37], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Opened(value) => { field::put(out, &[38], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::OpenRefused(value) => { field::put(out, &[39], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Checkpointed(value) => { field::put(out, &[40], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::CheckpointRefused(value) => { field::put(out, &[41], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Started(value) => { field::put(out, &[42], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::WorkRefused(value) => { field::put(out, &[43], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Unread => field::put(out, &[44], paths::OUTCOME_TAG),
-            Self::WorkMoved(value) => { field::put(out, &[45], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::OfferLanding(value) => { field::put(out, &[46], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::LandRefused(value) => { field::put(out, &[47], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::LinkClientKept => field::put(out, &[48], paths::OUTCOME_TAG),
-            Self::Linked(value) => { field::put(out, &[49], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::LinkRefused(value) => { field::put(out, &[50], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::OfferStarted(value) => { field::put(out, &[51], paths::OUTCOME_TAG)?; value.write(limits, out) },
-            Self::Attended => field::put(out, &[52], paths::OUTCOME_TAG),
-            Self::WaysRefused(value) => { field::put(out, &[53], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Follow(value) => { field::put(out, &[27], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::DeviceAdded(value) => { field::put(out, &[28], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::DeviceRemoved => field::put(out, &[29], paths::OUTCOME_TAG),
+            Self::DeviceRefused(value) => { field::put(out, &[30], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Filed(value) => { field::put(out, &[31], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Handed => field::put(out, &[32], paths::OUTCOME_TAG),
+            Self::Triaged(value) => { field::put(out, &[33], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::FindingRefused(value) => { field::put(out, &[34], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Tier(value) => { field::put(out, &[35], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Opened(value) => { field::put(out, &[36], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::OpenRefused(value) => { field::put(out, &[37], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Checkpointed(value) => { field::put(out, &[38], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::CheckpointRefused(value) => { field::put(out, &[39], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Started(value) => { field::put(out, &[40], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::WorkRefused(value) => { field::put(out, &[41], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Unread => field::put(out, &[42], paths::OUTCOME_TAG),
+            Self::WorkMoved(value) => { field::put(out, &[43], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::OfferLanding(value) => { field::put(out, &[44], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::LandRefused(value) => { field::put(out, &[45], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::LinkClientKept => field::put(out, &[46], paths::OUTCOME_TAG),
+            Self::Linked(value) => { field::put(out, &[47], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::LinkRefused(value) => { field::put(out, &[48], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::OfferStarted(value) => { field::put(out, &[49], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Attended => field::put(out, &[50], paths::OUTCOME_TAG),
+            Self::WaysRefused(value) => { field::put(out, &[51], paths::OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -40951,34 +40359,32 @@ impl Record for Outcome {
             24 => Ok(Self::OverturnRefused(OverturnRefused::read(limits, reader)?)),
             25 => Ok(Self::Tried),
             26 => Ok(Self::NotTheirs),
-            27 => Ok(Self::Drafted(LandedDraft::read(limits, reader)?)),
-            28 => Ok(Self::DraftRefused(DraftRefused::read(limits, reader)?)),
-            29 => Ok(Self::Follow(FollowOutcome::read(limits, reader)?)),
-            30 => Ok(Self::DeviceAdded(DeviceAdded::read(limits, reader)?)),
-            31 => Ok(Self::DeviceRemoved),
-            32 => Ok(Self::DeviceRefused(DeviceRefused::read(limits, reader)?)),
-            33 => Ok(Self::Filed(Filed::read(limits, reader)?)),
-            34 => Ok(Self::Handed),
-            35 => Ok(Self::Triaged(Triaged::read(limits, reader)?)),
-            36 => Ok(Self::FindingRefused(FindingRefused::read(limits, reader)?)),
-            37 => Ok(Self::Tier(TierOutcome::read(limits, reader)?)),
-            38 => Ok(Self::Opened(Opened::read(limits, reader)?)),
-            39 => Ok(Self::OpenRefused(OpenRefused::read(limits, reader)?)),
-            40 => Ok(Self::Checkpointed(Checkpointed::read(limits, reader)?)),
-            41 => Ok(Self::CheckpointRefused(CheckpointRefused::read(limits, reader)?)),
-            42 => Ok(Self::Started(Started::read(limits, reader)?)),
-            43 => Ok(Self::WorkRefused(WorkRefused::read(limits, reader)?)),
-            44 => Ok(Self::Unread),
-            45 => Ok(Self::WorkMoved(WorkMoved::read(limits, reader)?)),
-            46 => Ok(Self::OfferLanding(OfferLanding::read(limits, reader)?)),
-            47 => Ok(Self::LandRefused(LandRefused::read(limits, reader)?)),
-            48 => Ok(Self::LinkClientKept),
-            49 => Ok(Self::Linked(Linked::read(limits, reader)?)),
-            50 => Ok(Self::LinkRefused(LinkRefused::read(limits, reader)?)),
-            51 => Ok(Self::OfferStarted(OfferStarted::read(limits, reader)?)),
-            52 => Ok(Self::Attended),
-            53 => Ok(Self::WaysRefused(WaysRefused::read(limits, reader)?)),
-            54..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            27 => Ok(Self::Follow(FollowOutcome::read(limits, reader)?)),
+            28 => Ok(Self::DeviceAdded(DeviceAdded::read(limits, reader)?)),
+            29 => Ok(Self::DeviceRemoved),
+            30 => Ok(Self::DeviceRefused(DeviceRefused::read(limits, reader)?)),
+            31 => Ok(Self::Filed(Filed::read(limits, reader)?)),
+            32 => Ok(Self::Handed),
+            33 => Ok(Self::Triaged(Triaged::read(limits, reader)?)),
+            34 => Ok(Self::FindingRefused(FindingRefused::read(limits, reader)?)),
+            35 => Ok(Self::Tier(TierOutcome::read(limits, reader)?)),
+            36 => Ok(Self::Opened(Opened::read(limits, reader)?)),
+            37 => Ok(Self::OpenRefused(OpenRefused::read(limits, reader)?)),
+            38 => Ok(Self::Checkpointed(Checkpointed::read(limits, reader)?)),
+            39 => Ok(Self::CheckpointRefused(CheckpointRefused::read(limits, reader)?)),
+            40 => Ok(Self::Started(Started::read(limits, reader)?)),
+            41 => Ok(Self::WorkRefused(WorkRefused::read(limits, reader)?)),
+            42 => Ok(Self::Unread),
+            43 => Ok(Self::WorkMoved(WorkMoved::read(limits, reader)?)),
+            44 => Ok(Self::OfferLanding(OfferLanding::read(limits, reader)?)),
+            45 => Ok(Self::LandRefused(LandRefused::read(limits, reader)?)),
+            46 => Ok(Self::LinkClientKept),
+            47 => Ok(Self::Linked(Linked::read(limits, reader)?)),
+            48 => Ok(Self::LinkRefused(LinkRefused::read(limits, reader)?)),
+            49 => Ok(Self::OfferStarted(OfferStarted::read(limits, reader)?)),
+            50 => Ok(Self::Attended),
+            51 => Ok(Self::WaysRefused(WaysRefused::read(limits, reader)?)),
+            52..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -42831,63 +42237,6 @@ impl Record for ProjectClasses {
         Ok(Self {
             items: field::read(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 8, item: field::Nested }, limits, reader, paths::PROJECT_CLASSES_ITEMS)?,
             sets: field::read(field::Sequence { limit: limits.project_classes_sets.min(CEILINGS.project_classes_sets), minimum: 9, item: field::Nested }, limits, reader, paths::PROJECT_CLASSES_SETS)?,
-        })
-    }
-}
-
-// Type: DraftsPanel.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DraftsPanel {
-    pub project: u32,
-    pub drafts: List<LandedDraft>,
-}
-
-// Record: DraftsPanel.
-impl DraftsPanel {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("LandedDraft"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, drafts_panel_drafts), item: 1, size: size_of::<LandedDraft>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
-}
-
-impl Record for DraftsPanel {
-    type Limits = Limits;
-    const TAIL: Path = paths::DRAFTS_PANEL_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftsPanel")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DraftsPanel")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::put(out, &VERSION.to_be_bytes(), paths::DRAFTS_PANEL_VERSION)?;
-        field::write(field::U32, &self.project, limits, out, paths::DRAFTS_PANEL_PROJECT)?;
-        field::write(field::Sequence { limit: limits.drafts_panel_drafts.min(CEILINGS.drafts_panel_drafts), minimum: 45, item: field::Nested }, &self.drafts, limits, out, paths::DRAFTS_PANEL_DRAFTS)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        field::version(reader, VERSION, paths::DRAFTS_PANEL_VERSION)?;
-        Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::DRAFTS_PANEL_PROJECT)?,
-            drafts: field::read(field::Sequence { limit: limits.drafts_panel_drafts.min(CEILINGS.drafts_panel_drafts), minimum: 45, item: field::Nested }, limits, reader, paths::DRAFTS_PANEL_DRAFTS)?,
         })
     }
 }
@@ -45412,12 +44761,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DocumentsVersionsAnswer", nodes: DocumentsVersionsAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsVersionsPage", nodes: DocumentsVersionsPage::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsVersionsRead", nodes: DocumentsVersionsRead::SHAPE },
-    skein_codec::bounds::Declaration { name: "DraftChange", nodes: DraftChange::SHAPE },
-    skein_codec::bounds::Declaration { name: "DraftRefusal", nodes: DraftRefusal::SHAPE },
-    skein_codec::bounds::Declaration { name: "DraftRefused", nodes: DraftRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "DraftRepository", nodes: DraftRepository::SHAPE },
-    skein_codec::bounds::Declaration { name: "DraftsPanel", nodes: DraftsPanel::SHAPE },
-    skein_codec::bounds::Declaration { name: "DraftsSubject", nodes: DraftsSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "EndRefusal", nodes: EndRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "EndRefused", nodes: EndRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "Escalate", nodes: Escalate::SHAPE },
@@ -45618,7 +44962,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LandRefusal", nodes: LandRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "LandRefused", nodes: LandRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "Landed", nodes: Landed::SHAPE },
-    skein_codec::bounds::Declaration { name: "LandedDraft", nodes: LandedDraft::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingExact", nodes: LandingExact::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingHold", nodes: LandingHold::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingLast", nodes: LandingLast::SHAPE },
@@ -45764,7 +45107,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Reached", nodes: Reached::SHAPE },
     skein_codec::bounds::Declaration { name: "Read", nodes: Read::SHAPE },
     skein_codec::bounds::Declaration { name: "Reading", nodes: Reading::SHAPE },
-    skein_codec::bounds::Declaration { name: "ReadyDraft", nodes: ReadyDraft::SHAPE },
     skein_codec::bounds::Declaration { name: "Reason", nodes: Reason::SHAPE },
     skein_codec::bounds::Declaration { name: "Receipted", nodes: Receipted::SHAPE },
     skein_codec::bounds::Declaration { name: "RecipeChanged", nodes: RecipeChanged::SHAPE },
@@ -45802,7 +45144,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "SearchSelection", nodes: SearchSelection::SHAPE },
     skein_codec::bounds::Declaration { name: "SearchTests", nodes: SearchTests::SHAPE },
     skein_codec::bounds::Declaration { name: "SetAway", nodes: SetAway::SHAPE },
-    skein_codec::bounds::Declaration { name: "SetDraft", nodes: SetDraft::SHAPE },
     skein_codec::bounds::Declaration { name: "SetUp", nodes: SetUp::SHAPE },
     skein_codec::bounds::Declaration { name: "SetUpBinary", nodes: SetUpBinary::SHAPE },
     skein_codec::bounds::Declaration { name: "SetUpFailed", nodes: SetUpFailed::SHAPE },
@@ -45840,7 +45181,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "StartRefused", nodes: StartRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "StartWork", nodes: StartWork::SHAPE },
     skein_codec::bounds::Declaration { name: "Started", nodes: Started::SHAPE },
-    skein_codec::bounds::Declaration { name: "StartedDraft", nodes: StartedDraft::SHAPE },
     skein_codec::bounds::Declaration { name: "StartsWith", nodes: StartsWith::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusBrief", nodes: StatusBrief::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusPurpose", nodes: StatusPurpose::SHAPE },
@@ -45975,12 +45315,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.dismiss_making_name,
     CEILINGS.draft_repository_owner,
     CEILINGS.draft_repository_name,
-    CEILINGS.landed_draft_owner,
-    CEILINGS.landed_draft_name,
-    CEILINGS.landed_draft_path,
-    CEILINGS.landed_draft_branch,
-    CEILINGS.landed_draft_commit,
-    CEILINGS.landed_draft_title,
     CEILINGS.follow_reason_act_reason,
     CEILINGS.follow_merge_act_afters,
     CEILINGS.follow_outcome_refusal_some,
@@ -45990,7 +45324,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.finding_areas_areas,
     CEILINGS.finding_areas_areas_item,
     CEILINGS.finding_words_field,
-    CEILINGS.set_draft_path,
     CEILINGS.add_device_endpoint,
     CEILINGS.add_device_label,
     CEILINGS.device_row_label,
@@ -46368,7 +45701,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.path_set_patterns_item,
     CEILINGS.project_classes_items,
     CEILINGS.project_classes_sets,
-    CEILINGS.drafts_panel_drafts,
     CEILINGS.follow_source_branch,
     CEILINGS.follow_source_paths,
     CEILINGS.follow_source_paths_item,

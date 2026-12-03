@@ -2,13 +2,27 @@
 use super::Status;
 use crate::owner::Owner;
 use crate::pages::{Request, Root, attention, changes, task};
-use jig_client::{Handle, Latest, State, Told, Watchable, contract as c};
-use skein_lib::{List, Queue, Set, Wall};
+use alloc::boxed::Box;
+use jig_client::{Client, Handle, Latest, State, Told, Watchable, contract as c};
+use skein_lib::{Duration, List, Map, Queue, Set, Time, Wall, bytes::copy_of, earliest};
 use temper_client_protocol_wire::v1::{ChangesPanel, LandingStep, ProjectStatus, Way};
+
+const LINGER: Duration = Duration::from_secs(60);
+const WIDE_ROWS: u32 = 5;
+const NARROW_ROWS: u32 = 3;
 
 #[derive(Debug)]
 pub(super) struct Reads {
     summary: Option<Handle>,
+    // Last usable summary's live names, plus names still lingering, in display order.
+    names: Map<(bool, Box<[u8]>), Remembered>,
+    expiry: Option<Time>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Remembered {
+    mark: u8,
+    until: Option<Time>,
 }
 
 impl Reads {
@@ -19,7 +33,7 @@ impl Reads {
             handle,
             subject: Watchable::Jig(c::Subject::Summary { project }),
         }));
-        Self { summary: Some(handle) }
+        Self { summary: Some(handle), names: Map::uncapped(), expiry: None }
     }
 
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
@@ -28,7 +42,7 @@ impl Reads {
         }
     }
 
-    pub(super) fn told(&mut self, told: &Told, out: &mut Queue<Request>) -> bool {
+    pub(super) fn told(&mut self, told: &Told, client: &Client, now: Time, out: &mut Queue<Request>) -> bool {
         let (handle, ended) = match told {
             Told::Changed { handle } => (*handle, false),
             Told::Ended { handle, .. } => (*handle, true),
@@ -46,8 +60,60 @@ impl Reads {
         if ended {
             self.leave(out);
             self.summary = None;
+            self.names = Map::uncapped();
+            self.expiry = None;
+        } else if let Some(summary) = summary(client.document(handle)) {
+            self.accept(summary, now);
         }
         true
+    }
+
+    fn accept(&mut self, summary: &c::ProjectSummary, now: Time) {
+        let mut next = Map::uncapped();
+        for name in &summary.names {
+            if name.count > 0 {
+                let key = (name.name.as_ref() == b"job", name.name.clone());
+                next.insert(key, Remembered { mark: name.mark, until: None }).expect("live names fit");
+            }
+        }
+        self.expiry = None;
+        for (key, previous) in &self.names {
+            if !next.contains_key(key) {
+                let until = previous.until.unwrap_or(now.saturating_add(LINGER));
+                if until > now {
+                    next.insert(key.clone(), Remembered { mark: previous.mark, until: Some(until) })
+                        .expect("remembered names fit");
+                    self.expiry = earliest(self.expiry, Some(until));
+                }
+            }
+        }
+        self.names = next;
+    }
+
+    pub(super) const fn next_deadline(&self) -> Option<Time> {
+        self.expiry
+    }
+
+    pub(super) fn fire(&mut self, now: Time) -> bool {
+        let Some(at) = self.expiry else { return false };
+        if at > now {
+            return false;
+        }
+        self.expiry = None;
+        let mut expired = List::uncapped();
+        for (key, name) in &self.names {
+            if let Some(until) = name.until {
+                if until <= now {
+                    expired.push(key.clone()).expect("remembered names fit");
+                } else {
+                    self.expiry = earliest(self.expiry, Some(until));
+                }
+            }
+        }
+        for key in &expired {
+            self.names.remove(key);
+        }
+        !expired.is_empty()
     }
 }
 
@@ -76,10 +142,17 @@ pub struct Tiles {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Running {
     pub count: u64,
-    pub names: List<c::SummaryName>,
-    pub other: u64,
+    pub names: List<NameRow>,
+    pub wide_other: u64,
+    pub narrow_other: u64,
     pub queued: u32,
     pub idle: u32,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct NameRow {
+    pub name: c::SummaryName,
+    pub wide_only: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -157,9 +230,12 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
     };
     let blocked_too_large = root.pages().needs().project_too_large(client, project).or(running_too_large);
     let summary = summary(document);
-    let running = match summary {
-        Some(summary) => Some(running(summary)),
-        None => None,
+    let running = if let Some(summary) = summary
+        && let Some(reads) = reads
+    {
+        Some(running(summary, reads))
+    } else {
+        None
     };
     let inbox = match &root.pages().needs().project {
         Some(watch) if watch.number == project && !watch.ended => watch.latest(root.client()),
@@ -230,21 +306,61 @@ fn landing_queue(panel: &ChangesPanel) -> LandingQueue {
     LandingQueue { waiting: 0, activity: None }
 }
 
-fn running(summary: &c::ProjectSummary) -> Running {
-    let take = if summary.names.len() > 5 { 4 } else { summary.names.len() };
-    let mut names = List::with_capacity(take);
-    let mut count = 0_u64;
-    let mut other = 0_u64;
+fn running(summary: &c::ProjectSummary, reads: &Reads) -> Running {
+    let mut live = 0_u32;
     for name in &summary.names {
-        let n = u64::from(name.count);
-        count = count.checked_add(n).expect("summary names' counts fit u64");
-        if names.len() < take {
-            names.push(name.clone()).expect("only the first names");
-        } else {
-            other = other.checked_add(n).expect("summary names' counts fit u64");
+        if name.count > 0 {
+            live = live.checked_add(1).expect("live names fit");
         }
     }
-    Running { count, names, other, queued: summary.queued, idle: summary.idle }
+    let wide = name_slots(live, WIDE_ROWS);
+    let narrow = name_slots(live, NARROW_ROWS);
+    let mut ordered = Map::with_capacity(WIDE_ROWS);
+    let mut count = 0_u64;
+    let mut wide_other = 0_u64;
+    let mut narrow_other = 0_u64;
+    // The wire already ranks live names by count, with byte-order ties.
+    for name in &summary.names {
+        if name.count == 0 {
+            continue;
+        }
+        let n = u64::from(name.count);
+        count = count.checked_add(n).expect("summary names' counts fit u64");
+        let wide_only = ordered.len() >= narrow;
+        if wide_only {
+            narrow_other = narrow_other.checked_add(n).expect("summary names' counts fit u64");
+        }
+        if ordered.len() < wide {
+            let key = (name.name.as_ref() == b"job", name.name.as_ref());
+            ordered.insert(key, (name.count, name.mark, wide_only)).expect("wide name slots");
+        } else {
+            wide_other = wide_other.checked_add(n).expect("summary names' counts fit u64");
+        }
+    }
+    // Both cuts give live names first claim on their slots, then take zeros in display order.
+    for ((job, name), remembered) in &reads.names {
+        if ordered.len() >= wide {
+            break;
+        }
+        if remembered.until.is_some() {
+            let wide_only = ordered.len() >= narrow;
+            ordered.insert((*job, name.as_ref()), (0, remembered.mark, wide_only)).expect("spare wide name slots");
+        }
+    }
+    let mut names = List::with_capacity(ordered.len());
+    for ((_, name), (count, mark, wide_only)) in &ordered {
+        names
+            .push(NameRow {
+                name: c::SummaryName { name: copy_of(name), count: *count, mark: *mark },
+                wide_only: *wide_only,
+            })
+            .expect("ordered rows fit");
+    }
+    Running { count, names, wide_other, narrow_other, queued: summary.queued, idle: summary.idle }
+}
+
+fn name_slots(live: u32, rows: u32) -> u32 {
+    if live > rows { rows.checked_sub(1).expect("room for overflow") } else { rows }
 }
 
 fn blocked(
@@ -350,8 +466,9 @@ fn hour(at: u64, start: i128) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::{Reads, Request};
-    use jig_client::{Event, Told, Why};
-    use skein_lib::Queue;
+    use crate::tests::fixtures as f;
+    use jig_client::{Client, Event, Told, Why};
+    use skein_lib::{Queue, Time};
 
     #[test]
     fn an_ended_summary_releases_its_handle_once() {
@@ -360,7 +477,8 @@ mod tests {
         let Some(Request::Client(Event::Watch { handle, .. })) = out.pop() else {
             panic!("the dashboard opened a summary");
         };
-        assert!(reads.told(&Told::Ended { handle, why: Why::SubjectEnded }, &mut out));
+        let client = Client::unlinked(&f::limits().client, f::SEED).unwrap();
+        assert!(reads.told(&Told::Ended { handle, why: Why::SubjectEnded }, &client, Time::ZERO, &mut out));
         assert_eq!(out.pop(), Some(Request::Client(Event::Unwatch { handle })));
         reads.leave(&mut out);
         assert!(out.is_empty(), "leaving does not unwatch it again");

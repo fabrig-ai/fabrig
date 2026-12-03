@@ -274,7 +274,7 @@ fn the_tui_offers_its_commands() {
             false,
             true,
             true,
-            &[Model, Effort, Draft, Pause, Close, StartOver, New, Chats, Help, Exit][..],
+            &[Model, Effort, Pause, Close, StartOver, New, Chats, Help, Exit][..],
         ),
         (
             "chat draft delegate",
@@ -284,7 +284,7 @@ fn the_tui_offers_its_commands() {
             true,
             true,
             true,
-            &[Model, Effort, Draft, Pause, New, Chats, Help, Exit][..],
+            &[Model, Effort, Pause, New, Chats, Help, Exit][..],
         ),
     ] {
         let mut root = root(project, picker, chat, delegate, draft, efforts);
@@ -311,7 +311,6 @@ fn the_tui_offers_its_commands() {
             failures.push((name, found)).unwrap();
         }
     }
-    goal_commands(&words);
     own_commands(&words);
     project_offers();
     front_commands(&words);
@@ -352,39 +351,6 @@ fn speed_is_offered_after_effort_while_the_chosen_model_has_speeds() {
     }
     let talk = super::chat::talk_root("open");
     assert!(!crate::offered(&talk, &words).contains(&Speed), "a talk offers none of a chat's own");
-}
-
-fn goal_commands(words: &crate::words::Words) {
-    for (name, case, offered) in [
-        ("headed document", f::GoalCase::READY, true),
-        ("no heading", f::GoalCase { body: Some(b"Words\n"), ..f::GoalCase::READY }, false),
-        ("fenced heading", f::GoalCase { body: Some(b"```\n# Plan\n```\n"), ..f::GoalCase::READY }, false),
-        ("blank", f::GoalCase { body: Some(b" \n"), ..f::GoalCase::READY }, false),
-        ("no document", f::GoalCase { body: None, ..f::GoalCase::READY }, false),
-        ("linked goal", f::GoalCase { linked: true, ..f::GoalCase::READY }, false),
-        ("no repository", f::GoalCase { repository: false, ..f::GoalCase::READY }, false),
-        ("no drafts", f::GoalCase { drafts: false, ..f::GoalCase::READY }, false),
-        ("Ask temper", f::GoalCase { asking: true, ..f::GoalCase::READY }, false),
-    ] {
-        let root = case.root();
-        let commands = crate::offered(&root, words);
-        assert_eq!(commands.contains(&Command::Goal), offered, "{name}");
-        assert_eq!(crate::goal_offered(&root), offered, "{name}: one callable gate");
-        if offered {
-            assert_eq!(
-                commands.as_ref(),
-                &[
-                    Command::Draft,
-                    Command::Close,
-                    Command::Goal,
-                    Command::New,
-                    Command::Chats,
-                    Command::Help,
-                    Command::Exit
-                ]
-            );
-        }
-    }
 }
 
 fn front_commands(words: &crate::words::Words) {
@@ -495,8 +461,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             false,
             &[
-                "/draft", "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open", "/tell",
-                "/theme", "/help", "/quit",
+                "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open", "/tell", "/theme", "/help",
+                "/quit",
             ][..],
         ),
         (
@@ -507,7 +473,7 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/draft", "/ask", "/new", "/chats", "/project", "/open", "/tell", "/theme", "/help", "/quit"][..],
+            &["/ask", "/new", "/chats", "/project", "/open", "/tell", "/theme", "/help", "/quit"][..],
         ),
         ("c prefix", true, true, "/c", false, true, false, &["/chats"][..]),
         ("p prefix with two projects", true, false, "/p", false, true, false, &["/project"][..]),
@@ -535,8 +501,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             true,
             &[
-                "/draft", "/ask", "/new", "/chats", "/project", "/brief", "/needs", "/open", "/web", "/tell", "/theme",
-                "/help", "/log", "/quit",
+                "/ask", "/new", "/chats", "/project", "/brief", "/needs", "/open", "/web", "/tell", "/theme", "/help",
+                "/log", "/quit",
             ][..],
         ),
     ] {
@@ -573,7 +539,6 @@ fn own_commands(words: &crate::words::Words) {
         for (item, expected) in items.iter().filter(|item| !item.disabled).zip(expected) {
             assert_eq!(item.name.as_ref(), expected.as_bytes(), "{name}");
             for (own, description) in [
-                (Own::Draft, "A design session that ends in a draft and a goal"),
                 (Own::Ask, "Ask temper"),
                 (Own::Project, "Open another project"),
                 (Own::Brief, "The brief, whole"),
@@ -615,8 +580,7 @@ fn own_commands(words: &crate::words::Words) {
         assert!(!notes.lines.iter().any(|line| line.as_ref() == b"n walks what needs you"), "help {name}");
         if name == "brief and need" {
             for line in [
-                b"/draft   A design session that ends in a draft and a goal".as_slice(),
-                b"/ask     Ask temper",
+                b"/ask     Ask temper".as_slice(),
                 b"/brief   The brief, whole",
                 b"/needs   Walk what needs you",
                 b"/open    Open this on the web",

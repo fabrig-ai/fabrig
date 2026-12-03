@@ -36,8 +36,14 @@ fn own_milestone() -> (World, engine::Assignment, String) {
     (world, role, prefix)
 }
 
-fn milestone_goal(words: &[u8], work: RoleWork) -> Tool {
-    Tool::Goal { words: words.into(), work, recipe: None, advisor: false, agree: false }
+fn milestone_start(words: &[u8], work: RoleWork) -> Tool {
+    Tool::Start {
+        batch: Box::new([engine::StartCall {
+            call: ChangeCall { work, ..ChangeCall::words(words.into(), None) },
+            advisor: None,
+            agree: None,
+        }]),
+    }
 }
 
 fn person(world: &World, role: u64) -> u64 {
@@ -46,7 +52,7 @@ fn person(world: &World, role: u64) -> u64 {
 }
 
 fn propose(world: &mut World, role: &engine::Assignment, words: &[u8]) -> (u64, tasks::ProposalHolder) {
-    let answer = world.scripted_call(role, 91, milestone_goal(words, named_way(GATHER)));
+    let answer = world.scripted_call(role, 91, milestone_start(words, named_way(GATHER)));
     let engine::CallAnswer::Proposed { proposal, holder } = answer else { panic!("proposal: {answer:?}") };
     (proposal, holder)
 }
@@ -82,9 +88,9 @@ fn decide(world: &mut World, role: u64, proposal: u64, decision: people::Proposa
 }
 
 #[test]
-fn a_roles_change_call_proposes_its_first_granted_gathering_to_its_person() {
+fn a_roles_start_proposes_its_first_granted_gathering_to_its_person() {
     let (mut world, role, prefix) = own_milestone();
-    let tool = one_change(ChangeCall::words(WORDS.into(), None));
+    let tool = milestone_start(WORDS, RoleWork::default());
     let answer = world.scripted_call(&role, 91, tool);
     let engine::CallAnswer::Proposed { proposal, holder } = answer else { panic!("proposal: {answer:?}") };
     let reads::Answer::Page(page) = world.party_read(reads::Read::Inbox {
@@ -206,7 +212,7 @@ fn a_role_checks_granted_values_before_proposing_a_milestone() {
             b"ci: false would loosen true for base landing of recipe `goal`",
         ),
     ] {
-        role_refused(&mut world, &role, number, milestone_goal(WORDS, work), why);
+        role_refused(&mut world, &role, number, milestone_start(WORDS, work), why);
         assert!(live_task(&world, role.task).proposal.is_none());
     }
     world.oracle_settle();

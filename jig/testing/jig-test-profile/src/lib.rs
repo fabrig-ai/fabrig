@@ -415,6 +415,7 @@ pub fn config(seed: u64) -> root::Config {
             }]),
             connectors: Box::new([1, 2]),
             settings: core::Settings {
+                agent_kind_marks: Box::new([]),
                 endpoints: Box::new([core::EndpointFacts {
                     direct: Box::new([]),
                     providers: Box::new([]),

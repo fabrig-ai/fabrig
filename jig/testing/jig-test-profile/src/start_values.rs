@@ -111,6 +111,7 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
             policies: skein_lib::Map::with_capacity(authority_limits().projects),
         },
         settings: jig_domain_core::Settings {
+            agent_kind_marks: Box::new([]),
             endpoints: Box::new([jig_domain_core::EndpointFacts {
                 direct: Box::new([]),
                 providers: Box::new([]),

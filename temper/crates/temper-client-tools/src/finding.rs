@@ -722,8 +722,6 @@ fn answered(
         | w::Outcome::Overturned
         | w::Outcome::OverturnRefused(_)
         | w::Outcome::Tried
-        | w::Outcome::Drafted(_)
-        | w::Outcome::DraftRefused(_)
         | w::Outcome::Follow(_)
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
@@ -793,7 +791,6 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
         | w::Request::Looked(_)
         | w::Request::SetAway(_)
         | w::Request::Overturn(_)
-        | w::Request::SetDraft(_)
         | w::Request::OpenChange(_)
         | w::Request::WriteWays(_)
         | w::Request::Attend(_)

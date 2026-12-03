@@ -53,7 +53,7 @@ pub(in crate::pages) fn remember(pages: &mut Pages, client: &Client) {
         | Address::Waits { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Settings { .. }
         | Address::Repositories { .. }
         | Address::Models { .. }

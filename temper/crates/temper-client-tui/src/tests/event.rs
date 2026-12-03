@@ -11,33 +11,7 @@ fn each_act_is_its_event() {
     let unbound = f::find(sign_in.tree(), Role::Heading { level: 1 }, b"temper").id;
     let mut first = f::view();
     f::build(&mut first, &tui, &f::live(Some(f::me(&[]))).0);
-    let mut goal_root = f::GoalCase::READY.root();
-    f::event(
-        &mut goal_root,
-        temper_client_domain::Event::Act {
-            action: temper_client_domain::Action::Pages(temper_client_domain::pages::Act::MessageWords {
-                words: b"/goal".as_slice().into(),
-            }),
-        },
-    );
-    let mut commands = f::view();
-    f::build(&mut commands, &tui, &goal_root);
-    let command = f::find(commands.tree(), Role::MenuItem, b"/goal").id;
-    super::foot::open_goal(&mut goal_root);
-    let mut goal = f::view();
-    f::build(&mut goal, &tui, &goal_root);
-    let way = f::find(goal.tree(), Role::MenuItem, b"1. Plan, tasks, land whole").id;
-    let cancel = f::find(goal.tree(), Role::MenuItem, b"Cancel").id;
     let rows = [
-        (
-            &commands,
-            command,
-            Act::Press,
-            Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Goal }),
-        ),
-        (&goal, way, Act::Press, Some(Event::Way { template: 4 })),
-        (&goal, cancel, Act::Press, Some(Event::Act { act: temper_client_domain::pages::Act::StartCancel })),
-        (&goal, way, Act::Submit, None),
         (
             &sign_in,
             field,
@@ -99,7 +73,7 @@ fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
         assert_eq!(crate::back(&view, view.box_node().unwrap(), 0), Some(expected));
     }
 
-    tui.step(Told::Place { command: Some(Own::Draft) });
+    tui.step(Told::Place { command: Some(Own::Ask) });
     let mut view = f::view();
     f::build(&mut view, &tui, &f::live(Some(f::me(&[b"Hello"]))).0);
     assert_eq!(crate::back(&view, view.box_node().unwrap(), 0), Some(Event::Back));
@@ -108,8 +82,7 @@ fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
 #[test]
 fn the_own_commands_have_their_names() {
     let names = [
-        b"/draft".as_slice(),
-        b"/talk",
+        b"/talk".as_slice(),
         b"/ask",
         b"/project",
         b"/brief",

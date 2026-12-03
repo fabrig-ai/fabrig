@@ -111,14 +111,14 @@ fn assert_owned_limits(engine: &serde_json::Value) {
 
 #[test]
 fn the_retained_cluster_overrides_name_no_charter_documents() {
-    // Two charters, the chat template, the deployment landing rule, two workers and the agents' policy.
-    const ITEMS: usize = 7;
+    // The copy-chat and coder charters, the deployment landing rule, two workers and the agents' policy.
+    const ITEMS: usize = 6;
     // The process story fills whole settings from the owner's reads before decoding.
     let overrides: serde_json::Value =
         serde_json::from_slice(support::cluster::SETTINGS).expect("cluster overrides JSON");
     let items = overrides["items"].as_array().expect("cluster setting overrides");
     assert_eq!(items.len(), ITEMS);
-    for (index, number) in [(0, 1), (1, 2)] {
+    for (index, number) in [(0, 17), (1, 2)] {
         let item = &items[index];
         assert_eq!(item["setting"], serde_json::json!({"kind":"charter","number":number}));
         assert_eq!(item["set"]["documents"], serde_json::json!([]));

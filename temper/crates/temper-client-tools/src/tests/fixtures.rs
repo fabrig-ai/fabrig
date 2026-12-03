@@ -689,6 +689,3 @@ pub(crate) fn offer_programs(root: &mut Harness) {
     me.providers = provider_offers();
     root.deliver(c::Delivery::Me(Box::new(me)));
 }
-
-mod drafts;
-pub(crate) use drafts::*;

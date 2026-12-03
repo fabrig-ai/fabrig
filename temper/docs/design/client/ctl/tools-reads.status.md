@@ -1,12 +1,8 @@
 # tools-reads: status
 
-2026-12-01. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-12-03. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
 
-
-
-- **Not yet:** 1: `draft list`, `draft ready` and `draft not-ready`,
-  absent from the table [in flight: change 665].
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text
   is the stock's or was set whole, when no project charter binds it, its number
@@ -14,13 +10,9 @@
   revision the setting read's document names no origin for that case, so the
   preview cannot tell the stock's text from a whole replacement.
 
-
 - **Not yet:** 1: `role list` and `role show`; 3: `role start` (`../../domain/agent/standing.md`, section 6).
 
 - **Not yet:** 1: `landing times` [in flight: change 2671].
-
-
-
 
 - **Not yet:** 1: `project show` of a deleted project prints `unknown` or `gone`, never `project 3 was deleted` [in flight: change 634].
 

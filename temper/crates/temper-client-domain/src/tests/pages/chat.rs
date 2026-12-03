@@ -12,7 +12,7 @@ const REPLY: u64 = 1;
 #[test]
 fn opening_a_chat_watches_task_and_reads_its_first_activity_page() {
     let mut out = Queue::with_capacity(OUTPUTS);
-    let chat = Chat::new(f::TASK, crate::pages::chat::document::Mode::Chat, f::FIRST, &fixtures::limits(), &mut out);
+    let chat = Chat::new(f::TASK, f::FIRST, &fixtures::limits(), &mut out);
     assert_eq!(
         out.pop(),
         Some(Request::Client(Event::Watch {
@@ -1689,11 +1689,35 @@ fn document_call(f: &mut f::Fixture, number: u64, position: u64, tool: &[u8], ou
     blocks.push(c::Block::Call(call)).unwrap();
     f::activity_blocks(f, c::Speaker::Assistant, blocks, position);
 }
+fn deliver_me(f: &mut f::Fixture, me: c::Me) {
+    for event in [
+        Event::Watch { handle: crate::pages::me_handle(), subject: Watchable::Jig(c::Subject::Me) },
+        Event::Up {
+            up: jig_client::Up::Watched { watch: f.me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) },
+        },
+    ] {
+        f.client.step_unlinked(Time::ZERO, skein_lib::Wall::EPOCH, event, &mut Queue::uncapped());
+    }
+}
+
+fn opened_asking() -> f::Fixture {
+    let mut f = f::opened();
+    let mut me = fixtures::chats::me();
+    let stock = me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap();
+    stock.number = 5;
+    if let c::ChipExecutor::Agent { charter, .. } = f::task().chip.executor {
+        stock.executor = c::TemplateExecutor::Charter(charter);
+    }
+    deliver_me(&mut f, me);
+    f.chat.told(Time::ZERO, &f.client, Told::Changed { handle: f.chat.document }, &mut f.out);
+    f
+}
+
 #[test]
 fn reads_once_the_task_arrives() {
     // Task, activity, draft read and goal chip reserve four handles; the live run uses one.
     const RESERVED_AND_RUN: u64 = 5;
-    let mut f = f::opened();
+    let mut f = opened_asking();
     assert_eq!(take_draft_reads(&mut f), 1);
     f.chat.told(Time::ZERO, &f.client, Told::Changed { handle: f.chat.document }, &mut f.out);
     assert_eq!(take_draft_reads(&mut f), 0);
@@ -1702,7 +1726,7 @@ fn reads_once_the_task_arrives() {
     // The final task's read is the other first-arrival path.
     let limits = fixtures::limits();
     let mut out = Queue::uncapped();
-    let mut chat = Chat::new(f::TASK, crate::pages::chat::document::Mode::Chat, 20, &limits, &mut out);
+    let mut chat = Chat::new(f::TASK, 20, &limits, &mut out);
     while out.pop().is_some() {}
     chat.told(
         Time::ZERO,
@@ -1724,7 +1748,7 @@ fn reads_once_the_task_arrives() {
 }
 #[test]
 fn a_new_note_call_reads_again() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     assert_eq!(take_draft_reads(&mut f), 1);
     draft_answer(&mut f, notes_page(&[]));
     note_call(&mut f, 11, f::POSITION);
@@ -1739,7 +1763,7 @@ fn a_new_note_call_reads_again() {
 }
 #[test]
 fn a_note_number_reused_in_a_later_turn_reads_again() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     take_draft_reads(&mut f);
     draft_answer(&mut f, notes_page(&[draft_note(12, 1, b"# First")]));
     note_call(&mut f, 1, f::POSITION);
@@ -1752,7 +1776,7 @@ fn a_note_number_reused_in_a_later_turn_reads_again() {
 }
 #[test]
 fn one_read_out_wanted_once_more() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     assert_eq!(take_draft_reads(&mut f), 1);
     note_call(&mut f, 11, f::POSITION);
     note_call(&mut f, 12, f::POSITION + 1);
@@ -1767,7 +1791,7 @@ fn one_read_out_wanted_once_more() {
 #[test]
 fn a_transient_end_retries_on_activitys_waits() {
     for why in [c::ReadNone::Busy, c::ReadNone::Unreachable, c::ReadNone::SignedOut] {
-        let mut f = f::opened();
+        let mut f = opened_asking();
         take_draft_reads(&mut f);
         let mut now = Time::ZERO;
         for seconds in [1, 2, 4, 8, 16, 30, 30] {
@@ -1792,7 +1816,7 @@ fn a_transient_end_retries_on_activitys_waits() {
 #[test]
 fn the_panes_call_words_hold_for_a_monotonic_second() {
     use crate::pages::chat::doing::What;
-    let mut f = f::opened();
+    let mut f = opened_asking();
     f.chat.mode = crate::pages::chat::document::Mode::Draft;
     f.chat.writing = true;
     let watch = open_run(&mut f);
@@ -1844,7 +1868,7 @@ fn the_panes_call_words_hold_for_a_monotonic_second() {
 
 #[test]
 fn off_a_call_to_note_reads_again() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     let watch = open_run(&mut f);
     draft_answer(&mut f, notes_page(&[]));
     let c::Delivery::RunState(mut state) = run_state(None) else { panic!("run state") };
@@ -1867,7 +1891,7 @@ fn off_a_call_to_note_reads_again() {
 }
 #[test]
 fn an_empty_answer_leaves_the_document() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     take_draft_reads(&mut f);
     draft_answer(&mut f, notes_page(&[draft_note(12, 1, b"# Body")]));
     let saved = f.chat.draft.clone().unwrap();
@@ -1883,7 +1907,7 @@ fn an_empty_answer_leaves_the_document() {
 }
 #[test]
 fn the_lowest_numbered_is_the_document() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     take_draft_reads(&mut f);
     let mut foreign = draft_note(1, 1, b"Wrong scope");
     foreign.scope = c::NoteScope::Task { project: fixtures::PROJECT, task: f::TASK + 1 };
@@ -1896,7 +1920,7 @@ fn the_lowest_numbered_is_the_document() {
 }
 #[test]
 fn a_work_note_never_displaces_the_lowest_document_in_the_chats_scope() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     take_draft_reads(&mut f);
     let mut work = draft_note(1, 1, b"Internal working memory");
     work.description = f::document_text(b"work: settings");
@@ -1908,7 +1932,7 @@ fn a_work_note_never_displaces_the_lowest_document_in_the_chats_scope() {
 #[test]
 fn a_chat_with_only_work_notes_has_no_document() {
     for previous_document in [false, true] {
-        let mut f = f::opened();
+        let mut f = opened_asking();
         take_draft_reads(&mut f);
         if previous_document {
             draft_answer(&mut f, notes_page(&[draft_note(1, 1, b"Document")]));
@@ -1922,50 +1946,31 @@ fn a_chat_with_only_work_notes_has_no_document() {
     }
 }
 #[test]
-fn mode_and_show_section_are_page_state() {
+fn only_asking_takes_document_acts() {
     use crate::pages::chat::document::Mode;
-    for (me, charter, picked, opening) in [
-        (fixtures::chats::me(), 1, None, Mode::Chat),
-        (super::chats::drafting_me(), 12, None, Mode::Split),
-        (super::chats::drafting_me(), 1, None, Mode::Chat),
-        (super::chats::drafting_me(), 12, Some(Mode::Chat), Mode::Chat),
+    let mut asking = opened_asking();
+    let mut session = f::opened();
+    let mut task = f::task();
+    task.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
+    task.acts = fixtures::acts::offered(c::ActKind::Message, c::Admission::Allowed);
+    f::deliver(&mut session.client, session.watch, task);
+    deliver_me(&mut session, super::chats::drafting_me());
+    session.chat.told(Time::ZERO, &session.client, Told::Changed { handle: session.chat.document }, &mut session.out);
+    assert_eq!(take_draft_reads(&mut session), 0);
+    for (act, mode, shown, count) in [
+        (Act::ShowSection { line: 31 }, Mode::Split, Some(31), 1),
+        (Act::Mode { mode: Mode::Draft }, Mode::Draft, Some(31), 1),
+        (Act::ShowSection { line: 7 }, Mode::Draft, Some(7), 2),
+        (Act::Mode { mode: Mode::Chat }, Mode::Chat, Some(7), 2),
     ] {
-        let mut f = f::opened();
-        let mut serial = SERIAL;
-        let env = fixtures::env(&fixtures::limits());
-        let forge = crate::forge::Side::new(&env.limits.forge, fixtures::SEED);
-        let mut task = f::task();
-        task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
-        f::deliver(&mut f.client, f.watch, task.clone());
-        if let Some(mode) = picked {
-            f.chat.act(&env, &f.client, Act::Mode { mode }, &mut serial, &mut f.out);
-        }
-        f.chat.goal_watch(&f.client, &forge, &mut f.out);
-        for event in [
-            Event::Watch { handle: crate::pages::me_handle(), subject: Watchable::Jig(c::Subject::Me) },
-            Event::Up {
-                up: jig_client::Up::Watched {
-                    watch: f.me,
-                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
-                },
-            },
-        ] {
-            f.client.step_unlinked(Time::ZERO, skein_lib::Wall::EPOCH, event, &mut Queue::uncapped());
-        }
-        f.chat.goal_watch(&f.client, &forge, &mut f.out);
-        assert_eq!(f.chat.mode, opening, "charter {charter}, picked {picked:?}");
-        for (act, mode, shown, count) in [
-            (Act::ShowSection { line: 31 }, Mode::Split, Some(31), 1),
-            (Act::Mode { mode: Mode::Draft }, Mode::Draft, Some(31), 1),
-            (Act::ShowSection { line: 7 }, Mode::Draft, Some(7), 2),
-            (Act::Mode { mode: Mode::Chat }, Mode::Chat, Some(7), 2),
-        ] {
-            f.chat.act(&env, &f.client, act, &mut serial, &mut f.out);
-            f::deliver(&mut f.client, f.watch, task.clone());
-            f.chat.goal_watch(&f.client, &forge, &mut f.out);
-            assert_eq!((f.chat.mode, f.chat.shown, f.chat.shown_count), (mode, shown, count));
-        }
+        chat_act(&mut asking.chat, &asking.client, act.clone(), &mut asking.out);
+        assert_eq!((asking.chat.mode, asking.chat.shown, asking.chat.shown_count), (mode, shown, count));
+        chat_act(&mut session.chat, &session.client, act, &mut session.out);
+        assert_eq!((session.chat.mode, session.chat.shown, session.chat.shown_count), (Mode::Chat, None, 0));
     }
+    chat_act(&mut session.chat, &session.client, Act::AddDraft, &mut session.out);
+    assert!(!session.chat.writing);
+    assert!(session.out.is_empty());
 }
 
 fn start_over_pages(with_document: bool) -> (crate::pages::Pages, jig_client::Client) {
@@ -2384,31 +2389,7 @@ fn draft_limits() -> crate::Limits {
     limits
 }
 fn draft_ready() -> f::Fixture {
-    let mut f = f::opened();
-    f.client.step_unlinked(
-        Time::ZERO,
-        skein_lib::Wall::EPOCH,
-        Event::Watch { handle: crate::pages::me_handle(), subject: Watchable::Jig(c::Subject::Me) },
-        &mut Queue::uncapped(),
-    );
-    let mut me = fixtures::chats::me();
-    let member = me.projects.get_mut(0).unwrap();
-    let mut goal = member.templates.get(0).unwrap().clone();
-    goal.number = 2;
-    goal.tracked = Some(1);
-    goal.flags.conversation = false;
-    let mut templates = skein_lib::List::with_capacity(2);
-    templates.push(member.templates.get(0).unwrap().clone()).unwrap();
-    templates.push(goal).unwrap();
-    member.templates = templates;
-    f.client.step_unlinked(
-        Time::ZERO,
-        skein_lib::Wall::EPOCH,
-        Event::Up {
-            up: jig_client::Up::Watched { watch: f.me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) },
-        },
-        &mut Queue::uncapped(),
-    );
+    let mut f = opened_asking();
     let mut task = f::task();
     task.acts = fixtures::acts::offered(c::ActKind::Message, c::Admission::Allowed);
     f::deliver(&mut f.client, f.watch, task);
@@ -2476,7 +2457,7 @@ fn a_refused_add_keeps_the_pane_and_its_words() {
 
 #[test]
 fn a_page_of_working_notes_does_not_hide_a_later_document() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     take_draft_reads(&mut f);
     let mut work = draft_note(1, 1, b"Internal working memory");
     work.description = f::document_text(b"work: settings");
@@ -2512,7 +2493,7 @@ const WINDOW_BYTES: u64 = 4 * 64;
 fn reading_chat(limits: &crate::Limits) -> (Chat, jig_client::Client, Queue<Request>) {
     let client = jig_client::Client::unlinked(&limits.client, fixtures::SEED).unwrap();
     let mut out = Queue::with_capacity(OUTPUTS);
-    let chat = Chat::new(f::TASK, crate::pages::chat::document::Mode::Chat, f::FIRST, limits, &mut out);
+    let chat = Chat::new(f::TASK, f::FIRST, limits, &mut out);
     while out.pop().is_some() {}
     (chat, client, out)
 }
@@ -2991,7 +2972,7 @@ fn a_full_list_lets_a_decided_card_out_of_the_window_go() {
 fn composer_fixture(limits: &crate::Limits) -> f::Fixture {
     let mut f = send_ready(b"", c::Admission::Allowed);
     let task = f.chat.final_task.take();
-    f.chat = Chat::new(f::TASK, crate::pages::chat::document::Mode::Chat, f::FIRST, limits, &mut Queue::uncapped());
+    f.chat = Chat::new(f::TASK, f::FIRST, limits, &mut Queue::uncapped());
     f.chat.final_task = task;
     super::composer::deliver_me(&mut f);
     f
@@ -3416,7 +3397,7 @@ fn a_terminal_chat_reads_the_question_it_waits_on() {
 
 #[test]
 fn a_new_document_call_reads_again() {
-    let mut f = f::opened();
+    let mut f = opened_asking();
     take_draft_reads(&mut f);
     draft_answer(&mut f, notes_page(&[]));
     document_call(
@@ -3570,7 +3551,7 @@ fn view_addresses_share_reads_and_release_on_departure() {
             },
         ),
     ] {
-        let mut f = f::opened();
+        let mut f = if case.draft.is_some() { opened_asking() } else { f::opened() };
         while f.out.pop().is_some() {}
         show_view_text(&mut f, case.texts, case.project);
         if let Some(body) = case.draft {

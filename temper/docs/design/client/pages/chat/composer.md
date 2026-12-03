@@ -7,8 +7,7 @@
   - *Started by sending:* a chat a person has just started opens with its
     composer focused, as soon as its composer shows (skein's `ui/web/patches.md`, 1):
     from a new chat, its draft, `Ask` and a suggested request alike.
-    "Start goal" is none of these: it opens the goal's page, its heading
-    focused. A start refused stays on its page and moves nothing.
+    A start refused stays on its page and moves nothing.
   - *Opened any other way,* its composer asks for nothing. From a list or a
     link, a new entry, the chat opens on its heading, so that a person reading
     with a screen reader or the keyboard lands on what the page is, though the

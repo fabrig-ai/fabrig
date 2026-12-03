@@ -242,7 +242,7 @@ fn playground_button(button: &[u8]) -> Vec<Step> {
         connected(),
     ]
 }
-/// From the ready playground, open the empty Chats list and start a change with `words`.
+/// From the ready playground, start a chat with `words` and accept the CSV offer, if requested.
 #[must_use]
 pub fn playground_chat(words: &[u8]) -> Vec<Step> {
     let see = |find| Step::Person(PersonStep::See { find, within: WITHIN });
@@ -262,6 +262,17 @@ pub fn playground_chat(words: &[u8]) -> Vec<Step> {
         Step::Key(skein_browser::boundary::Key::Enter),
         see(first_chat(words)),
     ]);
+    if words == b"Add CSV export to widget" {
+        use skein_fake_person::Target;
+        let offers = || Box::new([Target::Role { role: Role::Region, name: b"Offers".as_slice().into() }]);
+        let accept = Find::exactly_named(Role::Button, b"Accept").within(offers());
+        steps.extend([
+            see(Find::text("Change · Export widget's table as CSV".as_bytes()).within(offers())),
+            see(accept.clone()),
+            Step::Person(PersonStep::Press { find: accept }),
+            see(Find::exactly_named(Role::Status, b"Landed")),
+        ]);
+    }
     steps
 }
 fn live() -> Find {
@@ -367,9 +378,9 @@ impl Tier {
     }
     /// The box's demo and a standalone model with one request's scripted turns replaced.
     #[must_use]
-    pub fn demo_asked(name: &str, cue: &str, turns: serde_json::Value) -> Self {
+    pub fn demo_cued(name: &str, cue: &str, turns: serde_json::Value) -> Self {
         let tier = Self::demo(name);
-        configuration::demo_asked(tier.scratch.path(), cue, turns);
+        configuration::demo_cued(tier.scratch.path(), cue, turns);
         tier
     }
     /// Account offers with a static public key set, served by the same scratch server before Visit.

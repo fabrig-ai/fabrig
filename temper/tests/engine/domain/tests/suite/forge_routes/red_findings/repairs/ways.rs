@@ -5,9 +5,9 @@ const WORDS: &[u8] = b"Triage today's findings";
 const GOAL: &[u8] = b"goal";
 
 fn ungranted() -> (World, engine::Assignment) {
-    let mut world = repair_world(1, false, None);
+    let mut world = repair_world(1, false, None, None);
     seed_findings(&mut world, false, 2, false);
-    start_triager(world, 1, true, WORDS)
+    start_triager(world, 1, true, true, WORDS)
 }
 
 #[test]
@@ -66,9 +66,9 @@ fn a_person_names_the_stock_goal_for_two_findings_without_a_triager_grant() {
 
 #[test]
 fn an_ungranted_triagers_stock_change_waits_for_its_own_landing_run() {
-    let mut world = repair_world(1, false, None);
+    let mut world = repair_world(1, false, None, None);
     seed_findings(&mut world, false, 0, false);
-    let (mut world, triager) = start_triager(world, 1, true, WORDS);
+    let (mut world, triager) = start_triager(world, 1, true, true, WORDS);
     super::super::external_red(&mut world);
     let filed = findings(&world);
     let [finding] = filed.as_slice() else { panic!("one red finding") };
@@ -119,7 +119,7 @@ fn an_own_repair_way_uses_its_start_and_refuses_its_unfunded_named_budget() {
     const CHARTER: &[u8] = b"+++\nsettings = 'goal'\n+++\nMend the failed tests.\n";
     const MEND: &[u8] = b"headline = 'Mend the tests'\nstart = 'mend'\n[tasks.mend]\nexecutor = { agent = 'mender' }\n";
     const COSTLY: &[u8] = b"headline = 'Make the expensive fix'\nstart = 'costly'\n[tasks.costly]\nexecutor = { agent = 'mender' }\nbudget = 101\n";
-    let mut world = repair_world(1, false, None);
+    let mut world = repair_world(1, false, None, None);
     seed_findings(&mut world, false, 2, false);
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
@@ -132,7 +132,7 @@ fn an_own_repair_way_uses_its_start_and_refuses_its_unfunded_named_budget() {
             (b".temper/ways/costly.toml", COSTLY),
         ],
     );
-    let (mut world, triager) = standing_triager(world, 1, true, b"Triage\n\nWays: costly, mend\n");
+    let (mut world, triager) = standing_triager(world, 1, true, true, b"Triage\n\nWays: costly, mend\n");
     world.scripted_read_inbox(&triager);
     let numbers = task(&world, triager.task).numbers;
     let left = numbers.budget - numbers.spent - numbers.spent_below - numbers.reserved;
@@ -187,7 +187,7 @@ fn way_refusals_precede_attempts_and_leave_the_findings_untouched() {
             ][..],
         ),
     ] {
-        let mut world = repair_world(1, false, None);
+        let mut world = repair_world(1, false, None, None);
         let mut exhausted = finding(1);
         exhausted.repair = Some(forge::FindingRepair {
             answered: false,
@@ -203,7 +203,7 @@ fn way_refusals_precede_attempts_and_leave_the_findings_untouched() {
             Box::new([landing_row(1, landing()), Record::Forge { row: Box::new(forge::Stored::Finding(exhausted)) }]),
             Box::new([]),
         );
-        let (mut world, triager) = start_triager(world, 1, true, words);
+        let (mut world, triager) = start_triager(world, 1, true, true, words);
         world.scripted_read_inbox(&triager);
         let before = row(&world, 1).clone();
         for (index, (way, why, remedy)) in cases.iter().enumerate() {

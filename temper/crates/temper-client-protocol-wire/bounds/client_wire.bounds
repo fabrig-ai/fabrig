@@ -145,12 +145,7 @@ DocumentsVersion: ceilings encoded=2494885 decoded=2496000; at_most(3) encoded=1
 DocumentsVersionsAnswer: ceilings encoded=821408 decoded=822000; at_most(3) encoded=149 decoded=177
 DocumentsVersionsPage: ceilings encoded=821405 decoded=822000; at_most(3) encoded=146 decoded=177
 DocumentsVersionsRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
-DraftChange: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
-DraftRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-DraftRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DraftRepository: ceilings encoded=2056 decoded=2048; at_most(3) encoded=14 decoded=6
-DraftsPanel: ceilings encoded=282954 decoded=288768; at_most(3) encoded=247 decoded=510
-DraftsSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 EndRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 EndRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Escalate: ceilings encoded=5571 decoded=5616; at_most(3) encoded=72 decoded=81
@@ -351,7 +346,6 @@ Kinds: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 LandRefusal: ceilings encoded=2350 decoded=3104; at_most(3) encoded=38 decoded=60
 LandRefused: ceilings encoded=2362 decoded=3104; at_most(3) encoded=50 decoded=60
 Landed: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
-LandedDraft: ceilings encoded=4421 decoded=4360; at_most(3) encoded=79 decoded=18
 LandingExact: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
 LandingHold: ceilings encoded=261 decoded=256; at_most(3) encoded=13 decoded=3
 LandingLast: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
@@ -497,7 +491,6 @@ Reachable: ceilings encoded=15 decoded=0; at_most(3) encoded=15 decoded=0
 Reached: ceilings encoded=2073 decoded=2048; at_most(3) encoded=31 decoded=6
 Read: ceilings encoded=1048480 decoded=1050718; at_most(3) encoded=84 decoded=174
 Reading: ceilings encoded=1048482 decoded=1050718; at_most(3) encoded=86 decoded=174
-ReadyDraft: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Reason: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Receipted: ceilings encoded=2068 decoded=2048; at_most(3) encoded=23 decoded=3
 RecipeChanged: ceilings encoded=57 decoded=32; at_most(3) encoded=28 decoded=3
@@ -535,7 +528,6 @@ SearchPass: ceilings encoded=80 decoded=32; at_most(3) encoded=51 decoded=3
 SearchSelection: ceilings encoded=12346 decoded=12368; at_most(3) encoded=38 decoded=60
 SearchTests: ceilings encoded=103897 decoded=105536; at_most(3) encoded=276 decoded=549
 SetAway: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
-SetDraft: ceilings encoded=3099 decoded=3072; at_most(3) encoded=36 decoded=9
 SetUp: ceilings encoded=16990 decoded=17150; at_most(3) encoded=68 decoded=72
 SetUpBinary: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SetUpFailed: ceilings encoded=262 decoded=256; at_most(3) encoded=9 decoded=3
@@ -573,7 +565,6 @@ StartRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 StartRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 StartWork: ceilings encoded=23002 decoded=22928; at_most(3) encoded=158 decoded=81
 Started: ceilings encoded=14144 decoded=14160; at_most(3) encoded=47 decoded=63
-StartedDraft: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 StartsWith: ceilings encoded=8261 decoded=8448; at_most(3) encoded=26 decoded=57
 StatusBrief: ceilings encoded=1712 decoded=1888; at_most(3) encoded=158 decoded=282
 StatusPurpose: ceilings encoded=216 decoded=208; at_most(3) encoded=35 decoded=27

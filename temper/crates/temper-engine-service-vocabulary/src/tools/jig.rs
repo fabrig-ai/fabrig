@@ -61,6 +61,7 @@ pub(super) fn call(body: Call, task_room: u32) -> CallInput {
         Tool::Note { entry, recalled, records } => Op::Note { entry, recalled, records },
         Tool::NoteLines { entry, recalled, range, records } => Op::NoteLines { entry, recalled, range, records },
         tool @ (Tool::Amend { .. }
+        | Tool::Start { .. }
         | Tool::Change { .. }
         | Tool::Decided(_)
         | Tool::Delegate { .. }

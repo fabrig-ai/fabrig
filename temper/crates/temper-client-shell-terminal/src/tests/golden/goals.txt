@@ -13,15 +13,14 @@ A goal turns a request or a draft into landed work, its own way: task by task, p
 [7] Needs you
 [8] Under way
 [9] Ended
-[10] Start one
-[11] OAuth login · 6 / 9 · needs you
+[10] OAuth login · 6 / 9 · needs you
 Choose the provider.
-[12] Refresh token handling · 2 / 4 · running
+[11] Refresh token handling · 2 / 4 · running
 Two tasks landed; the rest runs.
-[13] Write release notes · planning
+[12] Write release notes · planning
 Planning from the draft.
-[14] Keyboard navigation · 3 / 3 · landed 01:12
+[13] Keyboard navigation · 3 / 3 · landed 01:12
 The keyboard pass landed.
-[15] Retire password login · closed
+[14] Retire password login · closed
 Closed by you.
-[16] More goals
+[15] More goals

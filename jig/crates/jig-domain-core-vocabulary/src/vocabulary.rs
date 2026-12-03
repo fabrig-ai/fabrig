@@ -49,6 +49,7 @@ pub struct Claimed {
     pub attempt: u64,
     pub project: u32,
     pub workspace: Box<[jig_domain_contract::parts::PartRef]>,
+    pub in_work: bool,
     pub requester: tasks::Party,
     pub run: ClaimedRun,
 }

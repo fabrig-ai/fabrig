@@ -12,6 +12,7 @@ pub mod choice;
 pub mod column;
 pub mod common;
 pub mod confirm;
+pub mod copy_offers;
 pub mod flow;
 pub mod forge;
 pub mod forge_sign_in;

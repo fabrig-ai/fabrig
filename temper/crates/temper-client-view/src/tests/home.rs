@@ -1363,17 +1363,21 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
         c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })),
     );
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let link = f::find(view.tree(), Role::Link, b"Ask temper").unwrap();
-        assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/chats/9".as_slice()));
-        assert_eq!(
-            crate::act(&mut view, link, Act::Press),
-            Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chat { task } }))
-        );
-        let menu = f::find(view.tree(), Role::MenuItem, b"Ask temper").unwrap();
-        assert_eq!(
-            crate::act(&mut view, menu, Act::Press),
-            Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chat { task } }))
-        );
+        let mut links = List::uncapped();
+        for node in view.tree().nodes() {
+            if node.role == Role::Link && node.name.as_deref() == Some(b"Ask temper") {
+                links.push(node.id).unwrap();
+            }
+        }
+        assert!(!links.is_empty(), "the rail links to Ask temper");
+        assert!(f::find(view.tree(), Role::MenuItem, b"Ask temper").is_none());
+        for &link in &links {
+            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/chats/9".as_slice()));
+            assert_eq!(
+                crate::act(&mut view, link, Act::Press),
+                Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chat { task } }))
+            );
+        }
         let text = f::main_text(view.tree());
         assert!(skein_lib::bytes::find(&text, b"Hello").is_none(), "the watched row is not drawn on Settings");
     }
@@ -1382,7 +1386,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
 // Four epoch days leave room for the table's three-day previous sitting.
 
 const MOVED_118_MINUTES_AGO: u64 = STATUS_NOW - 118 * STATUS_MINUTE;
-const CHAT_SENTENCE: &str = "A chat suits one change. For bigger work, a chat can write a draft beside it and start a goal from it: a plan, its tasks, landing.";
+const CHAT_SENTENCE: &str = "A chat suits one change.";
 
 fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: bool) -> d::Domain {
     let fixture = StatusFixture {
@@ -1577,6 +1581,13 @@ fn the_foot_says_what_is_queued() {
             false,
             b"main".as_slice(),
             "Landing: main last moved 1 h 58 min ago · nothing queued · Work · Changes",
+        ),
+        (
+            0,
+            Some(STATUS_NOW),
+            false,
+            b"main".as_slice(),
+            "Landing: main last moved just now · nothing queued · Work · Changes",
         ),
         (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Work · Changes"),
         (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Work · Changes"),
@@ -3430,14 +3441,14 @@ fn dashboard_status() -> w::ProjectStatus {
 
 fn tile_summary(
     page: &mut f::home::DashboardEntry,
-    names: &[(&[u8], u32)],
+    names: &[(&[u8], u32, u8)],
     queued: u32,
     idle: u32,
     groups: List<c::SummaryGroup>,
 ) {
     let mut ranked = List::uncapped();
-    for (name, count) in names {
-        ranked.push(c::SummaryName { name: (*name).into(), count: *count }).unwrap();
+    for (name, count, mark) in names {
+        ranked.push(c::SummaryName { name: (*name).into(), count: *count, mark: *mark }).unwrap();
     }
     deliver(
         &mut page.root,
@@ -3478,71 +3489,139 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
     assert_action(view, Role::Link, label.as_bytes(), d::pages::Act::Go { address });
 }
 
+const RUNNING_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
+
+#[expect(clippy::disallowed_methods, reason = "the fixture checks style membership and order within Running")]
+fn check_running_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], footer: Option<&str>) {
+    use crate::look::{HOME_TILE_FOOT, HOME_TILE_LINE, HOME_TILE_QUEUED_IDLE, HOME_TILE_RUNNING};
+
+    let tree = view.tree();
+    let tile = subtree(tree, main_find(tree, Role::Link, b"Running"));
+    let names = styled(tree, HOME_TILE_RUNNING);
+    assert!(tile.contains(names));
+    let names = subtree(tree, names.id);
+    assert!(!names[0].styles.as_slice().contains(&HOME_TILE_FOOT), "names start under the number");
+    let all: Box<[_]> = names.iter().filter(|node| node.styles.as_slice().contains(&HOME_TILE_LINE)).collect();
+    assert_eq!(all.len(), rows.len());
+    for (row, (words, styles)) in all.iter().zip(rows) {
+        assert_eq!(row.text.get(0).unwrap().text.as_ref(), words.as_bytes());
+        assert_eq!(row.styles.as_slice(), &[&[HOME_TILE_LINE], *styles].concat(), "{words}");
+    }
+    let foot = tile.iter().find(|node| node.styles.as_slice().contains(&HOME_TILE_QUEUED_IDLE));
+    assert_eq!(foot.map(|node| node.text.get(0).unwrap().text.as_ref()), footer.map(str::as_bytes));
+    if let Some(foot) = foot {
+        assert!(!names.contains(foot), "queue and idle is outside the responsive cut");
+        assert!(foot.styles.as_slice().contains(&HOME_TILE_FOOT));
+    }
+}
+
 #[test]
-#[expect(clippy::disallowed_methods, reason = "the fixture finds the spanning line in Running’s foot")]
-fn dashboard_links_running_with_ranked_names_and_a_spanning_queue_idle_line() {
+fn dashboard_draws_both_running_cuts_with_marks_and_a_separate_footer() {
+    use crate::look::HOME_TILE_WIDE_ONLY as WIDE;
+    use crate::look::{HOME_TILE_KIND as KIND, HOME_TILE_KIND_MARKS as MARKS, HOME_TILE_NARROW_ONLY as NARROW};
+
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
-    let names =
-        [(b"implementer".as_slice(), 5), (b"goal", 2), (b"agent", 1), (b"job", 1), (b"review", 1), (b"triager", 1)];
-    for (names, count, queued, idle, lines) in [
-        (&names[..], "11", 2, 0, &["implementer 5", "goal 2", "agent 1", "job 1", "other 2", "queued 2"][..]),
-        (
-            &names[..5],
-            "10",
-            1,
-            3,
-            &["implementer 5", "goal 2", "agent 1", "job 1", "review 1", "queued 1 · idle 3"][..],
-        ),
-        (&[][..], "0", 0, 3, &["idle 3"][..]),
-        (&[][..], "0", 0, 0, &[][..]),
-    ] {
-        tile_summary(&mut page, names, queued, idle, List::with_capacity(0));
-        for browser in [true, false] {
-            let mut view = status_view(&page.root, browser);
-            check_tile(
-                &mut view,
-                "Running",
-                count,
-                lines,
-                Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
-                browser,
-            );
-            if browser {
-                let tile = subtree(view.tree(), main_find(view.tree(), Role::Link, b"Running"));
-                let foot = styled(view.tree(), crate::look::HOME_TILE_RUNNING);
-                assert!(tile.contains(foot), "Running owns the responsive grid");
-                let marked = subtree(view.tree(), foot.id)
-                    .iter()
-                    .find(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_QUEUED_IDLE));
-                if queued != 0 || idle != 0 {
-                    let line = marked.expect("queue and idle line spans the grid");
-                    assert_eq!(line.text.get(0).unwrap().text.as_ref(), lines.last().unwrap().as_bytes());
-                } else {
-                    assert!(marked.is_none());
-                }
-            }
+    let names = [
+        (b"job".as_slice(), 7, 0),
+        (b"implementer", 5, 1),
+        (b"goal", 3, 5),
+        (b"agent", 2, 2),
+        (b"review", 2, 3),
+        (b"triager", 1, 4),
+    ];
+    tile_summary(&mut page, &names[..5], 0, 0, List::with_capacity(0));
+    let mut browser = status_view(&page.root, true);
+    check_tile(
+        &mut browser,
+        "Running",
+        "19",
+        &["agent 2", "goal 3", "implementer 5", "review 2", "job 7", "other 7"],
+        RUNNING_ADDRESS,
+        true,
+    );
+    check_running_terminal(&page.root, "19", &["agent 2", "goal 3", "implementer 5", "review 2", "job 7"]);
+
+    tile_summary(&mut page, &names, 2, 0, List::with_capacity(0));
+    let mut browser = status_view(&page.root, true);
+    check_tile(
+        &mut browser,
+        "Running",
+        "20",
+        &["agent 2", "goal 3", "implementer 5", "job 7", "other 3", "other 8", "queued 2"],
+        RUNNING_ADDRESS,
+        true,
+    );
+    check_running_styles(
+        &browser,
+        &[
+            ("agent 2", &[KIND, MARKS[1], WIDE]),
+            ("goal 3", &[KIND, MARKS[4], WIDE]),
+            ("implementer 5", &[KIND, MARKS[0]]),
+            ("job 7", &[KIND]),
+            ("other 3", &[WIDE]),
+            ("other 8", &[NARROW]),
+        ],
+        Some("queued 2"),
+    );
+    check_running_terminal(&page.root, "20", &["agent 2", "goal 3", "implementer 5", "job 7", "other 3", "queued 2"]);
+}
+
+fn check_running_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
+    let mut terminal = status_view(root, false);
+    check_tile(&mut terminal, "Running", count, lines, RUNNING_ADDRESS, false);
+    let tree = terminal.tree();
+    for node in subtree(tree, main_find(tree, Role::Link, b"Running")) {
+        assert!(node.styles.is_empty());
+        for run in &node.text {
+            assert_eq!(run.run, skein_ui::Run::Plain);
         }
     }
 }
 
 #[test]
-fn dashboard_links_each_blocked_group_with_its_oldest_age() {
+fn dashboard_fades_a_retained_name_without_changing_its_mark() {
+    use crate::look::{HOME_TILE_FADED as FADED, HOME_TILE_KIND as KIND, HOME_TILE_KIND_MARKS as MARKS};
+
+    let mut page = f::home::home_dashboard_entry();
+    f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
+    tile_summary(&mut page, &[(b"review", 2, 3)], 0, 0, List::with_capacity(0));
+    tile_summary(&mut page, &[(b"job", 7, 0)], 1, 3, List::with_capacity(0));
+    let mut browser = status_view(&page.root, true);
+    let lines = &["review 0", "job 7", "queued 1 · idle 3"];
+    check_tile(&mut browser, "Running", "7", lines, RUNNING_ADDRESS, true);
+    check_running_styles(&browser, &[("review 0", &[KIND, MARKS[2], FADED]), ("job 7", &[KIND])], Some(lines[2]));
+    check_running_terminal(&page.root, "7", lines);
+}
+
+#[test]
+fn dashboard_draws_idle_only_or_no_footer_when_the_summary_is_empty() {
+    let mut page = f::home::home_dashboard_entry();
+    f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
+    for (idle, footer, lines) in [(3, Some("idle 3"), &["idle 3"][..]), (0, None, &[][..])] {
+        tile_summary(&mut page, &[], 0, idle, List::with_capacity(0));
+        let mut browser = status_view(&page.root, true);
+        check_tile(&mut browser, "Running", "0", lines, RUNNING_ADDRESS, true);
+        check_running_styles(&browser, &[], footer);
+        check_running_terminal(&page.root, "0", lines);
+    }
+}
+
+fn blocked_dashboard(oldest_need: u64, oldest_hold: u64, oldest_wait: u64) -> d::Domain {
     const NEEDS: u32 = 4;
     const HELD: u32 = 3;
     const WAITING: u32 = 2;
-    const OLDEST_WAIT_MINUTES: u64 = 5;
-    const LATER: u64 = TILE_NOW + (90 - OLDEST_WAIT_MINUTES) * STATUS_MINUTE;
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
     let mut needs = List::with_capacity(NEEDS);
     for n in 0..NEEDS {
+        let at = oldest_need.checked_add(u64::from(n).checked_mul(STATUS_MINUTE).unwrap()).unwrap();
         needs
             .push(temper_fixtures::client_documents::entry(
                 c::ObjectKey::PersonTask(TILE_WORK + u64::from(n)),
                 f::PROJECT,
                 u64::from(n),
-                skein_lib::Wall::from_nanos(TILE_NOW - 23 * 60 * STATUS_MINUTE + u64::from(n) * STATUS_MINUTE),
+                skein_lib::Wall::from_nanos(at),
                 None,
             ))
             .unwrap();
@@ -3568,31 +3647,66 @@ fn dashboard_links_each_blocked_group_with_its_oldest_age() {
                 held: false,
                 on: c::SummaryOn::SignOff,
                 count: WAITING,
-                oldest: skein_lib::Wall::from_nanos(TILE_NOW - OLDEST_WAIT_MINUTES * STATUS_MINUTE),
+                oldest: skein_lib::Wall::from_nanos(oldest_wait),
             },
             c::SummaryGroup {
                 held: true,
                 on: c::SummaryOn::Other,
                 count: HELD,
-                oldest: skein_lib::Wall::from_nanos(TILE_NOW - 4 * TILE_DAY),
+                oldest: skein_lib::Wall::from_nanos(oldest_hold),
             },
         ])),
+    );
+    page.root
+}
+
+fn check_blocked_tile(view: &mut crate::View, lines: &[&str], browser: bool) {
+    check_tile(
+        view,
+        "Blocked",
+        "9+",
+        lines,
+        Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
+        browser,
+    );
+}
+
+#[test]
+fn dashboard_links_each_blocked_group_with_its_oldest_age() {
+    const OLDEST_WAIT_MINUTES: u64 = 5;
+    const LATER: u64 = TILE_NOW + (90 - OLDEST_WAIT_MINUTES) * STATUS_MINUTE;
+    let root = blocked_dashboard(
+        TILE_NOW - 23 * 60 * STATUS_MINUTE,
+        TILE_NOW - 4 * TILE_DAY,
+        TILE_NOW - OLDEST_WAIT_MINUTES * STATUS_MINUTE,
     );
     for (now, lines) in [
         (TILE_NOW, ["4 on you, oldest 23 h", "3 held, oldest 4 d", "2 on others, oldest 5 min"]),
         (LATER, ["4 on you, oldest 1 d", "3 held, oldest 4 d", "2 on others, oldest 1 h"]),
     ] {
         for browser in [true, false] {
-            let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(now));
-            check_tile(
-                &mut view,
-                "Blocked",
-                "9+",
-                &lines,
-                Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
-                browser,
-            );
+            let mut view = home_view_at(&root, browser, skein_lib::Wall::from_nanos(now));
+            check_blocked_tile(&mut view, &lines, browser);
         }
+    }
+}
+
+#[test]
+fn blocked_adds_each_oldest_suffix_at_the_first_minute() {
+    const SINCE: u64 = TILE_NOW + 10_000_000_000;
+    const FIRST_MINUTE: u64 = SINCE + STATUS_MINUTE;
+    let root = blocked_dashboard(SINCE, SINCE, SINCE);
+    for browser in [true, false] {
+        let mut before = home_view_at(&root, browser, skein_lib::Wall::from_nanos(FIRST_MINUTE - 1));
+        check_blocked_tile(&mut before, &["4 on you", "3 held", "2 on others"], browser);
+        let tick = skein_lib::Wall::from_nanos(FIRST_MINUTE);
+        assert_eq!(before.next_change(), Some(tick));
+        let mut after = home_view_at(&root, browser, tick);
+        check_blocked_tile(
+            &mut after,
+            &["4 on you, oldest 1 min", "3 held, oldest 1 min", "2 on others, oldest 1 min"],
+            browser,
+        );
     }
 }
 
@@ -3760,6 +3874,12 @@ fn landing_queue_words_each_batch_step_and_its_age() {
         (Telling, Some(12), Some("merging"), &[][..]),
         (Waiting, Some(12), Some("starting"), &[][..]),
         (Proving, None, Some("gate running"), &[][..]),
+        (Preparing, Some(0), Some("preparing"), &[][..]),
+        (Proving, Some(0), Some("gate running"), &[][..]),
+        (Probing, Some(0), Some("bisecting"), &[][..]),
+        (Judging, Some(0), Some("judging"), &[][..]),
+        (Leaving, Some(0), Some("ending round"), &[][..]),
+        (Held, Some(0), Some("held"), &["held"][..]),
         (Landed, Some(12), None, &[][..]),
         (Cancelled, Some(12), None, &[][..]),
     ] {
@@ -3836,18 +3956,93 @@ fn landing_queue_separates_first_change_from_waiting_behind() {
 fn landing_queue_ticks_without_waiting_for_the_branch() {
     const SUB_MINUTE: u64 = 10_000_000_000;
     const MEMBERS: u16 = 1;
-    const START: u64 = STATUS_NOW - 2 * STATUS_MINUTE - SUB_MINUTE;
     const NEXT: u64 = STATUS_NOW + STATUS_MINUTE - SUB_MINUTE;
     let mut page = f::home::home_dashboard_entry();
-    let mut queue = home_queue(w::Way::Turn, 0);
-    queue.in_flight = Some(batch(w::LandingStep::Preparing, MEMBERS, START));
+    for (elapsed, before_line, next_line) in [
+        (SUB_MINUTE, "preparing", "preparing 1 min"),
+        (2 * STATUS_MINUTE + SUB_MINUTE, "preparing 2 min", "preparing 3 min"),
+    ] {
+        let mut queue = home_queue(w::Way::Turn, 0);
+        queue.in_flight = Some(batch(w::LandingStep::Preparing, MEMBERS, STATUS_NOW - elapsed));
+        deliver_tile_queue(&mut page, queue, 0);
+        // Before status arrives, the terminal shows Brief; the browser also builds the hidden Dashboard.
+        let mut before = status_view(&page.root, true);
+        check_tile(&mut before, QUEUE_LABEL, "1", &["batch of 1 change", before_line], QUEUE_ADDRESS, true);
+        let tick = skein_lib::Wall::from_nanos(NEXT);
+        assert_eq!(before.next_change(), Some(tick));
+        let mut later = home_view_at(&page.root, true, tick);
+        check_tile(&mut later, QUEUE_LABEL, "1", &["batch of 1 change", next_line], QUEUE_ADDRESS, true);
+    }
+}
+
+#[test]
+fn landing_queue_checks_and_move_redraw_at_the_first_minute() {
+    const SINCE: u64 = STATUS_NOW + 10_000_000_000;
+    const FIRST_MINUTE: u64 = SINCE + STATUS_MINUTE;
+    const ONLY_FIRST: u32 = 1;
+    let mut page = f::home::home_dashboard_entry();
+    let mut status = dashboard_status();
+    status.last_main = Some(SINCE);
+    f::home::deliver_status(&mut page.root, page.status, &status);
+    let mut queue = home_queue(w::Way::Queue, ONLY_FIRST);
+    queue.changes.push(waiting_row(QUEUE_FIRST_TASK, Some(SINCE))).unwrap();
     deliver_tile_queue(&mut page, queue, 0);
-    // Before status arrives, the terminal shows Brief; the browser also builds the hidden Dashboard.
-    let mut before = status_view(&page.root, true);
-    check_tile(&mut before, QUEUE_LABEL, "1", &["batch of 1 change", "preparing 2 min"], QUEUE_ADDRESS, true);
-    assert_eq!(before.next_change(), Some(skein_lib::Wall::from_nanos(NEXT)));
-    let mut later = home_view_at(&page.root, true, skein_lib::Wall::from_nanos(NEXT));
-    check_tile(&mut later, QUEUE_LABEL, "1", &["batch of 1 change", "preparing 3 min"], QUEUE_ADDRESS, true);
+    for browser in [true, false] {
+        let mut before = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(FIRST_MINUTE - 1));
+        check_tile(
+            &mut before,
+            QUEUE_LABEL,
+            "1",
+            &["1 change", "checks running", "main moved just now"],
+            QUEUE_ADDRESS,
+            browser,
+        );
+        let tick = skein_lib::Wall::from_nanos(FIRST_MINUTE);
+        assert_eq!(before.next_change(), Some(tick));
+        let mut after = home_view_at(&page.root, browser, tick);
+        check_tile(
+            &mut after,
+            QUEUE_LABEL,
+            "1",
+            &["1 change", "checks running 1 min", "main moved 1 min ago"],
+            QUEUE_ADDRESS,
+            browser,
+        );
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture finds only the lines with branch clipping")]
+fn landing_queue_clips_only_long_branch_lines_in_the_browser() {
+    const SINCE: u64 = STATUS_NOW + 1;
+    for (branch, last_main, red, line, clip) in [
+        ("main", Some(SINCE), false, "main moved just now", false),
+        ("", Some(SINCE), false, "landing moved just now", false),
+        ("release/train", Some(SINCE), false, "release/train moved just now", true),
+        ("release/train", None, true, "release/train red", true),
+        ("release/train", None, false, "nothing has landed yet", false),
+    ] {
+        let mut page = f::home::home_dashboard_entry();
+        let mut status = dashboard_status();
+        status.branch = branch.as_bytes().into();
+        status.last_main = last_main;
+        status.red = red;
+        f::home::deliver_status(&mut page.root, page.status, &status);
+        deliver_tile_queue(&mut page, home_queue(w::Way::Turn, 0), 0);
+        for browser in [true, false] {
+            let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(SINCE));
+            check_tile(&mut view, QUEUE_LABEL, "0", &["nothing queued", line], QUEUE_ADDRESS, browser);
+            let tree = view.tree();
+            let tile = subtree(tree, main_find(tree, Role::Link, QUEUE_LABEL.as_bytes()));
+            let clipped: Box<[_]> = tile
+                .iter()
+                .filter(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_BRANCH_CLIP))
+                .map(|node| node.text.get(0).unwrap().text.as_ref())
+                .collect();
+            let expected = [line.as_bytes()];
+            assert_eq!(clipped.as_ref(), if browser && clip { &expected[..] } else { &[][..] });
+        }
+    }
 }
 
 #[test]
@@ -3934,7 +4129,7 @@ fn landing_queue_reports_either_documents_refusal_in_its_tile() {
 fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
-    tile_summary(&mut page, &[(b"job", 1)], 0, 0, List::with_capacity(0));
+    tile_summary(&mut page, &[(b"job", 1, 0)], 0, 0, List::with_capacity(0));
     let entry = super::documents::entry(QUESTIONS[0], f::PROJECT, 1, f::NOW, None);
     let inbox = super::documents::inbox(
         List::from_boxed(Box::new([entry])),

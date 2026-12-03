@@ -112,10 +112,16 @@ pub fn native() -> Limits {
 /// Checked words and the view bounds used at construction and accounting.
 #[must_use]
 pub fn view(limits: &Limits) -> Option<(temper_client_view::Limits, temper_client_view::words::Words)> {
+    view_for(limits, temper_client_view::words::Shell::Terminal)
+}
+fn view_for(
+    limits: &Limits,
+    surface: temper_client_view::words::Shell,
+) -> Option<(temper_client_view::Limits, temper_client_view::words::Words)> {
     let words = temper_client_view::words::Words::english(
         temper_client_protocol_wire::FORGE,
         limits.client.client.domain.text,
-        temper_client_view::words::Shell::Terminal,
+        surface,
     )
     .ok()?;
     let view = temper_client_view::Limits::of(&limits.client, &words)?;
@@ -129,10 +135,16 @@ pub fn valid(limits: &Limits) -> bool {
 /// Keep the checked view and words when the native bounds are usable.
 #[must_use]
 pub fn checked(limits: &Limits) -> Option<(temper_client_view::Limits, temper_client_view::words::Words)> {
+    checked_for_view(limits, temper_client_view::words::Shell::Terminal)
+}
+pub(crate) fn checked_for_view(
+    limits: &Limits,
+    surface: temper_client_view::words::Shell,
+) -> Option<(temper_client_view::Limits, temper_client_view::words::Words)> {
     if !transport_valid(limits) {
         return None;
     }
-    view(limits)
+    view_for(limits, surface)
 }
 fn transport_valid(limits: &Limits) -> bool {
     if limits.connections.exchanges != EXCHANGES

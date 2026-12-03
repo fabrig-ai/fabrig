@@ -26,7 +26,7 @@ fn a_double_press_of_send_makes_one_chat() {
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
     world.person(
         person,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: fixtures::WITHIN },
@@ -58,7 +58,7 @@ fn enter_in_the_start_composer_starts_one_chat_titled_by_its_first_line() {
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
     world.person(
         person,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: fixtures::WITHIN },
@@ -101,7 +101,7 @@ fn a_chat_started_on_new_chat_is_answered_by_the_run() {
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
     world.person(
         person,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 Step::See { find: Find::named(Role::TextArea, b"What do you want done?"), within: fixtures::WITHIN },
@@ -123,7 +123,7 @@ fn signed_out_mid_request_is_made_once_after_signing_in() {
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
     world.person(
         person,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([Step::See {
                 find: Find::named(Role::TextArea, b"What do you want done?"),

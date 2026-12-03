@@ -13,7 +13,7 @@ use crate::{
 use jig_client::contract as c;
 use skein_ui::{Builder, Modifier, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
-    Address, Domain,
+    Domain,
     pages::{
         Act,
         chat::document::Mode,
@@ -95,40 +95,7 @@ pub(crate) fn top(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bind
             b.close();
         }
         Draft::Add => {
-            let act = match root.pages().address() {
-                Address::NewChat { .. } => Act::Go { address: Address::NewChat { draft: true } },
-                Address::Chat { .. }
-                | Address::Talk { .. }
-                | Address::Ask { .. } | Address::Tell { .. }
-                | Address::AllHome
-                | Address::Inbox { .. }
-                | Address::Chats { .. }
-                // page-view: draw Remembered.
-                | Address::Told
-                | Address::Remembered
-                | Address::Members
-                | Address::Limits
-                | Address::Accounts
-                | Address::Forges
-                | Address::ConnectForge { .. }
-                | Address::ConnectModel { .. }
-                | Address::Welcome { .. }
-                | Address::Task { .. }
-                | Address::Work { .. }
-                | Address::Goals { .. }
-                | Address::Waits { .. }
-                | Address::Home { .. }
-                | Address::Changes { .. }
-                | Address::Team { .. }
-                | Address::Settings { .. }
-                | Address::Models { .. }
-                | Address::Builders { .. }
-                | Address::Role { .. }
-                | Address::Rule { .. }
-                | Address::Repositories { .. }
-                | Address::Adopt { .. } => Act::AddDraft,
-            };
-            button(b, bindings, &w.say(Word::PlusDraft, &[]), act);
+            button(b, bindings, &w.say(Word::PlusDraft, &[]), Act::AddDraft);
             b.close();
         }
         Draft::None => {}

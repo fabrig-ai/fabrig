@@ -34,8 +34,24 @@ fn host_tools_contract_is_current() {
         panic!("{why}");
     }
     assert_eq!(wire::FAMILY, "temper-host-tools");
-    assert_eq!(wire::VERSION, 22);
+    assert_eq!(wire::VERSION, 23);
     assert_eq!(wire::layout(), skein_lib::sha256::digest(&kept));
+}
+
+#[test]
+fn start_version_only_adds_start_to_its_predecessor() {
+    assert_eq!(wire::START_VERSION, 22);
+    let mut previous = skein_lib::Writer::new(wire::TEXTS[20].len());
+    let mut added = 0_u32;
+    for line in wire::TEXTS[21].as_bytes().split_inclusive(|byte| *byte == b'\n') {
+        if line.starts_with(br#"{"name":"start","#) {
+            added += 1;
+        } else {
+            previous.put(line).expect("v21 and v22 only differ in start");
+        }
+    }
+    assert_eq!(added, 1);
+    assert_eq!(previous.finish().as_ref(), wire::TEXTS[20].as_bytes());
 }
 
 #[test]

@@ -196,7 +196,7 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   it, so jig refuses every creation it asks for, through any tool, a
   batch, a proposal or an amendment, a leaf's included, whatever its
   charter grants; its stock charter names no delegate family, so it is
-  declared no `goal`, `change` or `delegate` (`../agent/tools.md`). The
+  declared no `start`, `goal`, `change` or `delegate` (`../agent/tools.md`). The
   change a landing exit's offer opens is its person's (`offers.md`, 3.1);
   the work a delegate exit's starts is beneath the chat, made by its
   person's act and funded by them, its authority theirs, never the

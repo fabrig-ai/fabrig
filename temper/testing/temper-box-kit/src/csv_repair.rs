@@ -4,7 +4,7 @@ use super::{
     first_repository::{self, call},
 };
 use serde_json::{Value, json};
-use skein_fake_llm_domain::api::{Line, Piece, Script};
+use skein_fake_llm_domain::api::{Line, Piece, Script, Scripts};
 use skein_lib::{Duration, Time};
 use std::path::{Path, PathBuf};
 
@@ -71,12 +71,7 @@ pub fn initialize(paths: &[PathBuf; 3]) {
 
 #[must_use]
 pub fn llm(config: &Path) -> super::boxed::CtlLlm {
-    let mut scripts = first_repository::csv_scripts().into_vec();
-    let Line::Call { arguments, .. } = &mut scripts[0].turns[0].lines[0] else { panic!("delegate") };
-    let mut delegate: Value = serde_json::from_slice(arguments).expect("delegate JSON");
-    delegate["batch"][0]["contract"]["words"] = 512.into();
-    delegate["batch"][0]["spec"]["words"] = "@hello-readme Add CSV export to work/hello".into();
-    *arguments = serde_json::to_vec(&delegate).expect("delegate JSON").into_boxed_slice();
+    let mut scripts = first_repository::csv_scripts();
     // Keep the shared README, CSV source and pending-review script; the repair
     // supplies the release note whose absence made the owned runner fail.
     let mut write = call(b"write", &json!({"path":"changes/1.md", "content":NOTE}));
@@ -97,8 +92,10 @@ pub fn llm(config: &Path) -> super::boxed::CtlLlm {
             "title":"Add CSV export to widget", "body":"Widget prints its table with --csv and has its release note."
         }}))]),
     });
-    let super::boxed::CtlLlm { peer, expected_exits, on_link } =
-        first_repository::model(config, scripts.into_boxed_slice());
+    let super::boxed::CtlLlm { peer, expected_exits, on_link } = first_repository::model(
+        config,
+        Scripts { cued: scripts.into_boxed_slice(), asked: Box::new([]), otherwise: Box::new([]) },
+    );
     on_link();
     super::boxed::CtlLlm { peer, expected_exits, on_link: Box::new(|| {}) }
 }
@@ -276,13 +273,13 @@ pub fn task_steps(paths: &[PathBuf; 3], client: &Path, began: Time) -> Vec<Step>
         Forge::person(&gate_paths, &gate_client).install();
         Call::new(&["forge", "list", "--json"])
     }))];
-    let mut task = first_repository::csv_task_steps(client);
-    let review = task.split_off(5);
-    steps.extend(task);
-    steps.push(Step::TaskExists { project: 1, parent: 1, task: 2 });
-    // A chat's reply may precede delegation, and the forge registers the change
-    // after its task is made. The native change wait follows that registration.
-    steps.push(Step::Run(Call::new(&["change", "show", "2", "--until", "ci:failed", "--json"])));
+    steps.extend(first_repository::csv_task_steps(client));
+    steps.push(Step::Then(Box::new(|calls| {
+        let accepted = super::ctl::json(calls.last().expect("accepted offer"));
+        assert_eq!(accepted["task"], first_repository::FIRST.change);
+        Call::new(&["change", "show", "2", "--until", "ci:failed", "--json"])
+    })));
+    // The native change wait follows registration of the accepted work.
     steps.push(Step::Until(Call::new(&["change", "show", "2", "--json"]), br#""step":"repairing""#));
     let red_paths = paths.clone();
     let red_client = client.to_path_buf();
@@ -295,7 +292,8 @@ pub fn task_steps(paths: &[PathBuf; 3], client: &Path, began: Time) -> Vec<Step>
         Call::new(&["change", "show", "2", "--json"])
     })));
     steps.push(Step::ReleaseLlm { name: b"csv-repair", cue: REPAIR.as_bytes() });
-    steps.extend(review);
+    steps.extend(first_repository::csv_review_steps());
+    steps.extend(first_repository::found_steps());
     steps
 }
 

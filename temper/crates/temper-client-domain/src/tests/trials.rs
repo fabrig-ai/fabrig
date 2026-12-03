@@ -183,7 +183,7 @@ fn elsewhere_tries_nothing() {
         Address::ConnectForge { forge: None },
         Address::Inbox { filter: crate::address::Filter::ALL },
         Address::Chats { filter: crate::ChatsFilter::All },
-        Address::NewChat { draft: false },
+        Address::NewChat,
         Address::Chat { task: TASK },
         Address::Task { task: TASK },
         Address::Home { project: f::PROJECT },

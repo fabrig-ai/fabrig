@@ -12,7 +12,7 @@ use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
 use forge::dismissed::{self, PersonFact};
 use jig_client::{Client, Handle, Key, Latest, Told, contract as c};
-use skein_lib::{Duration, Env, List, Queue, Time, Wall, bytes};
+use skein_lib::{Duration, Env, List, Queue, Time, Wall, bytes, earliest};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{source, v1 as w};
 
@@ -186,6 +186,7 @@ impl Home {
         told: &Told,
         client: &Client,
         limits: forge::Limits,
+        now: Time,
         out: &mut Queue<Request>,
     ) -> bool {
         match told {
@@ -255,7 +256,7 @@ impl Home {
                 true
             }
             Told::Changed { handle } | Told::Ended { handle, .. } => {
-                *handle == self.settings || self.dashboard_told(told, out)
+                *handle == self.settings || self.dashboard_told(told, client, now, out)
             }
             Told::Pending { key } if Some(*key) == self.skip => true,
             Told::Answered { key, outcome } if Some(*key) == self.skip => {
@@ -276,9 +277,9 @@ impl Home {
             | Told::Text { .. } => false,
         }
     }
-    fn dashboard_told(&mut self, told: &Told, out: &mut Queue<Request>) -> bool {
+    fn dashboard_told(&mut self, told: &Told, client: &Client, now: Time, out: &mut Queue<Request>) -> bool {
         match &mut self.dashboard {
-            Some(reads) => reads.told(told, out),
+            Some(reads) => reads.told(told, client, now, out),
             None => false,
         }
     }
@@ -1047,16 +1048,35 @@ pub fn visibility(root: &mut dyn Routing, env: &Env<crate::Limits>, shown: bool)
 }
 
 pub(super) fn next_deadline(pages: &super::Pages) -> Option<Time> {
-    if let crate::Address::Home { .. } = pages.address { pages.home.as_ref()?.look_at } else { None }
+    if let crate::Address::Home { .. } = pages.address {
+        let home = pages.home.as_ref()?;
+        let expiry = match &home.dashboard {
+            Some(reads) => reads.next_deadline(),
+            None => None,
+        };
+        earliest(home.look_at, expiry)
+    } else {
+        None
+    }
 }
 
-/// Fire only the open project's look, not any of the across-project entry looks.
+/// Fire the open project's deadlines, not any of the across-project entry looks.
 pub fn fire(root: &mut dyn Routing, env: &Env<crate::Limits>) {
-    if let Some(at) = next_deadline(root.pages())
-        && at <= env.now
+    let pages = root.pages_mut();
+    if let crate::Address::Home { .. } = pages.address
+        && let Some(home) = &mut pages.home
     {
-        root.pages_mut().home.as_mut().expect("only an open Home has a look deadline").pause_looks();
-        project_look(root, env);
+        if let Some(reads) = &mut home.dashboard
+            && reads.fire(env.now)
+        {
+            pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
+        }
+        if let Some(at) = home.look_at
+            && at <= env.now
+        {
+            home.pause_looks();
+            project_look(root, env);
+        }
     }
 }
 
@@ -1086,7 +1106,7 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     }
     let project = match root.pages().address() {
         crate::Address::Home { project } => *project,
-        crate::Address::NewChat { .. }
+        crate::Address::NewChat
         | crate::Address::AllHome
         | crate::Address::Inbox { .. }
         | crate::Address::Chats { .. }

@@ -359,7 +359,7 @@ pub static SHAPES: [Shape; 66] = [
 ];
 
 /// Every named member, including settings read only by the document-defaults bridge.
-pub static MEMBERS: [Member; 290] = [
+pub static MEMBERS: [Member; 291] = [
     Member {
         shape: "engine",
         name: "limits",
@@ -484,6 +484,15 @@ pub static MEMBERS: [Member; 290] = [
         bound: "",
         required: false,
         line: "Grants connectors deployment acts in the owners' name, with none granted when absent.",
+        gone: None,
+    },
+    Member {
+        shape: "engine",
+        name: "agent_kind_marks",
+        kind: "object",
+        bound: "up to 256 unique charter-form names other than job; integers 1 to 5",
+        required: false,
+        line: "Replaces the application's stock marks for running agent names, even when empty.",
         gone: None,
     },
     Member {

@@ -271,7 +271,7 @@ pub fn model_line_root(
         None,
     );
     let (source, _) = super::choice::provider_byline_root(
-        temper_client_domain::Address::NewChat { draft: false },
+        temper_client_domain::Address::NewChat,
         [c::Readiness::Usable; 2],
         [true; 2],
         true,

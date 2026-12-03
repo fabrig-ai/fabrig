@@ -176,7 +176,7 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
         Address::Home { .. }
         | Address::Inbox { .. }
         | Address::Team { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Chats { .. }
         | Address::Accounts
         | Address::Forges

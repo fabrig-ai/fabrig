@@ -189,17 +189,6 @@ pub fn to_root(
                         request: root::Application::AcceptOffer(maps::accept_offer_to_domain(value)),
                     }));
                 }
-                w::Request::SetDraft(value) => {
-                    return Ok(root::Event::Party(root::PartyInput::Application {
-                        scope,
-                        reply_to,
-                        sign_in,
-                        key,
-                        digest,
-                        carried,
-                        request: root::Application::Forge(forge::Ask::SetDraft(maps::set_draft_to_domain(value))),
-                    }));
-                }
                 w::Request::TierAct(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -326,7 +315,6 @@ pub fn to_root(
                         | w::Request::FileFinding(_)
                         | w::Request::HandFinding(_)
                         | w::Request::TriageFinding(_)
-                        | w::Request::SetDraft(_)
                         | w::Request::TryAccount(_)
                         | w::Request::Dismiss(_)
                         | w::Request::AddDevice(_)
@@ -799,11 +787,6 @@ pub fn to_root(
                         connector: wire::FORGE,
                         subject: Token::new(forge::decided_subject(subject.project)),
                     },
-                    w::Watch::Drafts(subject) => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_core::people::ApplicationScope::Project(subject.project),
-                        connector: wire::FORGE,
-                        subject: Token::new(forge::drafts_subject(subject.project)),
-                    },
                     w::Watch::Copy(subject)
                         if subject.task > 0
                             && subject.task < forge::copy_subject(0)
@@ -1061,12 +1044,6 @@ pub fn answer(
             }
         },
         Some(root::ApplicationAnswer::SetAway(forge::SetAwayAnswer::Away)) => w::Outcome::Away,
-        Some(root::ApplicationAnswer::SetDraft(answer)) => match answer {
-            forge::SetDraftAnswer::Kept(view) => w::Outcome::Drafted(landed_draft(&view, limits)?),
-            forge::SetDraftAnswer::Refused(why) => {
-                w::Outcome::DraftRefused(w::DraftRefused { reason: maps::draft_refusal_to_record(&why) })
-            }
-        },
         Some(root::ApplicationAnswer::Overturn(answer)) => match answer {
             forge::OverturnAnswer::Overturned => w::Outcome::Overturned,
             forge::OverturnAnswer::Already => {
@@ -1537,7 +1514,6 @@ pub fn document(value: forge::Document, forges: &crate::forges::Forges, limits: 
         forge::Document::Decisions(value) => decisions(value, limits),
         forge::Document::Status(value) => project_status(value, limits),
         forge::Document::Changes(value) => changes_panel(value, limits),
-        forge::Document::Drafts(value) => drafts_panel(value, limits),
         forge::Document::Copy(value) => match value {
             Some(value) => copy_answer(&value, limits),
             None => Some(Box::new([])),
@@ -1576,36 +1552,6 @@ pub(crate) fn away_row_to_record(row: &forge::Away) -> w::AwayRow {
 
 fn decisions(value: forge::DecisionsView, limits: &w::Limits) -> Option<Box<[u8]>> {
     maps::decisions_to_record(&value).ok()?.encode(limits).ok()
-}
-
-fn landed_draft(view: &forge::DraftView, limits: &w::Limits) -> Option<w::LandedDraft> {
-    let record = landed_draft_to_record(view);
-    record.measure(limits).ok()?;
-    Some(record)
-}
-
-pub(crate) fn landed_draft_to_record(view: &forge::DraftView) -> w::LandedDraft {
-    let row = &view.row;
-    w::LandedDraft {
-        forge: row.repository.forge,
-        owner: view.owner.clone(),
-        name: view.name.clone(),
-        path: row.path.clone(),
-        branch: row.branch.clone(),
-        commit: forge::commit_text(&row.commit),
-        title: row.title.clone(),
-        writer: row.writer,
-        at: convert::wall_to_record(&row.at),
-        chat: row.chat,
-        goal: row.goal,
-        ready: row.ready,
-    }
-}
-fn drafts_panel(value: forge::DraftsView, limits: &w::Limits) -> Option<Box<[u8]>> {
-    if value.rows.len() > skein_lib::usize_of(forge::DRAFTS) {
-        return None;
-    }
-    maps::drafts_panel_to_record(&value).ok()?.encode(limits).ok()
 }
 
 fn changes_panel(value: forge::ChangesView, limits: &w::Limits) -> Option<Box<[u8]>> {

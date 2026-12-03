@@ -39,7 +39,6 @@ pub(crate) struct Foot {
     pub paused: bool,
     pub calls: Calls,
     pub pause: bool,
-    pub session: bool,
     pub launchpad: bool,
     pub needs: Count,
     pub notice: Option<Box<[u8]>>,
@@ -52,7 +51,6 @@ pub(crate) struct Foot {
     pub closed: Option<Box<[u8]>>,
     pub columns: u16,
     pub pane: Option<chat::document::Mode>,
-    pub goal: Option<Box<[u8]>>,
     pub goal_refusal: Option<TooLarge>,
     pub list: Option<Options>,
     pub projects_open: bool,
@@ -177,10 +175,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         (Some(task), Some(me)) => chat::paused(&task.chip, me),
         (Some(_), None) | (None, Some(_) | None) => false,
     };
-    let session = match (task, root.pages().me(root.client())) {
-        (Some(task), Some(me)) => chats::drafting(me, task.project, &task.chip.executor),
-        (Some(_), None) | (None, Some(_) | None) => false,
-    };
     let ended = match task {
         Some(task) => task.result.is_some() || chats::ended(&task.chip),
         None => false,
@@ -236,16 +230,12 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(chat) => chat.draft.is_some() || chat.writing,
         None => false,
     };
-    let standing = if rename.is_some()
-        || place.is_some()
-        || signing_in
-        || list.is_some()
-        || !(session || pane || talking.is_some())
-    {
-        None
-    } else {
-        lists::reply(root, tui, words)
-    };
+    let standing =
+        if rename.is_some() || place.is_some() || signing_in || list.is_some() || !(pane || talking.is_some()) {
+            None
+        } else {
+            lists::reply(root, tui, words)
+        };
     let mut reply = List::uncapped();
     if let Some(standing) = standing {
         for item in &standing.items {
@@ -360,8 +350,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                     None
                 } else if let Some(refusal) = tui.tell_refusal() {
                     Some(refusal.into())
-                } else if root.pages().start().is_some() {
-                    shared::start_goal_refusal(root, words.view())
                 } else {
                     match shared::refusal(root, words.view()) {
                         Some(refusal) => Some(refusal),
@@ -394,7 +382,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         paused,
         calls: if tui.calls_shown() && super::conversation_drawn(root, tui) { Calls::Shown } else { Calls::None },
         pause: rename.is_none() && talking.is_none() && shared::offered(root, task, Command::Pause),
-        session,
         launchpad: place.is_none() && chat.is_none(),
         needs: match project {
             Some(project) => root.pages().needs().count(root.client(), root.forge().approvals(), project),
@@ -417,21 +404,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         goal_refusal: match chat {
             Some(chat) if in_chat => chat.goal_refusal(root.client()),
             Some(_) | None => None,
-        },
-        goal: if place.is_some() {
-            None
-        } else if super::goal_offered(root) {
-            Some(words.say(Word::PaneGoal, &[]))
-        } else {
-            match chat {
-                Some(chat) => match chat.goal_chip(root) {
-                    Some(chip) => Some(
-                        words.say(Word::PaneLinkedGoal, &[Hole::Name(conversation::cut(chip.title.bytes(), words))]),
-                    ),
-                    None => None,
-                },
-                None => None,
-            }
         },
         list,
         reply: reply.into_boxed(),
@@ -518,7 +490,6 @@ fn rule_part(b: &mut Builder, bytes: &[u8], paint: Style) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum QuietPart {
     Calls,
-    Goal,
     PaneKey,
     Keep,
 }
@@ -583,9 +554,6 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
             };
             right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
             right.push((words.say(key, &[]), look::HINT, QuietPart::PaneKey)).expect("quiet line parts fit");
-            if let Some(line) = &part.goal {
-                right.push((copy_of(line), look::HINT, QuietPart::Goal)).expect("quiet line parts fit");
-            }
         }
         if let Some(session) = &part.talk_session {
             right.push((copy_of(session), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
@@ -602,13 +570,9 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
             right.push((needing, look::SIGNAL, QuietPart::Keep)).expect("quiet line parts fit");
         }
     }
-    let drafter = words.say(Word::Drafter, &[]);
     let mut left_width = width(&part.state);
     if let Some(name) = &part.talk_name {
         left_width = left_width.saturating_add(width(&separator)).saturating_add(width(name));
-    }
-    if part.session {
-        left_width = left_width.saturating_add(width(&separator)).saturating_add(width(&drafter));
     }
     if let Some(project) = &part.project {
         left_width = left_width.saturating_add(width(project)).saturating_add(width(&separator));
@@ -624,7 +588,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     let separator_width = width(&separator);
     let mut keep_from = QuietPart::Calls;
     let mut total = occupied.saturating_add(right_width(&right, separator_width, keep_from));
-    for next in [QuietPart::Goal, QuietPart::PaneKey, QuietPart::Keep] {
+    for next in [QuietPart::PaneKey, QuietPart::Keep] {
         if total <= room {
             break;
         }
@@ -654,10 +618,6 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
         text(b, Role::Text, &separator, Some(look::FAINT));
         text(b, Role::Text, name, Some(look::HINT));
     }
-    if part.session {
-        text(b, Role::Text, &separator, Some(look::FAINT));
-        text(b, Role::Text, &drafter, Some(look::HINT));
-    }
     if closed {
         text(b, Role::Text, &separator, Some(look::FAINT));
         text(b, Role::Text, part.closed.as_deref().expect("closed line is present"), Some(look::HINT));
@@ -672,7 +632,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
             }
             if drawn {
                 let style = match part {
-                    QuietPart::Goal | QuietPart::PaneKey => look::HINT,
+                    QuietPart::PaneKey => look::HINT,
                     QuietPart::Calls | QuietPart::Keep => look::FAINT,
                 };
                 text(b, Role::Text, &separator, Some(style));

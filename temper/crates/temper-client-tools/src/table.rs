@@ -39,7 +39,6 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"tier", line: b"Tiers: hold or release a repository's after-landing tier" },
     Group { name: b"follow", line: b"Follows: read a project's follows and their lag and parity" },
     Group { name: b"landing", line: b"Landings: read one or a project's landings" },
-    Group { name: b"draft", line: b"Landed drafts: say ready or not ready, list them" },
     Group { name: b"repository", line: b"Repositories: make, copy or adopt one into a project" },
     Group {
         name: b"forge",
@@ -144,9 +143,6 @@ pub const TOOLS: &[&Tool] = &[
     &rows::ROLE_LIST,
     &rows::ROLE_SHOW,
     &rows::ROLE_TALK,
-    &crate::drafts::READY,
-    &crate::drafts::NOT_READY,
-    &crate::drafts::LIST,
     &crate::follow::LIST,
     &crate::follow::SHOW,
     &crate::follow::START,
@@ -214,7 +210,7 @@ pub const TOOLS: &[&Tool] = &[
 pub const WORK_START_AT: u8 = 62;
 
 /// Local copy command (temper/docs/design/client/ctl/ways.md, 3).
-pub const WAY_COPY_AT: u8 = 125;
+pub const WAY_COPY_AT: u8 = 122;
 const WAY_COPY: Tool = Tool {
     name: b"way copy",
     line: b"Copy a way of temper's gallery and its missing charters into a project",

@@ -1604,7 +1604,15 @@ fn change_batch_with(
             member_context.tasks_left = rooms.get(index).expect("one room per member").saturating_add(1);
         }
         let mut member = if let Some(run) = work {
-            work_change::member(domain, env, run, &member_context, change, spend, &mut ignored)?
+            work_change::member(
+                super::work::members::inputs(domain),
+                env,
+                run,
+                &member_context,
+                change,
+                spend,
+                &mut ignored,
+            )?
         } else {
             change_member(domain, env, (task, &member_context), change, batch.as_slice(), spend, &mut ignored)?
         };

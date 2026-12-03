@@ -25,50 +25,25 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     b.style(look::MAIN);
     b.style(look::WORK_PAGE);
     let placed = head(b, root, words, bindings, project, times);
-    let drafts_only = root.pages().address() == &(Address::Work { project, filter: WorkFilter::Drafts });
     let chats_refused = match root.pages().chats() {
         Some(chats) => chats.too_large(root.client()),
         None => None,
     };
-    let (flight, drafts, drafts_known) = match &placed {
-        Some(placed) => (placed.in_flight.as_slice(), placed.drafts.as_slice(), placed.drafts_known),
-        None => (&[][..], &[][..], false),
+    let flight = match &placed {
+        Some(placed) => placed.in_flight.as_slice(),
+        None => &[],
     };
-    if !drafts_only {
-        if !flight.is_empty() {
-            section(b, words, Word::WorkFlightSection, count(flight), Some(Word::WorkNewest));
-        }
-        flight_refusals(b, root, words, chats_refused);
-        for card in flight {
-            card_view(b, root, words, bindings, times, project, card);
-        }
-        if !flight.is_empty() {
-            b.close();
-        }
+    if !flight.is_empty() {
+        section(b, words, Word::WorkFlightSection, count(flight), Some(Word::WorkNewest));
     }
-    let drafts_refused = match root.pages().drafts() {
-        Some(drafts) => drafts.too_large(root.client()),
-        None => None,
-    };
-    if !drafts.is_empty() {
-        section(b, words, Word::WorkDraftsSection, count(drafts), Some(Word::WorkStartsEach));
-    }
-    if let Some(refused) = drafts_refused {
-        crate::common::too_large::part(b, words, &words.say(Word::DraftsChats, &[]), refused);
-    }
-    if drafts_only && let Some(refused) = chats_refused {
-        crate::common::too_large::part(b, words, &words.say(Word::Chats, &[]), refused);
-    }
-    for card in drafts {
+    flight_refusals(b, root, words, chats_refused);
+    for card in flight {
         card_view(b, root, words, bindings, times, project, card);
     }
-    if !drafts.is_empty() {
+    if !flight.is_empty() {
         b.close();
-    } else if drafts_only && drafts_known && drafts_refused.is_none() && chats_refused.is_none() {
-        text(b, Role::Paragraph, look::GOALS_EMPTY, &words.say(Word::GoalsEmpty, &[]));
     }
     if let Some(placed) = placed
-        && !drafts_only
         && !placed.landed.is_empty()
     {
         section(b, words, Word::WorkLandedSection, placed.landed.len(), None);
@@ -183,12 +158,9 @@ pub(crate) fn held_heading(b: &mut Builder, words: &Words, level: u8, style: Sty
 }
 
 pub(crate) fn heading(placed: &Work, words: &Words) -> Box<[u8]> {
-    let mut parts = List::with_capacity(5);
-    for (count, word) in [
-        (placed.in_flight.len(), Word::WorkFlightCount),
-        (placed.drafts.len(), if placed.drafts.len() == 1 { Word::WorkDraftCount } else { Word::WorkDraftsCount }),
-        (placed.landed.len(), Word::WorkLandedCount),
-    ] {
+    let mut parts = List::with_capacity(3);
+    for (count, word) in [(placed.in_flight.len(), Word::WorkFlightCount), (placed.landed.len(), Word::WorkLandedCount)]
+    {
         if count == 0 {
             continue;
         }
@@ -199,9 +171,9 @@ pub(crate) fn heading(placed: &Work, words: &Words) -> Box<[u8]> {
         };
         let number = if parts.is_empty() { number } else { super::goals::lowercase(&number) };
         if !parts.is_empty() {
-            parts.push(words.say(Word::GoalsWaySeparator, &[])).expect("three heading parts and separators");
+            parts.push(words.say(Word::GoalsWaySeparator, &[])).expect("two heading parts and a separator");
         }
-        parts.push(words.say(word, &[Hole::Name(number)])).expect("three heading parts and separators");
+        parts.push(words.say(word, &[Hole::Name(number)])).expect("two heading parts and a separator");
     }
     if parts.is_empty() {
         return words.say(Word::WorkNothing, &[]);
@@ -242,14 +214,6 @@ fn filters(
             Word::GoalsAll,
             Address::Work { project, filter: WorkFilter::All },
             current == &(Address::Work { project, filter: WorkFilter::All }),
-        ),
-        (
-            shown.drafts,
-            Some(counts.drafts),
-            Word::WorkDraftsFilter,
-            Word::DraftsChats,
-            Address::Work { project, filter: WorkFilter::Drafts },
-            current == &(Address::Work { project, filter: WorkFilter::Drafts }),
         ),
         (
             shown.goals,
@@ -343,8 +307,6 @@ pub(crate) fn card_view(
         Item::Goal(task) => goal(b, root, words, bindings, project, task, why),
         Item::Change(task) => change(b, root, words, bindings, task, why),
         Item::Chat(task) => live_chat(b, root, words, bindings, task, why),
-        Item::Draft(task) => draft(b, root, words, bindings, times, task),
-        Item::Landed(index) => landed_draft(b, root, words, bindings, times, project, index),
     }
     if !card.changes.is_empty() {
         b.open(Role::List);
@@ -520,111 +482,6 @@ fn live_chat(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindi
     attention_line(b, why);
 }
 
-fn draft(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, times: &mut Times, task: u64) {
-    let Some(page) = root.pages().chats() else { return };
-    let Some(line) = chat_line(root, task) else { return };
-    let title = crate::common::chat::row_title(line.chip.title.bytes());
-    from(b, words, Word::WorkDraftTag, look::WORK_PERSON);
-    if let Some(document) = page.documents.get(&task) {
-        let name = words.say(
-            Word::WorkDraftName,
-            &[Hole::Name(temper_client_domain::pages::chat::document::slug(document.bytes()))],
-        );
-        b.text(Run::Plain, &name);
-    }
-    separated(b, words, &words.say(Word::WorkAChatWithYou, &[]));
-    separated(b, words, &times.say(words, TimeForm::Clock, line.last_activity));
-    b.close();
-    text(b, Role::Paragraph, look::WORK_QUOTE, &title);
-    link(b, words, bindings, &words.say(Word::WorkOpenDraft, &[]), Address::Chat { task });
-    b.close();
-}
-fn landed_draft(
-    b: &mut Builder,
-    root: &Domain,
-    words: &Words,
-    bindings: &mut Bindings,
-    times: &mut Times,
-    project: u32,
-    index: u32,
-) {
-    let Some(page) = root.pages().drafts() else { return };
-    let temper_client_domain::pages::drafts::State::Shown(panel) = page.state() else { return };
-    let Some(row) = panel.drafts.get(index) else { return };
-    let file = temper_client_domain::pages::goal::file_of(&row.path);
-    let dir = row.path.strip_suffix(file).expect("file is the last segment");
-    let dir = if dir.is_empty() { crate::accounts::words::join(&[&row.name, b"/"]) } else { dir.into() };
-    b.open(Role::Paragraph);
-    b.style(look::WORK_FROM);
-    text(b, Role::Text, look::WORK_PERSON, &words.say(Word::WorkDraftTag, &[]));
-    separated(b, words, file);
-    separated(b, words, &words.say(Word::WorkLandedIn, &[Hole::Name(dir)]));
-    separated(
-        b,
-        words,
-        &words.say(Word::WorkReadySince, &[Hole::Name(times.say(words, TimeForm::Clock, Wall::from_nanos(row.at)))]),
-    );
-    b.close();
-    if !row.title.is_empty() {
-        text(b, Role::Paragraph, look::WORK_QUOTE, &crate::common::chat::row_title(&row.title));
-    }
-    let Some(me) = root.pages().me(root.client()) else { return };
-    let ways = super::goals::ways(me, project, words);
-    if ways.is_empty() {
-        return;
-    }
-    let configured = root.forge().ways(project);
-    let mut recommended = None;
-    for way in &ways {
-        if let Some(configured) = configured
-            && configured.way == way.number
-        {
-            recommended = Some(way);
-        }
-    }
-    let draft = work::LandedDraft::row(row);
-    b.open(Role::Slot);
-    b.style(look::WORK_CHOICES);
-    match recommended {
-        Some(way) => {
-            let label = words.say(Word::WorkStartWay, &[Hole::Name(way.name.clone())]);
-            let project = super::project_name(Some(me), project)
-                .unwrap_or(words.say(Word::Project, &[Hole::Number(u64::from(project))]));
-            let small = words.say(Word::WorkProjectWay, &[Hole::Name(project)]);
-            match words.shell {
-                Shell::Browser => draft_choice(b, bindings, &label, Some(&small), draft.clone(), true, true),
-                Shell::Terminal => {
-                    draft_choice(b, bindings, &label, None, draft.clone(), true, true);
-                    text(b, Role::Text, look::WORK_WAY, &small);
-                }
-            }
-            draft_choice(b, bindings, &words.say(Word::WorkAnotherWay, &[]), None, draft, false, false);
-        }
-        None => draft_choice(b, bindings, &words.say(Word::WorkStartGoal, &[]), None, draft, false, true),
-    }
-    b.close();
-}
-fn draft_choice(
-    b: &mut Builder,
-    bindings: &mut Bindings,
-    label: &[u8],
-    small: Option<&[u8]>,
-    draft: work::LandedDraft,
-    start: bool,
-    recommended: bool,
-) {
-    b.open(Role::Button);
-    b.style(look::WORK_CHOICE);
-    if recommended {
-        b.style(look::WORK_RECOMMENDED);
-    }
-    b.name(label);
-    b.bind(bindings.insert(Act::OpenLanded { draft, start }));
-    if let Some(small) = small {
-        text(b, Role::Text, look::WORK_WAY, small);
-    }
-    b.close();
-}
 pub(super) fn chat_line(root: &Domain, task: u64) -> Option<&c::TaskLine> {
     let chats = root.pages().chats()?;
     if let Some(live) = chats.live(root.client()) {
@@ -730,7 +587,7 @@ fn landed(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings
                 (goal, title)
             }
             Item::Change(task) => (task, change.title.as_ref()),
-            Item::Milestone(_) | Item::Chat(_) | Item::Draft(_) | Item::Landed(_) => {
+            Item::Milestone(_) | Item::Chat(_) => {
                 unreachable!("landed rows are goals or changes")
             }
         };

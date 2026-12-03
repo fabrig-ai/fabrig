@@ -1,6 +1,7 @@
 //! The one key table (temper/docs/design/protocol/configuration/file.md, 3–5).
 use crate::{CacheWay, Shape, reach};
 use Shape::{EngineAlone as E, Standalone as S, WorkerAlone as W};
+use jig_domain_core_vocabulary::documents::summary::AGENT_KIND_MARKS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Set {
@@ -34,6 +35,7 @@ pub enum Form {
     Addresses,
     Redirect,
     Subject,
+    AgentKindMarks,
     Environment,
     Endpoint,
     Api,
@@ -96,6 +98,9 @@ impl Form {
             Self::Addresses => "a list containing only 1 (printed link) or 3 (Google)".into(),
             Self::Redirect => "a redirect URI within 2048 bytes; the start checks its form".into(),
             Self::Subject => "a mailto: or https: subject, at most 256 visible ASCII bytes".into(),
+            Self::AgentKindMarks => {
+                format!("a table of up to {AGENT_KIND_MARKS} charter names (not job) mapped to integers 1 to 5")
+            }
             Self::Environment => "a table of strings; names nonempty without = or NUL, values without NUL".into(),
             Self::Endpoint => "an HTTP(S) URL within 2048 bytes; HTTP only to loopback".into(),
             Self::Api => "a socket address or HOST:PORT".into(),
@@ -415,6 +420,16 @@ pub static ROWS: &[Row] = &[
         "where a push service may reach the operator",
         &["application.push.subject"],
         Parent
+    ),
+    row!(
+        "agent_kind_marks",
+        Public,
+        &[S, E],
+        Form::AgentKindMarks,
+        "stock kind marks",
+        "marks for agent kind names; a present table replaces the whole stock map",
+        &["engine.agent_kind_marks"],
+        No
     ),
     row!("programs", Public, &[S, W], Table, "found or fetched", "programs by their paths", &[], No),
     row!("programs.git", Public, &[S, W], AbsolutePath(1_048_576), "found on PATH", "the git executable", &[], No),

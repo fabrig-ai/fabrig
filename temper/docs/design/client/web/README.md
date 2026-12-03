@@ -220,10 +220,9 @@ The documents:
   Goals, and gallery prints; no new browser test for `ui-goal-asks-2`.
 
 - **The fresh project's draft flow** (`../pages/README.md`, `../view-navigation.md`, 1, `../pages/settings.md`, 2):
-  the real-box check of an Ask temper chat's draft offer and the draft-to-goal
-  flow, including Goals in the phone tab bar, is after-landing work
-  (`../README.md`, section 5). Default: the view tables and fake-model
-  `chat-draft` journey, with no browser or render check during the plan.
+  the real-box check of an Ask temper chat's draft offer is after-landing
+  work (`../README.md`, section 5). Default: the view tables, with no
+  browser or render check during the plan.
 
 - **A box still starting:** a link opened before serve is ready gets no
   bytes until it is, so no placeholder either, and that wait stays the

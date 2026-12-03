@@ -415,22 +415,9 @@
   repairing step, or its hold's cause or its repair's reason changes, so
   that `attending` marks a change as it starts and clears.
 ## 10. Landed drafts
-- **A project's landed drafts, the subject `drafts`:** of the project's
-  scope, for a party with a role there, its window unused
-  (`../../domain/forge/drafts.md`, 3); on the wire `Watching`'s `drafts`,
-  `DraftsSubject`: `project`, appended after the family's last subject.
-  Work watches it while open, as it does `changes` (`../pages/work.md`,
-  1). Its document, `DraftsPanel`: `project`; and `drafts`, at most 64,
-  newest `at` first, then the lower path, each a `LandedDraft`:
-  - `forge`, u16; `owner` and `name`, its repository's, at most 1024
-    bytes each; `path`, at most 1024 bytes;
-  - `branch`, at most 1024 bytes, and `commit`, at most 64 bytes, the
-    commit's id as the forge names it;
-  - `title`, at most 200 bytes, empty with none;
-  - `writer`, the party, u64; `at`, nanoseconds since the epoch;
-  - `chat` and `goal`, optional u64s; `ready`, bool.
+- **Gone,** with landed drafts (`../../domain/forge/drafts.md`, 3): no
+  subject `drafts`, `DraftsSubject` or `DraftsPanel` on the wire.
 
-  It is marked at each row written or erased.
 ## 11. What changed
 - **What changed since the person last looked, the subject `status`:** of
   the project's scope, for a party with a role there, its window unused;

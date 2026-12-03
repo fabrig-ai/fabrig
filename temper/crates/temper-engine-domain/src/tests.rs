@@ -483,6 +483,7 @@ fn agent_claim(
         project: 1,
         workspace,
         requester: jig_domain_tasks::Party::Person(1),
+        in_work: false,
         run: core::ClaimedRun::Agent {
             version: jig_domain_fleet::Version { charter: assignment.charter, revision: assignment.run.revision },
             assignment: Box::new(assignment),

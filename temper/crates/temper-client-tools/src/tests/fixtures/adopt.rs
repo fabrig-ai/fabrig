@@ -94,7 +94,6 @@ impl Harness {
             | w::Request::FileFinding(_)
             | w::Request::HandFinding(_)
             | w::Request::TriageFinding(_)
-            | w::Request::SetDraft(_)
             | w::Request::OpenChange(_)
             | w::Request::WriteWays(_)
             | w::Request::Attend(_)

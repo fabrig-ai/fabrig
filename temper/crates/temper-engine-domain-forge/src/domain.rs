@@ -318,7 +318,6 @@ pub struct Domain {
     pub(crate) history_sweep: crate::history::sweep::State,
     pub(crate) history_projects: Map<u32, crate::history::Project>,
     pub(crate) devices: Option<Box<crate::devices::State>>,
-    pub(crate) drafts: Option<Box<crate::drafts::State>>,
     pub(crate) aways: Map<(u64, u32), crate::Away>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
@@ -1207,7 +1206,6 @@ impl Domain {
                 Some(push) => Some(Box::new(crate::devices::State::new(Some(push), l.devices()))),
                 None => None,
             },
-            drafts: None,
             aways: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
@@ -2246,8 +2244,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::ParkCloser { task, wait } => crate::closer::park(d, task, wait, out),
         Event::ReadCloserSelection { task, repository } => crate::closer::read_selection(d, env, task, repository, out),
-        Event::CheckCloser { task, step, repository, branch, base } => {
-            crate::closer::check(d, env, task, step, repository, branch, base, out);
+        Event::CheckCloser { task, step, repository, branch, base, repair } => {
+            crate::closer::check(d, env, task, step, repository, branch, base, repair, out);
         }
         Event::ChangeEnding { task, ending } => {
             crate::room::owner_ended(d, task, env.wall);
@@ -2541,7 +2539,6 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 }
                 crate::making::admit(d, env, request, token, retention, role, ask, out);
             }
-            crate::Ask::SetDraft(_) => unreachable!("draft admissions carry their party"),
             crate::Ask::Adopt(adoption) => adoption::start(d, env, request, token, retention, adoption, out),
             ask @ crate::Ask::SetUp { .. } => make::setup(d, env, request, token, retention, ask, carried, out),
         },
@@ -2571,9 +2568,6 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::RemoveDevice { request, token, party, number } => {
             crate::devices::remove(d, request, token, party, number, out);
-        }
-        Event::SetDraft { request, token, party, call } => {
-            crate::drafts::start(d, env, request, token, party, call, out);
         }
         Event::SetAway { request, token, party, project, on, until } => {
             crate::away::set_away(d, env, request, token, party, project, on, until, out);
@@ -2639,6 +2633,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 crate::BriefSource::Home { .. }
                 | crate::BriefSource::Documents { .. }
                 | crate::BriefSource::Exits { .. }
+                | crate::BriefSource::Ways { .. }
+                | crate::BriefSource::Recipes { .. }
                 | crate::BriefSource::Request { .. }
                 | crate::BriefSource::Reviews { .. }
                 | crate::BriefSource::Pull { .. } => 0,
@@ -2648,7 +2644,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             brief::set_context(d, section, task, deadline, env.now);
         }
         Event::GatherBrief { owner, source, parts, bytes, max_job_bytes } => {
-            brief::gather(d, owner, source, parts, bytes, max_job_bytes, env.limits.brief_bytes, out);
+            brief::gather(d, owner, &source, parts, bytes, max_job_bytes, env.limits.brief_bytes, out);
         }
         Event::GatherBriefHeld { section, source, parts, bytes, max_job_bytes } => {
             held::gather(d, section, source, None, parts, bytes, max_job_bytes, env.limits.brief_bytes, out);
@@ -3534,8 +3530,6 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     crate::capabilities::answered(d, env, owner, result, out);
                 } else if d.brief_fetches.contains_key(&owner) || d.document_fetches.contains_key(&owner) {
                     brief::brief_answer(d, owner, result, env.limits.client.rows, env.now, out);
-                } else if crate::drafts::reading(d, owner) {
-                    crate::drafts::answer(d, env, owner, result, out);
                 } else if d.adoptions.contains_key(&owner) {
                     adoption::adoption_read(d, env, owner, result, out);
                 } else if d.landings.contains_key(&owner) {
@@ -12024,7 +12018,9 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
-        | Stored::LimitHold(_) => {}
+        | Stored::LimitHold(_)
+        // The store keeps family 41 until its removal job; the forge keeps no state for it.
+        | Stored::LandedDraft(_) => {}
         Stored::Making(mut row) => {
             row.state = match row.state {
                 crate::MakingState::Making => crate::MakingState::Waiting,
@@ -12191,9 +12187,6 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
                 .rows
                 .insert((row.party, row.number), row)
                 .expect("restored device room checked");
-        }
-        Stored::LandedDraft(row) => {
-            crate::drafts::restore(d, &env.limits, row);
         }
         Stored::Away(row) => {
             d.aways.insert((row.party, row.project), row).expect("restored away room checked");

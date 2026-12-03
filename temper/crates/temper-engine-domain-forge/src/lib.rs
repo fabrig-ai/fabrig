@@ -87,12 +87,6 @@ pub use status::{
     StatusView, status_subject,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
-mod drafts;
-pub use drafts::{
-    DRAFTS, DraftChange, DraftRefusal, DraftRepository, DraftView, DraftsView, LandedDraft, SetDraft, SetDraftAnswer,
-    draft_path, drafts_subject,
-};
-#[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod away;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod devices;

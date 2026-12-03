@@ -436,23 +436,26 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
     );
     assert_eq!(property_values(grid, "gap"), ["12px", "8px"]);
     assert_eq!(property_values(grid, "block-size"), ["100%"]);
-    for (selector, property, value) in [
-        (".temper-home-tile-running", "display", "grid"),
-        (".temper-home-tile-running", "grid-template-columns", "repeat(2, minmax(0, 1fr))"),
-        (".temper-home-tile-running", "column-gap", "8px"),
-        (".temper-home-tile-queued-idle", "grid-column", "1 / -1"),
-    ] {
-        assert_eq!(property_values(selector, property), [value]);
-        assert!(
-            media_blocks("@media (max-width: 760px)")
-                .into_iter()
-                .any(|body| { property_values_in(body, selector, property) == [value] }),
-            "{selector}: {property} applies at phone widths only"
-        );
-    }
+    assert_eq!(property_values(".temper-home-area", "min-block-size"), ["205px", "302px"]);
+    assert_eq!(property_values(grid, "grid-template-rows"), ["minmax(0, 1fr)", "repeat(2, minmax(0, 1fr))"]);
+    let running = ".temper-home-tile-running";
+    assert_eq!(property_values(running, "display"), ["flex"]);
+    assert_eq!(property_values(running, "flex-direction"), ["column"]);
+    assert!(property_values(running, "margin-block-start").is_empty(), "the names start under the number");
+    assert_eq!(property_values(".temper-home-tile-foot", "margin-block-start"), ["auto"]);
+    let wide_only = ".temper-home-tile-wide-only";
+    let narrow_only = ".temper-home-tile-narrow-only";
+    assert_eq!(property_values(wide_only, "display"), ["none"]);
+    assert_eq!(property_values(narrow_only, "display"), ["none", "block"]);
+    assert!(media_blocks("@media (max-width: 760px)").into_iter().any(|body| {
+        property_values_in(body, wide_only, "display") == ["none"]
+            && property_values_in(body, narrow_only, "display") == ["block"]
+    }));
     let tile = ".temper-home-tiles > a";
     for (property, value) in [
-        ("padding", "14px 16px 12px"),
+        ("display", "flex"),
+        ("flex-direction", "column"),
+        ("padding", "14px 14px 12px"),
         ("border", "1px solid var(--gf-line)"),
         ("border-radius", "10px"),
         ("background", "var(--gf-surface)"),
@@ -462,19 +465,50 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
     let label = ".temper-home-tile-label";
     let number = ".temper-home-tile-number";
     let line = ".temper-home-tile-line";
-    assert_eq!(property_values(label, "font"), ["12px/1.5 var(--gf-mono)"]);
+    assert_eq!(property_values(label, "font"), ["12.5px/1.5 var(--gf-mono)"]);
+    assert_eq!(property_values(number, "min-block-size"), ["1.2em"]);
     assert_eq!(property_values(label, "color"), ["var(--gf-muted)"]);
     assert_eq!(property_values(number, "font"), ["500 34px/1.2 var(--gf-sans)"]);
     assert_eq!(property_values(number, "font-size"), ["28px"]);
     assert_eq!(property_values(number, "font-variant-numeric"), ["tabular-nums"]);
     for (property, value) in [
-        ("font", "12.5px/1.2 var(--gf-sans)"),
+        ("font", "13.5px/1.2 var(--gf-sans)"),
         ("color", "var(--gf-muted)"),
-        ("text-overflow", "ellipsis"),
         ("white-space", "nowrap"),
         ("overflow", "hidden"),
     ] {
         assert_eq!(property_values(line, property), [value]);
+    }
+    for selector in [label, number, line] {
+        assert!(property_values(selector, "text-overflow").is_empty(), "{selector} must not elide");
+    }
+    assert_eq!(property_values(".temper-home-tile-branch-clip", "text-overflow"), ["ellipsis"]);
+    assert_eq!(property_values(".temper-home-tile-faded", "opacity"), ["0.5"]);
+    for (property, value) in [
+        ("content", "\"\""),
+        ("display", "inline-block"),
+        ("inline-size", "7px"),
+        ("block-size", "7px"),
+        ("margin-inline-end", "7px"),
+        ("border-radius", "50%"),
+        ("vertical-align", "1px"),
+        ("background", "var(--temper-home-kind, var(--gf-line-2))"),
+    ] {
+        assert_eq!(property_values(".temper-home-tile-kind::before", property), [value]);
+    }
+    for (mark, light, night) in [
+        (1, "#16b09b", "#16b09b"),
+        (2, "#ba93fb", "#ab79f5"),
+        (3, "#305eb7", "#286cab"),
+        (4, "#a82571", "#ae2c77"),
+        (5, "#e19b1b", "#a36e09"),
+    ] {
+        let token = format!("--gf-kind-{mark}");
+        assert_eq!(property_values(":root:has(#app > .temper-rail)", &token), [light]);
+        assert_eq!(property_values(":root[data-night]:has(#app > .temper-rail)", &token), [night]);
+        let kind = format!(".temper-home-tile-kind-{mark}");
+        assert_eq!(property_values(&kind, "--temper-home-kind"), [format!("var({token})")]);
+        assert!(property_values(&kind, "color").is_empty(), "mark changes the dot, not the words");
     }
     let blocked = ".temper-home-tiles > a:nth-child(2)";
     assert_eq!(property_values(blocked, "border-color"), ["var(--gf-signal-line)"]);

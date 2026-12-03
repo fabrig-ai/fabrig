@@ -2,7 +2,9 @@
 
 Provisional, 2026-11-28, from temper's
 `temper/docs/design/draft/ways-recipes.md`, section 2 (temper's
-`temper/docs/design/draft/ways.execution.md`, W4). A root task may be
+`temper/docs/design/draft/ways.execution.md`, W4); revised 2026-12-03
+from temper's `temper/docs/design/draft/ways-only.md`, 6.3, for the
+recipes' shown name and a work named on its tasks' lines. A root task may be
 made with recipes: templates the tasks of its tree are made from, and
 the edges along which each may start another. That tree is a **work**.
 The application gives the recipes, the core keeps them on the work's
@@ -15,9 +17,9 @@ it is temper's `temper/docs/design/domain/ways/README.md`.
 
 ## 1. In one page
 
-- **The recipes** (2): a name, a source and a revision of the
-  application's, its parameters, and at most 8 recipes, each a name, a
-  template, its edges and its parameters.
+- **The recipes** (2): a name, a shown name, a source and a revision
+  of the application's, its parameters, and at most 8 recipes, each a
+  name, a template, its edges and its parameters.
 - **Made with the root** (3), by the application alone, and kept on the
   root while any task of the work lives.
 - **Admitted along an edge** (4): a creation in a work names the recipe
@@ -29,13 +31,15 @@ it is temper's `temper/docs/design/domain/ways/README.md`.
 - **The work's charters** (6): every task of the work binds from the
   project's set the work started with, and a recipe may name a project's
   charter by name or one composed in place.
-- **Stored** (7) with defaults; **read** (8) with a task.
+- **Stored** (7) with defaults; **read** (8) with a task and on its
+  line, the root's kept past the work's end.
 
 ## 2. The recipes
 
 | Member | Its value |
 |---|---|
 | `name` | the application's name for them (`../engine/settings.md`, 1, *Names*) |
+| `shown` | their shown name, the application's words for a person, as a template's (`../engine/settings.md`, 1, *Names*): at most 120 bytes of UTF-8, empty where the application gives none; jig never reads it |
 | `source` | at most 256 bytes of the application's words saying where they were read, as a charter set's (`../engine/project-charters.md`, 2); jig never reads it |
 | `revision` | the application's number, from 0 |
 | `parameters` | the work's: numbers and texts, as a procedure's parameters (`README.md`, 3), kept for the application and never read by jig |
@@ -57,7 +61,7 @@ Each recipe:
 - `parameters`, the recipe's, as the work's, kept for the application.
 
 - **Checked at the root's creation,** before authority: names valid and
-  unique; every edge and `gathers` naming a recipe of the work; `gathers`
+  unique; the shown name within its bound; every edge and `gathers` naming a recipe of the work; `gathers`
   on a gathering's recipe alone; each template shaped as a template is
   (`../../protocol/configuration-templates.md`, 1); and the root made
   from its own recipe (4). A fault refuses the creation, naming the
@@ -110,6 +114,12 @@ Each recipe:
 - **Kept on the root's record** from the decision that makes it, in one
   step with its admission, and held while any task of the work lives:
   dropped in the decision that ends the work's last task.
+- **The root keeps their names past the work:** in the decision that
+  ends the root, its record keeps the work's recipes' `name`, `shown`,
+  `source` and `revision` as they stand then, which every later read of
+  it names (8). The work's recipes are live in that decision, since the
+  root is a task of its work, so a work an earlier build started keeps
+  its names too when its root ends.
 - **Every task made in the work** records the work, by its root's
   number, and the recipe it was made from, or none for a leaf and a
   procedure's child (4).
@@ -224,6 +234,12 @@ Each recipe:
   converted by the plan its fingerprints derive
   (`../../protocol/store/layouts.md`, 2). A store an earlier build wrote
   holds no work: its tasks record none and run as before.
+- **Their names:** the recipes' `shown`, default empty; an ended root's
+  record its recipes' names (3), default none; and a task's summary its
+  work, its recipe and, a root's, its recipes' names, each with its
+  default (`../../protocol/store/retention.md`, 3). A root that ended
+  before them keeps none: its work reads with no recipes once it has
+  ended, as today, and no job fills them in.
 - **Bounded:** at most 8 recipes of a template's bound each, their
   edges, and parameters within a procedure's parameters' bounds
   (`README.md`, 6), priced in the core's writes bound as a template
@@ -231,10 +247,20 @@ Each recipe:
 
 ## 8. Reads
 
-- **A task's read** names its work and its recipe; the root's names its
-  recipes' `name`, `source` and `revision`
-  (`../../client/domain/contract/reads.md`, 1). Whoever may read the task
-  may read them.
+- **A task's read and its line** (`../../client/domain/contract/reads.md`,
+  1; `../../client/domain/contract/documents.md`, 1) name its work, by
+  its root's number, and its recipe, none for a leaf or a procedure's
+  child; the root's name its recipes' `name`, `shown`, `source` and
+  `revision`, its own recipe being the one it was made from. While the
+  work lives, they are its recipes as they stand, moved or not (5);
+  once it has ended, those the root kept (3). A line from a summary
+  names the same (`../../protocol/store/retention.md`, 7). A task of no
+  work names none, ended or live. Whoever may read the task may read
+  them.
+- **Why the root keeps them:** a work's recipes are dropped with its
+  last task (3), but a list of ended work still names each by its
+  application's words; the names are a few hundred bytes, where the
+  recipes are up to 8 templates.
 
 ## 9. Testing
 
@@ -264,6 +290,13 @@ says.
 - **Moved:** a move taken; one refused for a live task's missing recipe,
   one stale, and one invalid (an edge to a recipe it lacks; more than 8
   recipes).
+- **Names:** a shown name past its bound refused at the root's creation,
+  naming the recipes; the root's read and line naming the recipes'
+  names, a move's after it; the root ended while its work lives, then
+  the work's last task ended, a restart between: the root's read, its
+  line from its record and its line from its summary naming the names
+  it kept; each task's line naming its work and recipe, a leaf's none;
+  a store an earlier build wrote reading with none.
 - **A member moved:** one moved to a party, its work's root then ended:
   it keeps its work and recipe, starts along its recipe's edges, and the
   recipes and set are dropped when it ends, a restart between.

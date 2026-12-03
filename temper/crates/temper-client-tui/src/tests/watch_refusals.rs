@@ -106,12 +106,20 @@ fn chat_refusals_leave_the_reply_box_and_draft() {
     let (mut root, watches) = chat::root_watching(
         &chat::Input {
             draft: true,
-            session: true,
+            asking: true,
             goal: Some(true),
             body: Some(b"# Draft stays"),
             ..chat::Input::empty()
         },
         chat::chat_limits(),
+    );
+    chat::chat_event(
+        &mut root,
+        Event::Act {
+            action: temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Mode {
+                mode: temper_client_domain::pages::chat::document::Mode::Split,
+            }),
+        },
     );
     refused(&mut root, watches.task.expect("task watch"), DOCUMENT, Some(DIGEST));
     refused(&mut root, watches.goal.expect("goal chips watch"), DOCUMENT, Some(DIGEST));

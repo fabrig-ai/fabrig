@@ -34,6 +34,14 @@ section 17; the records are `../../protocol/store/keys.md`, 1.4.
   defaults it gives the connectors that own them, never the core
   (5). An application that passes none has `jig-protocol-config`
   read them from the document (7).
+- **Agent kind marks are startup settings,** one map for the deployment,
+  not revisioned or stored. `agent_kind_marks` in the engine configuration
+  (`../../protocol/configuration-engine.md`, 1) replaces the application's
+  stock map if present, even if empty. Keys are the names counted in the
+  project summary (`views.md`, 7), not charter numbers. The same exact
+  bytes get the same mark in every project. An absent key takes
+  `(FNV-1a 32(name) mod 5) + 1`: start at 2166136261, then for each byte
+  XOR and multiply by 16777619 modulo 2³². `job` always has mark 0.
 - **The current settings are the defaults with the stored changes over
   them.** A change sets a setting's value whole, or removes a default,
   so that it is no longer offered; a charter's change may instead set

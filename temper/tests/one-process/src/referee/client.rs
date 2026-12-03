@@ -29,7 +29,7 @@ pub(crate) enum Received {
     Read(client::ReadValue),
     ApplicationSent { key: [u8; 16] },
     Application { key: [u8; 16], answer: temper_client_domain::forge::Answer },
-    PlaygroundStarted { key: [u8; 16] },
+    Started { key: [u8; 16] },
 }
 #[derive(Default)]
 struct Connection {
@@ -114,6 +114,24 @@ pub(super) fn picker(owner: &wire::Owner, request: &[u8]) -> bool {
     forge::decode_requesting(envelope.record.as_ref(), &w::CEILINGS)
         .is_some_and(|request| matches!(request.request, w::Request::Reachable(_)))
 }
+fn copy_started(record: &jig_client::Family, limits: &temper_client_protocol_wire::v1::Limits) -> bool {
+    use temper_client_protocol_wire::{
+        self as forge,
+        v1::{self as w, Record as _},
+    };
+    if record.family != forge::FORGE || record.version != forge::CLIENT_VERSION {
+        return false;
+    }
+    let mut reader = Reader::new(&record.bytes);
+    let Ok(answer) = w::Answer::decode(limits, &mut reader) else { return false };
+    assert!(reader.is_empty(), "complete forge answer");
+    match answer.outcome {
+        w::Outcome::Started(_) | w::Outcome::OfferStarted(_) => true,
+        w::Outcome::WorkRefused(_) | w::Outcome::LandRefused(_) => panic!("copy act refused: {answer:?}"),
+        _ => false,
+    }
+}
+
 impl Connection {
     fn request(&mut self, received: &mut Vec<Received>) {
         if self.request_owner.is_some() {
@@ -219,6 +237,8 @@ impl Connection {
                     .expect("family bounds");
                     if let Some(answer) = temper_client_domain::forge::family::answer(&record, &bounds, &limits) {
                         received.push(Received::Application { key: keyed.key, answer });
+                    } else if copy_started(&record, &bounds) {
+                        received.push(Received::Started { key: keyed.key });
                     } else {
                         let answer = temper_client_domain::forge::playground::answer(
                             &jig_client::Answered::Family(record),
@@ -226,7 +246,7 @@ impl Connection {
                         )
                         .expect("playground start answer");
                         assert_eq!(answer, temper_client_domain::forge::playground::StartAnswer::Running);
-                        received.push(Received::PlaygroundStarted { key: keyed.key });
+                        received.push(Received::Started { key: keyed.key });
                     }
                 }
             }

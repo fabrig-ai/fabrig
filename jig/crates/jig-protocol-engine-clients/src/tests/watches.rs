@@ -409,6 +409,24 @@ fn an_accounts_document_is_watched_but_never_read() {
     );
 }
 
+#[test]
+fn a_summary_delivery_passes_the_cores_mark_to_wire() {
+    use jig_domain_core_vocabulary::documents as d;
+    use skein_lib::List;
+    const NAME: &[u8] = b"guide";
+    const COUNT: u32 = 3;
+    const MARK: u8 = 5;
+    let summary = d::Document::Summary(d::ProjectSummary {
+        names: List::from_boxed(Box::new([d::SummaryName { name: NAME.into(), count: COUNT, mark: MARK }])),
+        queued: 0,
+        idle: 0,
+        groups: List::with_capacity(0),
+    });
+    let wire = watches::delivery(&summary, 0, &[], &List::with_capacity(0), &fixtures::wire()).unwrap();
+    let w::DeliveryValue::Summary(wire) = wire else { panic!("summary delivery") };
+    assert_eq!(wire.names.as_slice(), [w::SummaryName { name: NAME.into(), count: COUNT, mark: MARK }]);
+}
+
 // jig/docs/design/protocol/client/README.md, 5 and 10.
 #[test]
 fn a_web_pages_first_deliveries_fit_together() {

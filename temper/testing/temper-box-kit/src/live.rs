@@ -1,5 +1,11 @@
 //! A fresh `ChatGPT` sign-in and the native chat/change stories on real Responses.
-use super::{Process, Seen, forgejo::Throwaway, person};
+use super::{
+    Process, Seen,
+    ctl::{Call, Calls, Step},
+    forge_land::{offer, rung::created_chat},
+    forgejo::Throwaway,
+    person,
+};
 use jig_protocol_store::{codec, transcripts};
 use serde_json::Value;
 use skein_io::kernel::Signal;
@@ -15,7 +21,7 @@ use std::{
 use temper_box_shell::directories::jig_directories;
 
 #[must_use]
-pub fn configure(directory: &Path, forge: &Throwaway) -> String {
+pub fn configure(directory: &Path) -> String {
     let mut value = super::limit_settings::configuration(directory);
     let providers = temper_agent_fixtures::providers::input(&mut value);
     providers["providers"].as_array_mut().expect("providers").retain(|provider| provider["number"] == 1);
@@ -33,18 +39,11 @@ pub fn configure(directory: &Path, forge: &Throwaway) -> String {
         &programs,
     );
     agent["profile"]["policy"]["max_turns"] = 16.into();
-    let scripts = super::landing_scripts(super::ANSWER, forge);
-    let skein_fake_llm_domain::api::Line::Call { arguments, .. } = &scripts[0].turns[0].lines[0] else {
-        panic!("the process fixture delegates the coding procedure");
-    };
-    let instructions = format!(
-        "A task whose contract is a change reads, edits and finishes with a change, and delegates nothing. Follow the task's role exactly. For the initial greeting conversation, call finish with {{\"form\":\"report\",\"text\":\"Process answer\",\"fields\":{{}}}}. \
-        For the conversation requesting a small change, call delegate exactly with {}, then call wait with {{}}. \
-        For the delegated coding task, read README.md, append exactly Changed by temper. followed by a newline, use edit, \
-        then finish with {{\"form\":\"change\",\"fields\":{{\"title\":\"Update README\",\"body\":\"Changed by temper.\"}}}}. \
-        For a change review task, finish with {{\"form\":\"verdict\",\"label\":\"1\",\"text\":\"Checked\",\"fields\":{{}},\"items\":[]}}.",
-        std::str::from_utf8(arguments).expect("delegate JSON").replace("@coding", "\\u0040coding")
-    );
+    let instructions = "For the initial greeting, reply with plain text exactly Process answer, with no tool. \
+        For the request to change README.md, deliver it for the `change` way without editing the copy. \
+        Give the offer a title and pass the person's whole implementation request in its body. \
+        Reply after delivering, and report a change's landing only when you hear its result."
+        .to_owned();
     super::configuration::use_derived(&mut value);
     super::limit_settings::remember(directory, &value);
     temper_agent_fixtures::install(directory, &agent);
@@ -66,10 +65,25 @@ enum Phase {
     Stopping,
     Settled,
 }
+enum Story {
+    Adopting,
+    GreetingStarted,
+    GreetingReply,
+    ChangeStarted,
+    Offered,
+    Accepted,
+    Work(u64),
+    Branch,
+    Pushed,
+}
 struct Judge<'a> {
     directory: &'a Path,
     forge: &'a Throwaway,
     baseline: Box<[u8]>,
+    branch: Option<Box<[u8]>>,
+    adopted: u32,
+    greeted: u32,
+    story: Story,
     pushed: Rc<RefCell<Option<Push>>>,
     poll: Time,
     deadline: Time,
@@ -94,15 +108,10 @@ fn files(directory: &Path, output: &mut Vec<PathBuf>) -> Result<(), String> {
     }
     Ok(())
 }
-fn pushed(directory: &Path, forge: &Throwaway, baseline: &[u8]) -> Result<Option<Push>, String> {
-    let heads: Vec<_> = forge
-        .branch_heads()
-        .into_iter()
-        .filter(|(branch, commit)| branch.starts_with(b"temper/") && commit.as_ref() != baseline)
-        .collect();
-    if heads.is_empty() {
+fn pushed(directory: &Path, forge: &Throwaway, branch: &[u8], baseline: &[u8]) -> Result<Option<Push>, String> {
+    let Some(head) = forge.branch_head(branch).filter(|head| head.as_ref() != baseline) else {
         return Ok(None);
-    }
+    };
     let mut paths = Vec::new();
     files(&directory.join("workspaces"), &mut paths)?;
     for path in paths {
@@ -125,8 +134,8 @@ fn pushed(directory: &Path, forge: &Throwaway, baseline: &[u8]) -> Result<Option
         }
         for line in output.stdout.split(|byte| *byte == b'\n') {
             let Some(commit) = line.strip_suffix(b" commit") else { continue };
-            if let Some((branch, _)) = heads.iter().find(|(_, head)| head.as_ref() == commit) {
-                return Ok(Some((branch.clone(), commit.into())));
+            if head.as_ref() == commit {
+                return Ok(Some((branch.into(), head)));
             }
         }
     }
@@ -182,7 +191,6 @@ impl Judge<'_> {
         matches!(self.phase, Phase::Stopping | Phase::Settled)
     }
     fn account(&mut self, now: Time, procs: &mut [Process]) -> Result<(), String> {
-        use super::ctl::{Call, Step};
         let Process::Calls(calls) = &mut procs[2] else { return Err("live ctl".into()) };
         if self.phase == Phase::Starting
             && let [_, connected, ..] = calls.ends()
@@ -212,20 +220,22 @@ impl Judge<'_> {
         if !self.running() {
             return Ok(());
         }
-        let Process::Calls(calls) = &mut procs[2] else { return Err("live ctl".into()) };
+        let [_, Process::Person(person), Process::Calls(calls)] = procs else { return Err("live drivers".into()) };
         for ended in &calls.ends()[self.checked..] {
-            if ended.exit != Some(skein_io::kernel::Exit::Code(0)) {
-                return Err(format!("live health read: {}", String::from_utf8_lossy(&ended.stderr)));
+            if ended.exit != Some(skein_io::kernel::Exit::Code(0))
+                && !(matches!(self.story, Story::Offered) && ended.exit == Some(skein_io::kernel::Exit::Code(3)))
+            {
+                return Err(format!("live ctl: {}", String::from_utf8_lossy(&ended.stderr)));
             }
             let value = super::ctl::try_json(ended)?;
             if value.get("accounts").is_some() {
                 ready_account(&value)?;
-            } else {
-                tasks_ready(&value)?;
+            } else if let Err(why) = tasks_ready(&value) {
+                return Err(if matches!(self.story, Story::Offered) { self.no_offer(&why) } else { why });
             }
         }
         self.checked = calls.ends().len();
-        if self.phase == Phase::Running && now >= self.poll && calls.idle() {
+        if self.phase == Phase::Running && calls.idle() && !self.chat_steps(person, calls)? && now >= self.poll {
             for arguments in [
                 &["account", "list", "--json"][..],
                 &["task", "list", "--project", "1", "--json"],
@@ -237,8 +247,111 @@ impl Judge<'_> {
         Ok(())
     }
 }
-// Sign-in/account setup, inventory, charter/template reads and one settings change.
-const SETUP_CALLS: usize = 8;
+impl Judge<'_> {
+    fn chat_steps(&mut self, person: &person::Person, calls: &mut Calls) -> Result<bool, String> {
+        let last = || super::ctl::try_json(calls.ends().last().ok_or("live chat read")?);
+        let start = |words, key| Call::new(&["chat", "start", "--project", "1", "--key", key, words, "--json"]);
+        let (next, call) = match self.story {
+            Story::Adopting if person.script_at() >= self.adopted => {
+                (Story::GreetingStarted, start("Hello", "live-greeting"))
+            }
+            Story::GreetingStarted => {
+                if created_chat(&last()?)? != 1 {
+                    return Err("first copy chat must be the greeting the native client watches".into());
+                }
+                self.story = Story::GreetingReply;
+                return Ok(false);
+            }
+            Story::GreetingReply if person.script_at() >= self.greeted => (
+                Story::ChangeStarted,
+                start(
+                    &format!(
+                        "Append exactly Changed by temper. followed by a newline to README.md in acme/widget. Keep the existing lines and change no other file. {}",
+                        offer::REQUEST
+                    ),
+                    "live-change-chat",
+                ),
+            ),
+            Story::ChangeStarted => {
+                if created_chat(&last()?)? != 2 {
+                    return Err("second copy chat must be the change chat the native client watches".into());
+                }
+                (Story::Offered, Call::new(&["task", "show", "2", "--until", "offered", "--timeout", "5s", "--json"]))
+            }
+            Story::Offered => {
+                let waited = last()?;
+                match offer::change_offer(&waited) {
+                    Ok(number) => {
+                        let args = offer::accept("2", number);
+                        (Story::Accepted, Call::new(&args.iter().map(String::as_str).collect::<Vec<_>>()))
+                    }
+                    Err(why) => {
+                        if waited["met"] == true || super::forge_land::require_chat_progress(&waited["task"]).is_err() {
+                            return Err(self.no_offer(&why));
+                        }
+                        (
+                            Story::Offered,
+                            Call::new(&["task", "show", "2", "--until", "offered", "--timeout", "5s", "--json"]),
+                        )
+                    }
+                }
+            }
+            Story::Accepted => {
+                let change = offer::accepted_task(&last()?)?;
+                (Story::Work(change), Call::new(&["task", "show", &change.to_string(), "--json"]))
+            }
+            Story::Work(change) => {
+                let work = last()?;
+                if offer::change_task(&work)? != change || work["requester"]["task"] != 2 {
+                    return Err("the accepted work is the change beneath the second chat".into());
+                }
+                (Story::Branch, Call::new(&["change", "show", &change.to_string(), "--json"]))
+            }
+            Story::Branch => {
+                let read = last()?;
+                self.branch = Some(
+                    read["branch"]
+                        .as_str()
+                        .filter(|branch| !branch.is_empty())
+                        .ok_or("the change's branch")?
+                        .as_bytes()
+                        .into(),
+                );
+                self.story = Story::Pushed;
+                return Ok(false);
+            }
+            Story::Adopting | Story::GreetingReply | Story::Pushed => return Ok(false),
+        };
+        self.story = next;
+        calls.push(Step::Run(call));
+        Ok(true)
+    }
+
+    fn no_offer(&self, reason: &str) -> String {
+        let mut rows = Vec::new();
+        let mut before = None::<String>;
+        for _ in 0..32 {
+            let mut args = vec!["task", "activity", "2", "--json"];
+            if let Some(cursor) = &before {
+                args.extend(["--before", cursor]);
+            }
+            let Ok(page) =
+                super::ctl::try_alone(self.directory, Call::new(&args)).and_then(|call| super::ctl::try_json(&call))
+            else {
+                break;
+            };
+            rows.extend(page["rows"].as_array().into_iter().flatten().cloned());
+            before = page["before"]["value"].as_str().map(str::to_owned);
+            if before.is_none() {
+                break;
+            }
+        }
+        offer::no_offer(reason, &serde_json::json!({"rows":rows}))
+    }
+}
+
+// Sign-in/account setup, inventory, copy charter read and its settings change.
+const SETUP_CALLS: usize = 7;
 fn sign_in_within() -> Duration {
     jig_protocol_config_fixtures::small().driver.client.sign_in_time
 }
@@ -249,8 +362,10 @@ impl Judge<'_> {
             if check_completions(self.directory)? > 25 {
                 return Err("live completion budget exceeded".into());
             }
-            if self.pushed.borrow().is_none() {
-                *self.pushed.borrow_mut() = pushed(self.directory, self.forge, &self.baseline)?;
+            if self.pushed.borrow().is_none()
+                && let Some(branch) = &self.branch
+            {
+                *self.pushed.borrow_mut() = pushed(self.directory, self.forge, branch, &self.baseline)?;
             }
             self.poll = now.saturating_add(Duration::from_millis(500));
         }
@@ -332,7 +447,6 @@ impl Referee<Process> for Judge<'_> {
 }
 
 pub fn run(directory: &Path, forge: &Throwaway, instructions: &str, deadline: Duration) -> Result<Pushed, String> {
-    use super::ctl::{Call, Calls, Step};
     let instructions = instructions.to_owned();
     let file = directory.join("settings.json");
     let clock = Clock::new();
@@ -344,10 +458,15 @@ pub fn run(directory: &Path, forge: &Throwaway, instructions: &str, deadline: Du
     fds.push(ctl_root);
     let root = skein_shell::open_root(directory).expect("native parent root");
     let pushed = Rc::new(RefCell::new(None));
+    let (script, adopted, greeted) = person::live_adopt_and_change();
     let mut world = real::World::new(Judge {
         directory,
         forge,
         baseline: forge.branch_head(b"main").expect("initial main"),
+        branch: None,
+        adopted,
+        greeted,
+        story: Story::Adopting,
         pushed: pushed.clone(),
         poll: started,
         deadline: started.saturating_add(deadline),
@@ -360,9 +479,7 @@ pub fn run(directory: &Path, forge: &Throwaway, instructions: &str, deadline: Du
         finding: None,
     });
     world.spawn_with_fds(binary.descriptors(), || Process::Binary(Box::new(binary)));
-    world.spawn_with_fds(vec![root], || {
-        Process::Person(Box::new(person::Person::waiting_for_ctl(root, person::live_adopt_and_change(forge))))
-    });
+    world.spawn_with_fds(vec![root], || Process::Person(Box::new(person::Person::waiting_for_ctl(root, script))));
     world.spawn_with_fds(fds, || {
         let mut calls = Calls::new(
             ctl_root,
@@ -372,20 +489,13 @@ pub fn run(directory: &Path, forge: &Throwaway, instructions: &str, deadline: Du
                 Step::Run(Call::new(&["account", "list", "--until", "settled", "--json"])),
                 Step::Run(Call::new(&["account", "list", "--json"])),
                 Step::Run(Call::new(&["settings", "show", "--json"])),
-                Step::Run(Call::new(&["settings", "show", "charter", "1", "--json"])),
-                Step::Run(Call::new(&["settings", "show", "template", "1", "--json"])),
+                Step::Run(Call::new(&["settings", "show", "charter", "17", "--json"])),
                 Step::Then(Box::new(move |calls| {
                     let charter = super::ctl::json(&calls[5]);
                     let mut value = charter["value"].clone();
                     value["turns"] = 5.into();
                     value["instructions"] = instructions.into();
-                    let template = super::ctl::json(&calls[6]);
-                    let mut recipe = template["value"].clone();
-                    recipe["flags"]["ended_by"] = "result".into();
-                    let change = serde_json::json!({"items":[
-                        {"setting":charter["setting"],"set":value},
-                        {"setting":template["setting"],"set":recipe}
-                    ]});
+                    let change = serde_json::json!({"items":[{"setting":charter["setting"],"set":value}]});
                     fs::write(&file, serde_json::to_vec(&change).expect("live settings JSON")).expect("settings FILE");
                     super::ctl::settings_change(&calls[4], &file, "live-settings")
                 })),

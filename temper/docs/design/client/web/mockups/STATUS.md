@@ -159,7 +159,7 @@ Where the client does otherwise:
   something" awaits the client's proposal view
   (`../../pages/README.status.md` and `../../pages/settings.status.md`, 2).
   With a document it shares every chat's Chat, Split and Draft controls and
-  Markdown pane, and has "Start over" in place of "Start goal…". Split
+  Markdown pane, and has "Start over". Split
   folds the rail to a 56 px strip; "Show the rail" opens it over the page.
   On a phone Split displays as Draft and only Chat and Draft are shown.
   The document's path line says not proposed, waiting for an owner, or
@@ -169,9 +169,8 @@ Where the client does otherwise:
   remains the user's. Its hand-made `configure-chat/02.html` through
   `04.html` and README are request sources and are not committed prints
   (`../journeys.md`, 7).
-  Ordinary chats share this pane, add an empty draft, and open the shared
-  Start goal sheet; Chats' Drafts filter lists their documents. The sheet's
-  Budget and agreed-way gaps stay in `../../pages/README.status.md`.
+  Ordinary chats share this pane and add an empty draft; Chats' Drafts
+  filter lists their documents.
   The mockups are not edited.
 - **The welcome's greenfield pass** (the client README's 3.5 and 5.6;
   `../look.md`, The welcome's look; the user, 2026-11-04): the

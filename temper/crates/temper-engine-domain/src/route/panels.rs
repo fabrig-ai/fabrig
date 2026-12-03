@@ -144,7 +144,6 @@ pub(crate) fn document(
                                 | Document::Decisions(_)
                                 | Document::Findings(_)
                                 | Document::Status(_)
-                                | Document::Drafts(_)
                                 | Document::Copy(_)
                                 | Document::Changes(_)
                                 | Document::Dismissals(_)) => {

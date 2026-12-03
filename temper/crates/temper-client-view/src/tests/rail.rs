@@ -29,7 +29,7 @@ fn children(nodes: &[Node]) -> Vec<&Node> {
 }
 
 #[test]
-fn the_new_box_draws_the_parts_items_descriptions_and_addresses() {
+fn the_new_box_is_a_link_to_new_chat() {
     use d::forge::ways::Ways;
     for (drafts, ask) in [(false, false), (false, true), (true, false), (true, true)] {
         let (mut root, watch, ..) = f::root_at_with_values(
@@ -53,50 +53,14 @@ fn the_new_box_draws_the_parts_items_descriptions_and_addresses() {
             assert_eq!(entry[0].role, Role::Slot);
             let parts = children(entry);
             assert_eq!(parts.len(), 1);
-            assert_eq!(parts[0].role, if drafts { Role::Menu } else { Role::Link });
+            assert_eq!(parts[0].role, Role::Link);
+            assert_eq!(parts[0].name.as_deref(), Some(b"New change".as_slice()));
+            let id = parts[0].id;
+            assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/chats/new".as_slice()));
             assert_eq!(
-                parts[0].name.as_deref(),
-                Some(if drafts { b"New draft or change".as_slice() } else { b"New change" })
+                crate::act(&mut view, id, Act::Press),
+                Some(d::Action::Pages(pages::Act::Go { address: Address::NewChat }))
             );
-            if drafts {
-                let items: Vec<_> = entry.iter().filter(|n| n.role == Role::MenuItem).collect();
-                assert_eq!(items.len(), if ask { 3 } else { 2 });
-                let expected = [
-                    (
-                        b"Draft".as_slice(),
-                        b"A design session that ends in a goal, best had in the terminal.".as_slice(),
-                        Address::NewChat { draft: true },
-                    ),
-                    (b"Change".as_slice(), b"Ask for one change.".as_slice(), Address::NewChat { draft: false }),
-                    (
-                        b"Ask temper".as_slice(),
-                        b"Ask about this project, or change how its work runs.".as_slice(),
-                        Address::Ask { project: f::PROJECT },
-                    ),
-                ];
-                let rows: Vec<_> = items
-                    .into_iter()
-                    .zip(expected)
-                    .map(|(n, (name, line, address))| {
-                        assert_eq!(n.name.as_deref(), Some(name));
-                        assert_eq!(n.description.as_deref(), Some(line));
-                        (n.id, address)
-                    })
-                    .collect();
-                for (id, address) in rows {
-                    assert_eq!(
-                        crate::act(&mut view, id, Act::Press),
-                        Some(d::Action::Pages(pages::Act::Go { address }))
-                    );
-                }
-            } else {
-                let id = parts[0].id;
-                assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/chats/new".as_slice()));
-                assert_eq!(
-                    crate::act(&mut view, id, Act::Press),
-                    Some(d::Action::Pages(pages::Act::Go { address: Address::NewChat { draft: false } }))
-                );
-            }
         }
     }
 }
@@ -486,7 +450,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, "Work"),
         (Address::Changes { project: f::PROJECT }, "Work"),
         (Address::Chats { filter: ChatsFilter::All }, "Work"),
-        (Address::NewChat { draft: false }, "Work"),
+        (Address::NewChat, "Work"),
         (Address::Chat { task: 9 }, "Work"),
         (Address::Task { task: 9 }, "Work"),
         (Address::Team { project: f::PROJECT, role: None }, "Team"),
@@ -960,10 +924,9 @@ fn the_terminal_numbers_the_rail_and_keeps_the_first_line() {
                 "[10] Needs you (current)",
                 "[11] Work",
                 "[12] How work runs",
-                "[13] Draft",
-                "[14] Change",
-                "[15] Away",
-                "[16] Deployment",
+                "[13] New change",
+                "[14] Away",
+                "[15] Deployment",
             ][..],
         ),
         (
@@ -979,10 +942,9 @@ fn the_terminal_numbers_the_rail_and_keeps_the_first_line() {
                 "[12] Work",
                 "[13] Team (current)",
                 "[14] How work runs",
-                "[15] Draft",
-                "[16] Change",
-                "[17] Away",
-                "[18] Deployment",
+                "[15] New change",
+                "[16] Away",
+                "[17] Deployment",
             ][..],
         ),
     ] {

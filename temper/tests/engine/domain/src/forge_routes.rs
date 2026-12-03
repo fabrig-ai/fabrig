@@ -1474,7 +1474,11 @@ impl World {
                     charter.name = Some(name.into());
                 }
                 let mut shapes = config.core.defaults.templates.into_vec();
-                let mut gathering = shapes.iter().find(|row| row.number == 2).expect("goal shape").clone();
+                let goal = shapes.iter_mut().find(|row| row.number == 2).expect("goal shape");
+                // The repair closer must be able to keep its report with the goal's finish.
+                let words = timing.message_result_bytes.unwrap_or(limits.tasks.result_bytes);
+                goal.contract = tasks::Contract::Report { words };
+                let mut gathering = goal.clone();
                 gathering.number = 8;
                 gathering.shown = b"milestone".as_slice().into();
                 shapes.push(gathering);

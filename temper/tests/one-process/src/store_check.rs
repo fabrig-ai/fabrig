@@ -229,6 +229,7 @@ mod tests {
 
     const CHAT_SEED: u64 = 45;
     const CHAT_KEPT: u64 = 17;
+    const CHAT_COMMITS: u64 = 32;
 
     thread_local! {
         static CORRUPT: Cell<bool> = const { Cell::new(false) };
@@ -262,10 +263,10 @@ mod tests {
         crate::golden::files::change_record(disk, &key, Some(&[0]));
     }
 
-    fn story(seed: u64, phase: world::Phase) -> (world::Outcome, [u8; 32], u64) {
+    fn story(scenario: world::Story, seed: u64, phase: world::Phase) -> (world::Outcome, [u8; 32], u64) {
         let (outcome, disk, store) = world::run_phase(
             fixtures::calm(seed),
-            world::Story::Chat { words: b"Hello" },
+            scenario,
             phase,
             temper_playground::machine::fresh(),
             referee::Store::new(),
@@ -276,7 +277,7 @@ mod tests {
 
     #[test]
     fn every_commit_rehearses_without_changing_the_live_story() {
-        let run = || story(fixtures::SEED, world::Phase::Committed);
+        let run = || story(world::Story::Chat { words: b"Hello" }, fixtures::SEED, world::Phase::Committed);
         let (checked, digest, last) = with_policy(StoreChecks::every(), run);
         assert_eq!(checked.store_checks.commits, 1);
         assert_eq!(checked.store_checks.checked, checked.store_checks.commits);
@@ -291,16 +292,16 @@ mod tests {
 
     #[test]
     fn the_default_sample_reports_the_storys_commits() {
-        // The settled story includes the project charter settings commit.
-        // Seed 45 keeps commit 17, before the reply's turn and terminal commits.
-        let (outcome, _, _) = story(CHAT_SEED, world::Phase::Story);
+        // The story starts the playground, opens one copy and receives its reply.
+        // Seed 45 keeps commit 17; the live store goes on through the reply and drain.
+        let (outcome, _, _) = story(world::Story::PlaygroundReply, CHAT_SEED, world::Phase::Story);
         assert_eq!(outcome.chats_answered, 1);
-        assert_eq!(outcome.store_checks.commits, 20);
+        assert_eq!(outcome.store_checks.commits, CHAT_COMMITS);
         assert_eq!(outcome.store_checks.checked, 1);
         assert_eq!(outcome.store_checks.rehearsals, 1);
         assert_eq!(
             outcome.store_checks.words,
-            "store check: 1 of 20 commits checked (one per run, seed 45, commit 17)"
+            "store check: 1 of 32 commits checked (one per run, seed 45, commit 17)"
         );
     }
 
@@ -310,7 +311,7 @@ mod tests {
         let run = Rc::new(RefCell::new(referee::Run::default()));
         let words = world::try_run_phase(
             fixtures::calm(CHAT_SEED),
-            world::Story::Chat { words: b"Hello" },
+            world::Story::PlaygroundReply,
             world::Phase::Story,
             temper_playground::machine::fresh(),
             referee::Store::new(),
@@ -318,8 +319,7 @@ mod tests {
         )
         .err()
         .expect("the phase must return the kept record's refusal");
-        assert!(run.borrow().applied > CHAT_KEPT, "the live phase continued past the kept commit");
-        // The kept commit 17 precedes the reply's turn; the live phase commits the reply and terminal.
+        assert_eq!(run.borrow().applied, CHAT_COMMITS, "the live phase completed past the kept commit");
         // The corrupt record appends commit 18 to the kept copy, not the live disk.
         assert!(words.contains("store check: commit 18: start refused at upgrade rehearsal:"), "{words}");
         assert!(words.contains("record not decodable: jig-store-core 0, store key 010000"), "{words}");

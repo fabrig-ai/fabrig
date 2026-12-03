@@ -1,5 +1,6 @@
 //! The fixed task query and the single task line (client/domain/contract/documents.md, 1, and client/domain/contract/reads.md, 1.1).
 use super::{Budget, Chip, Count, Cursor, PhaseCounts, Requester, TaskFlags};
+use alloc::boxed::Box;
 use skein_lib::Wall;
 /// A query's order; ties go by task number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -110,6 +111,9 @@ pub struct TaskLine {
     pub held_below: u32,
     pub conversation: Option<ConversationRead>,
     pub parts: skein_lib::List<super::RowPart>,
+    pub work: u64,
+    pub recipe: Option<Box<[u8]>>,
+    pub recipes: Option<super::WorkRecipes>,
 }
 
 /// A query's ended index, or no index for its keys.

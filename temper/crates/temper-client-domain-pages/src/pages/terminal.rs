@@ -70,7 +70,7 @@ impl Look {
 pub fn draws(address: &crate::Address) -> bool {
     use crate::Address;
     match address {
-        Address::Chat { .. } | Address::Talk { .. } | Address::NewChat { .. } | Address::Ask { .. } => true,
+        Address::Chat { .. } | Address::Talk { .. } | Address::NewChat | Address::Ask { .. } => true,
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
@@ -130,7 +130,6 @@ pub enum Command {
     Pause,
     Close,
     StartOver,
-    Goal,
     New,
     Chats,
     Theme,
@@ -139,7 +138,7 @@ pub enum Command {
     Exit,
 }
 impl Command {
-    pub const ALL: [Command; 14] = [
+    pub const ALL: [Command; 13] = [
         Self::Model,
         Self::Effort,
         Self::Speed,
@@ -147,7 +146,6 @@ impl Command {
         Self::Pause,
         Self::Close,
         Self::StartOver,
-        Self::Goal,
         Self::New,
         Self::Chats,
         Self::Theme,
@@ -165,7 +163,6 @@ impl Command {
             Self::Pause => b"/pause",
             Self::Close => b"/close",
             Self::StartOver => b"/start-over",
-            Self::Goal => b"/goal",
             Self::New => b"/new",
             Self::Chats => b"/chats",
             Self::Theme => b"/theme",
@@ -323,16 +320,14 @@ impl super::Pages {
                 return None;
             }
             Command::Draft => {
-                if let Some(chat) = &self.chat {
+                if let Some(chat) = &self.chat
+                    && chat.offers_draft(client)
+                {
                     if chat.draft.is_some() || chat.writing {
                         P::Mode { mode: if chat.mode == Mode::Chat { Mode::Split } else { Mode::Chat } }
                     } else {
                         P::AddDraft
                     }
-                } else if self.address == (crate::Address::NewChat { draft: true }) {
-                    P::Mode { mode: Mode::Chat }
-                } else if self.address == (crate::Address::NewChat { draft: false }) {
-                    P::Go { address: crate::Address::NewChat { draft: true } }
                 } else {
                     return None;
                 }
@@ -340,15 +335,7 @@ impl super::Pages {
             Command::Pause => P::Stop,
             Command::Close => P::Close,
             Command::StartOver => P::StartOver,
-            Command::Goal => {
-                let Some(chat) = &self.chat else { return None };
-                let Some(draft) = &chat.draft else { return None };
-                P::OpenStart {
-                    draft: Some(super::chat::sheet::path(&super::chat::document::slug(&draft.title))),
-                    chat: Some(chat.task),
-                }
-            }
-            Command::New => P::Go { address: crate::Address::NewChat { draft: false } },
+            Command::New => P::Go { address: crate::Address::NewChat },
             Command::Theme => {
                 self.look.act(Act::Theme, out);
                 return None;
@@ -381,7 +368,10 @@ impl super::Pages {
         }
         let words = self.terminal_words();
         if command_words(words) {
-            if let Some(command) = Command::named(words) {
+            if let Some(command) = Command::named(words)
+                && (command != Command::Draft
+                    || if let Some(chat) = &self.chat { chat.offers_draft(client) } else { false })
+            {
                 return Sending::Command(self.terminal_act(env, client, Act::Run { command }, out));
             }
             let words = skein_lib::bytes::copy_of(words);

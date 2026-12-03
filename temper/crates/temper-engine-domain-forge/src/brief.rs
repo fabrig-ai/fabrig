@@ -11,6 +11,7 @@ use temper_engine_domain_forge_change as change;
 pub use temper_engine_domain_forge_vocabulary::brief::*;
 
 mod exits;
+mod start;
 
 #[derive(Hash, Debug)]
 pub(crate) struct BriefFetch {
@@ -996,14 +997,14 @@ fn documents_at(words: &mut BriefWords, name: &[u8], commit: &skein_forge::api::
 pub(crate) fn gather(
     domain: &mut Domain,
     owner: Token,
-    source: BriefSource,
+    source: &BriefSource,
     parts: u32,
     bytes: u32,
     max_job_bytes: u32,
     limit: u32,
     out: &mut Queue<Request>,
 ) {
-    let completed = match source {
+    let completed = match *source {
         BriefSource::Ci { item, .. }
         | BriefSource::Reviews { item, .. }
         | BriefSource::Request { item, .. }
@@ -1011,7 +1012,9 @@ pub(crate) fn gather(
         BriefSource::Document
         | BriefSource::Home { .. }
         | BriefSource::Documents { .. }
-        | BriefSource::Exits { .. } => false,
+        | BriefSource::Exits { .. }
+        | BriefSource::Ways { .. }
+        | BriefSource::Recipes { .. } => false,
     };
     if completed {
         drop_section(domain, owner);
@@ -1021,7 +1024,7 @@ pub(crate) fn gather(
         crate::held::ready(domain, owner, BriefRead::Failed(bounds()), out);
         return;
     }
-    let read = match source {
+    let read = match *source {
         BriefSource::Document => {
             if !crate::brief_document::gather(domain, owner, parts, max_job_bytes, out) {
                 return;
@@ -1038,6 +1041,8 @@ pub(crate) fn gather(
             Some(if parts > 0 { documents_line(directory, from, bytes) } else { BriefRead::Failed(bounds()) })
         }
         BriefSource::Exits { project } => Some(exits::read(domain, project, parts, bytes)),
+        BriefSource::Ways { project, ref grant } => Some(start::ways(domain, project, grant, parts, bytes)),
+        BriefSource::Recipes { ref delegates } => Some(start::recipes(delegates, parts, bytes)),
         BriefSource::Ci { item, head } => brief_ci(domain, owner, item, head, parts, bytes, max_job_bytes, out),
         BriefSource::Reviews { item, head } => brief_reviews(domain, owner, item, head, None, parts, bytes, out),
         BriefSource::Request { item, head, reviewed } => {
@@ -1054,7 +1059,7 @@ pub(crate) fn gather(
 
 /// A section the forge answers later has a read of its own
 /// (temper/docs/design/domain/forge/change/repairs.md).
-pub(super) fn require_read(domain: &mut Domain, section: Token, source: BriefSource, out: &mut Queue<Request>) {
+pub(super) fn require_read(domain: &mut Domain, section: Token, source: &BriefSource, out: &mut Queue<Request>) {
     if section_owner(domain, section).is_some()
         || domain.document_fetches.contains_key(&crate::brief_document::call(section))
     {
@@ -1065,7 +1070,12 @@ pub(super) fn require_read(domain: &mut Domain, section: Token, source: BriefSou
         BriefSource::Reviews { .. } | BriefSource::Request { .. } => "reviews",
         BriefSource::Pull { .. } | BriefSource::Home { .. } => "item",
         BriefSource::Document => "branch",
-        BriefSource::Documents { .. } | BriefSource::Exits { .. } => unreachable!("this section has no provider read"),
+        BriefSource::Documents { .. }
+        | BriefSource::Exits { .. }
+        | BriefSource::Ways { .. }
+        | BriefSource::Recipes { .. } => {
+            unreachable!("this section has no provider read")
+        }
     };
     out.push(Request::BriefReadRefused {
         section,

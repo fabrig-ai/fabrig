@@ -513,9 +513,15 @@ fn an_outcome_past_its_retention_is_encoded_unknown() {
 #[test]
 fn a_core_refusal_uses_jigs_refusal_record() {
     use jig_client_protocol_wire as j;
+    const RECIPE_WORDS: &[u8] = b"Work goal, creator recipe (none), requested recipe goal: invalid parameters";
     let limits = fixtures::engine().jig.limits.clients.wire;
     for (row, input, expected) in [
         ("unknown", people::Refusal::Unknown, j::Refusal::Unknown),
+        (
+            "recipe",
+            people::Refusal::Recipe { words: RECIPE_WORDS.into() },
+            j::Refusal::Recipe(j::RefusalRecipe { words: RECIPE_WORDS.into() }),
+        ),
         ("name taken", people::Refusal::NameTaken, j::Refusal::NameTaken),
         ("not offered", people::Refusal::NotOffered, j::Refusal::NotOffered),
         ("taken", people::Refusal::Taken { by: 7 }, j::Refusal::Taken(j::RefusalTaken { by: 7 })),
@@ -5463,133 +5469,6 @@ fn ways_rows_and_note_cross_the_wire_only_within_their_bounds() {
     ] {
         assert!(family::ways_panel(document.clone(), &limits).is_none(), "{limits:?}");
     }
-}
-
-#[test]
-fn set_draft_maps_every_change_and_repository() {
-    for (change, expected) in [
-        (w::DraftChange::Ready(w::ReadyDraft { chat: Some(7) }), forge::DraftChange::Ready { chat: Some(7) }),
-        (w::DraftChange::NotReady, forge::DraftChange::NotReady),
-        (w::DraftChange::Started(w::StartedDraft { goal: 40 }), forge::DraftChange::Started { goal: 40 }),
-    ] {
-        for named in [false, true] {
-            let repository = if named {
-                Some(w::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() })
-            } else {
-                None
-            };
-            let request =
-                w::SetDraft { project: 9, repository, path: b"draft.md".as_slice().into(), change: change.clone() };
-            assert_eq!(
-                away_request(w::Request::SetDraft(request)),
-                root::Application::Forge(forge::Ask::SetDraft(forge::SetDraft {
-                    project: 9,
-                    repository: if named {
-                        Some(forge::DraftRepository {
-                            owner: b"org".as_slice().into(),
-                            name: b"repo".as_slice().into(),
-                        })
-                    } else {
-                        None
-                    },
-                    path: b"draft.md".as_slice().into(),
-                    change: expected
-                }))
-            );
-        }
-    }
-}
-#[test]
-fn drafts_watch_names_its_project_subject() {
-    let subject = w::DraftsSubject { project: 9 };
-    let record = w::Watching { watch: w::Watch::Drafts(subject) };
-    let root::Event::Party(root::PartyInput::Watch { watcher, subject, .. }) =
-        away_family(watch_exchange(wire::FORGE, wire::CLIENT_VERSION, wire::watching(&record)))
-    else {
-        panic!("drafts watch")
-    };
-    assert_eq!(watcher, WATCHER);
-    assert_eq!(
-        subject,
-        jig_domain_core::documents::Watched::Application {
-            scope: people::ApplicationScope::Project(9),
-            connector: wire::FORGE,
-            subject: Token::new(forge::drafts_subject(9))
-        }
-    );
-}
-fn draft_view() -> forge::DraftView {
-    forge::DraftView {
-        owner: b"org".as_slice().into(),
-        name: b"repo".as_slice().into(),
-        row: forge::LandedDraft {
-            repository: skein_forge::api::Repository { forge: 2, repository: 3 },
-            path: b"draft.md".as_slice().into(),
-            project: 9,
-            branch: b"main".as_slice().into(),
-            commit: [3; 32],
-            title: b"Catch-up barrier".as_slice().into(),
-            writer: 7,
-            at: skein_lib::Wall::from_nanos(100),
-            chat: Some(7),
-            goal: Some(40),
-            ready: false,
-        },
-    }
-}
-#[test]
-fn draft_answers_and_documents_preserve_the_whole_row_and_each_refusal() {
-    let view = draft_view();
-    let w::Outcome::Drafted(row) =
-        away_answer(Some(root::ApplicationAnswer::SetDraft(forge::SetDraftAnswer::Kept(view.clone()))))
-    else {
-        panic!("drafted")
-    };
-    assert_eq!(
-        row,
-        w::LandedDraft {
-            forge: 2,
-            owner: b"org".as_slice().into(),
-            name: b"repo".as_slice().into(),
-            path: b"draft.md".as_slice().into(),
-            branch: b"main".as_slice().into(),
-            commit: forge::commit_text(&[3; 32]),
-            title: b"Catch-up barrier".as_slice().into(),
-            writer: 7,
-            at: 100,
-            chat: Some(7),
-            goal: Some(40),
-            ready: false
-        }
-    );
-    let bytes = family::document(
-        forge::Document::Drafts(forge::DraftsView { project: 9, rows: Box::new([view.clone()]) }),
-        &fixtures::forge_table(&[]),
-        &w::CEILINGS,
-    )
-    .unwrap();
-    let panel = wire::decode_drafts_panel(&bytes, &w::CEILINGS).unwrap();
-    assert_eq!(panel.project, 9);
-    assert_eq!(panel.drafts.len(), 1);
-    assert_eq!(
-        away_answer(Some(root::ApplicationAnswer::SetDraft(forge::SetDraftAnswer::Kept(view)))),
-        w::Outcome::Drafted(panel.drafts.get(0).unwrap().clone())
-    );
-    for (why, expected) in [
-        (forge::DraftRefusal::NoRepository, w::DraftRefusal::NoRepository),
-        (forge::DraftRefusal::Path, w::DraftRefusal::Path),
-        (forge::DraftRefusal::Missing, w::DraftRefusal::Missing),
-        (forge::DraftRefusal::NotAFile, w::DraftRefusal::NotAFile),
-        (forge::DraftRefusal::Unreachable, w::DraftRefusal::Unreachable),
-        (forge::DraftRefusal::Unknown, w::DraftRefusal::Unknown),
-        (forge::DraftRefusal::Full, w::DraftRefusal::Full),
-    ] {
-        assert_eq!(
-            away_answer(Some(root::ApplicationAnswer::SetDraft(forge::SetDraftAnswer::Refused(why)))),
-            w::Outcome::DraftRefused(w::DraftRefused { reason: expected })
-        );
-    }
-    assert_eq!(away_answer(None), w::Outcome::Unknown);
 }
 
 #[test]

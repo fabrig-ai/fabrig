@@ -41,7 +41,7 @@
   where its `tools` names the tool's family (jig's
   `domain/engine/executors.md`, 1) and its run's authority holds it, so
   that a charter that starts nothing, the drafter's (`agents.md`, 4), is
-  offered no `goal`, `change` or `delegate`, and only a charter of a
+  offered no `start`, `goal`, `change` or `delegate`, and only a charter of a
   deployment's own that names the settings family is offered `settings`
   and the configuring form of `propose_settings`
   (`../../protocol/configuration/stock.md`); `read_docs` to every run but
@@ -293,8 +293,8 @@
   target's authority kept, as `amend` takes it, and what it needs is
   read from the target's authority; `authority shape` refuses only an
   authority it names that is malformed.
-- **`finding`,** of the delegate family, declared where `goal` and
-  `change` are, so that a chat, a goal's coordinator and a standing role
+- **`finding`,** of the delegate family, declared where `start`, or
+  `goal` and `change`, are, so that a chat, a goal's coordinator and a standing role
   file and triage findings in their task's project (`../findings.md`,
   sections 4 and 6; `../areas.md`, sections 5 and 7). The compact
   declaration shows `until` as an object, with its three alternatives

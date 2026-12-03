@@ -624,6 +624,36 @@ class Delivery(unittest.TestCase):
                 self.assertEqual(error['log'].splitlines()[:-1],
                                  ['written files:', *paths, 'other path: skein/a.rs'])
 
+    def close_journeys(self, paths):
+        (self.root / '.git').mkdir(exist_ok=True)
+        with mock.patch.object(Path, 'cwd', return_value=self.root), \
+             mock.patch.multiple(PRE, git=mock.Mock(return_value=subprocess.CompletedProcess([], 1)),
+                                 checked_git=mock.Mock(return_value=b'tree'),
+                                 snapshot=mock.Mock(return_value='tree'),
+                                 close_counts=mock.Mock(return_value=(None, None)),
+                                 scope_base=mock.Mock(return_value=('b' * 40, 'base', None)),
+                                 changed_paths=mock.Mock(return_value=paths),
+                                 workspace_checks=mock.Mock(return_value=[])), \
+             redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
+            status = PRE.main(['--close'])
+        return status, output.getvalue()
+
+    def test_close_ignores_delivery_path_rules(self):
+        web, tui = PRE.JOURNEY_ROOTS
+        for prefix in (web, tui):
+            overlay = self.root / prefix / 'overlay.css'
+            overlay.parent.mkdir(parents=True)
+            overlay.touch()
+        page = f'{web}/j/01.html'
+        (self.root / page).parent.mkdir()
+        (self.root / page).touch()
+        for paths in (self.retired_paths(web), [page], [f'{web}/j/walk']):
+            with self.subTest(paths=paths):
+                status, output = self.close_journeys([*paths, 'temper/crates/x/src/lib.rs'])
+                self.assertEqual(status, 0, output)
+                self.assertIn('pre-pr: journeys: passed,', output)
+                self.assertEqual(self.receipt()['failures'], [])
+
     def test_deleted_walk_with_written_files_still_present_is_refused(self):
         for prefix in PRE.JOURNEY_ROOTS:
             walk = f'{prefix}/old/walk'
@@ -670,6 +700,25 @@ class Delivery(unittest.TestCase):
                 error = self.journey_failure([])
                 self.assertIn(f'{prefix}/overlay.css must be empty', error['log'])
                 overlay.unlink()
+
+    def test_close_reports_only_the_nonempty_overlay(self):
+        for prefix in PRE.JOURNEY_ROOTS:
+            with self.subTest(prefix=prefix):
+                journey = f'{prefix}/j'
+                page = self.root / journey / '01.html'
+                page.parent.mkdir(parents=True)
+                page.touch()
+                overlay = page.parent.parent / 'overlay.css'
+                overlay.write_text(' ')
+                status, output = self.close_journeys([f'{journey}/01.html', f'{journey}/walk', 'skein/a.rs'])
+                overlay.unlink()
+                self.assertEqual(status, 1, output)
+                self.assertIn('pre-pr: journeys: failed,', output)
+                failure, = self.receipt()['failures']
+                self.assertEqual(failure['name'], 'journeys')
+                lines = output.split('\njourneys\n', 1)[1].splitlines()
+                self.assertEqual(lines[:-1], [f'{prefix}/overlay.css must be empty'])
+                self.assertTrue(lines[-1].startswith("a journey's recording, pages and the files beside them"))
 
     def test_mixture_and_overlays_give_one_failure(self):
         overlays = [self.root / prefix / 'overlay.css' for prefix in PRE.JOURNEY_ROOTS]

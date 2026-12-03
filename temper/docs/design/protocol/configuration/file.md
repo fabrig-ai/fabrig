@@ -132,6 +132,7 @@ Help lists these.
 | `[openid]` `key`, `addresses` | S E | `key` a data path; `addresses` a list of 1, the printed link's, and 3, Google's | `key` `"provider.key"`; `addresses` `[3]` with `[sign_in.google]`, else `[1]` | temper as an OpenID provider for Forgejo's sign-in (`../openid-provider.md`, 7): its signing key, and the identity providers whose subjects are given as `email` |
 | `[[openid.clients]]` `id`, `secret`, `redirect` | S E | as `engine.clients.provider.clients` (jig's `protocol/configuration-engine.md`, section 1): `id` 1 to 255 visible ASCII bytes, `secret` a data path or absent for a public client, `redirect` its redirect URI | none | each client of that provider |
 | `[push]` `key`, `subject` | S E | as `application.push` (`engine.md`) | none: no push | the deployment's push key's file and its subject |
+| `[agent_kind_marks]` | S E | a table, `NAME = MARK`, as `engine.agent_kind_marks` (jig's `protocol/configuration-engine.md`, 1) | the stock map (`engine.md`, 9) | the marks for agent kind names, read at start; a present table replaces the whole stock map |
 | `[programs]` `git`, `claude` | S W | an absolute path to an executable | found on `PATH` at each start, or `claude` fetched, as today (`figures.md`, section 6) | a program that isn't found, by its path |
 | `[programs]` `directory` | S W | an absolute path | `programs` in the data directory (`directories.md`) | the agent's programs directory, which holds each program source's login at `<directory>/NAME` (`../credentials-llm-accounts.md`, 1) |
 | `[programs]` `forgejo`, `runner` | S | an absolute path to an executable | fetched at the owned Forgejo's set-up, as today (`../setup/place.md`, 2) | the owned Forgejo's binaries, by their paths |
@@ -204,6 +205,7 @@ constant of `moved.md`, section 2 is passed as there.
 | `engine.hosts.listener` | `[{"in_process": "workers"}]` | `[{"socket": workers}]` | no `engine` |
 | `engine.clients.provider` | `[openid]`'s, else the box's (3.1), else none | `[openid]`'s, else none | — |
 | `engine.owners` | one: `owner`'s provider (3.1), its subject `owner` | the same | — |
+| `engine.agent_kind_marks` | `[agent_kind_marks]`, omitted if absent | the same | — |
 | `workers` | one: `name` `"local"`, `engine` `{"in_process": "workers"}`, `secret` `"worker.secret"`, `slots` 1 | `[]` | one: `name` `name`, `engine` `{"socket": engine}`, `secret` `"secrets/worker.secret"`, `slots` 1 |
 | `application.clients` | `listener` `{"socket": listen}`, `public`, `bundle` `[internal]`'s or `null` | the same | — |
 | `application.webhooks` | `{"listener": {"socket": webhooks}}` | the same | — |

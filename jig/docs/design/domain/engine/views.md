@@ -477,8 +477,10 @@ summary saves, and a page of jig's own could not have it.
   wait is on: the person or the role a wait at one waits at, a sign-off,
   or other; it carries their number and the oldest's time. Its names are
   every name with something running, the most first, a tie by name in
-  byte order, and its groups are in a fixed order, so that the same
-  tasks make the same document. Every count is whole: no window cuts it,
+  byte order. Each name carries its deployment-wide kind mark, looked up
+  by the name counted above (`settings.md`, 1); `job` carries 0. Its
+  groups are in a fixed order, so that the same tasks and settings make
+  the same document. Every count is whole: no window cuts it,
   and the document's bound is derived from the live tasks' limits
   (`../tasks/README.md`, section 6), so it is never too large.
 - **The reader leaves out its own needs.** A party's needs are their own
@@ -513,9 +515,10 @@ summary saves, and a page of jig's own could not have it.
   keeps beside the snapshot, bounded by the project's live tasks and
   kept nowhere. A task of a project with no summary watched costs one
   comparison of its project.
-- **On the client's wire** the subject and its document are a new layout
-  of jig's client family (`../../protocol/client/versions.md`), no version
-  moved; nothing stored changes.
+- **On the client's wire** the name's mark is a defaulted trailing field
+  (`../../client/domain/contract/watches.md`, 1.1); the layout changes,
+  not the family version (`../../protocol/client/versions.md`). Nothing
+  stored changes.
 
 ## 8. Later
 

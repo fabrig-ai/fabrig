@@ -2243,6 +2243,7 @@ impl World {
                 self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Call {
                     channel,
                     call: Box::new(engine::IncomingCall {
+                        start_contract: false,
                         run,
                         attempt,
                         name: call,

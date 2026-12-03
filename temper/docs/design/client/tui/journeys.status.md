@@ -8,8 +8,7 @@
   and recording print.
 - **Not yet:** 6.2: the four journey directories still hold a
   `recording`, which is the writer's to remove. `launchpad-drawn`
-  holds seven numbered page pairs but its walk marks five;
-  `design-session` holds fifteen but marks ten. The writer's next
+  holds seven numbered page pairs but its walk marks five. The writer's next
   successful print replaces those pages and removes the recordings
   (`../journey-writer.md`, 4).
 - **Not yet:** 8.3 and 9: `box-welcome` and `box-claude-sign-in` have no

@@ -319,9 +319,6 @@ pub enum Toasted {
     Paused,
     Resumed,
     LeftTalk,
-    Proposed {
-        to: contract::Recipient,
-    },
     Refused {
         outcome: Outcome,
     },
@@ -1246,7 +1243,7 @@ pub(crate) fn act(
                 Address::Home { project } => Some(project),
                 Address::AllHome
                 | Address::Inbox { .. }
-                | Address::NewChat { .. }
+                | Address::NewChat
                 | Address::Work { .. }
                 | Address::Goals { .. }
                 | Address::Waits { .. }

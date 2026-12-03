@@ -426,8 +426,10 @@ repository, and the cues the playground's, copied in from its read:
   user, 11-03; `../README.md`, section 5). The model's name is the picker's closed line's
   alone. A chat starts with its first
   message, so the start has no task and no number; once a suggestion
-  or the composer starts the chat, its page opens in place of `NewChat`
-  and keeps the frame (`README.md`).
+  or the composer starts the chat, a chat in its own copy
+  (`chat/README.md`, 2), its page opens in place of `NewChat`
+  and keeps the frame (`README.md`), and the CSV's offer stands on it
+  to accept (`chat/README.md`, 1, *A chat in its own copy*).
 - **The context line,** at the thread's head (`chat/conversation.md`, 2), in `.meta-line`'s look: on a chat's page,
   "PROJECT · OWNER/NAME on Playground forge", PROJECT the project as
   the switcher names it; then "Signed in

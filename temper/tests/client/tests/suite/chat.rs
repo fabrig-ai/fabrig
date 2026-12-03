@@ -202,13 +202,13 @@ fn chat_from_new_chat(world: &mut ChatWorld, task: u64) -> jig_client_kit::harne
     world.at_text_shell(person);
     let see = |find| Step::See { find, within: fixtures::WITHIN };
     let composer = || Find::exactly_named(Role::TextArea, b"What do you want done?");
-    world.person(person, vec![see(Find::exactly_named(Role::Menu, b"New draft or change"))]);
+    world.person(person, vec![see(Find::exactly_named(Role::Link, b"New change"))]);
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    assert!(printed(world, person).contains("New draft or change"));
-    world.person(person, fixtures::start_change(true).into_iter().chain([see(composer())]).collect());
+    assert!(printed(world, person).contains("New change"));
+    world.person(person, fixtures::start_change().into_iter().chain([see(composer())]).collect());
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    assert_eq!(world.root(person).person().pages().address(), &Address::NewChat { draft: false });
+    assert_eq!(world.root(person).person().pages().address(), &Address::NewChat);
     assert!(printed(world, person).contains("What do you want done?"));
     world.person(
         person,
@@ -264,7 +264,28 @@ fn approve_change(world: &mut ChatWorld, task: u64) {
 }
 
 #[test]
-fn a_new_chat_lands_its_delegated_change_and_closes_in_your_chats() {
+fn a_new_chat_starts_its_own_copy_and_replaces_the_address() {
+    use temper_client_world::front::Joint;
+    use temper_engine_domain_world::forge_stand::ForgeStand;
+    let mut world = fixtures::world(fixtures::SEED);
+    *world.front() = Joint::with_copy_chat_landing(fixtures::SEED, &fixtures::domain_limits());
+    world.front().engine.forge = Some(ForgeStand::with(fixtures::REPOSITORIES));
+    fixtures::adopt_change_repository(world.front());
+    let task = 1;
+    chat_from_new_chat(&mut world, task);
+    assert!(
+        world
+            .front()
+            .engine
+            .store
+            .rows
+            .contains_key(&temper_engine_domain::Key::Forge(temper_engine_domain_forge::Key::Copy(task),)),
+        "New chat creates its own copy"
+    );
+}
+
+#[test]
+fn a_chat_lands_its_delegated_change_and_closes_in_your_chats() {
     use temper_client_world::front::Joint;
     use temper_engine_domain_world::forge_stand::ForgeStand;
     let mut world = fixtures::world(fixtures::SEED);
@@ -272,8 +293,9 @@ fn a_new_chat_lands_its_delegated_change_and_closes_in_your_chats() {
     world.front().engine.forge = Some(ForgeStand::with_checks(fixtures::REPOSITORIES, &[b"build"]));
     fixtures::adopt_change_repository(world.front());
     world.front().engine.forge.as_mut().expect("story's forge").push_branch(7, CHANGE_BRANCH);
-    let task = 1;
-    let person = chat_from_new_chat(&mut world, task);
+    // This story reads a pre-existing delegating chat, not a new copy chat.
+    let task = fixtures::chat(world.front(), b"Add CSV export");
+    let person = world.client(fixtures::PARTY, fixtures::chat_page(task));
     let see = |find| Step::See { find, within: fixtures::WITHIN };
     let press = |role, name: &[u8]| Step::Press { find: Find::exactly_named(role, name) };
     let change = delegate_change(world.front(), task);

@@ -95,7 +95,6 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::FileFinding(_)
                 | w::Request::HandFinding(_)
                 | w::Request::TriageFinding(_)
-                | w::Request::SetDraft(_)
                 | w::Request::TryAccount(_)
                 | w::Request::Dismiss(_)
                 | w::Request::Replace(_)
@@ -296,8 +295,6 @@ fn answer_words(answer: w::Outcome, end: bool) -> Option<AnswerWords> {
         | w::Outcome::Handed
         | w::Outcome::Triaged(_)
         | w::Outcome::FindingRefused(_)
-        | w::Outcome::Drafted(_)
-        | w::Outcome::DraftRefused(_)
         | w::Outcome::Follow(_)
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)

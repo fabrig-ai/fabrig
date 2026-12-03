@@ -44,6 +44,17 @@ fn channel(json: &mut Encoder, in_process: bool, value: Option<SocketAddr>) {
         socket(json, value.expect("required socket"));
     }
 }
+fn kind_marks(json: &mut Encoder, file: &File) {
+    if let Some(marks) = &file.agent_kind_marks {
+        json.key(b"agent_kind_marks");
+        json.object_start();
+        for (name, mark) in marks {
+            json.key(name.as_bytes());
+            json.unsigned(u64::from(*mark));
+        }
+        json.object_end();
+    }
+}
 fn encode(json: &mut Encoder, file: &File, shape: Shape, facts: &Facts, listen: SocketAddr, webhooks: SocketAddr) {
     json.object_start();
     if shape != Shape::WorkerAlone {
@@ -64,6 +75,7 @@ fn encode(json: &mut Encoder, file: &File, shape: Shape, facts: &Facts, listen: 
         text(json, "subject", &file.owner.clone().unwrap_or_else(|| format!("{}@localhost", facts.login)));
         json.object_end();
         json.array_end();
+        kind_marks(json, file);
         json.key(b"clients");
         json.object_start();
         if let Some(provider) = &file.openid {

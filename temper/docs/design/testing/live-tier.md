@@ -77,18 +77,19 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
 - **The owned-forge landing story,**
   `a_person_asks_chatgpt_to_land_a_change_on_the_owned_forge`, run by
   `bin/temper-box/proof-live.sh forge-land`: a fresh ChatGPT sign-in, init's
-  shipped charters and real Responses on `gpt-6-luna`; the chat chooses
-  `change`, a tagged README line lands on work/hello with CI green: its
+  shipped charters and real Responses on `gpt-6-luna`; the chat, in its own
+  copy, offers the stock way `change` and the person accepts it
+  (`../draft/ways-only.md`, 7), and a tagged README line lands on work/hello with CI green: its
   final nonempty line matches exactly, skipping only zero-length lines.
   Before discovering a change, an attempted idle/news chat with no live
   child, run wait or subscription and the shipped immediate wake policy
   fails promptly. Active work and final parked replies remain valid.
-  The chat's one delegate is its change: a delegate whose executor is an
-  agent, as a goal's is, fails the story as soon as it is found, naming
-  the task and its charter, never watched as though it were the change.
-  Where the chat made no successful `change`, the failure names the
+  The accepted offer's work is the chat's one change: a delegate whose
+  executor is an agent, as a goal's is, fails the story as soon as it is
+  found, naming the task and its charter, never watched as though it were
+  the change. Where the chat offered no `change`, the failure names the
   tools of the chat's committed calls, those that succeeded and those
-  that failed, so a refused `change` before another call shows. A
+  that failed, so a refused delivery before another call shows. A
   fresh client finds the same chat, pull and merge hash after the box
   restarts on its three directories, without another provider sign-in,
   push or merge. The change's page says "Passed" for CI at its head on
@@ -239,7 +240,7 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   run at 30 minutes, and the test fails when the transcripts count more
   than 25.
   - **The bound:** the sitting's `live-settings` change sets the
-    chat's charter, 1, to 5 turns, the producer's, 2, to 10 and the
+    chat's charter to 5 turns, the producer's, 2, to 10 and the
     reviewer's, 4, to 4, each keeping the stock's reserve of one turn,
     in every landing story, whatever its model; charter 4's model stays
     the stock's. smith counts a run's turns afresh at each activation

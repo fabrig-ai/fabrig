@@ -9,7 +9,7 @@ use temper_client_domain::{
     forge::ways::Ways,
     pages::{rail, work},
 };
-use work::{Belongs, Card, Change, Chat, Goal, Item, LandedDraft, Milestone, Where};
+use work::{Belongs, Card, Change, Goal, Item, Milestone, Where};
 
 // The sibling public-address sweep uses 2,000 independently replayable seeds.
 const SEEDS: u64 = 2_000;
@@ -39,7 +39,6 @@ fn rail_facts(rng: &mut Rng) -> rail::Facts {
         standing_roles: maybe_count(rng),
         asking: rng.chance(500),
         away: rng.chance(500),
-        drafts: rng.chance(500),
         beginning: rng.chance(500),
     }
 }
@@ -56,7 +55,7 @@ fn rail_oracle(facts: &rail::Facts) -> rail::Parts {
         ask: facts.asking,
         how: true,
         away: facts.away,
-        new: if facts.drafts { rail::New::DraftOrChange } else { rail::New::Change },
+        new: rail::New::Change,
     };
     if facts.beginning {
         parts.needs_you = false;
@@ -109,7 +108,7 @@ fn activity(rng: &mut Rng, now: Wall) -> Wall {
 
 fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
     let mut facts = work::Facts {
-        known: work::Known { goals: true, needs: true, milestones: true, chats: true, changes: true, drafts: true },
+        known: work::Known { goals: true, needs: true, milestones: true, chats: true, changes: true },
         ..work::Facts::default()
     };
     for _ in 0..rng.between(0, ROWS) {
@@ -130,10 +129,7 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
             .expect("uncapped goals");
     }
     for _ in 0..rng.between(0, ROWS) {
-        facts
-            .chats
-            .push(Chat { task: rng.between(1, TASKS), activity: activity(rng, now), draft: rng.chance(500) })
-            .expect("uncapped chats");
+        facts.chats.push(rng.between(1, TASKS)).expect("uncapped chats");
     }
     for _ in 0..rng.between(0, CHANGE_ROWS) {
         let at = if rng.chance(500) {
@@ -168,20 +164,6 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
             .push(Change { signed, task: rng.between(1, CHANGE_ROWS), at, belongs })
             .expect("uncapped changes");
     }
-    for _ in 0..rng.between(0, ROWS) {
-        let ready = rng.chance(500);
-        let goal = rng.chance(500).then(|| rng.between(1, TASKS));
-        let draft = LandedDraft {
-            forge: u16::try_from(rng.below(3)).expect("forge"),
-            owner: format!("owner{}", rng.below(2)).into_bytes().into(),
-            name: format!("repo{}", rng.below(2)).into_bytes().into(),
-            path: format!("docs/draft{}.md", rng.below(TASKS)).into_bytes().into(),
-            at: activity(rng, now),
-            title: b"Draft".as_slice().into(),
-            listed: ready && goal.is_none(),
-        };
-        facts.landed.push(draft).expect("uncapped landed drafts");
-    }
     let mut seen = BTreeSet::new();
     for change in &facts.changes {
         if !seen.insert(change.task) {
@@ -203,20 +185,13 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
     }
     facts
 }
-type DraftKey = (u16, Vec<u8>, Vec<u8>, Vec<u8>);
-type DraftOrder = (Reverse<Wall>, u8, u64, DraftKey);
-fn draft_key(row: &LandedDraft) -> DraftKey {
-    (row.forge, row.owner.to_vec(), row.name.to_vec(), row.path.to_vec())
-}
-
 // The oracle uses first-row maps and standard sorting, independent of place's
 // traversal and insertion order. No production placement helper is its oracle.
 struct Oracle {
     milestones: BTreeMap<u64, Milestone>,
     goals: BTreeMap<u64, Goal>,
     changes: BTreeMap<u64, Change>,
-    chats: BTreeMap<u64, Chat>,
-    landed: BTreeMap<DraftKey, (u32, LandedDraft)>,
+    chats: BTreeSet<u64>,
 }
 
 impl Oracle {
@@ -225,8 +200,7 @@ impl Oracle {
             milestones: BTreeMap::new(),
             goals: BTreeMap::new(),
             changes: BTreeMap::new(),
-            chats: BTreeMap::new(),
-            landed: BTreeMap::new(),
+            chats: BTreeSet::new(),
         };
         for row in &facts.milestones {
             oracle.milestones.entry(row.task).or_insert(*row);
@@ -237,19 +211,14 @@ impl Oracle {
         for row in &facts.changes {
             oracle.changes.entry(row.task).or_insert(row.clone());
         }
-        for row in &facts.chats {
-            oracle.chats.entry(row.task).or_insert(*row);
-        }
-        for (index, row) in facts.landed.iter().enumerate() {
-            oracle.landed.entry(draft_key(row)).or_insert((u32::try_from(index).expect("draft index"), row.clone()));
-        }
+        oracle.chats.extend(&facts.chats);
         oracle
     }
 
     fn owner(&self, change: &Change) -> Item {
         match change.belongs {
             Belongs::Goal(task) if self.goals.get(&task).is_some_and(|goal| goal.live) => Item::Goal(task),
-            Belongs::Chat(task) if self.chats.contains_key(&task) => Item::Chat(task),
+            Belongs::Chat(task) if self.chats.contains(&task) => Item::Chat(task),
             Belongs::Goal(_) | Belongs::Chat(_) | Belongs::Nothing => Item::Change(change.task),
         }
     }
@@ -268,26 +237,8 @@ impl Oracle {
         queued.into_iter().map(|(_, task)| task).chain(landed.into_iter().map(|(_, task)| task)).collect()
     }
 
-    fn draft_order(&self, item: Item) -> DraftOrder {
-        match item {
-            Item::Draft(task) => {
-                let at = self.chats.get(&task).expect("listed chat").activity;
-                (Reverse(at), 0, task, (0, Vec::new(), Vec::new(), Vec::new()))
-            }
-            Item::Landed(index) => {
-                let row = &self.landed.values().find(|(i, _)| *i == index).expect("listed landed draft").1;
-                (Reverse(row.at), 1, 0, draft_key(row))
-            }
-            Item::Milestone(_) | Item::Goal(_) | Item::Chat(_) | Item::Change(_) => {
-                unreachable!("only drafts have a draft order")
-            }
-        }
-    }
-
-    #[expect(clippy::too_many_lines, reason = "one oracle checks all placements, ordering, provenance and counts")]
     fn check(&self, placed: &work::Work, now: Wall, seed: u64) {
         let mut flight = Vec::new();
-        let mut drafts = Vec::new();
         for milestone in self.milestones.values().filter(|milestone| milestone.live) {
             let lines = self
                 .goals
@@ -311,12 +262,9 @@ impl Oracle {
             }
             flight.push((item_key(Item::Goal(goal.task)), self.held(Belongs::Goal(goal.task)), Vec::new()));
         }
-        for chat in self.chats.values() {
-            if self.changes.values().any(|row| row.belongs == Belongs::Chat(chat.task) && queued(row)) {
-                flight.push((item_key(Item::Chat(chat.task)), self.held(Belongs::Chat(chat.task)), Vec::new()));
-            }
-            if chat.draft {
-                drafts.push((item_key(Item::Draft(chat.task)), Vec::new(), Vec::new()));
+        for &chat in &self.chats {
+            if self.changes.values().any(|row| row.belongs == Belongs::Chat(chat) && queued(row)) {
+                flight.push((item_key(Item::Chat(chat)), self.held(Belongs::Chat(chat)), Vec::new()));
             }
         }
         for change in self.changes.values().filter(|row| queued(row)) {
@@ -324,27 +272,15 @@ impl Oracle {
                 flight.push((item_key(Item::Change(task)), Vec::new(), Vec::new()));
             }
         }
-        for (index, row) in self.landed.values() {
-            if row.listed {
-                drafts.push((item_key(Item::Landed(*index)), Vec::new(), Vec::new()));
-            }
-        }
         flight.sort_unstable();
-        drafts.sort_unstable();
         assert_eq!(
             cards(&placed.in_flight),
             flight,
             "seed {seed}: In flight places each live item exactly once on its owner"
         );
-        assert_eq!(cards(&placed.drafts), drafts, "seed {seed}: each draft has one empty Draft card");
         // The generator supplies no attention; the card's task alone says when it started.
         let starts: Vec<_> = placed.in_flight.iter().map(|card| item_key(card.item).1).collect();
         assert!(starts.windows(2).all(|pair| pair[0] >= pair[1]), "seed {seed}: In flight newest started: {starts:?}");
-        let order: Vec<_> = placed.drafts.iter().map(|card| self.draft_order(card.item)).collect();
-        assert!(
-            order.windows(2).all(|pair| pair[0] <= pair[1]),
-            "seed {seed}: Drafts newest activity first, ties by task then landed identity: {order:?}"
-        );
         let mut by_item = BTreeMap::new();
         for row in self.changes.values() {
             if let Where::Landed { at, .. } = row.at
@@ -385,11 +321,10 @@ impl Oracle {
         assert_eq!(placed.goal_branches, 0, "this world lands its changes into default branches");
         let chats = self
             .chats
-            .keys()
+            .iter()
             .filter(|task| self.changes.values().any(|row| row.belongs == Belongs::Chat(**task)))
             .count();
         let counts = work::Filters {
-            drafts: u32::try_from(drafts.len()).expect("draft count"),
             goals: u32::try_from(self.goals.len()).expect("goal count"),
             changes: u32::try_from(self.changes.len()).expect("change count"),
             chats: u32::try_from(chats).expect("chat count"),
@@ -411,8 +346,6 @@ fn item_key(item: Item) -> (u8, u64) {
         Item::Goal(task) => (0, task),
         Item::Chat(task) => (1, task),
         Item::Change(task) => (2, task),
-        Item::Draft(task) => (3, task),
-        Item::Landed(index) => (4, u64::from(index)),
     }
 }
 
@@ -443,7 +376,6 @@ fn check_shown(filters: &work::Filters, settings: Option<Ways>, seed: u64) {
     assert_eq!(
         shown,
         work::Shown {
-            drafts: filters.drafts != 0,
             goals: filters.goals != 0 && settings.is_none_or(|ways| ways.goals),
             changes: filters.changes != 0 && settings.is_none_or(|ways| ways.changes),
             chats: filters.chats != 0,
@@ -474,7 +406,6 @@ fn sweep(seed: u64) {
     check_shown(&before.filters, None, seed);
     for settings in [first, second] {
         check_shown(&before.filters, Some(settings), seed);
-        rail.drafts = settings.drafts;
         rail.away = classes_ask || away_on;
         revisions.push(check_rail(&rail, seed));
     }

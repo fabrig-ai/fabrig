@@ -13,7 +13,7 @@ const WITHIN: Duration = Duration::from_secs(30);
 const APPROVAL: &[u8] = b"then press Approve.";
 const LAUNCHPAD: &[u8] = b"Setting temper up makes your first project";
 const PROJECT_LAUNCHPAD: &[u8] = b"What do you want to do in ";
-const CSV_REPLY: &[u8] = b"I can plan CSV export in this copy of widget.";
+const DARK_REPLY: &[u8] = b"I would give widget a dark theme";
 
 fn start() -> Page {
     Page::start(facts::start(None).expect("fixed start"), b"a").expect("native page starts")
@@ -96,8 +96,8 @@ fn stopped_terminal_keeps_its_credential_for_the_next_start() {
     page.tui_start().expect("second terminal starts");
     page.tui_wait(PROJECT_LAUNCHPAD, WITHIN).expect("credential signs in without approval");
     assert!(page.tui().expect("started").browsed().is_none());
-    type_words(&mut page, "Add CSV export to widget");
-    let result = page.tui_wait(CSV_REPLY, WITHIN);
+    type_words(&mut page, "Add a dark theme to widget");
+    let result = page.tui_wait(DARK_REPLY, WITHIN);
     assert_eq!(result, Ok(()), "{}", text(&mut page));
     page.tui_stop();
     page.tui_start().expect("third terminal starts");
@@ -157,8 +157,8 @@ fn a_chat_reply_reaches_the_terminal_over_its_native_stream() {
     awaiting(&mut page);
     page.tui_approve(WITHIN).expect("approve for playground");
     page.tui_wait(PROJECT_LAUNCHPAD, WITHIN).expect("project launchpad");
-    type_words(&mut page, "Add CSV export to widget");
-    let result = page.tui_wait(CSV_REPLY, WITHIN);
+    type_words(&mut page, "Add a dark theme to widget");
+    let result = page.tui_wait(DARK_REPLY, WITHIN);
     assert_eq!(result, Ok(()), "{}", text(&mut page));
     assert!(
         page.world().processes().iter().any(|process| {

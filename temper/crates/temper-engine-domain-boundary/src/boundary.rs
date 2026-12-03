@@ -37,6 +37,8 @@ pub struct Assignment {
     pub charter: u32,
     /// Root-owned charter policy and task result contract for this activation.
     pub run: Box<RunCharter>,
+    /// Whether this task belongs to a work with recorded recipes.
+    pub in_work: bool,
     /// Owned task, attempt and transcript-tail sections, at most brief `sections` and
     /// `brief_bytes`. Task/deployment lineage awaits its root route.
     pub sections: Box<[BriefSection]>,
@@ -83,6 +85,8 @@ pub enum ForgeBriefKind {
     Home,
     Exits,
     Documents,
+    Ways,
+    Recipes,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.
@@ -100,7 +104,7 @@ pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowTo
 pub use temper_engine_domain_translate::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, EscalationDecision,
     FindingCall, FollowCall, KindValue, MessageForm, ProposalDecision, ProposedAction, RedCall, RememberAction,
-    RoleWork, Tool, asking, no_workspace,
+    RoleWork, StartCall, Tool, asking, no_workspace,
 };
 
 /// A setup result contains no credential (protocol/credentials.md, 1).
@@ -526,7 +530,6 @@ pub enum ApplicationAnswer {
     Attend(forge::AttendAnswer),
     Looked(forge::LookedAnswer),
     SetAway(forge::SetAwayAnswer),
-    SetDraft(forge::SetDraftAnswer),
     Overturn(forge::OverturnAnswer),
     Device(forge::DeviceAnswer),
     FileFinding(forge::FileFindingAnswer),

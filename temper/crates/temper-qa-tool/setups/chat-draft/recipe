@@ -1,6 +1,6 @@
 recipe 1
 after "project-landing"
-ctl chat start --template chat --project Hello --key qa-chat-first "What can you tell me about Hello?"
+ctl chat start --as-allowed --project Hello --key qa-chat-first "What can you tell me about Hello?"
 ctl task show 1 --until phase:idle
 web reload "/chats"
 web press link "+ New chat"

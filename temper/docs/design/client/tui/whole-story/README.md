@@ -6,9 +6,8 @@ section 9, and `../../../draft/surfaces.md`, section 11, which revises
 110 columns by 32 lines in the dark theme, drawn with the web's
 stylesheet, `../../web/whole-story/whole-story.css`.
 
-- **At scale, with standing roles:** `launchpad.html`,
-  `design-session.html` (a design session with the draft in the side
-  pane) and `role.html` (talking with a standing role).
+- **At scale, with standing roles:** `launchpad.html`
+  and `role.html` (talking with a standing role).
 - **`pair/launchpad.html`** and **`team/launchpad.html`:** the
   launchpad at the spectrum's other two points.
 

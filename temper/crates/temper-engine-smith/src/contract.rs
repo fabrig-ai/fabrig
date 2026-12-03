@@ -31,6 +31,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v20.txt"),
     include_str!("../contract/host-tools-v21.txt"),
     include_str!("../contract/host-tools-v22.txt"),
+    include_str!("../contract/host-tools-v23.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },
@@ -56,7 +57,8 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 19, tool: b"finding", map: identity },
     Adapter { version: 20, tool: b"finding", map: identity },
     Adapter { version: 21, tool: b"finding", map: identity },
-    // v22 shortens the follow declaration without changing what it takes.
+    Adapter { version: 22, tool: b"finding", map: identity },
+    // The follow declaration is shorter without changing what it takes.
     Adapter { version: 6, tool: b"follow", map: identity },
     Adapter { version: 7, tool: b"follow", map: identity },
     Adapter { version: 8, tool: b"follow", map: identity },
@@ -73,6 +75,7 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 19, tool: b"follow", map: identity },
     Adapter { version: 20, tool: b"follow", map: identity },
     Adapter { version: 21, tool: b"follow", map: identity },
+    Adapter { version: 22, tool: b"follow", map: identity },
     Adapter { version: 6, tool: b"read_forge", map: identity },
     Adapter { version: 6, tool: b"read_issues", map: identity },
     Adapter { version: 6, tool: b"read_ci", map: identity },

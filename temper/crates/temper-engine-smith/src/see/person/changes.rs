@@ -215,7 +215,6 @@ pub(super) fn queues(
         Some(
             Document::Change(_)
             | Document::Landing(_)
-            | Document::Drafts(_)
             | Document::Copy(_)
             | Document::Offers(_)
             | Document::Chats(_)

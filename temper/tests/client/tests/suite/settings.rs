@@ -77,7 +77,6 @@ fn an_accepted_proposal_of_a_projects_ways_shows_in_works_filters() {
         switch(&world, person, label, true);
     }
     let root = world.root(person).person();
-    assert!(temper_client_view::pages::chats::drafts_offered(root, PROJECT));
     assert!(root.pages().me(root.client()).expect("me").projects.iter().any(|project| project.project == PROJECT));
 }
 

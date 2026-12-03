@@ -146,7 +146,7 @@ fn fabrig_design_rules_reach_their_wakes() {
         .union(Reasons::WORDS);
     let rules = [
         (
-            "deliver each section's **Not yet** entry ending `[in flight: change N]` once `change` returns task number N",
+            "deliver each section's **Not yet** entry ending `[in flight: change N]` once the call starting it returns task number N",
             Reasons::ALL,
         ),
         ("its tests' place, a world or a file", Reasons::ALL),

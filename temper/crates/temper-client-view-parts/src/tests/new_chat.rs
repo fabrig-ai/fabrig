@@ -60,13 +60,9 @@ fn answer(root: &mut d::Domain, attempt: skein_lib::Token, answer: c::Answer) ->
 }
 
 #[test]
-fn made_chat_replaces_only_the_new_chat_address() {
-    for from in [
-        Address::NewChat { draft: false },
-        Address::NewChat { draft: true },
-        Address::Ask { project: f::PROJECT },
-        Address::Chats { filter: d::ChatsFilter::All },
-    ] {
+fn made_ask_chat_adds_a_history_entry() {
+    {
+        let from = Address::Ask { project: f::PROJECT };
         for document in [false, true] {
             let mut root = f::playground_root(from.clone(), f::PROJECT, true);
             let attempt = start(&mut root);
@@ -88,8 +84,7 @@ fn made_chat_replaces_only_the_new_chat_address() {
                     }
                 })
                 .collect();
-            let replaces = from == (Address::NewChat { draft: false }) || from == (Address::NewChat { draft: true });
-            assert_eq!(shows, [(Address::Chat { task: 42 }, replaces)]);
+            assert_eq!(shows, [(Address::Chat { task: 42 }, false)]);
         }
     }
 }

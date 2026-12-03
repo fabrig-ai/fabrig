@@ -98,6 +98,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         seed_projects: Box::new([]),
         connectors: Box::new([]),
         settings: core::Settings {
+            agent_kind_marks: Box::new([]),
             endpoints: Box::new([core::EndpointFacts {
                 direct: Box::new([]),
                 providers: Box::new([]),
