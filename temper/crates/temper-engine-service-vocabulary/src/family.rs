@@ -474,7 +474,10 @@ pub fn to_root(
                         key,
                         digest,
                         carried,
-                        request: root::Application::Looked { project: value.project },
+                        request: root::Application::Looked {
+                            project: value.project,
+                            act: maps::look_act_to_domain(value.act),
+                        },
                     }));
                 }
                 w::Request::LinkAccount(value) => {
@@ -1403,13 +1406,18 @@ fn admin_stop(stop: forge::AdminStop, limits: &w::Limits) -> Option<w::AdminStop
 }
 
 fn project_status(value: forge::StatusView, limits: &w::Limits) -> Option<Box<[u8]>> {
-    maps::project_status_to_record(&value).encode(limits).ok()
+    maps::project_status_to_record(&value).ok()?.encode(limits).ok()
 }
 
 pub(crate) fn status_brief_to_record(brief: &forge::Brief) -> w::StatusBrief {
+    let mut purposes = List::with_capacity(u32::try_from(brief.purposes.len()).expect("bounded purposes"));
+    for purpose in &brief.purposes {
+        let purpose = maps::status_purpose_to_record(purpose).expect("bounded purpose pieces");
+        purposes.push(purpose).expect("brief purposes fit");
+    }
     w::StatusBrief {
-        sentence: brief.sentence.clone(),
-        lede: brief.lede.clone(),
+        points: List::from_boxed(brief.points.clone()),
+        purposes,
         at: convert::wall_to_record(&brief.at),
         landed: brief.landed,
         main: brief.main,

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xb5, 0x67, 0x94, 0xb4, 0x26, 0x77, 0x56, 0x99, 0x6d, 0x6d, 0x3c, 0x3c, 0x09, 0x72, 0x6e, 0xfa, 0x64, 0x7d, 0x49,
-    0x3b, 0x3c, 0xda, 0x54, 0x57, 0xf8, 0x11, 0xb9, 0x4a, 0xf8, 0x85, 0xc5, 0xb2,
+    0xc2, 0xe9, 0xbc, 0xea, 0x46, 0x77, 0x4e, 0x80, 0x56, 0xd7, 0xc5, 0xc0, 0x86, 0xde, 0xc8, 0x37, 0x48, 0x10, 0x92,
+    0x3e, 0x55, 0x2c, 0x04, 0x8f, 0x79, 0x62, 0x38, 0xed, 0x1b, 0xb3, 0xb5, 0x5a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -374,9 +374,13 @@ pub struct Limits {
     pub changes_signed_name_some: u32,
     pub changes_landed_signed: u32,
     pub changes_landed_title: u32,
-    pub status_brief_sentence: u32,
-    pub status_brief_lede: u32,
+    pub status_purpose_name: u32,
+    pub status_purpose_pieces: u32,
+    pub status_brief_points: u32,
+    pub status_brief_points_item: u32,
+    pub status_brief_purposes: u32,
     pub project_status_branch: u32,
+    pub project_status_recent_main: u32,
     pub queued_ahead: u32,
     pub verifying_tiers: u32,
     pub verifying_tiers_item: u32,
@@ -858,9 +862,13 @@ pub const CEILINGS: Limits = Limits {
     changes_signed_name_some: 256,
     changes_landed_signed: 8,
     changes_landed_title: 256,
-    status_brief_sentence: 200,
-    status_brief_lede: 600,
+    status_purpose_name: 80,
+    status_purpose_pieces: 16,
+    status_brief_points: 4,
+    status_brief_points_item: 200,
+    status_brief_purposes: 4,
     project_status_branch: 1_024,
+    project_status_recent_main: 512,
     queued_ahead: 64,
     verifying_tiers: 32,
     verifying_tiers_item: 8_192,
@@ -1342,9 +1350,13 @@ pub const LIMIT_NAMES: &[&str] = &[
     "changes_signed_name_some",
     "changes_landed_signed",
     "changes_landed_title",
-    "status_brief_sentence",
-    "status_brief_lede",
+    "status_purpose_name",
+    "status_purpose_pieces",
+    "status_brief_points",
+    "status_brief_points_item",
+    "status_brief_purposes",
     "project_status_branch",
+    "project_status_recent_main",
     "queued_ahead",
     "verifying_tiers",
     "verifying_tiers_item",
@@ -1830,9 +1842,13 @@ impl Limits {
             self.changes_signed_name_some,
             self.changes_landed_signed,
             self.changes_landed_title,
-            self.status_brief_sentence,
-            self.status_brief_lede,
+            self.status_purpose_name,
+            self.status_purpose_pieces,
+            self.status_brief_points,
+            self.status_brief_points_item,
+            self.status_brief_purposes,
             self.project_status_branch,
+            self.project_status_recent_main,
             self.queued_ahead,
             self.verifying_tiers,
             self.verifying_tiers_item,
@@ -2319,9 +2335,13 @@ impl Limits {
             changes_signed_name_some: self.changes_signed_name_some.min(most),
             changes_landed_signed: self.changes_landed_signed.min(most),
             changes_landed_title: self.changes_landed_title.min(most),
-            status_brief_sentence: self.status_brief_sentence.min(most),
-            status_brief_lede: self.status_brief_lede.min(most),
+            status_purpose_name: self.status_purpose_name.min(most),
+            status_purpose_pieces: self.status_purpose_pieces.min(most),
+            status_brief_points: self.status_brief_points.min(most),
+            status_brief_points_item: self.status_brief_points_item.min(most),
+            status_brief_purposes: self.status_brief_purposes.min(most),
             project_status_branch: self.project_status_branch.min(most),
+            project_status_recent_main: self.project_status_recent_main.min(most),
             queued_ahead: self.queued_ahead.min(most),
             verifying_tiers: self.verifying_tiers.min(most),
             verifying_tiers_item: self.verifying_tiers_item.min(most),
@@ -2805,9 +2825,13 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGES_SIGNED_NAME,
     paths::CHANGES_LANDED_SIGNED,
     paths::CHANGES_LANDED_TITLE,
-    paths::STATUS_BRIEF_SENTENCE,
-    paths::STATUS_BRIEF_LEDE,
+    paths::STATUS_PURPOSE_NAME,
+    paths::STATUS_PURPOSE_PIECES,
+    paths::STATUS_BRIEF_POINTS,
+    paths::STATUS_BRIEF_POINTS,
+    paths::STATUS_BRIEF_PURPOSES,
     paths::PROJECT_STATUS_BRANCH,
+    paths::PROJECT_STATUS_RECENT_MAIN,
     paths::QUEUED_AHEAD,
     paths::VERIFYING_TIERS,
     paths::VERIFYING_TIERS,
@@ -3092,7 +3116,9 @@ pub mod paths {
     pub const APPROVALS_FOLLOWS: Path = Path::new("Approvals.follows");
     pub const APPROVALS_VERSION: Path = Path::new("Approvals (version)");
     pub const APPROVALS_TAIL: Path = Path::new("Approvals (tail)");
+    pub const LOOK_ACT_TAG: Path = Path::new("LookAct (tag)");
     pub const LOOKED_PROJECT: Path = Path::new("Looked.project");
+    pub const LOOKED_ACT: Path = Path::new("Looked.act");
     pub const LOOKED_TAIL: Path = Path::new("Looked (tail)");
     pub const REACH_KIND_TAG: Path = Path::new("ReachKind (tag)");
     pub const REACH_CLASS_TAG: Path = Path::new("ReachClass (tag)");
@@ -4555,8 +4581,11 @@ pub mod paths {
     pub const CHANGES_LANDED_CHAT: Path = Path::new("ChangesLanded.chat");
     pub const CHANGES_LANDED_MILESTONE: Path = Path::new("ChangesLanded.milestone");
     pub const CHANGES_LANDED_TAIL: Path = Path::new("ChangesLanded (tail)");
-    pub const STATUS_BRIEF_SENTENCE: Path = Path::new("StatusBrief.sentence");
-    pub const STATUS_BRIEF_LEDE: Path = Path::new("StatusBrief.lede");
+    pub const STATUS_PURPOSE_NAME: Path = Path::new("StatusPurpose.name");
+    pub const STATUS_PURPOSE_PIECES: Path = Path::new("StatusPurpose.pieces");
+    pub const STATUS_PURPOSE_TAIL: Path = Path::new("StatusPurpose (tail)");
+    pub const STATUS_BRIEF_POINTS: Path = Path::new("StatusBrief.points");
+    pub const STATUS_BRIEF_PURPOSES: Path = Path::new("StatusBrief.purposes");
     pub const STATUS_BRIEF_AT: Path = Path::new("StatusBrief.at");
     pub const STATUS_BRIEF_LANDED: Path = Path::new("StatusBrief.landed");
     pub const STATUS_BRIEF_MAIN: Path = Path::new("StatusBrief.main");
@@ -4574,6 +4603,10 @@ pub mod paths {
     pub const PROJECT_STATUS_MAIN: Path = Path::new("ProjectStatus.main");
     pub const PROJECT_STATUS_LAST_MAIN: Path = Path::new("ProjectStatus.last_main");
     pub const PROJECT_STATUS_SEEN_MAIN: Path = Path::new("ProjectStatus.seen_main");
+    pub const PROJECT_STATUS_READ: Path = Path::new("ProjectStatus.read");
+    pub const PROJECT_STATUS_READ_MAIN: Path = Path::new("ProjectStatus.read_main");
+    pub const PROJECT_STATUS_WRITING: Path = Path::new("ProjectStatus.writing");
+    pub const PROJECT_STATUS_RECENT_MAIN: Path = Path::new("ProjectStatus.recent_main");
     pub const PROJECT_STATUS_VERSION: Path = Path::new("ProjectStatus (version)");
     pub const PROJECT_STATUS_TAIL: Path = Path::new("ProjectStatus (tail)");
     pub const WATCHING_WATCH: Path = Path::new("Watching.watch");
@@ -7715,21 +7748,84 @@ impl Record for Approvals {
     }
 }
 
+// Type: LookAct.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum LookAct {
+    Look,
+    Read,
+    Refresh,
+}
+
+// Record: LookAct.
+impl LookAct {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for LookAct {
+    type Limits = Limits;
+    const TAIL: Path = paths::LOOK_ACT_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LookAct")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LookAct")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Look => field::put(out, &[0], paths::LOOK_ACT_TAG),
+            Self::Read => field::put(out, &[1], paths::LOOK_ACT_TAG),
+            Self::Refresh => field::put(out, &[2], paths::LOOK_ACT_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::LOOK_ACT_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Look),
+            1 => Ok(Self::Read),
+            2 => Ok(Self::Refresh),
+            3..=u8::MAX => Err(Problem { path: paths::LOOK_ACT_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: Looked.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Looked {
     pub project: u32,
+    pub act: LookAct,
 }
 
 // Record: Looked.
 impl Looked {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Named("LookAct"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
+    pub const ENCODED_AT_ZERO: u64 = 5;
 }
 
 impl Record for Looked {
@@ -7755,12 +7851,14 @@ impl Record for Looked {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.project, limits, out, paths::LOOKED_PROJECT)?;
+        field::write(field::Nested, &self.act, limits, out, paths::LOOKED_ACT)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::LOOKED_PROJECT)?,
+            act: field::read(field::Nested, limits, reader, paths::LOOKED_ACT)?,
         })
     }
 }
@@ -35759,11 +35857,66 @@ impl Record for ChangesLanded {
     }
 }
 
+// Type: StatusPurpose.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct StatusPurpose {
+    pub name: Box<[u8]>,
+    pub pieces: List<u64>,
+}
+
+// Record: StatusPurpose.
+impl StatusPurpose {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, status_purpose_name) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, status_purpose_pieces), item: 1, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for StatusPurpose {
+    type Limits = Limits;
+    const TAIL: Path = paths::STATUS_PURPOSE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StatusPurpose")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StatusPurpose")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.status_purpose_name.min(CEILINGS.status_purpose_name) }, &self.name, limits, out, paths::STATUS_PURPOSE_NAME)?;
+        field::write(field::Sequence { limit: limits.status_purpose_pieces.min(CEILINGS.status_purpose_pieces), minimum: 8, item: field::U64 }, &self.pieces, limits, out, paths::STATUS_PURPOSE_PIECES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.status_purpose_name.min(CEILINGS.status_purpose_name) }, limits, reader, paths::STATUS_PURPOSE_NAME)?,
+            pieces: field::read(field::Sequence { limit: limits.status_purpose_pieces.min(CEILINGS.status_purpose_pieces), minimum: 8, item: field::U64 }, limits, reader, paths::STATUS_PURPOSE_PIECES)?,
+        })
+    }
+}
+
 // Type: StatusBrief.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct StatusBrief {
-    pub sentence: Box<[u8]>,
-    pub lede: Box<[u8]>,
+    pub points: List<Box<[u8]>>,
+    pub purposes: List<StatusPurpose>,
     pub at: u64,
     pub landed: u64,
     pub main: u64,
@@ -35772,12 +35925,14 @@ pub struct StatusBrief {
 // Record: StatusBrief.
 impl StatusBrief {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, status_brief_sentence) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, status_brief_lede) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, status_brief_points_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, status_brief_points), item: 0, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Named("StatusPurpose"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, status_brief_purposes), item: 2, size: size_of::<StatusPurpose>() },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -35806,8 +35961,8 @@ impl Record for StatusBrief {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Bytes { limit: limits.status_brief_sentence.min(CEILINGS.status_brief_sentence) }, &self.sentence, limits, out, paths::STATUS_BRIEF_SENTENCE)?;
-        field::write(field::Bytes { limit: limits.status_brief_lede.min(CEILINGS.status_brief_lede) }, &self.lede, limits, out, paths::STATUS_BRIEF_LEDE)?;
+        field::write(field::Sequence { limit: limits.status_brief_points.min(CEILINGS.status_brief_points), minimum: 4, item: field::Bytes { limit: limits.status_brief_points_item.min(CEILINGS.status_brief_points_item) } }, &self.points, limits, out, paths::STATUS_BRIEF_POINTS)?;
+        field::write(field::Sequence { limit: limits.status_brief_purposes.min(CEILINGS.status_brief_purposes), minimum: 8, item: field::Nested }, &self.purposes, limits, out, paths::STATUS_BRIEF_PURPOSES)?;
         field::write(field::U64, &self.at, limits, out, paths::STATUS_BRIEF_AT)?;
         field::write(field::U64, &self.landed, limits, out, paths::STATUS_BRIEF_LANDED)?;
         field::write(field::U64, &self.main, limits, out, paths::STATUS_BRIEF_MAIN)?;
@@ -35816,8 +35971,8 @@ impl Record for StatusBrief {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            sentence: field::read(field::Bytes { limit: limits.status_brief_sentence.min(CEILINGS.status_brief_sentence) }, limits, reader, paths::STATUS_BRIEF_SENTENCE)?,
-            lede: field::read(field::Bytes { limit: limits.status_brief_lede.min(CEILINGS.status_brief_lede) }, limits, reader, paths::STATUS_BRIEF_LEDE)?,
+            points: field::read(field::Sequence { limit: limits.status_brief_points.min(CEILINGS.status_brief_points), minimum: 4, item: field::Bytes { limit: limits.status_brief_points_item.min(CEILINGS.status_brief_points_item) } }, limits, reader, paths::STATUS_BRIEF_POINTS)?,
+            purposes: field::read(field::Sequence { limit: limits.status_brief_purposes.min(CEILINGS.status_brief_purposes), minimum: 8, item: field::Nested }, limits, reader, paths::STATUS_BRIEF_PURPOSES)?,
             at: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_AT)?,
             landed: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_LANDED)?,
             main: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_MAIN)?,
@@ -35841,6 +35996,10 @@ pub struct ProjectStatus {
     pub main: u64,
     pub last_main: Option<u64>,
     pub seen_main: u64,
+    pub read: Option<u64>,
+    pub read_main: u64,
+    pub writing: bool,
+    pub recent_main: List<u64>,
 }
 
 // Record: ProjectStatus.
@@ -35863,11 +36022,17 @@ impl ProjectStatus {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 14 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_status_recent_main), item: 21, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 19, 20, 22] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 108;
+    pub const ENCODED_AT_ZERO: u64 = 130;
 }
 
 impl Record for ProjectStatus {
@@ -35906,6 +36071,10 @@ impl Record for ProjectStatus {
         field::write(field::U64, &self.main, limits, out, paths::PROJECT_STATUS_MAIN)?;
         field::write(field::Optional { item: field::U64 }, &self.last_main, limits, out, paths::PROJECT_STATUS_LAST_MAIN)?;
         field::write(field::U64, &self.seen_main, limits, out, paths::PROJECT_STATUS_SEEN_MAIN)?;
+        field::write(field::Optional { item: field::U64 }, &self.read, limits, out, paths::PROJECT_STATUS_READ)?;
+        field::write(field::U64, &self.read_main, limits, out, paths::PROJECT_STATUS_READ_MAIN)?;
+        field::write(field::Boolean, &self.writing, limits, out, paths::PROJECT_STATUS_WRITING)?;
+        field::write(field::Sequence { limit: limits.project_status_recent_main.min(CEILINGS.project_status_recent_main), minimum: 8, item: field::U64 }, &self.recent_main, limits, out, paths::PROJECT_STATUS_RECENT_MAIN)?;
         Ok(())
     }
 
@@ -35925,6 +36094,10 @@ impl Record for ProjectStatus {
             main: field::read(field::U64, limits, reader, paths::PROJECT_STATUS_MAIN)?,
             last_main: field::read(field::Optional { item: field::U64 }, limits, reader, paths::PROJECT_STATUS_LAST_MAIN)?,
             seen_main: field::read(field::U64, limits, reader, paths::PROJECT_STATUS_SEEN_MAIN)?,
+            read: field::read(field::Optional { item: field::U64 }, limits, reader, paths::PROJECT_STATUS_READ)?,
+            read_main: field::read(field::U64, limits, reader, paths::PROJECT_STATUS_READ_MAIN)?,
+            writing: field::read(field::Boolean, limits, reader, paths::PROJECT_STATUS_WRITING)?,
+            recent_main: field::read(field::Sequence { limit: limits.project_status_recent_main.min(CEILINGS.project_status_recent_main), minimum: 8, item: field::U64 }, limits, reader, paths::PROJECT_STATUS_RECENT_MAIN)?,
         })
     }
 }
@@ -45682,6 +45855,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LinkRefused", nodes: LinkRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "Linked", nodes: Linked::SHAPE },
     skein_codec::bounds::Declaration { name: "LinkedDocument", nodes: LinkedDocument::SHAPE },
+    skein_codec::bounds::Declaration { name: "LookAct", nodes: LookAct::SHAPE },
     skein_codec::bounds::Declaration { name: "Looked", nodes: Looked::SHAPE },
     skein_codec::bounds::Declaration { name: "Made", nodes: Made::SHAPE },
     skein_codec::bounds::Declaration { name: "MakeCopy", nodes: MakeCopy::SHAPE },
@@ -45864,6 +46038,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "StartedDraft", nodes: StartedDraft::SHAPE },
     skein_codec::bounds::Declaration { name: "StartsWith", nodes: StartsWith::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusBrief", nodes: StatusBrief::SHAPE },
+    skein_codec::bounds::Declaration { name: "StatusPurpose", nodes: StatusPurpose::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusSubject", nodes: StatusSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "Step", nodes: Step::SHAPE },
     skein_codec::bounds::Declaration { name: "StockWay", nodes: StockWay::SHAPE },
@@ -46296,9 +46471,13 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.changes_signed_name_some,
     CEILINGS.changes_landed_signed,
     CEILINGS.changes_landed_title,
-    CEILINGS.status_brief_sentence,
-    CEILINGS.status_brief_lede,
+    CEILINGS.status_purpose_name,
+    CEILINGS.status_purpose_pieces,
+    CEILINGS.status_brief_points,
+    CEILINGS.status_brief_points_item,
+    CEILINGS.status_brief_purposes,
     CEILINGS.project_status_branch,
+    CEILINGS.project_status_recent_main,
     CEILINGS.queued_ahead,
     CEILINGS.verifying_tiers,
     CEILINGS.verifying_tiers_item,

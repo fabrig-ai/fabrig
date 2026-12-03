@@ -144,7 +144,7 @@ pub fn activity_root(body: Option<&[u8]>, mode: Mode, activity: c::ActivityPage,
             && state != ProposalState::UnsendableDraftOffered
         {
             let charter = if state == ProposalState::DesignSession { 12 } else { 1 };
-            task.chip.executor = c::ChipExecutor::Agent { charter };
+            task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
         }
         if state == ProposalState::UnsendableDraftOffered {
             task.acts.clear();

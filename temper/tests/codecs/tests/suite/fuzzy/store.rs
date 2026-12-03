@@ -689,15 +689,34 @@ fn optional_goal_words(rng: &mut Rng) -> Option<Box<[u8]>> {
     if rng.below(2) == 0 { None } else { Some(temper_codecs_world::drawn(rng, 256).into_boxed_slice()) }
 }
 
+fn status_length(rng: &mut Rng, least: u64, most: usize, full: bool) -> u64 {
+    let most = u64::try_from(most).expect("status bound fits u64");
+    if full { most } else { rng.between(least, most) }
+}
+
+fn status_bytes(rng: &mut Rng, most: usize, full: bool) -> Box<[u8]> {
+    (0..status_length(rng, 1, most, full)).map(|_| u8::try_from(rng.below(256)).expect("byte")).collect()
+}
+
 fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, bounds: &Bounds) {
     use skein_lib::Wall;
     let project = u32::try_from(rng.below(4_294_967_296)).expect("u32");
     let brief = if rng.below(2) == 0 {
         None
     } else {
+        let full = rng.below(2) == 0;
+        let points = (0..status_length(rng, 1, forge::BRIEF_POINTS, full))
+            .map(|_| status_bytes(rng, forge::BRIEF_POINT_BOUND, full))
+            .collect();
+        let purposes = (0..status_length(rng, 0, forge::PURPOSES, full))
+            .map(|_| forge::Purpose {
+                name: status_bytes(rng, forge::PURPOSE_NAME_BYTES, full),
+                pieces: (0..status_length(rng, 0, forge::PURPOSE_PIECES, full)).map(|_| rng.next_u64()).collect(),
+            })
+            .collect();
         Some(forge::Brief {
-            sentence: temper_codecs_world::drawn(rng, 200).into_boxed_slice(),
-            lede: temper_codecs_world::drawn(rng, 600).into_boxed_slice(),
+            points,
+            purposes,
             at: Wall::from_nanos(rng.next_u64()),
             landed: rng.next_u64(),
             main: rng.next_u64(),
@@ -715,12 +734,17 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
             findings: if rng.below(2) == 0 { None } else { Some([u8::try_from(rng.below(256)).expect("byte"); 32]) },
         })
     };
+    let full = rng.below(2) == 0;
+    let walls = status_length(rng, 0, forge::RECENT_MAIN, full);
+    let first = rng.below(u64::MAX - walls);
+    let recent_main = (first..first + walls).map(Wall::from_nanos).collect();
     let facts = forge::Stored::ProjectFacts(forge::ProjectFacts {
         project,
         landed: rng.next_u64(),
         main: rng.next_u64(),
         last_landed: Wall::from_nanos(rng.next_u64()),
         last_main: Wall::from_nanos(rng.next_u64()),
+        recent_main,
     });
     row_and_key(mutations, &facts, rng, bounds);
     let person = forge::Stored::PersonBrief(forge::PersonBrief {
@@ -731,6 +755,7 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
         unpaid: if rng.below(2) == 0 { None } else { Some(Wall::from_nanos(rng.next_u64())) },
     });
     row_and_key(mutations, &person, rng, bounds);
+    let read = if rng.below(2) == 0 { None } else { Some(Wall::from_nanos(rng.next_u64())) };
     let looked = forge::Stored::Looked(forge::Looked {
         party: rng.next_u64(),
         project,
@@ -740,6 +765,8 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
         seen_main: rng.next_u64(),
         next_seen: rng.next_u64(),
         next_seen_main: rng.next_u64(),
+        read,
+        read_main: if read.is_some() { rng.next_u64() } else { 0 },
     });
     row_and_key(mutations, &looked, rng, bounds);
 }

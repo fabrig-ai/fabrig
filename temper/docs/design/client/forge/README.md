@@ -360,7 +360,7 @@ its own:
   "+A -D in N files", A the additions, D the deletions and N the files,
   each in digits as the client writes a count, "in 1 file" for one, the
   words " in N files" in an element of their own, which Home's card hides
-  on a phone (`../pages/home.md`, 1, *On a phone*); the
+  on a phone (`../pages/home-across-projects.md`, 1, *Its cards*); the
   sign before D is `pair/needs.html`'s hyphen. A cut size, the row's `cut`,
   follows each count kept at 4294967295 with "+", as a cut count is said
   elsewhere ("N+"). It is the size at the head the reviews were read at,
@@ -396,7 +396,7 @@ its own:
   "Open" and quiet "Later"; as one of the others, its line, SHORT and at the
   right its kind and age (`../pages/README.md`, *Home*). Home's cards
   draw its size under its question, as `pair/home.html` does, and on a
-  phone as `pair/phone-home.html` does (`../pages/home.md`, 1, *The first need*).
+  phone as `pair/phone-home.html` does (`../pages/home-across-projects.md`, 1, *Its cards*).
 - **On a goal's page,** a band for a change under that goal (`../pages/goal.md`,
   2).
 - **In the terminal,** none: its inbox's list stays as it is

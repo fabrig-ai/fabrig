@@ -5,7 +5,7 @@ and 5, milestone M3 of `../../draft/home-for-a-person.execution.md`. A
 milestone is a set of goals (`../../domain/milestones.md`): this
 document gives what the client reads of one and the words every page
 draws it with (sections 1 and 2), and its own page (section 3). Home's
-line of it is `home.md`, 1, *Where things stand*; Work's card and the Goals filter's
+Progress counts its goals (`home.md`, 1, *Progress*); Work's card and the Goals filter's
 group are `work.md`, 1; Needs you's from line and filter are
 `needs-you.md`, 1; a goal's "in NAME" is `goal.md`, 2. The look is the
 mockups' `../web/home-for-a-person/`.

@@ -286,6 +286,31 @@ fn a_chip_with_each_phase_round_trips_unchanged() {
     }
 }
 
+// A project charter's name (jig/docs/design/domain/engine/project-charters.md, 4 and 6).
+const CHIP_SCOPE_BYTES: u32 = 32;
+
+#[test]
+fn a_chip_scope_round_trips_at_its_bound_and_absent() {
+    let limits = fixtures::limits();
+    for scope in [None, Some(fixtures::ceiling_text(CHIP_SCOPE_BYTES))] {
+        let agent = fixtures::chip_executor_agent(scope);
+        let bytes = agent.encode(&limits).unwrap();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(ChipExecutorAgent::decode(&limits, &mut reader), Ok(agent));
+        assert_eq!(reader.remaining(), 0);
+    }
+}
+
+#[test]
+fn a_chip_scope_one_byte_past_its_bound_is_refused() {
+    let limits = fixtures::limits();
+    let agent = fixtures::chip_executor_agent(Some(fixtures::ceiling_text(CHIP_SCOPE_BYTES + 1)));
+    assert_eq!(
+        agent.encode(&limits),
+        Err(Problem { path: paths::CHIP_EXECUTOR_AGENT_SCOPE, reason: skein_codec::Reason::Bound })
+    );
+}
+
 fn a_hello_naming_two_owners_round_trips_unchanged() {
     let limits = fixtures::stream_limits();
     let hello = fixtures::hello();

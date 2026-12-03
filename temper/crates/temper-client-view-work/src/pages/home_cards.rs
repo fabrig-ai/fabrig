@@ -1,5 +1,4 @@
-//! Home's needs (temper/docs/design/client/pages/home.md, 1.1; home-across-projects.md, 1).
-mod lines;
+//! Cards on All projects (temper/docs/design/client/pages/home-across-projects.md, 1).
 
 use super::{ask, follow_need};
 use crate::{
@@ -7,7 +6,6 @@ use crate::{
     look,
     words::{Shell, Times, Word, Words},
 };
-pub(crate) use lines::compact;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
@@ -102,7 +100,7 @@ fn existing(
         }
         b.open(Role::Slot);
         b.style(look::NEED_ACTS);
-        existing_acts(b, root, *need, w, bindings, group.is_some(), lines::First::Full);
+        existing_acts(b, root, *need, w, bindings, group.is_some());
         b.close();
         if w.shell == Shell::Browser {
             ask::button(
@@ -124,29 +122,22 @@ fn existing_acts(
     w: &Words,
     bindings: &mut Bindings,
     linked: bool,
-    except: lines::First,
 ) {
     match &need {
         needs::Need::Card(card) => {
             let mut asked = ask::read(card, w);
-            if except == lines::First::Full {
-                ask::primary_first(&mut asked);
-            }
+            ask::primary_first(&mut asked);
             if card.key.is_some() || card.outcome.is_some() {
                 crate::confirm::card_controls(b, root, card, w, bindings);
             } else {
                 match asked.kind {
-                    ask::Kind::Question => super::needs::choices_except(b, &asked, w, bindings, except.choice()),
+                    ask::Kind::Question => super::needs::choices(b, &asked, w, bindings),
                     ask::Kind::Words
                     | ask::Kind::Proposal
                     | ask::Kind::Held
                     | ask::Kind::Funds { .. }
                     | ask::Kind::PersonTask => {
-                        if except == lines::First::Release {
-                            crate::confirm::needs_release(b, root, card, w, bindings, false);
-                        } else {
-                            crate::confirm::needs_controls(b, root, card, w, bindings);
-                        }
+                        crate::confirm::needs_controls(b, root, card, w, bindings);
                     }
                 }
                 match asked.kind {
@@ -167,9 +158,7 @@ fn existing_acts(
             }
         }
         needs::Need::Approval(row) => {
-            if except != lines::First::Review {
-                review(b, row, w);
-            }
+            review(b, row, w);
             tell(b, &need, w, bindings, false, linked);
         }
         needs::Need::Follow { row, .. } => follow_need::acts(b, row, w, bindings),

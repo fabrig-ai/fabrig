@@ -824,7 +824,7 @@ fn standing_task(number: u64) -> c::Task {
     let mut standing = f::chat::task();
     standing.chip.task = number;
     standing.chip.title = f::chat::document_text(b"Triager");
-    standing.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    standing.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     standing.chip.details.details.executor = c::Executor::Agent { charter: 1 };
     standing.flags.ended_by = c::EndedBy::Standing;
     standing.project = 2;

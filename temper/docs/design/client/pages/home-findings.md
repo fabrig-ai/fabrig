@@ -8,7 +8,8 @@ This document holds findings, drawn, split from [`home.md`](home.md).
   `../web/home-for-a-person/home.html`, whose head's rules draw these):
   what Home draws of the findings that need the person, so that their
   weight reads before their words. Each part is drawn wherever Home's
-  *Needs you* is, on a project's Home and on Home on All projects (`home.md`, 1).
+  *Needs you* is, on Home on All projects (`home-across-projects.md`, 1),
+  a project's Home drawing no needs (`home.md`, 1, *What left it*).
   The TUI's launchpad (`../tui/pages/launchpad.md`) keeps its own lines.
   - *Severity, drawn:* a glyph of three bars, a `temper-severity` span
     with `temper-severity-low`, `temper-severity-medium` or
@@ -47,8 +48,8 @@ This document holds findings, drawn, split from [`home.md`](home.md).
     `findings::Need::severity(self, store: &findings::Store) ->
     Option<w::Severity>`, is its finding's, its group's highest, and none
     for any other card; the cards' order reads it (`needs-you.md`, 1,
-    *What the client keeps*). The needs sentence's "findings" (`home.md`, 1, *Home
-    on any project*) is `only`, and where it holds the sentence and
+    *What the client keeps*). The needs sentence's "findings"
+    (`home-across-projects.md`, 1; `needs-you.md`, 1) is `only`, and where it holds the sentence and
     Needs you's head count the findings, `total`, not the cards: four
     cards, three groups of 3, 3 and 4 and a finding of the person's, say
     "11 findings need you." and "Needs you · 11".
@@ -95,10 +96,6 @@ This document holds findings, drawn, split from [`home.md`](home.md).
       Needs you, and an act sent from either answers on both.
     - *On a phone,* its from line, its row, then "More", quiet, which
       opens Needs you at its card, as another card's "More" does.
-    - *Its line:* on a project's Home, after the first need (`home.md`,
-      1, *Its lines*), its first act is "Backlog", quiet, the one of its
-      acts that needs no words and no choice. Opened, the line shows
-      Hand on, Route to a goal and Drop with reason, with no second Backlog.
   - *A group's card,* a question about a group of the triager's findings
     (`needs-you.md`, 1, *A group of findings*;
     `../../draft/home-for-a-person.md`, 5), a `temper-need-card` on Home
@@ -132,9 +129,7 @@ This document holds findings, drawn, split from [`home.md`](home.md).
       in temper · the oldest 1 d", its question, a row a line "TITLE · high
       · qa · 1 d", its context, then its choices and "Tell it something
       else" as a question's.
-    - *Its line:* on a project's Home, after the first need, a line
-      (`home.md`, 1, *Its lines*): its highest severity's glyph, its
-      question's SHORT, its age and its recommended choice. On Home on
+    - *Its line:* on Home on
       All projects, as the fourth of four open cards, *More*'s line draws
       its glyph, its highest severity's, then its from line's words, "3
       bugs in temper · the oldest 1 d"; in the terminal "One more: 3 bugs ·

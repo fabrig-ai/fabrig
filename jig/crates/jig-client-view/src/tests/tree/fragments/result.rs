@@ -52,7 +52,7 @@ fn chip() -> Chip {
         name: None,
         task: u64::MAX,
         title: jig_client::contract::DocumentText::complete(Text::new(copy_of(b"supplied title"), 128).unwrap()),
-        executor: ChipExecutor::Agent { charter: u32::MAX },
+        executor: ChipExecutor::Agent { charter: u32::MAX, scope: None },
         phase: Phase::Due,
         details: Box::new(crate::tests::fixtures::chip_phase(ChipPhase::Active(RunStage::Preparing))),
     }

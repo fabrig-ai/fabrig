@@ -482,7 +482,7 @@ fn task_lines_take_their_own_templates_preview_and_offered_effort() {
         (None, None, 37, "Using the default model", "the default model"),
     ] {
         let mut task = fixtures::chat_helpers::asking_task();
-        task.chip.executor = c::ChipExecutor::Agent { charter };
+        task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
         task.activity = 1;
         task.llm = own;
         let root = model_line_root(task, None, preview);

@@ -3691,43 +3691,49 @@ fn the_changes_watch_names_its_project_subject() {
 #[expect(clippy::too_many_lines, reason = "the family test covers Looked and its status document in both directions")]
 fn looked_and_status_translate_both_ways() {
     const PROJECT: u32 = 7;
-    let requesting = w::Requesting { request: w::Request::Looked(w::Looked { project: PROJECT }) };
     let watching = w::Watching { watch: w::Watch::Status(w::StatusSubject { project: PROJECT }) };
     let forges = fixtures::forge_table(&[]);
-    let mut carried_request = exchange(wire::FORGE, wire::CLIENT_VERSION, wire::requesting(&requesting));
-    let carried = jig_domain_core::Carried { number: 2, digest: [9; 32] };
-    if let kit::ToApplication::Request { carried: value, .. } = &mut carried_request {
-        *value = Some(carried);
+    for (wire_act, act) in [
+        (w::LookAct::Look, forge::LookAct::Look),
+        (w::LookAct::Read, forge::LookAct::Read),
+        (w::LookAct::Refresh, forge::LookAct::Refresh),
+    ] {
+        let requesting = w::Requesting { request: w::Request::Looked(w::Looked { project: PROJECT, act: wire_act }) };
+        let mut carried_request = exchange(wire::FORGE, wire::CLIENT_VERSION, wire::requesting(&requesting));
+        let carried = jig_domain_core::Carried { number: 2, digest: [9; 32] };
+        if let kit::ToApplication::Request { carried: value, .. } = &mut carried_request {
+            *value = Some(carried);
+        }
+        let event = family::to_root(
+            &jig_protocol_config::Directories::working(),
+            carried_request,
+            &forges,
+            None,
+            &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+            None,
+            &w::CEILINGS,
+        )
+        .unwrap();
+        let root::Event::Party(root::PartyInput::Application {
+            scope,
+            reply_to,
+            sign_in,
+            key,
+            digest,
+            carried: got,
+            request,
+        }) = event
+        else {
+            panic!("looked application")
+        };
+        assert_eq!(scope, people::ApplicationScope::Project(PROJECT));
+        assert_eq!(reply_to, REPLY);
+        assert_eq!(sign_in, 3);
+        assert_eq!(key, REQUEST_KEY);
+        assert_eq!(digest, [7; 32]);
+        assert_eq!(got, Some(carried));
+        assert_eq!(request, root::Application::Looked { project: PROJECT, act });
     }
-    let event = family::to_root(
-        &jig_protocol_config::Directories::working(),
-        carried_request,
-        &forges,
-        None,
-        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
-        None,
-        &w::CEILINGS,
-    )
-    .unwrap();
-    let root::Event::Party(root::PartyInput::Application {
-        scope,
-        reply_to,
-        sign_in,
-        key,
-        digest,
-        carried: got,
-        request,
-    }) = event
-    else {
-        panic!("looked application")
-    };
-    assert_eq!(scope, people::ApplicationScope::Project(PROJECT));
-    assert_eq!(reply_to, REPLY);
-    assert_eq!(sign_in, 3);
-    assert_eq!(key, REQUEST_KEY);
-    assert_eq!(digest, [7; 32]);
-    assert_eq!(got, Some(carried));
-    assert_eq!(request, root::Application::Looked { project: PROJECT });
     let event = family::to_root(
         &jig_protocol_config::Directories::working(),
         watch_exchange(wire::FORGE, wire::CLIENT_VERSION, wire::watching(&watching)),
@@ -3769,8 +3775,11 @@ fn looked_and_status_translate_both_ways() {
         (
             Some(skein_lib::Wall::from_nanos(123)),
             Some(forge::Brief {
-                sentence: b"A landing".as_slice().into(),
-                lede: b"The work landed.".as_slice().into(),
+                points: Box::new([b"A landing".as_slice().into(), b"The work landed.".as_slice().into()]),
+                purposes: Box::new([forge::Purpose {
+                    name: b"Settings".as_slice().into(),
+                    pieces: Box::new([12, 57]),
+                }]),
                 at: skein_lib::Wall::from_nanos(234),
                 landed: 5,
                 findings: Some([7; 32]),
@@ -3781,6 +3790,12 @@ fn looked_and_status_translate_both_ways() {
         ),
     ] {
         let last_main = last_landed.is_some().then_some(111);
+        let read = last_landed.is_some().then_some(456);
+        let (recent_main, walls): (&[u64], Box<[skein_lib::Wall]>) = if read.is_some() {
+            (&[97, 111], Box::new([skein_lib::Wall::from_nanos(97), skein_lib::Wall::from_nanos(111)]))
+        } else {
+            (&[], Box::default())
+        };
         let value = forge::StatusView {
             project: PROJECT,
             landed: 6,
@@ -3790,6 +3805,10 @@ fn looked_and_status_translate_both_ways() {
             main: 4,
             last_main: away_wall(last_main),
             seen_main: 1,
+            read: away_wall(read),
+            read_main: if read.is_some() { 2 } else { 0 },
+            writing: read.is_some(),
+            recent_main: walls,
             previous,
             seen: 2,
             queued: 3,
@@ -3800,6 +3819,8 @@ fn looked_and_status_translate_both_ways() {
         let got = wire::decode_project_status(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(got.unpaid, unpaid);
         assert_eq!((got.main, got.last_main, got.seen_main), (4, last_main, 1));
+        assert_eq!((got.read, got.read_main, got.writing), (read, if read.is_some() { 2 } else { 0 }, read.is_some()));
+        assert_eq!(got.recent_main.as_slice(), recent_main);
         assert_eq!(
             (got.project, got.landed, got.seen, got.queued, got.red, got.branch.as_ref()),
             (PROJECT, 6, 2, 3, true, b"main".as_slice())
@@ -3822,8 +3843,11 @@ fn looked_and_status_translate_both_ways() {
             got.brief,
             match brief {
                 Some(brief) => Some(w::StatusBrief {
-                    sentence: brief.sentence,
-                    lede: brief.lede,
+                    points: List::from_boxed(brief.points),
+                    purposes: List::from_boxed(Box::new([w::StatusPurpose {
+                        name: b"Settings".as_slice().into(),
+                        pieces: List::from_boxed(Box::new([12, 57])),
+                    }])),
                     at: brief.at.as_nanos(),
                     landed: brief.landed,
                     main: brief.main,

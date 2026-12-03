@@ -487,7 +487,7 @@ pub enum Application {
     Forge(forge::Ask),
     Try { account: u32, again: bool },
     Dismiss { what: forge::PersonFact },
-    Looked { project: u32 },
+    Looked { project: u32, act: forge::LookAct },
     SetAway { project: u32, on: bool, until: Option<Wall> },
     Overturn { project: u32, number: u32 },
     AddDevice(forge::AddDevice),

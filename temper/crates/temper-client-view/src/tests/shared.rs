@@ -141,10 +141,11 @@ fn note(note: Note) -> Row {
     words("note", text.clone(), named(view.tree(), role, &text))
 }
 fn home(w: &Words) -> [Row; 4] {
-    let page = f::ReadPage::new(Address::Home { project: f::PROJECT });
-    let facts = d::pages::home::facts(&page.root, f::PROJECT, f::NOW);
+    let (mut root, watch, _) = f::home::home_status_entry();
+    f::home::deliver_status(&mut root, watch, &f::home::status_parts());
+    let facts = d::pages::home::facts(&root, f::PROJECT, f::NOW);
     let (headline, next) = shared::home_headline(w, b"Shop", &facts, f::NOW);
-    let view = f::browser_page_view(&page.root);
+    let view = f::browser_page_view(&root);
     let first = words("home headline", headline.clone(), named(view.tree(), Role::Heading { level: 1 }, &headline));
     let tick = Row {
         name: "home minute tick",
@@ -153,7 +154,7 @@ fn home(w: &Words) -> [Row; 4] {
     };
     let mut view = f::view_of(f::browser_words());
     let at = next.unwrap_or(f::NOW);
-    crate::build(&mut view, &page.root, at, &mut Queue::uncapped());
+    crate::build(&mut view, &root, at, &mut Queue::uncapped());
     let (headline, _) = shared::home_headline(w, b"Shop", &facts, at);
     [
         first,
@@ -182,19 +183,7 @@ fn state(w: &Words) -> Row {
     words("home chat state", state, browser)
 }
 fn need(w: &Words) -> [Row; 2] {
-    let question = c::Question {
-        task: f::task::document().chip,
-        from: None,
-        message: f::INBOX_QUESTION,
-        words: c::DocumentText::complete(f::first_run::text(b"Which path?")),
-        since: Wall::EPOCH,
-        acts: List::with_capacity(0),
-        ending: None,
-    };
-    let root = f::reply_composer((
-        c::Read::Question { task: f::INBOX_TASK, message: f::INBOX_QUESTION },
-        c::ReadValue::Question(Box::new(question)),
-    ));
+    let root = f::groups::at(&["Which path?\nChoice: A"], &[], &[], false, Address::AllHome);
     let card = root.pages().inbox().unwrap().cards.iter().find(|card| card.page.is_some()).unwrap();
     let line = shared::need_line(&d::pages::needs::Need::Card(card), w);
     let view = f::browser_page_view(&root);

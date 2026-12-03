@@ -25,13 +25,12 @@ pub struct Names<'a> {
     chips: Map<u64, &'a c::Chip>,
     goals: Option<&'a Goals>,
     me: Option<&'a c::Me>,
-    whole_wait_titles: bool,
 }
 impl<'a> Names<'a> {
     #[must_use]
     #[expect(clippy::new_without_default, reason = "page-local names use an explicit constructor")]
     pub fn new() -> Self {
-        Self { chips: Map::uncapped(), goals: None, me: None, whole_wait_titles: false }
+        Self { chips: Map::uncapped(), goals: None, me: None }
     }
     #[must_use]
     pub fn of(root: &'a Domain) -> Self {
@@ -56,11 +55,6 @@ impl<'a> Names<'a> {
         }
         names
     }
-    pub(super) fn for_stand(root: &'a Domain) -> Self {
-        let mut names = Self::of(root);
-        names.whole_wait_titles = true;
-        names
-    }
     pub fn add(&mut self, line: &'a c::TaskLine) {
         self.chips.insert(line.chip.task, &line.chip).expect("held task names fit");
     }
@@ -83,14 +77,6 @@ impl<'a> Names<'a> {
             Some(id) => copy_of(id),
             None => crate::common::chat::cut_title(title, 40, false),
         })
-    }
-    fn wait_title(&self, task: u64) -> Option<Box<[u8]>> {
-        if self.whole_wait_titles {
-            let title = self.chips.get(&task)?.title.bytes();
-            Some(crate::common::chat::row_title(title))
-        } else {
-            self.title(task)
-        }
     }
     fn yours(&self, task: u64) -> bool {
         if let Some(goals) = self.goals {
@@ -119,15 +105,15 @@ impl<'a> Names<'a> {
         }
         if !wait.more {
             if wait.count == 1 {
-                return match self.wait_title(wait.first) {
+                return match self.title(wait.first) {
                     Some(title) => words.say(Word::GoalWaitsTitle, &[Hole::Name(title)]),
                     None => words.say(Word::GoalWaitsTask, &[Hole::Number(wait.first)]),
                 };
             }
             if wait.count == 2
-                && let Some(first) = self.wait_title(wait.first)
+                && let Some(first) = self.title(wait.first)
                 && let Some(second_task) = wait.second
-                && let Some(second) = self.wait_title(second_task)
+                && let Some(second) = self.title(second_task)
             {
                 return words.say(Word::GoalWaitingPair, &[Hole::Name(first), Hole::Name(second)]);
             }

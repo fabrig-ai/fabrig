@@ -41,7 +41,7 @@ pub fn root(executor: c::ChipExecutor, priority: Option<u32>) -> temper_client_d
 }
 #[must_use]
 pub fn held_root() -> temper_client_domain::Domain {
-    root_with_hold(c::ChipExecutor::Agent { charter: 1 }, Some(1), true)
+    root_with_hold(c::ChipExecutor::Agent { charter: 1, scope: None }, Some(1), true)
 }
 #[must_use]
 pub fn root_with_hold(executor: c::ChipExecutor, priority: Option<u32>, held: bool) -> temper_client_domain::Domain {
@@ -93,7 +93,7 @@ pub fn root_with_hold(executor: c::ChipExecutor, priority: Option<u32>, held: bo
 #[must_use]
 pub fn root_with(mut document: c::Task) -> temper_client_domain::Domain {
     document.chip.task = TASK;
-    document.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    document.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     document.priority = Some(1);
     supplied_root(document, false)
 }
@@ -178,7 +178,7 @@ pub const RUN_SINCE: Wall = Wall::from_nanos(1_792_640_880_000_000_000);
 pub fn delegate() -> c::Task {
     let mut task = document();
     task.chip.task = TASK;
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task.chip.title = document_words(b"Refresh token handling");
     task.priority = None;
     task.requester = c::Requester::Task(12);

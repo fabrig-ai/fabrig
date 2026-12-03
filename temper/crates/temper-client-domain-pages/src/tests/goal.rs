@@ -299,7 +299,7 @@ fn a_tracked_task_reads_its_report_and_line_and_opens_its_inbox() {
 #[test]
 fn an_agents_task_reads_none_of_them() {
     for executor in [
-        c::ChipExecutor::Agent { charter: 1 },
+        c::ChipExecutor::Agent { charter: 1, scope: None },
         c::ChipExecutor::Party { party: fixtures::PARTY },
         c::ChipExecutor::Procedure { connector: fixtures::FORGE, kind: 1 },
     ] {
@@ -937,7 +937,6 @@ fn resume_is_refused_unless_paused() {
         .unwrap()
         .cards
         .push(pages::inbox::Card {
-            from_project: None,
             withdraw_unread: false,
             whole: None,
             task: None,

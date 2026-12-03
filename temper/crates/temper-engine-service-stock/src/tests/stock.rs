@@ -2478,11 +2478,12 @@ fn the_status_charter_is_small_and_can_read() {
 
 #[test]
 fn the_status_charters_words_are_the_requests() {
+    let attention = include_str!("../../../../docs/design/domain/forge/attention.md");
+    let (_, instructions) = attention.split_once("- **Its instructions,**").expect("status instructions in section 3");
+    let (_, quote) = instructions.split_once("\n\n  > ").expect("start of the instructions' quote");
+    let (quote, _) = quote.split_once("\n\n").expect("end of the instructions' quote");
     let words = include_str!("../stock/status.txt");
-    assert_eq!(
-        words,
-        "You write the few lines at the top of a project's home page, for a person, from the facts in your task and the project's live goals, milestones and standing roles, which you read first. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: \"Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked.\" Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where what you read counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice."
-    );
+    assert_eq!(words.as_bytes(), quote.as_bytes());
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let status = defaults.charters.iter().find(|charter| charter.number == 9).expect("status charter");

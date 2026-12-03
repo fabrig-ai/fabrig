@@ -137,12 +137,14 @@ pub enum Actor {
 }
 
 /// The kind of executor carrying out a task.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 /// Job tasks: jig/docs/design/client/domain/contract/documents.md, 7.
 pub enum ChipExecutor {
     /// An agent and its charter.
     Agent {
         charter: u32,
+        /// The project's charter name when bound by name.
+        scope: Option<Box<[u8]>>,
     },
     /// A connector procedure.
     Procedure {

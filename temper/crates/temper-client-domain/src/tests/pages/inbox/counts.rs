@@ -149,7 +149,7 @@ fn needs_read_every_page_but_only_the_window_of_cards() {
         assert_eq!(inbox.cut, [false, true]);
         finish_cards(&mut root, &card_reads);
         let needs = if filter.project.is_some() {
-            crate::pages::home::facts(&root, PROJECT, Wall::EPOCH).needs
+            root.pages().needs().counted(root.pages().inbox().unwrap(), root.forge().approvals())
         } else {
             crate::pages::all_home::facts(&root, Wall::EPOCH).needs
         };
