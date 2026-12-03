@@ -156,7 +156,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Welco
         Some(welcome::FirstRun::Whole) => Some(Step::Ready),
         None => None,
     };
-    let model_too_large = temper_client_domain::pages::accounts::too_large(root.client());
+    let model_too_large = welcome::model_too_large(root);
     let model = model_too_large.is_none() && welcome::model_usable(root) == Some(true);
     let marks = match at {
         Some(at) => welcome::step_marks(at, welcome::forge_kept(root), model),

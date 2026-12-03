@@ -57,11 +57,6 @@ pub fn how_work_runs(
     if !missing(b, root, w, bindings, project) {
         b.open(Role::Slot);
         b.style(look::SETTINGS_BODY);
-        let stored = root.forge().ways(project);
-        let shown = match root.forge().ways_asked(Control::Ways) {
-            Some(Asked::Ways(value)) => *value,
-            Some(Asked::Questions(_) | Asked::Classes(_)) | None => stored.unwrap_or(Ways::STOCK),
-        };
         super::how::path(b, root, w, bindings, project);
         super::how::reaches(b, root, w, bindings, forge, project, wall);
         super::how::rules(b, root, w, bindings, project);
@@ -70,10 +65,7 @@ pub fn how_work_runs(
         super::how::roles(b, root, w, bindings, project);
         super::how::budgets(b, root, w, project);
         link(b, w, bindings, Word::LimitsTab, Address::Limits);
-        shows(b, root, w, forge, project, stored.is_none(), shown);
-        if shown.goals {
-            working(b, root, w, forge, project, shown);
-        }
+        shows(b, root, w, forge, project);
         if temper_client_domain::pages::delete_project::offered(root.pages().me(root.client()), project) {
             b.open(Role::Button);
             b.name(&w.say(Word::DeleteProject, &[]));
@@ -128,17 +120,20 @@ fn ways_refused(b: &mut Builder, root: &Domain, w: &Words, bindings: &ForgeBindi
         refused(b, root, w, Control::Ways);
     }
 }
-fn shows(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut ForgeBindings,
-    project: u32,
-    unknown: bool,
-    shown: Ways,
-) {
+fn shows(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut ForgeBindings, project: u32) {
     section(b, w, Word::SettingsShows);
-    let disabled = unknown || root.forge().ways_asked(Control::Ways).is_some();
+    if let Some(refused) = root.forge().ways_too_large(root.client()) {
+        crate::common::too_large::part(b, w, &w.say(Word::SettingsShows, &[]), refused);
+        b.close();
+        return;
+    }
+    let stored = root.forge().ways(project);
+    let asked = root.forge().ways_asked(Control::Ways);
+    let shown = match asked {
+        Some(Asked::Ways(value)) => *value,
+        Some(Asked::Questions(_) | Asked::Classes(_)) | None => stored.unwrap_or(Ways::STOCK),
+    };
+    let disabled = stored.is_none() || asked.is_some();
     for (key, label, line, value, asked) in [
         (
             WaysRow::Drafts,
@@ -189,6 +184,9 @@ fn shows(
         b.close();
     }
     b.close();
+    if shown.goals {
+        working(b, root, w, bindings, project, shown);
+    }
 }
 fn working(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut ForgeBindings, project: u32, shown: Ways) {
     section(b, w, Word::SettingsWays);

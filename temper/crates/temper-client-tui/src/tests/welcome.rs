@@ -985,6 +985,7 @@ fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, 
 struct WelcomeWatches {
     accounts: skein_lib::Token,
     forges: skein_lib::Token,
+    deployment: Option<skein_lib::Token>,
 }
 
 #[expect(clippy::manual_map, reason = "the fixture answers the optional playground without a closure")]
@@ -1016,6 +1017,7 @@ fn welcome_read_with_watches(
         out.push(request);
     }
     let mut forges = None;
+    let mut deployment = None;
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let up = match down {
@@ -1026,6 +1028,10 @@ fn welcome_read_with_watches(
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Accounts(Box::new(accounts.clone()))),
                 }
+            }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Deployment), .. } => {
+                deployment = Some(watch);
+                continue;
             }
             jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::forges::watch(&f::limits().forge).as_ref() =>
@@ -1103,6 +1109,7 @@ fn welcome_read_with_watches(
         WelcomeWatches {
             accounts: accounts_watch.expect("account watch opened"),
             forges: forges.expect("forges watch"),
+            deployment,
         },
     )
 }
@@ -1257,15 +1264,50 @@ fn welcome_item<'a>(tree: &'a skein_ui::Tree, label: &[u8]) -> &'a skein_ui::Nod
 fn welcome_prints_the_model_refusal_under_its_step_and_heals() {
     let (mut root, watches) =
         welcome_read_with_watches(&[row(w::Kind::Forgejo, connected())], true, Some(accounts(true)), None);
-    let watch = watches.accounts;
+    welcome_model_refusal(
+        &mut root,
+        watches.accounts,
+        "Accounts.accounts",
+        b"Model: Accounts.accounts passes its bound of 16.",
+        c::Delivery::Accounts(Box::new(accounts(true))),
+    );
+}
+
+#[test]
+fn welcome_prints_and_heals_the_owner_deployment_refusal() {
+    let forge = row(w::Kind::Forgejo, connected());
+    let playground = Some(forge.number);
+    let (mut root, watches) = welcome_read_with_watches(&[forge], true, Some(accounts(true)), playground);
+    let bounds = jig_client_protocol_link::Limits::new(f::limits().client.domain, 8).unwrap();
+    let deployment = jig_client_protocol_link::translate::documents::deployment(
+        jig_client_test_records::owner_deployment_record(),
+        &bounds,
+    )
+    .unwrap();
+    welcome_model_refusal(
+        &mut root,
+        watches.deployment.expect("owner's deployment watch"),
+        "Deployment.accounts",
+        b"Model: Deployment.accounts passes its bound of 16.",
+        c::Delivery::Deployment(Box::new(deployment)),
+    );
+}
+
+fn welcome_model_refusal(
+    root: &mut Domain,
+    watch: skein_lib::Token,
+    field: &'static str,
+    detail: &[u8],
+    delivery: c::Delivery,
+) {
     let tui = front(Some(PRINTED));
-    let before = build(&root, &tui);
+    let before = build(root, &tui);
     let model = welcome_item(before.tree(), b"3 Model");
     assert!(model.styles.as_slice().contains(&look::STEP_DONE));
-    terminal_receiving_limit(&mut root, watch, "Accounts.accounts");
-    let refused = build(&root, &tui);
+    terminal_receiving_limit(root, watch, field);
+    let refused = build(root, &tui);
     let tree = refused.tree();
-    terminal_notice(tree, b"Model: Accounts.accounts passes its bound of 16.");
+    terminal_notice(tree, detail);
     let model = welcome_item(tree, b"3 Model");
     let line = f::find(tree, Role::Paragraph, PART_NOTICE);
     let start = f::index(tree, model.id);
@@ -1273,8 +1315,8 @@ fn welcome_prints_the_model_refusal_under_its_step_and_heals() {
     assert_eq!(f::index(tree, line.id), through);
     assert!(!model.styles.as_slice().contains(&look::STEP_DONE));
     assert!(welcome_item(tree, b"2 Forge").styles.as_slice().contains(&look::STEP_DONE));
-    terminal_watch_event(&mut root, watch, c::WatchEvent::Delivered(c::Delivery::Accounts(Box::new(accounts(true)))));
-    let healed = build(&root, &tui);
+    terminal_watch_event(root, watch, c::WatchEvent::Delivered(delivery));
+    let healed = build(root, &tui);
     assert!(welcome_item(healed.tree(), b"3 Model").styles.as_slice().contains(&look::STEP_DONE));
     for node in healed.tree().nodes() {
         assert_ne!(node.name.as_deref(), Some(PART_NOTICE));

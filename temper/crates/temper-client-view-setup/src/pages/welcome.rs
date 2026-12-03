@@ -74,8 +74,7 @@ fn go(b: &mut Builder, w: &Words, bindings: &mut Bindings, word: Word, step: Ste
 /// The welcome's steps, in its frame's top bar (3.5).
 pub fn steps(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, current: Step) {
     use temper_client_domain::pages::welcome;
-    let model = temper_client_domain::pages::accounts::too_large(root.client()).is_none()
-        && welcome::model_counts(root) == Some(true);
+    let model = welcome::model_too_large(root).is_none() && welcome::model_counts(root) == Some(true);
     let marks = welcome::step_marks(current, welcome::forge_kept(root), model);
     let [welcome, forge, model, ready] = marks;
     b.open(Role::List);
@@ -140,7 +139,7 @@ pub fn main(
         b.close();
         return;
     };
-    let refused = temper_client_domain::pages::accounts::too_large(root.client());
+    let refused = temper_client_domain::pages::welcome::model_too_large(root);
     let playground = temper_client_domain::pages::welcome::playground_offered(root) == Some(true);
     match step {
         Step::Welcome | Step::WelcomeAsked => {
@@ -273,7 +272,7 @@ fn model_line(
         PaneStep::Ready => true,
     };
     let trials_refused = root.forge().trials_too_large(root.client());
-    if let Some(refused) = temper_client_domain::pages::accounts::too_large(root.client()) {
+    if let Some(refused) = temper_client_domain::pages::welcome::model_too_large(root) {
         if ready {
             text(b, w, Role::Heading { level: 2 }, Word::WelcomeModelStep);
             model_refused(b, w, Word::WelcomeModelStep, refused);
@@ -345,14 +344,14 @@ fn ready(
     text_per_node: u32,
 ) {
     use crate::forge::connect;
-    let done = temper_client_domain::pages::accounts::too_large(root.client()).is_none()
-        && temper_client_domain::pages::welcome::ready(root);
+    let refused = temper_client_domain::pages::welcome::model_too_large(root).is_some();
+    let done = !refused && temper_client_domain::pages::welcome::ready(root);
     if done {
         text(b, w, Role::Heading { level: 1 }, Word::WelcomeReadyStep);
         ready_lead(b, root, w);
     } else {
         text(b, w, Role::Heading { level: 1 }, Word::WelcomeReadyTitle);
-        if temper_client_domain::pages::accounts::too_large(root.client()).is_none() {
+        if !refused {
             paragraph(b, w, Word::WelcomeDefaultWait, look::WELCOME_LEAD);
         }
     }

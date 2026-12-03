@@ -84,6 +84,13 @@ impl Scene {
             })
             .expect("asked read")
     }
+    fn answer_family(&mut self, wanted: &w::Read, record: Box<[u8]>) {
+        let read = self.family_read(wanted);
+        self.up(Up::ReadDone {
+            read,
+            result: jig_client::Readout::Family { family: wire::FORGE, record: Some(record) },
+        });
+    }
     fn read_project(&mut self) {
         let read = self
             .down
@@ -466,8 +473,7 @@ fn team_replaces_each_refused_watch_without_hiding_its_neighbors() {
 
 #[test]
 fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
-    let mut s = Scene::new(Address::Settings { project: PROJECT });
-    s.read_project();
+    let mut s = how();
     let limits = f::limits().forge;
     let path_watch = s.watch(&d::pages::stock_ways::watch(PROJECT, &limits).unwrap());
     let follow_watch = s.watch(&d::forge::follows::watch(PROJECT, &limits).unwrap());
@@ -542,6 +548,64 @@ fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
     healed(&s, "Prover list row");
 }
 
+fn how() -> Scene {
+    let mut scene = Scene::new(Address::Settings { project: PROJECT });
+    scene.read_project();
+    scene
+}
+
+fn settings_document() -> c::Delivery {
+    c::Delivery::Settings(Box::new(c::SettingsDocument {
+        newest: 1,
+        settings: List::uncapped(),
+        held: List::uncapped(),
+        pending: List::uncapped(),
+    }))
+}
+
+#[test]
+fn how_replaces_only_the_shows_part_when_settings_are_refused() {
+    // The project ways setting kind in forge::ways::kind.
+    const PROJECT_WAYS: u32 = 7;
+    const SHOWS: &[u8] = b"What the project shows";
+    const CHECKS: [&[u8]; 3] = [b"Chats can write drafts", b"Goals", b"Changes"];
+    let mut s = how();
+    let watch = s.watch(&Watchable::Jig(c::Subject::Settings));
+    let follows_watch = s.watch(&d::forge::follows::watch(PROJECT, &f::limits().forge).unwrap());
+    s.family(follows_watch, wire::follows_panel(&follows()));
+    s.document(watch, settings_document());
+    let value = kit::ways_bytes(d::forge::ways::Ways { goals: true, ..d::forge::ways::Ways::STOCK });
+    s.answer_family(
+        &w::Read::Setting(w::SettingRead { kind: PROJECT_WAYS, scope: PROJECT, number: 1 }),
+        wire::setting_answer(&w::SettingAnswer {
+            areas_from: None,
+            combine_from: None,
+            files: List::uncapped(),
+            value: Some(value),
+            revision: None,
+        }),
+    );
+    s.refused(watch, "SettingsDocument.settings");
+    let words = f::browser_words();
+    let refused = shown(&s.root, &words);
+    notice(&refused, b"What the project shows: SettingsDocument.settings passes its bound of 16.");
+    assert!(f::find(&refused, Role::Heading { level: 2 }, SHOWS).is_some());
+    for row in CHECKS {
+        assert!(f::find(&refused, Role::Check, row).is_none());
+    }
+    assert!(!contains(&refused, "Ways of working"));
+    assert!(contains(&refused, "a/upstream"));
+    assert!(f::find(&refused, Role::Link, b"Limits").is_some());
+
+    s.document(watch, settings_document());
+    let healed = shown(&s.root, &words);
+    assert!(f::find(&healed, Role::Status, NOTICE).is_none());
+    for row in CHECKS {
+        assert!(f::find(&healed, Role::Check, row).is_some());
+    }
+    assert!(contains(&healed, "Ways of working"));
+}
+
 fn deployment() -> c::Deployment {
     let cap = c::Capacity { used: 19, limit: 26 };
     c::Deployment {
@@ -609,15 +673,7 @@ fn workers_and_limits_replace_the_deployment_part_not_the_settings_read() {
     let watch = limits.watch(&Watchable::Jig(c::Subject::Deployment));
     limits.document(watch, doc.clone());
     let settings = limits.watch(&Watchable::Jig(c::Subject::Settings));
-    limits.document(
-        settings,
-        c::Delivery::Settings(Box::new(c::SettingsDocument {
-            newest: 1,
-            settings: List::uncapped(),
-            held: List::uncapped(),
-            pending: List::uncapped(),
-        })),
-    );
+    limits.document(settings, settings_document());
     let read = limits.family_read(&w::Read::Limits(w::LimitsRead { after: None }));
     let row = w::LimitRow {
         name: b"forge.entries".as_slice().into(),
@@ -766,4 +822,88 @@ fn welcome_names_the_refused_model_delivery_in_its_step() {
     assert!(contains(&refused, "Connect a model"));
     kit::welcome_account(&mut root, watch);
     assert!(f::find(&shown(&root, &f::browser_words()), Role::Status, NOTICE).is_none());
+}
+
+fn owner_welcome(step: Step) -> (Scene, Token, Token) {
+    // Use a personal model distinct from the playground's provider.
+    const PLAYGROUND_FORGE: u16 = 4;
+    const PLAYGROUND_PROVIDER: u32 = 17;
+    const PERSONAL_PROVIDER: u32 = 18;
+    let mut s = Scene::new(Address::Welcome { step });
+    s.answer_family(
+        &w::Read::Deployment,
+        wire::deployment_answer(&w::DeploymentAnswer { owned: true, welcome: true, program_login: None, push: None }),
+    );
+    let forges = s.watch(&d::forge::forges::watch(&f::limits().forge).unwrap());
+    let rows = kit::home::forge_rows(false);
+    s.family(forges, wire::forges(&w::Forges { forges: rows, full: List::uncapped(), linked: true }));
+    s.answer_family(
+        &w::Read::Playground,
+        wire::playground_answer(&w::PlaygroundAnswer {
+            state: w::PlaygroundState::Running,
+            project: None,
+            forge: PLAYGROUND_FORGE,
+            provider: PLAYGROUND_PROVIDER,
+            owner: b"demo".as_slice().into(),
+            name: b"demo".as_slice().into(),
+            cues: List::uncapped(),
+        }),
+    );
+    let accounts = s.watch(&Watchable::Jig(c::Subject::Accounts));
+    let mut model = kit::playground_accounts(true);
+    let account = model.accounts.get_mut(0).unwrap();
+    account.provider = Some(PERSONAL_PROVIDER);
+    account.holder = c::AccountHolder::Party(READER);
+    s.document(accounts, c::Delivery::Accounts(Box::new(model)));
+    let deployment = s.watch(&Watchable::Jig(c::Subject::Deployment));
+    (s, accounts, deployment)
+}
+
+fn ready_steps(root: &Domain, words: &Words) -> Tree {
+    let mut b = Builder::new(&f::tree_limits());
+    pages::welcome::steps(&mut b, root, words, &mut bindings(), Step::Ready);
+    b.finish()
+}
+
+fn ticked(tree: &Tree, label: &[u8]) -> bool {
+    for (index, node) in tree.nodes().iter().enumerate() {
+        if node.role == Role::Item && kit::node_text(tree, index).as_ref() == label {
+            return node.styles.as_slice().contains(&crate::look::FLOW_DONE);
+        }
+    }
+    panic!("missing Welcome step {label:?}");
+}
+
+#[test]
+fn welcome_replaces_the_model_when_owner_deployment_is_refused() {
+    let (mut s, _, watch) = owner_welcome(Step::Model { way: None });
+    let words = f::browser_words();
+    s.refused(watch, "Deployment.accounts");
+    let refused = shown(&s.root, &words);
+    notice(&refused, b"Connect a model: Deployment.accounts passes its bound of 16.");
+    assert!(f::find(&refused, Role::Heading { level: 1 }, b"Connect a model").is_some());
+
+    s.event(Event::Went { place: d::Place::Address(Address::Welcome { step: Step::Ready }) });
+    let ready = shown(&s.root, &words);
+    notice(&ready, b"Model: Deployment.accounts passes its bound of 16.");
+    assert!(f::find(&ready, Role::Heading { level: 1 }, b"Almost ready").is_some());
+    assert!(contains(&ready, "work/hello"));
+    assert!(!contains(&ready, "Your first project can be created once your forge and model are ready."));
+    let marks = ready_steps(&s.root, &words);
+    assert!(ticked(&marks, b"Forge"));
+    assert!(!ticked(&marks, b"Model"));
+
+    s.document(watch, c::Delivery::Deployment(Box::new(deployment())));
+    let healed = shown(&s.root, &words);
+    assert!(f::find(&healed, Role::Status, NOTICE).is_none());
+    assert!(f::find(&healed, Role::Heading { level: 1 }, b"Ready").is_some());
+    assert!(ticked(&ready_steps(&s.root, &words), b"Model"));
+}
+
+#[test]
+fn welcome_prefers_the_accounts_refusal_to_the_deployment_refusal() {
+    let (mut s, accounts, deployment) = owner_welcome(Step::Model { way: None });
+    s.refused(deployment, "Deployment.accounts");
+    s.refused(accounts, "Accounts.accounts");
+    notice(&shown(&s.root, &f::browser_words()), b"Connect a model: Accounts.accounts passes its bound of 16.");
 }

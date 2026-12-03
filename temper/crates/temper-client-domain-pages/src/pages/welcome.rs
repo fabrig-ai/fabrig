@@ -329,6 +329,16 @@ pub fn no_project(root: &dyn Root) -> bool {
     root.pages().me(root.client()).is_some() && root.pages().project().is_none() && root.forge().deployment().is_some()
 }
 
+/// The refusal to draw for the Model step, preferring personal accounts to the owner's deployment.
+#[must_use]
+pub fn model_too_large(root: &dyn Root) -> Option<jig_client::TooLarge> {
+    let client = root.client();
+    match accounts::too_large(client) {
+        Some(refused) => Some(refused),
+        None => root.forge().owner_deployment_too_large(client),
+    }
+}
+
 /// The welcome reads model facts, including an ended watch.
 #[must_use]
 pub fn model_usable(root: &dyn Root) -> Option<bool> {
