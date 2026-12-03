@@ -13,7 +13,7 @@ use skein_lib::{
 use skein_ui::{Binding, Builder, Role, State, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{chat, chats, needs::Count, terminal::Command},
+    pages::{Act, chat, chat_name, chats, needs::Count, terminal::Command},
 };
 use temper_client_view_parts::shared::{self, TerminalWord};
 use temper_client_view_words::words::Word as Shared;
@@ -52,6 +52,8 @@ pub(crate) struct Foot {
     pub pane: Option<chat::document::Mode>,
     pub goal: Option<Box<[u8]>>,
     pub list: Option<Options>,
+    pub row_close: bool,
+    pub renaming: bool,
     pub reply: Box<[Event]>,
 }
 impl Foot {
@@ -146,12 +148,17 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(task) => Some(task.project),
         None => root.pages().project(),
     };
-    let value = match chat {
-        Some(chat) => copy_of(&chat.words),
-        None => match root.pages().chats() {
-            Some(chats) => copy_of(&chats.words),
-            None => copy_of(tui.command_words()),
-        },
+    let rename = root.pages().chat_name();
+    let value = if let Some(name) = rename {
+        copy_of(name.words())
+    } else {
+        match chat {
+            Some(chat) => copy_of(&chat.words),
+            None => match root.pages().chats() {
+                Some(chats) => copy_of(&chats.words),
+                None => copy_of(tui.command_words()),
+            },
+        }
     };
     let paused = match (task, root.pages().me(root.client())) {
         (Some(task), Some(me)) => chat::paused(&task.chip, me),
@@ -171,7 +178,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         None => None,
     };
     let project_name = project_name(root, project);
-    let placeholder = if let Some((_title, placeholder)) = place_words {
+    let placeholder = if let Some(name) = rename {
+        words.say(Word::RenamePlaceholder, &[Hole::Number(name.task())])
+    } else if let Some((_title, placeholder)) = place_words {
         words.say(placeholder, &[])
     } else if let Some(talking) = talking {
         words.say(
@@ -187,13 +196,35 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     } else {
         shared::say(words.view(), TerminalWord::Commands)
     };
+    let composer_name = if rename.is_some() {
+        Word::RenameCommand
+    } else if let Some((title, _)) = place_words {
+        title
+    } else if chat.is_some() {
+        Word::Message
+    } else if project.is_some() {
+        Word::NewChat
+    } else {
+        Word::AskTemper
+    };
     let signing_in = root.client().link().state == Link::SignedOut && tui.local() != Local::Signing;
-    let mut list = if signing_in { None } else { lists::read(root, tui, words, &value) };
+    let mut list = if signing_in {
+        None
+    } else if rename.is_some() {
+        front::quit(root, tui, words)
+    } else {
+        lists::read(root, tui, words, &value)
+    };
     let pane = match chat {
         Some(chat) => chat.draft.is_some() || chat.writing,
         None => false,
     };
-    let standing = if place.is_some() || signing_in || list.is_some() || !(session || pane || talking.is_some()) {
+    let standing = if rename.is_some()
+        || place.is_some()
+        || signing_in
+        || list.is_some()
+        || !(session || pane || talking.is_some())
+    {
         None
     } else {
         lists::reply(root, tui, words)
@@ -207,11 +238,11 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             list = Some(standing);
         }
     }
-    if place.is_none() && list.is_none() && value.is_empty() && !signing_in {
+    if rename.is_none() && place.is_none() && list.is_none() && value.is_empty() && !signing_in {
         list = lists::proposal(root, tui, words);
     }
     let in_chat = super::conversation_drawn(root, tui);
-    if list.is_none() && value.is_empty() && in_chat {
+    if rename.is_none() && list.is_none() && value.is_empty() && in_chat {
         list = copy::list(root, tui, words);
     }
     let rule = if let Some((title, _placeholder)) = place_words {
@@ -237,7 +268,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 }
                 Some(Rule {
                     project,
-                    title: conversation::cut(&shared::heading(task.chip.title.bytes()), words),
+                    title: conversation::cut(&shared::chat_heading(&task.chip), words),
                     task: Some(chat.task),
                     place: crate::place(tui.address(), tui.front() || tui.boxed()),
                 })
@@ -261,6 +292,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         (words.view().say(state, &[]), style)
     };
     Foot {
+        row_close: root.pages().row_close_prepared(),
+        renaming: rename.is_some(),
         talk_name,
         talk_session: match talking {
             Some(talking) => super::talk::session(talking, words, wall),
@@ -282,26 +315,14 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             None
         } else {
             Some(Composer {
-                name: words.say(
-                    match place_words {
-                        Some((title, _placeholder)) => title,
-                        None => {
-                            if chat.is_some() {
-                                Word::Message
-                            } else if project.is_some() {
-                                Word::NewChat
-                            } else {
-                                Word::AskTemper
-                            }
-                        }
-                    },
-                    &[],
-                ),
+                name: words.say(composer_name, &[]),
                 placeholder,
                 value,
                 written: tui.box_written(),
                 focus: tui.focus(),
-                refusal: if let Some(refusal) = tui.tell_refusal() {
+                refusal: if rename.is_some() {
+                    None
+                } else if let Some(refusal) = tui.tell_refusal() {
                     Some(refusal.into())
                 } else if root.pages().start().is_some() {
                     shared::start_goal_refusal(root, words.view())
@@ -318,8 +339,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             Some(notice) => Some(words.notice(notice)),
             None => None,
         },
-        offer_hint: if in_chat { copy::hint(root, tui, words) } else { None },
-        offer_refusal: if in_chat { copy::refusal(root, tui, words) } else { None },
+        offer_hint: if in_chat && rename.is_none() { copy::hint(root, tui, words) } else { None },
+        offer_refusal: if in_chat && rename.is_none() { copy::refusal(root, tui, words) } else { None },
         box_start: if super::welcome::shown(root, tui)
             && !temper_client_domain::pages::welcome::signed_in(root)
             && !super::sign_in_drawn(root, tui)
@@ -335,7 +356,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         own_change: own_change(chat, words),
         paused,
         calls: if tui.calls_shown() && super::conversation_drawn(root, tui) { Calls::Shown } else { Calls::None },
-        pause: talking.is_none() && shared::offered(root, task, Command::Pause),
+        pause: rename.is_none() && talking.is_none() && shared::offered(root, task, Command::Pause),
         session,
         launchpad: place.is_none() && chat.is_none(),
         needs: if chat.is_none() {
@@ -481,7 +502,7 @@ fn right_width(right: &List<(Box<[u8]>, Style, QuietPart)>, separator: u32, keep
 }
 
 #[expect(clippy::too_many_lines, reason = "the quiet line measures its ordered parts before dropping them by priority")]
-fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
+fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     let separator = words.say(Word::Separator, &[]);
     let needing = if part.needs.count > 0 {
         words.say(
@@ -494,6 +515,8 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     let mut right = List::with_capacity(12);
     if let Some(notice) = &part.notice {
         right.push((copy_of(notice), look::SIGNAL, QuietPart::Keep)).expect("one notice fits");
+    } else if let Some(keys) = row_keys {
+        right.push((words.say(keys, &[]), look::HINT, QuietPart::Keep)).expect("one row hint fits");
     } else {
         if let Some(change) = &part.own_change {
             right.push((copy_of(change), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
@@ -538,9 +561,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
         for word in calls {
             right.push((words.say(*word, &[]), look::HINT, QuietPart::Calls)).expect("quiet line parts fit");
         }
-        if list_focused {
-            right.push((words.say(Word::ListKeys, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
-        } else if !needing.is_empty() {
+        if !needing.is_empty() {
             right.push((needing, look::SIGNAL, QuietPart::Keep)).expect("quiet line parts fit");
         }
     }
@@ -575,7 +596,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     }
     let narrow_notice = part.notice.is_some() && total > room;
     let walking = part.notice.is_none()
-        && !list_focused
+        && row_keys.is_none()
         && part.launchpad
         && part.needs.count > 0
         && total.saturating_add(walk_width) <= room;
@@ -644,7 +665,7 @@ pub(crate) fn draw(
     part: &Foot,
     words: &Words,
     binds: &mut Binds,
-    list_focused: bool,
+    row_keys: Option<Word>,
 ) -> Option<Event> {
     let Some(composer) = &part.composer else {
         bottom(b, &part.state, part.style, words);
@@ -655,14 +676,14 @@ pub(crate) fn draw(
     b.region(look::BOX);
     rule(b, part, words);
     b.open(Role::TextArea);
-    if list_focused {
+    if row_keys.is_some() {
         b.style(look::HINT);
     }
     b.style(look::FIELD);
     b.name(&composer.name);
     b.state(State::SubmitsOnEnter);
     b.value(&composer.value, composer.written);
-    if !list_focused {
+    if row_keys.is_none() {
         b.focus(composer.focus);
     }
     b.bind(Binding { owner: look::OWNER, token: super::BOX });
@@ -684,8 +705,8 @@ pub(crate) fn draw(
             text(b, Role::Paragraph, line, Some(look::SIGNAL));
             b.close();
         }
-        quiet(b, part, words, list_focused);
-        None
+        quiet(b, part, words, row_keys);
+        part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })
     };
     b.close();
     escape

@@ -185,6 +185,7 @@ fn independent(world: &mut World, change: u64) {
                     revision,
                     change: jig_domain_contract::ops::Amending::People {
                         amendment: Box::new(people::Amendment {
+                            name: None,
                             tracked: None,
                             addressed: None,
                             instructions: None,
@@ -392,6 +393,7 @@ fn amend_funds(world: &mut World, role: u64, budget: u64, key: u8) {
                     revision,
                     change: jig_domain_contract::ops::Amending::People {
                         amendment: Box::new(people::Amendment {
+                            name: None,
                             tracked: None,
                             addressed: None,
                             instructions: None,

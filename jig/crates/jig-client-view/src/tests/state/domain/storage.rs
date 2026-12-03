@@ -23,6 +23,7 @@ fn edges() -> Edges {
 }
 fn chip(task: u64) -> Chip {
     Chip {
+        name: None,
         task,
         title: DocumentText::complete(text(b"title")),
         executor: ChipExecutor::Party { party: 7 },

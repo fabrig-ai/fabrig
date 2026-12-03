@@ -12,33 +12,11 @@ use jig_domain_core::{
     settings::{self as settings, Edit, Item, Setting, Value},
 };
 use jig_domain_people as people;
-use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
-
-// A synthetic host part isolates the admission boundary from smith's measured table.
-const ZERO: crate::room::Cost = crate::room::Cost { rendered: 0, owned: 0, encoded: 0 };
-const HOST: crate::room::HostPart = crate::room::HostPart {
-    bound: Some(3_048),
-    allowance: u64::MAX,
-    fixed: ZERO,
-    model: ZERO,
-    always: ZERO,
-    families: [ZERO; 12],
-    asking: ZERO,
-    asking_settings: ZERO,
-    declaration_override: None,
-    inspect: 0,
-    modify: 0,
-    shell: 0,
-    agents: 0,
-    floor: ZERO,
-    ..crate::room::HostPart::EMPTY
+use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
+use temper_engine_step_kit::room::{
+    CHARTER, FIXED_WORDS, HOST, REPLY, SHORT_INSTRUCTIONS, WORDS, ZERO, deployment_charter, fixed_host, overlay,
+    overlay_items, owner_records, parts, proposal, short_charter, short_items, with_items,
 };
-const CHARTER: u32 = 1;
-const REPLY: Token = Token::new(9);
-// 3,048 - (999 instruction bytes + two line-ending bytes) = 2,047.
-const SHORT_INSTRUCTIONS: u32 = 999;
-const WORDS: &[u8] =
-    b"charter 1 on a first wake leaves its brief 2,047 bytes of its host part's 3,048; it needs at least 2,048";
 
 fn root(host: &crate::room::HostPart) -> (Domain, Env<Limits>) {
     let mut config = resume_fixture::config(7);
@@ -51,55 +29,6 @@ fn the_root_keeps_the_host_charge_table_out_of_line() {
     assert_eq!(size_of_val(&domain.host_part), size_of::<&crate::room::HostPart>());
 }
 
-fn short_charter() -> crate::Charter {
-    let mut charter = resume_fixture::charter();
-    charter.policy.instructions = super::bytes(SHORT_INSTRUCTIONS);
-    charter
-}
-fn parts(bytes: u32) -> Box<[core::CharterPart]> {
-    Box::new([core::CharterPart { on: jig_domain_tasks::Reasons::FIRST, instructions: super::bytes(bytes) }])
-}
-
-fn overlay(instructions: u32, part: Option<u32>) -> settings::Overlay {
-    let mut overlay = settings::Overlay::empty();
-    overlay.instructions = super::bytes(instructions);
-    overlay.parts = match part {
-        Some(bytes) => parts(bytes),
-        None => Box::new([]),
-    };
-    overlay.shell = Some(false);
-    overlay.resume = Some(false);
-    overlay
-}
-
-fn overlay_items(overlay: settings::Overlay) -> Box<[Item]> {
-    Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }])
-}
-
-fn with_items(input: PartyInput, items: Box<[Item]>) -> PartyInput {
-    let PartyInput::Act { mut act, carrying, kinds, models } = input else { panic!("settings act") };
-    let carrying = match carrying {
-        Some(core::Carrying::Settings(mut change)) => {
-            change.items = items;
-            let Some(ops::Op::ChangeSettings { projects, .. }) = act.ops.get_mut(0) else { panic!("settings change") };
-            *projects = settings::application::projects(&change.items);
-            core::Carrying::Settings(change)
-        }
-        Some(core::Carrying::Proposed(mut change)) => {
-            change.items = items;
-            core::Carrying::Proposed(change)
-        }
-        _ => unreachable!("a settings entrance"),
-    };
-    PartyInput::Act { act, carrying: Some(carrying), models, kinds }
-}
-
-fn items() -> Box<[Item]> {
-    Box::new([
-        Item { setting: Setting::Rules, edit: Edit::Reset },
-        Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Charter(Box::new(short_charter()))) },
-    ])
-}
 fn change() -> PartyInput {
     change_after(1)
 }
@@ -107,7 +36,7 @@ fn change_after(against: u8) -> PartyInput {
     {
         let change = Box::new(settings::Change {
             against: u32::from(against),
-            items: items(),
+            items: short_items(),
             running: settings::Running::Stays,
         });
         PartyInput::Act {
@@ -121,26 +50,6 @@ fn change_after(against: u8) -> PartyInput {
                 },
             )),
             carrying: Some(jig_domain_core::Carrying::Settings(change)),
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }
-    }
-}
-fn proposal() -> PartyInput {
-    {
-        let change =
-            Box::new(settings::Proposed { against: 1, items: items(), reason: b"a charter".as_slice().into() });
-        PartyInput::Act {
-            act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [1; 16] },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                ops::Op::Propose {
-                    proposed: ops::Proposed::Settings { against: change.against, digest: [2; 32] },
-                    reason: change.reason.clone(),
-                    as_holder: false,
-                },
-            )),
-            carrying: Some(jig_domain_core::Carrying::Proposed(change)),
             models: Box::new([]),
             kinds: Box::new([]),
         }
@@ -388,13 +297,6 @@ fn a_reset_carries_its_previously_admitted_value() {
     assert_eq!(test_access::core(&root.engine).settings.current().charter(CHARTER), Some(&resume_fixture::charter()));
 }
 
-const FIXED_WORDS: &[u8] = b"charter 1 on a first wake is 66,012 bytes owned before its brief, past its allowance of 65,536; trim its text, parts or tool families";
-fn fixed_host(charter: &crate::Charter) -> crate::room::HostPart {
-    let base = crate::room::HostPart { bound: None, allowance: 65_536, ..HOST };
-    let bytes = base.on_wake(charter, jig_domain_tasks::Reasons::FIRST).owned;
-    crate::room::HostPart { fixed: crate::room::Cost { owned: 66_012_u64.checked_sub(bytes).unwrap(), ..ZERO }, ..base }
-}
-
 #[test]
 fn a_root_without_an_agent_checks_fixed_but_not_rendered_room() {
     let host = crate::room::HostPart { bound: None, allowance: 65_536, ..HOST };
@@ -439,10 +341,6 @@ fn fixed_parts_refuse_party_changes_proposals_and_default_overlays() {
             );
         }
     }
-}
-
-fn deployment_charter(name: &[u8]) -> crate::Charter {
-    crate::Charter { name: Some(name.into()), ..resume_fixture::charter() }
 }
 
 fn declare_charter_settings(config: &mut crate::Config) {
@@ -586,7 +484,7 @@ fn composed(
     let mut project = fields.clone();
     project.policy.instructions = super::bytes(instructions);
     let part = core::CharterPart { on: jig_domain_tasks::Reasons::FIRST, instructions: b"part".as_slice().into() };
-    let mut parts = skein_lib::List::with_capacity(project_parts);
+    let mut parts = List::with_capacity(project_parts);
     for _ in 0..project_parts {
         parts.push(part.clone()).unwrap();
     }
@@ -814,23 +712,38 @@ fn a_stored_charter_that_fits_both_checks_opens() {
 }
 
 fn run_root(host: &crate::room::HostPart) -> (Domain, Env<Limits>, u64) {
+    let mut config = resume_fixture::config(7);
+    config.host_part = *host;
+    run_root_with(config, &resume_fixture::limits())
+}
+
+fn run_root_with(config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>, u64) {
+    run_root_with_records(config, limits, &[])
+}
+
+fn run_root_with_records(
+    mut config: crate::Config,
+    limits: &Limits,
+    extra: &[crate::Record],
+) -> (Domain, Env<Limits>, u64) {
     let (source, _, task) = super::live_task(None, jig_domain_tasks::Executor::Agent { charter: CHARTER });
     let mut row = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
     row.authority.tools = core::RunPolicy::EVERY_FAMILY;
-    let mut config = resume_fixture::config(7);
-    config.host_part = *host;
     config.core.defaults.rules.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
     config.core.seed_projects[0].policy.policy.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
-    let (mut root, env) = resume_fixture::root_with_records(
-        config,
-        &resume_fixture::limits(),
-        &[
-            crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Ledger(
-                *test_access::core(&source.engine).tasks.funding(row.funder).unwrap(),
-            ))),
-            crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row)))),
-        ],
-    );
+    let mut records = List::uncapped();
+    for record in [
+        crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Ledger(
+            *test_access::core(&source.engine).tasks.funding(row.funder).unwrap(),
+        ))),
+        crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row)))),
+    ] {
+        records.push(record).unwrap();
+    }
+    for record in extra {
+        records.push(record.clone()).unwrap();
+    }
+    let (mut root, env) = resume_fixture::root_with_records(config, limits, records.as_slice());
     crate::tests::place_run_proof(&mut root, task, None, 1, Token::new(7));
     (root, env, task)
 }
@@ -976,7 +889,7 @@ fn a_runs_unfit_proposal_is_answered_and_its_next_call_is_decided() {
 
 fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
     let (mut root, env, task) = run_root(host);
-    let (key, mut decision) = run_proposal(&mut root, &env, task, items(), b"a charter");
+    let (key, mut decision) = run_proposal(&mut root, &env, task, short_items(), b"a charter");
     let call = engine_room_reply(&mut root, &env, &mut decision);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
     assert!(test_access::core(&root.engine).calls.decision(key).is_none());
@@ -1012,25 +925,16 @@ fn owner_root_with_host(host: &crate::room::HostPart, limits: &Limits) -> (Domai
     owner_root_with_config(config, limits)
 }
 
-fn owner_root_with_config(mut config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>) {
-    config.core.owners[0].project = people::DEPLOYMENT;
-    let records = [
-        people::Stored::Person {
-            number: 1,
-            identity: people::Identity {
-                key: config.core.owners[0].identity.clone(),
-                login: Box::new([]),
-                name: Box::new([]),
-            },
-        },
-        people::Stored::SignIn { number: 1, person: 1, expires: Wall::from_nanos(100) },
-        people::Stored::Roles {
-            project: people::DEPLOYMENT,
-            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-        },
-    ]
-    .map(core::Record::People)
-    .map(crate::Record::Core);
+fn owner_root_with_config(config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>) {
+    owner_root_with_records(config, limits, &[])
+}
+
+fn owner_root_with_records(
+    mut config: crate::Config,
+    limits: &Limits,
+    extra: &[crate::Record],
+) -> (Domain, Env<Limits>) {
+    let records = owner_records(&mut config.core, extra);
     resume_fixture::root_with_records(config, limits, &records)
 }
 

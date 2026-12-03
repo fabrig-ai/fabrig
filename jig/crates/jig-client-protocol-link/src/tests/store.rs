@@ -286,3 +286,40 @@ fn held_exchanges_leave_in_order_after_the_write() {
     harness.written();
     assert_eq!(harness.exchanges(), 0, "a repeated answer releases nothing twice");
 }
+
+#[test]
+fn a_name_amendment_round_trips_the_client_wire_without_a_revision() {
+    let limits = fixtures::limits();
+    for name in [Some(c::Text::new(b"Away mode".as_slice().into(), c::TASK_NAME_BYTES).unwrap()), None] {
+        let ask = c::Ask::Amend {
+            project: 7,
+            task: 8,
+            revision: None,
+            change: Box::new(c::Amendment {
+                addressed: None,
+                spec: None,
+                wake: None,
+                dependencies: None,
+                authority: None,
+                instructions: None,
+                tracked: None,
+                llm: None,
+                name: name.clone(),
+            }),
+            reason: c::Text::new(b"Chat renamed".as_slice().into(), 32).unwrap(),
+        };
+        let record = translate::asks::ask(&ask, limits.wire()).unwrap();
+        let w::Ask::Amend(wire) = &record else { panic!("amend") };
+        assert_eq!(wire.revision, None);
+        assert_eq!(
+            wire.change.name.as_deref(),
+            match &name {
+                Some(name) => Some(name.bytes()),
+                None => None,
+            }
+        );
+        let bytes = record.encode(limits.wire()).unwrap();
+        let decoded = w::Ask::decode(limits.wire(), &mut Reader::new(&bytes)).unwrap();
+        assert_eq!(translate::store::restore_ask(decoded, &limits), Ok(ask));
+    }
+}

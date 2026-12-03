@@ -49,6 +49,7 @@ fn words() -> Words {
 }
 fn chip() -> Chip {
     Chip {
+        name: None,
         task: u64::MAX,
         title: jig_client::contract::DocumentText::complete(Text::new(copy_of(b"supplied title"), 128).unwrap()),
         executor: ChipExecutor::Agent { charter: u32::MAX, scope: None },

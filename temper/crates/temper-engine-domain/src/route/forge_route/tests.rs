@@ -6647,6 +6647,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
                 message: 1,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    name: None,
                     tracked: None,
                     addressed: None,
                     instructions: None,

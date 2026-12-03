@@ -639,6 +639,7 @@ impl World {
             | Event::Place { .. }
             | Event::Lift { .. }
             | Event::MoveToNewest { .. }
+            | Event::ModelsMoved { .. }
             | Event::Charters { .. }
             | Event::ResourceAccess { .. }
             | Event::Resource { .. }
@@ -808,6 +809,7 @@ impl World {
             | Event::Release { .. }
             | Event::Measure { .. }
             | Event::MoveToNewest { .. }
+            | Event::ModelsMoved { .. }
             | Event::Move { .. }
             | Event::Compound { .. }
             | Event::CloseConversation { .. }

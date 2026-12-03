@@ -216,22 +216,19 @@ fn enter_and_right_open_and_watch_the_left_off_chat() {
 
 #[test]
 fn escape_returns_to_the_box_with_its_words() {
-    let mut host = left_off_host();
-    host.frame();
+    let mut host = picked_chat_with_words();
     check_return_to_box(&mut host, Key::Escape, b"half", Event::Picked { row: None });
 }
 
 #[test]
 fn typing_returns_to_the_box_and_appends_at_the_end() {
-    let mut host = left_off_host();
-    host.frame();
+    let mut host = picked_chat_with_words();
     check_return_to_box(&mut host, Key::Char('x'), b"halfx", Event::Typed { value: b"halfx".as_slice().into() });
 }
 
 #[test]
 fn paste_returns_to_the_box_and_appends_at_the_end() {
-    let mut host = left_off_host();
-    host.frame();
+    let mut host = picked_chat_with_words();
     check_return_to_box(
         &mut host,
         Key::Paste(b"x".as_slice().into()),
@@ -241,20 +238,33 @@ fn paste_returns_to_the_box_and_appends_at_the_end() {
 }
 
 #[test]
-fn delete_keys_return_to_the_box_and_edit_at_the_end() {
-    let mut host = left_off_host();
-    host.frame();
+fn backspace_on_a_chat_row_edits_at_the_end() {
+    let mut host = picked_chat_with_words();
     check_return_to_box(&mut host, Key::Backspace, b"hal", Event::Typed { value: b"hal".as_slice().into() });
+}
+
+// Delete on a chat row is covered by close::delete_asks_then_enter_sends_only_the_picked_close.
+#[test]
+fn delete_on_a_start_row_returns_to_the_box() {
+    let mut host = picked_chat_with_words();
+    host.report(Report::Key(Key::Tab));
+    assert_eq!(host.state().picked(), Some((Row::Start { command: Own::Draft }, true)));
     check_return_to_box(&mut host, Key::Delete, b"half", Event::Picked { row: None });
 }
 
-fn check_return_to_box(host: &mut Host, key: Key, words: &[u8], event: Event) {
-    typed(host, b"half");
+fn picked_chat_with_words() -> Host {
+    let mut host = left_off_host();
+    host.frame();
+    typed(&mut host, b"half");
     host.report(Report::Key(Key::Home));
     assert_eq!(host.event_of(&Key::Down), Some(Event::Picked { row: Some(Row::Chat { task: NEWEST }) }));
     host.report(Report::Key(Key::Up));
     assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, true)));
     assert_eq!(host.words(), b"half");
+    host
+}
+
+fn check_return_to_box(host: &mut Host, key: Key, words: &[u8], event: Event) {
     assert_eq!(host.event_of(&key), Some(event));
     host.report(Report::Key(key));
     assert_eq!(host.words(), words);

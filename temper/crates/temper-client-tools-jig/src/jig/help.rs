@@ -10,7 +10,7 @@ pub fn usage(tool: &Tool, out: &mut Writer) -> Result<(), Overflow> {
 }
 fn form_usage(tool: &Tool, form: &[Argument], out: &mut Writer) -> Result<(), Overflow> {
     if tool.name == b"task amend" {
-        return out.put(b"task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME | --no-deadline] [--instructions FILE] [--spec FILE] [--dependency TASK]... [--no-dependencies] [--model MODEL [--effort EFFORT]] [--budget AMOUNT] [--tasks N] [--to-party PARTY | --to-role ROLE] REASON [--key KEY]\n");
+        return out.put(b"task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME | --no-deadline] [--instructions FILE] [--spec FILE] [--dependency TASK]... [--no-dependencies] [--model MODEL [--effort EFFORT]] [--budget AMOUNT] [--tasks N] [--to-party PARTY | --to-role ROLE] [--title WORDS] REASON [--key KEY]\n");
     }
     if tool.name == b"change open" {
         return out.put(b"change open --project PROJECT [--repository OWNER/NAME] --branch BRANCH [--at COMMIT] [--into BRANCH] --title TEXT [--body TEXT] (--budget AMOUNT | --as-allowed) --key KEY\n");
@@ -86,7 +86,7 @@ pub fn tool(tool: &Tool, limits: &Limits, out: &mut Writer) -> Result<(), Overfl
     for form in tool.forms {
         form_usage(tool, form, out)?;
         for argument in *form {
-            argument_record(argument, limits, out)?;
+            argument_record(tool, argument, limits, out)?;
         }
     }
     out.put(tool.line)?;
@@ -107,7 +107,7 @@ pub fn tool(tool: &Tool, limits: &Limits, out: &mut Writer) -> Result<(), Overfl
     out.put(tool.notes)?;
     Ok(())
 }
-fn argument_record(argument: &Argument, limits: &Limits, out: &mut Writer) -> Result<(), Overflow> {
+fn argument_record(tool: &Tool, argument: &Argument, limits: &Limits, out: &mut Writer) -> Result<(), Overflow> {
     out.put(b"  ")?;
     match argument.place {
         Place::Positional => {
@@ -129,10 +129,14 @@ fn argument_record(argument: &Argument, limits: &Limits, out: &mut Writer) -> Re
     if argument.place == Place::Switch {
         out.put(b"a switch")?;
     } else {
-        argument_type(argument.kind, out)?;
-        argument_bound(argument, limits, out)?;
-        if argument.kind == Kind::Text {
-            out.put(b", or - to read stdin")?;
+        if tool.name == super::rows::AMEND.name && argument.name == b"title" {
+            out.put(b"a name shown in place of its title")?;
+        } else {
+            argument_type(argument.kind, out)?;
+            argument_bound(argument, limits, out)?;
+            if argument.kind == Kind::Text {
+                out.put(b", or - to read stdin")?;
+            }
         }
         out.put(b"; ")?;
         match argument.occurs {

@@ -100,6 +100,7 @@ pub fn templates() -> Box<[jig_domain_core::Template]> {
 #[must_use]
 pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     jig_domain_people::Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         instructions: None,
@@ -116,6 +117,7 @@ pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
 #[must_use]
 pub fn unchanged(reason: &[u8]) -> tasks::Amendment {
     tasks::Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         instructions: None,

@@ -917,6 +917,7 @@ fn step_with_facts(
     match event {
         Event::CloseProject { project } => crate::close_project::close_project(domain, project, out),
         Event::MoveToNewest { from } => crate::settings_moves::move_tasks(domain, env, from, out),
+        Event::ModelsMoved { moves, moving } => crate::settings_moves::models_moved(domain, env, moves, moving, out),
         Event::Charters { newest, charters, efforts } => {
             validate_charters(&env.limits, domain.kept, &charters, &efforts);
             domain.newest = newest;
@@ -2190,6 +2191,7 @@ pub(crate) fn make_admitted(
             }));
         }
         let task = Task::new(TaskRecord {
+            name: None,
             work,
             recipe: new.recipe,
             recipe_counts: Box::new([]),

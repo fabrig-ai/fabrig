@@ -386,6 +386,17 @@ impl Chat {
             Latest::Jig(_) | Latest::Family(_) => None,
         }
     }
+    /// A live chat's requester may name it where its document offers an amendment.
+    #[must_use]
+    pub fn renamable(&self, client: &Client) -> bool {
+        let Some(person) = client.link().party else { return false };
+        let Some(task) = self.task(client) else { return false };
+        self.talk().is_none()
+            && task.result.is_none()
+            && !super::chats::ended(&task.chip)
+            && task.requester == c::Requester::Person(person)
+            && allowed(task, c::ActKind::Amend)
+    }
     #[expect(clippy::too_many_lines, reason = "one dispatch routes the chat's independent read handles")]
     pub fn told(&mut self, now: Time, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
         if let Some(talk) = &mut self.talking
@@ -1429,6 +1440,7 @@ impl Chat {
             | Act::StartCancel
             | Act::StartGoal
             | Act::Switcher(_)
+            | Act::ChatName(_)
             | Act::Away(_)
             | Act::Terminal(_)
             | Act::Told(_)
@@ -1488,6 +1500,7 @@ impl Chat {
             | Act::Confirm
             | Act::Cancel
             | Act::Close
+            | Act::CloseRow { .. }
             | Act::DeleteProject { .. }
             | Act::StartOver
             | Act::DelegateFate { .. }

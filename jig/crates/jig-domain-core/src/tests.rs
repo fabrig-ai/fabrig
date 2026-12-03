@@ -1201,7 +1201,7 @@ fn admit_person_reports(limits: &mut Limits) {
     limits.tasks.result_bytes = limits.tasks.result_bytes.max(tasks::REPORT_FLOOR);
 }
 
-fn tree_core() -> (Core, Limits) {
+pub(crate) fn tree_core() -> (Core, Limits) {
     tree_core_with_kinds(Box::new([]), Box::new([]))
 }
 
@@ -1696,6 +1696,7 @@ fn person_address_proposals_keep_the_named_revision_and_actual_beforefacts() {
     let mut wider = core.tasks.task(2).unwrap().authority.clone();
     wider.budget.spend = 15;
     let edit = tasks::Amendment {
+        name: None,
         tracked: None,
         addressed: Some(named),
         instructions: None,
@@ -1795,6 +1796,7 @@ fn documents_proposal_actions_keep_effect_parts_and_amendment_before_and_after()
             task: 2,
             revision: 0,
             amendment: tasks::Amendment {
+                name: None,
                 tracked: None,
                 addressed: None,
                 release: Some(1),

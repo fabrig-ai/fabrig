@@ -301,6 +301,7 @@ fn an_open_raw_finish_while_narrowing_goes_due() {
             message: 1,
             stop_run: true,
             amendment: Box::new(Amendment {
+                name: None,
                 tracked: None,
                 addressed: None,
                 instructions: None,

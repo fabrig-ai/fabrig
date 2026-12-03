@@ -1037,6 +1037,54 @@ pub struct Amendment {
     /// ).
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
+    /// Replace the requester-given name; `None` keeps it.
+    pub name: Option<Box<[u8]>>,
+}
+
+impl Amendment {
+    /// Whether this omits all fields that can move a specification revision.
+    #[must_use]
+    pub const fn spec_fields_omitted(&self) -> bool {
+        self.addressed.is_none()
+            && self.instructions.is_none()
+            && self.spec.is_none()
+            && self.wake.is_none()
+            && self.dependencies.is_none()
+            && self.authority.is_none()
+            && self.llm.is_none()
+    }
+}
+
+/// A task name's maximum length in bytes (jig/docs/design/domain/tasks/README.md, 3).
+pub const TASK_NAME_BYTES: usize = 256;
+
+/// The shape rule broken by a task name, or an error for invalid UTF-8.
+#[expect(clippy::disallowed_methods, reason = "raw task operations also enforce the name's text invariant")]
+pub fn task_name_rule(name: &[u8]) -> Result<Option<party::NameRule>, core::str::Utf8Error> {
+    let name = core::str::from_utf8(name)?;
+    Ok(name_rule(name))
+}
+
+fn name_rule(name: &str) -> Option<party::NameRule> {
+    if name.is_empty() {
+        return Some(party::NameRule::Empty);
+    }
+    if name.len() > TASK_NAME_BYTES {
+        return Some(party::NameRule::Long);
+    }
+    for character in name.chars() {
+        if character.is_control() {
+            return Some(party::NameRule::Control);
+        }
+    }
+    for edge in [name.chars().next(), name.chars().next_back()] {
+        if let Some(character) = edge
+            && character.is_whitespace()
+        {
+            return Some(party::NameRule::Space);
+        }
+    }
+    None
 }
 
 /// A replacement address naming the person task revision it decides about.
@@ -1191,6 +1239,89 @@ pub struct LlmLater {
     pub main: ModelEffort,
     /// Each named once, at most `MODELS`.
     pub subagents: Box<[ModelEffort]>,
+}
+
+/// The model numbers a stock model's return moves
+/// (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ModelMoves {
+    /// At most one per returned model, ascending by `from`; never empty.
+    pub moves: Box<[ModelMove]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ModelMove {
+    /// The own model's position (its number less one).
+    pub from: u8,
+    /// The stock model's position.
+    pub to: u8,
+    /// For each effort `from` declares, in its order: the stock model's
+    /// effort of the same name, else its default effort, or `None` when
+    /// the stock model declares no efforts.
+    pub efforts: Box<[Option<u8>]>,
+    /// The effort a choice naming none takes: the stock model's default,
+    /// or `None` when it declares no efforts.
+    pub unset: Option<u8>,
+    /// The faster speeds the stock model declares, by name.
+    pub speeds: Box<[skein_lib::Name<32>]>,
+}
+
+impl ModelMoves {
+    /// Move only the return's named bits. Literal `All` stays `All`.
+    #[must_use]
+    pub fn models(&self, value: Models) -> Models {
+        let bits = match value {
+            Models::Named(bits) => bits,
+            Models::All => return Models::All,
+        };
+        let mut removed = 0;
+        let mut added = 0;
+        for moved in &self.moves {
+            let from = 1_u64.checked_shl(u32::from(moved.from)).unwrap_or(0);
+            if bits & from != 0 {
+                removed |= from;
+                added |= 1_u64.checked_shl(u32::from(moved.to)).unwrap_or(0);
+            }
+        }
+        Models::Named((bits & !removed) | added)
+    }
+
+    /// Move the choice to the stock number, taking its mapped effort and retaining available speeds.
+    #[must_use]
+    pub fn choice(&self, mut value: ModelEffort) -> ModelEffort {
+        for moved in &self.moves {
+            if value.model != moved.from {
+                continue;
+            }
+            value.model = moved.to;
+            value.effort = match value.effort {
+                Some(at) => moved.efforts.get(usize::from(at)).copied().unwrap_or(moved.unset),
+                None => moved.unset,
+            };
+            if let Some(speed) = value.speed
+                && speed.as_bytes() != STANDARD_SPEED
+                && !moved.speeds.contains(&speed)
+            {
+                value.speed = None;
+            }
+            break;
+        }
+        value
+    }
+
+    /// Move the main and subagent choices, including the later choices.
+    pub fn llm(&self, value: &mut LlmChoice) {
+        value.main = self.choice(value.main);
+        for choice in &mut value.subagents {
+            *choice = self.choice(*choice);
+        }
+        if let Some(later) = &mut value.later {
+            later.main = self.choice(later.main);
+            for choice in &mut later.subagents {
+                *choice = self.choice(*choice);
+            }
+        }
+    }
 }
 
 /// A task action waiting for a holder's authority and funding.

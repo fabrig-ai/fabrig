@@ -172,7 +172,9 @@
     page shows them (`../../../domain/tasks/README.md`, section 3); and, for a task
     with a conversation, its requester's
     read position over its turns and their unread count;
-  - *a chip:* a task's number, title, executor's kind, phase; a closing
+  - *a chip:* a task's number, title, its name where its requester gave
+    one (`../../../domain/tasks/README.md`, section 3, *Its name*), whatever
+    its phase, ended too, executor's kind, phase; a closing
     phase says what the task waits for: its delegates still closing,
     counted, and the connectors it waits on to settle, by number. Their
     effects are the connectors' own, and jig's documents never count

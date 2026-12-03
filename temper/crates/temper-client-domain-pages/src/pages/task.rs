@@ -485,6 +485,7 @@ impl Task {
             | Act::StartCancel
             | Act::StartGoal
             | Act::Switcher(_)
+            | Act::ChatName(_)
             | Act::Away(_)
             | Act::Terminal(_)
             | Act::Told(_)
@@ -524,6 +525,7 @@ impl Task {
             | Act::Resume
             | Act::Stop
             | Act::Close
+            | Act::CloseRow { .. }
             | Act::DeleteProject { .. }
             | Act::StartOver
             | Act::DelegateFate { .. }
@@ -643,6 +645,7 @@ impl Task {
             | Act::StartCancel
             | Act::StartGoal
             | Act::Switcher(_)
+            | Act::ChatName(_)
             | Act::Away(_)
             | Act::Terminal(_)
             | Act::Told(_)
@@ -685,6 +688,7 @@ impl Task {
             | Act::Resume
             | Act::Stop
             | Act::Close
+            | Act::CloseRow { .. }
             | Act::DeleteProject { .. }
             | Act::StartOver
             | Act::DelegateFate { .. }

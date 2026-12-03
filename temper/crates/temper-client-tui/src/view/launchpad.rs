@@ -59,6 +59,7 @@ pub(crate) struct LeftOff {
     pub kind: LeftKind,
     pub at: Box<[u8]>,
     pub state: Box<[u8]>,
+    pub closable: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum LeftKind {
@@ -108,6 +109,19 @@ impl Launchpad {
         rows
     }
 
+    pub(crate) fn row_keys(&self, row: Row) -> Word {
+        if let Row::Chat { .. } = row {
+            for left in &self.left_off {
+                if left.row() == row && left.closable {
+                    return Word::ClosableChatRowKeys;
+                }
+            }
+            Word::ChatRowKeys
+        } else {
+            Word::ListKeys
+        }
+    }
+
     fn starts(&self, command: Own) -> bool {
         self.project.is_some()
             && match command {
@@ -115,7 +129,7 @@ impl Launchpad {
                 Own::Ask => true,
                 Own::Talk => self.talk,
                 Own::Web => self.web,
-                Own::Brief | Own::Needs | Own::Open | Own::Tell | Own::Theme => false,
+                Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => false,
             }
     }
 
@@ -259,10 +273,17 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
             .push(LeftOff {
                 task: row.chip.task,
                 project: name(me, row.project).unwrap_or_default(),
-                title: copy_of(row.chip.title.bytes()),
+                title: match kind {
+                    LeftKind::Chat { .. } => shared::chat_row_title(&row.chip),
+                    LeftKind::Goal => copy_of(row.chip.title.bytes()),
+                },
                 kind,
                 at,
                 state: shared::chat_state(row, me, words.view()),
+                closable: match kind {
+                    LeftKind::Chat { .. } => root.pages().closable_chat(root.client(), row.chip.task).is_some(),
+                    LeftKind::Goal => false,
+                },
             })
             .expect("at most three left-off rows");
         previous = Some(row);
@@ -631,8 +652,8 @@ fn draw_team(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.close();
     b.close();
 }
-// The screen adds punctuation to Term and Heading. Paragraph heads keep
-// the section labels plain; Description retains the two-column words indent.
+// Paragraph heads keep the section labels in the launchpad's token paint,
+// without Term's colon. Description retains the two-column words indent.
 #[expect(clippy::too_many_lines, reason = "the foot and launchpad retain their existing section layout")]
 fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.open(Role::Region);
@@ -742,7 +763,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
                 Own::Talk => words.say(Word::TalkStart, &[]),
                 Own::Ask => words.say(Word::AskTemper, &[]),
                 Own::Web => words.say(Word::WebCommand, &[]),
-                Own::Brief | Own::Needs | Own::Open | Own::Tell | Own::Theme => continue,
+                Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => continue,
             };
             let picked = part.picks(Row::Start { command });
             item(b, picked);

@@ -511,6 +511,15 @@ Only three service ceilings move. First-step peak 666,464 plus a quarter is
 1,619,220, rounded up to 1,700,000. First-step held stays at 470,000. No other
 ceiling or runtime limit moves.
 
+### Task names
+
+Measured 2026-12-02 UTC at `31d8956e44169d336e613f7c03cacc559dd69346`
+with the new test pin. The service held 470,504 bytes at the first step,
+48 above the previous exact pin of 470,456. First-step peak was 794,111
+bytes; at start idle (179 world steps), it held 995,014 bytes with a peak
+of 1,382,269. On that branch only `SERVICE_FIRST_STEP_HELD` moved, to 470,504 bytes;
+the other heap bounds and runtime limits stayed unchanged.
+
 ### Status charter at the first step
 
 Measured 2026-12-02 UTC at `3019b0b9d9ee` with the playground command

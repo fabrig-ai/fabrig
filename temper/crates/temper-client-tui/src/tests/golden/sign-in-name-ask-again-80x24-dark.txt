@@ -1,5 +1,5 @@
 ╭─ temper ─────────────────────────────────────────────────────────────────────╮
-│ ## Sign in this terminal to dev.fabrig.ai                                    │
+│ Sign in this terminal to dev.fabrig.ai                                       │
 │ The code expired before it was approved. Press Enter to ask again.           │
 │ ❯ Ask again                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
@@ -24,9 +24,9 @@
  ● Signed out                                                    Ctrl+C to quit
 --
 aaabbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-a..............................................................................a
-a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc...........a
-a.ccccccccccc..................................................................a
+a.cccccccccccccccccccccccccccccccccccccc.......................................a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...........a
+a.eeeeeeeeeee..................................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
@@ -46,10 +46,12 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
 ................................................................................
-.cccccccccccc....................................................dddddddddddddd.
+.dddddddddddd....................................................ffffffffffffff.
 --
 a: fore #6A655C
-b: fore #E08A68 bold
-c: fore #E08A68
-d: fore #9A9388
+b: fore #B1B9F9 bold
+c: bold
+d: fore #F28B82
+e: fore #B1B9F9
+f: fore #9A9388
 no cursor

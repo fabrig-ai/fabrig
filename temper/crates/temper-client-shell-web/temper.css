@@ -1920,6 +1920,14 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-trail > a::after { content: '/'; margin-left: 4px; color: var(--gf-muted); }
 #app > .temper-session .temper-crumbs a:hover { color: var(--gf-ink); }
 #app > .temper-session .temper-crumbs > h1 { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px/1.6 var(--gf-sans); letter-spacing: normal; color: var(--gf-ink); }
+.temper-chat-rename { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px; }
+.temper-chat-rename > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.temper-chat-rename > input { flex: 1; min-width: 0; min-height: 34px; padding: 6px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; background: var(--gf-surface); color: var(--gf-ink); }
+.temper-chat-rename > button { flex: none; min-height: 34px; padding: 5px 12px; border: 1px solid var(--gf-primary); border-radius: 8px; background: var(--gf-primary); color: var(--gf-primary-ink); font-size: 13.5px; font-weight: 500; }
+.temper-chat-rename > button:not(:disabled):hover { background: var(--gf-primary-hover); }
+.temper-chat-rename > button:disabled { opacity: .45; cursor: default; }
+.temper-chat-rename > [aria-keyshortcuts=Escape] { display: none; }
+.temper-chat-rename > [role=status] { flex: 0 0 100%; order: 1; }
 #app > .temper-session .temper-byline { margin: 0 0 0 auto; font-size: 12px; white-space: nowrap; color: var(--gf-faint); }
 #app > .temper-session > .temper-convo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #app > .temper-session .temper-session-composer:focus-within { border-color: var(--gf-composer-focus-line); box-shadow: var(--gf-composer-focus-shadow); }

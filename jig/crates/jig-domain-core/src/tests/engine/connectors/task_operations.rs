@@ -789,6 +789,7 @@ fn a_standing_write_holder_hears_its_work_moves_once_but_not_its_activity() {
     assert!(work_events(&mut engine, &env, [record]).is_empty(), "recording an activity is not a work move");
 
     let amendment = tasks::Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         instructions: Some(b"revise the work".as_slice().into()),

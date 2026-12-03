@@ -452,6 +452,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         tasks::Event::MoveToNewest { .. }
         | tasks::Event::CloseProject { .. }
         | tasks::Event::Charters { .. }
+        | tasks::Event::ModelsMoved { .. }
         | tasks::Event::IdleBound { .. }
         | tasks::Event::Resource { .. }
         | tasks::Event::ResourceAccess { .. }

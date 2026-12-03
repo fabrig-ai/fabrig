@@ -104,6 +104,7 @@ pub fn tool_call(driver: &mut Driver, source: &engine::Assignment, call: u64, to
 #[must_use]
 pub fn task_amendment(words: Option<&[u8]>, authority: Option<tasks::Authority>, reason: &[u8]) -> tasks::Amendment {
     tasks::Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         instructions: None,

@@ -49,7 +49,7 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 .ccccccccc.......................................................dddddddddddddd.
 --
 a: fore #6A655C
-b: fore #E08A68 bold
-c: fore #E08A68
+b: fore #B1B9F9 bold
+c: fore #F28B82
 d: fore #9A9388
 no cursor

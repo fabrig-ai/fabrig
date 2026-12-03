@@ -10,6 +10,7 @@ pub(crate) struct Decision {
     run_wall: Wall,
     judgements: Pending,
     key_input: Option<Carried>,
+    returning_model: bool,
 }
 
 impl Decision {
@@ -20,7 +21,16 @@ impl Decision {
             run_wall: Wall::EPOCH,
             judgements: Pending::new(routes),
             key_input: None,
+            returning_model: false,
         }
+    }
+
+    pub(crate) fn returning_model(&mut self) {
+        self.returning_model = true;
+    }
+
+    pub(crate) fn take_model_return(&mut self) -> bool {
+        core::mem::replace(&mut self.returning_model, false)
     }
 
     pub(crate) const fn entrance_pending(&self) -> bool {

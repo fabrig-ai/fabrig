@@ -286,6 +286,7 @@ fn spec(words: &[u8]) -> Spec {
 
 pub(super) fn amendment() -> Amendment {
     Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         release: None,
@@ -1621,7 +1622,7 @@ fn a_move_sets_the_newest_for_those_that_may_and_counts_those_that_stay() {
     assert!(!h.domain.may_move(3));
     assert!(!h.domain.may_move(5));
     let mut held = skein_lib::Map::with_capacity(crate::tests::KEPT.revisions + 1);
-    h.domain.held_after_moves(None, 3, h.domain.charters(), &mut held);
+    h.domain.held_after_moves(None, 3, h.domain.charters(), None, &mut held);
     assert_eq!(held.len(), 1);
     assert!(held.contains_key(&1));
     let out = h.send(Event::MoveToNewest { from: None });

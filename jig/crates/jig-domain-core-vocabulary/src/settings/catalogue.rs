@@ -415,15 +415,24 @@ pub(super) fn overlay_values(
     }
     let mut models = List::with_capacity(settings.len());
     for &setting in &settings {
+        if !defaults
+            && let Some(returned) = super::returns::for_holder(preview, items, setting)
+            && returned.stock != setting
+        {
+            continue;
+        }
         let before = preview.base_value(defaults, setting);
         let mut withdrawn = false;
         let value = match super::check::edit(items, setting) {
             Some(Edit::Set(value)) => Some(value),
-            Some(Edit::Removed) => {
-                withdrawn = true;
-                before
-            }
-            Some(Edit::Reset) => preview.base_value(true, setting),
+            Some(Edit::Removed) => match preview.returned_default(items, setting) {
+                Some(default) => Some(default),
+                None => {
+                    withdrawn = true;
+                    before
+                }
+            },
+            Some(Edit::Reset) => preview.overlay_value(defaults, items, setting),
             None => before,
         };
         if let Some(value) = value

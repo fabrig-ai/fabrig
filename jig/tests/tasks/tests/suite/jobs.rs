@@ -194,6 +194,7 @@ fn a_failing_job_is_retried_within_its_tries_then_held_and_its_procedure_hears_i
 
 fn amendment() -> tasks::Amendment {
     tasks::Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         instructions: None,

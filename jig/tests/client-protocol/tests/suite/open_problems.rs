@@ -42,6 +42,7 @@ fn an_owners_widening_is_never_proposed_to_itself() {
     );
     authority.spend = 150;
     let change = c::Amendment {
+        name: None,
         addressed: None,
         spec: None,
         wake: None,

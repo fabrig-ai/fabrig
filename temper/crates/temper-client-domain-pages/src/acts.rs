@@ -161,6 +161,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::Resume
         | Act::Stop
         | Act::Close
+        | Act::CloseRow { .. }
         | Act::DeleteProject { .. }
         | Act::StartOver
         | Act::DelegateFate { .. }
@@ -200,6 +201,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::StartCancel
         | Act::StartGoal
         | Act::Switcher(_)
+        | Act::ChatName(_)
         | Act::Away(_)
         | Act::Terminal(_)
         | Act::Told(_)

@@ -11,6 +11,7 @@ use skein_lib::Duration;
 
 fn amendment(dependencies: &[u64]) -> Amendment {
     Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         instructions: None,

@@ -225,6 +225,19 @@ fn the_first_line_is_the_main_heading_and_the_link() {
 }
 
 #[test]
+fn headings_print_their_level_after_the_title() {
+    let tree = fixtures::page(|b| {
+        fixtures::leaf(b, Role::Heading { level: 1 }, b"Title");
+        for (level, words) in [(1, b"Second".as_slice()), (2, b"B"), (3, b"C"), (4, b"D")] {
+            fixtures::leaf(b, Role::Heading { level }, words);
+        }
+    });
+    let mut print = Print::new(&fixtures::LIMITS).unwrap();
+    render(&tree, b"ops", None, &mut print);
+    assert_eq!(print.text.as_slice(), b"== Title == \n# Second\n## B\n### C\n#### D\n");
+}
+
+#[test]
 fn no_status_region_ends_the_first_line_after_its_space() {
     let tree = fixtures::page(|b| {
         b.open(Role::Region);

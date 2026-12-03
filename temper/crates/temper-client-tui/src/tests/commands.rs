@@ -502,7 +502,7 @@ fn own_commands(words: &crate::words::Words) {
             true,
             true,
             false,
-            &["/pause", "/close", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"][..],
+            &["/pause", "/close", "/new", "/chats", "/open", "/rename", "/tell", "/theme", "/help", "/quit"][..],
         ),
         ("no project", false, false, "/", false, false, false, &["/theme", "/help", "/quit"][..]),
         ("welcome", false, false, "/", false, false, true, &["/web", "/theme", "/help", "/log", "/quit"][..]),
@@ -558,6 +558,7 @@ fn own_commands(words: &crate::words::Words) {
                 (Own::Brief, "The brief, whole"),
                 (Own::Needs, "Walk what needs you"),
                 (Own::Open, "Open this on the web"),
+                (Own::Rename, "Rename this chat"),
                 (Own::Web, "Open temper in your browser"),
                 (Own::Tell, "Tell temper what's off"),
                 (Own::Theme, "Auto, light or dark"),
@@ -617,6 +618,49 @@ fn own_commands(words: &crate::words::Words) {
         assert_eq!(item.name.as_ref(), expected.as_bytes());
     }
     assert_eq!(list.items.len(), expected.len());
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test locates command and help rows by name")]
+fn rename_follows_open_only_on_a_renamable_chat() {
+    use super::foot::{TaskState, root_state};
+    use crate::{Own, Tui, view::foot};
+    let words = f::words();
+    let tui = Tui::new(f::ADDRESS);
+    for (state, offered) in [(Some(TaskState::Idle), true), (Some(TaskState::Ended), false), (None, false)] {
+        let mut root = match state {
+            Some(state) => root_state(true, true, true, false, false, state),
+            None => super::chat::talk_root("open"),
+        };
+        f::event(
+            &mut root,
+            Event::Act { action: d::Action::Pages(d::pages::Act::MessageWords { words: b"/".as_slice().into() }) },
+        );
+        let part = foot::read(&root, &tui, &words, f::NOW);
+        let items = part.list.expect("commands under slash").items;
+        let open = items.iter().position(|item| item.name.as_ref() == b"/open").expect("open is offered");
+        let following = items.get(open.checked_add(1).unwrap()..).unwrap();
+        if offered {
+            assert_eq!(following[0].name.as_ref(), b"/rename");
+            assert_eq!(following[0].words.as_ref(), b"Rename this chat");
+            assert_eq!(following[0].event, crate::Event::Own { command: Own::Rename });
+            assert_eq!(following[1].name.as_ref(), b"/tell");
+        } else {
+            assert!(!items.iter().any(|item| item.name.as_ref() == b"/rename"));
+        }
+        f::event(
+            &mut root,
+            Event::Act {
+                action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Run {
+                    command: Command::Help,
+                })),
+            },
+        );
+        assert_eq!(
+            foot::read_notes(&root, &tui, &words).lines.iter().any(|line| line.starts_with(b"/rename")),
+            offered
+        );
+    }
 }
 
 #[test]

@@ -73,7 +73,9 @@ fn out_of_range(current: &Current, defaults: bool, setting: Setting, value: &Val
 fn check_ranges(current: &Current, defaults: bool, items: &[Item]) -> Result<(), Failure> {
     for &setting in &offered(current, defaults, items) {
         let value = overlay_value(current, defaults, items, setting).expect("offered setting");
-        if out_of_range(current, defaults, setting, value) {
+        if out_of_range(current, defaults, setting, value)
+            && super::preview::Preview::new(current).returned_default(items, setting).is_none()
+        {
             return Err(range_failure(setting));
         }
     }
@@ -169,7 +171,11 @@ pub fn check_change(
         let failure = Failure { setting: item.setting, fault: Fault::Shape, detail: None };
         match &item.edit {
             Edit::Reset => {
-                if current.default_value(item.setting).is_none() {
+                let preview = super::preview::Preview::new(current);
+                if current.default_value(item.setting).is_none()
+                    && super::returns::for_holder(preview, items, item.setting).is_none()
+                    && preview.returned_default(items, item.setting).is_none()
+                {
                     return Err(failure);
                 }
             }
@@ -309,18 +315,12 @@ pub fn check_set(
         let fault = match made.as_ref().unwrap_or(stored) {
             Value::Charter(charter) => {
                 registered_documents(setting, charter, connectors)?;
-                match named_fault(charter, charter_models, limits) {
-                    Some(fault) => Some(fault),
-                    None => match super::charters::resolved(charter, charter_catalogue, limits) {
-                        Some(resolved) => {
-                            if let Some(failure) = charter_fault(setting, &resolved, limits) {
-                                return Err(failure);
-                            }
-                            None
-                        }
-                        None => Some(Fault::Reference),
-                    },
+                if let Some(failure) =
+                    charter_catalogue_fault(setting, charter, charter_catalogue, charter_models, limits)
+                {
+                    return Err(failure);
                 }
+                None
             }
             Value::Template(template) => {
                 match template.flags.ended_by {
@@ -691,6 +691,53 @@ fn with_held_names(
     }
     models.into_boxed()
 }
+fn charter_catalogue_fault(
+    setting: Setting,
+    charter: &crate::Charter,
+    catalogue: &[super::CatalogueModel],
+    models: &[crate::Model],
+    limits: &Limits,
+) -> Option<Failure> {
+    if let Some(fault) = named_fault(charter, models, limits) {
+        return Some(Failure { setting, fault, detail: None });
+    }
+    match super::charters::resolved(charter, catalogue, limits) {
+        Some(resolved) => charter_fault(setting, &resolved, limits),
+        None => Some(Failure { setting, fault: Fault::Reference, detail: None }),
+    }
+}
+
+/// For a failure of a returned model or of the charter that resolves it, name
+/// the edit that brought the model back, not an appended reset or an unedited charter.
+#[must_use]
+pub fn return_position(current: &Current, items: &[Item], failure: Failure, limits: &Limits) -> Option<u32> {
+    if current.left_out.is_empty() {
+        return None;
+    }
+    let preview = super::preview::Preview::new(current);
+    if let Some(at) = super::returns::stock_position(preview, items, failure.setting) {
+        return Some(at);
+    }
+    let Setting::Charter(number) = failure.setting else { return None };
+    let charter = current.made_charter(number, false, items)?;
+    let catalogue = super::catalogue::overlay(current, false, items);
+    let models = super::catalogue::rows(&catalogue);
+    if charter_catalogue_fault(failure.setting, &charter, &catalogue, &models, limits) != Some(failure) {
+        return None;
+    }
+    for (at, item) in items.iter().enumerate() {
+        if let Some(ret) = super::returns::for_holder(preview, items, item.setting) {
+            let without = super::returns::without(items, ret);
+            let catalogue = super::catalogue::overlay(current, false, &without);
+            let models = super::catalogue::rows(&catalogue);
+            if charter_catalogue_fault(failure.setting, &charter, &catalogue, &models, limits) != Some(failure) {
+                return u32::try_from(at).ok();
+            }
+        }
+    }
+    None
+}
+
 fn named_fault(charter: &crate::Charter, models: &[crate::Model], limits: &Limits) -> Option<Fault> {
     if charter.policy.alternatives.len() > skein_lib::length::usize_of(limits.settings.alternatives) {
         return Some(Fault::Count);

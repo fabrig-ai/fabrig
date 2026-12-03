@@ -393,17 +393,19 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   watch, `../../pages/team.md`, 1, *Its reads*), and `/ask` before the
   root's, and `/brief` while
   the header holds a brief, `/needs` while Needs you stands, `/open`
-  after `/chats` and `/tell` after it; on a chat and on a talk `/open`
-  and `/tell` after `/chats`; in front of a box, `/web` right after
-  `/open`, and first on the welcome, which offers no `/open`
+  after `/chats`, `/rename` and `/close` after it with a chat's row
+  picked (`launchpad.md`, 7, *On a chat's row*), and `/tell`; on a
+  chat and on a talk `/open` and `/tell` after `/chats`, a chat's
+  `/rename` between them (`chat.md`, 1, *Renaming*); in front of a box, `/web` after
+  `/open`'s, and first on the welcome, which offers no `/open`
   (`../box.md`, *`/web`, temper in the browser*). So the launchpad's
   order is `/draft`, `/talk`, `/ask`, `/model`, `/effort`, `/speed`, `/new`, `/chats`,
-  `/brief`, `/needs`, `/open`, `/web` in front, `/tell`, `/theme`, `/help`, `/quit`. `/theme` is
+  `/brief`, `/needs`, `/open`, `/rename`, `/close`, `/web` in front, `/tell`, `/theme`, `/help`, `/quit`. `/theme` is
   the TUI's own wherever it is offered (*`/theme`*), in the place the
   root's held. Their words,
   the TUI's: "A design session that ends in a draft and a goal", "A role, about its area", "Ask
   temper", "The brief, whole", "Walk what needs you", "Open this on the
-  web", "Open temper in your browser", "Tell temper what's off", "Auto,
+  web", "Rename this chat", "Open temper in your browser", "Tell temper what's off", "Auto,
   light or dark".
   - *`/draft`* on the launchpad, pressed or sent alone, goes to a design
     session not yet started (*Not yet started*); sent with words, `/draft WORDS` starts a

@@ -80,6 +80,7 @@ pub(crate) fn amendment_fields(value: &w::Amendment, limits: &Limits) -> Result<
             None => None,
         },
         llm: crate::translate::llm::choice(value.llm.as_ref(), limits)?,
+        name: crate::translate::task_name(value.name.as_deref())?,
     })
 }
 

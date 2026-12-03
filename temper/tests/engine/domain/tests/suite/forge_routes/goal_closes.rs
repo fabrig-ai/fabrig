@@ -1935,6 +1935,7 @@ fn a_short_closer_names_its_lack_and_release_uses_the_goals_new_authority() {
                         revision,
                         change: jig_domain_contract::ops::Amending::People {
                             amendment: Box::new(people::Amendment {
+                                name: None,
                                 tracked: None,
                                 addressed: None,
                                 instructions: None,

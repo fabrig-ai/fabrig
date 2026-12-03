@@ -16,7 +16,7 @@ pub mod resources;
 pub mod settings;
 pub mod topics;
 
-pub use ops::Passed;
+pub use ops::{ModelMove, ModelMoves, Passed};
 
 use alloc::boxed::Box;
 use effects::EffectKind;

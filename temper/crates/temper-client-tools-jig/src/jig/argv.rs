@@ -4,7 +4,7 @@ use super::{
     Limits,
     call::{Call, Parsed, Source, Value, Values},
     key::Name,
-    rows::{AMEND_CHOICE, CHAT_CHOICE, ChoiceFlags, GOAL_CHOICE},
+    rows::{AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags, GOAL_CHOICE},
     subject,
     table::{Argument, Keyed, Kind, Occurs, Place, Tool, bound},
 };
@@ -804,14 +804,17 @@ fn present(call: &Call, index: usize) -> bool {
 }
 fn check_amend(call: &Call, limits: &Limits) -> Result<(), Usage> {
     check_choice(call, AMEND_CHOICE, limits)?;
-    let mut needs_revision = present(call, 13)
+    let address = present(call, 14) || present(call, 15);
+    let title = present(call, AMEND_TITLE);
+    let mut needs_revision = (address && title)
+        || present(call, 13)
         || present(call, 16)
         || present(call, AMEND_CHOICE.speed)
         || match super::call::repeated(call, AMEND_CHOICE.subagent_speed) {
             Some(values) => !values.is_empty(),
             None => false,
         };
-    let mut change = needs_revision || present(call, 14) || present(call, 15);
+    let mut change = needs_revision || address || title;
     for index in 2..12 {
         if present(call, index) {
             change = true;

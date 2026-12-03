@@ -519,6 +519,8 @@ pub struct TaskRecord {
     pub part: ExecutorPart,
     /// Goal priority retained with the task for project ordering.
     pub tracked: Option<u32>,
+    /// The requester-given name, distinct from the spec title.
+    pub name: Option<Box<[u8]>>,
     /// Owned bounded specification; live state has empty retained inputs.
     pub spec: Spec,
     pub contract: Contract,
@@ -1089,6 +1091,12 @@ pub enum Event {
     /// Move eligible live agent tasks on `from`, or every older revision, to the newest (domain/engine/settings.md, 4).
     MoveToNewest {
         from: Option<u32>,
+    },
+    /// Remap the live rows after a stock return. If `moving`, the ensuing whole-deployment
+    /// `MoveToNewest` saves the eligible live rows instead (domain/engine/settings-catalogue.md, 1).
+    ModelsMoved {
+        moves: Box<jig_domain_contract::ModelMoves>,
+        moving: bool,
     },
     /// Replace held charter versions and name the newest settings after a commit or start
     /// (domain/engine/settings.md, 2 and 3).

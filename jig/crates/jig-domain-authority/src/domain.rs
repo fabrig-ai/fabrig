@@ -1,6 +1,7 @@
 //! Policies in force, changed only by bounded events (domain/authority.md, 6).
 
 use alloc::boxed::Box;
+use jig_domain_contract::{ModelMoves, ops};
 use skein_lib::{List, Map, Queue};
 
 use crate::limits::{authority_fits, authority_within, requirements_within, within};
@@ -25,12 +26,13 @@ enum Start {
     Linked,
 }
 
-/// Root-issued policy-table mutation, producing exactly one `PolicyFact` in uncapped output
-/// queues. (domain/authority.md, sections 2 and 6).
+/// Root-issued policy-table mutation (domain/authority.md, sections 2 and 6).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Event {
     /// Replace rules without revalidating existing projects (domain/engine/settings.md, 2).
     Rules(Box<Rules>),
+    /// A returned stock model moves its number in every live project policy.
+    ModelsMoved(Box<ModelMoves>),
     /// Restore an existing policy under its own ceiling, independently of new rules.
     Restore { project: u32, policy: Policy },
     /// Add or replace a policy after bounded validation; refusal leaves the prior entry intact.
@@ -192,12 +194,12 @@ impl Domain {
     }
 }
 
-/// Apply one root-issued `event` to `domain` and append exactly one terminal policy fact to the
-/// uncapped `out` queue. Refusal preserves the previous policy, and the root owns persistence.
+/// Apply one root-issued `event`. Individual project mutations append a terminal fact to `out`;
+/// deployment-wide changes emit nothing. Refusal preserves the previous policy.
 pub fn step(domain: &mut Domain, event: Event, out: &mut Queue<PolicyFact>) {
     // Rules are startup configuration as well as an ordinary replacement; neither loads a policy.
     match &event {
-        Event::Rules(_) | Event::Restore { .. } => {}
+        Event::Rules(_) | Event::ModelsMoved(_) | Event::Restore { .. } => {}
         Event::Policy { .. } | Event::Dropped { .. } => {
             if domain.start == Start::NotStarted {
                 domain.start = Start::Linked;
@@ -228,6 +230,9 @@ pub fn step(domain: &mut Domain, event: Event, out: &mut Queue<PolicyFact>) {
         Event::Rules(_) => {
             assert!(domain.failure.is_none(), "authority failed start cannot mutate configuration");
         }
+        Event::ModelsMoved(_) => {
+            assert!(domain.start == Start::Linked && domain.failure.is_none(), "models move after successful link");
+        }
         Event::Policy { project, policy } => {
             assert!(
                 domain.start == Start::Linked && domain.failure.is_none(),
@@ -250,6 +255,7 @@ pub fn step(domain: &mut Domain, event: Event, out: &mut Queue<PolicyFact>) {
             assert!(valid_rules(&rules, &domain.limits), "replacement rules validated at admission");
             domain.rules = *rules;
         }
+        Event::ModelsMoved(moves) => models_moved(domain, &moves),
         Event::Policy { project, policy } | Event::Restore { project, policy } => {
             match domain.policies.insert(project, policy) {
                 Ok(previous) => match previous {
@@ -272,6 +278,25 @@ pub fn step(domain: &mut Domain, event: Event, out: &mut Queue<PolicyFact>) {
             out.push(PolicyFact::Dropped { project, existed });
         }
     }
+}
+
+fn models_moved(domain: &mut Domain, moves: &ModelMoves) {
+    let mut projects = List::with_capacity(domain.policies.len());
+    for (&project, _) in &domain.policies {
+        projects.push(project).expect("bounded project policies");
+    }
+    for &project in &projects {
+        let policy = domain.policies.get_mut(&project).expect("live project policy");
+        policy.ceiling.models = moved_models(moves, policy.ceiling.models);
+        for role in &mut policy.roles {
+            role.authority.models = moved_models(moves, role.authority.models);
+        }
+    }
+}
+
+fn moved_models(moves: &ModelMoves, before: Models) -> Models {
+    let after = moves.models(ops::Models::from_parts(before.bits(), before.is_all()));
+    Models::from_parts(after.bits(), after.is_all())
 }
 
 /// Check a policy before a settings value is admitted; allocates nothing.

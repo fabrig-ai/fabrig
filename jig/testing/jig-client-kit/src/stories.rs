@@ -201,6 +201,7 @@ pub fn task() -> Task {
         received: skein_lib::List::with_capacity(0),
         received_count: 0,
         chip: Chip {
+            name: None,
             task: 9,
             title: DocumentText::complete(text(b"Chat nine")),
             executor: ChipExecutor::Agent { charter: 1, scope: None },

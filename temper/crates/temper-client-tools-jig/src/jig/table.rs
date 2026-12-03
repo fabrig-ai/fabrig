@@ -279,6 +279,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"PATH",
     b"DIR",
     b"TEXT",
+    b"WORDS",
     b"REASON",
     b"KEY",
     b"GROUP",

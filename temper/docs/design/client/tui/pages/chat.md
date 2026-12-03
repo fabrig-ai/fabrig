@@ -39,8 +39,9 @@ Illustrative (the request's 03, with the look request
   look request `tui-chat-title-below` (2026-11-08) moved it there from a
   top line, freeing the screen's first row for the conversation; no
   "✦" goes with it.
-  - *The title:* the chat's short heading as the browser's bar shows it
-    (`../../pages/chat/README.md`, 1, *A chat's heading is short*; `shared::heading`), cut to at
+  - *The title:* the chat's short heading as the browser's bar shows it,
+    its name where it has one (`../../pages/chat/README.md`, 1, *A
+    chat's heading is short*, *A chat's name*; `shared::heading`), cut to at
     most 20 characters: whole where it has 20 or fewer; else its words
     from the start, as many as fit with "…" after them in 20, its
     trailing spaces dropped, then "…" ("What can you tell…"); where its
@@ -139,8 +140,10 @@ Illustrative (the request's 03, with the look request
     lists are numbered, as skein's reader orders them, and a table's
     columns line up, two columns in with the other blocks, ruled and its
     head bold (skein's `ui/screen.md`, 5.5), so that the chat reads as
-    its mockups do (the user's request of 2026-12-01). The words being
-    written are read inside the same group;
+    its mockups do (the user's request of 2026-12-01); a heading, of any
+    level, is its words alone, bold, without its `#`s (`../theme.md`, 2,
+    *Its headings*). The words being written are read inside the same
+    group, a heading among them drawn the same while it grows;
     - *Its blocks stand apart* (the user's request of 2026-12-01: "the
       spacing is often a bit tight"): the group carries `tui-spaced`
       too, as the conversation's list does, so that one blank row stands
@@ -504,6 +507,29 @@ Illustrative (the request's 03, with the look request
     it, keeps its closed foot (*The foot*, above): the person didn't ask
     to leave, and may read how it ended (the request left this to the
     designer).
+- **Renaming** (the user's request of 2026-12-02: "`/rename` also works
+  inside a chat"): `/rename`, the TUI's own, offered on a chat where its
+  bar offers Rename (`../../pages/chat/README.md`, 1, *Renaming a
+  chat*), pressed or sent whole, opens the root's rename of the chat, as
+  the browser's Rename does: the box holds the chat's name to edit, its
+  name where it has one, else its heading's short form, the caret at its
+  end, and while the box is empty its placeholder says "New name for TN
+  · Enter renames · Esc keeps it", TN the chat's number. The words the
+  box held are kept aside and come back after, as leaving a box keeps
+  them (`README.md`, 1, *Its words kept*).
+  - *While renaming,* the box's words are the name: no command's list
+    opens and nothing is sent as a message, words that begin with "/"
+    among them. Enter renames, the rename's save: an empty name, or one
+    unchanged, sends nothing and ends the rename, keeping the name. Esc
+    keeps the name: the rename ends, nothing is sent, and no turn
+    stops. Leaving the screen ends it, sending nothing.
+  - *Answered renamed,* the rename ends, the box has its words back, and
+    the rule above the box draws the new name once the chat's chip
+    brings it. *Refused,* the rename stays, the box keeping the words,
+    and the notice says why, the refusal in the view's words
+    (`chats::outcome_text`).
+  - The same rename runs on the launchpad from a chat's row
+    (`launchpad.md`, 7, *On a chat's row*).
 
 ## 2. The chat's question
 

@@ -188,6 +188,7 @@ impl World {
                 funder: None,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    name: None,
                     tracked: None,
                     addressed: None,
                     instructions: None,

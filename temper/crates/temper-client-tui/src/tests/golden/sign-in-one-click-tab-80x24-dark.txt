@@ -1,5 +1,5 @@
 ╭─ temper ─────────────────────────────────────────────────────────────────────╮
-│ ## Sign in this terminal to dev.fabrig.ai                                    │
+│ Sign in this terminal to dev.fabrig.ai                                       │
 │ A tab opened in your browser: press Approve there.                           │
 │ The code there is WDJB-MJHT.                                                 │
 │ The code expires in 10 min.                                                  │
@@ -24,12 +24,12 @@
  ● Signed out                                                    Ctrl+C to quit
 --
 aaabbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.cccccccccccccccccccccccccccccccccccccc.......................................a
 a..............................................................................a
 a..............................................................................a
+a.ddddddddddddddddddddddddddd..................................................a
 a..............................................................................a
-a.ccccccccccccccccccccccccccc..................................................a
-a..............................................................................a
-a.ddddddddddddddddddddd........................................................a
+a.eeeeeeeeeeeeeeeeeeeee........................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
@@ -46,10 +46,12 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
 ................................................................................
-.dddddddddddd....................................................cccccccccccccc.
+.ffffffffffff....................................................dddddddddddddd.
 --
 a: fore #6A655C
-b: fore #E08A68 bold
-c: fore #9A9388
-d: fore #E08A68
+b: fore #B1B9F9 bold
+c: bold
+d: fore #9A9388
+e: fore #B1B9F9
+f: fore #F28B82
 no cursor

@@ -4,8 +4,8 @@ use temper_client_domain::{Limits as Domain, pages::chat::ACCEPTS};
 
 pub const BOX_LOG: u32 = 50;
 pub const LOG_LINE: u32 = 512;
-// Nineteen commands and eight keys.
-pub(crate) const HELP_LINES: u32 = 27;
+// Twenty commands and eight keys.
+pub(crate) const HELP_LINES: u32 = 28;
 pub const STEP: u32 = 64;
 pub const STARTING: u32 = 4;
 pub const WALK: u32 = 64;

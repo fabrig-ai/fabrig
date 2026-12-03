@@ -138,6 +138,7 @@ pub(crate) fn amend_preflight_in(
         llm: None,
         release: None,
         reason: Box::new([]),
+        name: None,
     };
     amendment_admit_in(
         core,
@@ -439,6 +440,9 @@ pub(crate) fn amendment_admit_places_in(
     if !role_policy.requests.allows(authority::RequestKind::Amend) && !standing {
         return Err(people::Refusal::Role { held: Some(role) });
     }
+    if let Some(name) = &amendment.name {
+        amendment_name(person, context.requester, name)?;
+    }
     if let Some(dependencies) = &amendment.dependencies {
         amendment_dependencies(core, party, context.dependencies, dependencies, depth, admission, places)?;
     }
@@ -490,10 +494,27 @@ pub(crate) fn amendment_admit_places_in(
     let checked = authority::check_request_with_standing(&core.authority, &ask, standing, &mut findings);
     match checked.answer {
         authority::Answer::Allow => Ok(stop_run),
+        authority::Answer::Propose if amendment.name.is_some() => Err(people::Refusal::NotOffered),
         authority::Answer::Propose => Err(core.request_refusal(&ask, checked.answer, &mut findings)),
         authority::Answer::Wait | authority::Answer::Refuse => {
             Err(core.request_refusal(&ask, checked.answer, &mut findings))
         }
+    }
+}
+
+fn amendment_name(person: u64, requester: tasks::Party, name: &[u8]) -> Result<(), people::Refusal> {
+    match requester {
+        tasks::Party::Person(requester) => {
+            if person != requester {
+                return Err(people::Refusal::NotRequester { person: requester });
+            }
+        }
+        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => return Err(people::Refusal::NotOffered),
+    }
+    match jig_domain_contract::ops::task_name_rule(name) {
+        Ok(Some(rule)) => Err(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Name(rule) }),
+        Ok(None) => Ok(()),
+        Err(_) => Err(people::Refusal::Limit { which: people::LimitKind::Words }),
     }
 }
 

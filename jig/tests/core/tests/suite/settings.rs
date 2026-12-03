@@ -202,31 +202,90 @@ fn a_default_charter_names_the_deployments_model_for_a_left_out_default() {
     }
 }
 
-#[test]
-fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
-    use jig_domain_tasks as tasks;
+mod stock_return;
 
-    const OWN: u32 = 64;
-    const STOCK: u32 = 9;
-    const INDEX: u8 = 63;
+const COLLISION_OWN: u32 = 64;
+const COLLISION_STOCK: u32 = 9;
+const COLLISION_INDEX: u8 = 63;
+
+fn stock_collision(default_effort: &[u8]) -> (World, root::Config, settings::CatalogueModel) {
     let (mut config, limits) = configuration();
     config.core.defaults.charters[0].rest = true;
     config.core.defaults.charters[0].policy.resume = false;
     let mut own = config.core.defaults.models[0].clone();
-    own.number = OWN;
+    own.number = COLLISION_OWN;
     own.model.name = b"new-stock-model".as_slice().into();
     own.model.efforts = Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
-    own.model.effort = Some(b"low".as_slice().into());
+    own.model.effort = Some(default_effort.into());
     own.source = settings::ModelSource::Person;
     let mut world = start_with(64, jig_core_world::clone_configuration(&config), limits);
     world.seed(Box::new([record(settings::Record::Changed {
-        setting: settings::Setting::Model(OWN),
+        setting: settings::Setting::Model(COLLISION_OWN),
         changed: settings::Changed { revision: 1, value: Some(settings::Value::Model(Box::new(own.clone()))) },
     })]));
     restart(&mut world, jig_core_world::clone_configuration(&config));
+    (world, config, own)
+}
+
+fn make_collision_task(
+    world: &mut World,
+    signed: u64,
+    request: u8,
+    name: &[u8],
+    effort: u8,
+    conversation: bool,
+    spend: u64,
+) -> u64 {
+    let mut chat = fixtures::chat(world, 1, b"Keep my model".as_slice().into());
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        chat.ops.get_mut(0)
+    else {
+        panic!("agent batch")
+    };
+    batch[0].budget = people::Budget::Named;
+    batch[0].flags.conversation = conversation;
+    batch[0].authority.spend = spend;
+    batch[0].authority.models = Some(people::Models::Named(1));
+    batch[0].llm = Some(people::LlmChoice {
+        later: None,
+        account: None,
+        main: people::ModelEffort { model: COLLISION_INDEX, effort: Some(effort), speed: None },
+        subagents: Box::new([]),
+    });
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
+        act: Box::new({
+            let intent = chat;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(SEED)),
+                    sign_in: signed,
+                    key: [request; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
+        models: Box::new([Box::from(name)]),
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
+        world.client_peer.as_mut().expect("client").delivered.pop().expect("task creation reply")
+    else {
+        panic!("task creation reply")
+    };
+    let people::Reply::Outcome(people::Outcome::Created { first: task, .. }) = reply else { panic!("{reply:?}") };
+    task
+}
+
+#[test]
+fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
+    use jig_domain_tasks as tasks;
+
+    let (mut world, mut config, own) = stock_collision(b"low");
 
     let signed = sign_in(&mut world);
-    let chosen = tasks::ModelEffort { model: INDEX, effort: Some(1), speed: None };
+    let chosen = tasks::ModelEffort { model: COLLISION_INDEX, effort: Some(1), speed: None };
     let task_choice = tasks::LlmChoice { later: None, account: None, main: chosen, subagents: Box::new([]) };
     let mut template = world.domain.settings().template(1).expect("chat template").clone();
     let template_choice = tasks::LlmChoice {
@@ -247,58 +306,22 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
         budget: 100,
         next: None,
     })));
-    let mut chat = fixtures::chat(&world, 1, Box::from(b"keep my model".as_slice()));
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        chat.ops.get_mut(0)
-    else {
-        panic!("agent batch")
-    };
-    batch[0].budget = people::Budget::Named;
-    batch[0].authority.spend = 20;
-    batch[0].authority.models = Some(people::Models::Named(1));
-    batch[0].llm = Some(people::LlmChoice {
-        later: None,
-        account: None,
-        main: people::ModelEffort { model: INDEX, effort: Some(1), speed: None },
-        subagents: Box::new([]),
-    });
-    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
-        act: Box::new({
-            let intent = chat;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(SEED)),
-                    sign_in: signed,
-                    key: [2; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([own.model.name.clone()]),
-    })));
-    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
-        world.client_peer.as_mut().expect("client").delivered.pop().expect("task creation reply")
-    else {
-        panic!("task creation reply")
-    };
-    let people::Reply::Outcome(people::Outcome::Created { first: task, .. }) = reply else { panic!("{reply:?}") };
-    let models = tasks::Models::Named(1 << INDEX);
+    let task = make_collision_task(&mut world, signed, 2, &own.model.name, 1, true, 20);
+    let models = tasks::Models::Named(1 << COLLISION_INDEX);
     assert_eq!(fixtures::live_row(&world, task).llm(), Some(&task_choice));
     assert_eq!(fixtures::live_row(&world, task).authority.models, models);
 
-    let stock = settings::CatalogueModel { number: STOCK, source: settings::ModelSource::Stock, ..own.clone() };
+    let stock =
+        settings::CatalogueModel { number: COLLISION_STOCK, source: settings::ModelSource::Stock, ..own.clone() };
     config.core.defaults.models = Box::new([config.core.defaults.models[0].clone(), stock]);
     config.core.settings.models = settings::catalogue::rows(&config.core.defaults.models);
     let own = settings::Value::Model(Box::new(own));
-    let stock_setting = settings::Setting::Model(STOCK);
+    let stock_setting = settings::Setting::Model(COLLISION_STOCK);
     for _ in 0..2 {
         restart(&mut world, jig_core_world::clone_configuration(&config));
         let settings = world.domain.settings();
         assert_eq!(settings.newest(), 2, "the omitted model makes no release revision");
-        assert_eq!(settings.value(settings::Setting::Model(OWN)), Some(&own));
+        assert_eq!(settings.value(settings::Setting::Model(COLLISION_OWN)), Some(&own));
         assert_eq!(settings.value(stock_setting), None);
         assert!(!world.store.rows.contains_key(&key(jig_domain_core::settings::Key::Default(stock_setting))));
         assert_eq!(settings.template(1).expect("chat template").llm.as_ref(), Some(&template_choice));

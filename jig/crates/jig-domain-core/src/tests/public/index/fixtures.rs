@@ -179,6 +179,7 @@ pub(super) fn amend_at(
             message,
             stop_run: false,
             amendment: Box::new(tasks::Amendment {
+                name: None,
                 tracked: tracking,
                 spec,
                 addressed: None,

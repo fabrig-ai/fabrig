@@ -487,3 +487,44 @@ fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
             && commit.contains(&root::Write::Erase(key(tasks::Key::Summary(task))))));
     }
 }
+
+#[test]
+fn a_cancelled_chats_name_stays_on_its_ended_and_summary_chips() {
+    use crate::operations::{naming, task_op};
+    use jig_core_world::reads;
+    use jig_domain_contract::ops::Op;
+
+    let mut world = world(4019, false);
+    world.reads = Some(reads::Parties::new(world.store.applied));
+    let task = world.task();
+    let name = b"Away mode";
+    request(&mut world, 1, task_op(naming(task, name)));
+    request(&mut world, 2, task_op(Op::Cancel { task, reason: b"close".as_slice().into(), grace: None }));
+    world.end(tasks::End::Parked, 0);
+
+    reads::ask(&mut world, 1, core::reads::Read::Task { task });
+    let core::reads::Answer::Ended(ended) = reads::latest(&world) else { panic!("ended chat") };
+    let core::reads::EndedValue::Task { document, .. } = &ended.value else { panic!("full ended chat") };
+    assert_eq!(document.chip.name.as_deref(), Some(name.as_slice()));
+    let title = document.chip.title.clone();
+
+    let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(record))) =
+        &world.store.rows[&key(tasks::Key::Ended(task))]
+    else {
+        panic!("ended record")
+    };
+    let record = record.clone();
+    read(&mut world, &record);
+    at(&mut world, &record, 31);
+    pass(&mut world);
+    assert!(!has(&world, task), "the task's full record was retired");
+    assert!(summary(&world, task));
+
+    let query = jig_test_profile::fixtures::own_tasks();
+    reads::ask(&mut world, 2, core::reads::Read::Tasks { query, live: None, ended: None });
+    let core::reads::Answer::Tasks(page) = reads::latest(&world) else { panic!("task lines") };
+    let core::reads::EndedGroup::Rows { rows, .. } = &page.ended else { panic!("ended lines") };
+    let row = rows.iter().find(|line| line.chip.number == task).expect("summary line");
+    assert_eq!(row.chip.name.as_deref(), Some(name.as_slice()));
+    assert_eq!(row.chip.title, title);
+}

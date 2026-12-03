@@ -10,6 +10,7 @@ mod all_home;
 mod builders;
 mod changes;
 mod chat;
+mod chat_name;
 mod chat_sheet;
 mod chats;
 mod composer;

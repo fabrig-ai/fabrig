@@ -627,3 +627,24 @@ fn measure_crosses_the_keyed_wire_and_answers_as_release() {
         }),
     );
 }
+
+#[test]
+fn the_core_receives_a_wire_amendments_optional_task_name() {
+    let limits = f::wire();
+    for name in [Some(b"Away mode".as_slice()), None] {
+        let w::Ask::Amend(mut wire) = f::amendment(None, b"Chat renamed") else { panic!("amendment fixture") };
+        wire.revision = None;
+        wire.change.name = match name {
+            Some(name) => Some(Box::from(name)),
+            None => None,
+        };
+        let intent = ask(w::Ask::Amend(wire), &f::models(), &limits).unwrap();
+        let [p::operations::Op::Amend { revision, change: p::operations::Amending::People { amendment, .. }, .. }] =
+            intent.ops.as_slice()
+        else {
+            panic!("one party amendment")
+        };
+        assert_eq!(*revision, 0);
+        assert_eq!(amendment.name.as_deref(), name);
+    }
+}

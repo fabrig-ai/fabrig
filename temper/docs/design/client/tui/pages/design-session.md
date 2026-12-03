@@ -94,12 +94,14 @@ at 80 by 24, the drafter's choices set aside by the "1" typed):
     (`tui-hint`); then a blank row;
   - *its sections:* the body split at each `#` and `##` line outside a
     fence (`document::sections`), each read as Markdown by skein-ui's
-    reader as an agent's text is, a blank row between two; at half,
+    reader as an agent's text is, its headings bold without their `#`s
+    (`../theme.md`, 2, *Its headings*), a blank row between two; at half,
     from the first section marked new, else from the first, those
     before it left out, since a side region shows its first rows; at
     all, every section from the first;
   - *"new":* two spaces and "new" (`tui-signal`) after the heading of
-    each section the last turn wrote, on its row. The last turn is the
+    each section the last turn wrote, on its row, inside the heading and
+    so bold too. The last turn is the
     conversation after the person's last words; its writes, each
     successful `note` or `document` call on the chat's document there
     (`document::tool_write`), in order. A first write marks every

@@ -1,6 +1,6 @@
 ❯ Plan a farewell line for hello.       │ farewell-line.md
                                         │
-  Write this up as a draft beside us.   │ #### Open questions  new
+  Write this up as a draft beside us.   │ Open questions  new
                                         │ Put the farewell line at the end of
 ✦ I wrote the farewell draft beside us. │ README.md.
   Where should the farewell line go?    │ No open questions block the work.

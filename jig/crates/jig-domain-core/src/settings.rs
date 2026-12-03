@@ -224,7 +224,8 @@ impl State {
 /// One paged restore and its connector continuations (jig/docs/design/domain/engine/settings.md, 10).
 #[derive(Hash, Debug)]
 pub(crate) struct Restoring {
-    pending: Option<Restoration>,
+    // Page state is allocated only while a party is restoring a settings revision.
+    pending: Option<Box<Restoration>>,
     groups: skein_lib::Slab<Option<RestoreGroup>>,
 }
 impl Restoring {
@@ -235,19 +236,19 @@ impl Restoring {
         }
     }
 
-    pub(crate) const fn pending(&self) -> Option<&Restoration> {
-        self.pending.as_ref()
+    pub(crate) fn pending(&self) -> Option<&Restoration> {
+        self.pending.as_deref()
     }
 
     pub(crate) fn pending_mut(&mut self) -> &mut Restoration {
-        self.pending.as_mut().expect("active restore")
+        self.pending.as_deref_mut().expect("active restore")
     }
 
     pub(crate) fn start(&mut self, pending: Restoration) {
-        self.pending = Some(pending);
+        self.pending = Some(Box::new(pending));
     }
 
-    pub(crate) fn take(&mut self) -> Option<Restoration> {
+    pub(crate) fn take(&mut self) -> Option<Box<Restoration>> {
         self.pending.take()
     }
 

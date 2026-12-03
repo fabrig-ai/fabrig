@@ -54,7 +54,7 @@ c: bold
 d: fore #8E2CF8
 e: fore #9A9388
 f: fore #6A655C
-g: fore #E08A68
-h: fore #E08A68 back #2D2C2A bold
+g: fore #B1B9F9
+h: fore #B1B9F9 back #2D2C2A bold
 i: back #2D2C2A bold
 cursor 18 2

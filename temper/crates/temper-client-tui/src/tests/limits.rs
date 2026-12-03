@@ -375,6 +375,7 @@ fn the_trees_fit_their_limits() {
                     kind: launchpad::LeftKind::Chat { session: false },
                     at: b"Fri 18:40".as_slice().into(),
                     state: b"waiting on you".as_slice().into(),
+                    closable: false,
                 })
                 .unwrap();
         }

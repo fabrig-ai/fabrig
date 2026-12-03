@@ -26,7 +26,7 @@ fn both_jig_profiles_have_usable_store_edges() {
     // The shipped store envelopes still have room for every derived row.
     for (label, name, value, commit, ops) in [
         ("small", crate::limits::small(&jig_protocol_config_fixtures::small()), 39_720_900, 398_741_298, 62_407),
-        ("standard", crate::limits::stock(&jig_protocol_config::stock()), 101_271_106, 2_023_829_874, 455_023),
+        ("standard", crate::limits::stock(&jig_protocol_config::stock()), 101_292_247, 2_023_829_874, 455_023),
     ] {
         let limits = name;
         let sizes = jig_protocol_store::sizes::check_commits(

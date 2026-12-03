@@ -13,6 +13,9 @@ use skein_lib::length::len_u64;
 #[must_use]
 pub fn amendment_bytes(amendment: &Amendment) -> Option<u64> {
     let mut total = len_u64(amendment.reason.len());
+    if let Some(name) = &amendment.name {
+        total = total.checked_add(len_u64(name.len()))?;
+    }
     if let Some(instructions) = &amendment.instructions {
         total = total.checked_add(len_u64(instructions.len()))?;
     }

@@ -1606,6 +1606,16 @@ fn left_off_lines(view: &crate::View) -> List<Box<[u8]>> {
     lines
 }
 #[test]
+fn where_you_left_off_shows_the_chats_name() {
+    let mut row = line(CHAT, b"Disconnected status", BRIEF_AT, false);
+    row.chip.name = Some(c::Text::new(b"Away mode".as_slice().into(), c::TASK_NAME_BYTES).unwrap());
+    let root = home(None, &[row]);
+    let view = build(&root, &Tui::new(f::ADDRESS));
+    let lines = left_off_lines(&view);
+    assert!(lines.get(0).expect("named chat row").starts_with("Hello   Away mode, a chat · ".as_bytes()));
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "one table checks chat ordering and the goal at each boundary")]
 fn the_left_off_chats_are_ordered_and_bounded() {
     for (name, chats, expected) in [
@@ -1722,11 +1732,17 @@ fn the_left_off_chats_are_ordered_and_bounded() {
         }
     }
 }
+const LIST_GOAL: u64 = 7;
+
 fn list_home() -> Domain {
+    list_home_with_chats(&[line(CHAT, b"Newest", 4, false), line(OLDER_CHAT, b"Older", 3, false)])
+}
+
+fn list_home_with_chats(chats: &[c::TaskLine]) -> Domain {
     home_team(
         Some(false),
-        &[line(CHAT, b"Newest", 4, false), line(OLDER_CHAT, b"Older", 3, false)],
-        &[goal(7, 2, PARTY, false)],
+        chats,
+        &[goal(LIST_GOAL, 2, PARTY, false)],
         &team::entries(),
         None,
         Address::Home { project: PROJECT },
@@ -1745,6 +1761,164 @@ fn chat_row(selected: Option<u64>) -> Option<crate::Row> {
     match selected {
         Some(task) => Some(crate::Row::Chat { task }),
         None => None,
+    }
+}
+
+fn close_rows(session_delegates: u32) -> Domain {
+    let mut chat = line(CHAT, b"Newest", 4, false);
+    chat.chip.details.details.live_delegates = 0;
+    chat.ended_at = None;
+    let mut session = chat.clone();
+    session.chip.task = OLDER_CHAT;
+    session.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
+    session.chip.details.details.live_delegates = session_delegates;
+    list_home_with_chats(&[chat, session])
+}
+
+fn slash_words(root: &mut Domain) {
+    f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"/".as_slice().into() }) });
+}
+
+#[test]
+#[expect(clippy::manual_map, reason = "the picked row is paired with its focus without a closure")]
+fn close_is_offered_only_for_a_picked_chat_without_work() {
+    use crate::{Own, Row};
+    const ROLE: u64 = 40; // Prover's row from the team fixture.
+    let mut tui = Tui::new(f::ADDRESS);
+    for (delegates, session_close) in [(0, true), (1, false)] {
+        let mut root = close_rows(delegates);
+        for in_list in [true, false] {
+            for (row, close) in [
+                (Some(Row::Chat { task: CHAT }), true),
+                (Some(Row::Chat { task: OLDER_CHAT }), session_close),
+                (Some(Row::Goal { task: LIST_GOAL }), false),
+                (Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), false),
+                (Some(Row::Role { project: PROJECT, task: ROLE }), false),
+                (Some(Row::Start { command: Own::Ask }), false),
+                (None, false),
+            ] {
+                pick(&mut tui, row, in_list);
+                let picked = build(&root, &tui).picked();
+                assert_eq!(
+                    picked,
+                    match row {
+                        Some(row) => Some((row, in_list)),
+                        None => None,
+                    }
+                );
+                assert_eq!(crate::offered_own(&root, &tui).contains(&Own::Close), close, "{row:?}");
+            }
+            slash_words(&mut root);
+        }
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test looks for a command among the rendered help lines")]
+fn rename_and_its_help_are_offered_only_on_picked_chat_rows() {
+    use crate::{Own, Row};
+    let mut root = close_rows(1); // The design session has work; it can still be renamed.
+    let mut tui = Tui::new(f::ADDRESS);
+    f::event(
+        &mut root,
+        Event::Act {
+            action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Run {
+                command: d::pages::terminal::Command::Help,
+            })),
+        },
+    );
+    for in_list in [true, false] {
+        if !in_list {
+            slash_words(&mut root);
+        }
+        for (row, offered) in [
+            (Some(Row::Chat { task: CHAT }), true),
+            (Some(Row::Chat { task: OLDER_CHAT }), true),
+            (Some(Row::Goal { task: LIST_GOAL }), false),
+            (Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), false),
+            (Some(Row::Role { project: PROJECT, task: 40 }), false),
+            (Some(Row::Start { command: Own::Ask }), false),
+            (None, false),
+        ] {
+            pick(&mut tui, row, in_list);
+            let commands = crate::offered_own(&root, &tui);
+            let notes = foot::read_notes(&root, &tui, &f::words());
+            assert_eq!(commands.contains(&Own::Rename), offered, "{row:?}");
+            assert_eq!(notes.lines.iter().any(|line| line.starts_with(b"/rename")), offered, "{row:?}");
+        }
+    }
+}
+
+#[test]
+fn close_follows_open_before_web_and_tell() {
+    use crate::{Own, Row};
+    let mut root = close_rows(0);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
+    tui.step(Told::Stage { stage: crate::BoxStage::Running, at: NOW });
+    pick(&mut tui, Some(Row::Chat { task: CHAT }), false);
+    slash_words(&mut root);
+    let view = build(&root, &tui);
+    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/tell"];
+    let mut own = List::with_capacity(u32::try_from(expected.len()).unwrap());
+    for node in view.tree().nodes() {
+        if node.role == Role::MenuItem
+            && let Some(name) = node.name.as_deref()
+            && (!own.is_empty() || name == b"/open")
+        {
+            own.push(name).unwrap();
+            if usize::try_from(own.len()).unwrap() == expected.len() {
+                break;
+            }
+        }
+    }
+    assert_eq!(own.as_slice(), expected);
+    let rename = f::find(view.tree(), Role::MenuItem, b"/rename");
+    assert_eq!(rename.description.as_deref(), Some(b"Rename this chat".as_slice()));
+    assert_eq!(crate::event(&view, rename.id, skein_ui::Act::Press), Some(crate::Event::Own { command: Own::Rename }));
+    let close = f::find(view.tree(), Role::MenuItem, b"/close");
+    assert_eq!(close.description.as_deref(), Some(b"Close this chat; it stays in Chats".as_slice()));
+    assert_eq!(crate::event(&view, close.id, skein_ui::Act::Press), Some(crate::Event::Own { command: Own::Close }));
+}
+
+#[test]
+fn the_quiet_line_names_the_picked_rows_keys() {
+    use crate::Row;
+    const COLUMNS: u16 = 120; // Room for both halves of the quiet line.
+    let root = close_rows(1);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: COLUMNS });
+    for (row, right) in [
+        (Row::Chat { task: CHAT }, "Enter opens · /rename · /close · Esc back to the box"),
+        (Row::Chat { task: OLDER_CHAT }, "Enter opens · /rename · Esc back to the box"),
+        (Row::Goal { task: LIST_GOAL }, "Enter opens · Tab sections · Esc back to the box"),
+    ] {
+        pick(&mut tui, Some(row), true);
+        let view = build(&root, &tui);
+        let tree = view.tree();
+        assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), right.as_bytes(), "{row:?}");
+    }
+}
+
+#[test]
+fn a_last_row_has_a_predecessor_unless_it_stands_alone() {
+    use crate::Row;
+    const COLUMNS: u16 = 120;
+    // Start always stands when Home has a project, so exercise the list's end with a body of chat rows alone.
+    const CHAT_ROWS: u32 = 2;
+    let root = close_rows(0);
+    let tui = Tui::new(f::ADDRESS);
+    for (include_other, next) in [(true, Some(Row::Chat { task: CHAT })), (false, None)] {
+        let mut body = launchpad::read(&root, &tui, &f::words(), NOW);
+        body.project = None;
+        body.needs = Box::default();
+        body.team.clear();
+        body.left_off.truncate(CHAT_ROWS); // Keep the two chat rows before the goal.
+        if !include_other {
+            body.left_off.swap_remove(0).expect("first chat");
+        }
+        let view = draw(body, COLUMNS, 0);
+        assert_eq!(view.adjacent_row(Row::Chat { task: OLDER_CHAT }), Some(next));
     }
 }
 
@@ -1866,6 +2040,7 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
 #[test]
 fn the_picked_left_off_row_has_its_mark_and_paint() {
     use skein_ui_screen::{Focus, Frame, Rgb, Size, render};
+    let accent = Rgb { red: 0xb1, green: 0xb9, blue: 0xf9 };
     let root = home(None, &[line(CHAT, b"Newest", 4, false)]);
     for (selected, background) in
         [(Some(CHAT), Some(Rgb { red: 20, green: 30, blue: 40 })), (Some(CHAT), None), (None, None), (Some(99), None)]
@@ -1898,10 +2073,7 @@ fn the_picked_left_off_row_has_its_mark_and_paint() {
             (Some(_) | None, Some(_) | None) => None,
         };
         assert_eq!(row[1].glyph, if selected == Some(CHAT) { '❯' } else { ' ' });
-        assert_eq!(
-            row[11].paint.fore,
-            if selected == Some(CHAT) { Some(Rgb { red: 0xe0, green: 0x8a, blue: 0x68 }) } else { None }
-        );
+        assert_eq!(row[11].paint.fore, if selected == Some(CHAT) { Some(accent) } else { None });
         for cell in &row[1..79] {
             assert_eq!(cell.paint.back, band);
         }
@@ -1909,11 +2081,7 @@ fn the_picked_left_off_row_has_its_mark_and_paint() {
         assert_eq!(row[79].paint.back, None);
         assert_eq!(
             row[18].paint.fore,
-            Some(if selected == Some(CHAT) {
-                Rgb { red: 0xe0, green: 0x8a, blue: 0x68 }
-            } else {
-                Rgb { red: 0x9a, green: 0x93, blue: 0x88 }
-            })
+            Some(if selected == Some(CHAT) { accent } else { Rgb { red: 0x9a, green: 0x93, blue: 0x88 } })
         );
     }
 }

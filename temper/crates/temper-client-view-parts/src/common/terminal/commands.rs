@@ -176,6 +176,9 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
 /// A simple chat confirmation is a list; delegate decisions keep their sheet.
 #[must_use]
 pub fn confirms(root: &Domain) -> bool {
+    if root.pages().row_close_prepared() {
+        return true;
+    }
     let Some(open) = root.pages().confirmation() else { return false };
     let Some(chat) = root.pages().chat() else { return false };
     let Some(task) = chat.task(root.client()) else { return false };

@@ -32,7 +32,13 @@ pub struct FundingOffer {
     pub after: Option<u64>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[expect(clippy::large_enum_variant, reason = "widen carries the task link and both authority documents")]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(
+        clippy::large_enum_variant,
+        reason = "the widening keeps its task link and both authority documents inline"
+    )
+)]
 pub enum ProposalAction {
     Settings(Box<super::ProposalActionSettings>),
     Batch(List<ProposedTask>),

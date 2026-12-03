@@ -471,7 +471,14 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   number, and what names it goes on naming it (jig's
   `domain/engine/settings-store.md`, 1). A charter names its first
   choices by name, so there the stock charters' `gpt-6.2-sol` is the
-  deployment's own, at its own number.
+  deployment's own, at its own number. Removing or resetting the
+  deployment's own model gives the name back: the same decision brings
+  the stock model in at its stock number with the binary's value, needing
+  no restart, and every check of the change, a project's `.temper/` files
+  and a charter's room among them, judges the settings with it present
+  (jig's `domain/engine/settings-catalogue.md`, 1). So dev.fabrig.ai's own
+  `gpt-6.2-sol`, model 39, gives way to stock model 9: what named 39
+  names 9, and a running run keeps the model it runs with until it ends.
 - **A release that changes a default** reaches every deployment that
   kept it. A setting no change is over follows the binary's default, so
   at the next start the new default makes a revision recorded as the

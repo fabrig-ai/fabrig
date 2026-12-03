@@ -273,6 +273,7 @@ fn task() -> Task {
         received: List::with_capacity(0),
         received_count: 0,
         chip: Chip {
+            name: None,
             task: 8,
             title: DocumentText::complete(text(b"chat")),
             executor: ChipExecutor::Agent { charter: 1, scope: None },
@@ -656,6 +657,7 @@ fn amendment_release_checks_the_named_hold_separately_from_the_spec() {
                     revision: Some(Revision { value: if stale_hold { 1 } else { 2 } }),
 
                     change: Box::new(Amendment {
+                        name: None,
                         llm: None,
                         addressed: None,
                         spec: Some(specification(text(b"new spec")).whole().expect("complete fixture specification")),

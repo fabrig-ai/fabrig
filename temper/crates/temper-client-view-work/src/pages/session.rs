@@ -4,8 +4,12 @@ use crate::{
     look,
     words::{Word, Words},
 };
-use skein_ui::{Builder, Role, Run, phrases::Hole};
-use temper_client_domain::{Address, Domain, pages::Act};
+use alloc::boxed::Box;
+use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
+use temper_client_domain::{
+    Address, Domain,
+    pages::{self, Act, chat_name},
+};
 
 /// Where the session's path leads.
 #[derive(Debug)]
@@ -18,6 +22,7 @@ pub enum Path {
 #[derive(Debug)]
 pub enum Heading<'a> {
     Words(&'a [u8]),
+    Rename(&'a chat_name::ChatName),
     /// A chat's: named `whole`, "TN · TITLE"; showing `short` in a browser and `numbered`,
     /// "TN · SHORT", in the terminal; with `hint`, the whole title, where it is cut.
     Chat {
@@ -74,6 +79,7 @@ pub fn top(
     b.close();
     match heading {
         Heading::Words(words) => text(b, Role::Heading { level: 1 }, words, None),
+        Heading::Rename(name) => rename_form(b, name, pages::shown(root.pages()), w, bindings),
         Heading::Chat { whole, short, numbered, hint } => {
             b.open(Role::Heading { level: 1 });
             b.name(whole);
@@ -92,6 +98,40 @@ pub fn top(
     }
     b.close();
 }
+fn rename_form(b: &mut Builder, name: &chat_name::ChatName, version: u64, w: &Words, bindings: &mut Bindings) {
+    b.open(Role::Form);
+    b.style(look::CHAT_RENAME);
+    let label = w.say(Word::Rename, &[]);
+    b.name(&label);
+    b.open(Role::TextField);
+    b.name(&label);
+    b.state(State::SubmitsOnEnter);
+    b.value(name.words(), version);
+    b.focus(0);
+    if name.sending() {
+        b.state(State::Disabled);
+    }
+    b.bind(bindings.insert(Act::ChatName(chat_name::Act::Words { words: Box::default() })));
+    b.close();
+    if let Some(refusal) = name.refusal() {
+        crate::common::chats::outcome_text(b, w, refusal, w.name_bytes);
+    }
+    for (word, act) in [(Word::Save, chat_name::Act::Save), (Word::Cancel, chat_name::Act::Cancel)] {
+        b.open(Role::Button);
+        b.name(&w.say(word, &[]));
+        if name.sending() {
+            b.state(State::Disabled);
+        }
+        let cancel = act == chat_name::Act::Cancel;
+        b.bind(bindings.insert(Act::ChatName(act)));
+        if cancel {
+            b.shortcut(Shortcut::ESCAPE);
+        }
+        b.close();
+    }
+    b.close();
+}
+
 /// Opens the bar's right part; the caller closes it.
 pub(crate) fn right(b: &mut Builder) {
     b.open(Role::Slot);

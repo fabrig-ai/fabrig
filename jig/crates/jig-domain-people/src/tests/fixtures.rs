@@ -3,6 +3,7 @@
 #[must_use]
 pub(super) fn unchanged(reason: &[u8]) -> Amendment {
     Amendment {
+        name: None,
         llm: None,
         tracked: None,
         addressed: None,

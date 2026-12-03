@@ -753,6 +753,44 @@ fn agent_markdown_tables_share_columns() {
     }
 }
 
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
+fn agent_headings_keep_their_words_and_paint_while_growing() {
+    use skein_ui_screen::{Focus, Frame, Paint, Size, render};
+    let bytes = b"Here is how:\n\n# One\n## Two\n### Three\n#### Four";
+    let size = Size { columns: 80, rows: 24 };
+    let bold = Paint { bold: true, ..Paint::NONE };
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        for growing in [false, true] {
+            let view = draw(data(Box::new([Entry::Agent { words: bytes.as_slice().into(), growing }])), None, 80);
+            let mut frame = Frame::new(size);
+            render(view.tree(), &crate::theme(scheme, None), size, &mut Focus::default(), &mut frame);
+            let printed = frame.text();
+            assert!(!core::str::from_utf8(&printed).unwrap().contains('#'));
+            frame_rows(
+                &printed,
+                "Here is how",
+                &["✦ Here is how:", "", "  One", "", "  Two", "", "  Three", "", "  Four"],
+            );
+            for heading in ["One", "Two", "Three", "Four"] {
+                let (row, _) = frame_row(&printed, heading);
+                assert_paint(&frame, row, 2, heading, bold);
+            }
+            let (last, _) = frame_row(&printed, "Four");
+            let end = &frame.row(last).unwrap()[6]; // Two columns in, after four letters.
+            assert_eq!((end.glyph, end.paint.reverse), (' ', growing));
+        }
+    }
+}
+
+fn assert_paint(frame: &skein_ui_screen::Frame, row: u16, column: usize, words: &str, paint: skein_ui_screen::Paint) {
+    let cells = frame.row(row).unwrap().get(column..).unwrap();
+    assert!(cells.len() >= words.len(), "{words}");
+    for (glyph, cell) in words.chars().zip(cells) {
+        assert_eq!(*cell, skein_ui_screen::Cell { glyph, paint }, "{words}");
+    }
+}
+
 // Enough room for the block fixtures and the composer without scrolling.
 const BLOCK_FRAME: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 40 };
 
@@ -781,7 +819,7 @@ fn agent_markdown_leaves_one_gap_only_between_blocks() {
             &[
                 "✦ Where things stand:",
                 "",
-                "  #### Milestones in flight",
+                "  Milestones in flight",
                 "",
                 "  Goal │ State",
                 "  ─────┼────────",
@@ -1109,6 +1147,41 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     let mut view = view();
     view::signed(&mut view, &view::Signed { body: view::Body::Chat(part), foot }, &mut Queue::uncapped());
     view
+}
+
+#[test]
+fn pane_headings_keep_their_bold_paint_under_the_new_mark() {
+    use d::pages::chat::document::Mode;
+    use skein_ui_screen::{Focus, Frame, Paint, Size, render};
+    let size = Size { columns: 80, rows: 24 };
+    let bold = Paint { bold: true, ..Paint::NONE };
+    let marked = "4. Snapshots and state transfer";
+    for mode in [Mode::Split, Mode::Draft] {
+        let view = pane_golden(mode, size.columns, false);
+        for scheme in [Scheme::Dark, Scheme::Light] {
+            let theme = crate::theme(scheme, None);
+            let [_, _, _, _, (_, accent), ..] = crate::theme::palette(scheme);
+            let signal = Paint { fore: Some(accent), ..bold };
+            let mut frame = Frame::new(size);
+            render(view.tree(), &theme, size, &mut Focus::default(), &mut frame);
+            let printed = frame.text();
+            for heading in ["Raft to vsr", marked, "5. What changes for users"] {
+                if mode == Mode::Split && heading == "Raft to vsr" {
+                    continue;
+                }
+                let (row, line) = frame_row(&printed, heading);
+                let (start, words) = match line.split_once("│ ") {
+                    Some((before, words)) => (before.chars().count() + 2, words),
+                    None => (0, line),
+                };
+                assert_eq!(words.strip_prefix(heading), Some(if heading == marked { "  new" } else { "" }));
+                assert_paint(&frame, row, start, heading, bold);
+                if heading == marked {
+                    assert_paint(&frame, row, start + marked.len(), "  new", signal);
+                }
+            }
+        }
+    }
 }
 
 #[expect(
@@ -1672,7 +1745,7 @@ fn the_ended_run_bolds_only_the_count_digits() {
 }
 
 #[test]
-fn the_failed_runs_description_keeps_its_signal_paint() {
+fn the_failed_runs_description_takes_the_alarm_paint() {
     let root = ended_run(&[call(1, b"settings", b"{}", true)]);
     let frame = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN);
     let printed = frame.text();
@@ -1682,10 +1755,10 @@ fn the_failed_runs_description_keeps_its_signal_paint() {
     let start = prefix.chars().count();
     let end = start + expected.chars().count();
     let cells = frame.row(row).unwrap();
-    let palette = crate::theme::palette(Scheme::Dark);
+    let alarm = skein_ui_screen::Rgb { red: 0xf2, green: 0x8b, blue: 0x82 };
     assert_eq!(words.strip_prefix(prefix), Some(expected));
     for cell in &cells[start..end] {
-        assert_eq!(cell.paint.fore, Some(palette[4].1));
+        assert_eq!(cell.paint.fore, Some(alarm));
     }
 }
 

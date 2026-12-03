@@ -108,6 +108,7 @@ impl Read {
             w::Fact::Chip(w::ChipRow {
                 parent: None,
                 value: w::ChipFields {
+                    name: None,
                     task: CHAT,
                     title: w::DocumentText { bytes: TITLE.into(), cut: false },
                     executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7, scope: None }),

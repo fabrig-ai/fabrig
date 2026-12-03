@@ -76,6 +76,7 @@ tasks family's `Stored::Summary(Box<TaskSummary>)` at
     retention class), tracked priority and executor;
   - its title: the first line of its spec's words, at most 256 bytes,
     cut at a character's boundary, and whether it was cut;
+  - its name, whole and at most 256 bytes, or none if it was never named;
   - its ending, as the chip shows it: done, failed or cancelled (with
     who cancelled and when); the result's kind; and its words (a
     report's words, a change's title, a verdict's code and words, an
@@ -89,8 +90,11 @@ tasks family's `Stored::Summary(Box<TaskSummary>)` at
     activity's last position;
   - its result's position and its last reply, so its requester's read
     state can be judged once the full record has gone.
-- **Its size:** at most 1 KiB encoded at its texts' bounds; a test holds
-  the bound against the schema.
+- **Its size:** at most 1.25 KiB (1,280 bytes) encoded at its texts' bounds;
+  a test holds the bound against the schema. The name is the person's and
+  outlives the full record, like the title, so it is kept whole. Only the
+  worst case grows: rows are stored at their real length and the restart
+  does not load them.
 - **Written when the task ends,** in the decision that ends it, beside
   `Stored::Ended` (`../../domain/tasks/README.md`, section 3), by
   `TaskSummary::of(&TaskRecord)`. It is never rewritten.
