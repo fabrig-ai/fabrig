@@ -38,7 +38,6 @@ pub fn decode(kind: u32, bytes: &[u8], bounds: &Bounds) -> Option<settings::Size
                 approvals: bounds.approvals,
                 field_bytes: 0,
                 checks: 0,
-                contexts: 0,
                 refusal_bytes: 0,
             })?;
             let record = v1::LandingRule::decode(&limits, &mut reader).ok()?;

@@ -440,6 +440,33 @@ fn approved_and_failed_results_show_only_their_supplied_owner_payloads() {
     goldens.check(&tree);
 }
 
+#[test]
+fn result_cards_draw_excerpts_without_shortening_the_result() {
+    let (domain, _) = start();
+    let value = ResultValue::OwnerVerdict {
+        verdict: 7,
+        words: DocumentText::complete(text(b"")),
+        fields: list([ResultField {
+            name: b"wide-name-tail".as_slice().into(),
+            value: b"long-value-tail".as_slice().into(),
+        }]),
+    };
+    let approved = ResultValue::Approved { state: b"approved-state".as_slice().into(), words: None };
+    let mut builder = Builder::new(&limits());
+    builder.open(Role::Page);
+    let mut bindings = JigBindings::new(64, 8);
+    for value in [&value, &approved] {
+        cards::result::value_nodes(&mut builder, &domain.view(), value, words(), &mut bindings);
+    }
+    builder.close();
+    let tree = builder.finish();
+    let runs: Vec<_> = tree.nodes().iter().flat_map(|node| &node.text).map(|run| run.text.as_ref()).collect();
+    assert!(runs.contains(&b"wide-nam".as_slice()));
+    assert!(runs.contains(&b"long-val".as_slice()));
+    assert!(runs.contains(&b"approved".as_slice()));
+    assert_eq!(runs.iter().filter(|run| **run == "…".as_bytes()).count(), 3);
+}
+
 fn specification(words: Text) -> SpecificationDocument {
     SpecificationDocument::complete(Specification {
         asks: false,

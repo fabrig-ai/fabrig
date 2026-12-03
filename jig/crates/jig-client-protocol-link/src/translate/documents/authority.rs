@@ -27,7 +27,7 @@ pub(crate) fn authority_executor_fields(value: &w::AuthorityExecutor) -> c::Auth
 }
 
 pub(crate) fn delegation_fields(value: &w::Delegation, limits: &Limits) -> Result<c::Delegation, w::Problem> {
-    if value.kinds.len() > limits.client().authority {
+    if value.kinds.len() > limits.receiving().delegation_kinds {
         return Err(too_large());
     }
     let mut list0 = List::with_capacity(value.kinds.len());
@@ -62,7 +62,10 @@ pub(crate) fn authority_fields(value: &w::Authority, limits: &Limits) -> Result<
         None => None,
     };
     Ok(c::Authority {
-        models: crate::translate::model_sets::decode(value.models.as_ref())?,
+        models: crate::translate::model_sets::decode(
+            value.models.as_ref(),
+            limits.receiving().model_set_names_names_item,
+        )?,
         tools: value.tools,
         grants: grant_piece(&value.grants, limits, limits.client().authority)?,
         delegation: delegation_fields(&value.delegation, limits)?,

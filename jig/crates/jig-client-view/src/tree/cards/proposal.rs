@@ -21,7 +21,7 @@ pub(crate) fn proposed_task(
     words.text(b, JigPhrase::BatchTask, &[Hole::Number(task.number)]);
     crate::tree::fragments::specification::document(b, &task.spec, words);
     crate::tree::fragments::proposed_task::executor(b, task.executor, words);
-    crate::tree::fragments::proposed_task::contract(b, &task.contract, words, bindings);
+    crate::tree::fragments::proposed_task::contract(b, &task.contract, words, bindings, rows);
     crate::tree::fragments::proposed_task::authority(b, task, words, text_limit, rows);
     words.text(b, JigPhrase::Budget, &[Hole::Amount(task.budget)]);
     crate::tree::fragments::proposed_task::funder(b, task.funder, words);
@@ -52,7 +52,7 @@ pub fn amendment(b: &mut Builder, change: &Amendment, words: &Words, bindings: &
         address_change(b, to, words);
     }
     if let Some(spec) = &change.spec {
-        crate::tree::fragments::specification::specification(b, spec, words);
+        crate::tree::fragments::specification::specification(b, spec, words, text_limit);
     }
     if let Some(text) = &change.instructions {
         skein_ui::markdown::read(text.bytes(), 2, b);

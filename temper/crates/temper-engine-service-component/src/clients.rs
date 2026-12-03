@@ -1033,7 +1033,6 @@ fn forge_public_kinds() -> [kit::public::PublicKind; 3] {
         approvals: v1::CEILINGS.landing_rule_approvals,
         field_bytes: v1::CEILINGS.adoption_owner,
         checks: v1::CEILINGS.adopt_checks,
-        contexts: v1::CEILINGS.rule_contexts,
         refusal_bytes: v1::CEILINGS.core_refused_refusal,
     };
     let [change, landings, landing] = wire::public_bounds(&bounds);

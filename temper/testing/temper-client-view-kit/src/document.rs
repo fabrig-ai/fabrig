@@ -84,13 +84,23 @@ pub fn document_root(body: Option<&[u8]>, mode: Mode, outcomes: &[&str], state: 
     activity_root(body, mode, activity(outcomes), state)
 }
 
+#[must_use]
+pub fn activity_root(body: Option<&[u8]>, mode: Mode, activity: c::ActivityPage, state: ProposalState) -> d::Domain {
+    activity_root_at_limits(body, mode, activity, state, limits())
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "the fixture pumps the task, document and departed proposal through their public events"
 )]
 #[must_use]
-pub fn activity_root(body: Option<&[u8]>, mode: Mode, activity: c::ActivityPage, state: ProposalState) -> d::Domain {
-    let limits = limits();
+pub fn activity_root_at_limits(
+    body: Option<&[u8]>,
+    mode: Mode,
+    activity: c::ActivityPage,
+    state: ProposalState,
+    limits: d::Limits,
+) -> d::Domain {
     let drafts = state == ProposalState::DraftOffered
         || state == ProposalState::EndedDraftOffered
         || state == ProposalState::UnsendableDraftOffered;

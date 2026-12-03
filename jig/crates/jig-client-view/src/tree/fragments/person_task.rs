@@ -87,7 +87,13 @@ pub fn render(b: &mut Builder, client: &Borrowed<'_>, value: &PersonTask, words:
     if value.cut {
         text(b, words, P::Cut, &[]);
     }
-    crate::tree::fragments::proposed_task::contract(b, &value.contract, words, bindings);
+    crate::tree::fragments::proposed_task::contract(
+        b,
+        &value.contract,
+        words,
+        bindings,
+        client.client.domain_limits().rows,
+    );
     b.close();
 }
 fn controls(
@@ -159,7 +165,7 @@ pub fn form(
     words: &Words,
     bindings: &mut JigBindings,
 ) {
-    crate::tree::fragments::proposed_task::contract(b, contract, words, bindings);
+    crate::tree::fragments::proposed_task::contract(b, contract, words, bindings, client.client.domain_limits().rows);
     controls(b, client, object, contract, words, bindings);
 }
 /// One shared native card and original keyed answer, without a pending ending.

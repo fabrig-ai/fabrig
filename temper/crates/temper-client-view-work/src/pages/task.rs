@@ -415,7 +415,11 @@ pub(crate) fn state(b: &mut Builder, state: State, words: &Words) {
         State::WaitingForNews => (words.say(Word::WaitingForNews, &[]), look::STATUS_WAITING),
         State::Running => (words.say(Word::Running, &[]), look::STATUS_ACTIVE),
         State::Writing => (words.say(Word::Writing, &[]), look::STATUS_ACTIVE),
-        State::Tool(tool) => (words.say(Word::RunningTool, &[Hole::Name(tool)]), look::STATUS_ACTIVE),
+        State::Tool(tool) => {
+            let tool = if skein_lib::bytes::is_utf8(&tool) { tool } else { skein_lib::bytes::utf8_replaced(&tool) };
+            let shown = skein_lib::bytes::utf8_prefix(&tool, skein_lib::usize_of(words.name_bytes));
+            (words.say(Word::RunningTool, &[Hole::Name(copy_of(shown))]), look::STATUS_ACTIVE)
+        }
         State::Ended(status) => {
             let phase = match status {
                 c::TaskStatus::Done => c::Phase::Done,

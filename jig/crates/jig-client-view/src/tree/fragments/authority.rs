@@ -31,6 +31,9 @@ fn text(b: &mut Builder, words: &Words, phrase: AuthorityPhrase, holes: &[Hole])
     let saying = words.book().say(words.language(), phrase.id(), holes).expect("checked authority words and facts");
     b.text(Run::Plain, &saying.text);
 }
+pub(crate) fn more_held(b: &mut Builder, words: &Words) {
+    text(b, words, AuthorityPhrase::Cut, &[]);
+}
 fn number(b: &mut Builder, words: &Words, phrase: AuthorityPhrase, value: u64) {
     text(b, words, phrase, &[Hole::Number(value)]);
 }
@@ -49,7 +52,7 @@ pub(crate) fn pattern(b: &mut Builder, words: &Words, value: &Pattern, text_limi
         b,
         value.segments.as_slice(),
         words,
-        crate::words::literal_segment::PathDisplay { text: text_limit, reserved, keep_last: false },
+        crate::words::literal_segment::PathDisplay { text: text_limit, reserved, keep_last: false, bound_items: false },
     );
     match &value.last {
         PatternEnd::Exact(bytes) => {

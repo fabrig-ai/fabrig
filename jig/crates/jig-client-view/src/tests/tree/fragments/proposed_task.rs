@@ -123,10 +123,44 @@ fn exact_contracts_keep_approval_state_verdict_fields_and_each_result_bound() {
         },
         TaskContractDocument::Change { connector: u16::MAX, kind: u16::MAX, words: u32::MAX },
     ] {
-        proposed_task::contract(&mut b, &contract, words, &mut bindings);
+        proposed_task::contract(&mut b, &contract, words, &mut bindings, CLIENT.client.rows);
     }
     let tree = finish(b);
     goldens.check(&tree);
+}
+
+#[test]
+fn wide_contracts_cut_only_what_the_view_draws() {
+    let words = words();
+    let mut b = builder();
+    let mut bindings = JigBindings::new(16, 8);
+    let part =
+        Part { connector: 1, kind: PartKind::Resource, key: PartKey::Path(list([b"resource-tail".as_slice().into()])) };
+    for contract in [
+        TaskContractDocument::Approval { state: b"approved-state".as_slice().into(), part: part.clone() },
+        TaskContractDocument::Verdict {
+            choices: list([VerdictChoice {
+                code: 7,
+                words: 0,
+                followups: 0,
+                fields: list([
+                    FieldRule { name: b"first-field".as_slice().into(), max: 0 },
+                    FieldRule { name: b"second-field".as_slice().into(), max: 0 },
+                ]),
+            }]),
+            cut: false,
+        },
+    ] {
+        proposed_task::contract(&mut b, &contract, words, &mut bindings, 1);
+    }
+    let tree = finish(b);
+    let slot = tree.nodes().iter().find_map(|node| node.slot).unwrap();
+    assert_eq!(bindings.owner_part(slot.token), Some(&part));
+    let text: Vec<_> = tree.nodes().iter().flat_map(|node| node.text.iter().map(|run| run.text.as_ref())).collect();
+    assert!(text.contains(&b"approved".as_slice()));
+    assert!(text.contains(&b"resource".as_slice()));
+    assert!(text.contains(&b"first-fi".as_slice()));
+    assert!(!text.iter().any(|text| text.starts_with(b"second")));
 }
 
 #[test]

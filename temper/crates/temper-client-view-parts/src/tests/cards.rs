@@ -1037,6 +1037,36 @@ fn catalogue_model() -> c::CatalogueEntry {
 fn model_review(value: c::CatalogueEntry) -> c::ReviewValue {
     c::ReviewValue::Value(c::SettingSet { value: c::SettingValue::Model(Box::new(value)) })
 }
+fn model_page(number: u32, edit: c::RevisionItemEdit, now: c::ReviewValue, would_be: c::ReviewValue) -> c::ReadValue {
+    let setting = c::Setting::Model(c::SettingNumber { number });
+    let mut page = settings_page(&[(setting, edit)], true);
+    let c::ReadValue::Proposal(proposal) = &mut page else { panic!("proposal") };
+    let c::ProposalAction::Settings(settings) = &mut proposal.action else { panic!("settings") };
+    let item = settings.review.as_mut().unwrap().items.get_mut(0).unwrap();
+    item.now = now;
+    item.would_be = would_be;
+    page
+}
+#[test]
+fn a_model_proposal_cuts_only_the_drawn_label() {
+    // CatalogueEntry.shown's receiving ceiling; the view has room for MODEL_SHOWN.
+    const LABEL_BYTES: usize = 4096;
+    const LABEL: &[u8] = &[b'M'; LABEL_BYTES];
+    // The fixture's joined name (2 * 64 + 1 bytes), minus the three-byte ellipsis.
+    const PREFIX: &[u8] = &[b'M'; 126];
+    let mut entry = catalogue_model();
+    let bound = u32::try_from(LABEL_BYTES).expect("catalogue bound fits u32");
+    entry.shown = Some(c::Text::new(LABEL.into(), bound).expect("catalogue label"));
+    let page = model_page(entry.number, c::RevisionItemEdit::Set, c::ReviewValue::None, model_review(entry));
+    let (root, _) = settings_root(page);
+    let said = fixtures::text(&draw_settings(&root, &settings_card(&root), false));
+    let suffix = "…: added".as_bytes();
+    let mut expected = Writer::new(PREFIX.len().checked_add(suffix.len()).expect("short label"));
+    expected.put(PREFIX).expect("measured prefix");
+    expected.put(suffix).expect("measured suffix");
+    assert!(skein_lib::bytes::find(&said, &expected.finish()).is_some(), "expected a clipped model label");
+    assert!(skein_lib::bytes::find(&said, LABEL).is_none(), "the full label is not drawn");
+}
 #[test]
 fn a_model_item_reads_as_what_it_changes() {
     for (change, expected) in [
@@ -1061,13 +1091,12 @@ fn a_model_item_reads_as_what_it_changes() {
             "added" | "withdrawn" => {}
             _ => unreachable!("named model change"),
         }
-        let setting = c::Setting::Model(c::SettingNumber { number: 4 });
-        let mut page = settings_page(&[(setting, edit.clone())], true);
-        let c::ReadValue::Proposal(proposal) = &mut page else { panic!("proposal") };
-        let c::ProposalAction::Settings(settings) = &mut proposal.action else { panic!("settings") };
-        let item = settings.review.as_mut().unwrap().items.get_mut(0).unwrap();
-        item.now = if change == "added" { c::ReviewValue::None } else { model_review(before.clone()) };
-        item.would_be = if change == "withdrawn" { c::ReviewValue::None } else { model_review(after) };
+        let page = model_page(
+            before.number,
+            edit,
+            if change == "added" { c::ReviewValue::None } else { model_review(before.clone()) },
+            if change == "withdrawn" { c::ReviewValue::None } else { model_review(after) },
+        );
         let (root, _) = settings_root(page);
         let said = fixtures::text(&draw_settings(&root, &settings_card(&root), false));
         assert!(skein_lib::bytes::find(&said, expected.as_bytes()).is_some(), "missing model change: {change}");

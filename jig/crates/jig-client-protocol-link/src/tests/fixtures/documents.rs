@@ -249,9 +249,12 @@ pub fn task_with_two_chips() -> c::Task {
     value.lineage_chips.push(chip()).unwrap();
     value
 }
-pub fn run_text_one_past_text_limit() -> w::RunText {
+// One byte past the fixture client's 32-byte text knob.
+pub const RUN_TEXT_PAST_TEXT_KNOB: &[u8] = &[b'x'; 33];
+
+pub fn run_text_past_text_knob() -> w::RunText {
     let mut parts = text_record();
-    parts.text = Box::from([b'x'; 33]);
+    parts.text = Box::from(RUN_TEXT_PAST_TEXT_KNOB);
     parts
 }
 

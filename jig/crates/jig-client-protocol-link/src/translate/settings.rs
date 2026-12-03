@@ -114,7 +114,8 @@ pub fn restore_setting_model(value: &w::SettingModel) -> Result<c::SettingModel,
             Some(item) => Some(text(item, 32)?),
             None => None,
         },
-        name: text(&value.name, 4096)?,
+        // The name's receiving bound is its wire ceiling (limits::wire).
+        name: text(&value.name, w::CEILINGS.setting_model_name)?,
         window: value.window,
         output: value.output,
         input_price: value.input_price,
@@ -741,7 +742,8 @@ pub(super) fn restore_catalogue(value: &w::CatalogueEntry) -> Result<c::Catalogu
         number: value.number,
         model: restore_setting_model(&value.model)?,
         shown: match &value.shown {
-            Some(value) => Some(text(value, 4096)?),
+            // The shown name's receiving bound is its wire ceiling (limits::wire).
+            Some(value) => Some(text(value, w::CEILINGS.catalogue_entry_shown_some)?),
             None => None,
         },
         description: match &value.description {

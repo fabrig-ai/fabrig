@@ -1,6 +1,7 @@
 # client: status
 
-2026-11-18. Where jig's code lags or departs from [README.md](README.md).
+2026-12-03. Where jig's code lags or departs from [README.md](README.md).
+
 
 
 

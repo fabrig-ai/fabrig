@@ -21,7 +21,7 @@ fn pattern(b: &mut Builder, value: &Pattern, words: &Words, text_limit: u32) {
         b,
         value.segments.as_slice(),
         words,
-        crate::words::literal_segment::PathDisplay { text: text_limit, reserved, keep_last: false },
+        crate::words::literal_segment::PathDisplay { text: text_limit, reserved, keep_last: false, bound_items: false },
     );
     b.text(Run::Plain, &label);
     crate::words::literal_segment::render(b, bytes);

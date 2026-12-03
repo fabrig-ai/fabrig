@@ -2,9 +2,11 @@ use crate::limits;
 #[test]
 fn each_ceiling_is_within_the_client_limit_it_reads_from() {
     let client = limits::client().client.domain;
-    // The 25 stock executors plus one deployment charter fit whole.
-    assert_eq!(client.authority, 26);
+    assert_eq!(client.authority, jig_client_protocol_wire::CEILINGS.delegation_kinds);
     assert_eq!(client.delegates, 80);
+    assert_eq!(client.document_bytes, u64::from(jig_client_protocol_wire::CEILINGS.owned_record));
+    assert_eq!(crate::tests::fixtures::TOO_LARGE, client.document_bytes + 1);
+    assert_eq!(limits::RESULT_BYTES, 6_292_480);
     assert_eq!(limits::ROWS, client.rows, "a page's rows are the client's rows per window");
     assert_eq!(limits::PART, 65_536, "a page holds 64 KiB");
     assert_eq!(client.text, limits::CLIENT_TEXT, "the client's text keeps its own bound");

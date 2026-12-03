@@ -39,9 +39,9 @@ terminal's, whose window shows two rows:
 | calls in flight | `tools.rows`; a call past it is refused at once with `call limit`, exit 1 |
 | a result's text | 80 KiB: a page, and the 16 KiB a result keeps beside it |
 | a page: a turn's part, and the source one `task text` page holds | 64 KiB, 65,536 source bytes |
-| a result's bytes, as JSON | one document's bytes six times, and 1 KiB: JSON may spend six bytes on one source byte, so a page's JSON fits |
+| a result's bytes, as JSON | 1 MiB six times, and 1 KiB: JSON may spend six bytes on one source byte, so a page's JSON fits |
 | the client's text, `jig-client`'s `text` and `turn_text`; an act's words and a model's or effort's name, checked before sending | 32 KiB. jig's wire takes at most 64 KiB of it (`task_text_words`), short of a page with its lines; `task text` joins the engine's chunks, so a page needs no more |
-| one document, the client's `document_bytes` | 1 MiB |
+| one document, the client's `document_bytes` | 16 MiB, the wire's ceiling (`../README.md`, 2) |
 | project memberships in `me` | 9, covering the Small and Standard deployment profiles |
 | a path's segments; an authority's entries | 9; 12, as the terminal's (`../view.md`, 4) |
 | the link's deadline: the engine unreachable, or a call's request or answer unheard | 30 s |
@@ -57,7 +57,7 @@ The client's other limits are the terminal's (`../README.md`, section 2).
 The mandatory `me` frame takes every membership the deployment may serve
 (jig's `client/domain/contract/documents.md`, 1), including a project just made.
 Its project list grows as it fills up to nine entries; the whole document
-keeps its 1 MiB wire bound. Templates and models keep their per-project
+keeps its 16 MiB wire bound. Templates and models keep their per-project
 bounds. Raising the membership count reserves no storage for absent
 memberships.
 

@@ -277,22 +277,53 @@ temper-client-journeys-tool     crates/temper-client-journeys-tool, run by bin/t
   sum. The client reads no configuration: its only inputs are its two
   arguments (`../protocol/configuration/README.md`, section 7).
 
-The native terminal, the browser and `temper ctl` receive sixteen entries
-in a document's short lists, including creating's complete charter and
-procedure lists, sixteen in an authority's grants and delegation kinds,
-and eighty live delegates in a chat's close. This covers `temper-box init`'s
-and the owned example's `standard` profile: its `documents.lines`
-sixteen, its grants and executors sixteen, its `tasks.delegates` eighty
-(`../protocol/configuration/stock.md`); a settings file and Ask temper's
-proposal of settings take as many grants and kinds. Each is
-a receiving capacity, independent of how many rows a screen shows. A
-charter's alternatives are none of these short lists: every client, and
-the settings form `temper ctl` and the agents' tools share
-(`temper-settings-form`), takes the wire's 63, the most an engine's
-settings admit (jig's `client/domain/client/README.md`, section 11). A list
-longer than a client receives makes its document undecodable there, and
-jig's link drops its stream on such a record: every watch ends, and the
-page reads Offline and Behind.
+The native terminal, the browser and `temper ctl` narrow a bound they
+receive below the wire's ceiling only as jig's receiving rule allows
+(jig's `client/domain/client/README.md`, section 11), each narrowing
+covering the engine's admission under temper's stock and each document
+`temper-box init` writes (`../protocol/configuration/stock.md`, 7):
+
+- **Sixteen entries** in a document's short lists, including creating's
+  complete charter and procedure lists, which the engine's
+  `documents.lines`, sixteen, bounds; in the windows a page asks for;
+  and eighty live delegates in a chat's close, the stock's
+  `tasks.delegates`. Each is a receiving capacity, independent of how
+  many rows a screen shows.
+- **512 bytes of a field's text** where the engine bounds that text at
+  or below it, as a call's identity and tool are, and in what a person
+  types.
+- **An authority's delegation kinds** take the wire's 32, below the
+  stock's 64 executor kinds; an authority's other lists stay within
+  `AUTHORITY_ENTRIES`, at least the engine's.
+- **Every other value the engine sends keeps the wire's ceiling:** a
+  live tool call's input, a task's text read in pieces, the tasks a
+  refusal names, a contract's and a result's fields and states, a
+  proposal's parameters and the reason it was rejected, a hold's reason,
+  a pattern's or a resource path's segment, a configured model's names,
+  and a charter's alternatives, 63, the most an engine's settings admit,
+  which the settings form `temper ctl` and the agents' tools share
+  (`temper-settings-form`) takes too. A document keeps the wire's 16 MiB
+  (`document_bytes`, and every list the link bounds by it): a settings
+  revision that resets many charters at once passes 1 MiB. A view that
+  shows less cuts what it draws: what a view shows of one document, and
+  a chat's window where the shell names none narrower, stay at 1 MiB
+  (`view.md`, 4). The forge side's adopted branch rules likewise keep their
+  ceilings, 64 checks of 1,024 bytes; its `checks` and `field_bytes`
+  bound what a person types and sends.
+- **The browser's small window** (`web/shell.md`, 1) narrows what it
+  shows and what its person sends, never what it reads: a note's body,
+  a run's text, a goal's words and an activity line's words keep their
+  ceilings, and the window cuts what it draws.
+
+A focused check in temper's client tests (`testing.md`, 5) holds this:
+for each bound the shells' wire and receiving narrow, under each shell
+and each of those profiles, it compares the bound with the engine's
+admission for the same quantity, and fails naming the member and both
+figures. A new narrowing names the engine bound it covers, or says it is
+a window's rows or what the client alone sends. A value past what a
+client receives makes its document undecodable there, and jig's link
+drops its stream on such a record: every watch ends, and the page reads
+Offline and Behind.
 
 ## 5. Open questions
 

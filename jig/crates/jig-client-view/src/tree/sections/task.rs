@@ -258,7 +258,13 @@ pub(crate) fn overview(b: &mut Builder, client: &Borrowed<'_>, doc: &Task, words
     crate::tree::fragments::specification::document(b, &doc.spec, words);
     crate::tree::fragments::instructions::document(b, doc.instructions.as_ref(), words);
     words.text(b, JigPhrase::ResultExpected, &[]);
-    crate::tree::fragments::proposed_task::contract(b, &doc.result_contract, words, bindings);
+    crate::tree::fragments::proposed_task::contract(
+        b,
+        &doc.result_contract,
+        words,
+        bindings,
+        client.client.domain_limits().rows,
+    );
     crate::tree::fragments::result::requester(b, doc.requester, words);
     if doc.cut {
         words.text(b, JigPhrase::TaskListsCut, &[]);
@@ -346,7 +352,7 @@ fn activity(b: &mut Builder, client: &Borrowed<'_>, doc: &Task, words: &Words, b
                 let ChipPhaseFacts { details, .. } = doc.chip.details.as_ref();
 
                 if let Some(observation) = &details.observation {
-                    crate::tree::fragments::chip::observation(b, observation, words);
+                    crate::tree::fragments::chip::observation(b, observation, words, bindings.text_limit());
                 }
             }
             if let Some(context) = &doc.context {

@@ -1,24 +1,21 @@
 family jig-client-wire 44
-# Accounts.accounts/signing, AccountLine.sources and Account.sources: jig_client_domain::Limits::document_bytes; each item is a length-prefixed piece
-# AccountLine.uses and Account.uses: jig_domain_accounts::USES (16)
-# OutcomeAccountSignInStarted.address: jig_domain_people::ADDRESS (2048 bytes).
-# TaskPage.live and EndedRows.rows: jig_client_domain::Limits::document_bytes
-# Me.projects and MeProject.templates: jig_client_domain::Limits::document_bytes
 # Envelopes carry the owner version; each end checks its served range.
-# Text fields and path/pattern item bytes: jig_client_domain::Limits::text.
-# Page rows, window rows and lists without an independent count: jig_client_domain::Limits::rows.
-# Resource path and authority pattern segment counts: jig_client_domain::Limits::segments.
-# Authority entries and amendment implications: jig_client_domain::Limits::authority.
-# Owned documents, nested length-prefixed pieces and recursive fact tables: jig_client_domain::Limits::document_bytes.
-# Create.tasks: jig_client_domain::Limits::document_bytes, capped at 1048576 bytes.
-# Charter.instructions: jig_client_domain::Limits::document_bytes, capped at 1114240 bytes.
-# Settings request pieces: jig_client_domain::Limits::ask_bytes, capped at 1114240 bytes.
-# Charter.alternatives and Overlay.alternatives: wire ceiling 63, the engine settings' alternatives bound, never rows.
-# PolicyEditTemplates.overrides, SettingModel.efforts and SettingPolicy.templates: jig_client_domain::Limits::rows, capped at 16.
-# ModelSetNames.names and SettingModel.name: jig_client_domain::Limits::text, capped at 4096 bytes.
-# SettingModel.program, effort and efforts item bytes: jig_client_domain::Limits::text, capped at 32 bytes.
-# SettingsDocument.settings: jig_client_domain::Limits::document_bytes, capped at 256 settings.
-# Account/source/sign-in item counts: jig_client_domain::Limits::accounts; their pieces share document_bytes.
+# Client text narrows fields the engine bounds within text (such as a call's identity and tool) and fields only a request carries.
+# Client long_text narrows whole outgoing bodies, not the text the engine sends.
+# Client rows narrows windows the client asks for, short lists the engine bounds within rows, and request-only lists.
+# A path or pattern's segment count and an authority's entries have their own limits, not rows.
+# The account, source and sign-in counts are independent of rows. AccountLine.uses and Account.uses keep their own bound of 16.
+# Owned.record keeps the wire's 16 MiB at the document byte ceiling; nested pieces and recursive fact tables share that room.
+# Pieces also keep any smaller record ceiling, as Create.tasks and Charter.instructions do.
+# Settings request pieces are bounded by ask_bytes, up to 1,114,240 bytes.
+# Other receiving members keep their record ceilings, including RefusalCircle.tasks and RefusalFull.tasks (tasks.circle, up to 32).
+# RunText.text keeps its own 65,536-byte wire ceiling; the engine's live views budget bounds retained run text.
+# Charter.alternatives and Overlay.alternatives keep 63, the engine settings' alternatives bound, never rows.
+# PolicyEditTemplates.overrides, SettingModel.efforts and SettingPolicy.templates hold up to 16 entries.
+# ModelSetNames.names holds up to 64 names of up to 4,096 bytes each; SettingModel.name holds up to 4,096 bytes.
+# SettingModel.program, effort and each efforts item hold up to 32 bytes.
+# SettingsDocument.settings is the record's list of up to 512 settings.
+# OutcomeAccountSignInStarted.address holds up to 2,048 bytes (jig_domain_people::ADDRESS).
 # Recursive fact parents precede children; indexes share one ordered table whose first row names the root.
 # Reads keep the engine's cursor opaque (protocol/client/README.md, section 4).
 # Unreachable is a local connection outcome; the engine sends no such record.

@@ -31,7 +31,7 @@ Task-creation revision's run policy.
 - rest:bool;Offer remaining catalogue models after named choices; default false.
 - number:u32;Same as `setting.number`.
 - name:t[32];? Setting name.
-- instructions:t[1048576];Agent's first read, before task brief.
+- instructions:t[1114240];Agent's first read, before task brief.
 - waiting:ns;Idle wait for words/news before parking.
 - resume:bool;Resume any task transcript rather than start fresh.
 - turns:u32;Most model turns; more than `reserve_turns`, else `budget` refusal.
@@ -56,14 +56,14 @@ Task-creation revision's run policy.
 Optional default replacements/added text: charters or literal instructions/parts, not both.
 Same as `charter`, replacing each default whole: `rest`, `waiting`, `resume`, `turns`, `time`, `reserve_turns`, `reserve_time`, `model`, `alternatives`, `inspect`, `modify`, `shell`, `agents`, `call_timeout`, `tools`, `hosts`, `spend`, `documents`.
 
-- instructions:t[1048576];? added text; absent=empty; excludes charters.
+- instructions:t[1114240];? added text; absent=empty; excludes charters.
 - parts:[8] charter-part;? added text; absent=empty; excludes charters.
 - charters:[4294967295] t[4294967295];Optional nonempty settings-file-relative directories replace instructions/parts; charters 5/2 only. Markdown counts in file bound.
 
 ## charter-part
 Instructions after shared text, read when run reasons meet `on`.
 - on:[14] `first|question|question_answered|question_ended|question_owed|escalation|proposal|person_stalled|result|notice|nothing_awaited|news|timer|words`;Nonempty unique names; refuses those offered to every run.
-- instructions:t[1048576];Append after shared instructions when chosen.
+- instructions:t[1114240];Append after shared instructions when chosen.
 
 ## document
 Brief file at preparation branch head.
@@ -246,7 +246,7 @@ One required task result.
 
 ## approval
 Approval of an exact state.
-- state:h[32768];Approved state; approval must return it byte for byte.
+- state:h[65536];Approved state; approval must return it byte for byte.
 - part:part;What a client shows the approval with.
 
 ## part
@@ -257,7 +257,7 @@ Connector-owned thing shown by a client.
 
 ## key
 Which thing: a one-member object.
-- path:[9] h[32768];Hex resource segments: `forge`, host, owner, repository, `branch`, branch segments.
+- path:[9] h[65536];Hex resource segments: `forge`, host, owner, repository, `branch`, branch segments.
 - number:u64;number the connector knows it by.
 
 ## report
@@ -266,7 +266,7 @@ Report in words.
 
 ## verdict
 One verdict choice and its required fields.
-- choices:[1048576] choice;choices the task gives one of.
+- choices:[16777216] choice;choices the task gives one of.
 - cut:bool;Always false: set whole.
 
 ## choice
@@ -278,7 +278,7 @@ A verdict choice.
 
 ## choice_field
 A field a verdict fills.
-- name:h[32768];name as hex, not empty.
+- name:h[65536];name as hex, not empty.
 - max:u32;most bytes of its value.
 
 ## change
@@ -393,12 +393,12 @@ One kind whose grant grants another.
 Authority: tools, models, grants, delegation, spend and deadline.
 - models:models;models its runs may use.
 - tools:u64;Engine tool bits: 1 delegate, 2 message, 4 amend/cancel/release, 8 decide/withdraw, 16 propose, 32 subscribe, 64 effect, 128 note, 256 recall, 512 forge reads, 1024 settings, 2048 asking.
-- grants:[1048576] grant;Permitted connector effects and reads on resources.
+- grants:[16777216] grant;Permitted connector effects and reads on resources.
 - delegation:delegation;delegates it may make.
 - spend:u64;most its tree may spend.
 - deadline:ns since 1970 UTC|null;latest it may end, or null for no deadline.
 - notes:u8;Note scope bits: 1 its goal, 2 its project, 4 deployment.
-- note_resources:[1048576] resource;resources it may write notes on.
+- note_resources:[16777216] resource;resources it may write notes on.
 
 ## models
 Models offered.
@@ -413,17 +413,17 @@ Leave for a connector effect or read on resources.
 
 ## pattern
 Exact `segments`, then `last`. Repository: `forge`/host/owner/repository; branch: append `branch`/segments.
-- segments:[9] h[32768];first segments, each as hex, each matched exactly.
+- segments:[9] h[65536];first segments, each as hex, each matched exactly.
 - last:last;segment after them.
 
 ## last
 Last segment: a one-member object.
-- exact:h[32768];Exactly this segment, as hex, and nothing beneath it.
-- open:h[32768];Hex segment prefix and descendants; empty covers every segment.
+- exact:h[65536];Exactly this segment, as hex, and nothing beneath it.
+- open:h[65536];Hex segment prefix and descendants; empty covers every segment.
 
 ## delegation
 The delegates a task may make.
-- kinds:[26] delegate;Who its delegates may be.
+- kinds:[32] delegate;Who its delegates may be.
 - tasks:u32;Tree's lifetime task count, not concurrent.
 - depth:u32;How far below it its tree may go; 0 allows no delegate.
 

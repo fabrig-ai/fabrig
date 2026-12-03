@@ -1,4 +1,5 @@
 //! Whole specification presentation (client/domain/contract/documents.md, 2; view.md, 10).
+use super::document_text::{preview, preview_loss};
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use skein_ui::phrases::Hole;
@@ -7,9 +8,11 @@ use skein_ui::{Builder, Run};
 use crate::Config;
 use jig_client::contract::{Parameter, ParameterDocument, Specification, SpecificationDocument};
 
-/// Show every supplied parameter and input without interpreting opaque values.
-pub fn specification(b: &mut Builder, value: &Specification, words: &Words) {
-    skein_ui::markdown::read(value.words.bytes(), 2, b);
+/// Show every parameter and input, with text within the view's preview budget.
+pub fn specification(b: &mut Builder, value: &Specification, words: &Words, text_limit: u32) {
+    let shown = preview(&value.words, text_limit);
+    skein_ui::markdown::read(shown, 2, b);
+    preview_loss(b, &value.words, shown, words);
     for parameter in &value.parameters {
         match parameter {
             Parameter::Number { name, value } => {
@@ -17,7 +20,9 @@ pub fn specification(b: &mut Builder, value: &Specification, words: &Words) {
             }
             Parameter::Bytes { name, value } => {
                 words.text(b, JigPhrase::SpecificationBytes, &[Hole::Number(u64::from(*name))]);
-                b.text(Run::Plain, value.bytes());
+                let shown = preview(value, text_limit);
+                b.text(Run::Plain, shown);
+                preview_loss(b, value, shown, words);
             }
             Parameter::Resource { name, connector, resource } => words.text(
                 b,

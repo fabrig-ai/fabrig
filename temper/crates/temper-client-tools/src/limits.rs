@@ -12,11 +12,9 @@ pub const LONG_TEXT: u32 = 131_072;
 /// jig's portable login-directory name and configured adapter-name bounds.
 pub use crate::jig::call::{PROGRAM_ADAPTER, PROGRAM_NAME};
 pub const PART: u32 = 65_536;
-pub const DOCUMENT: u64 = 1_048_576;
-/// A document's bytes can each become six JSON bytes (`\u00XX` in skein's
-/// encoder). Reserve the same 1 KiB envelope as the me window for the printed
-/// object's digest, continuation and result framing, beyond the document.
-pub const RESULT_BYTES: u64 = DOCUMENT * 6 + 1024;
+/// A result keeps 1 MiB of source at six JSON bytes per source byte
+/// (`\u00XX` in skein's encoder), plus 1 KiB for its framing.
+pub const RESULT_BYTES: u64 = 6_292_480;
 pub const DEADLINE: Duration = Duration::from_secs(30);
 /// The checkpoint act replaces the ordinary deadline (protocol/checkpoints.md, 3).
 pub const CHECKPOINT_WAIT: Duration = Duration::from_secs(600);
@@ -56,7 +54,7 @@ pub fn client() -> client::Limits {
             reads: 32, // Sixteen inbox cards, seven decisions and nine other Home/session reads.
             parts: 16,
             delegates: 80, // Live delegates in a chat's close.
-            document_bytes: DOCUMENT,
+            document_bytes: u64::from(jig_client_protocol_wire::CEILINGS.owned_record),
             records: 16,
             kept: 16,
             projects: 9, // Covers Small and Standard deployment membership capacity.

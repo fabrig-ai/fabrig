@@ -1817,6 +1817,11 @@ impl Joint {
         self.send(event);
         self.drain();
     }
+    /// Enable or inspect the link's read trace.
+    pub fn trace_reads(&mut self) -> &mut crate::component::ReadTrace {
+        self.component.read_trace.get_or_insert_with(crate::component::ReadTrace::default)
+    }
+
     /// Send a family's ask through the same component as a page, retaining its answer for the story.
     /// The synchronous caller owns the reserved attempt, outside the page's request table.
     pub fn family_request(

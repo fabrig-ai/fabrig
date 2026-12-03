@@ -1650,7 +1650,7 @@ pub const OPENING_WEIGHT: u64 = 2_880;
 pub fn thread_limits(limits: &Limits) -> jig_client::thread::Limits {
     let bytes = match limits.window_bytes {
         Some(window) => window,
-        None => limits.client.domain.document_bytes,
+        None => limits.draw_document_bytes(),
     };
     jig_client::thread::Limits {
         lines: u32::try_from(bytes.checked_div(u64::from(c::LINE_ROOM)).expect("line room is nonzero"))

@@ -6,8 +6,12 @@ pub(crate) const RELATED_WATCHES: u32 = 2;
 pub(crate) use temper_fixtures::tool_documents::PAGE_ROWS;
 /// One byte past the part bound exercises an exact continuation offset.
 pub(crate) const LONG_PART: u32 = crate::limits::PART + 1;
-/// The engine/client turn bound is one MiB, with one byte making it too large.
-pub(crate) const TOO_LARGE: u64 = crate::limits::DOCUMENT + 1;
+/// One byte past the client's document bound. A reported size, not an allocation.
+pub(crate) const TOO_LARGE: u64 = 16_777_217;
+/// One byte past the wire's carried turn bound for a single read.
+pub(crate) const TURN_TOO_LARGE: u64 = 8_388_609;
+/// Too large for an engine activity page, but can be read on its own.
+const PAGE_TURN_TOO_LARGE: u64 = 1_048_577;
 pub(crate) use temper_fixtures::tool_documents::ATTEMPT;
 pub(crate) use temper_fixtures::tool_documents::TURN_BLOCKS;
 pub(crate) const TASKS_CALL: &[&str] = &["task", "list", "--project", "1"];
@@ -34,7 +38,7 @@ pub(crate) fn task_page_with_cursor() -> c::ReadResult {
     documents::task_page_with_cursor(task_line(), waiting_goal())
 }
 pub(crate) fn activity_too_large() -> c::ReadResult {
-    documents::activity_too_large(TOO_LARGE)
+    documents::activity_too_large(PAGE_TURN_TOO_LARGE)
 }
 impl Harness {
     pub fn deliver_subject(&mut self, wanted: &client::Watchable, delivery: c::Delivery) {
@@ -151,9 +155,10 @@ pub(crate) fn composite_tree() -> c::Tree {
     documents::composite_tree(goal(TASK, c::WaitsOn::Nothing))
 }
 
-/// Four nine-segment paths can fill DOCUMENT while each segment stays at TEXT.
+/// Four nine-segment paths fill the source budget of a JSON result.
 const DOCUMENT_RESOURCES: u32 = 4;
-pub(crate) fn document_at_byte_bound() -> c::Task {
+pub(crate) const RESULT_SOURCE_BYTES: u32 = 1_048_576;
+pub(crate) fn document_at_result_source_bound() -> c::Task {
     use jig_client_protocol_wire as w;
     let client = crate::limits::client().client;
     let link = jig_client_protocol_link::Limits::new(client.domain, client.exchanges).expect("shipped link limits");
@@ -161,17 +166,16 @@ pub(crate) fn document_at_byte_bound() -> c::Task {
     parts.instructions = Some(w::DocumentText { bytes: maximally_escaped_json_text(client.domain.text), cut: false });
     parts.resources = resource_pieces(&link, 0);
     let empty = parts;
-    let payload = u32::try_from(crate::limits::DOCUMENT)
-        .expect("document bound fits")
+    let payload = RESULT_SOURCE_BYTES
         .checked_sub(empty.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
         .expect("room after framing");
     let mut parts = empty;
     parts.resources = resource_pieces(&link, payload);
     let record = parts;
     assert_eq!(
-        u64::from(record.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")),
-        crate::limits::DOCUMENT,
-        "whole encoded document at the bound"
+        record.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
+        RESULT_SOURCE_BYTES,
+        "whole encoded document at the result's source bound"
     );
     jig_client_protocol_link::translate::documents::task(record, &link).expect("document admitted by shipped limits")
 }

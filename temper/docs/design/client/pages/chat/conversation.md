@@ -279,11 +279,13 @@ measures it (skein's `ui/web/patches.md`, section 1).
   its opening whole: its initial reads go on past that weight and stop at
   the others alone (`../../tui/pages/chat.md`, 1, *Reading back*). The
   browser and the terminal keep the weight.
-- **The window** fills `document_bytes`, with no count of lines: its `lines`
-  is what its bytes hold (`thread_limits`). `Limits::window_bytes` names a
-  narrower window, of at least `long_text` and at most `document_bytes`, where
-  a bundle asks for one: the browser tier's alone (`../../web/testing.md`, 3). The
-  page's bounds are priced from `document_bytes` either way (`../../view.md`, 4). Reading
+- **The window** fills what a view shows of one document, 1,048,576 bytes,
+  with no count of lines: its `lines` is what its bytes hold (`thread_limits`).
+  `Limits::window_bytes` names a narrower window, of at least `long_text` and
+  at most that, where a bundle asks for one: the browser tier's alone
+  (`../../web/testing.md`, 3). The page's bounds are priced from what a view
+  shows either way (`../../view.md`, 4), not from `document_bytes`, the wire's
+  16 MiB the client reads a document up to. Reading
   earlier past the window lets the newest whole lines go,
   and reading later the earliest; they come back when scrolled to, and nothing
   says how many left.
@@ -479,9 +481,12 @@ terminal draw the same path.
   the held prefix incomplete until a full-origin snapshot or commitment, even
   below `long_text`; recovering the missing provisional bytes needs a read
   the thread does not ask for. Default: keep the prefix and its reading position.
-- **A turn too large for a page** (`../../view.md`, 4; `../../../draft/chat-reading.md`, 4): a turn past
-  `document_bytes` on the wire, 1,048,576 bytes, reads as too large, with no calls'
-  names (jig's `client/domain/client/README.md`, section 15). Default: its line says so,
+- **A turn too large for a page** (`../../view.md`, 4; `../../../draft/chat-reading.md`, 4): a turn whose
+  joined row exceeds the engine's read allowance (`core.load_bytes`, set by
+  `root.loads.read_bytes` in temper) reads as too large, with its size and no calls'
+  names. A carried turn can hold up to the wire's `turn_carried_bytes` ceiling,
+  8,388,608 bytes, within the client's `document_bytes` of 16,777,216 bytes (jig's
+  `client/domain/client/conversations.md`, section 2). Default: its line says so,
   and the tools read it by its parts.
 - **A Reject on a chat's card** (`../settings.md`, 2; the request `ui-chat-accept` of 2026-11-06,
   which counts Reject among the card's acts): the mock's `chat.html` draws "Accept" and

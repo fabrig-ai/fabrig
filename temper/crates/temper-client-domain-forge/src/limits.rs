@@ -3,8 +3,11 @@ use crate::forge;
 use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
 
-/// The stock's 25 executors and one deployment charter fit the shipped clients whole.
-pub const AUTHORITY_ENTRIES: u32 = 26;
+/// The wire holds 32 delegation kinds; the stock engine admits 64.
+pub const AUTHORITY_ENTRIES: u32 = jig_client_protocol_wire::CEILINGS.delegation_kinds;
+
+/// What a view draws of one document (temper/docs/design/client/view.md, 4).
+pub const DRAW_DOCUMENT_BYTES: u64 = 1_048_576;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
@@ -13,7 +16,7 @@ pub struct Limits {
     /// The uses one account row names before it says how many more. jig's
     /// `AccountCounts` bounds what the client receives; what a row draws is temper's.
     pub row_uses: u32,
-    /// A conversation's window narrower than `document_bytes` (client/pages/chat/conversation.md, 2).
+    /// A conversation's window narrower than the draw bound (client/pages/chat/conversation.md, 2).
     /// `None` everywhere but the browser tier's bundle.
     pub window_bytes: Option<u64>,
     /// How far a chat's opening reads earlier. `Weight` everywhere but the TUI's host.
@@ -29,6 +32,12 @@ pub enum Opening {
     Whole,
 }
 impl Limits {
+    /// The draw budget needs no more room than the client receives.
+    #[must_use]
+    pub fn draw_document_bytes(&self) -> u64 {
+        DRAW_DOCUMENT_BYTES.min(self.client.domain.document_bytes)
+    }
+
     /// Parts in one text, including its unsplit remainder (client/pages/chat/conversation.md, 3).
     #[must_use]
     pub const fn view_parts() -> u32 {
@@ -47,7 +56,7 @@ pub fn valid(limits: &Limits) -> bool {
         return false;
     }
     if let Some(window) = limits.window_bytes
-        && (window < u64::from(limits.client.domain.long_text) || window > limits.client.domain.document_bytes)
+        && (window < u64::from(limits.client.domain.long_text) || window > limits.draw_document_bytes())
     {
         return false;
     }

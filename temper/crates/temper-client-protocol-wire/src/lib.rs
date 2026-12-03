@@ -193,11 +193,12 @@ pub struct Bounds {
     pub approvals: u32,
     pub field_bytes: u32,
     pub checks: u32,
-    pub contexts: u32,
     pub refusal_bytes: u32,
 }
 
 /// Set the schema limits from their source fields, refusing past a ceiling.
+/// Adopted protection, made branches, first repository names and installation
+/// logins keep the wire's ceilings (temper/docs/design/client/README.md, 2).
 #[must_use]
 pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
     let limits = v1::Limits {
@@ -219,7 +220,6 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         dismiss_making_name: bounds.field_bytes,
         make_repository_org: bounds.field_bytes,
         make_repository_name: bounds.field_bytes,
-        making_made_branch: bounds.field_bytes,
         making_failed_words: 256,
         repository_making_org: bounds.field_bytes,
         repository_making_name: bounds.field_bytes,
@@ -230,7 +230,6 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         set_up_failed_why: SET_UP_WHY_BYTES,
         group_failed_why: SET_UP_WHY_BYTES,
         connected_login: bounds.field_bytes,
-        account_login: bounds.field_bytes,
         forge_row_installations: INSTALLATIONS,
         connect_stopped_why: CONNECT_WHY_BYTES,
         stopped_reason: bounds.field_bytes,
@@ -251,8 +250,6 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         first_ask_repository: bounds.field_bytes,
         first_empty_org: bounds.field_bytes,
         first_empty_repository: bounds.field_bytes,
-        first_repository_org: bounds.field_bytes,
-        first_repository_repository: bounds.field_bytes,
         adopt_owner: bounds.field_bytes,
         adopt_name: bounds.field_bytes,
         adopt_prefix: bounds.field_bytes,
@@ -260,10 +257,7 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         adopted_owner: bounds.field_bytes,
         adopted_name: bounds.field_bytes,
         adopted_landing: bounds.field_bytes,
-        rule_branch: bounds.field_bytes,
         adopt_checks: bounds.checks,
-        rule_contexts: bounds.contexts,
-        rule_contexts_item: bounds.field_bytes,
         core_refused_refusal: bounds.refusal_bytes,
         ..v1::CEILINGS
     };

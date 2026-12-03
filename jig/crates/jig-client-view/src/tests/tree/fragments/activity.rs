@@ -76,7 +76,7 @@ fn build(value: &ActivityLine, words: &Words) -> Tree {
     let limits = f;
 
     let mut b = Builder::new(&limits);
-    view::render(&mut b, value, words);
+    view::render(&mut b, value, words, &client_limits().client);
     let tree = b.finish();
     envelope(&tree, f);
     tree
@@ -84,7 +84,7 @@ fn build(value: &ActivityLine, words: &Words) -> Tree {
 fn build_word(value: &Word, words: &Words) -> Tree {
     let f = crate::tests::render_limits(&client_limits(), words).unwrap();
     let mut b = Builder::new(&f);
-    view::word(&mut b, value, words);
+    view::word(&mut b, value, words, &client_limits().client);
     let tree = b.finish();
     envelope(&tree, f);
     tree
@@ -424,6 +424,33 @@ fn owner_activity_selected_normal_language_and_full_opaque_tree_envelope_refuse_
         assert!(selected.book().capacity(phrase.id()).is_some());
     }
 }
+#[test]
+fn result_notices_draw_excerpts_and_do_not_cut_the_kept_fields() {
+    let fields = crate::tests::kit::list_in(
+        4,
+        [
+            ResultField { name: copy_of(b"very-long-name"), value: copy_of(b"very-long-value") },
+            ResultField { name: copy_of(b"second"), value: copy_of(b"") },
+            ResultField { name: copy_of(b"third"), value: copy_of(b"") },
+            ResultField { name: copy_of(b"fourth"), value: copy_of(b"") },
+        ],
+    );
+    let word = fixture(MessageKind::Result(WordResult::Verdict { code: 7, fields }));
+    let original = word.clone();
+    let tree = build_word(&word, normal_words());
+    let runs: Box<[&[u8]]> = tree.nodes().iter().flat_map(|node| &node.text).map(|run| run.text.as_ref()).collect();
+    assert_eq!(runs.iter().filter(|run| **run == b"very-lon").count(), 2);
+    assert!(!runs.contains(&b"fourth".as_slice()));
+    assert!(runs.contains(&b"More are held than shown".as_slice()));
+    assert_eq!(word, original);
+
+    let word =
+        fixture(MessageKind::Result(WordResult::Approved { state: text(b"approved-state"), words_present: false }));
+    let tree = build_word(&word, normal_words());
+    assert!(crate::tests::kit::contains(&tree, b"approved"));
+    assert!(!crate::tests::kit::contains(&tree, b"approved-state"));
+}
+
 #[test]
 fn owner_activity_checked_normal_book_rejects_missing_duplicate_wrong_number_and_wall_holes() {
     let mut language = crate::words::phrases::english::language();

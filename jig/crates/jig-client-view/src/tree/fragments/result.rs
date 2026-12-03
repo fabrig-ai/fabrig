@@ -66,7 +66,13 @@ pub fn render(
     let saying = words.book().say(words.language(), ResultPhrase::Details.id(), &[]).expect("result heading checked");
     b.name(&saying.text);
     text(b, words, ResultPhrase::Contract, &[]);
-    crate::tree::fragments::proposed_task::contract(b, &value.contract, words, bindings);
+    crate::tree::fragments::proposed_task::contract(
+        b,
+        &value.contract,
+        words,
+        bindings,
+        client.client.domain_limits().rows,
+    );
     requester(b, value.requester, words);
     crate::tree::fragments::proposed_task::executor(b, value.executor, words);
     match value.chosen_by {

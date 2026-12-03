@@ -1259,7 +1259,10 @@ fn inbox_selections(truth: &mut Truth) {
 #[test]
 fn oversized_request_is_refused_before_any_decision() {
     let mut engine = Engine::new(script(), 1).expect("valid script");
-    let words = Text::new(vec![b'x'; 4097].into_boxed_slice(), 4097).expect("producer text");
+    // Create measures Specification.words at the wire ceiling, not the scripted text knob.
+    let oversized = jig_client_protocol_wire::CEILINGS.specification_words.checked_add(1).expect("wire bound fits");
+    let words =
+        Text::new(vec![b'x'; skein_lib::usize_of(oversized)].into_boxed_slice(), oversized).expect("producer text");
     assert_eq!(
         engine.send(
             Time::ZERO,

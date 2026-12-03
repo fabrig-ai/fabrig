@@ -908,43 +908,39 @@ fn run_delivery(bytes: &[u8]) -> w::RunText {
 }
 
 #[test]
-fn a_delivery_past_a_fields_text_is_received_within_long_text() {
-    for long_text in [64, w::CEILINGS.run_text_text + 1] {
-        let base = fixtures::limits();
-        let client = jig_client_domain::Limits {
-            long_text,
-            document_bytes: u64::from(w::CEILINGS.owned_record),
-            ..*base.client()
-        };
-        let limits = Limits::new(client, base.exchanges()).unwrap();
-        let length = long_text.min(w::CEILINGS.run_text_text);
-        let mut bytes = skein_lib::bytes::zeroed(usize::try_from(length).unwrap());
-        bytes.fill(b'x');
-        let mut harness = fixtures::Harness::new(&limits);
-        harness.open(fixtures::WATCH, fixtures::application_subject());
-        harness.stream_record(&fixtures::hello_event(fixtures::HEARTBEAT));
-        let (_, name) = harness.opening();
-        let event = w::StreamEvent::Text(w::StreamText { watch: name, value: run_delivery(&bytes) });
-        harness.stream_record(&fixtures::event_bytes(&event));
-        let Some(c::Delivery::Run(value)) = harness.delivered() else {
-            panic!("run delivery within long_text");
-        };
-        assert_eq!(value.text.bytes(), bytes.as_ref());
-        assert_eq!(limits.receiving().run_text_text, length);
-        assert_eq!(limits.receiving().current_call_input, client.text);
-        assert_eq!(limits.receiving().call_input, client.text);
-    }
+fn a_delivery_at_the_wire_text_ceiling_is_received_past_long_text() {
+    let base = fixtures::limits();
+    let client = jig_client_domain::Limits {
+        long_text: 64,
+        document_bytes: u64::from(w::CEILINGS.owned_record),
+        ..*base.client()
+    };
+    let limits = Limits::new(client, base.exchanges()).unwrap();
+    let mut bytes = skein_lib::bytes::zeroed(usize::try_from(w::CEILINGS.run_text_text).unwrap());
+    bytes.fill(b'x');
+    let mut harness = fixtures::Harness::new(&limits);
+    harness.open(fixtures::WATCH, fixtures::application_subject());
+    harness.stream_record(&fixtures::hello_event(fixtures::HEARTBEAT));
+    let (_, name) = harness.opening();
+    let event = w::StreamEvent::Text(w::StreamText { watch: name, value: run_delivery(&bytes) });
+    harness.stream_record(&fixtures::event_bytes(&event));
+    let Some(c::Delivery::Run(value)) = harness.delivered() else {
+        panic!("run delivery within its wire ceiling");
+    };
+    assert_eq!(value.text.bytes(), bytes.as_ref());
+    assert_eq!(limits.receiving().current_call_input, w::CEILINGS.current_call_input);
+    assert_eq!(limits.receiving().call_input, w::CEILINGS.call_input);
 }
 
 #[test]
-fn a_delivery_past_long_text_is_refused() {
+fn a_delivery_past_the_wire_text_ceiling_is_refused() {
     let base = fixtures::limits();
     let client = jig_client_domain::Limits { long_text: 64, ..*base.client() };
     let limits = Limits::new(client, base.exchanges()).unwrap();
-    assert_eq!(translate::live::run_text(run_delivery(&[b'x'; 65]), &limits), Err(Undecodable::TooLarge));
-    let mut parts = fixtures::text_record();
-    parts.text = skein_lib::bytes::zeroed(usize::try_from(w::CEILINGS.run_text_text + 1).unwrap());
-    assert_eq!(parts.encode(limits.wire()).unwrap_err().path, w::paths::RUN_TEXT_TEXT);
+    let bytes = skein_lib::bytes::zeroed(usize::try_from(w::CEILINGS.run_text_text + 1).unwrap());
+    let record = run_delivery(&bytes);
+    assert_eq!(record.encode(limits.wire()).unwrap_err().path, w::paths::RUN_TEXT_TEXT);
+    assert_eq!(translate::live::run_text(record, &limits), Err(Undecodable::TooLarge));
 }
 
 #[test]

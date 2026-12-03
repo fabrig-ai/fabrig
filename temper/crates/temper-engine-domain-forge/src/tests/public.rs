@@ -678,7 +678,6 @@ fn the_largest_answers_fit_their_declared_bounds() {
         approvals: 1,
         field_bytes: 16,
         checks: 2,
-        contexts: 2,
         refusal_bytes: 64,
     };
     let declared = temper_client_protocol_wire::public_bounds(&bounds);

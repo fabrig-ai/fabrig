@@ -33,6 +33,9 @@ pub(crate) mod client;
 pub use borrowed::Borrowed;
 pub(crate) mod owed;
 
+// The reference UI's conversation window, independent of the receiving ceiling.
+pub(crate) const CONVERSATION_BYTES: u64 = 1_048_576;
+
 /// View deadlines: one per notice, linger and saved record, plus a tick.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Timer {
@@ -138,7 +141,7 @@ impl Ui {
             0,
             &jig_client::thread::Limits {
                 lines: client.rows,
-                bytes: client.document_bytes,
+                bytes: client.document_bytes.min(CONVERSATION_BYTES),
                 text: client.text,
                 live: client.text,
             },

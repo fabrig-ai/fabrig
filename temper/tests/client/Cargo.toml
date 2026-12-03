@@ -82,11 +82,23 @@ disallowed_macros = "deny"
 disallowed_methods = "deny"
 
 [dev-dependencies]
+jig-engine-clients-kit.workspace = true
+jig-protocol-worker-wire.workspace = true
+temper-protocol-worker-wire.workspace = true
+jig-tasks-kit.workspace = true
 serde_json.workspace = true
 settings-form.workspace = true
 temper-client-shell-cli.workspace = true
+temper-client-shell-web.workspace = true
+temper-client-view-kit.workspace = true
+temper-config-shell.workspace = true
+temper-engine-service-startup.workspace = true
+temper-service.workspace = true
+temper-service-core.workspace = true
 skein-shell.workspace = true
 skein-ui-text.workspace = true
 skein-sim.workspace = true
 jig-client-protocol-http.workspace = true
 skein-fake-forge-domain.workspace = true
+jig-protocol-config.workspace = true
+jig-protocol-store-kit.workspace = true

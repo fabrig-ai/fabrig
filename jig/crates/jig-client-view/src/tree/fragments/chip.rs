@@ -166,16 +166,26 @@ pub(crate) fn hold(b: &mut Builder, value: &ChipHold, words: &Words, bindings: &
         wall(b, words, P::HoldWaitSince, at);
     }
 }
-/// Maximum leaves for the supplied work report: three tool leaves and three
-/// independent clock leaves. No other metadata or inferred work is included.
+/// Maximum leaves for the supplied work report: three tool leaves, their cut
+/// mark and three independent clock leaves.
 #[must_use]
 pub const fn observation_nodes() -> u32 {
-    6
+    7
+}
+
+fn tool_prefix(bytes: &[u8], limit: usize) -> &[u8] {
+    if bytes.len() <= limit {
+        return bytes;
+    }
+    if skein_lib::bytes::is_utf8(bytes) {
+        return skein_lib::bytes::utf8_prefix(bytes, limit);
+    }
+    bytes.get(..limit).expect("bounded literal prefix")
 }
 
 /// Show only the supplied observation, preserving all seven work kinds and
 /// each independent clock. Channel identity remains an opaque contract fact.
-pub fn observation(b: &mut Builder, value: &ChipObservation, words: &Words) {
+pub fn observation(b: &mut Builder, value: &ChipObservation, words: &Words, text_limit: u32) {
     match &value.work {
         ChipWork::Preparing => text(b, words, P::Preparing, &[]),
         ChipWork::Starting => text(b, words, P::Starting, &[]),
@@ -183,8 +193,14 @@ pub fn observation(b: &mut Builder, value: &ChipObservation, words: &Words) {
         ChipWork::Writing => text(b, words, P::Writing, &[]),
         ChipWork::Tool { call, tool } => {
             text(b, words, P::Tool, &[]);
-            crate::words::literal_segment::render(b, call);
-            crate::words::literal_segment::render(b, tool);
+            let limit = skein_lib::usize_of(text_limit);
+            let shown_call = tool_prefix(call, limit);
+            let shown_tool = tool_prefix(tool, limit);
+            crate::words::literal_segment::render(b, shown_call);
+            crate::words::literal_segment::render(b, shown_tool);
+            if shown_call.len() != call.len() || shown_tool.len() != tool.len() {
+                words.text(b, crate::words::phrases::jig::JigPhrase::PageCut, &[]);
+            }
         }
         ChipWork::Waiting => text(b, words, P::Waiting, &[]),
         ChipWork::Ending => text(b, words, P::Ending, &[]),
@@ -321,7 +337,7 @@ pub fn render(b: &mut Builder, value: &ChipDetails, client: &Borrowed<'_>, words
         wall(b, words, P::EndedAt, at);
     }
     match &value.observation {
-        Some(value) => observation(b, value, words),
+        Some(value) => observation(b, value, words, bindings.text_limit()),
         None => text(b, words, P::Unobserved, &[]),
     }
     b.close();

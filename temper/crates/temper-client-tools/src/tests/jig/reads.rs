@@ -794,13 +794,13 @@ fn binary_paths_print_fixed_width_lowercase_hex() {
 }
 
 #[test]
-fn a_document_at_its_byte_bound_prints_its_maximal_json_escapes() {
+fn a_document_at_the_result_source_bound_prints_its_maximal_json_escapes() {
     use crate::jig::render::document::{self, Document};
-    let task = fixtures::document_at_byte_bound();
+    let task = fixtures::document_at_result_source_bound();
     let printed = document::print(Document::Task(&task, None), true, &crate::limits::tools(), &crate::root::Parts);
 
     assert_eq!(printed.status, 0, "{:?}", printed.stderr);
-    assert!(skein_lib::len_u64(printed.stdout.len()) > crate::limits::DOCUMENT);
+    assert!(skein_lib::len_u64(printed.stdout.len()) > u64::from(fixtures::RESULT_SOURCE_BYTES));
     assert!(skein_lib::bytes::find(&printed.stdout, br"\u0000").is_some(), "control text is JSON escaped");
 }
 

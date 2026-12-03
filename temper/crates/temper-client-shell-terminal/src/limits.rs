@@ -58,7 +58,7 @@ pub fn native() -> Limits {
                     reads: 32, // Sixteen inbox cards, seven decisions and nine other Home/session reads.
                     parts: 16,
                     delegates: 80, // Live delegates in a chat's close.
-                    document_bytes: 1_048_576,
+                    document_bytes: u64::from(jig_client_protocol_wire::CEILINGS.owned_record),
                     records: 16,
                     kept: 16,
                     projects: 9, // Covers Small and Standard deployment membership capacity.

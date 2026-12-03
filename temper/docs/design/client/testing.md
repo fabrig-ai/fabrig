@@ -346,6 +346,27 @@ own tests:
   pending, kept work), each request made once. jig's check holds in
   every story, said in temper's phrasebook, which temper's world gives
   jig's referee (jig's `client/domain/testing.md`, 6.2).
+- **What a client receives** (`README.md`, 2), focused, in
+  `temper-client-world`'s test binary `bounds`, beside `suite`:
+  - *the check:* for each of temper's shells (the terminal's, the
+    browser's and its small window's, the tools') jig's link limits, and
+    for temper's stock and each document `temper-box init` writes the
+    engine's limits as its start reads them; for every bound the link's
+    wire and receiving narrow below the wire's ceiling, and every bound
+    the forge side's wire narrows, the engine's admission for the same
+    quantity, from a table that names it, or the table's word that the
+    member is a window's rows or what the client alone sends. It fails
+    naming the member and both figures, and fails a narrowing the table
+    doesn't name;
+  - *a round trip* for each value the engine sends past a shell's
+    former bound: the engine's own translation encodes the record at the
+    stock's figure, and the link decodes and converts it at each shell's
+    limits;
+  - *in the joint world,* the likeliest at the terminal's limits: a live
+    tool call's input and a call being written past 512 bytes draw and
+    keep the stream live; a task's text read in pieces past 512 bytes
+    reads whole; an amendment closing a cycle through seventeen tasks is
+    refused naming them all.
 
 ## 6. Routes and tests through the service
 

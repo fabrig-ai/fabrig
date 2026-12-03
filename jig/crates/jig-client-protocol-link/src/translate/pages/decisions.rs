@@ -1,7 +1,7 @@
 //! Whole pages and single documents (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
 use super::{
-    Limits, List, Reader, Wall, authority_fields, c, opaque, specification_fields, task_contract_document_fields, text,
-    too_large, w,
+    Limits, List, Reader, Wall, authority_fields, c, opaque, specification_fields, task_contract_document_fields,
+    text_at, too_large, w,
 };
 use jig_client_protocol_wire::Record as _;
 
@@ -91,7 +91,7 @@ pub(crate) fn person_proposal_state_fields(
         }
         w::PersonProposalState::Rejected(row) => c::PersonProposalState::Rejected {
             by: crate::translate::facts::requester(&row.by),
-            reason: text(&row.reason, limits)?,
+            reason: text_at(&row.reason, limits.receiving().person_proposal_state_rejected_reason)?,
             message: row.message,
             at: Wall::from_nanos(row.at),
         },
@@ -104,7 +104,9 @@ pub(crate) fn escalation_decision_fields(
 ) -> Result<c::EscalationDecision, w::Problem> {
     Ok(match value {
         w::EscalationDecision::Release => c::EscalationDecision::Release,
-        w::EscalationDecision::Reject(row) => c::EscalationDecision::Reject { reason: text(&row.reason, limits)? },
+        w::EscalationDecision::Reject(row) => c::EscalationDecision::Reject {
+            reason: text_at(&row.reason, limits.receiving().escalation_decision_reject_reason)?,
+        },
         w::EscalationDecision::Pass => c::EscalationDecision::Pass,
     })
 }

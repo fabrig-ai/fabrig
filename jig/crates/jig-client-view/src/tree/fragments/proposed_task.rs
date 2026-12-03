@@ -79,7 +79,12 @@ pub fn part(b: &mut Builder, value: &Part, words: &Words, bindings: &mut JigBind
                 b,
                 segments.as_slice(),
                 words,
-                crate::words::literal_segment::PathDisplay { text: bindings.text_limit(), reserved, keep_last: true },
+                crate::words::literal_segment::PathDisplay {
+                    text: bindings.text_limit(),
+                    reserved,
+                    keep_last: true,
+                    bound_items: true,
+                },
             );
         }
     }
@@ -90,11 +95,13 @@ pub fn part(b: &mut Builder, value: &Part, words: &Words, bindings: &mut JigBind
     );
     b.close();
 }
-pub fn contract(b: &mut Builder, value: &TaskContractDocument, words: &Words, bindings: &mut JigBindings) {
+pub fn contract(b: &mut Builder, value: &TaskContractDocument, words: &Words, bindings: &mut JigBindings, rows: u32) {
+    let bound = bindings.text_limit();
+    let shown = skein_lib::length::usize_of(rows);
     match value {
         TaskContractDocument::Approval { state, part: reference } => {
             text(b, words, ProposedPhrase::ContractApproval, &[]);
-            crate::words::literal_segment::render(b, state);
+            crate::words::literal_segment::render_bounded(b, state, bound);
             part(b, reference, words, bindings);
         }
         TaskContractDocument::Job { bytes } => {
@@ -105,7 +112,8 @@ pub fn contract(b: &mut Builder, value: &TaskContractDocument, words: &Words, bi
         }
         TaskContractDocument::Verdict { choices, cut } => {
             text(b, words, ProposedPhrase::ContractVerdict, &[]);
-            for choice in choices {
+            let mut shown_in_part = choices.len() > rows;
+            for choice in choices.iter().take(shown) {
                 text(
                     b,
                     words,
@@ -116,12 +124,15 @@ pub fn contract(b: &mut Builder, value: &TaskContractDocument, words: &Words, bi
                         Hole::Number(u64::from(choice.followups)),
                     ],
                 );
-                for field in &choice.fields {
-                    crate::words::literal_segment::render(b, &field.name);
+                shown_in_part |= choice.fields.len() > rows;
+                for field in choice.fields.iter().take(shown) {
+                    crate::words::literal_segment::render_bounded(b, &field.name, bound);
                     text(b, words, ProposedPhrase::FieldCap, &[Hole::Number(u64::from(field.max))]);
                 }
             }
-            if *cut {
+            if shown_in_part {
+                super::authority::more_held(b, words);
+            } else if *cut {
                 text(b, words, ProposedPhrase::ContractCut, &[]);
             }
         }

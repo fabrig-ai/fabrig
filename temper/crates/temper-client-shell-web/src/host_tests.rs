@@ -656,6 +656,7 @@ fn the_github_rows_external_web_link_has_its_address_and_noopener() {
 fn the_ordinary_setting_keeps_the_whole_document_bound() {
     let client = limits::client_for(false);
     assert_eq!(client.window_bytes, None);
+    assert_eq!(client.client.domain.document_bytes, u64::from(w::CEILINGS.owned_record));
     assert_eq!(client.client.domain.long_text, 131_072);
     assert_eq!(client.client.domain.turn_text, 131_072);
 }
@@ -664,6 +665,7 @@ fn the_ordinary_setting_keeps_the_whole_document_bound() {
 fn the_small_window_setting_names_a_valid_narrower_window() {
     let client = limits::client_for(true);
     assert_eq!(client.window_bytes, Some(32_768));
+    assert_eq!(client.client.domain.document_bytes, u64::from(w::CEILINGS.owned_record));
     assert_eq!(client.client.domain.long_text, 32_768);
     assert_eq!(client.client.domain.turn_text, 32_768);
     assert!(limits::valid(&client));
@@ -678,7 +680,7 @@ fn the_client_holds_a_standard_inbox() {
 #[test]
 fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
     let mut client = limits::client();
-    assert_eq!(client.client.domain.authority, 26);
+    assert_eq!(client.client.domain.authority, w::CEILINGS.delegation_kinds);
     assert!(limits::valid(&client));
     client.forge.field_bytes = 6; // The client refuses a field too small for its form.
     assert!(!limits::valid(&client));

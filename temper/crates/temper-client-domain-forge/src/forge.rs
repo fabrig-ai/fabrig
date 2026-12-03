@@ -511,7 +511,6 @@ pub fn wire_limits(limits: &Limits) -> Option<temper_client_protocol_wire::v1::L
         approvals: temper_client_protocol_wire::v1::CEILINGS.landing_rule_approvals,
         field_bytes: limits.field_bytes,
         checks: limits.checks,
-        contexts: limits.checks,
         refusal_bytes: 65_536,
     })
 }
