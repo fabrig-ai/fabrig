@@ -95,7 +95,8 @@ fn chat_keeps_the_template_choice() {
     let mut me = f::choice_me(f::CHAT_BUDGET);
     me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap().main.speed =
         Some(f::act_text(b"fast"));
-    let expected = jig_client::shapes::chat(&me, f::PROJECT, f::call_words(f::CREATE_CHAT_CALL, 2)).expect("shape");
+    let expected =
+        jig_client::shapes::chat_from(&me, f::PROJECT, 5, f::call_words(f::CREATE_CHAT_CALL, 2)).expect("shape");
     let mut root = f::choice_root(me);
     let call = root.submit(f::CREATE_CHAT_CALL);
     assert_eq!(f::act_ask(&root, call), &expected);
@@ -103,7 +104,8 @@ fn chat_keeps_the_template_choice() {
 #[test]
 fn chat_keeps_the_engine_default() {
     let me = f::chat_me(f::CHAT_BUDGET);
-    let expected = jig_client::shapes::chat(&me, f::PROJECT, f::call_words(f::CREATE_CHAT_CALL, 2)).expect("shape");
+    let expected =
+        jig_client::shapes::chat_from(&me, f::PROJECT, 5, f::call_words(f::CREATE_CHAT_CALL, 2)).expect("shape");
     let mut root = f::choice_root(me);
     let call = root.submit(f::CREATE_CHAT_CALL);
     assert_eq!(f::act_ask(&root, call), &expected);
@@ -145,7 +147,7 @@ fn unknown_chat_model_names_the_usage_error() {
         "chat",
         "start",
         "--template",
-        "chat",
+        "ask-temper",
         "hello",
         "--project",
         "shop",
@@ -168,7 +170,7 @@ fn unknown_chat_effort_names_the_usage_error() {
         "chat",
         "start",
         "--template",
-        "chat",
+        "ask-temper",
         "hello",
         "--project",
         "shop",
@@ -202,7 +204,7 @@ fn chat_model_lookup_is_scoped_to_the_project() {
         "chat",
         "start",
         "--template",
-        "chat",
+        "ask-temper",
         "hello",
         "--project",
         "other",
@@ -255,7 +257,7 @@ fn chat_effort_requires_a_model() {
             "chat",
             "start",
             "--template",
-            "chat",
+            "ask-temper",
             "hello",
             "--project",
             "shop",
@@ -274,7 +276,7 @@ fn chat_model_refuses_stdin() {
             "chat",
             "start",
             "--template",
-            "chat",
+            "ask-temper",
             "hello",
             "--project",
             "shop",
@@ -293,7 +295,7 @@ fn chat_effort_refuses_stdin() {
             "chat",
             "start",
             "--template",
-            "chat",
+            "ask-temper",
             "hello",
             "--project",
             "shop",
@@ -318,7 +320,7 @@ fn chat_choice_roundtrips_through_json() {
 fn json_chat_effort_requires_a_model() {
     assert_eq!(
         f::json(
-            br#"{"tool":"chat start","arguments":{"template":"chat","project":"shop","text":"hello","effort":"high","key":"effort"}}"#
+            br#"{"tool":"chat start","arguments":{"template":"ask-temper","project":"shop","text":"hello","effort":"high","key":"effort"}}"#
         ),
         Err(crate::jig::argv::Usage::Missing { tool: 8, form: 0, argument: 3 })
     );
@@ -332,7 +334,7 @@ fn a_long_unknown_model_prints_a_json_usage_error() {
         "chat",
         "start",
         "--template",
-        "chat",
+        "ask-temper",
         "hello",
         "--project",
         "shop",
@@ -361,7 +363,7 @@ fn a_model_name_requires_utf8() {
             b"chat",
             b"start",
             b"--template",
-            b"chat",
+            b"ask-temper",
             b"hello",
             b"--project",
             b"shop",
@@ -385,7 +387,7 @@ fn model_names_follow_the_text_bound() {
                 b"chat",
                 b"start",
                 b"--template",
-                b"chat",
+                b"ask-temper",
                 b"hi",
                 b"--project",
                 b"shop",
@@ -415,7 +417,7 @@ fn effort_names_follow_the_text_bound() {
                 b"chat",
                 b"start",
                 b"--template",
-                b"chat",
+                b"ask-temper",
                 b"hi",
                 b"--project",
                 b"shop",
@@ -456,7 +458,7 @@ fn chat_takes_the_models_default_effort() {
         "chat",
         "start",
         "--template",
-        "chat",
+        "ask-temper",
         "hello",
         "--project",
         "shop",
@@ -473,7 +475,7 @@ fn chat_takes_the_models_default_effort() {
         "chat",
         "start",
         "--template",
-        "chat",
+        "ask-temper",
         "hello",
         "--project",
         "shop",
@@ -497,7 +499,7 @@ fn unknown_model_control_bytes_are_cut() {
             "chat",
             "start",
             "--template",
-            "chat",
+            "ask-temper",
             "hello",
             "--project",
             "shop",
@@ -519,7 +521,7 @@ fn unknown_model_echo_keeps_a_utf8_boundary() {
         "chat",
         "start",
         "--template",
-        "chat",
+        "ask-temper",
         "hello",
         "--project",
         "shop",
@@ -589,7 +591,7 @@ fn amend_takes_the_default_instead_of_the_previous_effort() {
 }
 
 const CHAT_START: &[&str] =
-    &["chat", "start", "--template", "chat", "hello", "--project", "shop", "--key", "chat-speed"];
+    &["chat", "start", "--template", "ask-temper", "hello", "--project", "shop", "--key", "chat-speed"];
 
 fn with_speed_offer(mut me: c::Me, subagent: &[u8]) -> c::Me {
     let models = &mut me.projects.get_mut(0).unwrap().models;
@@ -766,7 +768,7 @@ fn chat_subagents_require_an_explicit_main_model() {
             "chat",
             "start",
             "--template",
-            "chat",
+            "ask-temper",
             "hello",
             "--project",
             "shop",
@@ -831,9 +833,17 @@ fn chat_subagents_roundtrip_through_json_and_printing() {
 #[test]
 fn chat_subagents_are_bounded_by_jigs_model_limit() {
     let mut argv: List<&[u8]> = List::with_capacity(9 + 2 * (jig_domain_tasks::MODELS + 1));
-    for word in
-        [b"chat".as_slice(), b"start", b"--template", b"chat", b"hello", b"--project", b"shop", b"--key", b"bound"]
-    {
+    for word in [
+        b"chat".as_slice(),
+        b"start",
+        b"--template",
+        b"ask-temper",
+        b"hello",
+        b"--project",
+        b"shop",
+        b"--key",
+        b"bound",
+    ] {
         argv.push(word).expect("base words");
     }
     for _ in 0..jig_domain_tasks::MODELS {

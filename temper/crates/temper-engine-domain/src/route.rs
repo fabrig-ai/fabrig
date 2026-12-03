@@ -40,6 +40,7 @@ pub(crate) mod parts;
 pub(crate) mod public;
 mod red_tool;
 pub(crate) mod remember;
+mod roots;
 pub(crate) mod see;
 mod seeds;
 pub(crate) mod settings_parts;
@@ -1060,7 +1061,11 @@ fn party_act(
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
-    if let Some(why) = forge_route::owner_answer::refusal(domain, env, decision, &act) {
+    let refusal = match roots::party(domain, env, decision, &act) {
+        Some(why) => Some(why),
+        None => forge_route::owner_answer::refusal(domain, env, decision, &act),
+    };
+    if let Some(why) = refusal {
         let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
         let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
             to: reply,

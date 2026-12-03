@@ -49,6 +49,11 @@ fn without_deleted_repository_job() -> OwnerSets {
     OwnerSets { sets: &[store::SKEIN_SET, store::SMITH_SET, jig_protocol_accounts::JIG_SET, APPLICATION] }
 }
 
+fn before_landed_drafts_job() -> OwnerSets {
+    const APPLICATION: OwnerSet = OwnerSet { jobs: crate::OWNER_SET.jobs.split_at(5).0, ..crate::OWNER_SET };
+    OwnerSets { sets: &[store::SKEIN_SET, store::SMITH_SET, jig_protocol_accounts::JIG_SET, APPLICATION] }
+}
+
 // The floor predates the registered change parts, person briefs, branch writes, repository revisions,
 // copies, documents, pending documents rows, escalations or person links. Keep every other current declaration and range.
 const NEW_TYPES: usize = 13;
@@ -182,7 +187,8 @@ fn the_four_id_jobs_open_floor_rows_before_deleted_repositories_are_read() {
             "test-ids-receipt",
             "test-ids-tier",
             "test-ids-verification",
-            "deleted-repository-forge-rows"
+            "deleted-repository-forge-rows",
+            super::jobs::LANDED_DRAFTS,
         ]
     );
     // The floor predates landing search by test, so its layout is derived, not written.
@@ -314,7 +320,7 @@ fn deleted_repository_job_runs_over_directory_pages_once_and_preserves_present_a
     }
     drop(before);
     disk.restart();
-    let mut current = component(&disk, SETS);
+    let mut current = component(&disk, before_landed_drafts_job());
     let bounds = crate::bounds(&super::fixtures::LIMITS, disk.limits().core.tasks.spec_bytes).unwrap();
     let mut events = alloc::collections::VecDeque::from(disk.open(&mut current));
     let mut pages = 0_u32;
@@ -367,11 +373,83 @@ fn deleted_repository_job_runs_over_directory_pages_once_and_preserves_present_a
     let [Event::Switched { .. }] = events.as_slice() else { panic!("switch: {events:?}") };
     drop(current);
     disk.restart();
-    let mut again = component(&disk, SETS);
+    let mut again = component(&disk, before_landed_drafts_job());
     let events = disk.open(&mut again);
     let [Event::Opened { .. }, Event::Census { .. }] = events.as_slice() else {
         panic!("second open has no Job or Ran: {events:?}")
     };
+}
+
+#[test]
+fn landed_drafts_job_erases_only_its_family_and_runs_once() {
+    use super::jobs::{A, B, LANDED_DRAFTS, encoded, landed_draft};
+    use temper_engine_domain_forge_vocabulary::Stored;
+    let mut disk = Disk::new();
+    let mut before = component(&disk, before_landed_drafts_job());
+    let events = disk.open(&mut before);
+    let [Event::Opened { last: 0, .. }, Event::Census { .. }] = events.as_slice() else {
+        panic!("first open: {events:?}")
+    };
+    let events = disk.request(&mut before, Request::Commit { number: 1, writes: Box::new([Write::Save(header(1))]) });
+    let [Event::Committed { .. }] = events.as_slice() else { panic!("registry: {events:?}") };
+    let erased = [landed_draft(A, b"a.md"), landed_draft(B, b"b.md")].map(|row| encoded(&row));
+    let kept = [Stored::ForgeNumber { last: 1 }, Stored::RedNumber { last: 2 }].map(|row| encoded(&row));
+    let writes = core::iter::once(Write::Save(header(2)))
+        .chain(erased.iter().chain(&kept).map(|row| Write::Put { key: row.key.clone(), value: row.value.clone() }))
+        .collect();
+    let events = disk.request(&mut before, Request::Commit { number: 2, writes });
+    let [Event::Committed { .. }] = events.as_slice() else { panic!("plant: {events:?}") };
+    drop(before);
+    disk.restart();
+
+    let mut current = component(&disk, SETS);
+    let bounds = crate::bounds(&super::fixtures::LIMITS, disk.limits().core.tasks.spec_bytes).unwrap();
+    let mut events = alloc::collections::VecDeque::from(disk.open(&mut current));
+    let mut ran = 0_u32;
+    let mut last = None;
+    while let Some(event) = events.pop_front() {
+        match event {
+            Event::Job { owner, of: store::Owner::Application, job, page } => {
+                assert_eq!(&*job, LANDED_DRAFTS);
+                let answer = crate::jobs::page(&job, &page, &crate::jobs::Present::default(), &bounds);
+                events.extend(disk.request(&mut current, Request::Job { owner, answer }));
+            }
+            Event::Ran { of: store::Owner::Application, job, rows, counts, .. } => {
+                assert_eq!(&*job, LANDED_DRAFTS);
+                assert_eq!(rows, 2);
+                assert_eq!(&*counts, [store::JobCount { name: "dropped".into(), count: 2 }]);
+                ran += 1;
+            }
+            Event::Opened { pending: true, last: number, .. } => assert!(last.replace(number).is_none()),
+            Event::Census { .. } => {}
+            other => panic!("open: {other:?}; {:?}", current.start_open_failure()),
+        }
+    }
+    let last = last.expect("open has pending job writes");
+    assert_eq!(ran, 1);
+    let events = disk.request(&mut current, Request::Switch { owner: Token::new(1) });
+    let [Event::Switched { .. }] = events.as_slice() else { panic!("switch: {events:?}") };
+    for row in erased {
+        let events = disk.request(&mut current, Request::Get { owner: Token::new(1), key: Get::Application(row.key) });
+        let [Event::Got { row: None, .. }] = events.as_slice() else { panic!("landed draft gone: {events:?}") };
+    }
+    for row in kept {
+        let events =
+            disk.request(&mut current, Request::Get { owner: Token::new(1), key: Get::Application(row.key.clone()) });
+        let [Event::Got { row: Some(Row::Application { key, value }), .. }] = events.as_slice() else {
+            panic!("kept: {events:?}")
+        };
+        assert_eq!((key, value), (&row.key, &row.value));
+    }
+    drop(current);
+    disk.restart();
+    let mut again = component(&disk, SETS);
+    let events = disk.open(&mut again);
+    let [Event::Opened { last: found, pending: false, .. }, Event::Census { .. }] = events.as_slice() else {
+        panic!("second open writes no jobs or registry: {events:?}")
+    };
+    assert_eq!(*found, last);
+    assert_eq!(disk.bytes(b"active"), b"2\n");
 }
 
 #[test]

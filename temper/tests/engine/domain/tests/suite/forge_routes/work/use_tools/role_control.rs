@@ -4,8 +4,6 @@ use jig_domain_core::test_access;
 use temper_engine_domain_translate::CHANGE_CODE;
 use temper_engine_domain_world::fixtures::{report_delegate, task_amendment};
 
-const RAW_CHANGE_REFUSAL: &[u8] = b"a standing role starts work with start, not the raw forge change procedure";
-const RAW_AGENT_REFUSAL: &[u8] = b"a standing role starts work with start; a raw agent must be an untracked leaf without delegation, named resources or holdings";
 const FORGE_CONNECTOR: u16 = 1;
 const PROJECTS_WITHOUT_WAYS: [fn() -> World; 2] = [read_only_stock, no_home];
 
@@ -77,9 +75,12 @@ fn propose(action: engine::ProposedAction) -> Tool {
     Tool::Propose { action, reason: b"Please decide".as_slice().into(), as_holder: false }
 }
 
-fn refuse_batch(world: &mut World, role: &engine::Assignment, call: u64, batch: Box<[engine::Delegate]>, words: &[u8]) {
-    refused_tool(world, role, call, raw(batch.clone()), words);
-    refused_tool(world, role, call + 1, propose(engine::ProposedAction::Batch(batch)), words);
+fn refuse_batch(world: &mut World, role: &engine::Assignment, call: u64, batch: Box<[engine::Delegate]>, ways: &str) {
+    let words = format!(
+        "task 2 would be work, which starts in a way; Project 1 offers {ways}; a standing role starts work with start"
+    );
+    refused_tool(world, role, call, raw(batch.clone()), words.as_bytes());
+    refused_tool(world, role, call + 1, propose(engine::ProposedAction::Batch(batch)), words.as_bytes());
     assert!(live_task(world, role.task).proposal.is_none(), "the call made no proposal");
 }
 
@@ -117,13 +118,9 @@ fn a_role_with_ways_refuses_whole_raw_work_batches_but_makes_person_tasks_and_le
     let mut delegating = leaf();
     delegating.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
-    for (call, member, words) in [
-        (91, tracked(), RAW_AGENT_REFUSAL),
-        (93, delegating, RAW_AGENT_REFUSAL),
-        (95, raw_change(), RAW_CHANGE_REFUSAL),
-    ] {
+    for (call, member) in [(91, tracked()), (93, delegating), (95, raw_change())] {
         let batch = Box::new([person.clone(), member]);
-        refuse_batch(&mut world, &role, call, batch, words);
+        refuse_batch(&mut world, &role, call, batch, "talk, give, grind, deliver, gather");
     }
 
     let task = make_person_and_leaf(&mut world, &role, 97);
@@ -140,9 +137,9 @@ fn a_role_without_ways_refuses_raw_work_batches() {
         let mut world = project();
         let role = batch_role(&mut world);
         let person = person_task(&world, &role);
-        for (call, member, words) in [(91, tracked(), RAW_AGENT_REFUSAL), (93, raw_change(), RAW_CHANGE_REFUSAL)] {
+        for (call, member) in [(91, tracked()), (93, raw_change())] {
             let batch = Box::new([person.clone(), member]);
-            refuse_batch(&mut world, &role, call, batch, words);
+            refuse_batch(&mut world, &role, call, batch, "change, goal, milestone");
         }
         world.oracle_settle();
     }

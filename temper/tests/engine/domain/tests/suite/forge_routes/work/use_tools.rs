@@ -47,7 +47,7 @@ executor = { agent = "implementer" }
 contract = "change"
 "#;
 
-fn worker(world: &mut World) {
+pub(crate) fn worker(world: &mut World) {
     let mut event = protocol::hello_slots(CHANNEL, 8, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -68,7 +68,7 @@ fn worker(world: &mut World) {
     world.send(event);
 }
 
-fn assigned(world: &mut World, task: u64) -> engine::Assignment {
+pub(crate) fn assigned(world: &mut World, task: u64) -> engine::Assignment {
     for _ in 0..BOUND {
         if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
             return run.clone();
@@ -126,14 +126,14 @@ fn one_change(change: ChangeCall) -> Tool {
     Tool::Change { changes: Box::new([change]) }
 }
 
-fn delegated(world: &mut World, run: &engine::Assignment, number: u64, tool: Tool) -> u64 {
+pub(crate) fn delegated(world: &mut World, run: &engine::Assignment, number: u64, tool: Tool) -> u64 {
     let answer = world.scripted_call(run, number, tool);
     let engine::CallAnswer::Delegated(tasks) = answer else { panic!("{answer:?}") };
     assert_eq!(tasks.len(), 1);
     tasks[0].task
 }
 
-fn refused_tool(world: &mut World, run: &engine::Assignment, number: u64, tool: Tool, words: &[u8]) {
+pub(crate) fn refused_tool(world: &mut World, run: &engine::Assignment, number: u64, tool: Tool, words: &[u8]) {
     let before = world.call_errors.len();
     let delegates = live_task(world, run.task).delegates.clone();
     let turn = live_task(world, run.task).turn() + 1;

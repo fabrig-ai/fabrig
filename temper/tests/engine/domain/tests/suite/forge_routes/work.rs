@@ -40,7 +40,7 @@ pub(super) fn unadopted() -> World {
     unadopted_with(&goal_branch::stock_defaults())
 }
 
-fn unadopted_with(defaults: &core::settings::Defaults) -> World {
+pub(crate) fn unadopted_with(defaults: &core::settings::Defaults) -> World {
     let limits = temper_engine_domain_world::forge_routes::box_limits();
     let mut world = World::configured_stock_limits(defaults, &stock::box_model(), &limits);
     world.fake_env.limits.limits.files = 16;
@@ -48,7 +48,7 @@ fn unadopted_with(defaults: &core::settings::Defaults) -> World {
     world
 }
 
-fn world() -> World {
+pub(crate) fn world() -> World {
     adopted(unadopted())
 }
 
@@ -79,7 +79,7 @@ fn put_files(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
     tip
 }
 
-pub(super) fn method_world(mut world: World, files: &[(&[u8], &[u8])]) -> World {
+pub(crate) fn method_world(mut world: World, files: &[(&[u8], &[u8])]) -> World {
     // These stories start with an existing method. Read it through real
     // adoption, without booting once against an empty home just for setup.
     let tip = put_files(&mut world, files);
@@ -135,7 +135,7 @@ pub(super) fn sharing_method(mut world: World) -> World {
     )
 }
 
-pub(super) fn call(way: Option<&[u8]>) -> StartWork {
+pub(crate) fn call(way: Option<&[u8]>) -> StartWork {
     StartWork {
         project: PROJECT,
         way: way.map(Box::from),
@@ -184,13 +184,13 @@ fn application(world: &mut World, key: u8, reply: u64, request: Application) -> 
     panic!("work application {key} didn't answer: {:?}", world.web_replies);
 }
 
-pub(super) fn start(world: &mut World, key: u8, call: StartWork) -> ApplicationAnswer {
+pub(crate) fn start(world: &mut World, key: u8, call: StartWork) -> ApplicationAnswer {
     application(world, key, u64::from(key), Application::StartWork(Box::new(call)))
 }
 
 type Started = (u64, Box<[u8]>, Box<[Box<[u8]>]>);
 
-fn begin_chat(world: &mut World, key: u8, call: StartChat) -> ApplicationAnswer {
+pub(crate) fn begin_chat(world: &mut World, key: u8, call: StartChat) -> ApplicationAnswer {
     application(world, key, u64::from(key), Application::StartChat(Box::new(call)))
 }
 
@@ -204,7 +204,7 @@ fn assert_work_shown(world: &mut World, task: u64, way: &[u8], shown: &[u8]) {
     assert_eq!((recipes.name.as_ref(), recipes.shown.as_ref()), (way, shown));
 }
 
-pub(super) fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
+pub(crate) fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
     let ApplicationAnswer::Work(WorkOutcome::Started { task, way, source, ignored }) = answer else {
         panic!("start refused: {answer:?}");
     };
@@ -218,7 +218,7 @@ fn refused(answer: ApplicationAnswer, text: &str) {
     assert!(words.contains(text), "{words:?} should name {text:?}");
 }
 
-fn exact_refusal(answer: ApplicationAnswer, text: &str) {
+pub(crate) fn exact_refusal(answer: ApplicationAnswer, text: &str) {
     let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
     assert_eq!(words.as_ref(), text.as_bytes());
 }
@@ -995,7 +995,12 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
         if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
             assert_eq!(available.offered[index].start, None);
             let name = std::str::from_utf8(offered.name).unwrap();
-            exact_refusal(request, &format!("way `{name}` is a landing exit, which only an accept starts"));
+            exact_refusal(
+                request,
+                &format!(
+                    "way `{name}` is a landing exit, which only an accept starts; Project 1 offers land, change, goal, milestone"
+                ),
+            );
         } else {
             let (task, source, _) = started(request, offered.name);
             assert!(source.starts_with(b"stock at temper-engine "));
@@ -1077,7 +1082,7 @@ fn a_projects_catalogue_decides_the_start_and_refusals() {
     refused(not_offered, "; it offers land, fix, build, plan, quick-chat");
     exact_refusal(
         start(&mut world, 155, call(Some(b"land"))),
-        "way `land` is a landing exit, which only an accept starts",
+        "way `land` is a landing exit, which only an accept starts; Project 1 offers land, fix, build, plan, quick-chat",
     );
     let mut request = call(Some(b"fix"));
     request.into = Some(fix);
@@ -1291,7 +1296,7 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
 }
 
 #[path = "work/use_tools.rs"]
-mod use_tools;
+pub(crate) mod use_tools;
 pub(super) use use_tools::milestone_goal_with_relay;
 
 #[path = "work/copies.rs"]

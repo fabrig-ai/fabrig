@@ -2,9 +2,8 @@
 mod copies;
 pub(super) mod following;
 pub(super) mod members;
-mod offers;
+pub(super) mod offers;
 pub(super) mod repair;
-pub(super) mod role_control;
 pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
@@ -166,6 +165,7 @@ fn start(
         });
     }
     let way = offers::select(domain, project, &catalog, call.way.as_deref())?;
+    offers::check_party_start(domain, project, &catalog, &way)?;
     let start = StartRecipe::Way(way);
     let selection = Selection { person, start, origin: catalog.origin(), grant: None, roster: facts.roster.as_ref() };
     root_start(domain, env, decision, values, selection)

@@ -9,6 +9,7 @@ use super::{
     dev_layouts::{self as dev, DEV, Dev},
     directory_jobs::{SETS, component, disk::Disk, header},
     fixtures,
+    jobs::{B, JOB, LANDED_DRAFTS, landed_draft},
 };
 use jig_protocol_store::{self as store, Event, Get, OwnerSet, OwnerSets, Request, Row, Store, Write};
 use skein_codec::{Record as _, schema};
@@ -133,6 +134,9 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
         .collect();
     // The cleanup job must find this repository present and keep its tier/log.
     rows.push(dev.row(&fixtures::adopted(d::Protection::Absent), "repository"));
+    let draft = dev.row(&landed_draft(B, b"draft.md"), "landed_draft");
+    let draft_key = draft.key.clone();
+    rows.push(draft);
     seed_dev(&mut disk, rows);
     assert_eq!(disk.bytes(b"active"), b"1\n");
     let source = disk.snapshot(b"generations/1");
@@ -145,14 +149,22 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
     while let Some(event) = events.pop_front() {
         match event {
             Event::Job { owner, of: store::Owner::Application, job, page } => {
-                let present = crate::jobs::read_present(&mut current, &bounds).unwrap();
+                let present = if job.as_ref() == JOB {
+                    crate::jobs::read_present(&mut current, &bounds).unwrap()
+                } else {
+                    crate::jobs::Present::default()
+                };
                 let answer = crate::jobs::page(&job, &page, &present, &bounds);
                 events.extend(disk.request(&mut current, Request::Job { owner, answer }));
             }
             Event::Ran { of: store::Owner::Application, job, counts, .. } => {
                 let declaration = crate::OWNER_SET.jobs.iter().find(|decl| decl.name == job.as_ref()).unwrap();
                 assert_eq!(counts.iter().map(|count| count.name.as_ref()).collect::<Vec<_>>(), declaration.counts);
-                assert!(counts.iter().all(|count| count.count == 0), "{job}: {counts:?}");
+                if job.as_ref() == LANDED_DRAFTS {
+                    assert_eq!(&*counts, [store::JobCount { name: "dropped".into(), count: 1 }]);
+                } else {
+                    assert!(counts.iter().all(|count| count.count == 0), "{job}: {counts:?}");
+                }
                 ran.push(job);
             }
             Event::Opened { pending: true, last: number, .. } => {
@@ -168,17 +180,13 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
     assert!(current.introduced_value_type("temper-store", 53));
     assert_eq!(
         ran.iter().map(AsRef::as_ref).collect::<Vec<&str>>(),
-        [
-            "test-ids-landing",
-            "test-ids-receipt",
-            "test-ids-tier",
-            "test-ids-verification",
-            "deleted-repository-forge-rows"
-        ]
+        ["test-ids-landing", "test-ids-receipt", "test-ids-tier", "test-ids-verification", JOB, LANDED_DRAFTS,]
     );
     let events = disk.request(&mut current, Request::Switch { owner: Token::new(1) });
     let [Event::Switched { .. }] = events.as_slice() else { panic!("switch: {events:?}") };
     assert_eq!(disk.bytes(b"active"), b"2\n", "registration writes a new generation");
+    let events = disk.request(&mut current, Request::Get { owner: Token::new(1), key: Get::Application(draft_key) });
+    let [Event::Got { row: None, .. }] = events.as_slice() else { panic!("dev's landed draft is gone: {events:?}") };
     unchanged_except_recovery(&source, &disk.snapshot(b"generations/1"), b"generations/1/store/log-");
     let expected: Vec<_> = cases.into_iter().map(|(_, expected)| expected).collect();
     read_rows(&mut disk, &mut current, &expected);

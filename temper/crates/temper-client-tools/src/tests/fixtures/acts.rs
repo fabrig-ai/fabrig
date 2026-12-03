@@ -61,7 +61,9 @@ pub(crate) const OVER_BOUND: u64 = 1;
 pub(crate) use temper_fixtures::tool_documents::CHAT_SPAN;
 /// A different valid revision makes escalation arguments observable.
 pub(crate) const HOLD: u64 = 2;
-pub(crate) use temper_fixtures::tool_calls::{CLOSE_CALL, CREATE_CHAT_CALL};
+pub(crate) use temper_fixtures::tool_calls::CLOSE_CALL;
+pub(crate) const CREATE_CHAT_CALL: &[&str] =
+    &["chat", "start", "--template", "ask-temper", "hello", "--project", "shop", "--key", "start-chat"];
 pub(crate) use temper_fixtures::tool_documents::DECIDED_AT;
 pub(crate) use temper_fixtures::tool_documents::PROPOSAL;
 pub(crate) use temper_fixtures::tool_documents::RECIPIENT;
@@ -101,7 +103,19 @@ pub(crate) const ACT_CALLS: &[&[&str]] = &[
     MEASURE_CALL,
 ];
 pub(crate) fn chat_me(budget: u64) -> c::Me {
-    documents::chat_me(budget, goal(TASK, waiting_on_me()).authority, LONG_WORDS, crate::limits::TEXT)
+    let mut me = documents::chat_me(budget, goal(TASK, waiting_on_me()).authority, LONG_WORDS, crate::limits::TEXT);
+    let project = me.projects.get_mut(0).expect("shop");
+    let chat = project.templates.get(0).expect("stock chat").clone();
+    let asking = c::Template {
+        name: Some(b"ask-temper".as_slice().into()),
+        number: 5,
+        shown: document_text(b"Ask temper"),
+        executor: c::TemplateExecutor::Charter(11),
+        ..chat.clone()
+    };
+    project.templates = List::from_boxed(Box::new([asking, chat]));
+    project.creating.as_mut().expect("creating offer").within.charters = List::from_boxed(Box::new([1, 11]));
+    me
 }
 pub(crate) fn chat_root(budget: u64, seed: u64) -> Harness {
     let mut root = started_with(List::with_capacity(EMPTY), seed, false);
@@ -213,7 +227,8 @@ pub(crate) fn restored_chat() -> List<skein_lib::RequestRecord<client::Held>> {
     let mut records = restored_message(PARTY);
     let record = records.get_mut(EMPTY).expect("one restored record");
     let c::Ask::Create { project, tasks, .. } =
-        jig_client::shapes::chat(&chat_me(CHAT_BUDGET), PROJECT, call_words(CREATE_CHAT_CALL, 2)).expect("chat shape")
+        jig_client::shapes::chat_from(&chat_me(CHAT_BUDGET), PROJECT, 5, call_words(CREATE_CHAT_CALL, 2))
+            .expect("chat shape")
     else {
         panic!("chat creates")
     };

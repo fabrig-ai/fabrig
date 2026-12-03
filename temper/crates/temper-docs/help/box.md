@@ -43,6 +43,7 @@ Run a whole deployment on one machine, on loopback, from its configuration to a 
   sign-in, or Claude Code; sign in at step 5 or in `CONFIG`.
 - `BUNDLE`: fake backends' bundle directory.
 - `REQUEST`: change request file.
+- `OFFER`: the number `task show` prints (step 6).
 - `CHANGE`: the change task's number (step 6).
 - `FORGE`: Forgejo's number (step 4).
 - `NAME`: a Claude Code login, 1–32 lowercase letters, digits or
@@ -258,19 +259,17 @@ is `127.0.0.1:1455` here; give the person the address and
 ## 6. Ask for a change
 
 ```
-temper ctl DIR chat start --project PROJECT --template chat - --key KEY < REQUEST
-temper ctl DIR task show TASK --until replied
-temper ctl DIR chat show TASK
-temper ctl DIR task show TASK --tree
+temper ctl DIR chat start --project PROJECT --as-allowed - --key KEY < REQUEST
+temper ctl DIR task show TASK --until offered
+temper ctl DIR task accept TASK OFFER --as-allowed --key KEY
 ```
 
-`TASK`: chat; tree lists `CHANGE`. `chat show`: conversation and earlier-page commands.
+Expect: `done: task TASK, chat`; `task show` prints the offer and `met`.
+Use a fresh `KEY` to accept; the accept names `CHANGE`.
+`chat show TASK` reads the conversation.
 
-Expect: `done: task TASK, chat`; `task TASK · chat · ` ends `met`;
-`chat show` prints the reply.
-
-If not: `Hello from the local fake model.`: no change; step 8.
-`chat exceeds offered bounds` (exit 1): read `me`.
+If not: `Hello from the local fake model.`: no offer; step 8.
+If refused, read `me` and `way list --project PROJECT`.
 
 ## 7. Follow the change to its landing
 

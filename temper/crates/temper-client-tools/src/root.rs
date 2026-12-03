@@ -283,7 +283,7 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 } else if crate::landing::owns(&called.call) {
                     crate::landing::call(&mut root.landings, &root.client, env, called, &mut child);
                 } else if crate::way::owns(&called.call) {
-                    way_call(root, env, called, &mut child);
+                    crate::way::call(&mut root.ways, &mut root.runner, &root.client, env, called, &mut child);
                 } else if crate::change::open::owns(&called.call) {
                     crate::change::open::call(&mut root.opens, &root.client, env, called, &mut child);
                 } else if crate::change::owns(&called.call) {
@@ -588,7 +588,7 @@ fn route_owner(
         }
     }
     if me_changed {
-        crate::way::ready(&mut root.ways, &root.client, env, child);
+        crate::way::ready(&mut root.ways, &mut root.runner, &root.client, env, child);
         crate::push::ready(&mut root.devices, &root.client, env, child);
         let me = crate::forge::me(&root.client);
         let table = crate::table::TOOLS;
@@ -603,11 +603,6 @@ fn route_owner(
         crate::change::ready(&mut root.changes, &root.client, env, child);
         crate::forge::ready(&mut root.adopter, &root.client, &env.limits, child);
         crate::forges::ready(&mut root.forges, &root.client, env, child);
-    }
-}
-fn way_call(root: &mut Root, env: &Env<Limits>, called: runner::Called, out: &mut Queue<runner::Out>) {
-    if let Some(chat) = crate::way::call(&mut root.ways, &root.client, env, called, out) {
-        runner::call(&mut root.runner, &root.client, &tools_env(env), chat, out);
     }
 }
 pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
