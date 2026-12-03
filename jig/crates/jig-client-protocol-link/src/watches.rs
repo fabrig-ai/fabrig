@@ -46,6 +46,10 @@ impl Watches {
             out.push(Request::Watch { watch, event: WatchEvent::Opened });
         }
     }
+    pub(crate) fn answered(&mut self, watch: Token, out: &mut Queue<Request>) {
+        self.0.get_mut(&watch).expect("answered watch").holds = None;
+        self.opened(watch, out);
+    }
     pub(crate) fn alive(&self, out: &mut Queue<Request>) {
         for (watch, opening) in &self.0 {
             if !opening.closing {
@@ -68,26 +72,24 @@ impl Watches {
     }
     pub(crate) fn delivery(
         &mut self,
-        name: u64,
+        watch: Token,
         record: w::Owned,
         digest: Option<[u8; 32]>,
         limits: &Limits,
         out: &mut Queue<Request>,
     ) -> Result<(), crate::Undecodable> {
-        let Some(watch) = self.named(name) else { return Ok(()) };
-        let opening = self.0.get_mut(&watch).expect("named watch");
-        if opening.closing {
-            return Ok(());
-        }
+        let opening = self.0.get(&watch).expect("named watch");
         if record.owner != opening.owner || record.version != opening.version {
             return Err(crate::Undecodable::Version);
         }
-        opening.holds = None;
         match &record.owner {
             w::Owner::Family(owner) => {
+                if skein_lib::length::len_u64(record.record.len()) > limits.client().document_bytes {
+                    return Err(crate::Undecodable::TooLarge);
+                }
                 let family = owner.number;
                 let Some(digest) = digest else { return Err(crate::Undecodable::Malformed) };
-                self.opened(watch, out);
+                self.answered(watch, out);
                 out.push(Request::FamilyDelivery {
                     watch,
                     record: Family { family, version: record.version, bytes: record.record },
@@ -98,7 +100,7 @@ impl Watches {
             w::Owner::Jig => {
                 let value = crate::translate::watches::delivery(&record.record, limits)?;
                 check_delivery(&value, &opening.parts)?;
-                self.opened(watch, out);
+                self.answered(watch, out);
                 let digest = match digest {
                     Some(digest) => digest,
                     None => {

@@ -203,7 +203,7 @@ fn an_accounts_document_filling_its_decoded_room_is_admitted() {
 #[test]
 fn an_accounts_document_past_its_decoded_room_is_refused() {
     let limits = fixtures::limits_for_document(held().div_ceil(2).checked_sub(1).unwrap());
-    assert_eq!(watches::delivery(&bytes(None), &limits), Err(Undecodable::TooLarge));
+    assert_eq!(watches::delivery(&bytes(None), &limits), Err(Undecodable::Bound(w::paths::OWNED_RECORD)));
 }
 #[test]
 fn accounts_delivery_one_byte_over_the_receiving_limit_is_refused() {
@@ -425,7 +425,7 @@ fn account_lists_one_past_their_receiving_counts_are_refused() {
     ] {
         let client = jig_client_domain::Limits { accounts, turn_text: bounds.client().turn_text, ..*bounds.client() };
         let limits = Limits::new(client, bounds.exchanges()).unwrap();
-        assert_eq!(watches::delivery(&bytes, &limits), Err(Undecodable::TooLarge), "{accounts:?}");
+        assert_eq!(watches::delivery(&bytes, &limits), Err(Undecodable::Bound(w::paths::OWNED_RECORD)), "{accounts:?}");
     }
 }
 // One more account than receiving rows, within the configured account count.
@@ -463,7 +463,7 @@ fn deployment_accounts_one_past_the_receiving_count_are_refused() {
     let limits = deployment_count_limits();
     assert_eq!(
         crate::translate::documents::deployment(counted_deployment(DEPLOYMENT_ACCOUNTS + 1), &limits),
-        Err(Undecodable::TooLarge)
+        Err(Undecodable::Bound(w::paths::OWNED_RECORD))
     );
 }
 // The deployment reserves its rows-bounded host list; these accounts have no sources, uses or
@@ -493,7 +493,7 @@ fn a_deployment_past_its_decoded_room_is_refused() {
     let limits = fixtures::limits_for_document(deployment_held().div_ceil(2).checked_sub(1).unwrap());
     assert_eq!(
         crate::translate::documents::deployment(counted_deployment(DEPLOYMENT_ACCOUNTS), &limits),
-        Err(Undecodable::TooLarge)
+        Err(Undecodable::Bound(w::paths::OWNED_RECORD))
     );
 }
 

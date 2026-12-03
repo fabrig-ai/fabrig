@@ -52,9 +52,14 @@ pub(crate) fn read(value: &c::ReadValue, bounds: &Bounds) -> Result<c::ReadValue
     translate::reads::value(&bytes, &limits(bounds)?).map_err(|_| Invalid::Payload)
 }
 
+/// The jig document inside a delivery, before the receiving client's admission.
+pub fn delivery_record(value: &c::Delivery) -> Result<Box<[u8]>, w::Problem> {
+    let record = values::wire_delivery_value(value, &w::CEILINGS)?;
+    encoded(&record, &w::CEILINGS)
+}
+
 pub(crate) fn delivery(value: &c::Delivery, bounds: &Bounds) -> Result<c::Delivery, Invalid> {
-    let record = values::wire_delivery_value(value, &w::CEILINGS).map_err(|_| Invalid::Payload)?;
-    let bytes = encoded(&record, &w::CEILINGS).map_err(|_| Invalid::Payload)?;
+    let bytes = delivery_record(value).map_err(|_| Invalid::Payload)?;
     translate::watches::delivery(&bytes, &limits(bounds)?).map_err(|_| Invalid::Payload)
 }
 

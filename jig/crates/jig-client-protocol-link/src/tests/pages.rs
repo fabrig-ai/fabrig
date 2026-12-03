@@ -152,7 +152,7 @@ fn a_page_admits_each_generated_row_at_its_limit() {
 fn a_page_one_row_past_its_limit_is_refused() {
     assert_eq!(
         translate::pages::ended_page(fixtures::ended_page_piece(fixtures::ended_rows(3)), &fixtures::limits()),
-        Err(Undecodable::TooLarge)
+        Err(Undecodable::Bound(w::paths::OWNED_RECORD))
     );
 }
 #[test]
