@@ -4,6 +4,9 @@
 
 
 
+- **Not yet:** 2–3: save and project cooldown deferrals, and decide
+  them on a later look in the same sitting, including older open
+  sittings. [in flight: change 32529]
 - **Not yet:** 2: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].
