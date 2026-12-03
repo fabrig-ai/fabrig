@@ -3,16 +3,19 @@ use crate::ended_groups::{Key, Marks};
 use crate::engine::store as engine_store;
 use crate::{
     Core, Limits, Output, PartAsk, PartInputs,
-    documents::{self, Document, Missing, Proposer, Subject, TaskQuery, Touch},
+    documents::{self, Document, Missing, Proposer, Subject, TaskQuery, Touch, summary::Snapshot},
     reads::{Answer, Destination, EndedValue, Pending, Range, Row, Scope, rows},
 };
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::PartKind;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Env, Id, List, Map, Queue, Set, Slab, Token};
+use skein_lib::{Deadlines, Duration, Env, Id, List, Map, Queue, Set, Slab, Time, Token};
 
 use super::application_watch::TaskWatches;
+
+// Paced snapshots use the core's monotonic clock (jig/docs/design/domain/engine/views.md, 7).
+const SUMMARY_PACE: Duration = Duration::from_secs(2);
 
 /// The core's watched subjects and last-reported facts (jig/docs/design/domain/engine/state.md, 2).
 #[derive(Hash, Debug)]
@@ -20,6 +23,11 @@ pub(crate) struct Watches {
     /// Subjects owned by the parent; the child echoes each watch token.
     view_names: Slab<WatchedSubject>,
     changed_views: Set<Id<WatchedSubject>>,
+    summary_projects: Map<u32, Id<WatchedSubject>>,
+    summary_pace: Deadlines<Id<WatchedSubject>>,
+    // Decision scratch, not retained through the pace. A decision can replace live tasks.
+    summary_touches: Map<(Id<WatchedSubject>, u64), ()>,
+    summary_makings: u64,
     application_tasks: TaskWatches,
     watch_marks: Set<Token>,
     document_signers: Map<(u16, u32), Box<[u64]>>,
@@ -35,6 +43,10 @@ impl Watches {
         Self {
             view_names: Slab::with_capacity(limits.views.watchers),
             changed_views: Set::with_capacity(limits.views.watchers),
+            summary_projects: Map::with_capacity(limits.views.watchers),
+            summary_pace: Deadlines::with_capacity(limits.views.watchers),
+            summary_touches: Map::uncapped(),
+            summary_makings: 0,
             application_tasks: TaskWatches::new(limits.tasks.tasks),
             watch_marks: Set::with_capacity(limits.views.watchers),
             document_signers: Map::with_capacity(
@@ -71,7 +83,16 @@ impl Watches {
         } else if self.view_names.is_full() {
             Err(subject)
         } else {
-            Ok(self.view_names.insert(WatchedSubject { subject, watchers: 1 }).expect("admitted watched subject"))
+            let project = if let Subject::Summary { project } = subject { Some(project) } else { None };
+            let name = self
+                .view_names
+                .insert(WatchedSubject { subject, watchers: 1, snapshot: None })
+                .expect("admitted watched subject");
+            if let Some(project) = project {
+                let previous = self.summary_projects.insert(project, name).expect("bounded summary subjects");
+                assert!(previous.is_none(), "one subject per project summary");
+            }
+            Ok(name)
         }
     }
 
@@ -79,8 +100,64 @@ impl Watches {
         let subject = self.view_names.get_mut(name).expect("bound watched subject");
         subject.watchers = subject.watchers.checked_sub(1).expect("an ending watch owns its subject");
         if subject.watchers == 0 {
+            if let Subject::Summary { project } = subject.subject {
+                let bound = self.summary_projects.remove(&project);
+                assert!(bound == Some(name), "the project indexes its bound summary");
+                self.summary_pace.cancel(name);
+                subject.snapshot = None;
+            }
             let _changed = self.changed_views.remove(&name);
             self.view_names.retire(name);
+        }
+    }
+
+    pub(crate) fn summaries_watched(&self) -> bool {
+        !self.summary_projects.is_empty()
+    }
+
+    pub(crate) fn touch_summary(&mut self, project: u32, tasks: &[u64]) {
+        let Some(&name) = self.summary_projects.get(&project) else { return };
+        for task in tasks {
+            let _previous = self.summary_touches.insert((name, *task), ()).expect("decision summary touches");
+        }
+    }
+
+    pub(crate) fn take_summary_touches(&mut self) -> Map<(Id<WatchedSubject>, u64), ()> {
+        core::mem::replace(&mut self.summary_touches, Map::uncapped())
+    }
+
+    pub(crate) fn summary(&self, name: Id<WatchedSubject>) -> Option<&Snapshot> {
+        self.view_names.get(name)?.snapshot.as_deref()
+    }
+
+    pub(crate) fn keep_summary(&mut self, name: Id<WatchedSubject>, snapshot: Snapshot) {
+        self.view_names.get_mut(name).expect("bound summary subject").snapshot = Some(Box::new(snapshot));
+        self.summary_makings = self.summary_makings.checked_add(1).expect("summary making count");
+    }
+
+    pub(crate) fn summary_makings(&self) -> u64 {
+        self.summary_makings
+    }
+
+    pub(crate) fn request_summary(&mut self, name: Id<WatchedSubject>, now: Time) {
+        let Some(snapshot) = self.summary(name) else { return };
+        let at = snapshot.made.saturating_add(SUMMARY_PACE);
+        if now < at {
+            self.summary_pace.arm(name, at).expect("one pace deadline per watched summary");
+        } else {
+            self.summary_pace.cancel(name);
+            self.mark_subject(name);
+        }
+    }
+
+    pub(crate) fn summary_deadline(&self) -> Option<Time> {
+        self.summary_pace.next()
+    }
+
+    pub(crate) fn release_summary_pace(&mut self, now: Time) {
+        for _ in 0..self.summary_pace.len() {
+            let Some(name) = self.summary_pace.expire(now) else { break };
+            self.mark_subject(name);
         }
     }
 
@@ -111,7 +188,7 @@ impl Watches {
     }
 
     pub(crate) fn marks_owed(&self) -> bool {
-        !self.changed_views.is_empty() || !self.watch_marks.is_empty()
+        !self.changed_views.is_empty() || !self.watch_marks.is_empty() || !self.summary_touches.is_empty()
     }
 
     pub(crate) fn take_marks(&mut self, bound: u32) -> (Set<Id<WatchedSubject>>, Set<Token>) {
@@ -275,7 +352,7 @@ impl Watches {
             }
             let subject = &watched.subject;
             let touched = match subject {
-                Subject::Project { project: owned } | Subject::Summary { project: owned } => *owned == project,
+                Subject::Project { project: owned } => *owned == project,
                 // Store-only note names do not retain their scope in this core.
                 Subject::Query { query } => query.project == Some(project),
                 Subject::Note { .. } => true,
@@ -306,7 +383,8 @@ impl Watches {
                     }
                     touched
                 }
-                Subject::Terminal { .. }
+                Subject::Summary { .. }
+                | Subject::Terminal { .. }
                 | Subject::Accounts { .. }
                 | Subject::Frame { .. }
                 | Subject::Inbox { .. }
@@ -509,6 +587,7 @@ pub(crate) struct WatchBinding {
 pub(crate) struct WatchedSubject {
     subject: Subject,
     watchers: u32,
+    snapshot: Option<Box<Snapshot>>,
 }
 
 impl WatchedSubject {

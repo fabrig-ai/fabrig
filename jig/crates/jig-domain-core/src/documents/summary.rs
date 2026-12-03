@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use core::cmp::Reverse;
 use jig_domain_core_vocabulary::waits::{WaitKind, WaitObject};
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Map, Wall};
+use skein_lib::{List, Map, Time, Wall};
 
 pub(crate) fn admission(core: &Core, party: u64, project: u32) -> Result<(), Missing> {
     if !core.open_project(project) || core.people.role(party, project).is_none() {
@@ -15,11 +15,60 @@ pub(crate) fn admission(core: &Core, party: u64, project: u32) -> Result<(), Mis
     Ok(())
 }
 
-pub(super) fn make(core: &Core, limits: &Limits, party: u64, project: u32) -> Result<ProjectSummary, Missing> {
-    admission(core, party, project)?;
+#[derive(Debug, Hash)]
+pub(crate) struct Snapshot {
+    pub(crate) document: ProjectSummary,
+    // One entry per contributing live task at the time of this making.
+    pub(crate) counted: Map<u64, Contribution>,
+    pub(crate) made: Time,
+}
+
+/// The two independent ways a task can contribute to the census.
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Contribution {
+    count: Count,
+    group: Option<SummaryGroup>,
+}
+
+#[derive(Debug, PartialEq, Eq, Hash)]
+enum Count {
+    Running(Box<[u8]>),
+    Queued,
+    Idle,
+    None,
+}
+
+// A settings revision can change a running name without saving the task.
+pub(crate) fn uses_current_charter_name(row: &tasks::TaskRecord) -> bool {
+    match class(row) {
+        Class::RunningAgent { .. } => project_name(row).is_none(),
+        Class::RunningJob | Class::Queued | Class::Idle | Class::None => false,
+    }
+}
+
+pub(crate) fn contribution(core: &Core, limits: &Limits, row: &tasks::TaskRecord) -> Option<Contribution> {
+    if let tasks::Phase::Ended(_) = row.phase {
+        return None;
+    }
+    let count = match class(row) {
+        Class::RunningAgent { charter } => Count::Running(Box::from(match project_name(row) {
+            Some(name) => name,
+            None => agent_name(core, charter),
+        })),
+        Class::RunningJob => Count::Running(Box::from(b"job".as_slice())),
+        Class::Queued => Count::Queued,
+        Class::Idle => Count::Idle,
+        Class::None => Count::None,
+    };
+    let group = blocked(core, limits, row);
+    if count == Count::None && group.is_none() { None } else { Some(Contribution { count, group }) }
+}
+
+pub(crate) fn make(core: &Core, limits: &Limits, project: u32, now: Time) -> Snapshot {
     let bound = summary_task_bound(limits);
-    let mut names: Map<&[u8], u32> = Map::with_capacity(bound);
+    let mut names: Map<Box<[u8]>, u32> = Map::with_capacity(bound);
     let mut groups: Map<(bool, SummaryOn), SummaryGroup> = Map::with_capacity(bound);
+    let mut counted = Map::with_capacity(bound);
     let mut queued = 0_u32;
     let mut idle = 0_u32;
     for candidate in core.tasks.view_tasks().as_ref() {
@@ -27,31 +76,21 @@ pub(super) fn make(core: &Core, limits: &Limits, party: u64, project: u32) -> Re
             continue;
         }
         let row = core.tasks.task(candidate.number).expect("live task view");
-        let running: Option<&[u8]> = match class(row) {
-            Class::RunningAgent { charter } => Some(match row.scope() {
-                Some(tasks::CharterRef::Project(name)) => name,
-                Some(tasks::CharterRef::Composed { .. }) | None => agent_name(core, charter),
-            }),
-            Class::RunningJob => Some(b"job"),
-            Class::Queued => {
-                queued = one_more(queued);
-                None
+        let Some(contribution) = contribution(core, limits, row) else { continue };
+        match &contribution.count {
+            Count::Running(name) => {
+                if let Some(count) = names.get_mut(name) {
+                    *count = one_more(*count);
+                } else {
+                    let previous = names.insert(name.clone(), 1).expect("one name per running task");
+                    assert!(previous.is_none(), "new running name");
+                }
             }
-            Class::Idle => {
-                idle = one_more(idle);
-                None
-            }
-            Class::None => None,
-        };
-        if let Some(name) = running {
-            if let Some(count) = names.get_mut(&name) {
-                *count = one_more(*count);
-            } else {
-                let previous = names.insert(name, 1).expect("one name per running task");
-                assert!(previous.is_none(), "new running name");
-            }
+            Count::Queued => queued = one_more(queued),
+            Count::Idle => idle = one_more(idle),
+            Count::None => {}
         }
-        if let Some(group) = blocked(core, limits, row) {
+        if let Some(group) = contribution.group {
             let key = (group.held, group.on);
             if let Some(tally) = groups.get_mut(&key) {
                 tally.count = one_more(tally.count);
@@ -61,10 +100,12 @@ pub(super) fn make(core: &Core, limits: &Limits, party: u64, project: u32) -> Re
                 assert!(previous.is_none(), "new blocked group");
             }
         }
+        let previous = counted.insert(row.number, contribution).expect("bounded project census");
+        assert!(previous.is_none(), "one contribution per live task");
     }
     let mut ordered = Map::with_capacity(names.len());
     for (name, count) in &names {
-        let previous = ordered.insert((Reverse(*count), *name), ()).expect("one key per name");
+        let previous = ordered.insert((Reverse(*count), name.as_ref()), ()).expect("one key per name");
         assert!(previous.is_none(), "each name counted once");
     }
     let mut running = List::with_capacity(ordered.len());
@@ -75,7 +116,7 @@ pub(super) fn make(core: &Core, limits: &Limits, party: u64, project: u32) -> Re
     for (_, group) in &groups {
         blocked.push(*group).expect("one entry per group");
     }
-    Ok(ProjectSummary { names: running, queued, idle, groups: blocked })
+    Snapshot { document: ProjectSummary { names: running, queued, idle, groups: blocked }, counted, made: now }
 }
 
 fn one_more(count: u32) -> u32 {
@@ -109,6 +150,13 @@ fn class(row: &tasks::TaskRecord) -> Class {
             Some(charter) => Class::RunningAgent { charter },
             None => Class::RunningJob,
         },
+    }
+}
+
+fn project_name(row: &tasks::TaskRecord) -> Option<&[u8]> {
+    match row.scope() {
+        Some(tasks::CharterRef::Project(name)) => Some(name),
+        Some(tasks::CharterRef::Composed { .. }) | None => None,
     }
 }
 

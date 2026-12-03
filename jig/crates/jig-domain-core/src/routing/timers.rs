@@ -47,7 +47,7 @@ impl Core {
                     Some(expiry) if self.people.ready() => Some(wall_time(now, wall, expiry)),
                     Some(_) | None => None,
                 };
-                earliest(self.people.next_deadline(), saved)
+                earliest(earliest(self.people.next_deadline(), saved), self.watches.summary_deadline())
             }
             Timer::WaitBounds => self.waits.alarms().next(now, wall),
             Timer::Tasks => self.tasks.next_deadline(),

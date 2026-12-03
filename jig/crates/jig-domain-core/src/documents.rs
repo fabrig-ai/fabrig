@@ -117,7 +117,10 @@ pub fn make(
             let tree = task_tree::tree(core, limits, party, *task, window)?;
             Ok(Document::Tree(tree))
         }
-        Subject::Summary { project } => Ok(Document::Summary(summary::make(core, limits, party, *project)?)),
+        Subject::Summary { project } => {
+            summary::admission(core, party, *project)?;
+            Ok(Document::Summary(summary::make(core, limits, *project, skein_lib::Time::ZERO).document))
+        }
         Subject::Query { query } => Ok(Document::Lines(lines(core, limits, party, query, window)?)),
         Subject::Inbox { party: owner, project, .. } => {
             if *owner != party {

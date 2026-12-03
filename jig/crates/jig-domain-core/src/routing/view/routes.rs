@@ -1,8 +1,9 @@
 //! Watch admission and construction in the core's vocabulary.
 //! Closed at once (jig/docs/design/domain/people/acts.md, 2).
 //! `client/domain/contract/requests.md`, section 2, and `client/domain/contract/watches.md`, section 1. Documents are made when
-//! views asks and moved into held outputs; query documents wait in Pending while parts are made.
-//! The child owns pacing and provisional text, and knows no concrete subject.
+//! views asks and moved into held outputs, taking the bound snapshot for project summaries.
+//! Query documents wait in Pending while parts are made.
+//! The child owns per-watch delivery and provisional text, and knows no concrete subject.
 //!
 //! | Event | State change | Emits |
 //! | --- | --- | --- |
@@ -193,7 +194,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                     )));
                     continue;
                 }
-                let outcome = match watch_document(core, &env.limits, watcher, env.now, env.wall) {
+                let outcome = match watch_document(core, env, watcher) {
                     Ok(documents::Document::Lines(lines)) if !lines.query.parts.is_empty() => {
                         append_stream(crate::reads::parts::watch(core, env, watcher, lines), &mut out);
                         continue;
@@ -578,20 +579,26 @@ fn watch_closed(core: &Core, watcher: Token) -> bool {
     }
 }
 
-fn watch_document(
-    core: &Core,
-    limits: &Limits,
-    watcher: Token,
-    now: skein_lib::Time,
-    wall: skein_lib::Wall,
-) -> Result<documents::Document, views::End> {
+fn watch_document(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Result<documents::Document, views::End> {
     let binding = core.flights.watch_binding(watcher).ok_or(views::End::Gone)?;
-    if core.people.person(binding.sign_in, now, wall) != Some(binding.party) {
+    if core.people.person(binding.sign_in, env.now, env.wall) != Some(binding.party) {
         return Err(views::End::SignedOut);
     }
     let subject = core.watches.subject(binding.subject).expect("bound watched subject");
     if closed_subject(core, binding.party, subject) {
         return Err(views::End::Gone);
+    }
+    if let Subject::Summary { project } = subject {
+        if let Err(missing) = documents::summary::admission(core, binding.party, *project) {
+            return Err(watch_missing(missing));
+        }
+        let name = binding.subject;
+        if core.watches.summary(name).is_none() {
+            let snapshot = documents::summary::make(core, &env.limits, *project, env.now);
+            core.watches.keep_summary(name, snapshot);
+        }
+        let snapshot = core.watches.summary(name).expect("summary snapshot made");
+        return Ok(documents::Document::Summary(snapshot.document.clone()));
     }
     let filtered = match subject.chips() {
         Some(named) => {
@@ -616,15 +623,21 @@ fn watch_document(
     };
     match documents::make_with_clock(
         core,
-        limits,
+        &env.limits,
         binding.party,
         subject,
         &binding.window,
-        documents::DocumentClock { now, wall },
+        documents::DocumentClock { now: env.now, wall: env.wall },
     ) {
         Ok(document) => Ok(document),
-        Err(Missing::NotAllowed) => Err(views::End::NotAllowed),
-        Err(Missing::Unknown | Missing::Ended | Missing::TooLarge) => Err(views::End::Gone),
+        Err(missing) => Err(watch_missing(missing)),
+    }
+}
+
+fn watch_missing(missing: Missing) -> views::End {
+    match missing {
+        Missing::NotAllowed => views::End::NotAllowed,
+        Missing::Unknown | Missing::Ended | Missing::TooLarge => views::End::Gone,
     }
 }
 
