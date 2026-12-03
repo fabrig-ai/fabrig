@@ -1000,8 +1000,8 @@ fn goals_changes_and_roles_open_with_titles_for_a_person() {
         .split("\n\n")
         .find(|paragraph| paragraph.starts_with("Titles, for a goal and the person's chat:"))
         .expect("titles paragraph");
-    let sentence = "Open the words of each goal and change you start with a title line: at most 60 characters naming the work in plain words, with no draft codes or internal names, as Store shape · history in task logs; the rest follows on the lines below.";
-    assert!(titles.contains(sentence));
+    let rule = "with a title line: at most 60 characters naming the work in plain words, with no draft codes or internal names, as Store shape · history in task logs; the rest follows on the lines below.";
+    assert!(titles.contains(&format!("Open the words of each goal and change you start {rule}")));
     assert!(!words.contains("Store shape S7"));
     for words in [
         include_str!("../stock/role.md"),
@@ -1010,7 +1010,7 @@ fn goals_changes_and_roles_open_with_titles_for_a_person() {
         include_str!("../stock/porter.md"),
     ] {
         let shared = words.strip_prefix("## shared\n").unwrap().split_once("## part, on:").unwrap().0;
-        assert!(shared.contains(sentence));
+        assert!(shared.contains(&format!("Open the words of each start {rule}")));
         assert!(!words.contains("Store shape S7"));
     }
 }

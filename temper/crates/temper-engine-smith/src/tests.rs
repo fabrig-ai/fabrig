@@ -726,6 +726,7 @@ fn tool_cases() -> &'static [(&'static [u8], &'static [u8], &'static [u8])] {
         (b"effect_forge", br#"{"repository":{"forge":1,"repository":2},"resource":{"kind":"repository"},"write":{"kind":"close","number":3}}"#, br#"{"repository":{"forge":1,"repository":2},"resource":{},"write":{"kind":"close","number":3}}"#),
         (b"subscribe_forge", br#"{"topic":{"repository":{"forge":1,"repository":2},"kind":"pull","number":3}}"#, br#"{"topic":{}}"#),
         (b"change", br#"{"words":"edit README"}"#, br#"{"words":""}"#),
+        (b"start", br#"{"words":"edit README"}"#, br#"{"words":1}"#),
         (b"red", br#"{"act":"list"}"#, br#"{"act":"end"}"#),
         (b"finding", br#"{"act":"file","kind":"red","severity":"high","title":"boot flake","body":"..."}"#, br#"{"act":"file"}"#),
         (b"follow", br#"{"act":"list"}"#, br#"{"act":"start","follow":1}"#),
@@ -2343,6 +2344,7 @@ fn change_decodes_several_changes_in_order() {
             },
             engine::ChangeCall {
                 after: Box::new([engine::ChangeAfter::Name(b"a".as_slice().into())]),
+                after_present: true,
                 ..engine::ChangeCall::words(b"b".as_slice().into(), None)
             },
         ]

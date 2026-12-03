@@ -102,18 +102,18 @@ A write.
 Offered where the run's charter names the delegate family and its authority holds it, to a standing role or a run in a way's work.
 
 - `words`: text. Complete brief. First line: a title for a person.
-- `batch`: array. Several starts, made as one batch in order. Supply either words or batch. Each entry takes this same form without `batch`, with `words` required.
+- `batch`: array. All or none, in order. Use either words or batch. Each entry takes this same form without `batch`, with `words` required.
 - `repository`: text. owner/name.
-- `way`: text. A way named in the grant; omit for its default.
+- `way`: text. Way in your grant; omit for default.
 - `into`: integer >=1. Person only; use temper ctl work start --into.
-- `ci`: boolean.
-- `up_to_date`: boolean.
+- `ci`: boolean. Require CI for base landings.
+- `up_to_date`: boolean. Require up-to-date base landings.
 - `approvals`: array. Base approvals. Shared form: `approvals`.
 - `priority`: integer >=0. Lower first.
 - `deadline`: integer >=1. Seconds from this call, within your grant.
-- `recipe`: text. A recipe your recipe delegates; omit if only one.
+- `recipe`: text. Delegated recipe; omit if only one.
 - `advisor`: boolean. True: a reads-only advisor, without a recipe.
-- `agree`: boolean. Ask your requester to agree the plan before changing anything.
+- `agree`: boolean. Ask your requester to agree the plan first.
 - `name`: text. Batch name.
 - `after`: array. IDs or names.
 - `merge`: text. Commit.
