@@ -16,7 +16,6 @@ real-model or browser outcome.
 - **Not yet:** the whole document: a goal's run delivers to its run branch r, and
   `change` still takes `"branch": "run"` to land r into g; the schema
   offers `["mine","run"]` (`temper-engine-smith/src/calls.rs`, `PLAN_CHANGE`).
-- **Not yet:** 1: a standing role and an agent in a way's work are declared `change`, not `start`, and a `delegate` refused for an executor or a grant names `change` to them [in flight: change 32067].
 - **Not yet:** 1: a change's refusal omits which model its charter
   refused, because `temper-engine-smith/src/answers.rs` renders
   `model outside the charter` without that detail although the typed
