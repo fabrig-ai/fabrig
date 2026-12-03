@@ -343,7 +343,8 @@ charter, template, policy or model numbered
   a later sub-agent, keeps the whole task on its held revision, where it
   can finish. Holder preflight, an owner's advance, a change that moves
   work and a conversation's next preparation all judge the same fit. A
-  stock return judges the migrated choice (`settings-catalogue.md`, 1). A move takes effect at the task's next run: a live
+  stock return judges the migrated choice (`settings-catalogue.md`, 1).
+  A move takes effect at the task's next run: a live
   run goes on with the version it was prepared under, until it ends or
   an owner cancels it, and holds that revision until then.
 - **A conversation moves at its next run.** A task flagged

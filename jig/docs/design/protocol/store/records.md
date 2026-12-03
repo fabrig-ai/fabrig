@@ -74,8 +74,8 @@ An **admitted task choice** carries its own effort names. Its model number
 stays a catalogue number; its effort position identifies a name in that
 choice, not a position to look up in tomorrow's catalogue. The task
 family keeps one bounded entry per distinct selected model and position
-that needs a name, shared across first, later and sub-agent choices. No
-effort needs no entry, except for a migrated choice explicitly allowed to
+that needs a name, shared across first, later and sub-agent choices. An
+omitted effort needs no entry except for a migrated choice allowed to
 use its held model's recorded effort (`../../domain/engine/settings-catalogue.md`,
 1). The hot definition, ended definition and an amendment's before and
 after states keep their own evidence. An absent vocabulary reads the

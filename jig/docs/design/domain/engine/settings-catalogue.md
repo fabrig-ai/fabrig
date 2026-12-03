@@ -118,9 +118,9 @@ models and a charter name.
     (`settings.md`, 4). A charter names models by name, so its resolution
     takes the stock model at once, each charter whose resolution it
     changes making its next version (below).
-  - *Nothing stored moves.* The stored defaults, the changes and the
-    rows keep their forms; a build before this one reads the store as
-    it reads one after any reset of a model with a default.
+  - *No catalogue format change.* A return writes the same settings
+    forms as a reset; task choices use the task family's ordinary
+    admitted-choice layout (`../../protocol/store/records.md`, 1).
 - **A charter's models are names, resolved.** A charter names its first
   choices, in order, and whether **the rest** follow
   (`../../protocol/configuration-engine.md`, section 1). Its resolution is each
