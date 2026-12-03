@@ -3484,7 +3484,7 @@ fn dashboard_reads_the_whole_home_train_not_listed_rows() {
     const MEMBERS: u16 = 3;
     const SINCE: u64 = TILE_NOW - 12 * TILE_MINUTE;
     let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
-    let mut panel = progress_changes();
+    let mut panel = progress_changes(1);
     let mut goal = panel.queues.get(0).unwrap().clone();
     goal.branch = b"goal/fit".as_slice().into();
     goal.waiting = 1;
