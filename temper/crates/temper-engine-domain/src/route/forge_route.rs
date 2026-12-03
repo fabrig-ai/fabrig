@@ -14,7 +14,6 @@ use forge::change_words::news_words;
 #[cfg(test)]
 use forge::change_words::{REPAIR_PRESERVATION, context_fixed, landing_words, repair_words};
 use jig_domain_contract::ops::Op;
-use temper_engine_domain_procedures::change::ChangeHead;
 pub(crate) use temper_engine_domain_procedures::change::ChangeRefused;
 pub use temper_engine_domain_procedures::change::{ChangeBuildRefused, ChangeOrigin};
 pub(super) use temper_engine_domain_procedures::change::{HandedSource, OpenedInput, OpenedSource};
@@ -1556,34 +1555,13 @@ pub(super) fn change_batch(
     caller: &requests::Caller,
     changes: &[crate::ChangeCall],
 ) -> Result<ChangePlan, ChangeRefused> {
-    change_batch_with(domain, env, caller.context.task, &caller.delegation, Some(&caller.context), changes)
-}
-
-fn change_batch_with(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    context: &tasks::DelegationContext,
-    row: Option<&tasks::RunContext>,
-    changes: &[crate::ChangeCall],
-) -> Result<ChangePlan, ChangeRefused> {
-    let work = if let Some(row) = row
-        && row.recipes.is_some()
-    {
-        Some(row)
-    } else {
-        None
-    };
-    let in_way = work.is_some();
+    let row = &caller.context;
+    let context = &caller.delegation;
+    if !super::work::tool::in_work(domain, row) {
+        return Err(super::work::tool::outside_work(domain, row.project, b"change"));
+    }
     for change in changes {
         super::work::tool::outside(&change.work)?;
-    }
-    if !in_way {
-        for change in changes {
-            if change.recipe.is_some() {
-                return Err(ChangeRefused::Words(super::work::tool::OUTSIDE.into()));
-            }
-        }
     }
     temper_engine_domain_procedures::change::change_plan_authority(row, context, changes)?;
     let Ok(count) = u32::try_from(changes.len()) else {
@@ -1603,109 +1581,19 @@ fn change_batch_with(
         if count > 1 {
             member_context.tasks_left = rooms.get(index).expect("one room per member").saturating_add(1);
         }
-        let mut member = if let Some(run) = work {
-            work_change::member(
-                super::work::members::inputs(domain),
-                env,
-                run,
-                &member_context,
-                change,
-                spend,
-                &mut ignored,
-            )?
-        } else {
-            change_member(domain, env, (task, &member_context), change, batch.as_slice(), spend, &mut ignored)?
-        };
+        let mut member = temper_engine_domain_procedures::start_work::change_member(
+            super::work::members::inputs(domain),
+            env,
+            row,
+            &member_context,
+            change,
+            spend,
+            &mut ignored,
+        )?;
         member.dependencies = dependencies;
         batch.push(member).expect("bounded change batch");
     }
     Ok(ChangePlan { batch: batch.into_boxed(), ignored: ignored.into_boxed() })
-}
-
-fn change_member(
-    domain: &Domain,
-    env: &Env<Limits>,
-    (task, context): (u64, &tasks::DelegationContext),
-    change: &crate::ChangeCall,
-    earlier: &[super::Delegate],
-    spend: u64,
-    ignored: &mut List<Box<[u8]>>,
-) -> Result<super::Delegate, ChangeRefused> {
-    let repository = match temper_engine_domain_procedures::change::change_repository(
-        &domain.forge,
-        context.project,
-        change.repository.as_deref(),
-    ) {
-        Ok(repository) => repository,
-        Err(why) => return Err(ChangeRefused::Refusal(why)),
-    };
-    let head = temper_engine_domain_procedures::change::change_branch(
-        &domain.forge,
-        domain.config.forge_connector,
-        env,
-        task,
-        &repository,
-        change,
-        earlier,
-    )?;
-    if change.merge.is_some()
-        && !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND))
-    {
-        return Err(ChangeRefused::Words(Box::from(
-            b"change's merge: its authority does not delegate to the merge job.".as_slice(),
-        )));
-    }
-    let base =
-        temper_engine_domain_procedures::change::change_destination(&domain.forge, env, task, &repository, change)?;
-    temper_engine_domain_procedures::change::change_repairs(&domain.forge, env, change, &repository, &base)?;
-    let origin = ChangeOrigin::plain(context.authority.clone(), context.tasks_left);
-    let mut change = change.clone();
-    let charters = domain.forge.charters();
-    work_change::model_hints(
-        domain,
-        (change.producer.unwrap_or(charters.change), charters.review),
-        context.authority.models,
-        &mut change.llm,
-        ignored,
-    );
-    let draft = match head {
-        ChangeHead::Prepared(source) => {
-            let goal = domain.forge.task_context(task).expect("the calling goal");
-            change.words.clone_from(&goal.spec.words);
-            prepared_change(domain, env, &origin, &change, &repository, base, source, spend)
-        }
-        ChangeHead::Held(branch) => temper_engine_domain_procedures::change::chat_change(
-            &domain.forge,
-            domain.config.forge_connector,
-            env,
-            &origin,
-            &change,
-            &repository,
-            base,
-            Some(branch),
-            spend,
-        ),
-        ChangeHead::Own => temper_engine_domain_procedures::change::chat_change(
-            &domain.forge,
-            domain.config.forge_connector,
-            env,
-            &origin,
-            &change,
-            &repository,
-            base,
-            None,
-            spend,
-        ),
-    };
-    match draft {
-        Ok(member) => Ok(member),
-        Err(refusal) => match refusal {
-            ChangeBuildRefused::Task(why) => Err(ChangeRefused::Refusal(why)),
-            ChangeBuildRefused::Speed { model, speed } => Err(ChangeRefused::Words(
-                temper_engine_domain_procedures::change::speed_refusal(&domain.models, model, speed.as_bytes()),
-            )),
-        },
-    }
 }
 
 pub(super) fn task_refusal(refusal: ChangeBuildRefused) -> tasks::Refusal {

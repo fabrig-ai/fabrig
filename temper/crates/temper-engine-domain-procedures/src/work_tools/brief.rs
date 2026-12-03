@@ -1,5 +1,5 @@
 //! The caller facts for a Ways or Recipes section (temper/docs/design/domain/agent/tools-start.md, 5).
-use super::{grant_fault, role, role_grant};
+use super::{grant_fault, role, role_grant, work_recipes};
 use jig_domain_core::ToolFamilies;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
@@ -20,7 +20,7 @@ pub fn start_brief(task: &tasks::RunContext, charter: tasks::Tools, forge: u16) 
         };
         return Some(BriefSource::Ways { project: task.project, grant });
     }
-    let recipes = task.recipes.as_deref()?;
+    let recipes = work_recipes(task)?;
     // Advisors and procedure agents belong to the work but are made along no recipe.
     let from = recipes.named(task.recipe.as_deref()?)?;
     let mut delegates = List::with_capacity(u32::try_from(from.delegates.len()).expect("bounded recipe edges"));

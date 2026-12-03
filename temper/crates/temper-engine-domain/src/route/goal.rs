@@ -10,7 +10,7 @@ use temper_engine_domain_forge as forge;
 const ADVISOR_SCOPE: &[u8] =
     b"You are an advisor: you read what your brief asks and report what you found; you change nothing and ask no one.";
 
-use temper_client_protocol_wire::{GOAL_AGREED, GOAL_SCOPE};
+use temper_client_protocol_wire::GOAL_AGREED;
 
 const PERSON_WORDS: &[u8] = b"Your person's words, whole:";
 
@@ -25,8 +25,6 @@ pub(crate) fn refusal(row: &tasks::RunContext, advisor: bool, agree: bool) -> Op
         Some(temper_engine_domain_procedures::change::ASK_PLAN)
     } else if advisor && agree {
         Some(b"an advisor agrees nothing: set agree or advisor, not both")
-    } else if !advisor && row.tracked.is_some() && row.recipes.is_none() {
-        Some(b"a goal starts an advisor alone: set advisor, or make the change with change")
     } else if advisor && row.tracked.is_none() {
         Some(b"to change a repository, call change; a goal is for work they want to agree first or a survey, and its goal asks for an advisor")
     } else {
@@ -34,13 +32,11 @@ pub(crate) fn refusal(row: &tasks::RunContext, advisor: bool, agree: bool) -> Op
     }
 }
 
-pub(crate) fn goal(
+pub(super) fn advisor(
     domain: &Domain,
     env: &Env<Limits>,
     facts: &Facts,
     words: Box<[u8]>,
-    advisor: bool,
-    person_words: Option<Box<[u8]>>,
 ) -> Result<Delegate, tasks::Refusal> {
     let row = &facts.task;
     let context = &facts.delegation;
@@ -55,33 +51,16 @@ pub(crate) fn goal(
     if spend <= domain.work_settings.minimum_spend() {
         return Err(tasks::Refusal::Funding);
     }
-    let mut authority =
-        temper_engine_domain_translate::goal_authority(domain.config.forge_connector, context, advisor, spend);
-    authority.delegation.depth = authority.delegation.depth.saturating_sub(1);
-    if advisor {
-        authority.notes = tasks::Scopes(0);
-        authority.tools.0 &= facts.read.0;
-        authority.delegation.kinds = Box::new([]);
-        authority.delegation.tasks = 0;
-        authority.delegation.depth = 0;
-    }
-    let tracked = if advisor { None } else { Some(row.tracked.unwrap_or(facts.tail_priority)) };
-    let agree = person_words.is_some();
-    let scope = if advisor { ADVISOR_SCOPE } else { GOAL_SCOPE };
-    let words = brief(env.limits.tasks.spec_bytes, words, scope, person_words)?;
-    let (label, flags) = if advisor {
-        (0, tasks::Flags::PLAIN)
-    } else {
-        let template = domain.work_settings.template(2).ok_or(tasks::Refusal::Unknown)?;
-        (template.label, template.flags)
-    };
+    let authority =
+        temper_engine_domain_translate::advisor_authority(domain.config.forge_connector, context, facts.read, spend);
+    let words = brief(env.limits.tasks.spec_bytes, words, ADVISOR_SCOPE, None)?;
     Ok(Delegate {
         recipe: None,
         recipes: None,
         charter: None,
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Agent { charter },
-        spec: tasks::Spec { job: None, asks: agree, words, parameters: Box::new([]), inputs: Box::new([]) },
+        spec: tasks::Spec { job: None, asks: false, words, parameters: Box::new([]), inputs: Box::new([]) },
         contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
         authority,
         deadline: tasks::Deadline::Named,
@@ -89,9 +68,9 @@ pub(crate) fn goal(
         symbolic_grants: Box::new([]),
         dependencies: Box::new([]),
         wake: None,
-        tracked,
-        label,
-        flags,
+        tracked: None,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
         budget: jig_domain_core_vocabulary::people::Budget::Named,
     })
 }
@@ -177,18 +156,6 @@ pub(super) fn gathering_reason(member: &Delegate, bound: usize) -> Result<Box<[u
     Ok(bytes::concat(&[&prefix, title, &funding]))
 }
 
-pub(super) fn select(row: &tasks::RunContext, recipe: Option<&[u8]>, advisor: bool) -> Result<(), ChangeRefused> {
-    if recipe.is_some() {
-        if row.recipes.is_none() {
-            return Err(ChangeRefused::Words(work::tool::OUTSIDE.into()));
-        }
-        if advisor {
-            return Err(ChangeRefused::Words(b"an advisor is a leaf: omit recipe".as_slice().into()));
-        }
-    }
-    Ok(())
-}
-
 pub(super) struct Goal<'a> {
     pub(super) words: Box<[u8]>,
     pub(super) recipe: Option<&'a [u8]>,
@@ -205,8 +172,8 @@ pub(super) fn member(
     let Goal { words, recipe, advisor, person_words } = call;
     let row = &facts.task;
     let context = &facts.delegation;
-    if advisor || row.recipes.is_none() {
-        return match goal(domain, env, facts, words, advisor, person_words) {
+    if advisor {
+        return match self::advisor(domain, env, facts, words) {
             Ok(member) => Ok(member),
             Err(why) => Err(ChangeRefused::Refusal(why)),
         };
@@ -273,7 +240,7 @@ fn brief(
 
 pub(crate) use temper_engine_domain_boundary::routing::GoalFacts as Facts;
 
-/// The root reads the chat's own immutable activity, newest first, independently of its caller's summary.
+/// The root reads the caller's immutable activity, newest first, independently of its summary.
 #[expect(clippy::too_many_arguments, reason = "the agreed goal carries its admitted call and goal facts")]
 pub(crate) fn request_words(
     domain: &mut Domain,

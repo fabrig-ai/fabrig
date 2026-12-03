@@ -1,40 +1,31 @@
-//! Pure goal shape and repair-row translations (domain/agent/tools-goal.md, 1; domain/red-repairs.md, 4.3–4.4).
+//! Advisor authority and repair-row translations (domain/agent/tools-goal.md, 1; domain/red-repairs.md, 4.3–4.4).
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 
-/// Narrow a goal's grants and kinds; its making owns the one-level depth reduction.
+/// An advisor gets forge reads and cannot delegate or write notes.
 #[must_use]
-pub fn goal_authority(
+pub fn advisor_authority(
     forge_connector: u16,
     context: &tasks::DelegationContext,
-    advisor: bool,
+    read: jig_domain_core::authority::Tools,
     spend: u64,
 ) -> tasks::Authority {
     let mut authority = context.authority.clone();
     let mut grants = List::with_capacity(u32::try_from(authority.grants.len()).expect("bounded grants"));
     for grant in &authority.grants {
-        if grant.connector == forge_connector
-            && (forge::READ_KINDS.contains(&grant.kind) || (!advisor && forge::CHANGE_KINDS.contains(&grant.kind)))
-        {
+        if grant.connector == forge_connector && forge::READ_KINDS.contains(&grant.kind) {
             grants.push(grant.clone()).expect("narrowed grants fit");
         }
     }
     authority.grants = grants.into_boxed();
-    let mut kinds = List::with_capacity(u32::try_from(authority.delegation.kinds.len()).expect("bounded kinds"));
-    for kind in &authority.delegation.kinds {
-        match *kind {
-            tasks::AuthorityExecutor::Role(_) => {}
-            tasks::AuthorityExecutor::Job(_)
-            | tasks::AuthorityExecutor::Charter(_)
-            | tasks::AuthorityExecutor::Procedure(_) => kinds.push(*kind).expect("narrowed kinds fit"),
-        }
-    }
-    authority.delegation.kinds = kinds.into_boxed();
-    authority.delegation.tasks = context.tasks_left.saturating_sub(1);
+    authority.tools.0 &= read.0;
+    authority.delegation.kinds = Box::new([]);
+    authority.delegation.tasks = 0;
+    authority.delegation.depth = 0;
     authority.budget.spend = spend;
-    authority.notes = tasks::Scopes(authority.notes.0 & tasks::Scopes::GOAL.0);
+    authority.notes = tasks::Scopes(0);
     authority.note_resources = Box::new([]);
     authority
 }

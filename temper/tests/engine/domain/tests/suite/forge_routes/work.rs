@@ -117,7 +117,7 @@ const METHOD: &[(&[u8], &[u8])] = &[
     (b".temper/ways/gather.toml", GATHER),
 ];
 
-fn installed() -> World {
+pub(super) fn installed() -> World {
     method_world(unadopted(), METHOD)
 }
 

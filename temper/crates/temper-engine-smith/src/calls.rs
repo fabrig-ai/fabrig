@@ -42,7 +42,8 @@ pub(crate) enum Offer {
     Every,
     More,
     Family(jig_domain_core::authority::Tools),
-    Work { unified: bool },
+    Work,
+    Kept,
     Settings { asking: bool },
     Asking,
 }
@@ -55,7 +56,8 @@ impl Offer {
             Self::Every => !asking,
             Self::More => !asking && more,
             Self::Family(family) => !asking && charter.0 & authority.0 & family.0 != 0,
-            Self::Work { unified } => unified == start && !asking && charter.0 & authority.0 & families.delegate.0 != 0,
+            Self::Work => start && !asking && charter.0 & authority.0 & families.delegate.0 != 0,
+            Self::Kept => false,
             Self::Settings { asking: offered } => {
                 (!asking || offered) && charter.0 & authority.0 & families.settings != 0
             }
@@ -72,15 +74,17 @@ impl Offer {
             Self::Asking => return out.put(b"Offered to an asking run, where its authority holds the asking family."),
             Self::Settings { .. } => b"settings".as_slice(),
             Self::Family(family) => family_name(family),
-            Self::Work { .. } => b"delegate",
+            Self::Work => b"delegate",
+            Self::Kept => return out.put(b"Offered only to runs declared it by a previous build."),
         };
         out.put(b"Offered where the run's charter names the ")?;
         out.put(family)?;
         out.put(b" family and its authority holds it")?;
         match self {
-            Self::Work { unified: true } => out.put(b", to a standing role or a run in a way's work."),
-            Self::Work { unified: false } => out.put(b", to any other run."),
-            Self::Every | Self::More | Self::Family(_) | Self::Settings { .. } | Self::Asking => out.put(b"."),
+            Self::Work => out.put(b", to a standing role or a run in a way's work."),
+            Self::Every | Self::More | Self::Family(_) | Self::Settings { .. } | Self::Asking | Self::Kept => {
+                out.put(b".")
+            }
         }
     }
 }
@@ -181,10 +185,13 @@ const ASK_PROPOSE_SETTINGS: Spec = Spec {
 
 };
 
+pub(crate) const START_DELEGATE: &[u8] =
+    b"Batch direct delegates within authority. tracked {priority}: lower first. To start work, call start.";
+
 const CHANGE_DESCRIPTION: &[u8] = b"Write a change, open a pull request, check and merge it; hear what happened.";
 const MESSAGE_WHOLE: &[u8] = br#"{"type":"object","properties":{"target":{"type":"integer","description":"Task; for defer, the asker.","minimum":1},"form":{"type":"string","description":"Defer a question or a holding; answer a question.","enum":["words","question","answer","defer"]},"words":{"type":"string","description":"Defer: reason, 1 to 200 bytes on one line."},"question":{"type":"integer","description":"Question ID for answer or defer.","minimum":1},"until":{"type":"object","description":"Defer only: exactly one condition.","properties":{"answer":{"type":"integer","description":"Answer to this question.","minimum":1},"task":{"type":"integer","description":"End of this task.","minimum":1},"at":{"type":"integer","description":"Unix-epoch wall nanoseconds.","minimum":0}},"minProperties":1,"maxProperties":1,"additionalProperties":false},"holding":{"type":"string","minLength":1,"maxLength":64,"description":"Defer only: the exact subject from What you hold, in place of target and question."}},"required":["form","words"],"if":{"properties":{"form":{"const":"defer"}}},"then":{"required":["until"],"oneOf":[{"required":["target","question"],"not":{"required":["holding"]}},{"required":["holding"],"not":{"anyOf":[{"required":["target"]},{"required":["question"]}]}}]},"else":{"required":["target"],"not":{"anyOf":[{"required":["until"]},{"required":["holding"]}]}}}"#;
 
-const PLAN_CHANGE: Spec = Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"producer":{"type":"integer","minimum":1,"description":"Charter; omit: default."},"questions":{"type":"string","enum":["none","up"],"description":"Omit: project default."},"changes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"recipe":{"type":"string"},"words":{"type":"string","minLength":1},"producer":{"type":"integer","minimum":1},"questions":{"type":"string","enum":["none","up"]}},"required":["words"]},"description":"Batch: all options go inside each item."}},"description":"More: way, ci, up_to_date, approvals (role only); name, landing, after, branch, merge, llm, repairs. read_docs search \"change\" on host-tools."}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Family(FAMILIES.delegate) };
+const PLAN_CHANGE: Spec = Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"producer":{"type":"integer","minimum":1,"description":"Charter; omit: default."},"questions":{"type":"string","enum":["none","up"],"description":"Omit: project default."},"changes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"recipe":{"type":"string"},"words":{"type":"string","minLength":1},"producer":{"type":"integer","minimum":1},"questions":{"type":"string","enum":["none","up"]}},"required":["words"]},"description":"Batch: all options go inside each item."}},"description":"More: way, ci, up_to_date, approvals (role only); name, landing, after, branch, merge, llm, repairs. read_docs search \"change\" on host-tools."}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Kept };
 
 pub(crate) const SPECS: [Spec; 36] = [
     crate::finding::SPEC,
@@ -192,9 +199,9 @@ pub(crate) const SPECS: [Spec; 36] = [
     crate::follow::SPEC,
     Spec { name: b"decided", description: b"May you decide for your person? Act only if decided; else see how to ask.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"question":{"type":"string","description":"Max 400B."},"options":{"type":"array","minItems":2,"maxItems":6,"items":{"type":"string"},"description":"Max 120B each."},"took":{"type":"integer","minimum":0,"maximum":5,"description":"0-based."},"why":{"type":"string","description":"Max 400B."},"kind":{"type":"string","enum":["wording","retry","implementation","tests","dependency","departure","money","irreversible","rules","other","findings"],"description":"Class."},"paths":{"type":"array","maxItems":16,"items":{"type":"string"},"description":"Repo-relative; 1-256B each."},"under":{"type":"integer","minimum":1,"maximum":20,"description":"Project item for paths, work item for kind (project if no way); a matching path item wins."},"answers":{"type":"integer","minimum":1,"description":"Your copy chat's open work question."}},"required":["question","options","took","why","kind"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.control) },
     crate::start_schema::START,
-    Spec { name: b"goal", description: b"Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"way":{"type":"string","description":"Role: way named in your grant."},"ci":{"type":"boolean","description":"Role: base CI."},"up_to_date":{"type":"boolean","description":"Role: base up to date."},"approvals":{"type":"array","maxItems":4,"description":"Role: base approvals. Empty for none.","items":{"type":"object","additionalProperties":false,"properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer","minimum":0,"maximum":4294967295}]},"people":{"type":"integer"}},"required":["role","people"]}},"recipe":{"type":"string","description":"Recipe, not for advisors."},"words":{"type":"string"},"advisor":{"type":"boolean","description":"From a goal: survey only."},"agree":{"type":"boolean","description":"Ask the requester to agree first."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(GOAL_WHOLE), offer: Offer::Work { unified: false } },
-    Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"way":{"type":"string","description":"Way named in your standing role's grant."},"ci":{"type":"boolean"},"up_to_date":{"type":"boolean"},"approvals":{"type":"array","items":{"type":"object","properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer"}]},"people":{"type":"integer"}},"required":["role","people"]}},"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief: files and exact text where it matters."},"repository":{"type":"string","description":"owner/name; omit if sole writable."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Work { unified: false } },
-    Spec { name: b"delegate", description: b"Batch direct delegates within authority. tracked {priority}: goals, lower first. Repository changes: call change.", schema: br#"{"type":"object","properties":{"batch":{"type":"array","description":"Tasks.","items":{"type":"object","properties":{"executor":{"type":"object","description":"Whole form: read_docs search \"delegate executor\" on host-tools."},"spec":{"type":"object","properties":{"words":{"type":"string"}},"required":["words"],"description":"More: parameters, inputs. read_docs search \"delegate spec\" on host-tools."},"contract":{"type":"object","description":"Whole form: read_docs search \"delegate contract\" on host-tools."},"authority":{"type":"object","description":"Whole: tools, grants, delegation, budget, notes. Whole form: read_docs search \"delegate authority\" on host-tools."}},"required":["executor","spec","contract","authority"],"description":"More: deadline_seconds, tracked, dependencies, wake, llm, symbolic_grants. read_docs search \"delegate\" on host-tools."}}},"required":["batch"]}"#, effect: run::HostEffect::Write, whole: Some(DELEGATE_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
+    Spec { name: b"goal", description: b"Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"way":{"type":"string","description":"Role: way named in your grant."},"ci":{"type":"boolean","description":"Role: base CI."},"up_to_date":{"type":"boolean","description":"Role: base up to date."},"approvals":{"type":"array","maxItems":4,"description":"Role: base approvals. Empty for none.","items":{"type":"object","additionalProperties":false,"properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer","minimum":0,"maximum":4294967295}]},"people":{"type":"integer"}},"required":["role","people"]}},"recipe":{"type":"string","description":"Recipe, not for advisors."},"words":{"type":"string"},"advisor":{"type":"boolean","description":"From a goal: survey only."},"agree":{"type":"boolean","description":"Ask the requester to agree first."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(GOAL_WHOLE), offer: Offer::Kept },
+    Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"way":{"type":"string","description":"Way named in your standing role's grant."},"ci":{"type":"boolean"},"up_to_date":{"type":"boolean"},"approvals":{"type":"array","items":{"type":"object","properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer"}]},"people":{"type":"integer"}},"required":["role","people"]}},"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief: files and exact text where it matters."},"repository":{"type":"string","description":"owner/name; omit if sole writable."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Kept },
+    Spec { name: b"delegate", description: b"Batch direct delegates within authority. tracked {priority}: lower first.", schema: br#"{"type":"object","properties":{"batch":{"type":"array","description":"Tasks.","items":{"type":"object","properties":{"executor":{"type":"object","description":"Whole form: read_docs search \"delegate executor\" on host-tools."},"spec":{"type":"object","properties":{"words":{"type":"string"}},"required":["words"],"description":"More: parameters, inputs. read_docs search \"delegate spec\" on host-tools."},"contract":{"type":"object","description":"Whole form: read_docs search \"delegate contract\" on host-tools."},"authority":{"type":"object","description":"Whole: tools, grants, delegation, budget, notes. Whole form: read_docs search \"delegate authority\" on host-tools."}},"required":["executor","spec","contract","authority"],"description":"More: deadline_seconds, tracked, dependencies, wake, llm, symbolic_grants. read_docs search \"delegate\" on host-tools."}}},"required":["batch"]}"#, effect: run::HostEffect::Write, whole: Some(DELEGATE_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
     Spec { name: b"amend", description: b"Amend a live delegate at its spec revision within authority. Omitted parameters remain; lists replace. Authority and instructions are whole.", schema: br#"{"type":"object","properties":{"target":{"type":"integer","description":"Delegate number.","minimum":1},"revision":{"type":"integer","description":"Spec revision read; omit only for priority alone.","minimum":0},"amendment":{"type":"object","description":"More: tracked, spec, dependencies, wake, llm. read_docs search \"amend amendment\" on host-tools.","properties":{"reason":{"type":"string","description":"What its live run hears."},"instructions":{"type":"string","description":"Whole instructions; empty clears."},"authority":{"type":"object","description":"Whole replacement. Whole form: read_docs search \"amend authority\" on host-tools."}},"required":["reason"]}},"required":["target","amendment"]}"#, effect: run::HostEffect::Write, whole: Some(AMEND_WHOLE), offer: Offer::Family(FAMILIES.control) },
     Spec { name: b"mark_read", description: b"Record words your task keeps unread, once a spec or a note you wrote holds them.", schema: br#"{"type":"object","properties":{"messages":{"type":"array","description":"Unrecorded message numbers.","minItems":1,"items":{"type":"integer","minimum":1}}},"required":["messages"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.message) },
     Spec { name: b"message", description: b"Send words, ask or answer. Defer by asker + question or exact holding subject; one until and a 1-200 byte, one-line reason.", schema: br#"{"type":"object","properties":{"target":{"type":"integer"},"form":{"enum":["words","question","answer","defer"]},"words":{"type":"string"},"question":{"type":"integer"},"until":{"type":"object","description":"One: answer, task end or epoch ns. See host-tools: message until."},"holding":{"type":"string"}},"required":["form","words"]}"#, effect: run::HostEffect::Write, whole: Some(MESSAGE_WHOLE), offer: Offer::Family(FAMILIES.message) },
@@ -310,7 +317,7 @@ pub(crate) fn status_tools(timeout: Duration, charter: tasks::Tools, authority: 
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum WorkTools {
-    Legacy,
+    None,
     Standing,
     Recipe,
 }
@@ -329,11 +336,11 @@ fn offered_tools(
     more: bool,
 ) -> Box<[run::HostTool]> {
     let (full, work, copy_chat) = match view {
-        ToolView::Full => (true, WorkTools::Legacy, false),
+        ToolView::Full => (true, WorkTools::None, false),
         ToolView::Run(work) => (false, work, false),
         ToolView::CopyChat(work) => (false, work, true),
     };
-    let start = work != WorkTools::Legacy;
+    let start = work != WorkTools::None;
     let asking = engine::asking(charter);
     let plan = authority.0 & jig_domain_core::ToolFamilies::JIG.control.0 != 0;
     let mut tools = List::with_capacity(u32::try_from(SPECS.len()).expect("fixed tool list"));
@@ -346,7 +353,7 @@ fn offered_tools(
             if start && tool.name.as_ref() == b"start" {
                 tool.schema = crate::start_schema::declared(work, plan);
             } else if start && tool.name.as_ref() == b"delegate" {
-                tool.description = bytes::copy_of(b"Batch direct delegates within authority. tracked {priority}: lower first. To start work, call start.");
+                tool.description = bytes::copy_of(START_DELEGATE);
             }
             tool
         } else if copy_chat

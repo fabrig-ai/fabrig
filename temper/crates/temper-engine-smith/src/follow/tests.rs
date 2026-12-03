@@ -95,7 +95,7 @@ fn follow_calls_validate_members_before_deciding() {
             skein_lib::Duration::from_secs(1),
             jig_domain_tasks::Tools(charter),
             jig_domain_tasks::Tools(authority),
-            crate::calls::WorkTools::Legacy,
+            crate::calls::WorkTools::None,
             false,
         );
         let mut found = false;

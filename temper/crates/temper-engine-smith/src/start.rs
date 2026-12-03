@@ -162,7 +162,7 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
     } else if assignment.in_work {
         WorkTools::Recipe
     } else {
-        WorkTools::Legacy
+        WorkTools::None
     };
     let declarations = if stock_copy_chat(assignment) {
         crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools, work, more)

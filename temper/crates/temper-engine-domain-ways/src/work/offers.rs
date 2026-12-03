@@ -141,27 +141,35 @@ fn select_follow(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> 
     if let Some(name) = name
         && let Err(Refusal::Words(_)) = &result
     {
-        let offered = read_offered(catalog)?;
-        let mut names: List<&[u8]> = List::uncapped();
-        for way in &offered {
-            if method::exit_kind(way) != Some(method::ExitKind::Landing) {
-                if !names.is_empty() {
-                    names.push(b", ").expect("separator per offered way");
-                }
-                names.push(&way.name).expect("one name per offered way");
-            }
-        }
-        let listed = bytes::concat(names.as_slice());
+        let listed = follow_start_names(catalog)?;
         return Err(Refusal::Words(bytes::concat(&[
             b"way `",
             name,
             b"` isn't offered in ",
             project,
             b"; it offers ",
-            if listed.is_empty() { b"none".as_slice() } else { &listed },
+            &listed,
         ])));
     }
     result
+}
+
+/// Read the alternatives a follow can select; a fault in an offered way is a refusal.
+fn follow_start_names(catalog: &Catalog<'_>) -> Result<Box<[u8]>, Refusal> {
+    let offered = read_offered(catalog)?;
+    let mut names: List<&[u8]> = List::uncapped();
+    for way in &offered {
+        if !is_landing(way) {
+            if !names.is_empty() {
+                names.push(b", ").expect("separator per offered way");
+            }
+            names.push(&way.name).expect("one name per offered way");
+        }
+    }
+    if names.is_empty() {
+        return Ok(b"none".as_slice().into());
+    }
+    Ok(bytes::concat(names.as_slice()))
 }
 
 /// The named way at this revision, also used to move an already running work.

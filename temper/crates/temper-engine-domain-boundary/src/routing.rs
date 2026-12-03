@@ -92,18 +92,12 @@ pub struct GoalFacts {
     pub task: Box<tasks::RunContext>,
     pub delegation: tasks::DelegationContext,
     pub read: jig_domain_core::authority::Tools,
-    pub tail_priority: u32,
 }
 
 impl GoalFacts {
     #[must_use]
     pub fn of(caller: &requests::Caller) -> Self {
-        Self {
-            task: caller.context.clone(),
-            delegation: caller.delegation.clone(),
-            read: caller.tool_families.read,
-            tail_priority: caller.tail_priority,
-        }
+        Self { task: caller.context.clone(), delegation: caller.delegation.clone(), read: caller.tool_families.read }
     }
 }
 

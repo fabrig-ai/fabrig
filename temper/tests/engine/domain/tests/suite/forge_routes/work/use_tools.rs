@@ -506,7 +506,7 @@ fn a_standing_role_uses_the_project_defaults_without_setting_values() {
     world.oracle_settle();
 }
 
-fn role(world: &mut World) -> engine::Assignment {
+pub(in crate::forge_routes) fn role(world: &mut World) -> engine::Assignment {
     role_with(world, 151, 190_000, b"Watch the project")
 }
 
@@ -559,7 +559,7 @@ fn granted_world(default: &[u8]) -> World {
     world
 }
 
-fn assert_role_work(world: &World, role: u64, task: u64, name: &[u8]) {
+pub(in crate::forge_routes) fn assert_role_work(world: &World, role: u64, task: u64, name: &[u8]) {
     let row = live_task(world, task);
     assert_eq!((row.requester, row.work), (tasks::Party::Task(role), task));
     let work = test_access::core(world.root.test_engine()).work(task).expect("a way's retained recipes");

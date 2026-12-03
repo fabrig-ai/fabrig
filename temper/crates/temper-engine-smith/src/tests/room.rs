@@ -5,6 +5,8 @@ use super::{assignment, copy_assignment, engine, run, tasks};
 use crate::{charter, room::host_part as measure_host_part};
 use temper_engine_domain::room::{WAKES, Wake};
 
+const DELEGATE: u64 = jig_domain_core::ToolFamilies::JIG.delegate.0;
+
 fn endpoints() -> smith_protocol_translate::Endpoints {
     let mut entries = skein_lib::List::with_capacity(2);
     entries
@@ -72,6 +74,7 @@ fn largest() -> engine::Assignment {
     let mut assignment = copy_assignment();
     assignment.run.conversation = false;
     assignment.run.authority.tools = engine::RunPolicy::EVERY_FAMILY;
+    assignment.run.policy.tools.0 &= !DELEGATE;
     assignment.run.contract = tasks::Contract::Change { connector: 1, kind: 1, words: u32::MAX, choices: Box::new([]) };
     assignment
 }
@@ -82,7 +85,7 @@ fn the_table_is_smiths_measure() {
         let table = host_part(&limits);
         for families in 0_u8..16 {
             for (tools, exact) in [
-                (engine::RunPolicy::EVERY_FAMILY, true),
+                (engine::RunPolicy::EVERY_FAMILY, false),
                 (tasks::Tools(512), true),
                 (tasks::Tools(3_072), true),
                 (tasks::Tools(2_048), true),
@@ -110,6 +113,9 @@ fn the_table_is_smiths_measure() {
                     assert!(expected >= non_brief(&charter(&assignment), &limits));
                     assignment.run.ended_by = tasks::EndedBy::Requester;
                     assert!(expected >= non_brief(&charter(&assignment), &limits));
+                    assignment.in_work = true;
+                    assert!(expected >= non_brief(&charter(&assignment), &limits));
+                    assignment.in_work = false;
                     assignment.run.ended_by = tasks::EndedBy::Standing;
                     let standing = non_brief(&charter(&assignment), &limits);
                     assert!(
@@ -153,10 +159,10 @@ fn a_charter_naming_settings_pays_for_its_tools() {
     let limits = measured_limits();
     let table = host_part(&limits);
     let mut assignment = largest();
-    assignment.run.policy.tools = tasks::Tools(513);
+    assignment.run.policy.tools = tasks::Tools(512);
     let without = table.non_brief(&configured(&assignment.run.policy), Wake::First.reasons());
     let without_smith = non_brief(&charter(&assignment), &limits);
-    assignment.run.policy.tools = tasks::Tools(1_537);
+    assignment.run.policy.tools = tasks::Tools(1_536);
     let with = table.non_brief(&configured(&assignment.run.policy), Wake::First.reasons());
     let with_smith = non_brief(&charter(&assignment), &limits);
     assert!(table.families[10].rendered > 0);
@@ -315,7 +321,12 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             // Measure the frame with its optional check bound present.
             measured.check_timeout = Some(skein_lib::Duration::from_secs(86_400));
             let cost = table.on_wake(&stock, reasons);
-            assert_eq!(cost.owned, measured.owned_bytes().unwrap(), "charter {} {wake:?}", stock.number);
+            let owned = measured.owned_bytes().unwrap();
+            assert!(cost.owned >= owned, "charter {} {wake:?}", stock.number);
+            let exact = stock.policy.tools.0 & DELEGATE == 0;
+            if exact {
+                assert_eq!(cost.owned, owned, "charter {} {wake:?}", stock.number);
+            }
             assert!(cost.encoded >= encoded(&measured, &endpoints), "charter {} {wake:?}", stock.number);
             // Match the table's largest optional framing, retaining the stock's payload bytes.
             for model in core::iter::once(&mut measured.llm).chain(&mut measured.models) {
@@ -325,7 +336,11 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
                     model.effort = Some(Box::new([]));
                 }
             }
-            assert_eq!(cost.encoded, encoded(&measured, &endpoints), "charter {} {wake:?}", stock.number);
+            let encoded = encoded(&measured, &endpoints);
+            assert!(cost.encoded >= encoded, "charter {} {wake:?}", stock.number);
+            if exact {
+                assert_eq!(cost.encoded, encoded, "charter {} {wake:?}", stock.number);
+            }
         }
     }
 }

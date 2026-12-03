@@ -147,7 +147,7 @@ fn each_offered_line_agrees_with_the_runs_declarations() {
                 skein_lib::Duration::from_secs(1),
                 Tools(charter),
                 Tools(authority),
-                crate::calls::WorkTools::Legacy,
+                crate::calls::WorkTools::None,
                 more,
             );
             let asking = temper_engine_domain::asking(Tools(charter));
@@ -157,12 +157,8 @@ fn each_offered_line_agrees_with_the_runs_declarations() {
                 let entry = entry.split("\n## ").next().expect("entry");
                 let line = entry.lines().find(|line| line.starts_with("Offered ")).expect("offering line");
                 let expected = match line {
-                    "Offered where the run's charter names the delegate family and its authority holds it, to a standing role or a run in a way's work." => {
-                        false
-                    }
-                    "Offered where the run's charter names the delegate family and its authority holds it, to any other run." => {
-                        !asking && charter & authority & families.delegate.0 != 0
-                    }
+                    "Offered where the run's charter names the delegate family and its authority holds it, to a standing role or a run in a way's work."
+                    | "Offered only to runs declared it by a previous build." => false,
                     "Offered to every run but an asking one." => !asking,
                     "Offered where a run may give a sub-agent a model beyond its charter's named ones." => {
                         !asking && more
