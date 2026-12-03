@@ -17,7 +17,7 @@ use temper_engine_domain_ways::{
     RECIPE_CHANGE,
     work::change::{change_text, offer_recipe},
 };
-use temper_protocol_temper_dir::ExitKind;
+use temper_protocol_temper_dir::{ExitKind, exit_kind};
 
 #[derive(Hash, Debug)]
 pub(crate) struct ReadHolder {
@@ -397,11 +397,21 @@ fn check_exit(
     for exit in offered {
         names.push(exit.name).expect("one name per exit");
     }
+    let current = match kind {
+        ExitKind::Landing => select_exit(&catalog, None).ok(),
+        // Keep this upgrade path until the development deployment has passed this build.
+        ExitKind::Delegate if way.as_ref() == b"hand-it-over" && !names.as_slice().contains(way) => {
+            match select_exit(&catalog, Some(b"change")) {
+                Ok(current) if exit_kind(&current) == Some(ExitKind::Delegate) => Some(current),
+                Ok(_) | Err(_) => None,
+            }
+        }
+        ExitKind::Delegate => None,
+    };
     let reason = forge::LandRefusal::WayNotExit { way: way.clone(), exits: names.into_boxed(), again: None };
-    let replacement = if kind == ExitKind::Landing
-        && let Ok(current) = select_exit(&catalog, None)
+    let replacement = if let Some(current) = current
         && let Ok(current) =
-            work::capture_exit(domain, env, decision, project, person, catalog.origin(), current, Box::default())
+            work::capture_exit(domain, env, decision, project, person, catalog.origin(), current, offer.goals.clone())
     {
         Some(current.offer)
     } else {
