@@ -1,10 +1,11 @@
-//! A reach's subject in shared words (temper/docs/design/client/pages/README.md, Needs you, Stop asking).
+//! A reach's subject in shared words (temper/docs/design/client/pages/needs-you.md, 1;
+//! temper/docs/design/client/pages/home-decisions.md, 1).
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use skein_ui::phrases::Hole;
 use temper_protocol_reaches::{Class, Classes, Kind, Offer, Reach, Reason, Subject};
 
-/// A subject's plural, as Stop asking and "Allowed:" name it (README 3.5, Needs you, Stop asking).
+/// A subject's plural, as Stop asking names it.
 #[must_use]
 pub fn object(w: &Words, subject: Subject, under: u8, classes: Option<&Classes>) -> Box<[u8]> {
     let word = match subject {
@@ -33,14 +34,14 @@ pub fn object(w: &Words, subject: Subject, under: u8, classes: Option<&Classes>)
     under_words(w, w.say(word, &[]), under, classes)
 }
 fn under_words(w: &Words, object: Box<[u8]>, under: u8, classes: Option<&Classes>) -> Box<[u8]> {
-    if let Some(classes) = classes
-        && let Some(index) = under.checked_sub(1)
-        && let Some(item) = classes.items.get(usize::from(index))
-        && !item.words.is_empty()
-    {
-        return w.say(Word::ReachUnder, &[Hole::Name(object), Hole::Name(item.words.clone())]);
+    if let Some(words) = under_item_words(under, classes) {
+        return w.say(Word::ReachUnder, &[Hole::Name(object), Hole::Name(words.into())]);
     }
     object
+}
+fn under_item_words(under: u8, classes: Option<&Classes>) -> Option<&[u8]> {
+    let item = classes?.items.get(usize::from(under.checked_sub(1)?))?;
+    if item.words.is_empty() { None } else { Some(&item.words) }
 }
 /// The first offer's narrower rule (client/pages/needs-you.md, 1, Stop asking).
 #[must_use]
@@ -95,7 +96,7 @@ pub fn offer(w: &Words, classes: &Classes, reach: &Reach, offer: Offer) -> Box<[
 fn findings_verb(w: &Words, classes: &Classes, under: u8) -> Box<[u8]> {
     under_words(w, w.say(Word::ReachFindingsVerb, &[]), under, Some(classes))
 }
-/// What allowed a decided reach (README 3.5, Decided for you); empty for a reach that asked.
+/// What allowed a decided reach; empty for a reach that asked.
 #[must_use]
 pub fn allowed(w: &Words, reach: &Reach, classes: Option<&Classes>) -> Box<[u8]> {
     let word = match reach.class {
@@ -108,6 +109,11 @@ pub fn allowed(w: &Words, reach: &Reach, classes: Option<&Classes>) -> Box<[u8]>
         Reason::Set(number) => Subject::Set(number),
         Reason::Always => return Box::default(),
     };
+    if subject == Subject::Kind(Kind::Findings)
+        && let Some(words) = under_item_words(reach.under, classes)
+    {
+        return w.say(word, &[Hole::Name(words.into())]);
+    }
     w.say(word, &[Hole::Name(object(w, subject, reach.under, classes))])
 }
 
