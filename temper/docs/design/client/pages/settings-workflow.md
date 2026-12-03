@@ -342,8 +342,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   `delegation` holds, the project's policy joins the items, read whole and
   set with charter 5, role 0 and the merge job added to its ceiling's and
   role 0's delegation. *"Keep it"* does the same for the way the project
-  runs, while To begin's "Tell temper how you work" is left (`home.md`, 1, *To
-  begin*), so that its values become the project's own and that change
+  runs, while To begin's "Tell temper how you work" is left (`home-to-begin.md`,
+  1), so that its values become the project's own and that change
   marks the step done; once the step is done the current way has no act.
   A project that runs no stock way has a fourth, current, its path the
   read's `own`, with no act, which the head's drop-down names

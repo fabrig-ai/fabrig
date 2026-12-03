@@ -370,6 +370,7 @@ forge, temper adds:
   - `client/pages/home.md`: a project's Home and the rules for its parts.
   - `client/pages/home-across-projects.md`: Home's aggregation across projects.
   - `client/pages/home-findings.md`: findings' severity, groups and cards on Home.
+  - `client/pages/home-to-begin.md`: the optional setup steps and navigation on a project's Home.
   - `client/pages/home-decisions.md`: Decided for you and overturning a decision.
   - `client/pages/welcome.md`: the welcome's frame, Forge and Ready.
   - `client/pages/welcome-model.md`: connecting and trying a model in the welcome.

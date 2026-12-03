@@ -3,7 +3,7 @@
 2026-11-11. Where the design lags or departs from [to-begin.md](to-begin.md).
 
 - **Design departs:**
-  - 3: step 1, "a setting the project reads holds a change": `../client/pages/home.md`, 1: a setting of the project's own, an application's of the project's scope, following a change, so that neither another project's setting nor the deployment's marks the step: the user's request of 2026-11-11, "require the project's own accepted setting".
+  - 3: step 1, "a setting the project reads holds a change": `../client/pages/home-to-begin.md`, 1: a setting of the project's own, an application's of the project's scope, following a change, so that neither another project's setting nor the deployment's marks the step: the user's request of 2026-11-11, "require the project's own accepted setting".
   - 1, 2: Needs you and Chats with content while To begin shows:
     `../client/pages/README.md` leaves both sections out until the card
     goes, even with a chat started elsewhere, by the user's later look

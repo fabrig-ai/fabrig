@@ -298,7 +298,7 @@
   it does `forges`, from when `me` is first delivered while the link
   is live, for every party: a watch refused or ended is kept as such,
   with no rows, and not opened again until the next sign-in. Its rows are
-  the forge side's facts, which Home reads to compute To begin (`../pages/README.md`).
+  the forge side's facts, which Home reads to compute To begin (`../pages/home-to-begin.md`, 1).
 ## 9. Changes
 - **A project's changes, the subject `changes`:** of the project's scope
   (jig's `client/domain/contract/watches.md`, 1.5), for a party with a role

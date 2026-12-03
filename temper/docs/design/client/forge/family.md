@@ -74,7 +74,7 @@ Repositories (4). Settings’ button and links to adoption open it; Cancel
 or Escape returns to Repositories. A project with no repository retains
 its Chats band’s entry, which reaches this same address. Home’s second
 step can adopt the offered first repository directly, open its own
-empty-or-copy sheet, or link to adoption (`../pages/home.md`, 1). Home’s
+empty-or-copy sheet, or link to adoption (`../pages/home-to-begin.md`, 1). Home’s
 own sheet stays Home’s, beside this one (the user, 2026-11-11; the draft
 status's departure, `../../draft/repository-copies.status.md`). The
 two entry paths into this dialog that `connect-flows` left undrawn are the
@@ -372,7 +372,7 @@ client removes no account and closes no chat of its own.
 - **A repository being made, on a page** (4; `../../draft/repository-copies.md`,
   sections 7, 9 and 10): the forges' rows carry `makings`, `temper ctl
   forge list` says them, and Home's repository step says a project's while To
-  begin shows (`../pages/home.md`, 1), and Settings' Repositories says each of the
+  begin shows (`../pages/home-to-begin.md`, 1), and Settings' Repositories says each of the
   project's, with a failed one's "Copy again" and "Dismiss" (`../pages/settings.md`, 1).
   Default: with To begin skipped, on any other page, no line says a row.
 - A repository's role, health and landing rules on the Repositories

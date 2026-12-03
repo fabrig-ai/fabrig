@@ -60,6 +60,7 @@ few seconds; what they find unchanged moves nothing.
 - `home.md`: a project's Home and the rules for its parts.
 - `home-across-projects.md`: Home's aggregation across projects.
 - `home-findings.md`: findings' severity, groups and cards on Home.
+- `home-to-begin.md`: the optional setup steps and navigation on a project's Home.
 - `home-decisions.md`: Decided for you and overturning a decision.
 - `welcome.md`: the welcome's frame, Forge and Ready.
 - `welcome-model.md`: connecting and trying a model in the welcome.

@@ -23,7 +23,7 @@
     the write-up all read, is true on an Ask temper chat and otherwise `drafts_offered`.
   - *A design session* (`../../../domain/agent/agents.md`, 4): a chat whose chip's executor
     is the charter of template 6 as `me` lists it, as an Ask temper chat is
-    template 5's (`../home.md`, 1, *To begin*), `pages::chats::drafting(me, project, executor)`.
+    template 5's (`../home-to-begin.md`, 1), `pages::chats::drafting(me, project, executor)`.
     It reads as any chat with a document, its bar's modes, its tool lines and
     "Start goal…" with `../goal.md`, 3's ways, and is offered a draft as any chat is.
     Opened from a list or a link, it opens in Split rather than Chat, its document

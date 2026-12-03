@@ -167,7 +167,7 @@
       yourself.".
 
     The empty repository is not among them: Home's "Add a repository"
-    keeps it (`home.md`, 1), and ctl's `forge setup` asks it
+    keeps it (`home-to-begin.md`, 1), and ctl's `forge setup` asks it
     (`../../protocol/setup/owned-repositories.md`, 1).
     Its foot is "Cancel", also Escape, back to Choose, then the primary
     "Run on this machine". Run sends the `SetUp` that makes the forge
@@ -341,7 +341,7 @@
       --project` sends (`../../protocol/setup/owned-repositories.md`, 1), under the same
       key's name: owned, the project's home, its prefix `temper/`,
       landing on `main`, with CI and no checks. With none, nothing is
-      sent. It is out until its answer, and Home says it (`home.md`, 1);
+      sent. It is out until its answer, and Home says it (`home-to-begin.md`, 1);
       the page and the welcome wait for none of it. Refused or
       unanswered, the project stays made with no repository (`home.md`, 1, *A project
       with no repository*), and the adoption is offered again
@@ -356,7 +356,7 @@
       each under a key of its own, `welcome-copy-N`, N the address's place.
       All are sent at once, not waiting for the project's page: the
       engine's rows queue them. A taken name's project takes them the same
-      way. Home says how they run (`home.md`, 1).
+      way. Home says how they run (`home-to-begin.md`, 1).
     - *Any other refusal, or no answer* (unknown past the retention):
       nothing is made; under the act, "Your project was not made: WHY",
       WHY jig's words for its refusal, or "It is not known whether your
