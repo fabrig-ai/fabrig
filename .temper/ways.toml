@@ -1,1 +1,4 @@
-offer = ["milestone", "hand-it-over", "land"]
+offer = ["milestone", "goal", "hand-it-over", "land"]
+
+[default]
+goal = "goal"
