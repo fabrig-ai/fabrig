@@ -8,13 +8,13 @@ use temper_engine_domain_world::tier_task_show;
 #[path = "delegate/hearing.rs"]
 pub(super) mod hearing;
 
-const HAND: &[u8] = b"hand-it-over";
+const HAND: &[u8] = b"change";
 const LAND: &[u8] = b"land";
 const BUDGET: u64 = 3_000;
 const WORDS: &[u8] = b"The chat's edit\n\nChecked changes";
 const GOAL_WAY: &[u8] = b"deliver";
 const GOAL_PATH: &[u8] = b".temper/ways/deliver.toml";
-const CHANGE_PATH: &[u8] = b".temper/ways/hand-it-over.toml";
+const CHANGE_PATH: &[u8] = b".temper/ways/change.toml";
 
 pub(super) fn chat(world: &mut World) -> (u64, engine::Assignment) {
     host_stock(world);
@@ -47,7 +47,7 @@ fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
     let second = say(&mut world, chat, 181);
     let docs =
         save(&mut world, &second, None, b"draft.md", b"Offered draft\n", edit(b"draft.md", wire::DocumentEdit::Added));
-    deliver_exit(&mut world, &second, HAND, b"Hand it over");
+    deliver_exit(&mut world, &second, HAND, b"Change");
     let third = say(&mut world, chat, 182);
     save(&mut world, &third, Some(docs), b"draft.md", b"Later draft\n", edit(b"draft.md", wire::DocumentEdit::Changed));
     reply(&mut world, &third, engine::Parts::none());
@@ -79,7 +79,7 @@ fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
     let opened = world.store.change(change).expect("registered change");
     assert_eq!(forge_top::tag(opened.repository.forge, opened.repository.repository), copy(&world, chat).repository);
     assert_eq!(opened.base.as_ref(), b"main");
-    let policy = opened.way_policy.as_ref().expect("Hand it over's own rule");
+    let policy = opened.way_policy.as_ref().expect("Change's own rule");
     assert!(policy.landing.ci && policy.landing.up_to_date);
     let [gate] = policy.gates.as_ref() else { panic!("one review gate") };
     assert_eq!(gate.name.as_ref(), b"review");
@@ -339,7 +339,7 @@ fn handover_with_questions_up() -> (World, u64, u64, engine::Assignment) {
     let mut world = method_world(
         unadopted(),
         &[
-            (WAY_FILE, b"offer = ['hand-it-over']\n[defaults]\nquestions = 'up'"),
+            (WAY_FILE, b"offer = ['change']\n[defaults]\nquestions = 'up'"),
             (b".temper/charters/chat.md", CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
             (CHANGE_PATH, &method),
@@ -766,7 +766,7 @@ pub(super) fn asking_handover(
     let mut world = method_world(
         world,
         &[
-            (WAY_FILE, b"offer = ['hand-it-over']\n[defaults]\nquestions = 'up'"),
+            (WAY_FILE, b"offer = ['change']\n[defaults]\nquestions = 'up'"),
             (b".temper/charters/chat.md", CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
             (CHANGE_PATH, &method),

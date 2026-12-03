@@ -11,7 +11,7 @@ use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, Combine, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,
     GrantValue::{Approvals, Ci, Deadline, Llm, Priority, Producer, UpToDate},
     GrantedValue, Holding, Into, Landing, Producer as ChangeProducer, Questions, Recipe, Share, Wake, read_grant,
-    read_way, read_ways_toml, stock_defaults, stock_ways, write_grant,
+    read_way, read_ways_toml, stock_defaults, stock_ways, stock_ways_toml, write_grant,
 };
 
 #[path = "gallery/mod.rs"]
@@ -357,10 +357,13 @@ fn share_and_change_priority_read_as_written_or_omitted() {
 
 #[test]
 fn stock_compositions_hold_their_own_landing_and_attention() {
-    let [land, hand, mile] = stock_ways() else { panic!("the stock offers precisely three ways") };
-    assert_eq!([land.name, hand.name, mile.name], [b"land".as_slice(), b"hand-it-over", b"milestone"]);
+    const OFFER: [&[u8]; 4] = [b"land", b"change", b"goal", b"milestone"];
+    let [land, change, goal, mile] = stock_ways() else { panic!("the stock offers precisely four ways") };
+    assert_eq!([land.name, change.name, goal.name, mile.name], OFFER);
+    assert!(stock_ways_toml().offer.iter().map(AsRef::as_ref).eq(OFFER));
     let landing_exit = read_way(land.name, land.text).expect("stock landing exit reads");
-    let hand = read_way(hand.name, hand.text).unwrap();
+    let change_way = read_way(change.name, change.text).unwrap();
+    let goal_way = read_way(goal.name, goal.text).unwrap();
     let mile = read_way(mile.name, mile.text).unwrap();
     let mut land = bare(b"land", Executor::Change);
     land.into = Some(Into::Base);
@@ -373,7 +376,9 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     assert!(reaches.sets.is_empty());
     assert_eq!(reaches.items.len(), 7);
     assert!(reaches.items.iter().all(|item| item.class == Class::AskAway && item.words.is_empty()));
-    assert_eq!(hand.start.as_ref(), b"change");
+    assert_eq!(change_way.start.as_ref(), b"change");
+    assert_eq!(change_way.headline.as_ref(), b"Change");
+    assert_eq!(goal_way.start.as_ref(), b"goal");
     assert_eq!(mile.start.as_ref(), b"milestone");
     let checked = Landing { ci: Some(true), up_to_date: Some(true), approvals: None };
     let mut build = bare(b"build", agent(b"implementer"));
@@ -385,7 +390,7 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     change.producer = Some(ChangeProducer::Recipe(b"build".as_slice().into()));
     change.gates = Some(Box::new([b"review".as_slice().into()]));
     change.landing = checked.clone();
-    assert_eq!(hand.tasks.as_ref(), [change.clone(), build.clone(), review.clone()]);
+    assert_eq!(change_way.tasks.as_ref(), [change.clone(), build.clone(), review.clone()]);
     let mut gathering = bare(b"milestone", Executor::Gathering);
     gathering.gathers = Some(b"goal".as_slice().into());
     let mut goal = bare(b"goal", agent(b"goal"));
@@ -398,6 +403,7 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     change.into = Some(Into::Parent);
     change.gates = None;
     change.landing = Landing { ci: Some(false), up_to_date: Some(false), approvals: None };
+    assert_eq!(goal_way.tasks.as_ref(), [goal.clone(), change.clone(), build.clone()]);
     assert_eq!(mile.tasks.as_ref(), [gathering, goal, change, build]);
     let (defaults, gates) = stock_defaults();
     assert_eq!(gates.as_ref(), [review]);
@@ -413,7 +419,8 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     assert_eq!(defaults.gates_held.as_deref(), Some([].as_slice()));
     assert_eq!(defaults.questions, Some(Questions::Up));
     assert!(defaults.sets.is_empty() && defaults.rules.is_empty());
-    assert_eq!(hand.reaches, defaults.reaches);
+    assert_eq!(change_way.reaches, defaults.reaches);
+    assert_eq!(goal_way.reaches, defaults.reaches);
     assert_eq!(mile.reaches, defaults.reaches);
     let reaches = defaults.reaches.unwrap();
     assert!(reaches.sets.is_empty());

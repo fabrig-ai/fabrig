@@ -28,14 +28,14 @@ fn a_copy_watch_follows_the_handovers_question_and_answer() {
     let mut world = method_world(
         unadopted(),
         &[
-            (WAY_FILE, b"offer = ['hand-it-over']\n[defaults]\nquestions = 'up'"),
+            (WAY_FILE, b"offer = ['change']\n[defaults]\nquestions = 'up'"),
             (b".temper/charters/chat.md", CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
-            (b".temper/ways/hand-it-over.toml", &way),
+            (b".temper/ways/change.toml", &way),
         ],
     );
     let (chat, run) = delegate::chat(&mut world);
-    deliver_exit(&mut world, &run, b"hand-it-over", b"Proposed work");
+    deliver_exit(&mut world, &run, b"change", b"Proposed work");
     let task = accept_work(&mut world, chat);
     let agent = first_turn(&mut world, task);
     say(&mut world, chat, 182);

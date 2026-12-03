@@ -6,7 +6,7 @@ tui see "What do you want to do in Hello?"
 tui key paste "Add a CSV export to the report"
 tui mark
 tui key enter
-tui see "1. Hand it over"
+tui see "1. Change"
 tui key enter
 tui see "csv-export: comma or semicolon?"
 tui key paste "/new"

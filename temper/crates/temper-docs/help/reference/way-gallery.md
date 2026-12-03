@@ -36,16 +36,16 @@ Copy the way into the project's home repository and land the files.
 temper ctl DIR way copy land
 ```
 
-## hand-it-over
+## change
 
 Kind: a way.
 
 Describe a change, have an agent build it, and land it after review and CI.
 
-### `.temper/ways/hand-it-over.toml`
+### `.temper/ways/change.toml`
 
 ```
-headline = "Hand it over"
+headline = "Change"
 line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
 start = "change"
 takes = ["words", "documents"]
@@ -83,7 +83,62 @@ class = "decide"
 Copy the way into the project's home repository and land the files.
 
 ```
-temper ctl DIR way copy hand-it-over
+temper ctl DIR way copy change
+```
+
+## goal
+
+Kind: a way.
+
+Build one goal on its own branch and land it when done.
+
+### `.temper/ways/goal.toml`
+
+```
+headline = "Goal"
+line = "Build one goal on its own branch and land it when done."
+start = "goal"
+takes = ["words", "documents"]
+
+[tasks.goal]
+executor = { agent = "goal" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "base"
+gates = []
+landing = { ci = true, up_to_date = true }
+delegates = { change = {} }
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+landing = { ci = false, up_to_date = false }
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+
+[reaches]
+wording = "decide"
+retry = "decide"
+implementation = "ask"
+tests = "decide"
+dependency = "ask"
+departure = "ask"
+findings = "ask"
+
+[[reaches.narrow]]
+kind = "findings"
+words = "routine repairs after landing"
+class = "decide"
+```
+
+Copy the way into the project's home repository and land the files.
+
+```
+temper ctl DIR way copy goal
 ```
 
 ## milestone
@@ -208,11 +263,7 @@ Skip CI when a change touches only documentation; wait for it on all other chang
 
 ```
 format = 1
-offer = ["hand-it-over", "milestone"]
-
-[default]
-change = "hand-it-over"
-milestone = "milestone"
+offer = ["change", "milestone"]
 
 [[defaults.sets]]
 name = "docs"
@@ -228,10 +279,10 @@ unless_only = true
 ci = true
 ```
 
-### `.temper/ways/hand-it-over.toml`
+### `.temper/ways/change.toml`
 
 ```
-headline = "Hand it over"
+headline = "Change"
 line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
 start = "change"
 takes = ["words", "documents"]
@@ -658,12 +709,12 @@ temper ctl DIR way copy careful-newcomer
 
 Kind: a standing role's grant.
 
-Let a standing triager start Hand it over and propose milestones to its person.
+Let a standing triager start Change and propose milestones to its person.
 
 ### `grant`
 
 ```
-Ways: hand-it-over, milestone
+Ways: change, milestone
 ```
 
 Use `temper ctl role start` with one `--way` flag per name in the grant.

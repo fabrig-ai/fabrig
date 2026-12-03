@@ -22,7 +22,7 @@ use temper_engine_domain_world::tier_runs::{LANDING_TICKS, change_state, until};
 const MILESTONE: &[u8] = b"milestone";
 const OWNER_WAY: &[u8] = b"owner-approved-milestone";
 const ONE_LANDING: &[u8] = b"one-landing-milestone";
-const HAND_IT_OVER: &[u8] = b"hand-it-over";
+const HAND_IT_OVER: &[u8] = b"change";
 const MAIN: &[u8] = b"main";
 const FIRST_OWNER: u64 = 7;
 const SECOND_OWNER: u64 = 8;

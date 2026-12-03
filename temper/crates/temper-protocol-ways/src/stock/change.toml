@@ -1,4 +1,4 @@
-headline = "Hand it over"
+headline = "Change"
 line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
 start = "change"
 takes = ["words", "documents"]
@@ -8,7 +8,7 @@ executor = "change"
 into = "base"
 producer = "build"
 gates = ["review"]
-landing = { up_to_date = true }
+landing = { ci = true, up_to_date = true }
 
 [tasks.build]
 executor = { agent = "implementer" }

@@ -8,8 +8,8 @@ use skein_io::kernel::Exit;
 use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Verdict, Workflows};
 use temper_protocol_ways::{gallery, read_ways_toml};
 
-const HAND_IT_OVER: &[u8] = b"hand-it-over";
-const WAY: &[u8] = b".temper/ways/hand-it-over.toml";
+const CHANGE: &[u8] = b"change";
+const WAY: &[u8] = b".temper/ways/change.toml";
 const OFFERS: &[u8] = b".temper/ways.toml";
 const BUILD: &[u8] = b".temper/charters/implementer.md";
 const REVIEW: &[u8] = b".temper/charters/reviewer.md";
@@ -20,7 +20,7 @@ const SECOND_OPINION: &[u8] = b"second-opinion";
 const DATA_SAFETY: &[u8] = b".temper/charters/data-safety-reviewer.md";
 const REVIEWER_NUMBER: u32 = IMPLEMENTER_NUMBER + 1;
 const GOAL_NUMBER: u32 = REVIEWER_NUMBER + 1;
-const COPY: &[&[u8]] = &[b"way", b"copy", HAND_IT_OVER];
+const COPY: &[&[u8]] = &[b"way", b"copy", CHANGE];
 const BUILD_WORDS: &[u8] = b"Build it.\n";
 const REVIEW_WORDS: &[u8] = b"Review it.\n\n## part, on: result\nRead the result.\n";
 const GOAL_WORDS: &[u8] = b"Design the milestone.\n";
@@ -65,7 +65,8 @@ fn copies_each_built_way_and_its_charters_into_an_empty_checkout() {
     const GOAL_FILE: (&[u8], &[u8], u32) = (DESIGN, GOAL_WORDS, GOAL_NUMBER);
     for (name, stock, own) in [
         (b"land".as_slice(), [].as_slice(), [].as_slice()),
-        (HAND_IT_OVER, [BUILD_FILE, REVIEW_FILE].as_slice(), [].as_slice()),
+        (CHANGE, [BUILD_FILE, REVIEW_FILE].as_slice(), [].as_slice()),
+        (GOAL, &[GOAL_FILE, BUILD_FILE], &[]),
         (b"milestone", &[GOAL_FILE, BUILD_FILE], &[]),
         (b"owner-approved-milestone", &[GOAL_FILE, BUILD_FILE, REVIEW_FILE], &[]),
         (SECOND_OPINION, &[BUILD_FILE, REVIEW_FILE], &[DATA_SAFETY]),
@@ -105,23 +106,23 @@ fn copies_each_built_way_and_its_charters_into_an_empty_checkout() {
 fn appends_an_offer_without_changing_the_surrounding_bytes() {
     const INTO: &[u8] = b"checkout";
     let inputs: &[(&[u8], &[u8])] = &[
-        (b"offer = [\"milestone\"]\n", b"offer = [\"milestone\", \"hand-it-over\"]\n"),
+        (b"offer = [\"milestone\"]\n", b"offer = [\"milestone\", \"change\"]\n"),
         (
             b"# keep\r\n\"offer\" = [ 'milestone' , ] # keep this ] too\r\n[default]\r\nmilestone = 'milestone'",
-            b"# keep\r\n\"offer\" = [ 'milestone', \"hand-it-over\" , ] # keep this ] too\r\n[default]\r\nmilestone = 'milestone'",
+            b"# keep\r\n\"offer\" = [ 'milestone', \"change\" , ] # keep this ] too\r\n[default]\r\nmilestone = 'milestone'",
         ),
     ];
     let path = [INTO, b"/", OFFERS].concat();
     for (before, after) in inputs {
         let mut case = deployment();
         case.seed_file(&path, before);
-        let frame = copy(&[b"way", b"copy", HAND_IT_OVER, b"--into", INTO], case);
+        let frame = copy(&[b"way", b"copy", CHANGE, b"--into", INTO], case);
         let case = frame.charter.as_ref().expect("the checkout");
         assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
         let bytes = &case.tree[path.as_slice()];
         assert_eq!(bytes, after);
         let config = read_ways_toml(bytes).expect("both offers read back");
-        assert_eq!(config.offer.as_ref(), [Box::from(b"milestone".as_slice()), Box::from(HAND_IT_OVER)]);
+        assert_eq!(config.offer.as_ref(), [Box::from(b"milestone".as_slice()), Box::from(CHANGE)]);
     }
 }
 
@@ -154,8 +155,8 @@ fn keeps_a_gallery_charter_file_already_in_the_checkout() {
 #[test]
 fn names_only_the_built_ways_when_an_unknown_name_is_refused() {
     for (name, why) in [
-        (b"fast".as_slice(), b"temper ctl: the gallery has no way named fast; its ways: land, hand-it-over, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone\n".as_slice()),
-        (b"pair", b"temper ctl: the gallery has no way named pair; its ways: land, hand-it-over, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone\n"),
+        (b"hand-it-over".as_slice(), b"temper ctl: the gallery has no way named hand-it-over; its ways: land, change, goal, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone\n".as_slice()),
+        (b"pair", b"temper ctl: the gallery has no way named pair; its ways: land, change, goal, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer, one-landing-milestone\n"),
     ] {
         refused_from_gallery(name, why);
     }
@@ -176,11 +177,7 @@ fn names_the_kind_when_an_entry_is_not_a_way() {
 fn refuses_to_write_over_a_way_already_there() {
     let mut case = deployment();
     case.seed_file(WAY, b"The project's own way.\n");
-    refused(
-        COPY,
-        case,
-        b"temper ctl: .temper/ways/hand-it-over.toml exists; way copy never writes over a way's file\n",
-    );
+    refused(COPY, case, b"temper ctl: .temper/ways/change.toml exists; way copy never writes over a way's file\n");
 }
 
 #[test]
@@ -190,7 +187,7 @@ fn refuses_to_rewrite_an_offer_it_cannot_append_to() {
     refused(
         COPY,
         case,
-        b"temper ctl: .temper/ways.toml: cannot append to offer in place; write this line instead:\noffer = [\"milestone\", \"hand-it-over\"]\n",
+        b"temper ctl: .temper/ways.toml: cannot append to offer in place; write this line instead:\noffer = [\"milestone\", \"change\"]\n",
     );
 }
 

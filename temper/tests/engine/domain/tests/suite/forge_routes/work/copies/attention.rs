@@ -8,7 +8,7 @@ const OFFERS: Token = Token::new(0x713);
 const OUTSIDE_SIGN_IN: Token = Token::new(0x714);
 const OUTSIDE_PERSON: u64 = 48;
 const LAND: &[u8] = b"land";
-const HAND: &[u8] = b"hand-it-over";
+const HAND: &[u8] = b"change";
 
 pub(super) fn sign_in_other(world: &mut World) {
     world.signed_in = None;
