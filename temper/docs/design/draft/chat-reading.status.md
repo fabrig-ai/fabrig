@@ -1,6 +1,6 @@
 # chat-reading: status
 
-2026-12-02. Where the design lags or departs from [chat-reading.md](chat-reading.md).
+2026-12-03. Where the design lags or departs from [chat-reading.md](chat-reading.md).
 
 - **Design lags:** 5, *No "Older"* and *"Latest ↓"*, in the TUI: `../client/tui/pages/chat.md`, 1, reads only the window a chat's page opens with, since skein's screen reports no log edge yet; its section 11 defers it, with "Latest ↓", to temper/tui. That window is read whole as the chat opens, to its history's start within `document_bytes`, so only a chat past it lacks its earlier lines. PgUp and PgDn page the current window and end following resumes when the person reaches its end; neither loads another page.
 - **Design departs:**
@@ -25,6 +25,6 @@
   - 3: *Before the first call or word,* in the TUI: `../client/tui/pages/chat.md`, 1: the conversation draws no dots before a reply; the working row at its foot says the agent works, with its time, from the person's words. The browser keeps its three dots. draft-11 decided, 2026-12-01, for one steady sign of work.
   - 4: *The order changes:* jig's `client/domain/client/README.md`, section 11: an outcome's line comes before inputs, not after them. A note's input can fill the budget, and the chat's document line and "Show" read that call's outcome. An outcome's line is bounded by `text`, so it costs the input little. The plan `chat-reading-a` decided, under its request's "an outcome's first line breaks a card".
   - 4: *A delegate's card:* jig's `client/domain/client/conversations.md`: every result's summary stays whole, priced last, not only those a card reads: the transcript knows no tool's words, and a whole summary is what the agent's page, the tools and a brief read. The plan `chat-reading-a` decided, likewise.
-  - 4: *Whatever their results weigh:* jig's `client/domain/client/README.md`, section 13: a turn past `document_bytes` on the wire (1,048,576 bytes) reads as too large, with no calls' names. Reading it needs a page past the client's document bound (`../client/README.md`, section 5). The plan `chat-reading-a` decided, under its request's "take the nearest thing".
+  - 4: *Whatever their results weigh:* `../client/pages/chat/conversation.md`, 4: a turn whose joined row exceeds the engine's read allowance (`core.load_bytes`, set by `root.loads.read_bytes` in temper) reads as too large, with its size and no calls' names. The client can read carried turns up to `turn_carried_bytes` (8,388,608 bytes), within `document_bytes` (16,777,216 bytes). Reading it needs more room at the bound that stopped it. The plan `chat-reading-a` decided, under its request's "take the nearest thing".
 - **Open:**
   - 7: the line's verbs and a run's time as `../client/pages/README.md`, has them, to be read by the user on a real chat; `../client/README.md`, section 5 there holds each default.

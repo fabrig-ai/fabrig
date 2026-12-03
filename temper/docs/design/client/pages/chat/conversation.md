@@ -481,9 +481,12 @@ terminal draw the same path.
   the held prefix incomplete until a full-origin snapshot or commitment, even
   below `long_text`; recovering the missing provisional bytes needs a read
   the thread does not ask for. Default: keep the prefix and its reading position.
-- **A turn too large for a page** (`../../view.md`, 4; `../../../draft/chat-reading.md`, 4): a turn past
-  `document_bytes` on the wire, 1,048,576 bytes, reads as too large, with no calls'
-  names (jig's `client/domain/client/README.md`, section 15). Default: its line says so,
+- **A turn too large for a page** (`../../view.md`, 4; `../../../draft/chat-reading.md`, 4): a turn whose
+  joined row exceeds the engine's read allowance (`core.load_bytes`, set by
+  `root.loads.read_bytes` in temper) reads as too large, with its size and no calls'
+  names. A carried turn can hold up to the wire's `turn_carried_bytes` ceiling,
+  8,388,608 bytes, within the client's `document_bytes` of 16,777,216 bytes (jig's
+  `client/domain/client/conversations.md`, section 2). Default: its line says so,
   and the tools read it by its parts.
 - **A Reject on a chat's card** (`../settings.md`, 2; the request `ui-chat-accept` of 2026-11-06,
   which counts Reject among the card's acts): the mock's `chat.html` draws "Accept" and
