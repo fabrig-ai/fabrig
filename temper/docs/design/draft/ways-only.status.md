@@ -7,6 +7,7 @@
   - 5.2, 5.3: `../domain/ways/README.md`, 10 and `../domain/agent/tools-goal.md`, 1 and `../domain/agent/tools-change.md`, 1: a standing role and running work start with `goal` and `change`, and a role with no grant in a project with no `ways.toml` runs as before ways.
   - 5.5: `../domain/red-repairs.md`, 4.3 and 7: a repair goal takes kind 4's `repairs.goal` shape; `../domain/forge/follows.md`, 2: a follow's changes take kind 12's `producer`.
   - 6.3: `../client/ctl/ways.md`, 4: the clients' wire carries a work's way in `task show` alone.
+  - 6.4: `../client/pages/work.md`, 1 and `../client/pages/home-decisions.md`: a kind of work's words, Work's Goals and Changes filters and Decided for you's repair goal among them, are the pages' own, not the way's, until the user revises the pages as a whole once ways are the only door (6.4).
   - 7, 2.4: `../protocol/configuration/settings.md`, 8: the three stock presets; `../protocol/configuration/settings-kinds.md`, 1: kind 7's `way`, `drafts`, `goals` and `changes`, and kind 10.
   - 9: `../domain/forge/drafts.md`, 1 and `../protocol/store.md`, 2: landed drafts' rows stay in the store, and design sessions' documents with them, until a store job drops them.
   - 7: `../domain/agent/agents.md`, its opening table: the chats of the old kinds and their `goal` and `change`, which no client starts.

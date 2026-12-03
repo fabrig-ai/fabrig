@@ -570,7 +570,9 @@ A design session is a chat with the drafter (`../../draft/surfaces.md`, 11.2):
 its person and it design one piece of work, as a draft the person starts a
 goal from. It is template 6, a chat run by charter 12, the drafter's
 (`../../protocol/configuration/stock.md`), and a chat in every other respect: a
-conversation its person ends, kept, listed among the project's chats.
+conversation its person ends, kept, listed among the project's chats. No
+client starts one any more, the web's and the terminal's doors to it gone
+(`../../draft/ways-only.md`, 7): one on the record reads as a chat.
 
 - **Its instructions** are the `stock` module's `drafter.txt`, held in the
   binary as every stock charter's, every byte as written: read what the work
