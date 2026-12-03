@@ -52,7 +52,7 @@ pub fn amendment(b: &mut Builder, change: &Amendment, words: &Words, bindings: &
         address_change(b, to, words);
     }
     if let Some(spec) = &change.spec {
-        crate::tree::fragments::specification::specification(b, spec, words);
+        crate::tree::fragments::specification::specification(b, spec, words, text_limit);
     }
     if let Some(text) = &change.instructions {
         skein_ui::markdown::read(text.bytes(), 2, b);

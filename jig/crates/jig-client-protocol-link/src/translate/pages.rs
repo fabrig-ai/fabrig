@@ -19,7 +19,10 @@ fn opaque(value: &[u8], limits: &Limits) -> Result<c::Bytes, w::Problem> {
     }
 }
 fn text(value: &[u8], limits: &Limits) -> Result<c::Text, w::Problem> {
-    match c::Text::new(bytes::copy_of(value), limits.client().text) {
+    text_at(value, limits.client().text)
+}
+fn text_at(value: &[u8], bound: u32) -> Result<c::Text, w::Problem> {
+    match c::Text::new(bytes::copy_of(value), bound) {
         Ok(value) => Ok(value),
         Err(_) => Err(too_large()),
     }

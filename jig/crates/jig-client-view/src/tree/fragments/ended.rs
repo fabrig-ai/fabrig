@@ -1,6 +1,7 @@
 //! Passive whole ended objects (client/domain/client/README.md, 5;
 //! client/domain/contract/reads.md, 1 and view.md, 7, 10). Original identities and independent
 //! sources are retained without acquiring current offers or manufacturing context.
+use super::document_text::{preview, preview_loss};
 use crate::JigBindings;
 use crate::words::Words;
 use crate::words::ended_words::EndedPhrase as P;
@@ -56,7 +57,7 @@ fn goal(b: &mut Builder, value: &PersonProposalGoal, words: &Words, bindings: &m
     number(b, words, P::Goal, value.number);
     number(b, words, P::Project, u64::from(value.project));
     crate::tree::fragments::proposed_task::executor(b, value.executor, words);
-    crate::tree::fragments::specification::specification(b, &value.spec, words);
+    crate::tree::fragments::specification::specification(b, &value.spec, words, text_limit);
     crate::tree::fragments::proposed_task::contract(b, &value.contract, words, bindings);
     crate::tree::fragments::authority::render_words(b, &value.authority, words, text_limit, rows);
     for (phrase, amount) in [
@@ -174,7 +175,9 @@ pub fn render(b: &mut Builder, client: &Borrowed<'_>, value: &Ended, words: &Wor
                 PersonProposalState::Rejected { by, reason, message, at: time } => {
                     label(b, words, P::Rejected);
                     crate::tree::fragments::result::requester(b, *by, words);
-                    raw(b, reason);
+                    let shown = preview(reason, bindings.text_limit());
+                    crate::words::literal_segment::render(b, shown);
+                    preview_loss(b, reason, shown, words);
                     number(b, words, P::Message, *message);
                     at(b, words, P::DecisionAt, *time);
                 }

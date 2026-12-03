@@ -2,14 +2,17 @@
 use super::{
     Box, Limits, List, Wall, address_change_fields, amendment_state_fields, authority_document_fields,
     authority_fields, c, chip_fields, ending_fields, offered_piece, proposed_task_piece, task_from_record,
-    task_link_fields, text, too_large, w,
+    task_link_fields, text, text_at, too_large, w,
 };
 use crate::generated::client;
 
 pub(crate) fn parameter_fields(value: &w::Parameter, limits: &Limits) -> Result<c::Parameter, w::Problem> {
     Ok(match value {
         w::Parameter::Number(row) => c::Parameter::Number { name: row.name, value: row.value },
-        w::Parameter::Bytes(row) => c::Parameter::Bytes { name: row.name, value: text(&row.value, limits)? },
+        w::Parameter::Bytes(row) => c::Parameter::Bytes {
+            name: row.name,
+            value: text_at(&row.value, limits.receiving().parameter_bytes_value)?,
+        },
         w::Parameter::Resource(row) => {
             c::Parameter::Resource { name: row.name, connector: row.connector, resource: row.resource }
         }
@@ -31,7 +34,12 @@ pub(crate) fn specification_fields(value: &w::Specification, limits: &Limits) ->
     for item in &value.inputs {
         list1.push(*item).expect("reserved supplied list");
     }
-    Ok(c::Specification { asks: value.asks, words: text(&value.words, limits)?, parameters: list0, inputs: list1 })
+    Ok(c::Specification {
+        asks: value.asks,
+        words: text_at(&value.words, limits.receiving().specification_words)?,
+        parameters: list0,
+        inputs: list1,
+    })
 }
 
 pub(crate) fn amendment_fields(value: &w::Amendment, limits: &Limits) -> Result<c::Amendment, w::Problem> {

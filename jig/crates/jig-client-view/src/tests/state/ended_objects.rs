@@ -164,6 +164,30 @@ fn ended_raw_person_goal_displays_all_four_numbers_and_distinct_unjoined_opaque_
     }
 }
 #[test]
+fn long_person_proposals_draw_only_the_view_text_budget() {
+    // These sources exceed the fixture's node text envelope, not just its preview.
+    const SOURCE_BYTES: usize = 4_000;
+    // The short text bound of the CLIENT fixture; the three-byte character straddles it.
+    const PREVIEW_BYTES: usize = 127;
+    let source = |byte: u8| text(&[&[byte; PREVIEW_BYTES][..], "雪".as_bytes(), &[byte; SOURCE_BYTES]].concat());
+    let mut value = person();
+    let EndedValue::PersonProposal { proposal, .. } = &mut value.value else { panic!("person proposal") };
+    proposal.goal.spec.words = source(b'w');
+    proposal.goal.spec.parameters = crate::tests::kit::list([Parameter::Bytes { name: 1, value: source(b'p') }]);
+    proposal.state = PersonProposalState::Rejected {
+        by: Requester::Person(proposal.proposer),
+        reason: source(b'r'),
+        message: proposal.number,
+        at: Wall::EPOCH,
+    };
+
+    let (tree, _) = build(&value, words());
+    for tag in *b"wpr" {
+        assert!(tree.nodes().iter().flat_map(|node| &node.text).any(|run| run.text.as_ref() == [tag; PREVIEW_BYTES]));
+    }
+}
+
+#[test]
 fn ended_retained_proposal_uses_bare_whole_fragment_and_keeps_pending_state_without_fake_history_row() {
     let mut goldens = Goldens::new("state/ended_objects/ended_retained_proposal");
     let p = crate::tests::tree::fragments::history::proposal(RetainedAction::Release { task: u64::MAX });

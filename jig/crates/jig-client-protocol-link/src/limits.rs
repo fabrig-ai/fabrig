@@ -144,7 +144,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.hold_reason_stalled_fields_waiting, &mut wire.result_value_approved_fields_state,
         &mut wire.person_answer_choice_reason, &mut wire.person_answer_approved_words_some,
         &mut wire.person_answer_words_value, &mut wire.person_answer_cannot_reason,
-        &mut wire.parameter_bytes_value, &mut wire.amendment_instructions_some,
+        &mut wire.amendment_instructions_some,
         &mut wire.amend_reason, &mut wire.cancel_reason, &mut wire.move_reason, &mut wire.edit_note_description,
         &mut wire.make_service_name, &mut wire.read_notes_description_some, &mut wire.word_result_approved_state,
         &mut wire.field_rule_name,
@@ -220,7 +220,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     w::check_limits(&wire).ok()?;
     Some(wire)
 }
-// Receiving records share the client's text, row, path and document bounds.
+// Narrow receiving fields only where the engine sends within the knob.
 fn receiving(mut wire: w::Limits, client: &jig_client_domain::Limits) -> Option<w::Limits> {
     let document_bytes = wire.owned_record;
     narrow(client.long_text, &mut [&mut wire.run_text_text]);
@@ -229,7 +229,6 @@ fn receiving(mut wire: w::Limits, client: &jig_client_domain::Limits) -> Option<
         &mut wire.call_tool, &mut wire.call_input, &mut wire.call_outcome_some, &mut wire.current_call_tool,
         &mut wire.current_call_input, &mut wire.chip_work_tool_call, &mut wire.chip_work_tool_tool,
         &mut wire.escalation_decision_reject_reason,
-        &mut wire.person_proposal_state_rejected_reason,
     ]);
     #[rustfmt::skip]
     narrow(client.rows, &mut [
