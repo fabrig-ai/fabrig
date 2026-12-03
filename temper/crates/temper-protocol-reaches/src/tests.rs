@@ -195,7 +195,7 @@ fn stocks_and_away_follow_the_way() {
         own(Kind::Findings, Class::Ask),
         Item {
             act: Some(Act::Repair),
-            ..item(Subject::Kind(Kind::Findings), b"a repair goal for a routine red after landing", Class::Decide)
+            ..item(Subject::Kind(Kind::Findings), b"routine repairs after landing", Class::Decide)
         },
     ];
     for (name, way, items, away) in [

@@ -906,7 +906,7 @@ static HOLDS: [Holds; samples::N] = [
                     "wording and names inside a spec",
                     "retrying or splitting a task",
                     "test-only changes",
-                    "starting work on findings: a goal for them, the backlog or a hand-off under “a repair goal for a routine red after landing”",
+                    "starting work on findings: a goal for them, the backlog or a hand-off under “routine repairs after landing”",
                 ],
             },
             Part::GroupLines {

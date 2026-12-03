@@ -38,5 +38,5 @@ findings = "ask"
 
 [[reaches.narrow]]
 kind = "findings"
-words = "a repair goal for a routine red after landing"
+words = "routine repairs after landing"
 class = "decide"
