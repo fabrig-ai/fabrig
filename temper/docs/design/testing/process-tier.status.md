@@ -1,6 +1,8 @@
 # process-tier: status
 
-2026-12-03. Where the tree's code lags or departs from [process-tier.md](process-tier.md).
+2026-12-04. Where the tree's code lags or departs from [process-tier.md](process-tier.md).
+
+- **Not yet:** 9, *Agreement belongs to the planner*: B0's copy addresses itself instead of accepting a branchless planning handoff whose question waits for the person. [in flight: change 32658]
 
 - **Not yet:** 1, *A story's chat is in its own copy*: the ported stories are compiled and have not run; their results come with the next after-landing run.
 
