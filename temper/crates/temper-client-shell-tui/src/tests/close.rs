@@ -11,7 +11,7 @@ const NAMED: u64 = 4;
 const NAME: &[u8] = b"Away mode";
 const NAMED_NOTICE: &str = "Closed T4 · Away mode";
 
-fn task(title: &[u8], ended: bool) -> w::Task {
+pub(super) fn task(title: &[u8], ended: bool) -> w::Task {
     task_facts(title, ended, None)
 }
 
@@ -288,7 +288,7 @@ fn escape_pause(words: &str) {
     assert_eq!(host.event_of(&Key::Escape), None);
 }
 
-fn opened(title: &[u8]) -> (Host, u64) {
+pub(super) fn opened(title: &[u8]) -> (Host, u64) {
     opened_task(CHAT, task(title, false))
 }
 

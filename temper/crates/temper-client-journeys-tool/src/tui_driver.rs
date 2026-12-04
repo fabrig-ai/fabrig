@@ -7,7 +7,7 @@ use std::{
     os::unix::{ffi::OsStrExt, fs::MetadataExt},
     path::Path,
 };
-use temper_client_shell_tui::limits::PASTE;
+use temper_client_shell_tui::limits;
 pub(crate) mod terminal;
 /// Isolated terminal settings (client/drive.md, 5).
 pub(crate) fn environment(
@@ -76,7 +76,7 @@ pub(crate) fn key_bytes(key: &Key) -> Vec<u8> {
             bytes
         }
         Key::Paste(text) => bracketed(text),
-        Key::PasteTooLong => bracketed(&vec![b'x'; skein_lib::usize_of(PASTE) + 1]),
+        Key::PasteTooLong => bracketed(&vec![b'x'; skein_lib::usize_of(limits::tui().paste) + 1]),
     }
 }
 
@@ -156,18 +156,20 @@ mod tests {
     #[test]
     fn refused_paste_walk_key_is_one_byte_past_the_terminal_bound() {
         let bytes = key_bytes(&Key::PasteTooLong);
-        let past = PASTE + 1;
+        let paste = limits::tui().paste;
+        let past = paste + 1;
         let payload = vec![b'x'; skein_lib::usize_of(past)].into_boxed_slice();
-        for (bound, key) in [(PASTE, Key::PasteTooLong), (past, Key::Paste(payload))] {
+        for (bound, key) in [(paste, Key::PasteTooLong), (past, Key::Paste(payload))] {
             check_decoded_key(&bytes, bound, &key);
         }
     }
 
     fn check_key_bytes(cases: &[(Key, &[u8])]) {
+        let paste = limits::tui().paste;
         for (key, expected) in cases {
             let bytes = key_bytes(key);
             assert_eq!(bytes, *expected, "{key:?}");
-            check_decoded_key(&bytes, PASTE, key);
+            check_decoded_key(&bytes, paste, key);
         }
     }
 
