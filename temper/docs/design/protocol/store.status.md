@@ -14,4 +14,5 @@
 - **Not yet:** 2: the `Change` row's `follows` [in flight: change 99].
 
 - **Not yet:** 2: family 22 `Delivery` (no `Key` or `Stored` variant); family 30 `LandingLog`'s trailers and tier verdicts, until `../domain/after-landing.md`, sections 6, 8 and 9 need them; the families of findings, `Finding`, `Mark` and `QaPass`.
-- **Design departs:** 2, from the request `ui-away` of 2026-11-05, decided by its plan's cut: `Away` keeps `off` where the request has `on`, and `Decided` keeps `party`, a field it doesn't name (`../domain/forge/attention.status.md`, 4 and 5).
+- **Design departs:** 2, from the request `ui-away` of 2026-11-05, decided by its plan's cut: `Decided` keeps `party`, a field it doesn't name (`../domain/forge/attention.status.md`, 5).
+- **Not yet:** 2: family 38 holds Away's row, `Away`, in place of `Dial` [in flight: change 33705].

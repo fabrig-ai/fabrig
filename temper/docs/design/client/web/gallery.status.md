@@ -15,8 +15,7 @@
   on record. How work runs' six states, `how` to `night-how`, and the
   fifteen of the rail, Work and Deployment, `rail-new-change` to
   `night-limits`, and the thirteen of Home and Needs you across projects,
-  `all-home` to `night-needs`, and the two of Away on All projects,
-  `all-home-away` and `all-home-away-on`, add to it, and so do the rows
+  `all-home` to `night-needs`, add to it, and so do the rows
   `ui-p5a-phone` added to `print_writes_every_page_and_the_bundle`, which
   read the `needs-list`, `ask-chat` and `rail-new-change` prints, with no
   CPU figure on record either; so do `ui-reaches`'s `home-decided`,
@@ -42,10 +41,9 @@ each with its row of `each_state_holds_what_its_name_says`.
   The model-check plan's close added the catalogue rows in section 2,
   but not their sample fixtures or names. `home-try-stopped` is present.
 - **Departs:** 2: the gallery's comparison pages do not hold one copy of
-  the greenfield scenario. `home-morning` is Hello with no goals or Away
-  switch, `home-with-goals` has the Solo world's goals, and `home-away`
-  has four decisions still open to Overturn, where the mock's first is
-  already landed. `needs-one` has no goal templates; `goals-reference`
+  the greenfield scenario. `home-morning` is Hello with no goals,
+  `home-with-goals` has the Solo world's goals, and no state draws the
+  mock's Away, which the dial replaced. `needs-one` has no goal templates; `goals-reference`
   adds the large goal; chats and settings use the Reference and Solo
   worlds' parties, accounts and templates. Their counts, words, available
   tabs and resulting page lengths differ because the gallery draws those

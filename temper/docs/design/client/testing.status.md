@@ -17,11 +17,6 @@
   Close there by hand, which no test keeps. Of Ask temper, that model scripts
   one proposal, the cue "Show drafts and goals for this project.", and no document,
   and it has no hold of temper's own, so the gallery alone draws those states.
-- **Not yet:** the whole document: the renders the request `ui-away` of 2026-11-05 asks,
-  `home.html`'s away state beside the client's at 1440, 1000 and 420 wide, the
-  switch on and off at each and toasts open. They are saved on a builder, outside
-  the repository, so what they show is unknown here; the gallery holds their
-  states (`web/gallery.md`, 2).
 - **Not yet:** 
   the Board address and reordering remains `engine.status.md` (Not yet).
    the project-only settings-role gap remains `pages/settings.status.md`, 2.
@@ -46,3 +41,4 @@
     (`tests/client/tests/suite/status.rs`,
     `a_plans_project_has_its_brief_on_a_return_past_the_sitting`), past the sitting
     on the world's clock advanced by 31 minutes.
+- **Not yet:** 5: the stock classes' stories set Away, not the dial [in flight: change 33705].

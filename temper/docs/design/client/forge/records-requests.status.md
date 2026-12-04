@@ -2,4 +2,4 @@
 
 2026-12-04. Where the tree's code lags or departs from [records-requests.md](records-requests.md).
 
-No gap.
+- **Not yet:** `SetAway` stands in place of `SetDial` [in flight: change 33705].

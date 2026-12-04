@@ -22,8 +22,10 @@
 - **Not yet:** 5: a call answered ask at the bound, with no row past
   its day, erases the project's rows older than 7 days without marking
   `decided`, so its document lists them until the next mark
-  (`temper-engine-domain-forge/src/away.rs`, `decided`); no test holds
+  (`temper-engine-domain-forge`, `decided`); no test holds
   that branch's sweep.
+- **Not yet:** 6: the judgement takes Away's bit, and a reach keeps
+  `away` in place of the dial's position [in flight: change 33700].
 
 `branches.md`, section 1 has no known implementation gap in whole-goal child isolation:
 words-only calls and batch members use the nearest held goal branch,
@@ -112,14 +114,12 @@ table holds the reference's two tiers described
   - 3: a live goal's "landed and total changes" are its delegates done and
     total, because the forge keeps no count a goal, and "failures the forge holds
     since" are what each tier holds now, because it keeps no times on them.
-- **Design departs:** 4, 5, from the request `ui-away` of 2026-11-05, each
+- **Design departs:** 5, from the request `ui-away` of 2026-11-05, each
   decided by its plan's cut, for the user to see:
-  - 4: `Away` keeps `off` in place of the request's `on`: "23:10 to 08:03" needs
-    the time it went off, and a row holding both could disagree with itself. On is
-    `off` none; the wire's `SetAway` keeps `on`.
   - 5: `Decided` keeps `party`, a field the request doesn't name, and its document
     is the asking party's alone: "decided for you" would be false on a colleague's
     Home, and Overturn sends the requester's message.
   - 5: the caller's person is found through its chat, where the request has
     `domain.core.tasks.delegation`: a chat's goal has the chat as its requester, so
     the root takes jig's `served_chat`, then the chat's person.
+- **Not yet:** 4: Away's switch stands in the dial's place: its row with a spell, `SetAway` and the subject `away`, and `decided` reads the dial from Away's row [in flight: change 33705].

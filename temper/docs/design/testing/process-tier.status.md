@@ -39,8 +39,8 @@ maintainer-role acceptance. These are scripted worlds on fake Forgejo.
 `process-tier.md`'s *The fake box keeps two walks* has no known gap in its
 stories: the box keeps `here_key` and the browser tab, and each lower
 story the bullet names is present in its world, holding its walk's keeps
-on that world's clock. Home's plan brief and its restart story, Away's
-sequence, the chat's goal report and the usable account are the joint
+on that world's clock. Home's plan brief and its restart story, the
+dial's sequence, the chat's goal report and the usable account are the joint
 world's; the held issuer sockets are temper-fake's own, on skein's
 simulator; the long document is the system world's and its rewritten
 path the real loop's; both copy stories are the one-process world's;
@@ -93,3 +93,4 @@ the logged turn-away is the fake's own process story.
   [in flight: change 2876]
   the whole document: `Members::passed` panics on a member's failure.
   [in flight: change 2882]
+- **Not yet:** 11: *The dial*'s story, `suite::dial::a_goal_decides_on_hands_off_then_waits_after_overturn_and_as_set`, which Away's story stands in place of [in flight: change 33706].
