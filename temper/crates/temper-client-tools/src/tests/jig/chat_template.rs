@@ -104,6 +104,7 @@ fn chat_start_refuses_offered_templates_with_the_projects_ways() {
         offered: List::from_boxed(Box::new(["change", "goal", "milestone"].map(|way| w::OfferedWay {
             name: way.as_bytes().into(),
             start: None,
+            takes: List::with_capacity(0),
             inputs: List::with_capacity(0),
             headline: way.as_bytes().into(),
             line: None,

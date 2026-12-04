@@ -7,6 +7,10 @@ use skein_codec::{
 use skein_lib::{Buffer, Duration, List, Reader, Writer};
 use w::Record;
 
+const BRANCH_BYTES: usize = 1024; // WorkFrom.branch, client-wire-v1.schema.
+const SHA1_HEX: usize = 40;
+const SHA256_HEX: usize = 64; // Also WorkFrom.at's wire bound.
+
 #[test]
 fn an_offered_way_line_round_trips_at_160_bytes_and_refuses_161() {
     let limits = &w::CEILINGS;
@@ -18,6 +22,7 @@ fn an_offered_way_line_round_trips_at_160_bytes_and_refuses_161() {
         line: Some(Box::new([b'x'; 160])),
         default: true,
         ignored: List::with_capacity(0),
+        takes: List::with_capacity(0),
     };
     let encoded = way.encode(limits).expect("160 bytes fit");
     assert_eq!(w::OfferedWay::decode(limits, &mut Reader::new(&encoded)), Ok(way.clone()));
@@ -53,6 +58,7 @@ fn start(deadline: w::WorkDeadline, after: List<u64>) -> w::Requesting {
             words: b"Fix the docs".as_slice().into(),
             repository: None,
             into: Some(18),
+            from: None,
             budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: Some(40) })),
             deadline: Some(deadline),
             priority: Some(2),
@@ -81,6 +87,47 @@ fn work_start_round_trips_after_with_all_four_deadlines() {
 }
 
 #[test]
+fn work_start_round_trips_a_source_with_or_without_a_commit() {
+    for from in [
+        None,
+        Some(w::WorkFrom { branch: b"topic".as_slice().into(), at: None }),
+        Some(w::WorkFrom { branch: b"topic".as_slice().into(), at: Some(Box::new([b'a'; SHA1_HEX])) }),
+        Some(w::WorkFrom { branch: Box::new([b'b'; BRANCH_BYTES]), at: Some(Box::new([b'c'; SHA256_HEX])) }),
+    ] {
+        let record = start_from(from);
+        let encoded = record.encode(&w::CEILINGS).unwrap();
+        assert_eq!(crate::decode_requesting(&encoded, &w::CEILINGS), Some(record));
+    }
+}
+
+fn start_from(from: Option<w::WorkFrom>) -> w::Requesting {
+    let mut record = start(w::WorkDeadline::Named, List::from_boxed(Box::new([7, 9])));
+    let w::Request::StartWork(work) = &mut record.request else { unreachable!("work start fixture") };
+    work.from = from;
+    record
+}
+
+#[test]
+fn work_start_enforces_the_source_bounds_on_write_and_read() {
+    let branch = [b'b'; BRANCH_BYTES + 1];
+    let at = [b'c'; SHA256_HEX + 1];
+    for (branch, at) in [(branch.as_slice(), &at[..SHA256_HEX]), (&branch[..BRANCH_BYTES], at.as_slice())] {
+        let record = start_from(Some(w::WorkFrom { branch: branch.into(), at: Some(at.into()) }));
+        assert!(record.encode(&w::CEILINGS).is_err(), "oversized source: {}, {}", branch.len(), at.len());
+    }
+    let record = start_from(Some(w::WorkFrom {
+        branch: Box::new([b'b'; BRANCH_BYTES]),
+        at: Some(Box::new([b'c'; SHA256_HEX])),
+    }));
+    let encoded = record.encode(&w::CEILINGS).unwrap();
+    for limits in
+        [w::Limits { work_from_branch: 1023, ..w::CEILINGS }, w::Limits { work_from_at_some: 63, ..w::CEILINGS }]
+    {
+        assert_eq!(crate::decode_requesting(&encoded, &limits), None);
+    }
+}
+
+#[test]
 fn chat_start_round_trips_as_its_own_request() {
     let limits = &w::CEILINGS;
     let request = w::Requesting {
@@ -98,13 +145,11 @@ fn chat_start_round_trips_as_its_own_request() {
 }
 
 #[test]
-fn work_start_without_after_reads_an_empty_list() {
+fn work_start_without_after_and_from_reads_both_defaults() {
     let limits = &w::CEILINGS;
     let current = schema::parse(CLIENT_SCHEMA.as_bytes()).expect("current wire");
-    let (before_after, after) = CLIENT_SCHEMA.split_once(" after: list 32 u64").expect("after is the last field");
-    let (_, rest) = after.split_once(" }").expect("end of StartWork");
-    let previous = skein_lib::bytes::concat(&[before_after.as_bytes(), b" }", rest.as_bytes()]);
-    let old = schema::parse(&previous).expect("start without after");
+    let previous = CLIENT_SCHEMA.replacen(" after: list 32 u64 = [] from: option WorkFrom = none", "", 1);
+    let old = schema::parse(previous.as_bytes()).expect("start without after and from");
     let name = b"Requesting";
     let current_root = current.root(name, None).unwrap();
     let old_root = old.root(name, None).unwrap();
@@ -116,7 +161,7 @@ fn work_start_without_after_reads_an_empty_list() {
     let mut previous = Buffer::with_capacity(128);
     assert!(work.fit(&write));
     write.convert(&encoded, &mut previous, &mut work).unwrap();
-    assert_eq!(previous.as_slice().len() + size_of::<u32>(), encoded.len(), "the old writer omits the list count");
+    assert_eq!(previous.as_slice().len() + size_of::<u32>() + 1, encoded.len(), "no list count or option tag");
     let mut received = Buffer::with_capacity(128);
     assert!(work.fit(&read));
     read.convert(previous.as_slice(), &mut received, &mut work).unwrap();
@@ -140,7 +185,12 @@ fn work_wire_round_trips_without_moving_existing_tags() {
             offered: List::from_boxed(Box::new([w::OfferedWay {
                 name: b"give".as_slice().into(),
                 start: Some(b"change".as_slice().into()),
-                inputs: List::from_boxed(Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()])),
+                inputs: List::from_boxed(Box::new([
+                    b"repository".as_slice().into(),
+                    b"priority".as_slice().into(),
+                    b"from".as_slice().into(),
+                ])),
+                takes: List::from_boxed(Box::new([w::ExitTake::Words, w::ExitTake::Diff])),
                 headline: b"Give it".as_slice().into(),
                 line: Some(b"Plan and hand it over.".as_slice().into()),
                 default: true,
@@ -336,6 +386,7 @@ fn ways_ignored_fields_drop_and_default_across_layouts() {
         line: None,
         default: true,
         ignored: ignored(build),
+        takes: List::with_capacity(0),
     };
     let mut next = way.clone();
     next.name = b"another".as_slice().into();

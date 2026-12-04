@@ -412,6 +412,7 @@ mod tests {
         repositories.push(repository).expect("fixture repository");
         v1::Items {
             offer_answers: false,
+            check_offer_way: false,
             read_goals: false,
             documents: None,
             repositories,

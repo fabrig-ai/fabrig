@@ -69,7 +69,7 @@ fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
     assert_eq!(
         ways::application(&mut world, 155, w::Request::StartWork(request)),
         forge_top::WorkOutcome::Refused {
-            words: b"way `land` is a landing exit, which only an accept starts; Project 1 offers goal, milestone, change, land".as_slice().into()
+            words: b"way `land` lands code you hand in: give --from BRANCH".as_slice().into()
         }
     );
 

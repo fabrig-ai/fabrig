@@ -284,7 +284,7 @@ fn each_accept_keeps_its_snapshot_and_only_its_key_can_answer_it() {
     let core = j::Refusal::Recipe(j::RefusalRecipe { words: WORDS.into() }).encode(&j::CEILINGS).unwrap();
     let rows = [
         (
-            None,
+            Some(b"land".as_slice()),
             Some(&land),
             Some(w::Outcome::OfferLanding(w::OfferLanding { task: CHANGE })),
             Accepted::Landing { task: CHANGE },
@@ -318,7 +318,7 @@ fn each_accept_keeps_its_snapshot_and_only_its_key_can_answer_it() {
         let offer = offer(way);
         let mut copy = record();
         copy.exits = List::from_boxed(Box::new([hand.clone(), land.clone()]));
-        if way.is_none() {
+        if way == Some(b"land") {
             copy.offer = Some(offer.clone());
         } else {
             copy.offers = List::from_boxed(Box::new([offer.clone()]));
@@ -373,7 +373,7 @@ fn accept_history_keeps_the_latest_in_sending_order() {
     let (_, watch) = h.open_copy();
     let mut copy = record();
     for number in 1..=ACCEPTS + 2 {
-        let mut standing = offer(None);
+        let mut standing = offer(Some(b"land"));
         standing.number = number;
         copy.offer = Some(standing);
         h.deliver(watch, Some(&copy));

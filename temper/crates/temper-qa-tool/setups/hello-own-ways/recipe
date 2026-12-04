@@ -1,7 +1,7 @@
 recipe 1
 after "ctl-hello"
 forge push forgejo work/hello qa-own-ways "Offer hand-it-over with a security lens" ".temper/ways.toml" ".temper/ways/hand-it-over.toml" ".temper/charters/implementer.md" ".temper/charters/reviewer.md"
-ctl change open --project Hello --branch qa-own-ways --title "Own ways" --as-allowed --key qa-own-ways-1
+ctl work start --project Hello --from qa-own-ways --as-allowed --key qa-own-ways-1 "Own ways"
 check
 ctl change show 1 --until landed --timeout 900
 ctl landing history --project Hello --change 1

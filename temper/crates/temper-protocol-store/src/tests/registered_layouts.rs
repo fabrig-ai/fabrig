@@ -1170,6 +1170,7 @@ fn a_previous_hold_keeps_its_waiting_head_and_rereading_writer() {
         writer: None,
         beside: Some(d::HeadBeside { head: EXPECTED, waiting: Some(WAITING) }),
         caught_up: None,
+        start_head: None,
         dot_goal: d::DotGoal::Unrecorded,
         design_writers: Box::new([d::DesignWriter { task: GOAL, attempt: ATTEMPT, rereading: true }]),
         drift: None,

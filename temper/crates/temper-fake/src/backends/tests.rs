@@ -272,7 +272,7 @@ fn the_fake_box_copy_chat_writes_delivers_and_replies() {
         ),
         (
             b"deliver".as_slice(),
-            json!({"fields":{"title":"Add a copy note","body":"Add notes/copy.txt, written in the chat's own copy."}}),
+            json!({"fields":{"way":"land","title":"Add a copy note","body":"Add notes/copy.txt, written in the chat's own copy."}}),
             b"Offer 1 kept".as_slice(),
         ),
     ] {
@@ -352,7 +352,9 @@ fn check_copy_call(name: &[u8], arguments: &[u8]) {
     } else {
         let call = decode_deliver(arguments, &delivery, &limits);
         let llm::Decoded::Served { ask: run::Ask::Deliver { change } } = call else { panic!("{call:?}") };
-        assert_eq!(change.fields.len(), 2, "the copy delivery leaves the way to the project");
+        assert_eq!(change.fields.len(), 3);
+        let way = change.fields.iter().find(|field| field.name.as_ref() == b"way").expect("explicit way");
+        assert_eq!(way.value.as_ref(), b"land");
     }
 }
 

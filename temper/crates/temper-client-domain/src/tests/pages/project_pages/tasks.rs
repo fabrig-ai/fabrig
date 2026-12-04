@@ -1,0 +1,405 @@
+//! The project-page world drives the unlinked client and supplies only its peer's facts.
+use super::{OTHER, fixtures, two_projects};
+use crate::{
+    Action, Address, Domain, Event, Place, Request, WorkFilter,
+    pages::{Act, tasks::RowsState},
+};
+use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
+use skein_lib::{Duration, List, Queue, Time, Token, Wall};
+
+const PROJECT: u32 = fixtures::PROJECT;
+const PACE: u64 = 2_000_000_000;
+// The watch can be cut earlier by the peer than this receiving bound.
+const ROWS: u32 = 16;
+
+struct World {
+    root: Domain,
+    limits: crate::Limits,
+    now: u64,
+}
+
+impl World {
+    fn new() -> Self {
+        let mut limits = fixtures::limits();
+        limits.client.domain.rows = ROWS;
+        let mut root = crate::unlinked(&limits, fixtures::SEED);
+        let me = fixtures::start(&mut root, List::uncapped());
+        let mut world = Self { root, limits, now: 0 };
+        world.deliver(me, c::Delivery::Me(Box::new(two_projects())));
+        world
+    }
+
+    fn step(&mut self, event: Event) -> Queue<Request> {
+        let mut env = fixtures::env(&self.limits);
+        env.now = Time::from_nanos(self.now);
+        env.wall = Wall::from_nanos(100_000_000_000);
+        let mut out = Queue::uncapped();
+        crate::step(&mut self.root, &env, event, &mut out);
+        out
+    }
+
+    fn fire(&mut self, now: u64) -> Queue<Request> {
+        self.now = now;
+        let mut env = fixtures::env(&self.limits);
+        env.now = Time::from_nanos(now);
+        let mut out = Queue::uncapped();
+        crate::fire(&mut self.root, &env, &mut out);
+        out
+    }
+
+    fn up(&mut self, up: Up) -> Queue<Request> {
+        self.step(Event::Client { event: jig_client::Event::Up { up } })
+    }
+
+    fn deliver(&mut self, watch: Token, value: c::Delivery) -> Queue<Request> {
+        self.up(Up::Watched { watch, event: c::WatchEvent::Delivered(value) })
+    }
+
+    fn go(&mut self, address: Address) -> Queue<Request> {
+        self.step(Event::Went { place: Place::Address(address) })
+    }
+
+    fn open(&mut self, project: u32) -> (Token, Token) {
+        let out = self.go(Address::Tasks { project, task: None });
+        let mut summary = None;
+        let mut list = None;
+        for request in &out {
+            if let Some(Down::Open { watch, subject: Watchable::Jig(subject), .. }) = down(request) {
+                if let c::Subject::Summary { project: p } = subject {
+                    assert_eq!(*p, project);
+                    assert_eq!(summary.replace(*watch), None);
+                }
+                if let c::Subject::Tasks { query, .. } = subject
+                    && query.label.is_none()
+                {
+                    assert_eq!(query.project, Some(project));
+                    assert_eq!(query.order, c::QueryOrder::Number);
+                    assert_eq!(query.phase, None);
+                    assert!(
+                        query.label.is_none() && query.requester.is_none() && query.parts.is_empty(),
+                        "not Work's reads"
+                    );
+                    assert_eq!(list.replace(*watch), None);
+                }
+            }
+        }
+        assert!(reads(&out).is_empty(), "opening does not page before a cut");
+        (summary.expect("summary watch"), list.expect("live list watch"))
+    }
+
+    fn list(&self) -> &crate::pages::tasks::Tasks {
+        self.root.pages().tasks().expect("Tasks page")
+    }
+
+    fn window(&mut self, watch: Token, rows: List<c::TaskLine>, more: bool) -> Queue<Request> {
+        self.deliver(watch, c::Delivery::Tasks(Box::new(c::Tasks { rows, more, ended_mark: 0 })))
+    }
+
+    fn answer(&mut self, read: Token, answer: c::ReadResult) -> Queue<Request> {
+        self.up(Up::ReadDone { read, result: Readout::Jig(answer) })
+    }
+
+    fn page(&mut self, read: Token, live: List<c::TaskLine>, live_after: Option<c::Cursor>) -> Queue<Request> {
+        self.answer(
+            read,
+            c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
+                live,
+                live_after,
+                ended_mark: 0,
+                ended: c::EndedGroup::None,
+            }))),
+        )
+    }
+
+    fn remaining_phases(&mut self, project: u32, mut out: Queue<Request>) {
+        for phase in [c::PhaseClass::Waiting, c::PhaseClass::Held, c::PhaseClass::Closing] {
+            let read = one_read(&out, project, phase, None);
+            out = self.page(read, List::uncapped(), None);
+        }
+        assert!(reads(&out).is_empty(), "traversal ended after the last live phase");
+    }
+}
+
+fn down(request: &Request) -> Option<&Down> {
+    if let Request::Unlinked { request: UnlinkedRequest::Down { down } } = request { Some(down) } else { None }
+}
+
+fn reads(out: &Queue<Request>) -> List<(Token, c::TaskQuery, Option<c::Cursor>)> {
+    let mut reads = List::uncapped();
+    for request in out {
+        if let Some(Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, live, ended }) }) = down(request)
+            && query.phase.is_some()
+            && query.phase != Some(c::PhaseClass::Ended)
+        {
+            assert_eq!(ended, &None, "no ended cursor in census reads");
+            reads.push((*read, query.clone(), live.clone())).expect("fixture reads fit");
+        }
+    }
+    reads
+}
+
+fn one_read(out: &Queue<Request>, project: u32, phase: c::PhaseClass, cursor: Option<&c::Cursor>) -> Token {
+    let reads = reads(out);
+    assert_eq!(reads.len(), 1, "one live read in flight");
+    let (read, query, live) = reads.get(0).expect("one live read");
+    assert_eq!(query.project, Some(project));
+    assert_eq!(query.phase, Some(phase));
+    assert_eq!(query.order, c::QueryOrder::Number);
+    assert_eq!(live.as_ref(), cursor, "forward the opaque live cursor unchanged");
+    *read
+}
+
+fn line(project: u32, task: u64) -> c::TaskLine {
+    let mut row = super::super::chats::chat_line();
+    row.project = project;
+    row.chip.task = task;
+    row.chip.details.details.project = project;
+    row.chip.details.details.phase_since = Wall::from_nanos(60_000_000_000);
+    row.chip.phase = c::Phase::Due;
+    row.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
+    row.label = 0;
+    row
+}
+
+fn rows(project: u32, numbers: core::ops::Range<u64>) -> List<c::TaskLine> {
+    let mut lines = List::uncapped();
+    for number in numbers {
+        lines.push(line(project, number)).unwrap();
+    }
+    lines
+}
+
+fn assert_rows(world: &World, numbers: core::ops::Range<u64>) {
+    let rows = world.list().rows().expect("usable list");
+    let mut wanted = numbers.clone();
+    for row in rows {
+        assert_eq!(Some(row.chip.task), wanted.next(), "census rows in number order: {numbers:?}");
+    }
+    assert_eq!(wanted.next(), None, "no missing census rows from {numbers:?}");
+}
+
+fn cursor(bytes: &[u8]) -> c::Cursor {
+    c::Cursor::new(bytes.into(), 16).unwrap()
+}
+
+fn summary(queued: u32) -> c::Delivery {
+    c::Delivery::Summary(c::ProjectSummary {
+        names: List::uncapped(),
+        queued,
+        idle: 0,
+        waiting: 0,
+        closing: 0,
+        paused: 0,
+        stuck: 0,
+    })
+}
+
+#[test]
+fn cut_tasks_census_follows_each_cursor_and_folds_updates_into_the_next_start() {
+    let mut f = World::new();
+    let (counts, watch) = f.open(PROJECT);
+    f.deliver(counts, summary(12));
+    let out = f.window(watch, rows(PROJECT, 1..9), true);
+    let head = one_read(&out, PROJECT, c::PhaseClass::Working, None);
+    let first = cursor(b"first");
+    let second = cursor(b"second");
+    let out = f.page(head, rows(PROJECT, 1..7), Some(first.clone()));
+    let middle = one_read(&out, PROJECT, c::PhaseClass::Working, Some(&first));
+    f.now = 700_000_000;
+    assert!(reads(&f.deliver(counts, summary(13))).is_empty());
+    assert!(reads(&f.window(watch, rows(PROJECT, 2..10), true)).is_empty());
+    let out = f.page(middle, rows(PROJECT, 7..11), Some(second.clone()));
+    let last = one_read(&out, PROJECT, c::PhaseClass::Working, Some(&second));
+    let out = f.page(last, rows(PROJECT, 11..13), None);
+    f.remaining_phases(PROJECT, out);
+    assert_rows(&f, 1..13);
+    assert_eq!(f.list().summary().unwrap().queued, 13, "counts are not inferred from the rows");
+    assert_eq!(f.list().rows_state(), RowsState::CatchingUp);
+    assert_eq!(crate::next_deadline(&f.root), Some(Time::from_nanos(PACE)));
+    assert!(reads(&f.fire(PACE - 1)).is_empty());
+    let restart = one_read(&f.fire(PACE), PROJECT, c::PhaseClass::Working, None);
+    let out = f.page(restart, rows(PROJECT, 2..15), None);
+    f.remaining_phases(PROJECT, out);
+    assert_rows(&f, 2..15);
+    assert_eq!(f.list().rows_state(), RowsState::Current);
+    assert!(reads(&f.fire(2 * PACE)).is_empty(), "the two changed deliveries scheduled only one traversal");
+}
+
+#[test]
+fn whole_tasks_window_keeps_phase_clock_filter_and_watches_across_sheet_addresses() {
+    let mut f = World::new();
+    for address in [Address::Home { project: PROJECT }, Address::Work { project: PROJECT, filter: WorkFilter::All }] {
+        let out = f.go(address);
+        assert!(reads(&out).is_empty(), "Home and Work have no live-phase census reads");
+        assert!(f.root.pages().tasks().is_none());
+    }
+    let (counts, watch) = f.open(PROJECT);
+    let mut all = rows(PROJECT, 1..3);
+    let mut procedure = line(PROJECT, 3);
+    procedure.chip.executor = c::ChipExecutor::Procedure { connector: 1, kind: 2 };
+    all.push(procedure).unwrap();
+    assert!(reads(&f.window(watch, all, false)).is_empty());
+    assert!(reads(&f.deliver(counts, summary(2))).is_empty());
+    assert_rows(&f, 1..3);
+    assert_eq!(f.list().rows_state(), RowsState::Current);
+    let clock = f.list().row_clock(1).unwrap();
+    let first = f.list().rows().unwrap().first().unwrap();
+    assert_eq!(clock.age(first.chip.details.details.phase_since, Time::ZERO), Duration::from_secs(40));
+    assert_eq!(
+        clock.age(first.chip.details.details.phase_since, Time::from_nanos(60_000_000_000)),
+        Duration::from_secs(100)
+    );
+    let kind = Some(b"job".as_slice().into());
+    f.step(Event::Act { action: Action::Pages(Act::TasksKind { kind }) });
+    for event in [
+        Event::Went { place: Place::Address(Address::Tasks { project: PROJECT, task: Some(19) }) },
+        Event::Returned { place: Place::Address(Address::Tasks { project: PROJECT, task: None }) },
+    ] {
+        let out = f.step(event);
+        assert!(reads(&out).is_empty());
+        for request in &out {
+            if let Some(Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }) = down(request) {
+                assert!(query.label.is_some(), "do not reopen the census watch on the same page");
+            }
+            if let Some(Down::Close { watch: closed }) = down(request) {
+                assert!(*closed != watch && *closed != counts, "the same page keeps its watches");
+            }
+        }
+        assert_eq!(f.list().filter(), Some(b"job".as_slice()));
+        assert_rows(&f, 1..3);
+    }
+}
+
+#[test]
+fn invalidated_live_cursor_keeps_the_old_list_and_restarts_at_the_paced_head() {
+    let mut f = World::new();
+    let (_, watch) = f.open(PROJECT);
+    let head = one_read(&f.window(watch, rows(PROJECT, 1..3), true), PROJECT, c::PhaseClass::Working, None);
+    let after = cursor(b"invalidated");
+    let out = f.page(head, rows(PROJECT, 1..8), Some(after.clone()));
+    let continuation = one_read(&out, PROJECT, c::PhaseClass::Working, Some(&after));
+    assert!(reads(&f.answer(continuation, c::ReadResult::None(c::ReadNone::Unknown))).is_empty());
+    assert_rows(&f, 1..3);
+    assert_eq!(f.list().rows_state(), RowsState::Unavailable);
+    assert!(reads(&f.fire(PACE - 1)).is_empty());
+    let head = one_read(&f.fire(PACE), PROJECT, c::PhaseClass::Working, None);
+    let out = f.page(head, rows(PROJECT, 2..9), None);
+    f.remaining_phases(PROJECT, out);
+    assert_rows(&f, 2..9);
+    assert_eq!(f.list().rows_state(), RowsState::Current);
+}
+
+#[test]
+fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
+    let mut f = World::new();
+    let (counts, watch) = f.open(PROJECT);
+    f.deliver(counts, summary(2));
+    let old = one_read(&f.window(watch, rows(PROJECT, 1..3), true), PROJECT, c::PhaseClass::Working, None);
+    f.go(Address::Tasks { project: PROJECT, task: Some(19) });
+    f.step(Event::Act { action: Action::Pages(Act::TasksKind { kind: Some(b"job".as_slice().into()) }) });
+    let out = f.step(Event::Act { action: Action::Pages(Act::Project { project: OTHER }) });
+    let mut shown = None;
+    for request in &out {
+        if let Request::Show { address, .. } = request {
+            shown = Some(address);
+        }
+    }
+    assert_eq!(shown, Some(&Address::Tasks { project: OTHER, task: None }));
+    let out = f.go(Address::Tasks { project: OTHER, task: None });
+    let mut released = 0_u32;
+    let mut next = None;
+    for request in &out {
+        if let Some(Down::Close { watch: closed }) = down(request)
+            && (*closed == counts || *closed == watch)
+        {
+            released = released.checked_add(1).unwrap();
+        }
+        if let Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }) = down(request)
+            && query.label.is_none()
+        {
+            next = Some(*watch);
+        }
+    }
+    assert_eq!(released, 2);
+    let next = next.unwrap();
+    assert_ne!(next, watch);
+    assert_eq!(f.list().filter(), None);
+    let out = f.page(old, rows(PROJECT, 1..9), Some(cursor(b"old")));
+    assert!(reads(&out).is_empty(), "no continuation for a departed handle");
+    assert!(f.list().rows().is_none());
+    f.window(next, rows(OTHER, 40..41), false);
+    assert_rows(&f, 40..41);
+}
+
+#[test]
+fn tasks_reuses_shared_references_and_keeps_census_usable_while_names_load() {
+    use crate::pages::tasks::{Piece, dependency, question_number};
+    const REQUESTER: u64 = 44;
+    const QUESTION: u64 = 71;
+    let mut f = World::new();
+    let (_, watch) = f.open(PROJECT);
+    let mut waiting = line(PROJECT, 1);
+    waiting.requester = c::Requester::Task(REQUESTER);
+    waiting.chip.phase = c::Phase::Waiting;
+    waiting.chip.details.phase =
+        c::ChipPhase::Waiting { dependencies: List::from_boxed(Box::new([2])), more: false, holds: false };
+    assert_eq!(dependency(&waiting), Some(2));
+    let mut idle = line(PROJECT, 2);
+    idle.requester = c::Requester::Task(REQUESTER);
+    idle.chip.phase = c::Phase::Idle;
+    idle.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    idle.waits_on = c::WaitsOn::Question { number: QUESTION };
+    assert_eq!(question_number(&idle), Some(QUESTION));
+    let question_chip = idle.chip.clone();
+    let out = f.window(watch, List::from_boxed(Box::new([waiting, idle])), false);
+    assert_eq!(f.list().rows_state(), RowsState::Current);
+    assert_rows(&f, 1..3);
+    assert_eq!(f.list().related_task(2), Some(&question_chip));
+    let mut task_read = None;
+    let mut question_read = None;
+    for request in &out {
+        if let Some(Down::Read { read, what: Readable::Jig(c::Read::Task { task }) }) = down(request) {
+            assert_eq!(*task, REQUESTER, "the dependency is already in the list");
+            assert_eq!(task_read.replace(*read), None, "rows share one request by key");
+        }
+        if let Some(Down::Read { read, what: Readable::Jig(c::Read::Question { task, message }) }) = down(request) {
+            assert_eq!((*task, *message), (2, QUESTION));
+            assert_eq!(question_read.replace(*read), None);
+        }
+    }
+    let mut owner = fixtures::chat::task();
+    owner.chip.task = REQUESTER;
+    owner.chip.executor = c::ChipExecutor::Procedure { connector: 1, kind: 2 };
+    owner.project = PROJECT;
+    let expected = owner.chip.clone();
+    f.answer(task_read.expect("missing requester read"), c::ReadResult::Value(c::ReadValue::Task(Box::new(owner))));
+    for row in [1, 2] {
+        assert_eq!(f.list().in_piece(row), Some((Piece::Change, &expected)));
+    }
+    let words = question_chip.title.clone();
+    f.answer(
+        question_read.expect("idle question read"),
+        c::ReadResult::Value(c::ReadValue::Question(Box::new(c::Question {
+            task: question_chip,
+            message: QUESTION,
+            words: words.clone(),
+            from: None,
+            since: Wall::EPOCH,
+            acts: List::uncapped(),
+            ending: None,
+        }))),
+    );
+    assert_eq!(f.list().question(2, QUESTION), Some(&words));
+}
+
+#[test]
+fn tasks_a_core_hold_is_stuck_even_when_its_chip_carries_a_placed_hold() {
+    use crate::pages::tasks::phase;
+    use jig_domain_contract::summary::Phase;
+    let mut chip = fixtures::chat::paused_task().chip;
+    assert!(chip.details.details.hold.as_ref().unwrap().placed.is_some(), "fixture includes a placed hold");
+    assert_eq!(phase(&chip), Some(Phase::Stuck), "the exact chip phase supplies the effective cause");
+    chip.details.phase = c::ChipPhase::Held { reason: c::HoldCategory::Placed { hold: 1 }, revision: 17 };
+    chip.details.details.hold.as_mut().unwrap().reason = c::HoldCategory::Placed { hold: 1 };
+    assert_eq!(phase(&chip), Some(Phase::Paused));
+}

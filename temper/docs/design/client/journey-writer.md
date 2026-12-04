@@ -264,13 +264,15 @@ as the browser tiers' does.
    on the same tip make the same commit. A landing that changes no page
    still gives a commit, its verdict.
 9. **Pushed** as above, where it pushes.
-10. **Opened,** with `--project`: `temper ctl change open --project
-    PROJECT --branch NAME --at COMMIT --title SUBJECT --body BODY` with
-    the budget given and `--key journey-pages-COMMIT`, COMMIT's whole
+10. **Opened,** with `--project`: `temper ctl work start --project
+    PROJECT --from NAME@COMMIT TEXT` (`ctl/ways.md`, 1), TEXT one argument:
+    SUBJECT, a blank line and BODY. Give
+    the budget and `--key journey-pages-COMMIT`, COMMIT's whole
     hash: a retry of the same offer after a lost answer, the same
     commit, opens nothing twice, and a new offer at the same tip,
     another commit, opens anew.
-11. **Kept:** `task N` from the answer, or with no `--project`
+11. **Kept:** `task N` from the first line of the work answer, `done:
+    task N`, not from its following way or ignored values; or with no `--project`
     `commit COMMIT`, then `run TIP COMMIT NOW`, go to step 2's file, and
     the last line is `wrote NAME COMMIT`.
 12. **Its exit:** 0, nothing to write, a commit written, waiting, or no
@@ -388,7 +390,7 @@ Focused and native: no box, browser or terminal starts.
   answers, the lock's and the offer's files, a process's liveness),
   then its stdout, stderr and exit. Nothing to write, nothing pushed or
   opened; pages changed, one commit of them alone whose last paragraph
-  is `Printed: TIP`, pushed, and one `change open` asked with its
+  is `Printed: TIP`, pushed, and one `work start --from` asked with its
   branch, commit and key, for each budget form and remote; a second run
   while that task is live starts no print, push or open; once it has
   ended, the next run prints; with no project, a commit written on its

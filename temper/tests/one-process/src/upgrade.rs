@@ -424,20 +424,28 @@ fn unkeyed_registration(
     let root = schema.root(root_name.as_bytes(), None).expect("unkeyed root");
     assert_eq!(layout.layout, schema.layout(root, &[]).expect("unkeyed fingerprint").digest());
 
-    let mut hash = skein_lib::sha256::Sha256::new();
-    hash.update(schema.text());
-    assert_eq!(layout.text, hash.finish(), "{root_name} names the binary's text");
     let text_key = keys::encode_own(&keys::Own::Text(layout.text), 1024).expect("unkeyed text key").into_vec();
-    let text = wire::Text::decode(&wire::CEILINGS, &mut Reader::new(after.store.get(&text_key).expect("unkeyed text")))
-        .expect("registered unkeyed text");
-    assert_eq!(text.text.as_ref(), schema.text());
+    let text_row = after.store.get(&text_key).expect("unkeyed text");
+    let text = wire::Text::decode(&wire::CEILINGS, &mut Reader::new(text_row)).expect("registered unkeyed text");
+    let mut hash = skein_lib::sha256::Sha256::new();
+    hash.update(&text.text);
+    assert_eq!(layout.text, hash.finish(), "{root_name} text matches its key");
 
     let mut changed = BTreeSet::new();
     match before.store.get(key) {
         None => {
+            assert_eq!(text.text.as_ref(), schema.text(), "a new {root_name} layout names the binary's text");
             changed.insert(key.clone());
         }
-        Some(old) => assert_eq!(old, value, "an already registered {root_name} layout is unchanged"),
+        Some(old) => {
+            // Layouts are per root. Adding an unrelated root such as PublishWaysResult
+            // changes the family text, not JobSpec's fingerprint (jig/docs/design/protocol/store/layouts.md, 5.2).
+            assert_eq!(old, value, "an already registered {root_name} layout is unchanged");
+            assert_eq!(before.store.get(&text_key), Some(text_row), "its registered text is unchanged");
+            let kept = skein_codec::schema::parse(&text.text).expect("kept unkeyed schema");
+            let root = kept.root(root_name.as_bytes(), None).expect("kept unkeyed root");
+            assert_eq!(kept.layout(root, &[]).expect("kept unkeyed fingerprint").digest(), layout.layout);
+        }
     }
     if !before.store.contains_key(&text_key) {
         changed.insert(text_key);

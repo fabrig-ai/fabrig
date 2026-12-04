@@ -12,6 +12,7 @@ use jig_domain_host as host;
 use jig_domain_link::JobKind;
 use skein_lib::{Decimal, Duration, Env, Queue, Time, Token, Writer};
 
+use crate::checkout;
 use crate::workspace::{self, Write};
 use crate::{Domain, Limits, Request, route, tooling, wire};
 
@@ -33,7 +34,8 @@ pub(crate) struct Spec {
 enum Own {
     Prepare(Box<prepare::Request>),
     Head(Box<head::Request>),
-    Write(Box<crate::checkout::write::Request>),
+    Write(Box<checkout::write::Request>),
+    PublishWays { base: checkout::git::Commit, branch: Box<[u8]>, request: Box<checkout::write::Request> },
 }
 
 /// Bounded by hosted slots and the entering assignment; consumed by the service, never a fact.
@@ -43,6 +45,8 @@ pub(crate) struct Evidence {
     pub(crate) why: Option<Box<[u8]>>,
     pub(crate) cut: Option<Box<[u8]>>,
     pub(crate) noted: bool,
+    /// A receipt stays beside the hub's retained answer until acknowledgement.
+    pub(crate) publication: Option<wire::Publication>,
 }
 
 pub(crate) fn assign(
@@ -69,7 +73,7 @@ pub(crate) fn assign(
     }
     domain
         .job_evidence
-        .insert((run, attempt), Evidence { kind: job.kind, why: None, cut: None, noted: false })
+        .insert((run, attempt), Evidence { kind: job.kind, why: None, cut: None, noted: false, publication: None })
         .expect("hosted slots and the entering assignment bound operator evidence");
     let items = match items {
         Ok(items) => items,
@@ -77,6 +81,8 @@ pub(crate) fn assign(
     };
     let checked = if items.documents.is_some() {
         Err(b"documents require a hosted run".as_slice())
+    } else if job.kind != tooling::PUBLISH_WAYS_KIND && crate::assignment::has_publication(&items) {
+        Err(b"create-only access requires publish ways".as_slice())
     } else if !items.repositories.is_empty() && job.workspace.is_none() {
         Err(b"workstream".as_slice())
     } else {
@@ -89,7 +95,7 @@ pub(crate) fn assign(
         // The wire boundary also decodes the typed requests for finish and write.
         let why: &[u8] = match job.kind {
             tooling::FINISH_KIND => b"finish job spec",
-            tooling::WRITE_KIND => b"write request",
+            tooling::WRITE_KIND | tooling::PUBLISH_WAYS_KIND => b"write request",
             JobKind(_) => b"job spec",
         };
         return refuse(domain, run, attempt, why, env, out);
@@ -101,7 +107,7 @@ pub(crate) fn assign(
     if crate::assignment::has_prefixes(&items) {
         match &own {
             Some(Own::Prepare(_)) => {}
-            Some(Own::Head(_) | Own::Write(_)) | None => {
+            Some(Own::Head(_) | Own::Write(_) | Own::PublishWays { .. }) | None => {
                 return refuse(domain, run, attempt, b"prefixes require temper prepare", env, out);
             }
         }
@@ -122,7 +128,7 @@ pub(crate) fn assign(
     }
     let title = commit_title(job.kind, &spec.request);
     let result = match &own {
-        Some(Own::Head(_) | Own::Write(_)) => Some((Box::from(b"".as_slice()), 0)),
+        Some(Own::Head(_) | Own::Write(_) | Own::PublishWays { .. }) => Some((Box::from(b"".as_slice()), 0)),
         Some(Own::Prepare(_)) | None => None,
     };
     let prior = domain
@@ -171,11 +177,15 @@ fn own_job(
             head::check(items, &request, limits)?;
             Ok(Some(Own::Head(Box::new(request))))
         }
-        tooling::WRITE_KIND => {
+        tooling::WRITE_KIND | tooling::PUBLISH_WAYS_KIND => {
             if !spec.command.is_empty() {
                 return Err(b"write command");
             }
             let request = spec.write.take().ok_or(b"write request".as_slice())?;
+            if kind == tooling::PUBLISH_WAYS_KIND {
+                let (base, branch) = write::publication(items, &request, limits)?;
+                return Ok(Some(Own::PublishWays { base, branch, request }));
+            }
             write::check(items, &request, limits)?;
             Ok(Some(Own::Write(request)))
         }
@@ -199,6 +209,7 @@ fn refused(domain: &mut Domain, run: Token, attempt: Token, refusal: host::JobRe
         answer,
         work: wire::Work { documents: None, landed: Box::new([]), saved: None, replayed: Box::new([]) },
         preparation: None,
+        publication: None,
     });
 }
 
@@ -543,18 +554,74 @@ pub(crate) fn answered(
         host::JobEnding::Refused(_) => workspace::forget(domain, run, attempt),
         host::JobEnding::Finished { .. } | host::JobEnding::Failed { .. } => {}
     }
-    out.push(Request::JobAnswer { run, attempt, answer, work, preparation });
+    let publication = if let host::JobEnding::Finished { .. } = &answer
+        && let Some(evidence) = domain.job_evidence.get(&(run, attempt))
+    {
+        evidence.publication
+    } else {
+        None
+    };
+    out.push(Request::JobAnswer { run, attempt, answer, work, preparation, publication });
+}
+
+/// The create-only hold has no ordinary work parts or later push destination.
+/// Interpret only the two definite terminals as receipts.
+pub(crate) fn published(
+    domain: &mut Domain,
+    owner: Token,
+    outcome: &checkout::Outcome,
+) -> Option<host::DeliveryOutcome> {
+    let hosting = domain.host.hosting(owner)?;
+    let evidence = domain.job_evidence.get_mut(&(hosting.run, hosting.attempt))?;
+    if evidence.kind != tooling::PUBLISH_WAYS_KIND {
+        return None;
+    }
+    let (result, delivery) = match outcome {
+        checkout::Outcome::Pushed { landings, documents: None } => match landings.as_ref() {
+            [checkout::Landing::Landed { commit }] => {
+                (Some(wire::Publication::Pushed { commit: commit.raw() }), host::DeliveryOutcome::Delivered)
+            }
+            [checkout::Landing::Moved] => (Some(wire::Publication::Exists), host::DeliveryOutcome::Nothing),
+            [checkout::Landing::Unadmitted { .. }] => (None, host::DeliveryOutcome::Refused),
+            // Lost or unrecognized Create receipts must not look like collisions.
+            [
+                checkout::Landing::Failed
+                | checkout::Landing::Explained { .. }
+                | checkout::Landing::Aborted
+                | checkout::Landing::Unchanged
+                | checkout::Landing::Refused
+                | checkout::Landing::CaughtUp { .. }
+                | checkout::Landing::CaughtUpSaved { .. }
+                | checkout::Landing::CaughtUpConflict { .. }
+                | checkout::Landing::DesignMerged { .. }
+                | checkout::Landing::DesignConflict { .. }
+                | checkout::Landing::DesignCode { .. }
+                | checkout::Landing::DesignMoving
+                | checkout::Landing::DesignUnchecked
+                | checkout::Landing::Conflicted { .. }
+                | checkout::Landing::Prefixes { .. }
+                | checkout::Landing::Offered { .. }
+                | checkout::Landing::OfferStanding { .. },
+            ]
+            | []
+            | [_, _, ..] => (None, host::DeliveryOutcome::Failed),
+        },
+        checkout::Outcome::Refused { .. } => (None, host::DeliveryOutcome::Refused),
+        checkout::Outcome::Pushed { documents: Some(_), .. } => (None, host::DeliveryOutcome::Failed),
+    };
+    evidence.publication = result;
+    Some(delivery)
 }
 
 /// Keep only the job's delivery evidence; agent deliveries already have their own feedback.
-pub(crate) fn delivered(domain: &mut Domain, owner: Token, outcome: &crate::checkout::Outcome) {
+pub(crate) fn delivered(domain: &mut Domain, owner: Token, outcome: &checkout::Outcome) {
     let Some(hosting) = domain.host.hosting(owner) else { return };
     let Some(evidence) = domain.job_evidence.get_mut(&(hosting.run, hosting.attempt)) else { return };
     evidence.why = delivery_why(outcome);
 }
 
-fn delivery_why(outcome: &crate::checkout::Outcome) -> Option<Box<[u8]>> {
-    use crate::checkout::{Landing, Outcome, Refusal};
+fn delivery_why(outcome: &checkout::Outcome) -> Option<Box<[u8]>> {
+    use checkout::{Landing, Outcome, Refusal};
     let landings = match outcome {
         Outcome::Refused { refusal: Refusal::Full } => return Some(Box::from(b"checkout full".as_slice())),
         Outcome::Refused { refusal: Refusal::Busy } => return Some(Box::from(b"checkout busy".as_slice())),
@@ -642,22 +709,25 @@ fn job_reason(answer: &host::JobEnding) -> Box<[u8]> {
 }
 
 /// A built-in job supplies its checkout start after admission; only a merge job enables pre-merge.
-pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::checkout::Spec) -> bool {
+pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut checkout::Spec) -> bool {
     let Some(hosting) = domain.host.hosting(owner) else { return false };
     let Some(job) = domain.job_specs.get(&(hosting.run, hosting.attempt)) else { return false };
     if let Some(own) = &job.own {
         let repository = spec.repositories.first_mut().expect("a built-in job has one repository");
         repository.start = match own {
             Own::Prepare(request) => prepare::start(request, job.attempt_deadline, job.ceiling),
-            Own::Head(request) => crate::checkout::Start::Head {
+            Own::Head(request) => checkout::Start::Head {
                 branch: repository.push.clone().expect("a head job is writable"),
-                request: Box::new(crate::checkout::HeadSpec {
+                request: Box::new(checkout::HeadSpec {
                     source: request.source,
                     base: request.base,
                     title: request.title.clone(),
                 }),
             },
-            Own::Write(request) => crate::checkout::Start::Write {
+            Own::PublishWays { base, branch, request } => {
+                checkout::Start::PublishWays { base: *base, branch: branch.clone(), request: request.clone() }
+            }
+            Own::Write(request) => checkout::Start::Write {
                 branch: repository.push.clone().expect("a write job is writable"),
                 request: request.clone(),
             },
@@ -668,8 +738,8 @@ pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::che
     kind == JobKind(3) && repo.landing.is_none() && is_merge(&repo.start)
 }
 
-fn is_merge(start: &crate::checkout::Start) -> bool {
-    use crate::checkout::Start;
+fn is_merge(start: &checkout::Start) -> bool {
+    use checkout::Start;
     match start {
         Start::Merge { .. } => true,
         Start::Base { .. }
@@ -677,6 +747,7 @@ fn is_merge(start: &crate::checkout::Start) -> bool {
         | Start::Commit { .. }
         | Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Saved { .. }
         | Start::Prepare { .. }
         | Start::Replay { .. }
@@ -686,14 +757,14 @@ fn is_merge(start: &crate::checkout::Start) -> bool {
 
 pub(crate) use pre_merge::{note as pre_merge_note, request as pre_merge};
 
-pub(crate) fn candidate(domain: &mut Domain, owner: Token, outcome: &crate::checkout::Candidate) {
+pub(crate) fn candidate(domain: &mut Domain, owner: Token, outcome: &checkout::Candidate) {
     let hosting = domain.host.hosting(owner).expect("a job prepared a candidate");
     let job = domain.job_specs.get_mut(&(hosting.run, hosting.attempt)).expect("own request lives through preparation");
     let Some(Own::Prepare(_)) = &job.own else { unreachable!("a candidate belongs to temper's prepare") };
     job.result = Some(prepare::result(outcome, 4_096).expect("an empty conflict result fits the prepare bound"));
 }
 
-fn commit(bytes: &[u8]) -> Option<crate::checkout::git::Commit> {
+fn commit(bytes: &[u8]) -> Option<checkout::git::Commit> {
     if bytes.len() != 40 && bytes.len() != 64 {
         return None;
     }
@@ -703,5 +774,5 @@ fn commit(bytes: &[u8]) -> Option<crate::checkout::git::Commit> {
         let low = char::from(*pair.get(1)?).to_digit(16)?;
         *byte = u8::try_from(high.checked_mul(16)?.checked_add(low)?).ok()?;
     }
-    Some(crate::checkout::git::Commit::new(raw))
+    Some(checkout::git::Commit::new(raw))
 }

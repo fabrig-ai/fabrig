@@ -113,8 +113,44 @@ fn an_unchanged_copy_parks_without_a_push() {
     );
 }
 
+fn preflight(h: &mut Harness, hold: Token, way: Option<Box<[u8]>>) {
+    assert_eq!(
+        h.one(Event::Push { way: way.clone(), hold, message: message() }),
+        Request::CheckOfferWay { client: CLIENT, hold, repository: 0, branch: bytes(OFFER), way }
+    );
+}
+
 fn checked(h: &mut Harness, hold: Token, way: Option<Box<[u8]>>) -> Op {
-    io(h.one(Event::Push { way, hold, message: message() }), hold)
+    preflight(h, hold, way);
+    grant(h, hold)
+}
+
+#[test]
+fn a_refused_way_stops_before_documents_or_copy_work() {
+    const WORDS: &[u8] = b"deliver: name a way: land, milestone";
+    let mut h = Harness::new(LIMITS);
+    let hold = h.ready(CLIENT.raw(), with_documents());
+    preflight(&mut h, hold, None);
+    assert_eq!(
+        h.one(Event::PushAdmission { hold, answer: Err(bytes(WORDS)) }),
+        pushed(Landing::Unadmitted { words: bytes(WORDS) })
+    );
+    let Op::Documents { operation, .. } = checked(&mut h, hold, Some(bytes(b"land"))) else {
+        panic!("a named retry can start documents");
+    };
+    assert_eq!(*operation, crate::documents::Operation::Scan);
+}
+
+#[test]
+fn abort_withdraws_the_way_check_without_publishing() {
+    let mut h = Harness::new(LIMITS);
+    let hold = h.ready(CLIENT.raw(), saved());
+    preflight(&mut h, hold, Some(bytes(b"land")));
+    assert_eq!(
+        h.step(Event::Abort { hold }).as_slice(),
+        &[Request::WithdrawAdmission { client: CLIENT }, pushed(Landing::Aborted)]
+    );
+    assert!(h.step(Event::PushAdmission { hold, answer: Ok(crate::Admitted::Push) }).is_empty());
 }
 
 fn ask_offer(h: &mut Harness, hold: Token, op: Op, expected: Commit, commit: Commit, way: Option<Box<[u8]>>) {
@@ -189,13 +225,13 @@ fn the_saved_copy_is_offered_without_making_another_commit() {
     end(&mut h, hold, Done::Fetched { commit: OLD });
     grant(&mut h, hold);
     end(&mut h, hold, Done::Succeeded);
-    let Op::Commit { always: false, snapshot: Some(snapshot), .. } = checked(&mut h, hold, None) else {
+    let Op::Commit { always: false, snapshot: Some(snapshot), .. } = checked(&mut h, hold, Some(bytes(b"land"))) else {
         panic!("a copy never forces a new commit")
     };
     assert_eq!(snapshot.pushed, None);
     let hook = h.next(hold, Done::Unchanged);
-    ask_offer(&mut h, hold, hook, OFFERED, NEXT, None);
-    let offer = way(1, b"land"); // The engine resolved the omitted way to the landing exit.
+    ask_offer(&mut h, hold, hook, OFFERED, NEXT, Some(bytes(b"land")));
+    let offer = way(1, b"land");
     push_of(admitted_offer(&mut h, hold, offer.clone()), OFFER, OFFERED, NEXT, false);
     assert_eq!(end(&mut h, hold, Done::Succeeded), pushed(Landing::Offered { commit: NEXT, offer, copy_moved: false }));
 }
@@ -261,12 +297,8 @@ fn save_goals(h: &mut Harness, hold: Token, file: Option<&[u8]>, documents: Opti
     io(h.one(Event::DocumentsTold { hold, answer: Ok(()) }), hold)
 }
 
-#[test]
-fn each_checked_offer_reads_the_goals_in_that_deliverys_documents() {
+fn with_documents() -> Spec {
     use crate::documents::Item;
-    use crate::goals::{Delivery, GoalsFault};
-    const EXAMPLE: &[u8] = b"# Goals\n\n## shape: The store's new shape\nBudget: 20\n\nRewrite the store to the shape the draft names.\n\n## reads: Reads of the new shape\nAfter: shape\nBudget: 20\n\nThe reads the pages draw.\n";
-    let mut h = Harness::new(LIMITS);
     let mut spec = saved();
     spec.documents = Some(Box::new(Item {
         name: bytes(b"documents"),
@@ -281,7 +313,15 @@ fn each_checked_offer_reads_the_goals_in_that_deliverys_documents() {
         task: 4,
         run: 5,
     }));
-    let hold = h.ready(CLIENT.raw(), spec);
+    spec
+}
+
+#[test]
+fn each_checked_offer_reads_the_goals_in_that_deliverys_documents() {
+    use crate::goals::{Delivery, GoalsFault};
+    const EXAMPLE: &[u8] = b"# Goals\n\n## shape: The store's new shape\nBudget: 20\n\nRewrite the store to the shape the draft names.\n\n## reads: Reads of the new shape\nAfter: shape\nBudget: 20\n\nThe reads the pages draw.\n";
+    let mut h = Harness::new(LIMITS);
+    let hold = h.ready(CLIENT.raw(), with_documents());
     let bad = b"# Goals\n\n## No colon";
     let mut previous_code = OLD;
     let mut previous_offer = OFFERED;
@@ -332,7 +372,12 @@ fn each_checked_offer_reads_the_goals_in_that_deliverys_documents() {
         let landing = if file == Some(bad.as_slice()) {
             let answer = Err(bytes(b"documents/goals.md:3: a goal begins with a line `## NAME: TITLE`"));
             let done = h.one(Event::PushAdmission { hold, answer });
-            (done, Landing::Unadmitted { words: bytes(b"temper did not admit the push to offer: documents/goals.md:3: a goal begins with a line `## NAME: TITLE`") })
+            (
+                done,
+                Landing::Unadmitted {
+                    words: bytes(b"documents/goals.md:3: a goal begins with a line `## NAME: TITLE`"),
+                },
+            )
         } else {
             let offer = way(u32::try_from(i + 1).expect("test row"), b"milestone");
             push_of(admitted_offer(&mut h, hold, offer.clone()), OFFER, previous_offer, code, false);

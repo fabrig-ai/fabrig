@@ -139,6 +139,7 @@ impl Drawing {
                         gallery: List::with_capacity(0),
                         writing: None,
                         own_ways: false,
+                        written_default: None,
                     })
                 }),
             ),

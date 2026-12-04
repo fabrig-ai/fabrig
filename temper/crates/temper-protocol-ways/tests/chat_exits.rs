@@ -56,8 +56,11 @@ fn exits_keep_offer_order_and_the_ways_words() {
         format!("headline = 'Ask the agent'\nstart = 'first'\ntakes = ['words', 'documents']\n{AGENT}").as_bytes(),
     )
     .expect("a delegate exit reads");
+    let land =
+        read_way(b"land", format!("headline = 'Land it'\nstart = 'first'\ntakes = ['diff']\n{HANDED}").as_bytes())
+            .expect("another diff way reads");
     assert_eq!(
-        exits(&[own, direct, delegate]).as_ref(),
+        exits(&[own, direct, delegate, land]).as_ref(),
         [
             Exit {
                 name: b"ship".as_slice().into(),
@@ -72,6 +75,13 @@ fn exits_keep_offer_order_and_the_ways_words() {
                 line: None,
                 kind: ExitKind::Delegate,
                 takes: Box::new([Take::Words, Take::Documents])
+            },
+            Exit {
+                name: b"land".as_slice().into(),
+                headline: b"Land it".as_slice().into(),
+                line: None,
+                kind: ExitKind::Landing,
+                takes: Box::new([Take::Diff])
             },
         ]
     );

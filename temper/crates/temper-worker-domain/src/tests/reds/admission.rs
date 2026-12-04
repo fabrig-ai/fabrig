@@ -103,7 +103,22 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
     const OFFERED: Commit = Commit::new([2; 32]);
     const WORDS: &[u8] = b"documents/goals.md:9: `After:` names `pages`, which no goal before this one is";
     let mut h = prepared_items(copy_items());
-    let hold = landed::delivering_fields(&mut h, &[(b"title", b"checked"), (b"body", b""), (b"way", b"milestone")]);
+    let rows = landed::delivering_fields(&mut h, &[(b"title", b"checked"), (b"body", b""), (b"way", b"milestone")]);
+    let [Request::AdmitAsk { client, cookie, ask }] = rows.as_ref() else {
+        panic!("check the way before any checkout operation: {rows:?}")
+    };
+    assert_eq!(
+        *ask,
+        wire::Ask::CheckOfferWay {
+            tag: COPY_TAG,
+            branch: b"offer".as_slice().into(),
+            way: Some(b"milestone".as_slice().into())
+        }
+    );
+    let preflight = (*client, *cookie);
+    let preflight_number = sent(&mut h, preflight, b"way");
+    let rows = decoded(&mut h, preflight, preflight_number, b"ok", wire::Answer::Admitted);
+    let hold = landed::snapshot(&rows);
     let rows = h.step(Event::Done { owner: hold, done: Done::Unchanged });
     let [Request::Io { op: Op::FinishHook { commit, .. }, .. }] = rows.as_ref() else {
         panic!("check the saved commit: {rows:?}")
@@ -145,13 +160,11 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
             }),
         }
     );
-    let (client, cookie) = (*client, *cookie);
-    let rows = h.step(Event::AdmitAsk { client, cookie, bytes: b"ask".as_slice().into() });
-    let [Request::Link(host::LinkUp::Ask { number, .. })] = rows.as_ref() else { panic!("a numbered ask: {rows:?}") };
-    let rows = landed::reply(&mut h, *number, host::AskAnswer::Bytes(b"answer".as_slice().into()));
-    assert_eq!(rows.as_ref(), &[Request::AdmitAnswer { client, cookie, bytes: b"answer".as_slice().into() }]);
-    let rows =
-        h.step(Event::AdmitAnswer { client, cookie, answer: Some(wire::Answer::Unadmitted { words: WORDS.into() }) });
+    let admission = (*client, *cookie);
+    assert_ne!(admission, preflight);
+    let number = sent(&mut h, admission, b"ask");
+    assert_ne!(number, preflight_number);
+    let rows = decoded(&mut h, admission, number, b"no", wire::Answer::Unadmitted { words: WORDS.into() });
     let [Request::Process(process)] = rows.as_ref() else { panic!("no push or receipt: {rows:?}") };
     let agent::process::Request::Send {
         message: agent::Down::Answer { reply: agent::Reply::Delivery(agent::Delivery::Refused(refusal)), .. },
@@ -160,8 +173,27 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
     else {
         panic!("a delivery refusal: {process:?}")
     };
-    assert_eq!(
-        refusal.explanation(),
-        &*skein_lib::bytes::concat(&[b"temper did not admit the push to offer: ", WORDS])
-    );
+    // A copy offer gives the engine’s document diagnostic to the agent verbatim.
+    assert_eq!(refusal.explanation(), WORDS);
+}
+
+fn sent(h: &mut Harness, (client, cookie): (Token, u64), bytes: &[u8]) -> u64 {
+    let rows = h.step(Event::AdmitAsk { client, cookie, bytes: bytes.into() });
+    let [Request::Link(host::LinkUp::Ask { run, attempt, number, bytes: sent })] = rows.as_ref() else {
+        panic!("only a numbered hub ask: {rows:?}")
+    };
+    assert_eq!((*run, *attempt, sent.as_ref()), (fixtures::RUN, fixtures::ATTEMPT, bytes));
+    *number
+}
+
+fn decoded(
+    h: &mut Harness,
+    (client, cookie): (Token, u64),
+    number: u64,
+    bytes: &[u8],
+    answer: wire::Answer,
+) -> Box<[Request]> {
+    let rows = landed::reply(h, number, host::AskAnswer::Bytes(bytes.into()));
+    assert_eq!(rows.as_ref(), &[Request::AdmitAnswer { client, cookie, bytes: bytes.into() }]);
+    h.step(Event::AdmitAnswer { client, cookie, answer: Some(answer) })
 }

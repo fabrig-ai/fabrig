@@ -230,35 +230,15 @@ This document holds the forge's request records, split from [`records.md`](recor
   `not_held`, for a release of a tier not held; or `words`, the reason
   past its bounds or not UTF-8. None once the hold or the release has
   committed.
-- **`OpenChange`,** `open_change`, appended after `TierActRequest`: of
-  the project it names, from any party with a role there, the core
-  judging whether the role may make the change
-  (`../../domain/forge/change/opened.md`, 2 and 3): `project`, u32;
-  `repository`, an option of `DraftRepository`, none for the project's
-  only repository; `branch`, 1 to 1024 bytes; `at`, an option of 40 or
-  64 bytes, lowercase hexadecimal digits; `into`, an option of 1 to 1024
-  bytes, none for the repository's landing branch
-  (`../../domain/forge/adoption.md`, 12); `title`, 1 to 256
-  bytes; `body`, an option of 1 to 16,384 bytes; and `budget`,
-  `OpenBudget`: `amount`, u64, or `as_allowed`, no fields. Its outcomes,
-  appended after the family's last: *opened*, `opened`, `Opened`, its
-  `task` (u64), once the core has made it; *open refused*,
-  `open_refused`, `OpenRefused`: `several`, the repositories by owner
-  and name, a list of at most 64 `DraftRepository`; `no_repository`;
-  `not_a_repository`; `under_prefix`, `UnderPrefix`, the repository's
-  `owner` and `name` and its `prefix`, at most 1024 bytes each; or
-  `name_past`, the deployment's forge name bound (u32), for a branch or a
-  landing branch past it; the family's *refused by the core*,
-  `core_refused`, jig's refusal facts whole, for the core's refusals and
-  the builder's (`../../domain/forge/change/opened.md`, 3); or
-  *unknown*, no longer held.
 - **`WriteWays`,** `write_ways`, appended after the family's last
   request: of the project its batch names, from any party with a role
   there, the core judging whether the role may make the change
   (`../../domain/forge/change/written.md`, 2): `batch`, the read's
   `WaysBatchRead` whole (`records.md`, 13), so that what a page drew is
   what it sends. Its outcomes: *opened*, `opened`, `Opened`, its `task`,
-  as `OpenChange`'s; *ways refused*, `ways_refused`, appended after the
+  the admitted change; *ways pushed*, `ways_pushed`, its `branch` (up
+  to 1,024 bytes) and `commit` (the forge's commit), the confirmed result
+  of a branch-only write (`../../domain/forge/change/written.md`, 4); *ways refused*, `ways_refused`, appended after the
   family's last, `WaysRefused`: `faults`, at most 16, each at most 1,024
   bytes, written as the read's are, and `past`, u32, how many the
   judgement counted past them; the family's `core_refused`; or

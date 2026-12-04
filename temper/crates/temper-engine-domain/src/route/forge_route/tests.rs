@@ -150,31 +150,6 @@ fn not_installed_ends_the_roots_adoption_part_as_missing_access() {
 pub(super) use crate::tests::owned_repository as adopted;
 
 #[test]
-fn tree_branches_count_prefix_slashes_against_authority_segments() {
-    // forge, host, owner, repository, branch, temper, root, marker/task.
-    const AUTHORITY_SEGMENTS: u32 = 8;
-    // The old live prefix puts live-x in a branch segment of its own.
-    const DEEP_AUTHORITY_SEGMENTS: u32 = 9;
-    const BRANCH_BYTES: u32 = 128;
-    for (prefix, segments, fits) in [
-        (b"temper/live-x/".as_slice(), AUTHORITY_SEGMENTS, false),
-        (b"temper/live-x/", DEEP_AUTHORITY_SEGMENTS, true),
-        (b"temper/", AUTHORITY_SEGMENTS, true),
-        (b"temper/live-x-", AUTHORITY_SEGMENTS, true),
-    ] {
-        let mut repository = adopted(1);
-        repository.prefix = prefix.into();
-        for marker in *b"crs" {
-            for attempt in [None, Some(3)] {
-                let branch = super::tree_branch(&repository, 1, marker, 2, attempt, BRANCH_BYTES).expect("tree branch");
-                let what = super::branch_what(&branch, BRANCH_BYTES).expect("branch parts");
-                assert_eq!(super::resource_name(&repository, &what, segments).is_some(), fits, "branch {branch:?}");
-            }
-        }
-    }
-}
-
-#[test]
 fn delegations_with_one_repository_id_take_their_own_forges_holding() {
     use super::forge;
     use alloc::boxed::Box;
@@ -371,6 +346,7 @@ fn holdings_asks_keep_the_refused_symbol() {
         number: GOAL_TASK,
         executor: tasks::Executor::Person(tasks::PersonAddress::Person(1)),
         spec: goal_spec(),
+        work_numbers: Box::new([]),
         tracked: true,
         parent_lineage: Box::new([]),
         symbols: Box::new([UNKNOWN_SYMBOL]),
@@ -1145,6 +1121,7 @@ fn pushed_heads_route_only_to_their_own_forges_hold() {
             forge::Stored::Hold(forge::Hold {
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: forge::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name,
@@ -1231,6 +1208,7 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
                 writer: Some(forge::Writer::Run { task: 41, attempt: 1 }),
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: forge::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
@@ -1599,6 +1577,7 @@ fn a_change_drift_account_prefers_the_forges_pair_including_unknown() {
             forge::Stored::Hold(forge::Hold {
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: forge::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name.clone(),
@@ -1666,6 +1645,7 @@ fn goal_brief_wait() -> (super::Domain, BriefEnv, u64, super::forge::Name) {
         task,
         writer: None,
         caught_up: None,
+        start_head: None,
         dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         beside: None,
@@ -3990,100 +3970,6 @@ fn choice_at_speed(model: u8, effort: Option<u8>, speed: &[u8]) -> tasks::LlmCho
     llm
 }
 
-#[test]
-fn change_llm_text_round_trips_each_role_and_optional_effort() {
-    use super::change_llm;
-    for (text, producer, llm) in [
-        (b";;".as_slice(), None, crate::ChangeLlm::default()),
-        (b"6;;", Some(6), crate::ChangeLlm::default()),
-        (b";3;", None, crate::ChangeLlm { producer: Some(choice(3, None)), review: None }),
-        (b";;3.0", None, crate::ChangeLlm { producer: None, review: Some(choice(3, Some(0))) }),
-        (
-            b"6;3.1 0.0 2;3.0",
-            Some(6),
-            crate::ChangeLlm {
-                producer: Some(tasks::LlmChoice {
-                    subagents: Box::new([
-                        tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-                        tasks::ModelEffort { model: 2, effort: None, speed: None },
-                    ]),
-                    ..choice(3, Some(1))
-                }),
-                review: Some(choice(3, Some(0))),
-            },
-        ),
-        (
-            b"6;3.1@ultrafast 0.0 2;3.0@standard",
-            Some(6),
-            crate::ChangeLlm {
-                producer: Some(tasks::LlmChoice {
-                    subagents: Box::new([
-                        tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-                        tasks::ModelEffort { model: 2, effort: None, speed: None },
-                    ]),
-                    ..choice_at_speed(3, Some(1), b"ultrafast")
-                }),
-                review: Some(choice_at_speed(3, Some(0), b"standard")),
-            },
-        ),
-        (
-            b"4294967295;255.255;0",
-            Some(u32::MAX),
-            crate::ChangeLlm { producer: Some(choice(u8::MAX, Some(u8::MAX))), review: Some(choice(0, None)) },
-        ),
-    ] {
-        assert_eq!(change_llm::spell(producer, &llm).as_ref(), text);
-        assert_eq!(change_llm::read(text), Some((producer, llm)));
-    }
-}
-
-#[test]
-fn change_llm_text_refuses_malformed_parts_and_too_many_entries() {
-    for text in [
-        b"".as_slice(),
-        b";",
-        b";;;",
-        b"6;3",
-        b"0;;",
-        b"4294967296;;",
-        b"-1;;",
-        b"+1;;",
-        b"x;;",
-        b";256;",
-        b";1.256;",
-        b";1.;",
-        b";.1;",
-        b";1.2.3;",
-        b";1@;",
-        b";1@abcdefghijklmnopqrstuvwxyz0123456;",
-        b";1@Fast;",
-        b";1@fast@standard;",
-        b";;1@fast.speed",
-        b";1@\xff;",
-        b"; 1;",
-        b";1 ;",
-        b";1  2;",
-        b";1\t2;",
-        b";x;",
-        b";;1  ",
-        b";;\xff",
-        b" 6;;",
-    ] {
-        assert_eq!(super::change_llm::read(text), None, "{text:?}");
-    }
-    let mut text = skein_lib::List::with_capacity(140);
-    super::append(&mut text, b";0");
-    for _ in 0..tasks::MODELS {
-        super::append(&mut text, b" 1");
-    }
-    text.push(b';').unwrap();
-    let accepted = super::change_llm::read(text.as_slice()).expect("main plus MODELS sub-agents");
-    assert_eq!(super::change_llm::spell(accepted.0, &accepted.1).as_ref(), text.as_slice());
-    text.truncate(text.len() - 1);
-    super::append(&mut text, b" 2;");
-    assert_eq!(super::change_llm::read(text.as_slice()), None);
-}
-
 pub(super) fn change_choice_world() -> (super::Domain, skein_lib::Env<super::Limits>, tasks::DelegationContext) {
     change_choice_world_with_producer_speeds(&[])
 }
@@ -4984,7 +4870,7 @@ fn a_held_branch_change_refuses_each_parameter_past_capacity() {
             SPEND,
         );
         if capacity < PARAMETERS {
-            assert_eq!(super::task_refusal(result.unwrap_err()), tasks::Refusal::Spec, "capacity {capacity}");
+            assert_eq!(result.unwrap_err().task_refusal(), tasks::Refusal::Spec, "capacity {capacity}");
         } else {
             assert_eq!(result.unwrap().spec.parameters.len(), usize::try_from(PARAMETERS).unwrap());
         }

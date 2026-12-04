@@ -334,6 +334,7 @@ fn reads(root: &dyn Root) -> Option<&AllHome> {
         | crate::Address::Builders { .. }
         | crate::Address::Goals { .. }
         | crate::Address::Waits { .. }
+        | crate::Address::Tasks { .. }
         | crate::Address::Tell { .. }
         | crate::Address::Adopt { .. } => None,
     }

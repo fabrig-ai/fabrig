@@ -1,6 +1,6 @@
 //! The application's typed asks and answers (temper/docs/design/domain/forge/reds.md, 5.4 and 5.6;
 //! temper/docs/design/domain/worker/checkouts.md, A landed dependency's catch-up).
-use crate::route::forge_route::landed_for_run;
+use crate::route::forge_route::{landed_for_run, push_admission};
 use crate::{Domain, reds_for_run};
 use jig_domain_contract::ops::RunContext;
 
@@ -12,6 +12,12 @@ pub fn answer(domain: &Domain, run: &RunContext, attempt: u64, ask: Ask) -> Answ
     match ask {
         Ask::Reds => Answer::Reds { reds: reds_for_run(domain, run) },
         Ask::Results(_) => Answer::Kept,
+        Ask::CheckOfferWay { tag, branch, way } => {
+            push_admission::check_offer_way(domain, run, attempt, tag, &branch, way.as_deref())
+        }
+        Ask::AdmitPublication { .. } => {
+            Answer::Unadmitted { words: b"no publication awaits admission".as_slice().into() }
+        }
         Ask::Admit { .. } => Answer::Unadmitted { words: b"push admission requires a decision".as_slice().into() },
         Ask::Documents(..) => Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
         Ask::Landed { head } => {

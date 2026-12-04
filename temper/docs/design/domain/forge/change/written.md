@@ -5,10 +5,9 @@ sections 6 and 7 (`../../../draft/ways.execution.md`, W10, its backend
 part). A person explores ways on a page without writing anything, and
 the page holds their edits as a batch, drawn by the read `WaysBatch`
 (`../temper-dir.md`, 4.1). When they are ready, one request sends the
-batch, and code, not an agent, writes one branch from it and opens it as
-the person's own change, which lands by the project's rules after
-temper's check and, where it is in force, an owner's sign-off. The page
-that sends it and draws the change ("Review the change") is W14's.
+batch. Code writes the files, not an agent. The ways the project offers
+**before** the edit decide whether Save starts a handed change or only
+publishes a branch (`../../../draft/ways-only.md`, 4.5).
 
 ## 1. In one page
 
@@ -22,18 +21,14 @@ that sends it and draws the change ("Review the change") is W14's.
   charters' files, the stock's text where the batch takes a stock way;
   every other file of the repository, `.temper/`'s included, as the
   landing branch holds it.
-- **The person's own change** (4): built as a change a person opens from
-  a pushed branch is (`opened.md`, 3), its source the files to write,
-  bytes parameter 24 (4.1), titled "Add .temper/ with your ways" on a
-  project with no `ways.toml` yet and "Change how work runs" on one with
-  its own ways.
-- **Produced by code** (5): its producer is the write job, kind 7
-  (`../../worker/jobs.md`), run at a branch made at its landing branch's
-  tip, as a goal's close step's is; no agent writes it.
-- **Then as any change** (6): its way, its gates, temper's check of the
-  tree that lands and the owners' sign-off, on by default, so on a first
-  project the person, its owner, reads the diff and signs it in temper
-  in one step.
+- **The first offered way taking `diff`** (4) starts its handed change,
+  the files its input and the write job its producer (5). The change
+  keeps the way's recipes; its gates, temper's check and the owners'
+  sign-off hold as for any change (6). The page offers Review the change.
+- **With none,** the write job only publishes a new `ways-N` branch in
+  the home repository, outside the managed prefix, then stops. No change,
+  merge or PR. The answer names the pushed branch and the page tells the
+  person how to land it (4).
 - **Read back** (7): the `ways` watch names the project's live written
   change, so a page offers "Review the change" on any device; Keep these
   with no edits, writing nothing, is kept as a person's fact (7).
@@ -42,7 +37,7 @@ that sends it and draws the change ("Review the change") is W14's.
 
 `WriteWays`, of the project its batch names, from any party with a role
 there; whether the role may make the change is the core's to judge, as
-for `OpenChange` (`opened.md`, 2). Its record and bounds are
+for a work start (`opened.md`, 3). Its record and bounds are
 `../../../client/forge/records-requests.md`'s: the batch is the read's
 record whole, `WaysBatchRead`, so that what the page drew is what it
 sends.
@@ -67,22 +62,20 @@ made:
    jig's bound on a task's spec, refuses it,
    `ways_refused`, its one fault ``.temper/: the files to write hold N
    bytes, past the M one change carries``, N and M in bytes.
-4. **The change:** built and sent to the core (4); the core's refusals
-   and the builder's are `core_refused`, as `OpenChange`'s are
-   (`opened.md`, 3).
+4. **The write:** select its way, if any, from the effective catalogue
+   (4). A failed resolution or admission of a selected way is a refusal,
+   never permission to publish the branch instead. Check the person's
+   authority to write in that repository before dispatch in either case.
 
-Its outcomes: `opened`, the change's task, once the core has made it;
-`ways_refused`; `core_refused`; or unknown, no longer held. It is keyed,
-kept and answered again under its key as `OpenChange` is (`opened.md`,
-2; `../adoption.md`, 13), with one difference: the forge's stored table
-of kept answers has no case for `ways_refused`, and the goal that built
-this request changed no stored form, so a `ways_refused` is kept while
-the engine runs and not stored. After a restart its key answers
-unknown, as an answer no longer held does; it made nothing, so the page
-sends the batch again under a new key. `opened` and `core_refused` are
-stored as `OpenChange`'s are. A second write while one of the project's
-written changes lives is not refused: it makes a second change, and the
-two meet at landing as any two changes of the same files do.
+Its outcomes: `opened`, the task of the selected way once admitted;
+`ways_pushed`, the branch and commit, **only after** a standalone write
+is confirmed; `ways_refused`; `core_refused`; or unknown, no longer
+held. Key and answer retention are the forge's (`../adoption.md`, 13).
+A batch refusal without an effect is memory-only: after restart the key
+answers unknown. A pending standalone write and its completed receipt
+are durable. Retrying under the same key resumes or reports that write,
+never a second publication. A second admitted change and the first meet
+at landing as any two changes of the same files do.
 
 ## 3. What it writes
 
@@ -103,25 +96,44 @@ two meet at landing as any two changes of the same files do.
   and its charters' files are the stock's, as `../temper-dir.md`, 4.1
   composes them, so the files written are those the judgement passed.
 
-## 4. The change it makes
+## 4. The way, or the branch alone
 
-- **The person's own change,** by the builder and the origin of
-  `opened.md`, 3: the person's creating offer in the project, its
-  authority narrowed as a run's change is, admitted as the person's
-  batch, the person its requester and its funder, no goal above it and
-  its question route `none`. Its delegation holds the write job, kind 7,
-  beside what `opened.md`, 3 gives an opened change; a role whose
-  delegation lacks kind 7 is refused by the core as the executor
-  lacking.
-- **Its repository and landing branch:** the project's home repository
-  and its landing branch (`../adoption.md`, 12).
-- **Its budget:** as allowed, as `OpenChange`'s `as_allowed`
-  (`opened.md`, 3): its reviews, resolutions and repairs spend it; the
-  write job spends nothing.
-- **Its parameters:** 1, the repository; 2, the landing branch; 10, the
-  title; 24, the files to write (4.1). No 3, 4, 11, 16, 17, 18, 19 or 22:
-  no handed branch, no body of its own, no producer's charter, no pushed
-  source.
+- **Select from the home's current good ways**, stock where there is no
+  `ways.toml`, not from the edited tree awaiting judgement and landing.
+  The first name in `offer` whose `takes` holds `diff` governs the Save.
+  Resolve its handed change as at a work start (`opened.md`, 3), retain
+  its recipes, gates and `into`, the person its requester and funder in
+  the home repository. Budget as allowed. The work's usual parameters
+  carry the repository, base, title and way policy; parameter 24 (4.1)
+  supplies the files instead of a source branch or copy link. Its
+  authority delegates to the write job of 5; a role without that
+  authority is refused. No producer agent.
+- **No such way:** a keyed forge operation owns the write job, not a
+  change of no way. Serialize allocation per repository. List its refs
+  beginning `ways-`; read the **numeric maximum** of names consisting of
+  that prefix and a nonnegative decimal integer, not their lexical order
+  or the first hole. Name the new branch `ways-N`, N one past the highest
+  (1 with none). Never allocate from a partial list or an overflow. The
+  branch must be outside the repository's managed prefix.
+- **Publish exactly once:** keep the repository, pinned landing tip, files,
+  allocated name and keyed intent before dispatch. The standalone write
+  job (kind 8, `../../worker/jobs.md`, 1) overlays the same files at that
+  tip. It creates the **final** ref at the proposed commit, absent lease,
+  with authority for that one target. Even an unchanged tree publishes
+  the branch, at the tip. It never advances an existing ref. Record the
+  attempt, target and proposed commit before publication. On a definite
+  collision, allocate again from a fresh complete listing; after a lost
+  answer, reconcile the recorded write, never allocate again merely
+  because the ref now exists. If its result is uncertain, hold. Record
+  the terminal receipt before answering. No hold, later write or deletion
+  of this branch: it belongs to the person.
+- **Show the outcome,** not a prediction: ``Pushed to ways-3. acme offers
+  no way that lands code you hand in: land it with temper ctl work start
+  --from ways-3 --way NAME once one is offered, or on your forge``
+  (`../../../draft/ways-only.md`, 4.5). A merge on the forge does not get
+  temper's pre-landing check or owners' sign-off. The subsequent read
+  still judges `.temper/` and a fault keeps the last good revision
+  (`../temper-dir.md`, 3).
 - **Its title:** "Add .temper/ with your ways" where the home's last
   good revision holds no `.temper/ways.toml`
   (`../../../draft/ways-temper-dir.md`, 7), otherwise "Change how work
@@ -196,6 +208,11 @@ delegate to kind 7.
 
 ## 7. Read back
 
+- **The Save reply** belongs to the keyed batch the page submitted.
+  Show Review the change for `opened` and the words of 4 for
+  `ways_pushed`. A pending job is not a pushed branch. Neither the
+  newest `writing` task nor a branch name predicted by the client
+  answers a particular Save.
 - **The project's written change** is a live change task of the project
   with parameter 24, the newest by task number where there are several;
   the root finds it among the core's live tasks, storing nothing. The
@@ -214,6 +231,10 @@ delegate to kind 7.
   (`../../../client/pages/home-to-begin.md`, 1, *Its ways step*).
 
 ## 8. Upgrades
+
+- **A standalone write** keeps its intent and keyed receipt and is run
+  only by a worker declaring kind 8; a worker knowing kind 7 alone can
+  still produce a written change, never this create-only publication.
 
 - **The written change stores nothing new:** the change's parameters are jig's task
   parameters, its delegate and its states are stored as today, and the

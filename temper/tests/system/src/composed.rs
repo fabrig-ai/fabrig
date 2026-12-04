@@ -2149,7 +2149,12 @@ impl World {
                 let result = temper_worker_service::worker_route::finish_answer(answer, &limits);
                 self.lanes[at].worker_events.push_back(worker::Event::FinishEncoded { owner, result });
             }
-            worker::Request::JobAnswer { run, attempt, answer, work, preparation } => {
+            worker::Request::JobAnswer { run, attempt, mut answer, work, preparation, publication } => {
+                if let Some(publication) = publication
+                    && let host::JobEnding::Finished { result, .. } = &mut answer
+                {
+                    *result = temper_worker_service::worker_route::publication(publication);
+                }
                 self.check_merge_job_answer(run, &answer);
                 let parts = link::parts(&work, preparation);
                 self.up_at(at, engine::Link::Up { up: host::LinkUp::JobAnswer { run, attempt, answer }, parts });

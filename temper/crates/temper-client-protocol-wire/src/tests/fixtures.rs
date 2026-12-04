@@ -6,20 +6,18 @@ use skein_lib::List;
 pub const BOUNDS: Bounds =
     Bounds { segments: 3, segment_bytes: 8, gates: 2, approvals: 1, field_bytes: 16, checks: 2, refusal_bytes: 64 };
 
-// Replace the smallest panel's empty PathRules (two zero counts), keeping
-// its suffix: may_change, three empty lists, writing and own_ways.
+// Replace the panel's empty PathRules (two zero counts), keeping every
+// other field as encoded, including the written-default information.
 pub fn ways_with_unchecked_rules(panel: &v1::WaysPanel, rows: u32, row: &v1::PathRule, note: &[u8]) -> Box<[u8]> {
+    const OWN_START: usize = 6; // u16 version, u32 project.
     assert!(panel.rules.rows.is_empty());
     assert_eq!(panel.rules.note.len(), 0);
-    assert!(panel.files.is_empty());
     let bytes = crate::ways_panel(panel);
-    assert!(panel.offered.is_empty());
-    assert!(panel.gallery.is_empty());
-    assert_eq!(panel.writing, None);
-    assert!(!panel.own_ways);
-    let start = bytes.len().checked_sub(23).expect("rules and panel suffix");
-    let (prefix, tail) = bytes.split_at_checked(start).expect("rules start inside the panel");
-    let suffix = tail.get(8..).expect("panel suffix after the empty rules");
+    let own = usize::try_from(panel.own.measure(&v1::CEILINGS).unwrap()).unwrap();
+    let start = OWN_START.checked_add(own).unwrap();
+    let (prefix, tail) = bytes.split_at_checked(start).expect("rules start after own path");
+    let (empty_rules, suffix) = tail.split_at_checked(8).expect("panel suffix after the empty rules");
+    assert_eq!(empty_rules, &[0; 8]);
     let fields = [&row.paths, &row.review, &row.sign_off, &row.lands];
     let mut row_bytes = 0_usize;
     for field in fields {

@@ -29,13 +29,16 @@ fn next(repository: u32, step: Step) -> Next {
 }
 
 pub(super) fn begin(holding: &mut Holding, repository: u32, tip: Commit) -> Next {
-    let expected = nth(holding, repository).expected;
+    let spec = nth(holding, repository);
+    let expected = spec.expected;
+    let (pushed, base) =
+        if let Start::PublishWays { base, .. } = spec.start { (None, Some(base)) } else { (Some(tip), None) };
     holding
         .tips
         .push(Tips {
             start: tip,
             head: tip,
-            pushed: Some(tip),
+            pushed,
             delivered: false,
             redeliver: false,
             unchecked: false,
@@ -46,6 +49,13 @@ pub(super) fn begin(holding: &mut Holding, repository: u32, tip: Commit) -> Next
             caught_up: None,
         })
         .expect("one head repository");
+    if let Some(base) = base {
+        return if base == tip {
+            next(repository, Step::Write)
+        } else {
+            Next::Failed(failure(repository, crate::git::Fault::Broken))
+        };
+    }
     if expected != Some(tip) {
         // The delivery reports the move, without computing or pushing a head.
         return Next::Ready { pack_from: 0 };
@@ -56,7 +66,7 @@ pub(super) fn begin(holding: &mut Holding, repository: u32, tip: Commit) -> Next
 
 pub(super) const fn object_start(start: &Start) -> bool {
     match start {
-        Start::Head { .. } | Start::Write { .. } => true,
+        Start::Head { .. } | Start::Write { .. } | Start::PublishWays { .. } => true,
         Start::Base { .. }
         | Start::Branch { .. }
         | Start::Commit { .. }
@@ -107,7 +117,18 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             }
         }
         Step::Write => {
-            let Start::Write { request, .. } = &spec.start else { unreachable!("a write job") };
+            let request = match &spec.start {
+                Start::Write { request, .. } | Start::PublishWays { request, .. } => request,
+                Start::Base { .. }
+                | Start::Branch { .. }
+                | Start::Commit { .. }
+                | Start::Head { .. }
+                | Start::Merge { .. }
+                | Start::Merged { .. }
+                | Start::Prepare { .. }
+                | Start::Replay { .. }
+                | Start::Saved { .. } => unreachable!("a write job"),
+            };
             Op::WriteFiles { at, tip, request: request.clone(), identity: spec.identity, account: spec.account }
         }
     }

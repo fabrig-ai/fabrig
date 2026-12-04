@@ -71,7 +71,7 @@ pub(crate) fn start_closer_step(
             return;
         }
     };
-    let Some(repository) = domain.forge.home(context.project).cloned() else {
+    let Some(repository) = closer_repository(domain, context.project, goal) else {
         super::holds::hold(domain, task, b"the goal closer requires the project's adopted home");
         return;
     };
@@ -302,4 +302,15 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> b
             true
         }
     }
+}
+
+/// Close in the repository of the goal's held start, or its ordinary home.
+fn closer_repository(domain: &Domain, project: u32, goal: u64) -> Option<forge::Repository> {
+    if let Some(holder) = domain.forge.holding_context(goal)
+        && let Some(work) = &holder.recipes
+        && let Some(tag) = temper_engine_domain_ways::work::branch::repository(&work.parameters)
+    {
+        return domain.forge.repository_tag(project, tag);
+    }
+    domain.forge.home(project).cloned()
 }

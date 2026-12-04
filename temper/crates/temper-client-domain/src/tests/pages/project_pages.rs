@@ -1,3 +1,5 @@
+mod tasks;
+
 use super::fixtures;
 use crate::{
     Address, ChatsFilter, GoalsFilter, WorkFilter,
@@ -599,6 +601,7 @@ fn role_pages_read_the_named_view_once_and_keep_the_answer() {
             | Address::Home { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
+            | Address::Tasks { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Repositories { .. }

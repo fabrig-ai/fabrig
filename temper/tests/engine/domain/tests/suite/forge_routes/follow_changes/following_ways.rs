@@ -150,7 +150,7 @@ fn a_follow_setting_refuses_unoffered_agent_landing_and_agent_default_ways() {
             b"follow 1: way `fast` isn't offered in project 2; it offers change, goal, milestone".as_slice(),
         ),
         (111, Some(b"goal".as_slice()), agent),
-        (112, Some(b"land".as_slice()), b"follow 1: way `land` is a landing exit, which only an accept starts"),
+        (112, Some(b"land".as_slice()), b"follow 1: way `land` takes a diff; this start supplies no code"),
     ] {
         refused(&mut world, key, way, words);
     }

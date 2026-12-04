@@ -207,6 +207,7 @@ pub fn synthetic_missing_branch(world: &mut World) {
         writer: None,
         beside: None,
         caught_up: None,
+        start_head: None,
         dot_goal: top::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         drift: None,

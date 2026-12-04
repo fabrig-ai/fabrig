@@ -251,6 +251,7 @@ pub(crate) fn decoded(
                     | wire::Answer::Kept
                     | wire::Answer::Reds { .. }
                     | wire::Answer::Admitted
+                    | wire::Answer::PublicationAdmitted
                     | wire::Answer::Offered { .. }
                     | wire::Answer::Unadmitted { .. },
                 )

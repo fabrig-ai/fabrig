@@ -1,9 +1,10 @@
-//! Count a project's live tasks without constructing task lines (domain/engine/views.md, 7).
+//! Count a project's live tasks without constructing task lines (jig/docs/design/domain/engine/views.md, 7).
 
 use super::{Missing, ProjectSummary, SummaryName, summary_task_bound};
 use crate::{Core, Limits};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
+use jig_domain_contract::summary::{Phase, Stage, classify};
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Time};
 
@@ -36,22 +37,29 @@ pub(crate) enum Contribution {
 
 // A settings revision can change a running name without saving the task.
 pub(crate) fn uses_current_charter_name(row: &tasks::TaskRecord) -> bool {
-    match class(row) {
-        Class::RunningAgent { .. } => project_name(row).is_none(),
-        Class::RunningJob | Class::Other(_) | Class::None => false,
-    }
+    row.agent().is_some() && classify(stage(row)) == Some(Phase::Running) && project_name(row).is_none()
 }
 
 pub(crate) fn contribution(core: &Core, row: &tasks::TaskRecord) -> Option<Contribution> {
-    match class(row) {
-        Class::RunningAgent { charter } => Some(Contribution::Running(Box::from(match project_name(row) {
-            Some(name) => name,
-            None => agent_name(core, charter),
-        }))),
-        Class::RunningJob => Some(Contribution::Running(Box::from(b"job".as_slice()))),
-        Class::Other(contribution) => Some(contribution),
-        Class::None => None,
-    }
+    Some(match classify(stage(row))? {
+        Phase::Running => {
+            let name = if let Some(agent) = row.agent() {
+                match project_name(row) {
+                    Some(name) => name,
+                    None => agent_name(core, agent.charter),
+                }
+            } else {
+                b"job"
+            };
+            Contribution::Running(Box::from(name))
+        }
+        Phase::Queued => Contribution::Queued,
+        Phase::Idle => Contribution::Idle,
+        Phase::Waiting => Contribution::Waiting,
+        Phase::Closing => Contribution::Closing,
+        Phase::Paused => Contribution::Paused,
+        Phase::Stuck => Contribution::Stuck,
+    })
 }
 
 pub(crate) fn make(core: &Core, limits: &Limits, project: u32, now: Time) -> Snapshot {
@@ -127,30 +135,18 @@ fn one_more(count: u32) -> u32 {
     count.checked_add(1).expect("bounded by live tasks in the project")
 }
 
-enum Class {
-    RunningAgent { charter: u32 },
-    RunningJob,
-    Other(Contribution),
-    None,
-}
-
-fn class(row: &tasks::TaskRecord) -> Class {
-    use tasks::{Active, Executor, Phase};
-    let running = match row.executor() {
-        Executor::Agent { charter } => Class::RunningAgent { charter },
-        Executor::Job { .. } => Class::RunningJob,
-        Executor::Procedure { .. } | Executor::Person(_) => return Class::None,
-    };
-    Class::Other(match row.phase {
-        Phase::Active(Active::Idle) => Contribution::Idle,
-        Phase::Active(Active::Due | Active::BackingOff { .. }) => Contribution::Queued,
-        Phase::Active(Active::Preparing | Active::Claimed { .. } | Active::Running { .. }) => return running,
-        Phase::Waiting => Contribution::Waiting,
-        Phase::Closing(_) => Contribution::Closing,
-        Phase::Held { why: tasks::Hold::Placed { .. }, .. } => Contribution::Paused,
-        Phase::Held { .. } => Contribution::Stuck,
-        Phase::Ended(_) => return Class::None,
-    })
+fn stage(row: &tasks::TaskRecord) -> Stage {
+    use tasks::{Executor, Phase};
+    match row.executor() {
+        Executor::Agent { .. } | Executor::Job { .. } => match row.phase {
+            Phase::Active(active) => Stage::Active(active),
+            Phase::Waiting => Stage::Waiting,
+            Phase::Closing(_) => Stage::Closing,
+            Phase::Held { why, .. } => Stage::Held { placed: why.placed().is_some() },
+            Phase::Ended(_) => Stage::Absent,
+        },
+        Executor::Procedure { .. } | Executor::Person(_) => Stage::Absent,
+    }
 }
 
 fn project_name(row: &tasks::TaskRecord) -> Option<&[u8]> {

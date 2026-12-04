@@ -44,6 +44,7 @@ mod rail;
 mod remembered;
 mod settings;
 mod task;
+mod tasks;
 mod tell;
 mod times;
 mod toast;

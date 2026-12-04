@@ -127,6 +127,13 @@ fn repository(repository: &Repository, limits: &Limits) -> Result<(), &'static [
     }
     match &repository.access {
         Access::ReadOnly => Ok(()),
+        Access::CreateOnly { branch } => {
+            if name(branch, limits) && checkout::write::valid_publication_branch(branch) {
+                Ok(())
+            } else {
+                Err(b"publication branch")
+            }
+        }
         Access::Prefixes { branches } => {
             if branches.is_empty() || branches.len() > 5 {
                 return Err(b"prefix branches");
@@ -180,12 +187,21 @@ pub(crate) fn len(bytes: &[u8]) -> u64 {
     skein_lib::len_u64(bytes.len())
 }
 
+pub(crate) fn has_publication(items: &Workspace) -> bool {
+    for repository in &items.repositories {
+        if let Access::CreateOnly { .. } = repository.access {
+            return true;
+        }
+    }
+    false
+}
+
 /// Prefix access belongs only to temper's built prepare job.
 pub(crate) fn has_prefixes(items: &Workspace) -> bool {
     for repository in &items.repositories {
         match repository.access {
             Access::Prefixes { .. } => return true,
-            Access::ReadOnly | Access::Writable { .. } => {}
+            Access::ReadOnly | Access::Writable { .. } | Access::CreateOnly { .. } => {}
         }
     }
     false

@@ -1607,6 +1607,11 @@ impl World {
         self.connected();
     }
 
+    /// The scripted root rebinds a goal hold from its restored work's parameters.
+    pub fn bind_goal_base(&mut self, name: top::Name, base: top::GoalBase) {
+        self.top.bind_goal_base(name, base);
+    }
+
     /// Script a worker's pushed branch through the independent fake git.
     pub fn permission(&mut self, permission: raw::Permission) {
         forge::grant(&mut self.forge, b"org/repo", 1, permission);

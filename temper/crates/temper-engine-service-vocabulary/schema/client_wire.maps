@@ -151,7 +151,6 @@ record TierHeldBy
 enum TierRefusal = f::TierRefusal
 record OpenAmount stands for amount
 enum OpenBudget = f::OpenBudget to domain { amount tuple }
-record OpenChange = f::OpenChange to domain
 record SeveralRepositories stands for repositories slice
 record UnderPrefix
 record CopyRef
@@ -238,6 +237,7 @@ record WayRow = ways::WayRow { takes slice, faults slice }
 enum GalleryKind = ways::GalleryKind
 record GalleryRow = ways::GalleryRow { files slice }
 record WaysWriting = ways::WaysWriting
+record WrittenDefault = ways::WrittenDefault
 record WaysPanel = ways::WaysDocument { files slice, offered slice, gallery slice }
 enum View by hand
 

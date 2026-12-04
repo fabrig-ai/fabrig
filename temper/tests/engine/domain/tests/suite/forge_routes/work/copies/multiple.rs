@@ -157,7 +157,7 @@ fn three_exits_keep_independent_offers_and_land_the_pinned_commit() {
     let milestone = deliver_exit(&mut world, &third, MILE, b"First milestone");
     for (index, commit) in [land, hand, milestone].into_iter().enumerate() {
         let row = copy(&world, task);
-        let offer = row.newest_for_way(Some(EXITS[index])).expect("each exit still stands");
+        let offer = row.newest_for_way(EXITS[index]).expect("each exit still stands");
         assert_eq!(
             (offer.state, offer.commit, offer.prompt.as_ref()),
             (State::Standing, translate::commit(commit), PROMPTS[index])
@@ -246,6 +246,111 @@ fn three_exits_keep_independent_offers_and_land_the_pinned_commit() {
 }
 
 #[test]
+fn a_chat_can_repair_only_in_the_way_of_its_older_accepted_offer_after_restart() {
+    const SHIP_WAY: &[u8] = b"ship";
+    let mut world = method_world(
+        unadopted().with_finish_job(),
+        &[
+            (WAY_FILE, b"offer = ['land', 'ship']"),
+            (EXIT_FILE, method::STOCK_LAND.text),
+            (b".temper/ways/ship.toml", SHIP),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/charters/chat.md", CHARTER_WORDS),
+        ],
+    );
+    host_chat_and_finish(&mut world);
+    let (holder, _, _) = started(begin_chat(&mut world, 180, chat_request()), b"chat");
+    let run = first_turn(&mut world, holder);
+    deliver_exit(&mut world, &run, SHIP_WAY, b"First checked patch");
+    let run = say(&mut world, holder, 181);
+    let red = deliver_exit(&mut world, &run, SHIP_WAY, b"Red patch");
+    let run = say(&mut world, holder, 182);
+    let newer = deliver_exit(&mut world, &run, LAND, b"Different exit");
+    assert_eq!(copy(&world, holder).offer(3).unwrap().commit, translate::commit(newer));
+    assert_eq!(
+        application(&mut world, 183, 183, Application::AcceptOffer(accept_request(holder, 1))),
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task: holder,
+            offer: 1,
+            reason: LandRefusal::Superseded { newest: 2 },
+        })
+    );
+    let red_head = translate::commit(red);
+    super::super::super::goal_landing::status(&mut world, red, raw::Check::Failed);
+    let answer = application(&mut world, 184, 184, Application::AcceptOffer(accept_request(holder, 2)));
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = answer else {
+        panic!("the older, named offer should open: {answer:?}");
+    };
+    let row = world.store.change(change).expect("joined registration");
+    assert_eq!(row.opening_way(), Some(SHIP_WAY));
+    assert_eq!((row.kept, row.base.as_ref(), row.priority), (Some(red_head), b"main".as_slice(), 7));
+    let [gate] = row.way_policy.as_ref().unwrap().gates.as_ref() else { panic!("ship keeps its review gate") };
+    assert_eq!(gate.name.as_ref(), b"release-check");
+    assert_eq!(gate.lens.as_deref(), Some(b"release notes".as_slice()));
+    let work = test_access::core(world.root.test_engine()).work(change).expect("the handed work's retained recipes");
+    assert_eq!(work.name.as_ref(), SHIP_WAY);
+    assert_opened_offer(&world, holder, change, copy(&world, holder).offer(2).unwrap(), &paths(&run).1);
+    let interval = world.tick_interval;
+    wait_repair_hold(&mut world, holder, change, red);
+    world.tick_interval = interval;
+    world.crash_restart(holder);
+    world.sign_in();
+    host_chat_and_finish(&mut world);
+    assert_eq!(application(&mut world, 184, 185, Application::AcceptOffer(accept_request(holder, 2))), answer);
+
+    let run = say(&mut world, holder, 186);
+    let (branch, _) = paths(&run);
+    assert_eq!(run.workspace.repositories[0].start, engine::ForgeStart::Merge { branch, base: red_head });
+    deliver_exit(&mut world, &run, LAND, b"Repair in the wrong way");
+    assert_eq!(copy(&world, holder).offer(4).unwrap().repairs, Some(forge_top::CopyRepair { change, head: red_head }));
+    let reserved = |world: &World| test_access::core(world.root.test_engine()).person_pool(PROJECT, 1).1.reserved;
+    let before = reserved(&world);
+    let count = world.root.deployment().tasks;
+    let destination = row.branch;
+    assert_eq!(world.fake.branch(REPO_PATH, &destination), Some(red));
+    assert_eq!(
+        application(&mut world, 187, 187, Application::AcceptOffer(accept_request(holder, 4))),
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task: holder,
+            offer: 4,
+            reason: LandRefusal::Busy { change },
+        })
+    );
+    assert_eq!(reserved(&world), before);
+    assert_eq!(world.root.deployment().tasks, count);
+    assert_eq!(world.fake.branch(REPO_PATH, &destination), Some(red));
+    assert!(world.store.change(change).unwrap().copy_update.is_none());
+
+    let run = say(&mut world, holder, 188);
+    let repaired = deliver_exit(&mut world, &run, SHIP_WAY, b"Repair in the opening way");
+    assert_eq!(application(&mut world, 189, 189, Application::AcceptOffer(accept_request(holder, 5))), answer);
+    assert_eq!(reserved(&world), before, "accepting a repair reserves no second opening budget");
+    for task in (count + 1)..=world.root.deployment().tasks {
+        assert!(world.store.change(task).is_none(), "the repair may start a finish job, but not a second change");
+    }
+    assert_eq!(
+        application(&mut world, 190, 190, Application::AcceptOffer(accept_request(holder, 5))),
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task: holder,
+            offer: 5,
+            reason: LandRefusal::Busy { change },
+        })
+    );
+    finish_repair(&mut world, red, repaired, false);
+    for _ in 0..BOUND {
+        if copy(&world, holder).due.is_none() {
+            break;
+        }
+        world.tick();
+    }
+    let linked = copy(&world, holder).change.expect("the same change is linked");
+    assert_eq!((linked.task, linked.offer, linked.commit), (change, 5, Some(translate::commit(repaired))));
+    assert_eq!(world.store.change(change).unwrap().opening_way(), Some(SHIP_WAY));
+    cancel_task(&mut world, change);
+    world.close();
+}
+
+#[test]
 fn only_a_gathering_refuses_bad_goals_and_overlong_titles_before_a_push() {
     let (mut world, task) = start_watched_chat();
     let first = first_turn(&mut world, task);
@@ -318,8 +423,20 @@ fn seeded_goals(seed: u64) -> String {
     file
 }
 
-pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 6] {
-    let mut covered = [false; 6];
+fn assert_unnamed_delivery_refused(world: &mut World, run: &engine::Assignment) {
+    const WORDS: &[u8] = b"deliver: name a way: land, change, goal, milestone";
+    let row = copy(world, run.task).clone();
+    assert_eq!(
+        check_offer_way(world, run, None),
+        Some(wire::Answer::Unadmitted(wire::Unadmitted { words: WORDS.into() }))
+    );
+    assert_offer_refused(world, run, raw_commit(row.copy_head), offer_facts(wire::FinishHook::Same, None, None), WORDS);
+    assert_eq!(copy(world, run.task), &row);
+}
+
+pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 7] {
+    const REFUSAL: usize = 6;
+    let mut covered = [false; 7];
     let mut rng = skein_lib::Rng::new(seed);
     let (mut world, task) = start_watched_chat();
     let run = first_turn(&mut world, task);
@@ -338,6 +455,10 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 6] {
             match pick {
                 0..=2 => {
                     let run = say(&mut world, task, key);
+                    if !covered[REFUSAL] && !delivered.is_empty() {
+                        assert_unnamed_delivery_refused(&mut world, &run);
+                        covered[REFUSAL] = true;
+                    }
                     let text = format!("seed {seed}, delivery {key}");
                     let commit = if EXITS[pick] == MILE {
                         let file = seeded_goals(seed.saturating_mul(u64::from(key)));
@@ -351,7 +472,7 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 6] {
                             deliver_as(&mut world, &run, commit, facts),
                             wire::Landing::Landed(wire::Commit { commit: translate::commit(commit) })
                         );
-                        let offer = copy(&world, task).newest_for_way(Some(MILE)).expect("standing Milestone");
+                        let offer = copy(&world, task).newest_for_way(MILE).expect("standing Milestone");
                         assert_eq!(offer.goals.len(), expected.goals.len());
                         for (kept, read) in offer.goals.iter().zip(&expected.goals) {
                             assert_eq!(
@@ -412,10 +533,6 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 6] {
     }
     world.close();
     covered
-}
-
-fn raw_commit(commit: skein_forge::api::Commit) -> u64 {
-    skein_fake_forge_domain::commit_count(&commit).expect("fake commit")
 }
 
 fn replay(

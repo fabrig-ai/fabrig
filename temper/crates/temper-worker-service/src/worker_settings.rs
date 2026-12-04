@@ -374,6 +374,12 @@ pub fn write_bound() -> jig_domain_link::JobBound {
     }
 }
 
+/// The worker's standalone publish ways kind (temper/docs/design/domain/worker/jobs.md, 1).
+#[must_use]
+pub fn publish_ways_bound() -> jig_domain_link::JobBound {
+    jig_domain_link::JobBound { kind: temper_worker_domain::tooling::PUBLISH_WAYS_KIND, ..write_bound() }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -396,5 +402,10 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
         },
         temper_worker_domain::tooling::Kind { bound: head_bound(), verb: b"head".as_slice().into(), delivers: true },
         temper_worker_domain::tooling::Kind { bound: write_bound(), verb: b"write".as_slice().into(), delivers: true },
+        temper_worker_domain::tooling::Kind {
+            bound: publish_ways_bound(),
+            verb: b"publish ways".as_slice().into(),
+            delivers: true,
+        },
     ])
 }

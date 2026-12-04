@@ -301,6 +301,7 @@ fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> 
         gallery: List::with_capacity(EMPTY),
         writing,
         own_ways,
+        written_default: None,
     }))
 }
 

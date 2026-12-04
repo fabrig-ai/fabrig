@@ -50,7 +50,7 @@ pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             if domain.playground_calls.awaiting(&right) {
                 let outcome = domain.forge.application_answer(token);
                 super::playground::adopted(domain, right, outcome);
-            } else {
+            } else if !super::publication::reply_pending(domain, env, decision, token, right) {
                 emit(
                     decision,
                     &env.limits,

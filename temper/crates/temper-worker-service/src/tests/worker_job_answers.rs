@@ -541,6 +541,7 @@ fn hosted_preparation_answers_keep_the_head_at_the_wire_bound() {
                     attempt: Token::new(2),
                     work,
                     preparation: None,
+                    publication: None,
                     answer: hub::JobEnding::Failed {
                         failure: hub::JobFailure::Unprepared(hub::Preparation::Transient),
                         detail: detail.into(),

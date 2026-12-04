@@ -88,7 +88,7 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   where change branches live; a project on a public repository publishes
   a copy's saves as it publishes a change's.
 - **No one builds on them:** a copy's or an offer's ref is refused as a
-  source wherever a branch is taken as one: `OpenChange`'s `branch`
+  source wherever a branch is taken as one: `StartWork`'s `from`
   (`../forge/change/opened.md`, 2), a run's `change` call handing in a
   branch (`../agent/tools-change.md`, 1) and a follow's branch
   (`../forge/follows.md`), each by its name's marker, saying the ref is a
@@ -299,8 +299,7 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
 - **An offer in `task show`,** headed by its way (`offers.md`, 2,
   *Headed by its way*): a head line, `offer N for WAY: HEADLINE,
   "TITLE"`, HEADLINE the headline of the copy's exit named WAY,
-  `offer N for WAY: "TITLE"` where no exit is, and `offer N: "TITLE"`
-  for an offer naming no way; then, each indented two spaces, `COMMIT,
+  `offer N for WAY: "TITLE"` where the named exit is gone; then, each indented two spaces, `COMMIT,
   K saves after it; documents: DOCUMENTS` (`1 save`, and `none` for no
   documents), its prompt, `landing requirements unavailable` where it
   has none, and its goals' lines as before. The stock Hand it over's:
@@ -354,7 +353,7 @@ Focused, with fuzzy where it says; a story in temper's world.
 
 - **The refs:** made at the base as the hold is taken, retried and held
   as a goal branch's; deleted as the chat closes; each refused as a
-  source, by `OpenChange`, a `change` call and a follow; a push outside
+  source, by `StartWork`, a `change` call and a follow; a push outside
   them, or to the offer unchecked, refused at admission.
 - **The run:** granted `modify`, `deliver` with its optional `way`, and
   `save`; a reply parks it and the copy is saved; a turn that changed

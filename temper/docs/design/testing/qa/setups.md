@@ -123,7 +123,8 @@ and adds to them is `places.md`.
 - **What it serves:** ctl's `change`, `landing`, `repository` and
   `project` groups on a change that lands by the stock rule, gate 1's
   review approving: a branch a case's `forge push` makes and
-  `ctl change open` opens (`../../draft/archive/mechanical-changes.md`), and any
+  `ctl work start --from` hands to the first offered way taking `diff`
+  (`../../draft/ways-only.md`, 4.5), and any
   change the person funds whose only model turns are its review's.
 - **`chat-landed`, a chat's offer landed** (QA gaps 65 and 71, the
   request of 2026-11-30): from `hello-made`'s Hello on a fresh box, by

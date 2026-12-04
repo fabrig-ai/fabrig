@@ -970,6 +970,43 @@ fn ctl_only_pass_brief_lists_the_same_walkable_chains_as_triage() {
 }
 
 #[test]
+fn handed_work_setups_stay_in_the_ctl_only_catalogue() {
+    use temper_qa_tool::Kind;
+    let mut world = World::new();
+    world.home.configuration.surfaces = vec!["ctl".into()];
+    world.home.configuration.places.push("places/2".into());
+    world.home.configuration.kinds.insert("places/2".into(), Kind::Deployment);
+    let mut run = world.start(baseline(), &[Agent::Empty]);
+    run.tick();
+    land(&mut run, 2, 7);
+    run.git.file_at(2, "temper/crates/temper-docs/help/reference/ctl-task.md", b"# Task");
+    let setups = [
+        ("ctl-landed", include_bytes!("../../setups/ctl-landed/recipe").as_slice(), Kind::Box),
+        ("hello-own-ways", include_bytes!("../../setups/hello-own-ways/recipe"), Kind::Box),
+        ("so-asked", include_bytes!("../../setups/so-asked/recipe"), Kind::Box),
+        ("so-signed", include_bytes!("../../setups/so-signed/recipe"), Kind::Box),
+        ("turn-a-latched", include_bytes!("../../setups/turn-a-latched/recipe"), Kind::Deployment),
+    ];
+    for (name, bytes) in [
+        ("ctl-hello", include_bytes!("../../setups/ctl-hello/recipe").as_slice()),
+        ("turn-landing", include_bytes!("../../setups/turn-landing/recipe").as_slice()),
+        ("turn-a-started", include_bytes!("../../setups/turn-a-started/recipe").as_slice()),
+    ]
+    .into_iter()
+    .chain(setups.iter().map(|(name, bytes, _)| (*name, *bytes)))
+    {
+        run.git.file_at(2, &format!("{SETUPS}/{name}/recipe"), bytes);
+    }
+    run.git.file_at(2, &format!("{SETUPS}/turn-landing/config/engine.toml"), b"");
+    world.installable_build(2);
+    run.tick();
+    let triage = world.files().read_to_string(&run.processes.commands[0].stdin).expect("triage brief");
+    for (name, _, kind) in setups {
+        assert!(triage.contains(&format!("- {name} ({}):", kind.name())), "{name} in the ctl catalogue");
+    }
+}
+
+#[test]
 fn a_deployment_pass_installs_its_scratch_and_briefs_only_its_kind() {
     use temper_qa_tool::Kind;
     for kind in [Kind::Deployment, Kind::Box] {

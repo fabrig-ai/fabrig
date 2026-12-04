@@ -14,6 +14,7 @@ pub mod recipes;
 pub mod requests;
 pub mod resources;
 pub mod settings;
+pub mod summary;
 pub mod topics;
 
 pub use ops::{ModelMove, ModelMoves, Passed};

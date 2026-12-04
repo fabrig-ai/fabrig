@@ -8,36 +8,216 @@ const SOURCE: &[u8] = b"docs/x";
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 
+#[test]
+fn a_pushed_work_retry_after_restart_keeps_the_first_head_and_work_answer() {
+    use forge_top::WorkOutcome;
+    use skein_forge::api::Write as ForgeWrite;
+    use work::{push_source, source_request, start_source};
+
+    let mut world = work::world();
+    let base = world.main_tip();
+    let head = push_source(&mut world, SOURCE, base);
+    let request = source_request(None, SOURCE, None);
+    world.writes.clear();
+    world.forge_reads = Some(Vec::new());
+    world.hold_write_answers = Some(HoldWrite::All);
+    let answer = start_source(&mut world, 151, request.clone());
+    let WorkOutcome::Started { task, .. } = answer else { panic!("start: {answer:?}") };
+    super::ways::until(&mut world, "make at the kept head", |world| {
+        (!world.held_write_answers.is_empty()).then_some(())
+    });
+    let row = change_row(&world, task);
+    assert_eq!(row.kept, Some(translate::commit(head)));
+    assert_eq!(row.pull, None, "crash before the make answer reaches the engine");
+    assert_eq!(world.fake.branch(b"org/repo", &row.branch), Some(head));
+    assert_eq!(resource_admission::branch_reads(&world, SOURCE), 1);
+    let moved = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", SOURCE, b"docs", b"Another push", 2)
+        .expect("person moves the source after selection");
+
+    world.crash_restart(92);
+    world.renew_sign_in();
+    world.work_answers = Some(Vec::new());
+    assert_eq!(start_source(&mut world, 151, request), answer);
+    super::ways::until(&mut world, "the restored change opens its pull", |world| world.store.change(task)?.pull);
+    assert_eq!(world.root.deployment().tasks, 1);
+    assert_eq!(change_row(&world, task).kept, Some(translate::commit(head)));
+    assert_eq!(world.fake.branch(b"org/repo", &row.branch), Some(head));
+    assert_eq!(world.fake.branch(b"org/repo", SOURCE), Some(moved));
+    assert_eq!(resource_admission::branch_reads(&world, SOURCE), 1);
+    assert!(
+        world.writes.iter().all(|effect| match effect {
+            ForgeWrite::CreateBranch { branch, commit } => branch == &row.branch && *commit == translate::commit(head),
+            ForgeWrite::OpenPull { head: branch, .. } => branch == &row.branch,
+            _ => false,
+        }),
+        "taking only makes and opens its own branch: {:?}",
+        world.writes
+    );
+    world.close();
+}
+
+#[test]
+fn a_pushed_work_with_a_missing_or_moved_source_fails_after_the_start_answer() {
+    use forge_top::WorkOutcome;
+    use work::{push_source, source_request, start_source};
+
+    let mut world = work::world();
+    let base = world.main_tip();
+    let asked = push_source(&mut world, SOURCE, base);
+    let moved = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", SOURCE, b"docs", b"New tip", 2)
+        .expect("person moves the source before taking");
+    let at = engine::commit_text(&translate::commit(asked));
+    let now = engine::commit_text(&translate::commit(moved));
+    world.writes.clear();
+    world.forge_reads = Some(Vec::new());
+    for (key, branch, at, words) in [
+        (151, b"not-pushed".as_slice(), None, b"not-pushed is not in org/repo".to_vec()),
+        (
+            152,
+            SOURCE,
+            Some(at.clone()),
+            [SOURCE, b" is at ", &now, b", not ", &at, b": push it and open again"].concat(),
+        ),
+    ] {
+        let answer = start_source(&mut world, key, source_request(Some(b"land"), branch, at));
+        let WorkOutcome::Started { task, .. } = answer else { panic!("start: {answer:?}") };
+        let ended = super::ways::until(&mut world, "the started change fails", |world| {
+            goal_landing::ended(world, task).cloned()
+        });
+        assert_eq!(ended.phase, tasks::Phase::Ended(tasks::Ending::Failed { reason: words.into_boxed_slice() }));
+        assert!(ended.holdings.iter().all(|hold| !matches!(hold,
+            tasks::Holding::Write { resource, .. } if resource.path.last().is_some_and(|name| name.as_ref() == branch)
+        )), "the person's source was never held");
+        assert_eq!(resource_admission::branch_reads(&world, branch), 1);
+    }
+    assert!(world.writes.is_empty(), "no branch is made, not even a change's own");
+    assert_eq!(world.fake.branch(b"org/repo", SOURCE), Some(moved));
+    world.close();
+}
+
+pub(super) fn adopt_extra(world: &mut World, number: u32, name: &[u8], role: forge_top::Role, key: u8) {
+    let remote = [b"org/".as_slice(), name].concat();
+    fake::repository(
+        &mut world.fake,
+        &world.fake_env.limits,
+        raw::Setup {
+            id: number,
+            name: remote.as_slice().into(),
+            default: b"main".as_slice().into(),
+            tree: Box::new([]),
+            labels: Box::new([]),
+            workflows: Box::new([]),
+            protection: None,
+            hooked: false,
+            checks: raw::Checks {
+                cues: Box::new([]),
+                contexts: Box::new([]),
+                latency_min: Duration::ZERO,
+                latency_max: Duration::ZERO,
+                silent: 0,
+                passes: 1000,
+                reruns: 0,
+                cue: None,
+            },
+        },
+    );
+    fake::grant(&mut world.fake, &remote, 1, raw::Permission::Admin);
+    let mut adoption = temper_engine_domain_world::fixtures::adoption(1);
+    adoption.name = name.into();
+    adoption.role = role;
+    adoption.home = false;
+    let index = world.adopted.len();
+    temper_engine_domain_world::starting::send_application(
+        world,
+        key,
+        u64::from(key),
+        engine::Application::Forge(forge_top::Ask::Adopt(adoption)),
+    );
+    let answer = super::ways::until(world, "adopted repository", |world| world.adopted.get(index).cloned());
+    assert!(matches!(answer, forge_top::ApplicationOutcome::Adopted(_)), "{answer:?}");
+}
+
+#[test]
+fn a_pushed_work_checks_repository_choice_and_source_name_before_taking() {
+    use forge_top::WorkOutcome;
+    use temper_client_protocol_wire::v1::DraftRepository;
+    use work::{source_request, start_source};
+
+    use temper_engine_domain_world::{
+        forge_routes::box_limits,
+        starting::{adopted, stock_defaults},
+    };
+
+    // The forge can be stricter than the client wire; keep the larger wire bound in the request.
+    let bound = 64;
+    let mut limits = box_limits();
+    limits.forge.name_bytes = bound;
+    let mut world = adopted(World::configured_stock_limits_with(
+        &stock_defaults(),
+        &stock::box_model(),
+        &limits,
+        StoryLimits { forge_peer_repositories: Some(3), ..StoryLimits::default() },
+    ));
+    adopt_extra(&mut world, 3, b"context", forge_top::Role::Context, 93);
+    adopt_extra(&mut world, 4, b"other", forge_top::Role::Owned, 94);
+    let long = "x".repeat(usize::try_from(bound).expect("test bound") + 1);
+    let long_reason = format!("{long} is past the forge's {bound}-byte name bound");
+    let before = world.root.deployment().tasks;
+    world.writes.clear();
+    world.forge_reads = Some(Vec::new());
+    for (key, repository, branch, why) in [
+        (
+            151,
+            None,
+            SOURCE,
+            "project Project 1 has several repositories, org/repo, org/other: name one with --repository",
+        ),
+        (152, Some(b"absent".as_slice()), SOURCE, "org/absent is not a repository of project Project 1"),
+        (153, Some(b"context".as_slice()), SOURCE, "org/context is not a repository of project Project 1"),
+        (154, Some(b"repo".as_slice()), long.as_bytes(), long_reason.as_str()),
+        (
+            155,
+            Some(b"repo".as_slice()),
+            b"temper/7/p7",
+            "temper/7/p7 is a copy ref and cannot be used as a change source",
+        ),
+        (
+            156,
+            Some(b"repo".as_slice()),
+            b"temper/7/o7",
+            "temper/7/o7 is a copy ref and cannot be used as a change source",
+        ),
+    ] {
+        let mut call = source_request(None, branch, None);
+        call.repository = repository.map(|name| DraftRepository { owner: b"org".as_slice().into(), name: name.into() });
+        assert_eq!(start_source(&mut world, key, call), WorkOutcome::Refused { words: why.as_bytes().into() });
+        assert_eq!(world.root.deployment().tasks, before);
+        assert_eq!(resource_admission::branch_reads(&world, branch), 0);
+    }
+    assert_eq!(world.writes.as_slice(), &[]);
+    world.close();
+}
+
 fn open(world: &mut World, spend: u64) -> (u64, u64) {
     world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", SOURCE, b"file", b"fixed", 2)
         .expect("person pushed source");
     let before = world.root.deployment().tasks;
-    let answers = world.adopted.len();
-    temper_engine_domain_world::starting::send_application(
-        world,
-        92,
-        92,
-        engine::Application::OpenChange(forge_top::OpenChange {
-            project: 1,
-            repository: None,
-            branch: SOURCE.into(),
-            at: None,
-            into: None,
-            title: b"Opened fix".as_slice().into(),
-            body: None,
-            budget: forge_top::OpenBudget::Amount(spend),
-        }),
-    );
-    for _ in 0..STEPS {
-        world.tick();
-        if let Some(outcome) = world.adopted.get(answers) {
-            let forge_top::ApplicationOutcome::Opened { task } = outcome else { panic!("opened: {outcome:?}") };
-            assert_eq!(world.root.deployment().tasks, before + 1);
-            return (*task, head);
-        }
-    }
-    panic!("person's open did not answer: {:?}", world.web_replies)
+    // Resolve only after the adopted home's initial read, even when taking itself will stall.
+    wait_home(world);
+    let mut request = super::ways::start_request(spend, b"Opened fix");
+    request.from = Some(temper_client_protocol_wire::v1::WorkFrom { branch: SOURCE.into(), at: None });
+    let answer = work::start_source(world, 92, request);
+    let forge_top::WorkOutcome::Started { task, way, .. } = answer else { panic!("start: {answer:?}") };
+    assert_eq!(way.as_ref(), b"land");
+    assert_eq!(world.root.deployment().tasks, before + 1);
+    (task, head)
+}
+
+fn wait_home(world: &mut World) {
+    super::ways::until(world, "adopted home read", |world| {
+        world.root.project_temper_revision(1).filter(|row| row.number > 0).map(|_| ())
+    });
 }
 
 fn probe_forge(world: &mut World) {
@@ -52,6 +232,7 @@ fn probe_forge(world: &mut World) {
 // this exercises the idle task's news alarm as well as the forge's own stall.
 fn taking_retry(world: &mut World) -> u64 {
     use skein_forge::api::{Error, Op, Read};
+    wait_home(world);
     world.busy_reads = true;
     let (task, _) = open(world, 100);
     for _ in 0..STEPS {
@@ -108,6 +289,7 @@ fn an_opened_change_is_not_held_during_its_forges_outage() {
             turn: true,
             create_branches: true,
             forge_charter: Some(2),
+            follow_ways: true,
             stall: Some(stall),
             news: Some(news),
             ..StoryLimits::default()
@@ -216,6 +398,7 @@ fn trouble_world(red: bool) -> World {
             turn: true,
             create_branches: true,
             forge_charter: Some(2),
+            follow_ways: true,
             dispatch_tests: red.then_some(b"file"),
             ..StoryLimits::default()
         },

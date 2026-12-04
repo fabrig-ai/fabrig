@@ -30,6 +30,11 @@ impl HeadingFocus {
         Self { pending, moved }
     }
 
+    /// An in-place move leaves focus to the page, including any native dialog.
+    pub(crate) fn cancel(&mut self) {
+        self.pending.borrow_mut().take();
+    }
+
     pub(crate) fn finish(
         &mut self,
         document: &web_sys::Document,

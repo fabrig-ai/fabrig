@@ -469,7 +469,10 @@ summary saves, and a page of jig's own could not have it.
     also applies.
 
   A procedure or a person's task is not counted, but its agents and
-  jobs each are. Each running name has its count, the most first, a tie
+  jobs each are. The phase rule is a pure projection shared with clients
+  listing the same census. The core applies it to owner state and a
+  client to its task chips; the core does not build task lines to count.
+  Each running name has its count, the most first, a tie
   by name in byte order, and its deployment-wide kind mark, looked up by
   the name counted above (`settings.md`, 1); `job` carries 0. Every count
   is whole: no window cuts it, and the bound on the names is derived from

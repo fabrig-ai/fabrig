@@ -28,7 +28,7 @@ pub struct Root {
     forges: crate::forges::Forges,
     changes: crate::change::Changes,
     documents: crate::documents::Documents,
-    opens: crate::change::open::Opens,
+    accepts: crate::change::accept::Accepts,
     landings: crate::landing::Landings,
     devices: crate::push::Devices,
     attention: crate::attention::Attention,
@@ -103,7 +103,7 @@ impl Root {
             forges: crate::forges::Forges::new(),
             changes: crate::change::Changes::new(),
             documents: crate::documents::Documents::new(),
-            opens: crate::change::open::Opens::new(),
+            accepts: crate::change::accept::Accepts::new(),
             landings: crate::landing::Landings::new(),
             devices: crate::push::Devices::new(),
             attention: crate::attention::Attention::new(rows),
@@ -174,7 +174,7 @@ impl Root {
     pub fn kept_json(&mut self, json: bool) {
         self.runner.kept_json(json);
         self.adopter.kept_json(json);
-        self.opens.json = json;
+        self.accepts.json = json;
         self.maker.kept_json(json);
         self.findings.json = json;
         self.follows.kept_json(json);
@@ -232,7 +232,7 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 .saturating_add(root.attention.calls())
                 .saturating_add(root.decisions.calls())
                 .saturating_add(root.tiers.calls())
-                .saturating_add(root.opens.calls())
+                .saturating_add(root.accepts.calls())
                 .saturating_add(root.ways.calls())
                 .saturating_add(root.documents.calls());
             if active >= usize::try_from(env.limits.tools.rows).expect("rows fit") {
@@ -284,8 +284,8 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                     crate::landing::call(&mut root.landings, &root.client, env, called, &mut child);
                 } else if crate::way::owns(&called.call) {
                     crate::way::call(&mut root.ways, &mut root.runner, &root.client, env, called, &mut child);
-                } else if crate::change::open::owns(&called.call) {
-                    crate::change::open::call(&mut root.opens, &root.client, env, called, &mut child);
+                } else if crate::change::accept::owns(&called.call) {
+                    crate::change::accept::call(&mut root.accepts, &root.client, env, called, &mut child);
                 } else if crate::change::owns(&called.call) {
                     crate::change::call(&mut root.changes, &root.client, env, called, &mut child);
                 } else if crate::forges::owns(&called.call) {
@@ -580,7 +580,7 @@ fn route_owner(
             crate::documents::told(&mut root.documents, &root.client, env, &told, child);
             crate::change::told(&mut root.changes, &root.client, env, &told, child);
             crate::forges::told(&mut root.forges, &root.client, env, &told, child);
-            crate::change::open::told(&mut root.opens, &root.client, env, &told, child);
+            crate::change::accept::told(&mut root.accepts, &root.client, env, &told, child);
             crate::forge::told(&mut root.adopter, &env.limits, told, child);
         }
         Some(Owner::Pages) | None => {
@@ -595,7 +595,7 @@ fn route_owner(
         crate::attention::ready(&mut root.attention, me, env.limits.domain.forge, table, child);
         crate::decided::ready(&mut root.decisions, me, env.limits.domain.forge, table, child);
         crate::finding::ready(&mut root.findings, &root.client, env, child);
-        crate::change::open::ready(&mut root.opens, &root.client, env, child);
+        crate::change::accept::ready(&mut root.accepts, &root.client, env, child);
         crate::making::ready(&mut root.maker, &root.client, env, child);
         crate::tier::ready(&mut root.tiers, &root.client, env, child);
         crate::follow::ready(&mut root.follows, &root.client, env, child);

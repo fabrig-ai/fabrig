@@ -15,7 +15,7 @@ use jig_client::contract as c;
 use skein_lib::{Decimal, List, bytes::concat};
 use temper_charter_set::{CharterFault, WritePart, copy_charter};
 
-pub const CHARTER_COPY_AT: u8 = 120;
+pub const CHARTER_COPY_AT: u8 = 119;
 pub(crate) const CHARTER_COPY: Tool = Tool {
     name: b"charter copy",
     line: b"Copy a deployment charter's words into a project file",

@@ -1,6 +1,6 @@
 # jobs: status
 
-2026-12-02. Where the tree's code lags or departs from [jobs.md](jobs.md).
+2026-12-04. Where the tree's code lags or departs from [jobs.md](jobs.md).
 
 
 
@@ -56,3 +56,4 @@ deployment's lines, which no record shows.
   close kinds (`temper-worker-service/src/worker_settings.rs`,
   `job_kinds`), its prepare temper's own alone, and with neither the
   `Rewrite` delivery (`../../protocol/git-operations.md`, 1.10).
+

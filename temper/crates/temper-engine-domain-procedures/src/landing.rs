@@ -14,6 +14,8 @@ use temper_engine_domain_forge_landing as landing;
 use temper_engine_domain_limits::Limits;
 use temper_engine_domain_translate::{CHANGE_CODE, prepare};
 
+pub mod forming;
+
 fn changes(forge: &forge::Domain, env: &Env<Limits>, task: u64) -> Box<[u64]> {
     let Some(change) = forge.change(task) else { return Box::new([task]) };
     let Some(repository) = forge.repository(change.repository) else { return Box::new([task]) };

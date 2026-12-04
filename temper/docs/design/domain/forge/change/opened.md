@@ -9,13 +9,12 @@ keeps and serves. Written from `../../../draft/archive/mechanical-changes.md`, s
 
 ## 1. In one page
 
-- **One request,** `OpenChange` on the client's wire (2), sent by
-  `temper ctl change open` (`../../../client/ctl/areas.md`, area 6).
-- **The person's own change** (3): the root builds one change task by
-  the builder a run's `change` call uses (`README.md`, 1), from the
-  person's creating offer in place of a run's delegation context, and
-  the core admits it as the person's batch: the person is its requester
-  and its funder. No goal and no producing task.
+- **One work start,** `StartWork` with `from`, sent by `temper ctl work
+  start --from BRANCH[@COMMIT]` (`../../../client/ctl/ways.md`, 1).
+- **Its way** (`../../../draft/ways-only.md`, 4.5): the one named, or
+  the first offered that takes `diff`. The way owns the recipe, gates
+  and destination. The person requests and funds the work, with no
+  producing agent and no goal above a change they start at the root.
 - **Taking** (4), its first state: it reads the source branch's head
   once, keeps it and makes the change's own branch at it; then it goes
   on as a change whose producer pushed that head.
@@ -28,124 +27,60 @@ keeps and serves. Written from `../../../draft/archive/mechanical-changes.md`, s
 
 ## 2. The request
 
-`OpenChange`, of the project it names, from any party with a role there;
-whether the role may make the change is the core's to judge (3). Its
-members are the act's, as the person gave them; their record and bounds
-are `../../../client/forge/records.md`'s:
+`StartWork` carries its usual project, words, values, dependencies and
+optional way and repository (`../../../client/ctl/ways.md`, 1 and 4).
+`from` gives the source branch, with `at` absent for the head when the
+change takes it, or the commit meant, 40 or 64 lowercase hexadecimal
+digits. It supplies `diff` to a way taking `diff`, otherwise `branch`
+to a way taking `branch`. With no way named, use the first way `offer`
+names that takes `diff`, not the default for words alone. With none,
+refuse: ``acme offers no way that lands code you hand in``. There is no
+landing branch in the request: the recipe's `into` decides it, `base`
+being the repository's adopted landing branch (`../adoption.md`, 12).
 
-- `project`; `repository`, an owner and a name, none for the project's
-  only repository;
-- `branch`, the source branch, in that repository; `at`, the commit the
-  person means, as 40 or 64 lowercase hexadecimal digits, none for its
-  head when the change takes it;
-- `into`, the landing branch, none for the repository's landing branch
-  (`../adoption.md`, 12);
-- `title`; `body`, none or more words;
-- `budget`: an amount, or as allowed.
+Before a task or ref is made, judge the way's inputs (`../../ways/README.md`,
+2). Check the source against the project and the forge:
 
-The root resolves it before anything is made. Each refusal is
-`open_refused`, nothing made:
+- **Repository:** only among the adopted repositories a change may land
+  into (not context, with the forge's `open` kind held). With several and
+  none named: ``project P has several repositories, R1, R2: name one with
+  --repository``; with none: ``project P has no repository a change lands
+  into``; with a named one not among them: ``R is not a repository of
+  project P``. With only one, none named means that one.
+- **Source:** ``BRANCH is past the forge's N-byte name bound``; a copy or
+  offer ref under the repository's prefix: ``BRANCH is a copy ref and
+  cannot be used as a change source`` (3.1). Only an accept hands in a
+  chat's commit. A missing ref or one not at the commit given when the
+  change takes it is a failure of the started change (4), not a refusal
+  of this request.
 
-- **The repository:** among the project's repositories a change may
-  land into, adopted with a role other than context and with the
-  forge's `open` kind held. With none named, the only one; with several
-  of them, refused naming each by owner and name (`several`); with none
-  at all, refused (`no_repository`, a case the draft leaves unsaid); a
-  named one not among them, refused (`not_a_repository`).
-- **The landing branch:** `into`, or the repository's landing branch,
-  the one its adoption names (`../adoption.md`, 12). A
-  branch under the repository's prefix, temper's own (`../branches.md`),
-  is refused naming the repository and the prefix (`under_prefix`): a
-  goal's branch as the target is section 8's. A branch the repository
-  lacks is not refused here: the change is held at its opening, the
-  forge refusing its pull request, as a run's call naming one is
-  (`../../agent/tools-change.md`, 1).
-- **Their names:** a source or landing branch past the deployment's
-  forge name bound, which the client cannot know before sending, is
-  refused naming the bound (`name_past`).
-
-Its outcomes: `opened`, the change's task; `open_refused`, one of the
-above; the family's `core_refused`, jig's refusal facts whole (3); or
-unknown, no longer held. A replay under the same key answers the first,
-as every keyed request is answered (jig's `domain/people/acts.md`, 1),
-while the forge keeps it (`../adoption.md`, 13).
-
-- **Never refused for the answers kept:** an open takes a place in the
-  forge's table of kept answers, where the oldest answered makes room
-  for it (`../adoption.md`, 13), so any number of opens within a day are
-  decided. It is answered busy only while `forge.adoptions` requests
-  are pending, which passes as they are answered.
-- **Sent again once its answer made room:** jig's people child keeps the
-  key, so the open is not decided again: it is answered unknown and
-  opens nothing new.
+Its answer is a work start's: the task, way, source of the way and
+ignored values, or the refusal's words. The same key gets the first
+answer and starts nothing twice (`../../../client/ctl/ways.md`, 1).
 
 ## 3. The change it makes
 
-- **One builder, two origins.** The root builds the change's one member
-  by the builder that builds a run's change (`README.md`, 1). Its origin
-  is a run's delegation context, or the person's creating offer in the
-  project, what a root task they make may have under their role (jig's
-  `domain/authority.md`, section 6): the role's authority
-  and models, the task allowance and depth a root the person makes is
-  checked against before it takes its own slot and level, and the spend
-  the person's pool allows. The builder counts the change's own slot
-  and level from either origin alike, so a person's change and a run's
-  of the same branch are narrowed alike.
-- **Its authority,** the offer's, narrowed as a run's change is: its
-  grants the repository's a change holds; its delegation to its
-  producer's charter, the forge's change charter since it names none,
-  and the review charter, the person gate's role where a rule covering
-  its landing branch asks for one, and the merge job where the role's
-  delegation holds it; its task allowance a change's own, within the
-  offer's less its own slot; its depth a change's, within the role's
-  less its own level. No note scopes.
-- **Its budget:** an amount, that amount, named; as allowed, what the
-  offer allows, which the core resolves at admission as for a goal the
-  person starts, the builder checking the amount it reads from the
-  offer. Either is reserved from the person's role's pool at admission
-  (jig's `domain/authority-budgets.md`, section 1). Its reviews, resolutions and
-  repairs spend it; the change itself spends nothing.
-- **Its parameters:** 1, the repository; 2, the landing branch as
-  resolved; 10, the title; 19, the source (3.1); and 14 only where the
-  project's route is `up`, as for a change that names none
-  (`README.md`, 1). No 3, 4 or 11: no handed-in branch, no body of its
-  own and no producer's charter, so its resolutions, repairs and checks'
-  gates run under the forge's change charter and its agents' gates
-  under its review charter, their numbers kept on its row as any
-  change's. They count against jig's `tasks.parameters` as the builder
-  counts a run's change.
-- **Its words:** `Opened by person N from BRANCH at COMMIT into INTO.`,
-  N the person's number, COMMIT the `at` given or `its head`, INTO the
-  landing branch as resolved; then, where a body is given, a blank line
-  and the body. Its pull request's body is its words, as a change's with
-  no body of its own, and its title is parameter 10, fitted as a
-  handed-in branch's title is (`README.md`, 1).
-- **Admitted as the person's batch.** The root sends the member as a
-  core `Create` for the person, a part of their application (jig's
-  `domain/tasks/README.md`, 4): the core judges the role, the executor,
-  the allowance, the depth and the budget against the creating offer,
-  reserves the budget from the person's pool and makes the task with the
-  person as its creator, its requester and its funder. The core's answer
-  names the task: the request's `opened`.
-- **Refusals,** nothing made, each carried as `core_refused`'s facts so
-  that the client shows it in jig's words, as `work start` shows its own
-  (`../../../client/ctl/ways.md`, 1): the core's, whole (a role
-  that may not make the change, an executor it does not offer, its task
-  allowance, its depth, a budget past the offer); and the builder's,
-  before the core sees the member, put in the same facts: an offer
-  with one task left, since the procedure takes one and its producer
-  another, as the task allowance lacking; a depth of one as the depth
-  lacking; a budget at or below the rules' least run spend, since no
-  review, resolution or repair could run, as the budget lacking, needing
-  one more than the least run spend; a member past `tasks.parameters` as
-  jig's limit on a spec's parameters; a charter the deployment lacks as
-  the executor lacking.
-- **Nothing above it:** no goal, no goal branch, no coordinator and no
-  closer. Its tree is the change alone until a review, a resolution or a
-  repair delegates under it.
-- **Its questions:** its requester is a person, with no task to pass a
-  question to, so it starts with route `none`, as every change a person
-  requests does, whatever parameter 14 says.
+- **Resolved and kept** as for a start with words alone
+  (`../../ways/README.md`, 2 to 4 and 6): the handed change is the
+  selected way's start, not a change built in its place. Apply the
+  way's `into`, gates and landing rules, the floor and the person's
+  work values as usual. A root keeps its resolved recipes. No producer
+  run and no holding of the person's source.
+- **Its words** are the start's TEXT, its title the first line. Its
+  repository, base, title and way policy are the ordinary change
+  parameters; parameter 19 gives the source (3.1). No copy link.
+- **Admission and funding** are the work start's: the person's creating
+  offer limits the task's authority, task allowance, depth and budget;
+  the core judges the member and reserves the budget from the person's
+  role's pool. Its reviews, resolutions and repairs may spend it. Core
+  refusals travel whole. The change itself spends nothing.
+- **A way taking `branch` rather than `diff`** starts the work's own held
+  branch at the selected source commit in that repository. Check the
+  optional commit against the observed head before making the held
+  branch; keep the observation once, across restart. The held branch's
+  catch-up base remains its ordinary landing base. Nothing writes,
+  holds or deletes the person's ref. With no source the work starts
+  its branch as it did before (`../../../protocol/way-file.md`, 4.4).
 
 ### 3.1 Parameter 19, the source
 
@@ -162,8 +97,8 @@ A change with parameter 19 has no producing task. Its own branch is
 (`../branches.md`), and its first state is taking (4).
 
 A source that is a copy's or an offer's ref, by its name's marker under
-the repository's prefix (`../branches.md`), is refused as `OpenChange`'s
-`branch` (`copy_ref`, naming it), and so is one in a parameter 19 that
+the repository's prefix (`../branches.md`), is refused in `StartWork`'s
+`from` (2), and so is one in a parameter 19 that
 no "Land this" made: only "Land this" opens a change from an offer
 (`../../copies/README.md`, 2).
 

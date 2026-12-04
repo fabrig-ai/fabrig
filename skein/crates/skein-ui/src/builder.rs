@@ -324,7 +324,10 @@ impl Builder {
         }
         if state == State::FoldsAway {
             let role = self.node().role;
-            assert!(role == Role::Disclosure || role == Role::Form, "folds away belongs to disclosures and forms");
+            assert!(
+                role == Role::Disclosure || role == Role::Form || role == Role::Dialog,
+                "folds away belongs to disclosures, forms and dialogs"
+            );
         }
         if state == State::ToLogEnd {
             assert!(self.node().role == Role::Button, "to log end belongs to buttons");

@@ -177,6 +177,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::AcceptOffer { .. }
         | Act::Attend { .. }
         | Act::WayStop { .. }
+        | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin
         | Act::RetryPlayground
@@ -185,6 +186,9 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::MoreGoals
         | Act::MoreWaits
         | Act::RefreshWaits
+        | Act::TasksEarlier
+        | Act::TasksStuck
+        | Act::TasksKind { .. }
         | Act::GoalsFilter { .. }
         | Act::ChatFilter { .. }
         | Act::ClosedChats => unreachable!("chat acts routed to chats"),

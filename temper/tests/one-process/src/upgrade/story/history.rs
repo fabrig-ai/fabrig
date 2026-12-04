@@ -21,7 +21,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let keys: std::collections::BTreeSet<_> = before.store.keys().chain(after.store.keys()).collect();
     let mut source = MapReader::new(&before.store);
     let mut target = MapReader::new(&after.store);
-    let mut release = stock_release(before, after, &mut source, &mut target, upgrade_started);
+    let mut release = stock_release(before, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
         let old = before.store.get(key);
@@ -30,7 +30,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock charter, write-delegation and agent figures release");
+            allowed.push("the stock charter, executor delegation and agent figures release");
             continue;
         }
         if registry.contains(key) {
@@ -174,7 +174,6 @@ const IMPLEMENTER: u32 = 2;
 #[expect(clippy::too_many_lines, reason = "the release comparison names every allowed setting row change")]
 fn stock_release(
     before: &Maps,
-    after: &Maps,
     source: &mut MapReader<'_>,
     target: &mut MapReader<'_>,
     upgrade_started: Wall,
@@ -185,9 +184,9 @@ fn stock_release(
     use skein_lib::Reader;
     const STATUS: u32 = 9;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
-    // The earlier release moves these charters together with write delegation.
     // Each number is paired with the parts whose words change in addition to the shared words.
-    const EARLIER_CHARTERS: [(u32, &[usize]); 7] = [
+    const CHARTERS: [(u32, &[usize]); 8] = [
+        (IMPLEMENTER, &[]),
         (5, &[0, 2, 3]), // Designer's first wake, results and reds.
         (STATUS, &[]),
         (13, &[1]),
@@ -198,32 +197,56 @@ fn stock_release(
     ];
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
     let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
-    let earlier_delegation = [settings::Setting::Policy(1), settings::Setting::Rules];
-    let earlier_release = EARLIER_CHARTERS
-        .into_iter()
-        .map(|(number, _)| default_key(number))
-        .chain(earlier_delegation.map(|setting| key(settings::Key::Default(setting))))
-        .any(|key| before.store.get(&key) != after.store.get(&key));
+    // The playground keeps an unnamed copy of stock policy 1 at policy 2.
+    let delegation = [settings::Setting::Policy(1), settings::Setting::Policy(2), settings::Setting::Rules];
     let read_default =
         |bytes: &[u8]| wire::Default::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stock charter default");
     let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
     let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
-    let stock_implementer = stock.charters.iter().find(|charter| charter.number == IMPLEMENTER).expect("implementer");
-    let prior_implementer = read_default(&source.serving(&default_key(IMPLEMENTER)).expect("kept implementer"));
-    let wire::Value::Charter(prior_implementer) = prior_implementer.value else { panic!("implementer default") };
-    let mut charters: Vec<(u32, &[usize])> = Vec::new();
-    if prior_implementer.policy.instructions != stock_implementer.policy.instructions {
-        charters.push((IMPLEMENTER, &[]));
-    }
-    let delegation = if earlier_release {
-        charters.extend(EARLIER_CHARTERS);
-        earlier_delegation.as_slice()
-    } else {
-        &[]
+    assert_eq!(
+        stock.brought.as_ref(),
+        [
+            Executor::Charter(17),
+            Executor::Job(5),
+            Executor::Job(6),
+            Executor::Job(7),
+            Executor::Procedure(8),
+            Executor::Job(8)
+        ],
+        "release's ordered brought list"
+    );
+    let limits = crate::stories::playground::codec();
+    let names = codec::names(&engine.llm.models());
+    let decode = |key, bytes: &[u8]| {
+        codec::settings::decode(&key, bytes, &limits.settings, &names).expect("stock release record decodes")
     };
-    if charters.is_empty() {
+    // A kept image may already have the stock words. Determine whether each
+    // named charter needs that release from its source default, not the result.
+    let charters: Vec<_> = CHARTERS
+        .into_iter()
+        .filter(|&(number, _)| {
+            let old = read_default(&source.serving(&default_key(number)).expect("source charter"));
+            let wire::Value::Charter(old) = &old.value else { panic!("source charter default") };
+            let stock = stock.charters.iter().find(|c| c.number == number).expect("stock charter");
+            old.policy.instructions != stock.policy.instructions
+                || old.policy.tools != stock.policy.tools.0
+                || old.parts.iter().map(|p| &p.instructions).ne(stock.parts.iter().map(|p| &p.instructions))
+        })
+        .collect();
+    let defaults: Vec<_> = delegation
+        .into_iter()
+        .filter_map(|setting| {
+            let row = key(settings::Key::Default(setting));
+            let mut expected = read_default(&source.serving(&row).expect("source delegation default"));
+            let previous = expected.value.clone();
+            release_executors(&mut expected.value);
+            (expected.value != previous).then_some((setting, row, expected))
+        })
+        .collect();
+    if charters.is_empty() && defaults.is_empty() {
         return std::collections::BTreeSet::new();
     }
+
     let previous = read_default(&source.serving(&default_key(CHAT)).expect("stock release row")).revision;
     let newest = previous.checked_add(1).expect("one release revision");
     let held = key(settings::Key::Held(newest));
@@ -235,19 +258,22 @@ fn stock_release(
     assert!(revision.head.at >= upgrade_started.as_nanos(), "released during startup");
     assert!(revision.head.proposal.is_none() && !revision.head.moved);
 
-    let limits = crate::stories::playground::codec();
-    let names = codec::names(&engine.llm.models());
-    let models = source_models(before, source, &limits.settings, &names);
-    let decode = |key, bytes: &[u8]| {
-        codec::settings::decode(&key, bytes, &limits.settings, &names).expect("stock release record decodes")
-    };
     let settings::Record::Revision { revision: recorded, .. } = decode(settings::Key::Held(newest), &bytes) else {
         panic!("release revision")
     };
-    assert_eq!(recorded.items.len(), charters.len() + delegation.len(), "only the named settings are released");
+    let expected_settings: Vec<_> = charters
+        .iter()
+        .map(|&(n, _)| settings::Setting::Charter(n))
+        .chain(defaults.iter().map(|(setting, _, _)| *setting))
+        .collect();
+    assert!(
+        recorded.items.iter().map(|item| item.setting).eq(expected_settings.iter().copied()),
+        "only the source's named stock changes are released: expected {expected_settings:?}"
+    );
     let (charter_items, delegation_items) = recorded.items.split_at(charters.len());
     let mut changed = std::collections::BTreeSet::from([held]);
     release_agents(source, target, newest, &recorded.applications, &mut changed);
+    let models = if charters.is_empty() { Vec::new() } else { source_models(before, source, &limits.settings, &names) };
     for ((number, parts), item) in charters.into_iter().zip(charter_items) {
         let setting = settings::Setting::Charter(number);
         assert_eq!(item.setting, setting);
@@ -304,11 +330,9 @@ fn stock_release(
         );
         changed.extend([default, kept]);
     }
-    for (&setting, item) in delegation.iter().zip(delegation_items) {
+    let delegation_released = !defaults.is_empty();
+    for ((setting, row, mut expected), item) in defaults.into_iter().zip(delegation_items) {
         let setting_key = settings::Key::Default(setting);
-        let row = key(setting_key);
-        let mut expected = read_default(&source.serving(&row).expect("source delegation default"));
-        release_write_executor(&mut expected.value);
         expected.revision = newest;
         let bytes = expected.encode(&wire::CEILINGS).expect("new delegation default");
         let settings::Record::Default { default, .. } = decode(setting_key, &bytes) else {
@@ -317,17 +341,18 @@ fn stock_release(
         assert_eq!(item.setting, setting);
         assert_eq!(item.replaced, settings::Replaced::Default);
         assert_eq!(item.edit, settings::Edit::Set(default.value));
-        assert!(
-            read_default(&target.serving(&row).expect("new delegation row")) == expected,
-            "only job 7 joins {setting:?}"
+        assert_eq!(
+            target.serving(&row).expect("new delegation row").as_ref(),
+            bytes.as_ref(),
+            "only the release executors join {setting:?}"
         );
         changed.insert(row);
     }
-    if earlier_release {
-        // The kept project gains the job at the end of each already-delegating list,
+    if delegation_released {
+        // Existing project delegations gain only missing executors in brought order,
         // rather than taking the stock default's executor order.
         let project = keys::encode(&Key::People(jig_domain_people::Key::Policy(1)), 64).expect("project policy key");
-        project_write_executor(source, target, &project);
+        project_executors(source, target, &project);
         changed.insert(project.into_vec());
     }
     changed
@@ -401,40 +426,83 @@ fn release_agents(
     changed.extend([default, archive]);
 }
 
-fn project_write_executor(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key: &[u8]) {
+fn project_executors(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key: &[u8]) {
     use jig_protocol_store::people_v17 as wire;
     use skein_codec::Record;
-    let read = |bytes: &[u8]| wire::Row::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("project policy");
-    let mut expected = read(&source.serving(key).expect("source project policy"));
+    let old = source.serving(key).expect("source project policy");
+    let mut expected = wire::Row::decode(&wire::CEILINGS, &mut Reader::new(&old)).expect("project policy");
     let wire::Value::Policy(policy) = &mut expected.value else { panic!("project policy row") };
-    let write = wire::Executor::Job(wire::ExecutorJob { kind: temper_engine_domain_forge::WRITE_KIND })
-        .encode(&wire::CEILINGS)
-        .expect("write executor");
-    // A project policy keeps its executors as length-prefixed pieces.
-    let length = u32::try_from(write.len()).expect("executor length").to_be_bytes();
-    let append = |kinds: &mut Box<[u8]>| *kinds = [kinds.as_ref(), &length, &write].concat().into_boxed_slice();
-    append(&mut policy.value.ceiling.delegation.kinds);
+    append_release_executors(&mut policy.value.ceiling.delegation.kinds);
     for role in policy.value.roles.iter_mut() {
-        if !role.authority.delegation.kinds.is_empty() {
-            append(&mut role.authority.delegation.kinds);
-        }
+        append_release_executors(&mut role.authority.delegation.kinds);
     }
-    assert!(
-        read(&target.serving(key).expect("target project policy")) == expected,
-        "only job 7 joins the project policy"
+    let bytes = expected.encode(&wire::CEILINGS).expect("new project policy");
+    assert_eq!(
+        target.serving(key).expect("target project policy").as_ref(),
+        bytes.as_ref(),
+        "only missing release executors append to nonempty delegations"
     );
 }
 
-fn release_write_executor(value: &mut jig_protocol_store::settings_v3::Value) {
+fn append_release_executors(kinds: &mut Box<[u8]>) {
+    use jig_protocol_store::people_v17 as wire;
+    use skein_codec::Record;
+    if kinds.is_empty() {
+        return;
+    }
+    // A project policy keeps its executors as length-prefixed pieces.
+    let mut reader = Reader::new(kinds);
+    let mut held = Vec::new();
+    while !reader.is_empty() {
+        let len = reader.u32().expect("executor length");
+        let piece = reader.bytes(len).expect("kept executor piece");
+        held.push(piece);
+    }
+    let job = |kind| wire::Executor::Job(wire::ExecutorJob { kind });
+    let mut next = kinds.to_vec();
+    for (index, executor) in [
+        wire::Executor::Charter(wire::ExecutorCharter { value: 17 }),
+        job(5),
+        job(6),
+        job(7),
+        wire::Executor::Procedure(wire::ExecutorProcedure { value: 8 }),
+        job(8),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let piece = executor.encode(&wire::CEILINGS).expect("executor piece");
+        let present = held.contains(&piece.as_ref());
+        assert_eq!(present, index < 4, "the kept project holds the earlier brought executors but not Save");
+        if !present {
+            let len = u32::try_from(piece.len()).expect("executor length");
+            next.extend_from_slice(&len.to_be_bytes());
+            next.extend_from_slice(&piece);
+        }
+    }
+    *kinds = next.into_boxed_slice();
+}
+
+fn release_executors(value: &mut jig_protocol_store::settings_v3::Value) {
     use jig_protocol_store::settings_v3 as wire;
     fn insert(kinds: &mut skein_lib::List<wire::Executor>) {
-        let write = wire::Executor::Job(wire::ExecutorJob { kind: temper_engine_domain_forge::WRITE_KIND });
-        assert!(!kinds.as_slice().contains(&write), "the source does not delegate the write job");
+        let added = [
+            wire::Executor::Job(wire::ExecutorJob { kind: 7 }),
+            wire::Executor::Procedure(wire::ExecutorProcedure { number: 8 }),
+            wire::Executor::Job(wire::ExecutorJob { kind: 8 }),
+        ];
+        let old = kinds.as_slice();
         let at =
             kinds.iter().position(|kind| matches!(kind, wire::Executor::Role(_))).expect("stock roles follow jobs");
-        let mut next = kinds.as_slice().to_vec();
-        next.insert(at, write);
-        *kinds = skein_lib::List::from_boxed(next.into_boxed_slice());
+        assert_eq!(
+            old[..at].iter().find(|kind| **kind == added[0]),
+            Some(&added[0]),
+            "the kept default already holds the write job before the roles"
+        );
+        let missing: Vec<_> = added.into_iter().filter(|kind| !old.contains(kind)).collect();
+        assert!(missing.is_empty() || missing.len() == 2, "Save and publication join together");
+        let next = old[..at].iter().cloned().chain(missing).chain(old[at..].iter().cloned()).collect();
+        *kinds = skein_lib::List::from_boxed(next);
     }
     match value {
         wire::Value::Rules(rules) => insert(&mut rules.ceiling.delegation.kinds),

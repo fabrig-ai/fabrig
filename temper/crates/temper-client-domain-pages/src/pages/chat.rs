@@ -1507,6 +1507,7 @@ impl Chat {
             | Act::AcceptOffer { .. }
             | Act::Attend { .. }
             | Act::WayStop { .. }
+            | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
             | Act::RetryPlayground
@@ -1515,6 +1516,9 @@ impl Chat {
             | Act::MoreGoals
             | Act::MoreWaits
             | Act::RefreshWaits
+            | Act::TasksEarlier
+            | Act::TasksStuck
+            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::ClosedChats

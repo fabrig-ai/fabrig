@@ -96,7 +96,7 @@ fn copy() -> w::CopyAnswer {
         base: [0; 32],
         saved: None,
         conflicts: List::with_capacity(0),
-        offer: Some(offer(1, None, b"Ship it", None)),
+        offer: Some(offer(1, Some(b"land".as_slice().into()), b"Ship it", None)),
         change: None,
         asks: List::with_capacity(0),
         state: w::CopyState::Pairing,

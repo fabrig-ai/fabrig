@@ -2,15 +2,11 @@
 use alloc::boxed::Box;
 use jig_domain_contract::parts::{PhaseLine, PriorPhase};
 use jig_domain_core::{documents, reads::ApplicationFacts};
-use jig_domain_core_vocabulary::{Model, tasks};
-use skein_lib::{Decimal, Env, List, Writer, bytes};
+use jig_domain_core_vocabulary::tasks;
+use skein_lib::{Env, List, bytes};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_limits::Limits;
-use temper_engine_domain_settings::work::WorkSettings;
-use temper_engine_domain_ways::work::{
-    change,
-    offers::{self, exits},
-};
+use temper_engine_domain_ways::work::offers::{self, exits};
 use temper_protocol_temper_dir::{ExitKind, Take};
 
 #[expect(clippy::match_like_matches_macro, reason = "step code matches copy phases without the macro")]
@@ -18,8 +14,6 @@ use temper_protocol_temper_dir::{ExitKind, Take};
 #[expect(clippy::manual_map, reason = "step code matches the current copy link without a closure")]
 pub fn view(
     forge: &forge::Domain,
-    settings: &WorkSettings,
-    models: &[Model],
     env: &Env<Limits>,
     holder: &documents::Task,
     root: u64,
@@ -29,21 +23,6 @@ pub fn view(
     let copy = forge.copy(task)?;
     let mut view = forge.copy_view(copy, holder.project, root, env.limits.forge.name_bytes)?;
     view.exits = read_exits(forge, holder.project);
-    if let Some(offer) = &mut view.offer
-        && offer.way.is_none()
-        && offer.prompt.is_none()
-        && let Some(context) = forge.holding_context(task)
-        && let Some(text) = legacy_change_text(context)
-        && let Some(recorded) = change::read(
-            temper_engine_domain_settings::work::policy(settings, forge, models, context, (task, None)),
-            context,
-            text,
-            None,
-            forge.charters().review,
-        )
-    {
-        offer.prompt = Some(landing_waits(&recorded.way.landing));
-    }
     let mut asks = List::with_capacity(1);
     if let Some(ask) = ask(holder, raw) {
         asks.push(ask).expect("one hold on the holder");
@@ -146,41 +125,6 @@ pub fn state(copy: &forge::CopyRecord, closed: bool, running: bool, asks: bool) 
         }
     }
     CopyState::Paused
-}
-
-#[must_use]
-pub fn landing_waits(rule: &forge::change_way::WayRequirements) -> Box<[u8]> {
-    let mut measure = Writer::measure(usize::MAX);
-    write_waits(rule, &mut measure);
-    let mut out = Writer::new(measure.written());
-    write_waits(rule, &mut out);
-    out.finish()
-}
-
-fn write_waits(rule: &forge::change_way::WayRequirements, out: &mut Writer) {
-    let mut separator = b"".as_slice();
-    for (required, words) in [(rule.ci, b"lands after CI".as_slice()), (rule.up_to_date, b"once up to date")] {
-        if required {
-            out.put(separator).expect("measured waits");
-            out.put(words).expect("measured waits");
-            separator = b", ";
-        }
-    }
-    for approval in &rule.approvals {
-        out.put(separator).expect("measured waits");
-        out.put(b"after ").expect("measured waits");
-        out.put(Decimal::of(u64::from(approval.people)).as_bytes()).expect("measured waits");
-        out.put(b" approvals").expect("measured waits");
-        separator = b", ";
-    }
-    if separator.is_empty() {
-        out.put(b"lands at once").expect("measured waits");
-    }
-}
-
-fn legacy_change_text(holder: &tasks::RunContext) -> Option<&[u8]> {
-    let recipe = change::offer_recipe(holder)?;
-    change::change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
 }
 
 #[cfg(test)]

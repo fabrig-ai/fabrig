@@ -5,6 +5,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as root;
+use temper_engine_domain::ways::work::WorkFrom;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, store::Store, walking};
 
@@ -16,6 +17,7 @@ fn config() -> root::Config {
     let mut review = charter.clone();
     review.number = 4;
     config.core.defaults.charters = Box::new([charter, review]);
+    temper_engine_domain_world::starting::scripted_goal_settings(&mut config, 128);
     let mut ceiling = config.core.defaults.rules.ceiling.clone();
     ceiling.delegation = authority::Delegation {
         kinds: Box::new([
@@ -51,7 +53,7 @@ fn limits() -> root::Limits {
     limits.tasks.charters = 4;
     limits.tasks.tree_tasks = 20;
     limits.tasks.depth = 4;
-    limits.tasks.parameters = 5;
+    limits.tasks.parameters = 8;
     limits.tasks.spec_bytes = 512;
     limits.tasks.authority_grants = 16;
     limits.tasks.authority_segments = 8;
@@ -71,14 +73,32 @@ fn limits() -> root::Limits {
     limits
 }
 fn setup(configurations: [root::Config; 2], limits: &root::Limits, repositories: u32) -> Driver {
+    setup_landing(configurations, limits, repositories, b"main")
+}
+fn setup_landing(configurations: [root::Config; 2], limits: &root::Limits, repositories: u32, base: &[u8]) -> Driver {
+    setup_files(configurations, limits, repositories, base, &[])
+}
+fn setup_files(
+    configurations: [root::Config; 2],
+    limits: &root::Limits,
+    repositories: u32,
+    base: &[u8],
+    files: &[(&[u8], &[u8])],
+) -> Driver {
     let mut driver = Driver::configured(Store::with_limits(limits), configurations, limits);
-    driver.forge = Some(ForgeStand::with(&[(b"org", b"repo", 2), (b"org", b"other", 3)]));
+    let seeded: Vec<_> = files.iter().map(|&(path, text)| (2, path, text)).collect();
+    driver.forge =
+        Some(ForgeStand::with_checks_and_files(&[(b"org", b"repo", 2), (b"org", b"other", 3)], &[], &seeded));
+    if base != b"main" {
+        driver.forge.as_mut().expect("fixture forge").push_branch(2, base);
+    }
     driver.connect_forges();
     driver.settle();
     driver.sign_in();
     driver.settle();
     for number in 0..repositories {
         let mut adoption = fixtures::adoption(1);
+        adoption.landing = base.into();
         if number == 1 {
             adoption.name = b"other".as_slice().into();
             adoption.home = false;
@@ -88,7 +108,7 @@ fn setup(configurations: [root::Config; 2], limits: &root::Limits, repositories:
             root::Application::Forge(forge::Ask::Adopt(adoption)),
             u8::try_from(90 + number).expect("opening fixture"),
         );
-        assert!(matches!(answer(&driver), forge::ApplicationOutcome::Adopted(_)));
+        assert!(matches!(answer(&driver), root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Adopted(_))));
     }
     driver
 }
@@ -97,7 +117,7 @@ fn application(driver: &mut Driver, request: root::Application, key: u8) {
         .delivered
         .retain(|delivery| matches!(delivery, root::Delivery::WebReply { reply: people::Reply::SignedIn { .. }, .. }));
     // The root must use the opening's project, not the caller's envelope.
-    let scope = if matches!(request, root::Application::OpenChange(_)) {
+    let scope = if matches!(request, root::Application::StartWork(_)) {
         people::ApplicationScope::Own
     } else {
         people::ApplicationScope::Project(1)
@@ -113,13 +133,12 @@ fn application(driver: &mut Driver, request: root::Application, key: u8) {
     }));
     driver.settle();
 }
-fn answer(driver: &Driver) -> forge::ApplicationOutcome {
+fn answer(driver: &Driver) -> root::ApplicationAnswer {
     driver
         .delivered
         .iter()
         .find_map(|delivery| {
-            if let root::Delivery::Application { outcome: Some(root::ApplicationAnswer::Adopt(outcome)), .. } = delivery
-            {
+            if let root::Delivery::Application { outcome: Some(outcome), .. } = delivery {
                 Some(outcome.clone())
             } else {
                 None
@@ -127,17 +146,15 @@ fn answer(driver: &Driver) -> forge::ApplicationOutcome {
         })
         .unwrap_or_else(|| panic!("application answer: {:?}", driver.delivered))
 }
-fn call() -> forge::OpenChange {
-    forge::OpenChange {
-        project: 1,
-        repository: None,
-        branch: b"docs/x".as_slice().into(),
-        at: None,
-        into: None,
-        title: b"Fix the docs".as_slice().into(),
-        body: None,
-        budget: forge::OpenBudget::Amount(500),
-    }
+fn call() -> root::StartWork {
+    let mut call = temper_engine_domain_world::starting::call(None);
+    call.words = b"Fix the docs".as_slice().into();
+    call.values.budget = Some(tasks::TemplateBudget::Amount(500));
+    call.from = Some(WorkFrom { branch: b"docs/x".as_slice().into(), at: None });
+    call
+}
+fn start(driver: &mut Driver, call: root::StartWork, key: u8) {
+    application(driver, root::Application::StartWork(Box::new(call)), key);
 }
 // Assert on admission's saved row, independently of taking starting and archiving it.
 fn task_rows(driver: &Driver) -> Vec<&tasks::TaskRecord> {
@@ -153,14 +170,17 @@ fn task_rows(driver: &Driver) -> Vec<&tasks::TaskRecord> {
     }
     created.into_values().collect()
 }
-fn open(driver: &mut Driver, call: forge::OpenChange) -> u64 {
-    application(driver, root::Application::OpenChange(call), 101);
-    let forge::ApplicationOutcome::Opened { task } = answer(driver) else { panic!("opened: {:?}", answer(driver)) };
+fn open(driver: &mut Driver, call: root::StartWork) -> u64 {
+    start(driver, call, 101);
+    let root::ApplicationAnswer::Work(forge::WorkOutcome::Started { task, way, .. }) = answer(driver) else {
+        panic!("start: {:?}", answer(driver))
+    };
+    assert_eq!(way.as_ref(), b"land");
     task
 }
 
 #[test]
-fn a_persons_opening_makes_one_change_with_the_shared_builders_authority() {
+fn a_persons_branch_start_makes_one_change_with_the_ways_authority() {
     let mut driver = setup([config(), config()], &limits(), 1);
     let task = open(&mut driver, call());
     let rows = task_rows(&driver);
@@ -175,52 +195,49 @@ fn a_persons_opening_makes_one_change_with_the_shared_builders_authority() {
         &[
             tasks::AuthorityExecutor::Charter(1),
             tasks::AuthorityExecutor::Charter(4),
+            tasks::AuthorityExecutor::Procedure(2),
+            tasks::AuthorityExecutor::Role(1),
             tasks::AuthorityExecutor::Job(forge::MERGE_KIND),
         ]
     );
-    assert_eq!(row.authority.delegation.tasks, 19.min(driver.env.limits.forge.change_policy.tasks));
-    assert_eq!(row.authority.delegation.depth, 2);
+    assert_eq!(row.authority.delegation.tasks, driver.env.limits.tasks.tree_tasks - 1);
+    assert_eq!(row.authority.delegation.depth, 3);
     assert_eq!(row.authority.notes, tasks::Scopes(0));
     assert!(row.authority.note_resources.is_empty());
-    assert_eq!(row.spec.words.as_ref(), b"Opened by person 1 from docs/x at its head into main.");
-    assert_eq!(
-        row.spec.parameters.as_ref(),
-        &[
-            tasks::Parameter::Resource { name: 1, connector: 0, resource: forge::tag(1, 2) },
-            tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-            tasks::Parameter::Bytes { name: 10, value: b"Fix the docs".as_slice().into() },
-            tasks::Parameter::Bytes { name: 19, value: b"docs/x".as_slice().into() },
-        ]
-    );
-    assert_eq!(row.authority.grants.len(), 9);
+    assert_eq!(row.spec.words.as_ref(), b"Fix the docs");
+    let [repository, base, title, policy, source] = row.spec.parameters.as_ref() else {
+        panic!("handed parameters: {:?}", row.spec.parameters)
+    };
+    assert_eq!(*repository, tasks::Parameter::Resource { name: 1, connector: 0, resource: forge::tag(1, 2) });
+    assert_eq!(*base, tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() });
+    assert_eq!(*title, tasks::Parameter::Bytes { name: 10, value: b"Fix the docs".as_slice().into() });
+    assert_eq!(*source, tasks::Parameter::Bytes { name: 19, value: b"docs/x".as_slice().into() });
+    let tasks::Parameter::Bytes { name: forge::WAY_CHANGE, value } = policy else { panic!("kept policy") };
+    let resolved = temper_protocol_temper_dir::read_change(value).expect("resolved land recipe");
+    assert!(resolved.landing.ci && resolved.landing.up_to_date);
+    assert_eq!((row.work, row.recipe.as_deref()), (task, Some(b"land".as_slice())));
+    assert_eq!(row.authority.grants.len(), 8);
     for grant in &row.authority.grants {
         assert_eq!(grant.connector, 0);
-        assert!(forge::CHANGE_KINDS.contains(&grant.kind) || forge::READ_KINDS.contains(&grant.kind));
         assert_eq!(grant.pattern.segments[0].as_ref(), b"forge");
-        assert!(grant.pattern.segments.iter().any(|segment| segment.as_ref() == b"org"));
     }
 }
 
 #[test]
 fn a_named_head_body_landing_and_as_allowed_survive_the_expansion() {
     for width in [40, 64] {
-        let mut driver = setup([config(), config()], &limits(), 1);
+        let mut driver = setup_landing([config(), config()], &limits(), 1, b"release");
         let mut request = call();
         request.repository =
             Some(forge::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() });
-        request.at = Some(vec![b'a'; width].into_boxed_slice());
-        request.into = Some(b"release".as_slice().into());
-        request.body = Some(b"Keep the examples.".as_slice().into());
-        request.budget = forge::OpenBudget::AsAllowed;
+        request.from.as_mut().unwrap().at = Some(vec![b'a'; width].into_boxed_slice());
+        request.words = b"Fix the docs\n\nKeep the examples.".as_slice().into();
+        request.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
         let task = open(&mut driver, request);
         let rows = task_rows(&driver);
         let row = rows.iter().find(|row| row.number == task).expect("opening fixture");
         assert_eq!(row.authority.budget.spend, 500);
-        assert_eq!(
-            row.spec.words.as_ref(),
-            format!("Opened by person 1 from docs/x at {} into release.\n\nKeep the examples.", "a".repeat(width))
-                .as_bytes()
-        );
+        assert_eq!(row.spec.words.as_ref(), b"Fix the docs\n\nKeep the examples.");
         assert!(row.spec.parameters.contains(&tasks::Parameter::Bytes {
             name: 19,
             value: format!("docs/x:{}", "a".repeat(width)).into_bytes().into_boxed_slice()
@@ -258,31 +275,47 @@ fn gated_config() -> root::Config {
         1,
         4,
     );
-    let mut stock = config.kinds_stock.into_vec();
-    stock.push(forge::settings::Stock {
-        kind: 6,
-        scope: 1,
-        number: 1,
-        value: forge::settings::SizedValue {
-            value: forge::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
-            size: 1,
-        },
-    });
-    config.kinds_stock = stock.into_boxed_slice();
     config
 }
 
 #[test]
-fn a_covering_person_gate_adds_its_role_and_up_is_encoded_only_when_configured() {
-    for into in [b"main".as_slice(), b"release".as_slice()] {
-        let mut driver = setup([gated_config(), gated_config()], &limits(), 1);
-        let mut request = call();
-        request.into = Some(into.into());
-        let task = open(&mut driver, request);
+fn a_covering_person_gate_and_configured_question_route_are_kept() {
+    use temper_engine_domain_forge_change::Route;
+    for (into, route) in [(b"main".as_slice(), Route::Up), (b"release".as_slice(), Route::None)] {
+        let question: &[u8] = if route == Route::Up { b"up" } else { b"none" };
+        let recipe = [b"headline = 'Land'\nstart = 'land'\ntakes = ['diff']\n[tasks.land]\nexecutor = 'change'\ninto = 'base'\nproducer = 'handed'\ngates = []\nquestions = '".as_slice(), question, b"'\n"].concat();
+        let mut driver = setup_files(
+            [gated_config(), gated_config()],
+            &limits(),
+            1,
+            into,
+            &[(b".temper/ways.toml", b"offer = ['land']\n"), (b".temper/ways/land.toml", &recipe)],
+        );
+        let task = open(&mut driver, call());
         let rows = task_rows(&driver);
         let row = rows.iter().find(|row| row.number == task).expect("opening fixture");
-        assert_eq!(row.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Role(1)), into == b"main");
-        assert!(row.spec.parameters.contains(&tasks::Parameter::Number { name: 14, value: 2 }));
+        let text = row
+            .spec
+            .parameters
+            .iter()
+            .find_map(|parameter| match parameter {
+                tasks::Parameter::Bytes { name: forge::WAY_CHANGE, value } => Some(value),
+                _ => None,
+            })
+            .expect("resolved change policy");
+        let resolved = temper_protocol_temper_dir::read_change(text).expect("resolved land recipe");
+        let expected = if route == Route::Up {
+            temper_protocol_temper_dir::Questions::Up
+        } else {
+            temper_protocol_temper_dir::Questions::None
+        };
+        assert_eq!(resolved.questions, expected);
+        let panel = driver
+            .root
+            .forge()
+            .panel(task, people::ApplicationScope::Project(1), driver.env.wall, &driver.env.limits.forge)
+            .expect("change panel");
+        assert_eq!(panel.approvals.iter().any(|approval| approval.role == 1), into == b"main");
         assert!(!row.spec.parameters.iter().any(|parameter| matches!(
             parameter,
             tasks::Parameter::Bytes { name: 3 | 4 | 11, .. } | tasks::Parameter::Number { name: 11, .. }
@@ -291,71 +324,47 @@ fn a_covering_person_gate_adds_its_role_and_up_is_encoded_only_when_configured()
 }
 
 #[test]
-fn repository_resolution_refuses_without_making_any_task() {
-    for count in [0, 2] {
+fn repository_and_source_resolution_refuse_without_making_any_task() {
+    for (count, why) in [
+        (0, "project Project 1 has no repository a change lands into"),
+        (2, "project Project 1 has several repositories, org/repo, org/other: name one with --repository"),
+    ] {
         let mut driver = setup([config(), config()], &limits(), count);
-        application(&mut driver, root::Application::OpenChange(call()), 101);
-        if count == 0 {
-            assert_eq!(answer(&driver), forge::ApplicationOutcome::OpenRefused(forge::OpenRefusal::NoRepository));
-        } else if count == 2 {
-            let forge::ApplicationOutcome::OpenRefused(forge::OpenRefusal::Several(names)) = answer(&driver) else {
-                panic!("several repositories")
-            };
-            assert_eq!(
-                names.as_ref(),
-                &[
-                    forge::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() },
-                    forge::DraftRepository { owner: b"org".as_slice().into(), name: b"other".as_slice().into() },
-                ]
-            );
-        } else {
-            continue;
-        }
+        start(&mut driver, call(), 101);
+        assert_work_refusal(&driver, why.as_bytes());
         assert_eq!(task_rows(&driver), NO_TASKS);
     }
-    for case in 0..4 {
-        let mut driver = setup([config(), config()], &limits(), 1);
+    let mut roomy = limits();
+    roomy.forge.applications = 6;
+    roomy.people.requests = 6;
+    let mut driver = setup([config(), config()], &roomy, 1);
+    let mut request = call();
+    request.repository =
+        Some(forge::DraftRepository { owner: b"elsewhere".as_slice().into(), name: b"repo".as_slice().into() });
+    start(&mut driver, request, 101);
+    assert_work_refusal(&driver, b"elsewhere/repo is not a repository of project Project 1");
+    let bound = driver.env.limits.forge.name_bytes;
+    let long = "x".repeat(usize::try_from(bound).unwrap() + 1);
+    for (key, branch, why) in [
+        (102, long.as_bytes(), format!("{long} is past the forge's {bound}-byte name bound")),
+        (103, b"temper/7/p7".as_slice(), "temper/7/p7 is a copy ref and cannot be used as a change source".into()),
+        (104, b"temper/7/o7".as_slice(), "temper/7/o7 is a copy ref and cannot be used as a change source".into()),
+    ] {
         let mut request = call();
-        let reason = match case {
-            0 => {
-                request.repository = Some(forge::DraftRepository {
-                    owner: b"elsewhere".as_slice().into(),
-                    name: b"repo".as_slice().into(),
-                });
-                forge::OpenRefusal::NotARepository
-            }
-            1 => {
-                request.into = Some(b"temper/7/g8".as_slice().into());
-                forge::OpenRefusal::UnderPrefix {
-                    owner: b"org".as_slice().into(),
-                    name: b"repo".as_slice().into(),
-                    prefix: b"temper/".as_slice().into(),
-                }
-            }
-            2 => {
-                request.branch =
-                    vec![b'x'; usize::try_from(driver.env.limits.forge.name_bytes).expect("opening fixture") + 1]
-                        .into_boxed_slice();
-                forge::OpenRefusal::NamePast { bound: driver.env.limits.forge.name_bytes }
-            }
-            3 => {
-                request.into = Some(
-                    vec![b'x'; usize::try_from(driver.env.limits.forge.name_bytes).expect("opening fixture") + 1]
-                        .into_boxed_slice(),
-                );
-                forge::OpenRefusal::NamePast { bound: driver.env.limits.forge.name_bytes }
-            }
-            _ => unreachable!(),
-        };
-        application(&mut driver, root::Application::OpenChange(request), 101);
-        assert_eq!(answer(&driver), forge::ApplicationOutcome::OpenRefused(reason));
+        request.from.as_mut().unwrap().branch = branch.into();
+        start(&mut driver, request, key);
+        assert_work_refusal(&driver, why.as_bytes());
         assert_eq!(task_rows(&driver), NO_TASKS);
     }
 }
 
+fn assert_work_refusal(driver: &Driver, why: &[u8]) {
+    assert_eq!(answer(driver), root::ApplicationAnswer::Work(forge::WorkOutcome::Refused { words: why.into() }));
+}
+
 #[test]
 fn opening_refusals_keep_the_cores_authority_facts_and_make_nothing() {
-    for case in 0..7 {
+    for case in [0, 1, 4, 5, 6] {
         let mut configurations = [config(), config()];
         for configuration in &mut configurations {
             let role = &mut configuration.core.seed_projects[0].policy.policy.roles[0].authority;
@@ -366,26 +375,24 @@ fn opening_refusals_keep_the_cores_authority_facts_and_make_nothing() {
                         .kinds
                         .iter()
                         .copied()
-                        .filter(|kind| *kind != authority::Executor::Charter(4))
+                        .filter(|kind| *kind != authority::Executor::Procedure(2))
                         .collect();
                 }
-                2 => role.delegation.tasks = 1,
-                3 => role.delegation.depth = 1,
+                1 => role.budget.spend = 1,
+                6 => role.budget.spend = 0,
                 _ => {}
             }
         }
         let mut limits = limits();
         let mut request = call();
         let lacking = match case {
-            0 => people::Lack::TaskKind { executor: None },
+            0 => people::Lack::TaskKind { executor: Some(people::TaskExecutor::Procedure { connector: 0, code: 2 }) },
             1 => {
-                request.budget = forge::OpenBudget::Amount(1);
+                request.values.budget = Some(tasks::TemplateBudget::Amount(2));
                 people::Lack::Budget { needs: 2, left: 1 }
             }
-            2 => people::Lack::Tasks { left: 1 },
-            3 => people::Lack::Depth { most: 0 },
             4 => {
-                request.budget = forge::OpenBudget::Amount(501);
+                request.values.budget = Some(tasks::TemplateBudget::Amount(501));
                 people::Lack::Budget { needs: 501, left: 500 }
             }
             5 => {
@@ -393,14 +400,14 @@ fn opening_refusals_keep_the_cores_authority_facts_and_make_nothing() {
                 people::Lack::Reference
             }
             6 => {
-                request.budget = forge::OpenBudget::Amount(0);
+                request.values.budget = Some(tasks::TemplateBudget::Amount(2));
                 people::Lack::Budget { needs: 2, left: 0 }
             }
             _ => unreachable!(),
         };
         let mut driver = setup(configurations, &limits, 1);
-        application(&mut driver, root::Application::OpenChange(request), 101);
-        let forge::ApplicationOutcome::CoreRefused(refused) = answer(&driver) else {
+        start(&mut driver, request, 101);
+        let root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::CoreRefused(refused)) = answer(&driver) else {
             panic!("core refusal, case {case}: {:?}", answer(&driver))
         };
         if case == 5 {
@@ -415,6 +422,26 @@ fn opening_refusals_keep_the_cores_authority_facts_and_make_nothing() {
 }
 
 #[test]
+fn a_branch_start_with_no_room_below_it_does_not_widen_the_roles_tasks_or_depth() {
+    // The branch has no producer. Admission need not reserve a repair or review,
+    // but no later delegate may spend authority the role did not have.
+    for (tasks, depth, expected) in [(1, 4, (0, 3)), (20, 1, (19, 0))] {
+        let mut configurations = [config(), config()];
+        for configuration in &mut configurations {
+            let role = &mut configuration.core.seed_projects[0].policy.policy.roles[0].authority;
+            role.delegation.tasks = tasks;
+            role.delegation.depth = depth;
+        }
+        let mut driver = setup(configurations, &limits(), 1);
+        let task = open(&mut driver, call());
+        let rows = task_rows(&driver);
+        let [row] = rows.as_slice() else { panic!("one handed root") };
+        assert_eq!(row.number, task);
+        assert_eq!((row.authority.delegation.tasks, row.authority.delegation.depth), expected);
+    }
+}
+
+#[test]
 fn an_opening_resent_after_its_answer_made_room_is_unknown_and_makes_nothing() {
     let mut limits = limits();
     limits.forge.applications = 3;
@@ -425,16 +452,13 @@ fn an_opening_resent_after_its_answer_made_room_is_unknown_and_makes_nothing() {
     assert_eq!(task_rows(&driver).len(), 1);
     for key in 102..=104 {
         let mut request = call();
-        request.into = Some(b"temper/7/g8".as_slice().into());
-        application(&mut driver, root::Application::OpenChange(request), key);
-        assert!(matches!(
-            answer(&driver),
-            forge::ApplicationOutcome::OpenRefused(forge::OpenRefusal::UnderPrefix { .. })
-        ));
+        request.from.as_mut().unwrap().branch = b"temper/7/o7".as_slice().into();
+        start(&mut driver, request, key);
+        assert_work_refusal(&driver, b"temper/7/o7 is a copy ref and cannot be used as a change source");
     }
-    assert!(!driver.store.rows.values().any(|row| matches!(row, root::Record::Forge { row } if matches!(row.as_ref(), forge::Stored::Application { outcome: forge::ApplicationOutcome::Opened { task: held }, .. } if *held == task))));
+    assert!(!driver.store.rows.values().any(|row| matches!(row, root::Record::Forge { row } if matches!(row.as_ref(), forge::Stored::Application { outcome: forge::ApplicationOutcome::Work(forge::WorkOutcome::Started { task: held, .. }), .. } if *held == task))));
     let before = task_rows(&driver).len();
-    application(&mut driver, root::Application::OpenChange(call()), 101);
+    start(&mut driver, call(), 101);
     // The world exposes the root's absent outcome; the service encodes it Unknown.
     assert!(
         driver.delivered.iter().any(|delivery| matches!(delivery, root::Delivery::Application { outcome: None, .. })),
@@ -450,7 +474,7 @@ fn an_opening_replays_its_durable_answer_before_and_after_restart() {
     let task = open(&mut driver, call());
     assert_eq!(open(&mut driver, call()), task);
     assert_eq!(task_rows(&driver).len(), 1);
-    assert!(driver.store.rows.values().any(|row| matches!(row, root::Record::Forge { row } if matches!(row.as_ref(), forge::Stored::Application { outcome: forge::ApplicationOutcome::Opened { task: held }, .. } if *held == task))));
+    assert!(driver.store.rows.values().any(|row| matches!(row, root::Record::Forge { row } if matches!(row.as_ref(), forge::Stored::Application { outcome: forge::ApplicationOutcome::Work(forge::WorkOutcome::Started { task: held, .. }), .. } if *held == task))));
     driver.reopen(config());
     driver.settle();
     driver.sign_in();

@@ -130,7 +130,7 @@ impl Domain {
 }
 
 fn select(newest: &mut Set<(Wall, u64, u32)>, chat: u64, offer: &crate::CopyOffer) -> bool {
-    if offer.state != CopyOfferState::Standing {
+    if offer.state != CopyOfferState::Standing || offer.way.is_none() {
         return false;
     }
     let key = (offer.kept_at, chat, offer.number);

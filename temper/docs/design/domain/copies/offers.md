@@ -7,12 +7,11 @@ the copy changed, its answer naming it, from `../../draft/archive/pair.md`, sect
 4.1 to 4.3 and 5 (`../../draft/one-door.execution.md`, C1 and C3).
 What a chat (`README.md`) offers when it delivers, and for which of its
 exits; how its person accepts an offer, by code, with no agent turn; how
-the change a landing exit opens is repaired while the chat is open; how
+the change a way taking `diff` opens is repaired while the chat is open; how
 the copy moves onto the base once that change lands; and how accepting a
 delegate exit starts its way's work beneath the chat, a milestone's
-goals among it. The change a landing exit opens is temper's change
-procedure (`../forge/change/README.md`), opened as `OpenChange` opens
-one (`../forge/change/opened.md`); a delegate exit's work is its way's
+goals among it. The change a way taking `diff` opens is temper's change
+procedure (`../forge/change/README.md`), started as a handed change of that way (`../forge/change/opened.md`); a delegate exit's work is its way's
 (`../ways/README.md`), started as a work beneath the chat (jig's
 `domain/tasks/recipes.md`, 3).
 
@@ -21,7 +20,7 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
 - **Its exits** (2): the ways the project's newest revision offers that
   have `takes`, in `offer`'s order; the stock's is `land`.
 - **A passing delivery is an offer for one exit** (2): `deliver { title,
-  body, way }`, `way` left out the landing exit; checked by the
+  body, way }`, naming the way to take it; checked by the
   `deliver` hook in the agent's turn, pinned in the offer ref, its
   receipt bound to it, and kept by the host with a number, its way, the
   recipe it was read at, a prompt computed by code, and its words. It
@@ -31,7 +30,7 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
 - **Accepting is its person's act** (3): `temper ctl task accept TASK
   OFFER --budget B --key K`. Code checks the offer is the newest for
   its way, stands, and was offered at the way the project offers now.
-  For a landing exit (3.1) it runs the `finish` hook only where it is
+  For a way taking `diff` (3.1) it runs the `finish` hook only where it is
   another hook (4), and opens a change of the person's own from exactly
   that commit into the base, funded apart; the queue lands it. For a
   delegate exit (3.2) it starts the way's work beneath the chat, the
@@ -40,8 +39,8 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
 - **A milestone's goals** (2.1, 3.3) are the chat's goals file, `<documents>/goals.md`, kept on
   its offer and shown in its prompt; accepting makes the milestone, its
   goals and its whole at once.
-- **One change of its own in flight** (3): a landing exit's offer is
-  accepted once that change has ended, or as its repair; a delegate
+- **One change of its own in flight** (3): an offer of another way taking
+  `diff` waits until that change ends; one of its own way may update it; a delegate
   exit's is accepted meanwhile, its work starting once that change has
   landed.
 - **Its repairs are the copy's** while the chat is open (5): a red CI or
@@ -62,7 +61,11 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   (`README.md`, 6). A project whose ways offer none gives its chat no
   exit.
 - **`deliver { title, body, way }`,** smith's, in the agent's turn,
-  `way` an optional field (smith's `protocol/charter.md`, 2.1): the
+  `way` optional on the tool (smith's `protocol/charter.md`, 2.1) but
+  required for a chat. Left out, ``deliver: name a way: land, goal,
+  milestone, change``, the chat's exits in `offer` order. Refuse before
+  publishing the copy, documents or offer; no number is reserved and no
+  standing offer is displaced (`../../draft/ways-only.md`, 4.5). The
   `deliver` hook checks the checkout, a refusal going back to the agent
   with its output's tail (smith's `domain/run-delivery.md`, 1.1), so it
   fixes and delivers again before its person hears of anything.
@@ -102,21 +105,15 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   engine admits a push to the offer with them alone, and from the
   chat's attempt alone, its expected head the commit itself among them.
   The admission answers the worker with the offer: its number and its
-  way, the exit it read, the landing exit's name where the delivery
-  named none; and whether it is admitted, to be pushed, or the standing
-  one the delivery matches (*The same offer again*).
-- **Its exit, at admission:** before it admits the push, the engine
-  reads the exit at the project's newest good revision: the way the
-  delivery names, or the landing exit where it names none. A delivery
-  naming no exit is refused, nothing pushed to the offer, the refusal
-  reaching the agent as the delivery's does: ``way `ship` isn't one of
-  this chat's exits; its exits: land``; so is one naming none where the
-  project offers no landing exit, ``this project's ways offer no
-  landing exit, so nothing delivered can be offered``, and one made
-  while the project's `.temper/` is unread. A delivery for an exit whose
-  start is a gathering is checked for its goals there too (2.1). A chat
-  whose record is the stock Pair's of the build before offers for its
-  record's `offers` recipe, whatever it names (8).
+  way, the named exit; and whether it is admitted, to be pushed, or the
+  standing one the delivery matches (*The same offer again*).
+- **Its exit, at admission:** check the named way against the project's
+  latest good exits before admitting the push. An unknown name:
+  ``way `ship` isn't one of this chat's exits; its exits: land``; an
+  unread `.temper/` is refused as unread. A gathering's goals are
+  checked there too (2.1). Never select an exit by its executor, what
+  it takes, or a previous chat record's shape.
+
 - **Pinned, then kept:** the offer ref holds the offer's commit before
   the offer is kept, and the offer is kept as that push's write settles
   at the commit, dropped where it doesn't, so nothing is offered whose
@@ -180,7 +177,7 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   - **refused** or **failed,** as before, its words saying why; no offer
     was made.
 
-  An offer naming no way (8) leaves out ``, way `W` ``. A receipt or
+  A receipt or
   words past smith's bound of 512 bytes drop the branch first, as a
   receipt does today.
 - **Its prompt,** computed by code as the offer is kept, never written
@@ -220,8 +217,7 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   budget.
 - **Headed by its way:** a client draws an offer under its way's
   headline, the `ChatExit` of the chat's exits naming its way, and its
-  title, then its prompt; an offer whose way no exit names now, or which
-  names none (8), is headed by its title alone. `temper ctl task show`
+  title, then its prompt; an offer whose way no exit names now is headed by its title alone. `temper ctl task show`
   heads each so (`README.md`, 6), and the terminal's and the browser's
   offers, when their frames come (`../../draft/one-door.md`, 8), draw the
   headline where a question stood.
@@ -292,60 +288,54 @@ The reads the pages draw.
 
 `temper ctl task accept TASK OFFER --budget B --key K`, Land this's
 `task land` renamed, sent as the client wire's keyed `AcceptOffer` (8).
-The engine decides it with no agent turn: in one step for a landing
-exit (3.1) and a delegate exit (3.2), and in one step per act for a
+The engine decides it with no agent turn: in one step for a way taking
+`diff` (3.1) and a delegate exit (3.2), and in one step per act for a
 milestone (3.3).
 
-### 3.1 Refusals, and a landing exit
+### 3.1 Refusals, and a way taking `diff`
 
 1. **Refusals, in order, nothing made:** a task that isn't a chat, or
    has ended, its close begun counting so (`README.md`, 5); a sender who isn't its requester; an offer it has never
    made; one superseded, naming the newest of its way; one retired,
    saying its base moved; one landed; one starting or started, naming
-   its work, ``offer 5 started task 812``; for a landing exit's offer,
-   while another change of the chat's is live, any offer but a repair
-   of that change (5), naming the change. Then, for
-   an offer that names its way, at the project's newest good revision:
-   its way **no longer offered** as an exit of its kind, naming the way
-   and the exits offered, ``way `land` is no longer an exit in acme; its
-   exits: ship``; or its **recipe changed**, the exit's start recipe, or
-   for a delegate exit the work's recipes' digest or what it may spend,
-   there not the one the offer keeps, naming the way and both revisions,
-   ``way `land` changed at revision 14 since offer 3 was made at revision
-   12``. Then, for a milestone, a `--budget` below its goals' sum,
-   ``offer 6's goals need 60; --budget gives 40``. A replay under the
-   same key answers the first answer, as every keyed request's (jig's
-   `domain/people/acts.md`, 1).
-2. **Offered again, by code:** either of the way's two refusals, where
-   the newest revision offers a landing exit, for a landing exit's
-   offer, or still offers the offer's way as a delegate exit, for a
-   delegate exit's, makes in the same step a new offer of the same
-   commit for that exit, its recipe and prompt read afresh, its goals
-   and receipt the refused offer's, and the refusal names it: ``…; offer
-   4 stands for the same commit``. A delegate exit's offer of
-   `hand-it-over`, where the newest revision no longer offers that way
-   but offers `change` as a delegate exit, is offered again for `change`
-   so: the stock's Hand it over renamed (`../../protocol/way-file.md`, 8;
-   `../../draft/ways-only.md`, 3.2), carried over until dev.fabrig.ai
-   has passed the build that renamed it (`AGENTS.md`, 2). The chat hears both as news kept for
-   its next turn (5, *Told*). Nothing is pushed: the copy and the offer
-   ref already hold the commit.
-3. **A repair of the live change** updates that change (5), and the
-   answer names it.
-4. **Otherwise, for a landing exit, it opens the change** as `OpenChange` does
-   (`../forge/change/opened.md`, 3), by the same builder: the person's
-   own, its requester, root and funder, funded by `--budget`, reserved
-   from the person's pool; into the repository's landing branch; with
-   the change text the offer keeps, so its landing and gates are the
-   exit's through the work's own rule (`../ways/README.md`, 7); for an
-   offer naming no way (8), the change text of the recipe the record's
-   `offers` names (`../ways/README.md`, 6), as before. Its title is the
+   its work, ``offer 5 started task 812``; for a way taking `diff`,
+   while a change of the chat's in **another way** is live, name it:
+   ``task N's change C is still landing``. A repair cannot switch ways.
+   Compare the name with the way kept by the live change, not with the
+   latest standing offer. Same-way updates still check the change's head
+   and may not race an update already in flight (5).
+   Then check the stored name against the current exits. **No longer
+   offered:** ``way `land` is no longer an exit in acme; its exits:
+   ship``; list today's exits in offer order. The chat delivers again;
+   make no offer for a replacement way. **Changed but still offered:**
+   changed start recipe, work recipes' digest or spend, not a revision
+   bump alone: ``way `land` changed at revision 14 since offer 3 was
+   made at revision 12``. Then, for a milestone, a budget below its
+   goals' sum: ``offer 6's goals need 60; --budget gives 40``. A replay
+   gets the first answer (jig's `domain/people/acts.md`, 1).
+2. **Offered again, by code:** when the named way changed but is still
+   offered, read its recipe and prompt afresh and offer the same checked
+   commit in **that way**, keeping its base, documents, goals and
+   receipt. Name the new number: ``…; offer 4 stands for the same
+   commit``. Nothing is pushed. The one carry-over: a stored delegate
+   `hand-it-over` whose name is gone may reoffer in `change` if it is
+   offered as a delegate exit (`../../draft/ways-only.md`, 3.2 and 4.5),
+   until dev.fabrig.ai has passed the rename. Both refusals reach the
+   chat as news kept for its next turn (5, *Told*).
+3. **A new offer in the live change's way** updates that change at its
+   held head (5), and the answer names it. It makes no second task and
+   spends no second opening budget.
+4. **Otherwise a way taking `diff` starts its handed change**
+   (`../forge/change/opened.md`, 3): the person its requester and funder,
+   funded by `--budget`, reserved from the person's pool. It keeps the
+   way's resolved recipes, with the destination, landing and gates the
+   recipe asks for under the floor (`../ways/README.md`, 7). Its title is the
    offer's title and its body the offer's description. Its source
    (parameter 19) is the offer ref at the offer's commit, and its link
    to the chat is parameter 20 (`../forge/change/opened.md`, 3.1). Its
    words: `Landed by person N from offer K of task T at COMMIT into
    INTO.`, then a blank line and the description. jig's refusals of the
-   creation come back whole, as `OpenChange`'s do.
+   creation come back whole, as a work start's do.
 5. **Taking, for a handed change,** keeps the offer's commit at once,
    reading no ref, so a delivery that moves the offer meanwhile changes
    nothing of it; where the offer's finish relation is `other` it runs
@@ -568,27 +558,11 @@ work's states, and whether it is attended, are `following.md`, 6 and
 
 ## 8. Upgrades
 
-- **Stored:** the offers live in the copy's record (`README.md`, 7). An
-  offer gains its way, its revision, its recipe, its prompt and its
-  hook's identity, each with a default: an offer of the build before
-  reads as naming no way and keeping no recipe, its prompt computed as
-  it is read, from the record's `offers` recipe, as that build's was, and
-  its receipt's hook unknown. Such an offer is accepted as that build
-  landed one (3, step 4), with neither of step 1's way refusals.
-- **Offers per exit:** the record's one offer of the build before reads
-  as its landing exit's; the offers of other exits, the older offers'
-  numbers and ways, an offer's goals, its delegate recipe's digest, its
-  starting progress and its started work are members with defaults
-  (none), so no version moves and the build before's record reads
-  whole. A store this build wrote is read by the build before only where
-  it holds no member that build lacks: going back past this build takes
-  the previous generation, as for any member a build adds
-  (`../documents/README.md`, 11).
-- **The old Pair's record:** a work whose record holds the stock Pair's
-  recipes, its holder's naming its change recipe in `offers`
-  (`../ways/README.md`, 6), keeps offering for that recipe and landing
-  by it; nothing new writes such a record (`../../protocol/way-file.md`,
-  11).
+- **Before deployment** there is no stored offer without a way
+  (`../../draft/ways-only.md`, 9). No accept, delivery or read supplies a
+  missing name from a landing slot or an old Pair record. This build
+  reads none. A standing offer keeps its name whichever slot holds it;
+  its successor is an offer of that name, not just the newest number.
 - **The change** an offer opens is an ordinary opened change, its source
   and its link parameters, and its hold an ordinary hold naming the
   chat, so a build that doesn't know chats reads both as today's.
@@ -600,6 +574,9 @@ work's states, and whether it is attended, are `following.md`, 6 and
   (2.1) ride on the push's ask with a default, none read, and a chat's
   assignment of this build carries what a worker of the build before
   can't keep, so a chat's runs wait for a worker that reads the goals file.
+  New copy turns require a worker that checks the way before pushes (2).
+  Already placed copy turns on older workers must drain at upgrade:
+  their early pushes cannot carry that check.
 - **Clients:** `AcceptOffer`, `LandOffer` renamed, its answer and
   refusals, and the copy's record with the chat's exits and offers are
   on the client's wire, its version frozen: a client of another layout
@@ -630,14 +607,12 @@ work's states, and whether it is attended, are `following.md`, 6 and
 
 Focused, with fuzzy where it says; the forge's and the engine's worlds.
 
-- **Exits:** the stock `land`; a project's landing exit; a project
+- **Exits:** the stock `land`; several offered ways taking `diff`; a project
   offering none; the order of `offer`; each exit's kind, headline, line
   and `takes`.
 - **Offers:** a passing delivery numbered, its record whole, with its
-  way, revision, recipe, prompt and receipt; `way` left out offered for
-  the landing exit; a way that names no exit, a project with no landing
-  exit and an unread `.temper/` each refused, nothing pushed to the
-  offer; an unchanged saved tree offered at the saved commit; a refused
+  way, revision, recipe, prompt and receipt; `way` left out refused naming exits, nothing pushed;
+  a way that names no exit and an unread `.temper/` each refused; an unchanged saved tree offered at the saved commit; a refused
   one making none; a newer superseding; each finish relation and the
   hook's identity read from a tree; each prompt form, a budget among
   them.
@@ -653,8 +628,9 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   every delivered answer naming an offer that is kept as the write
   settles.
 - **Accepting:** each refusal of 3 in order; a way no longer offered
-  and a changed recipe each refused and offered again, and the way gone
-  with no landing exit left offered again by none; an opening from the
+  refused with no replacement; one still offered but changed offered
+  again in that way; another way taking `diff` refused while the chat's
+  first change lives, naming it; an opening from the
   offer's commit while a later delivery moves the offer ref; the
   change's text, words, funds and link; a replay under the key; an
   accepted offer refused a second time.
@@ -699,8 +675,8 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
 - **After landing:** offers retired; the next turn replaying onto the
   tip, a squash's and a repair's work not coming back; a conflict
   keeping the old copy, told.
-- **Upgrades:** a copy record and a Pair work's record of the build
-  before read, offered and accepted as before.
+- **Upgrades:** a named offer survives restart, including the explicit
+  rename in 3.1; no offer is accepted by interpreting a missing name.
 - **Fuzzy:** deliveries, saves, accepts, repairs, revisions of the
   project's ways and closes in any order: one change in flight, never a
   landed offer's commit not the offer's, never an accept at a recipe the

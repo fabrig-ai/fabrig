@@ -1161,6 +1161,7 @@ impl Host {
             | Address::Goals { .. }
             | Address::Changes { .. }
             | Address::Waits { .. }
+            | Address::Tasks { .. }
             | Address::Settings { .. }
             | Address::Repositories { .. }
             | Address::Models { .. }
@@ -1792,6 +1793,7 @@ impl Host {
             Address::Work { project, .. }
             | Address::Goals { project, .. }
             | Address::Waits { project, .. }
+            | Address::Tasks { project, .. }
             | Address::Changes { project }
             | Address::Settings { project }
             | Address::Repositories { project }

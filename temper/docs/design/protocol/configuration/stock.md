@@ -41,13 +41,15 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   run's `settings` read alike; the root takes it where jig knows no
   setting of that number, as it takes kinds 6 and 8's.
 - **What the stock brings to every project:** charter 17, the chat's;
-  job 5, the finish job (`../../domain/copies/offers.md`, 4); and job 6,
-  the head job (`../../domain/worker/jobs.md`, 2), as jig's `Defaults`'
-  `brought` (jig's `domain/engine/settings-store.md`, 1). Three kinds of
-  holder made by an earlier build lack them:
+  jobs 5 (finish), 6 (head) and 7 (write); procedure 8, the standalone
+  Save of ways; and job 8, which publishes that Save
+  (`../../domain/worker/jobs.md`, 1; `../../domain/forge/change/written.md`, 4).
+  Jig's `Defaults` lists them in that order as `brought`
+  (jig's `domain/engine/settings-store.md`, 1). Three kinds of older
+  holder may lack some of them:
   - a project's copy of policy 1 (jig's `domain/engine/settings.md`, 2),
-    so its people could start no chat with a copy and its changes could
-    delegate no finish or head job;
+    so its people could not start a copy chat or Save from the ways page,
+    or its procedures could not delegate one of the jobs;
   - a deployment's own rules or own policy 1, kept over the stock's;
   - a goal's live work, which keeps the authority it was made with, so
     its landing would be refused the jobs it delegates and held.
@@ -56,17 +58,18 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   does, with no step by hand (`../../domain/copies/README.md`, 7). The
   deployment's own rules and policy 1 gain those the build before
   didn't name. Each live project's policy gains them in its ceiling and
-  in each role that delegates. Each live task that delegates gains them
-  where everything it fits under holds them. The engine logs what the start
+  in each role that delegates, appending only the missing executors in
+  brought order. Empty delegations stay empty. Each live task that delegates
+  gains them where everything it fits under holds them. The engine logs what the start
   brought in one line once the start has ended, beside the kept
   settings' warning (`brought charter 17, job 5 and job 6 to the
   deployment's rules, policy 1, 3 projects' policies and 12 live
   tasks`). A list at its bound takes what fits, in the stock's order,
-  and drops nothing. A delegation's kinds hold at most 24 on
-  dev.fabrig.ai: the stock's lists are at 24, and dev's own, which
-  delegate two charters of its own, are at 23. For each list it left
-  lacking one, the same line names the list and the executors it lacks,
-  with the bound that stopped it (`the deployment's rules lack job 7
+  and drops nothing. The stock rules and policy ceilings list 25 executors;
+  each funded role lists 23, including only its own role. A named
+  deployment's limits and kept lists need not match these stock counts.
+  For each list it left lacking one, the same line names the list and the
+  executors it lacks, with the bound that stopped it (`the deployment's rules lack job 7
   at authority.executors`, `task 26449 lacks job 6 at
   tasks.executor_kinds`). It then says that once that bound is raised,
   a restart brings them to the projects' policies and live tasks named,
@@ -363,7 +366,8 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`derived.md`). The table's defaults hold elsewhere.
 
   The stock and the reference's whole delegation (`reference.md`) fit the
-  sixteen entries ctl's settings form takes in an authority's list.
+  settings form's receiving bound. The reference omits charter 13, so its
+  ceilings list 24 executors and its owner lists 22.
   A limit the table does not name moves with the ones it is coupled to
   (a store row, a carrier, an inbox), sized the same way or the least
   the start's checks take. jig's and temper's stored formats changed in
@@ -400,11 +404,11 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `core.policy_bytes` is below policy 1's encoding, or whose
   `authority.grants` is below the rules' grants, is refused at the
   start, naming the limit and the stock setting. Policy 1's complete
-  snapshot is 6,455 bytes, below `standard`'s 16,384-byte
-  `core.policy_bytes`; its ceiling and the rules name 21 executor kinds, including prepare job 1.
-  `standard` holds 22 executor kinds in both `authority.executors` and
-  `tasks.executor_kinds`, and charter numbers through 16 in
-  `tasks.charters`, as init's document does. A seeded project uses those
+  snapshot is 6,583 bytes, below `standard`'s 16,384-byte
+  `core.policy_bytes`. The rules and policy ceilings name 25 executors,
+  which sets both the `authority.executors` and `tasks.executor_kinds`
+  floors. `standard`, as used by init, holds 64 executor kinds at each
+  limit and 48 charters in `tasks.charters`. A seeded project uses those
   same bounds; it needs no policy-byte override or wider store codec.
   The `core.run_bytes`
   floor measures the resolved charter, including its parts and catalogue

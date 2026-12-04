@@ -349,6 +349,7 @@ fn a_repositorys_account_reaches_the_workers_domain() {
     repositories.push(wire::Repository { account: Some(19), ..repository }).unwrap();
     let items = wire::Items {
         offer_answers: false,
+        check_offer_way: false,
         read_goals: false,
         documents: None,
         repositories,
@@ -388,6 +389,7 @@ fn landing_comparison_roundtrips_and_read_only_access_strips_it() {
             }
             temper_worker_domain::wire::Access::ReadOnly => assert!(!writable),
             temper_worker_domain::wire::Access::Prefixes { .. } => panic!("this run has one writable branch"),
+            temper_worker_domain::wire::Access::CreateOnly { .. } => panic!("this run is not a publication job"),
         }
     }
 }

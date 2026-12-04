@@ -194,6 +194,8 @@ pub enum Ask {
         number: u64,
         executor: Executor,
         spec: Spec,
+        /// The numeric parameters kept with the member’s work, separate from its spec.
+        work_numbers: crate::recipes::Parameters,
         tracked: bool,
         /// The parent followed by its task requesters up to and including the root; empty for a root member.
         parent_lineage: Box<[u64]>,

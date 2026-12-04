@@ -44,14 +44,25 @@ impl Holdings<'_> {
         parent_lineage: &[u64],
         tracked: bool,
         symbols: &[u16],
+        goal_repository: Option<u64>,
         names: &mut List<forge::Name>,
     ) -> Result<Box<[tasks::Holding]>, Option<jig_domain_core::HoldingsRefusal>> {
         let mut holdings = List::with_capacity(self.task_limits.holdings);
         let mut reports = List::with_capacity(self.task_limits.holdings);
         for &symbol in symbols {
             let refused = Some(jig_domain_core::HoldingsRefusal::Symbol { symbol });
+            let selected;
             let (home, markers, idle_bound) = match symbol {
-                GOAL_BRANCH_SYMBOL if tracked => (self.forge.home(project).ok_or(refused)?, b"g".as_slice(), None),
+                GOAL_BRANCH_SYMBOL if tracked => {
+                    let repository = match goal_repository {
+                        Some(tag) => {
+                            selected = self.forge.repository_tag(project, tag).ok_or(refused)?;
+                            &selected
+                        }
+                        None => self.forge.home(project).ok_or(refused)?,
+                    };
+                    (repository, b"g".as_slice(), None)
+                }
                 COPY_SYMBOL => {
                     let Ok(home) = copy_home(self.forge, project) else { return Err(refused) };
                     (home, b"po".as_slice(), Some(self.forge.copy_idle_bound(project)))

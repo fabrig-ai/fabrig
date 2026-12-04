@@ -44,6 +44,12 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
             worker_wire::documents_landing_to_domain(landing),
             if let Some(phase) = phase { Some(worker_wire::documents_save_phase_to_domain(phase)) } else { None },
         ),
+        v1::Ask::CheckOfferWay(v1::CheckOfferWay { tag, branch, way }) => {
+            engine::wire::Ask::CheckOfferWay { tag, branch, way }
+        }
+        v1::Ask::AdmitPublication(v1::AdmitPublication { tag, branch, base, commit }) => {
+            engine::wire::Ask::AdmitPublication { tag, branch, base, commit }
+        }
         v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
             let (offer, goals) = match offer {
                 Some(facts) => (
@@ -97,6 +103,7 @@ pub(crate) fn head_to_record(head: &[u8]) -> Result<Box<[u8]>, Reason> {
 pub fn answer(answer: engine::wire::Answer, limits: &v1::Limits) -> Result<Box<[u8]>, v1::Problem> {
     let value = match answer {
         engine::wire::Answer::Admitted => v1::Answer::Admitted,
+        engine::wire::Answer::PublicationAdmitted => v1::Answer::PublicationAdmitted,
         engine::wire::Answer::Offered { number, way, standing } => {
             v1::Answer::Offered(v1::Offered { number, way, standing })
         }
@@ -156,15 +163,16 @@ pub(crate) fn workspace_items(
     }
     let mut repositories = List::with_capacity(limits.items_repositories);
     // Refuse at the first failing lookup, item conversion or list insertion, in assignment order.
-    let mut read_goals = false;
+    let mut has_copy = false;
     for repository in &workspace.repositories {
-        read_goals |= repository.copy.is_some();
+        has_copy |= repository.copy.is_some();
         let value = repository_item(repository, save, forges, tokens, limits)?;
         repositories.push(value).or(Err(problem(v1::paths::ITEMS_REPOSITORIES)))?;
     }
     Ok(Some(v1::Items {
-        read_goals,
-        offer_answers: read_goals,
+        read_goals: has_copy,
+        offer_answers: has_copy,
+        check_offer_way: has_copy,
         repositories,
         rerun: workspace.rerun,
         hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,
@@ -189,7 +197,21 @@ fn repository_item(
         limits.repository_remote,
         v1::paths::REPOSITORY_REMOTE,
     )?;
-    let access = if repository.prefixes.is_empty() {
+    let access = if let engine::ForgeStart::PublishWays { branch, .. } = &repository.start {
+        if repository.copy.is_some()
+            || !repository.prefixes.is_empty()
+            || repository.save.is_some()
+            || repository.push.is_some()
+            || repository.expected.is_some()
+            || repository.landing.is_some()
+            || repository.delivered.is_some()
+            || repository.pin.is_some()
+            || repository.delivers
+        {
+            return Err(problem(v1::paths::REPOSITORY_ACCESS));
+        }
+        v1::Access::CreateOnly(v1::Branch { branch: branch.clone() })
+    } else if repository.prefixes.is_empty() {
         match &repository.push {
             Some(push) => v1::Access::Writable(v1::Writable {
                 push: push.clone(),
@@ -214,9 +236,14 @@ fn repository_item(
         }
         v1::Access::Prefixes(v1::Prefixes { branches })
     };
+    let admit = match &access {
+        v1::Access::CreateOnly(_) | v1::Access::Prefixes(_) => true,
+        // Keep the existing ordinary field derivation (including malformed combinations).
+        v1::Access::Writable(_) | v1::Access::ReadOnly => repository.push.is_some(),
+    };
     Ok(v1::Repository {
         copy: repository.copy.is_some(),
-        admit: repository.push.is_some() || !repository.prefixes.is_empty(),
+        admit,
         save: if save || repository.copy.is_some() { repository.save.clone() } else { None },
         tag: repository.tag,
         name: repository.name.clone(),
@@ -283,6 +310,7 @@ fn start(start: &engine::ForgeStart, limits: &v1::Limits) -> Result<v1::Start, v
         ForgeStart::Base(branch) => v1::Start::Base(v1::Branch { branch: branch.clone() }),
         ForgeStart::Branch(branch) => v1::Start::Branch(v1::Branch { branch: branch.clone() }),
         ForgeStart::Saved(branch) => v1::Start::Saved(v1::Branch { branch: branch.clone() }),
+        ForgeStart::PublishWays { base, .. } => v1::Start::Commit(v1::Commit { commit: *base }),
         ForgeStart::Commit(commit) => v1::Start::Commit(v1::Commit { commit: *commit }),
         ForgeStart::Merge { branch, base } => v1::Start::Merge(v1::Merge { branch: branch.clone(), base: *base }),
         ForgeStart::Replay { branch, from, onto } => {
@@ -609,7 +637,7 @@ mod tests {
         let items = v1::Items::decode(&limits, &mut reader).unwrap();
         assert!(reader.is_empty());
         let [repo] = items.repositories.as_slice() else { panic!("one home") };
-        assert!(repo.copy && repo.admit);
+        assert!(repo.copy && repo.admit && items.check_offer_way);
         assert_eq!(repo.name.as_ref(), b"home");
         assert_eq!(repo.start, v1::Start::Replay(v1::Replay { branch: copy.into(), from: offered, onto }));
         assert_eq!(repo.save.as_deref(), Some(copy));
@@ -685,6 +713,52 @@ mod tests {
             assert_eq!(value.expected, None);
             assert_eq!(value.landing, None);
         }
+    }
+
+    #[test]
+    fn publish_ways_items_bind_one_create_target_to_the_pinned_base() {
+        use crate::tests::fixtures;
+        let limits = fixtures::wire_limits();
+        let forges = fixtures::forge_table(&fixtures::forges());
+        let tokens = crate::forge::tokens::Tokens::empty();
+        let mut repository = fixtures::repository(7, b"acme", b"shop");
+        let branch = b"ways-1".as_slice();
+        let base = [16; 32];
+        repository.start = engine::ForgeStart::PublishWays { base, branch: branch.into() };
+        repository.save = None;
+        repository.push = None;
+        let items = repository_item(&repository, false, &forges, &tokens, &limits).expect("publication item");
+        let bytes = items.encode(&limits).expect("encode publication item");
+        let decoded = v1::Repository::decode(&limits, &mut Reader::new(&bytes)).expect("wire item");
+        assert_eq!(decoded.start, v1::Start::Commit(v1::Commit { commit: base }));
+        assert_eq!(decoded.access, v1::Access::CreateOnly(v1::Branch { branch: branch.into() }));
+        assert!(decoded.admit && !decoded.copy && decoded.save.is_none());
+        let ask_record = v1::Ask::AdmitPublication(v1::AdmitPublication {
+            tag: repository.tag,
+            branch: branch.into(),
+            base,
+            commit: [23; 32],
+        });
+        let bytes = temper_protocol_worker_wire::ask(&ask_record);
+        assert_eq!(
+            ask(&bytes, &limits),
+            Some(engine::wire::Ask::AdmitPublication {
+                tag: repository.tag,
+                branch: branch.into(),
+                base,
+                commit: [23; 32],
+            })
+        );
+        let bytes = answer(engine::wire::Answer::PublicationAdmitted, &limits).expect("encode the admission");
+        assert_eq!(
+            v1::Answer::decode(&limits, &mut Reader::new(&bytes)).expect("wire answer"),
+            v1::Answer::PublicationAdmitted
+        );
+        repository.push = Some(b"temper/leased".as_slice().into());
+        assert_eq!(
+            repository_item(&repository, false, &forges, &tokens, &limits),
+            Err(problem(v1::paths::REPOSITORY_ACCESS))
+        );
     }
 
     #[test]

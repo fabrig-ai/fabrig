@@ -952,6 +952,7 @@ impl World {
         self.log(&format!("checkout -> {}", describe_request(&request)));
         match request {
             Request::DependencyLanded { .. }
+            | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::TellDocuments { .. } => {
@@ -1762,6 +1763,9 @@ fn describe_event(event: &Event) -> String {
 fn describe_request(request: &Request) -> String {
     match request {
         Request::DependencyLanded { client, head } => format!("dependency landed? {} {head:?}", client.raw()),
+        Request::CheckOfferWay { client, branch, way, .. } => {
+            format!("check offer way {} {branch:?} {way:?}", client.raw())
+        }
         Request::AdmitPush { client, branch, expected, commit, .. } => {
             format!("admit push {} {branch:?} {expected:?} {commit:?}", client.raw())
         }

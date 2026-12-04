@@ -129,6 +129,9 @@ pub fn adopted(calls: &mut Calls, work: &mut Queue<Work>, token: Token, outcome:
                 forge::ApplicationOutcome::Work(_)
                 | forge::ApplicationOutcome::Opened { .. }
                 | forge::ApplicationOutcome::OpenRefused(_)
+                | forge::ApplicationOutcome::WaysPushed(_)
+                | forge::ApplicationOutcome::WaysWriting(_)
+                | forge::ApplicationOutcome::WaysWriteFailed(_)
                 | forge::ApplicationOutcome::OfferLanding { .. }
                 | forge::ApplicationOutcome::OfferStarted { .. }
                 | forge::ApplicationOutcome::LandRefused { .. }

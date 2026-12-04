@@ -17,6 +17,7 @@ pub enum Address {
     Chat { task: u64 },
     Talk { project: u32, task: u64 },
     Task { task: u64 },
+    Tasks { project: u32, task: Option<u64> },
     Home { project: u32 },
     AllHome,
     Goals { project: u32, filter: GoalsFilter },
@@ -142,7 +143,7 @@ pub enum Place {
 }
 
 /// The page's path (client/web/addresses.md, 1): `/needs`, `/chats`, `/chats/new`, `/chats/<task>`, `/tasks/<task>`,
-/// `/projects/<project>/team`, `/projects/<project>/work`, `/deployment/members`, `/deployment/limits`, `/projects/<project>/goals`, `/projects/<project>`, `/projects/<project>/settings`, `/projects/<project>/settings/repositories`, `/projects/<project>/settings/models`, `/projects/<project>/settings/builders`, `/projects/<project>/settings/roles/<charter>`, `/projects/<project>/settings/rules/<kind>/<number>`, `/projects/<project>/ask`, `/projects/<project>/adopt`, `/accounts`. The pages add their set filter fields as a query.
+/// `/projects/<project>/team`, `/projects/<project>/work`, `/projects/<project>/tasks`, `/deployment/members`, `/deployment/limits`, `/projects/<project>/goals`, `/projects/<project>`, `/projects/<project>/settings`, `/projects/<project>/settings/repositories`, `/projects/<project>/settings/models`, `/projects/<project>/settings/builders`, `/projects/<project>/settings/roles/<charter>`, `/projects/<project>/settings/rules/<kind>/<number>`, `/projects/<project>/ask`, `/projects/<project>/adopt`, `/accounts`. The pages add their set filter fields as a query.
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one closed address match prints each path and its query")]
 pub fn print(address: &Address) -> Box<[u8]> {
@@ -186,6 +187,17 @@ pub fn print(address: &Address) -> Box<[u8]> {
         Address::Task { task } => (b"tasks".as_slice(), Some(*task), b"".as_slice()),
         Address::Home { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"".as_slice()),
         Address::Work { project, .. } => (b"projects".as_slice(), Some(u64::from(*project)), b"work".as_slice()),
+        Address::Tasks { project, task: Some(task) } => {
+            return concat(&[
+                b"/projects/",
+                Decimal::of(u64::from(*project)).as_bytes(),
+                b"/tasks?task=",
+                Decimal::of(*task).as_bytes(),
+            ]);
+        }
+        Address::Tasks { project, task: None } => {
+            (b"projects".as_slice(), Some(u64::from(*project)), b"tasks".as_slice())
+        }
         Address::Goals { project, .. } => (b"projects".as_slice(), Some(u64::from(*project)), b"goals".as_slice()),
         Address::Team { project, role: Some(role) } => {
             return concat(&[
@@ -331,6 +343,10 @@ pub fn parse(path: &[u8]) -> Place {
             let Some(project) = project_decimal(number) else { return Place::Missing };
             Address::Work { project, filter: WorkFilter::All }
         }
+        (b"projects", _, b"tasks") => {
+            let Some(project) = project_decimal(number) else { return Place::Missing };
+            Address::Tasks { project, task: number_field(fields, b"task=") }
+        }
         (b"projects", _, b"goals") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
             Address::Goals { project, filter: parse_goals(fields) }
@@ -344,7 +360,7 @@ pub fn parse(path: &[u8]) -> Place {
         }
         (b"projects", _, b"team") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Team { project, role: parse_team(fields) }
+            Address::Team { project, role: number_field(fields, b"role=") }
         }
         (b"projects", _, b"waits") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
@@ -507,7 +523,7 @@ fn parse_waits(query: &[u8]) -> WaitsFilter {
     filter
 }
 
-fn parse_team(query: &[u8]) -> Option<u64> {
+fn number_field(query: &[u8], prefix: &[u8]) -> Option<u64> {
     let mut rest = query;
     for _ in 0..query.len() {
         if rest.is_empty() {
@@ -516,10 +532,10 @@ fn parse_team(query: &[u8]) -> Option<u64> {
         let end = skein_lib::bytes::find(rest, b"&").unwrap_or(rest.len());
         let field = rest.get(..end).expect("separator in query");
         rest = rest.get(end..).expect("separator in query").strip_prefix(b"&").unwrap_or(b"");
-        if let Some(value) = field.strip_prefix(b"role=")
-            && let Some(role) = decimal(value)
+        if let Some(value) = field.strip_prefix(prefix)
+            && let Some(number) = decimal(value)
         {
-            return Some(role);
+            return Some(number);
         }
     }
     None

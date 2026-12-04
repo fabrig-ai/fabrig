@@ -2583,12 +2583,7 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         for name in [b"Needs you".as_slice(), b"Decided for you", b"Where things stand"] {
             assert!(f::find(tree, Role::Region, name).is_none());
         }
-        assert_action(
-            &mut view,
-            Role::Link,
-            b"Tasks",
-            PageAct::Go { address: Address::Work { project: f::PROJECT, filter: d::WorkFilter::All } },
-        );
+        assert_action(&mut view, Role::Link, b"Tasks", PageAct::Go { address: TASKS_ADDRESS });
         let terminal = home_view_at(&root, false, wall);
         let printed = printed(&terminal);
         contains(&printed, "Brief");
@@ -3607,7 +3602,8 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
     assert_eq!(crate::act(view, id, Act::Press), Some(action));
 }
 
-const TASKS_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
+const WORK_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
+const TASKS_ADDRESS: Address = Address::Tasks { project: f::PROJECT, task: None };
 
 fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain {
     let fixture = StatusFixture {
@@ -3673,7 +3669,7 @@ fn check_work_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], ac
 
 fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     let mut terminal = status_view(root, false);
-    check_tile(&mut terminal, "Work", count, lines, TASKS_ADDRESS, false);
+    check_tile(&mut terminal, "Work", count, lines, WORK_ADDRESS, false);
     let tree = terminal.tree();
     for node in subtree(tree, dashboard_tile(tree, b"Work")) {
         assert!(node.styles.is_empty());
@@ -3721,7 +3717,7 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
     let mut view = status_view(&root, true);
     let lines =
         ["needs you 1", "stuck 1", "failed 2", "red on main 1", "repairing 3", "landing 5", "other 7", "other 18"];
-    check_tile(&mut view, "Work", "20", &lines, TASKS_ADDRESS, true);
+    check_tile(&mut view, "Work", "20", &lines, WORK_ADDRESS, true);
     check_work_styles(
         &view,
         &[
@@ -3769,7 +3765,7 @@ fn dashboard_work_shows_ordinary_states_at_the_narrow_limit() {
     let root = work_tile_root(&goals, &[]);
     let mut view = status_view(&root, true);
     let lines = ["moving 1", "waiting 1", "paused 1"];
-    check_tile(&mut view, "Work", "3", &lines, TASKS_ADDRESS, true);
+    check_tile(&mut view, "Work", "3", &lines, WORK_ADDRESS, true);
     check_work_styles(
         &view,
         &[
@@ -3797,7 +3793,7 @@ fn dashboard_work_fades_a_signal_row_without_accenting_the_tile() {
     check_work_styles(&status_view(&page.root, true), &[(WORK_STUCK_TITLE, &[STATE, SIGNAL])], true);
     f::home::deliver_changes(&mut page.root, page.changes, &f::home::empty_changes());
     let mut view = status_view(&page.root, true);
-    check_tile(&mut view, "Work", "0", &["stuck 0"], TASKS_ADDRESS, true);
+    check_tile(&mut view, "Work", "0", &["stuck 0"], WORK_ADDRESS, true);
     check_work_styles(&view, &[(WORK_STUCK_TITLE, &[STATE, SIGNAL, FADED])], false);
     check_work_terminal(&page.root, "0", &["stuck 0"]);
 }
@@ -4572,14 +4568,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());
     let foot = home_foot(view.tree());
     assert_eq!(f::nodes_text(subtree(view.tree(), foot.id)), landing);
-    check_tile(
-        &mut view,
-        "Tasks",
-        "1",
-        &["job 1"],
-        Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
-        true,
-    );
+    check_tile(&mut view, "Tasks", "1", &["job 1"], TASKS_ADDRESS, true);
 
     watch_event(
         &mut page.root,

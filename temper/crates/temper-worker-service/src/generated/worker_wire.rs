@@ -139,6 +139,12 @@ pub fn access_to_domain(record: temper_protocol_worker_wire::v1::Access) -> temp
                 }
             }
         },
+        temper_protocol_worker_wire::v1::Access::CreateOnly(held) => {
+            let temper_protocol_worker_wire::v1::Branch { branch: field_000000 } = held;
+            temper_worker_domain::wire::Access::CreateOnly {
+                branch: field_000000
+            }
+        },
     }
 }
 
@@ -531,6 +537,23 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
             }
         }),
         temper_worker_domain::wire::Ask::Documents(held) => temper_protocol_worker_wire::v1::Ask::Documents(documents_end_to_record(held)),
+        temper_worker_domain::wire::Ask::CheckOfferWay { tag: field_000000, branch: field_000001, way: field_000002 } => temper_protocol_worker_wire::v1::Ask::CheckOfferWay(temper_protocol_worker_wire::v1::CheckOfferWay {
+            tag: *field_000000,
+            branch: field_000001.clone(),
+            way: match field_000002 {
+                Some(item) => {
+                    let converted = item.clone();
+                    Some(converted)
+                }
+                None => None,
+            }
+        }),
+        temper_worker_domain::wire::Ask::AdmitPublication { tag: field_000000, branch: field_000001, base: field_000002, commit: field_000003 } => temper_protocol_worker_wire::v1::Ask::AdmitPublication(temper_protocol_worker_wire::v1::AdmitPublication {
+            tag: *field_000000,
+            branch: field_000001.clone(),
+            base: *field_000002,
+            commit: *field_000003
+        }),
     })
 }
 
@@ -583,6 +606,7 @@ pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Resu
                 standing: field_000002
             }
         },
+        temper_protocol_worker_wire::v1::Answer::PublicationAdmitted => temper_worker_domain::wire::Answer::PublicationAdmitted,
     })
 }
 

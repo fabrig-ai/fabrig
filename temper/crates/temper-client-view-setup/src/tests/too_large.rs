@@ -506,6 +506,7 @@ fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
         gallery: List::uncapped(),
         writing: None,
         own_ways: false,
+        written_default: None,
         may_change: false,
     });
     let follows = wire::follows_panel(&follows());

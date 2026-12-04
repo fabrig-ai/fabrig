@@ -6301,6 +6301,7 @@ dependencies = [
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "jig-domain-contract",
  "skein-codegen",
  "skein-json",
  "skein-lib",
@@ -6405,6 +6406,7 @@ dependencies = [
  "temper-client-journeys-kit",
  "temper-client-shell-tui",
  "temper-client-shell-web",
+ "temper-client-tools",
  "temper-client-tui",
  "temper-client-walk-lines",
  "temper-config-shell",
@@ -9382,13 +9384,19 @@ dependencies = [
 name = "temper-worker-protocol-git-world"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-fleet",
+ "jig-protocol-worker-wire",
  "skein-checks",
  "skein-io",
  "skein-lib",
  "skein-world",
+ "temper-protocol-worker-wire",
+ "temper-worker-domain",
  "temper-worker-domain-checkout",
+ "temper-worker-domain-world",
  "temper-worker-inspect",
  "temper-worker-protocol-git",
+ "temper-worker-service",
 ]
 
 [[package]]

@@ -484,7 +484,6 @@ pub struct TrialRow {
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub enum Application {
     Checkpoint,
-    OpenChange(forge::OpenChange),
     WriteWays(Box<WaysBatchRead>),
     AcceptOffer(forge::AcceptOffer),
     Attend(forge::Attend),

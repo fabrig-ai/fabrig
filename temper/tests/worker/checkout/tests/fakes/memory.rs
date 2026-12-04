@@ -125,6 +125,7 @@ impl Fill {
         while let Some(request) = self.out.pop() {
             asked.push(match request {
                 Request::DependencyLanded { .. }
+                | Request::CheckOfferWay { .. }
                 | Request::AdmitPush { .. }
                 | Request::WithdrawAdmission { .. }
                 | Request::TellDocuments { .. } => {

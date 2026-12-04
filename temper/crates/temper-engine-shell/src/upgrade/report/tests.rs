@@ -660,7 +660,7 @@ fn a_worker_must_restart_if_its_layout_cannot_keep_a_job_spec() {
     assert_eq!(
         verdict(Some(kept()), Box::new([w1, opening("w2")])),
         format!(
-            "temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head) and 7 (write); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
+            "temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write) and 8 (publish ways); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
         )
     );
 }
@@ -680,8 +680,9 @@ fn all_job_shortfalls_come_before_layout_gaps() {
              temper-box upgrade: worker w1 must restart: job kind 5 (finish): it runs none\n\
              temper-box upgrade: worker w1 must restart: job kind 6 (head): it runs none\n\
              temper-box upgrade: worker w1 must restart: job kind 7 (write): it runs none\n\
-             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire Repository.identity: field, sent in assignments and jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head) and 7 (write); this binary's temper-worker-wire is at {hex}\n\
-             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head) and 7 (write); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
+             temper-box upgrade: worker w1 must restart: job kind 8 (publish ways): it runs none\n\
+             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire Repository.identity: field, sent in assignments and jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write) and 8 (publish ways); this binary's temper-worker-wire is at {hex}\n\
+             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write) and 8 (publish ways); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
         )
     );
 }

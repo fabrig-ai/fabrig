@@ -16,7 +16,8 @@ moves running work to its way's newest revision. What a start does is
 ## 1. Starts
 
 - **`work start --project PROJECT [--way NAME] [--into TASK]
-  [--repository OWNER/NAME] (--budget AMOUNT | --as-allowed) [VALUES]
+  [--from BRANCH[@COMMIT]] [--repository OWNER/NAME]
+  (--budget AMOUNT | --as-allowed) [VALUES]
   TEXT`** starts a piece of work in one of the project's ways
   (`../../draft/ways-only.md`, 4.4): TEXT its words, its first line the
   title, warned past 60 characters. It is sent as temper's own request,
@@ -24,7 +25,10 @@ moves running work to its way's newest revision. What a start does is
   the project's repository revision (`../../domain/ways/README.md`, 2
   and 4); the way's `start` recipe says what is made. `goal start`,
   `change start` and `milestone new` are gone, with no alias.
-- **With no `--way`,** the project's default: `temper ctl` reads the
+- **With no `--way`,** the project's default for words alone; with
+  `--from`, the first way `offer` names that takes `diff`. With no such
+  way, the start is refused: ``acme offers no way that lands code you
+  hand in``. For either default, `temper ctl` reads the
   project's ways first (2), then sends the start with no way; where the
   project's `.temper/` is unread, it waits, saying ``waiting: PROJECT's
   .temper/ has not been read yet`` on stderr, and reads again within its
@@ -35,6 +39,19 @@ moves running work to its way's newest revision. What a start does is
   engine makes it from the gathering's `gathers` recipe. `--way` beside
   it is refused before anything is sent, ``temper ctl: work start:
   --into's way decides; give no --way beside it``.
+- **`--from BRANCH[@COMMIT]`** hands in code already pushed
+  (`../../draft/ways-only.md`, 4.5). BRANCH is a nonempty ref name, at
+  most 1,024 bytes. The last `@` separates the commit where given, 40
+  or 64 hexadecimal digits sent lowercase; a malformed suffix is a usage
+  error. Without it, take the branch's head once. A way taking `diff`
+  lands that code; a way taking `branch` starts its held branch there;
+  neither writes, holds or deletes the person's branch. TEXT gives the
+  words as at any start, and no documents pass. `--into` still names a
+  gathering task, never the branch to land into. Source refusals are
+  `../../domain/forge/change/opened.md`, 2's. A start without code where
+  it is required is refused, ``way `land` lands code you hand in: give
+  --from BRANCH``; code where the way takes none, ``way `milestone` takes
+  no code: leave out --from``.
 - **`--repository`** is needed where the project has more than one
   writable repository and the way's start holds a branch or makes a
   change; `way list` says which ways' starts take it (2).
@@ -75,12 +92,12 @@ moves running work to its way's newest revision. What a start does is
   engine reads them: a first line, `own ways at REVISION (SOURCE)`,
   `stock ways`, or `.temper/ not read yet`, and, where the last read was
   refused, a line with its words; then a line per offered way, `NAME
-  START  HEADLINE`, then `  takes INPUT, INPUT` where its start takes
-  any of `repository` and `priority` (`../../domain/ways/README.md`, 2),
-  then `  default` for the project's default: START is the executor its
-  start recipe names, `agent`, `change`, `gathering` or `person`, or
-  `landing exit` for one only an accept starts. So a script knows which
-  of `work start`'s flags apply. `--json` prints the read as the wire
+  START  HEADLINE`, then `  takes INPUT, INPUT` for its declared `takes`
+  in file order and the controls its start reads (`repository`,
+  `priority`, `from`), omitting the line with none, then `  default` for
+  the project's default. START is its recipe's executor: `agent`,
+  `change`, `gathering` or `person`. So a script knows which flags apply,
+  including that a way taking `diff` requires `--from`. `--json` prints the read as the wire
   gives it.
 - **What this deployment drops of the ways' models**
   (`../../domain/ways/README.md`, 3), the way's file's preview of them
@@ -139,16 +156,15 @@ moves running work to its way's newest revision. What a start does is
   or the refusal's words.
 - **The clients' wire** (`temper-client-wire`,
   `../../protocol/wires.md`, 9) holds, each with its default: the
-  `StartWork` request, `{ project, way, words, repository, into, values,
-  after }`, `--deadline TIME` and `--no-deadline` sent as their own
+  `StartWork` request, `{ project, way, words, repository, into, from,
+  values, after }`, `from` absent or `{ branch, at }` (1), `--deadline TIME` and `--no-deadline` sent as their own
   deadlines, `--after` as the work's first task's dependencies,
   answered with the root task, the way, its source and the values
   ignored, or a refusal, unread among them; the `StartChat` request,
   `{ project, words, budget, deadline, llm }`, answered as a start is,
   its way empty and its source the chat's; the `Ways` read, each
-  `OfferedWay` with its `start`, the executor its start recipe names or
-  none for a landing exit, and its `inputs`, those of `repository` and
-  `priority` its start takes (2); a ways batch's `default`, one way's
+  `OfferedWay` with its `start`, the executor its start recipe names,
+  its declared `takes` and its `inputs`, the controls its start reads (2); a ways batch's `default`, one way's
   name or none; and the `MoveWork` request. `StartWork` names no kind of
   work (`../../draft/ways-only.md`, 6.3): its `command` is dropped whole,
   and `milestone` renamed `into`, since a client at another layout is

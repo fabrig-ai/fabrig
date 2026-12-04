@@ -799,6 +799,195 @@ fn recorded_change(world: &mut World, task: u64) -> forge_top::ChangeRow {
     panic!("change {task} was not recorded")
 }
 
+const PERSON_BRANCH: &[u8] = b"docs/pushed";
+const SOURCE_WORDS: &[u8] = b"Fix the example\nCorrect the command in the example.";
+const SOURCE_BUDGET: u64 = 20_000;
+pub(super) const SHIP: &[u8] = br"headline = 'Ship reviewed code'
+start = 'publish'
+takes = ['diff']
+[tasks.publish]
+executor = 'change'
+into = 'base'
+producer = 'handed'
+priority = 7
+gates = ['release-check']
+[tasks.release-check]
+executor = { agent = 'careful' }
+contract = 'verdict'
+lens = 'release notes'
+";
+
+pub(crate) fn handed_ways(offer: &[u8]) -> World {
+    two_diff_ways(offer, SHIP)
+}
+
+fn two_diff_ways(offer: &[u8], ship: &[u8]) -> World {
+    method_world(
+        unadopted(),
+        &[
+            (WAY_FILE, offer),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/land.toml", method::STOCK_LAND.text),
+            (b".temper/ways/ship.toml", ship),
+            (b".temper/ways/goal.toml", GOAL),
+        ],
+    )
+}
+
+pub(crate) fn source_request(way: Option<&[u8]>, branch: &[u8], at: Option<Box<[u8]>>) -> wire::StartWork {
+    let mut request = super::ways::start_request(SOURCE_BUDGET, SOURCE_WORDS);
+    request.way = way.map(Box::from);
+    request.from = Some(wire::WorkFrom { branch: branch.into(), at });
+    request
+}
+
+pub(crate) fn start_source(world: &mut World, key: u8, request: wire::StartWork) -> WorkOutcome {
+    world.work_answers.get_or_insert_with(Vec::new);
+    super::ways::application(world, key, wire::Request::StartWork(request))
+}
+
+pub(crate) fn push_source(world: &mut World, branch: &[u8], base: u64) -> u64 {
+    assert_eq!(
+        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: base })),
+        raw::Answer::Branch(raw::Created::Created)
+    );
+    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch, b"docs/example.md", b"Corrected", 2)
+        .expect("person pushes the source")
+}
+
+#[test]
+fn pushed_work_starts_in_stock_land_or_explicitly_in_the_second_diff_way() {
+    let mut stock = unadopted();
+    stock.declare_settings_kinds();
+    stock.adopt_landing(b"release");
+    super::ways::until(&mut stock, "stock home", |world| {
+        world.root.project_temper_revision(PROJECT).filter(|row| row.number > 0).map(|_| ())
+    });
+    let mut ship = handed_ways(b"offer = ['land', 'ship', 'goal']\ndefault = 'goal'\n");
+    for (world, wanted, way, recipe, base, origin, review, priority) in [
+        (
+            &mut stock,
+            None,
+            b"land".as_slice(),
+            b"land".as_slice(),
+            b"release".as_slice(),
+            b"stock at temper-engine ".as_slice(),
+            false,
+            0,
+        ),
+        (&mut ship, Some(b"ship".as_slice()), b"ship", b"publish", b"main", b"org/repo at ", true, 7),
+    ] {
+        let parent = world.fake.branch(b"org/repo", base).expect("landing branch");
+        let head = push_source(world, PERSON_BRANCH, parent);
+        world.work_answers = Some(Vec::new());
+        let before = world.root.deployment().tasks;
+        let answer = start_source(world, 151, source_request(wanted, PERSON_BRANCH, None));
+        let WorkOutcome::Started { task, way: answered, source, ignored } = answer else { panic!("start: {answer:?}") };
+        assert_eq!(answered.as_ref(), way);
+        assert!(source.starts_with(origin) && ignored.is_empty());
+        assert_eq!(world.root.deployment().tasks, before + 1);
+        let row = recorded_change(world, task);
+        let policy = row.way_policy.as_ref().expect("kept change policy");
+        assert_eq!(policy.way.as_deref(), Some(way));
+        assert_eq!(row.title.as_ref(), b"Fix the example");
+        assert_eq!(row.base.as_ref(), base);
+        assert_eq!(row.priority, priority);
+        assert_eq!(row.opened_source.expect("pushed source").branch.as_ref(), PERSON_BRANCH);
+        assert_eq!(row.goal, None);
+        if review {
+            let gate = policy.gates.iter().find(|gate| gate.name.as_ref() == b"release-check").expect("ship's gate");
+            assert!(row.change.gates.iter().any(|entry| policy.gate(entry.number) == Some(gate)));
+        } else {
+            assert!(policy.gates.is_empty());
+        }
+        let member = live_task(world, task);
+        assert_eq!(member.root, task);
+        assert_eq!(member.recipe.as_deref(), Some(recipe));
+        assert_eq!(member.spec.words.as_ref(), SOURCE_WORDS);
+        assert_eq!(member.authority.budget.spend, SOURCE_BUDGET);
+        assert!(member.spec.parameters.contains(&tasks::Parameter::Bytes { name: 19, value: PERSON_BRANCH.into() }));
+        assert!(
+            !member
+                .spec
+                .parameters
+                .iter()
+                .any(|parameter| matches!(parameter, tasks::Parameter::Number { name: 20, .. }))
+        );
+        let kept = test_access::core(world.root.test_engine()).work(task).expect("kept work");
+        assert_eq!(kept.name.as_ref(), way);
+        assert_eq!(kept.source, source);
+        super::ways::until(world, "pushed branch taken", |world| world.store.change(task).and_then(|row| row.pull));
+        assert_eq!(world.fake.branch(b"org/repo", &row.branch), Some(head));
+        assert_eq!(world.fake.branch(b"org/repo", PERSON_BRANCH), Some(head));
+        assert!(world.assigned.is_empty(), "no producing agent");
+    }
+    stock.close();
+    ship.close();
+}
+
+#[test]
+fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
+    let mut stock = world();
+    let mut no_diff = installed();
+    let mut unread = unadopted();
+    put_files(&mut unread, &[(WAY_FILE, b"format = 99\n")]);
+    unread.adopt();
+    let mut no_repository = unadopted();
+    no_repository.sign_in();
+    for (world, rows) in [
+        (
+            &mut stock,
+            &[
+                (Some(b"land".as_slice()), None, "way `land` lands code you hand in: give --from BRANCH"),
+                (Some(b"milestone".as_slice()), Some(PERSON_BRANCH), "way `milestone` takes no code: leave out --from"),
+            ][..],
+        ),
+        (&mut no_diff, &[(None, Some(PERSON_BRANCH), "Project 1 offers no way that lands code you hand in")][..]),
+        (
+            &mut no_repository,
+            &[(None, Some(PERSON_BRANCH), "project Project 1 has no repository a change lands into")][..],
+        ),
+    ] {
+        world.work_answers = Some(Vec::new());
+        let before = world.root.deployment().tasks;
+        let writes = world.writes.len();
+        for (index, (way, branch, expected)) in rows.iter().enumerate() {
+            let mut request = source_request(*way, branch.unwrap_or(PERSON_BRANCH), None);
+            if branch.is_none() {
+                request.from = None;
+            }
+            let reply = start_source(world, 151 + u8::try_from(index).expect("refusal table"), request);
+            assert_eq!(reply, WorkOutcome::Refused { words: expected.as_bytes().into() });
+        }
+        assert_eq!(world.root.deployment().tasks, before);
+        assert_eq!(world.writes.len(), writes);
+    }
+    unread.work_answers = Some(Vec::new());
+    let before = unread.root.deployment().tasks;
+    assert_eq!(start_source(&mut unread, 151, source_request(None, PERSON_BRANCH, None)), WorkOutcome::Unread);
+    assert_eq!(unread.root.deployment().tasks, before);
+    stock.close();
+    no_diff.close();
+    unread.close();
+    no_repository.close();
+}
+
+#[test]
+fn pushed_work_never_falls_through_to_another_way_if_resolution_refuses() {
+    let ship = std::str::from_utf8(SHIP)
+        .expect("ship TOML")
+        .replace("priority = 7", "landing = { approvals = [{ role = 'owner', people = 16 }] }");
+    let mut world = two_diff_ways(b"offer = ['ship', 'land']\n", ship.as_bytes());
+    let before = world.root.deployment().tasks;
+    let answer = start_source(&mut world, 151, source_request(None, PERSON_BRANCH, None));
+    let WorkOutcome::Refused { words } = answer else { panic!("start: {answer:?}") };
+    assert!(String::from_utf8_lossy(&words).contains("requires 16 distinct known forge people"), "{words:?}");
+    assert_eq!(world.root.deployment().tasks, before);
+    let answer = start_source(&mut world, 152, source_request(Some(b"land"), PERSON_BRANCH, None));
+    assert!(matches!(answer, WorkOutcome::Started { way, .. } if way.as_ref() == b"land"));
+    world.close();
+}
+
 #[test]
 fn a_change_records_its_work_way_share_and_priority() {
     use forge_top::change_way::ChangeShare;
@@ -831,14 +1020,20 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
         assert_eq!(available.offered[index].name.as_ref(), offered.name);
         let request = start(&mut world, key, call(Some(offered.name)));
         if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
-            assert_eq!(available.offered[index].start, None);
-            let name = std::str::from_utf8(offered.name).unwrap();
-            exact_refusal(
-                request,
-                &format!(
-                    "way `{name}` is a landing exit, which only an accept starts; Project 1 offers land, change, goal, milestone"
-                ),
+            let row = &available.offered[index];
+            assert_eq!(row.start.as_deref(), Some(b"change".as_slice()));
+            assert_eq!(row.takes.as_ref(), &[forge_top::CopyExitTake::Diff]);
+            assert_eq!(
+                row.inputs.as_ref(),
+                &[
+                    Box::from(b"repository".as_slice()),
+                    Box::from(b"priority".as_slice()),
+                    Box::from(b"from".as_slice())
+                ]
             );
+            assert!(!row.default);
+            let name = std::str::from_utf8(offered.name).unwrap();
+            exact_refusal(request, &format!("way `{name}` lands code you hand in: give --from BRANCH"));
         } else {
             let (task, source, _) = started(request, offered.name);
             assert!(source.starts_with(b"stock at temper-engine "));
@@ -931,10 +1126,7 @@ fn a_projects_catalogue_decides_the_start_and_refusals() {
     let not_offered = start(&mut world, 154, call(Some(b"fast")));
     refused(not_offered.clone(), "way `fast` isn't offered in ");
     refused(not_offered, "; it offers land, fix, build, plan, quick-chat");
-    exact_refusal(
-        start(&mut world, 155, call(Some(b"land"))),
-        "way `land` is a landing exit, which only an accept starts; Project 1 offers land, fix, build, plan, quick-chat",
-    );
+    exact_refusal(start(&mut world, 155, call(Some(b"land"))), "way `land` lands code you hand in: give --from BRANCH");
     let mut request = call(Some(b"fix"));
     request.into = Some(fix);
     exact_refusal(
@@ -1151,7 +1343,7 @@ pub(crate) mod use_tools;
 pub(super) use use_tools::milestone_goal_with_relay;
 
 #[path = "work/copies.rs"]
-mod copies;
+pub(crate) mod copies;
 pub(super) use copies::accepted_goal;
 pub(super) use copies::offer_for_test;
 pub(crate) use copies::{seeded_copy_accepts, seeded_multiple_exits};

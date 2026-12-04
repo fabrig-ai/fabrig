@@ -26,6 +26,7 @@ fn resolve(world: &World, names: &mut List<forge::Name>) -> Result<Box<[tasks::H
         &[],
         false,
         &[COPY_SYMBOL],
+        None,
         names,
     )
 }

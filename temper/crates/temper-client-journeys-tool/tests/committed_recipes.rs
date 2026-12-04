@@ -1,12 +1,123 @@
 //! Checks of the committed QA setups (tools/repository-step/design.md, 3).
 
 use skein_scratch::paths::workspace;
-use temper_client_journeys_tool::repository;
+use temper_client_journeys_tool::{
+    line::{Line, Record},
+    recipe::{Chain, SETUPS, Source, WalkLine},
+    repository,
+};
+use temper_client_tools::{jig::call::Parsed, table};
 use temper_recordings::{b0, b1};
 
 #[test]
 fn committed_qa_recipes_read_chain_and_end_on_their_own_checks() {
     repository::committed_qa_recipes_read_chain_and_end_on_their_own_checks(&workspace());
+}
+
+#[test]
+fn handed_work_recipes_keep_their_source_key_and_checks() {
+    const LANDED: &str = "ctl change show 1 --until landed --timeout 900";
+    const HISTORY: &str = "ctl landing history --project Hello --change 1";
+    const PULL: &str = "ctl change show 1 --until pull --timeout 600";
+    const INBOX: &str = "ctl inbox --until waiting --timeout 300";
+    let setups = workspace().join(SETUPS);
+    for (name, from, key, text, controls, waits, checks) in [
+        (
+            "ctl-landed",
+            "qa-landing-check",
+            "qa-land-2",
+            "Landing check",
+            &["--as-allowed"][..],
+            &[][..],
+            &[LANDED, HISTORY][..],
+        ),
+        (
+            "hello-own-ways",
+            "qa-own-ways",
+            "qa-own-ways-1",
+            "Own ways",
+            &["--as-allowed"][..],
+            &[][..],
+            &[LANDED, HISTORY, "ctl way list --project Hello"][..],
+        ),
+        (
+            "so-asked",
+            "qa-so",
+            "qa-so-1",
+            "Checks in .temper",
+            &["--as-allowed"][..],
+            &[][..],
+            &[PULL, INBOX, "ctl waits --project Hello --kind sign-off", "ctl task show 3"][..],
+        ),
+        (
+            "so-signed",
+            "qa-so",
+            "qa-so-1",
+            "Checks in .temper",
+            &["--as-allowed"][..],
+            &[PULL, INBOX, "ctl task take 3 --key qa-so-take", "ctl task answer 3 --rev 0 --approve "][..],
+            &[LANDED, "ctl waits --project Hello"][..],
+        ),
+        (
+            "turn-a-latched",
+            "qa/turn-a",
+            "open-a",
+            "Write turn-a.txt",
+            &["--repository", "work/hello", "--budget", "400"][..],
+            &[
+                "ctl change show 4 --until pull --timeout 240s",
+                r#"ctl task amend 4 --rev 0 --dependency 2 "Wait for the batch latch" --key keep-a"#,
+                r#"ctl task message 5 "Approve now" --key approve-a"#,
+                "ctl task show 5 --until ended --timeout 300s",
+                r#"ctl task message 6 "Approve now" --key approve-a2"#,
+                "ctl task show 6 --until ended --timeout 300s",
+            ][..],
+            &["ctl task show 4", "ctl change show 4", "ctl landing list --project Hello"][..],
+        ),
+    ] {
+        let chain = Chain::read(&setups, name).unwrap_or_else(|why| panic!("{name}: {why}"));
+        let own: Vec<_> = chain
+            .lines(None)
+            .expect("walkable chain")
+            .into_iter()
+            .filter(|line| matches!(&line.source, Source::Recipe { name: member, .. } if member == name))
+            .collect();
+        let mut argv = vec!["work", "start", "--project", "Hello", "--from", from];
+        argv.extend_from_slice(controls);
+        argv.extend_from_slice(&["--key", key, text]);
+        let after_start = &own[work_start_index(&own, &argv) + 1..];
+        assert_eq!(after_start.len(), waits.len() + checks.len(), "{name}");
+        for (line, expected) in after_start.iter().zip(waits) {
+            assert!(line.line.starts_with(expected.as_bytes()), "{}: expected {expected}", line.source);
+        }
+        let restored = chain.lines(Some(name)).expect("restored check");
+        assert_eq!(restored, after_start[waits.len()..], "{name} checks without starting work again");
+        assert_eq!(
+            restored.iter().map(|line| line.line.as_ref()).collect::<Vec<_>>(),
+            checks.iter().map(|check| check.as_bytes()).collect::<Vec<_>>(),
+            "{name} waits for the intended state"
+        );
+    }
+}
+
+fn work_start_index(lines: &[WalkLine], expected: &[&str]) -> usize {
+    let mut start = None;
+    for (index, line) in lines.iter().enumerate() {
+        let parsed = Line::parse(&line.line).expect("walk line");
+        if let Record::Ctl(args) = parsed.record() {
+            let args: Vec<_> = args.iter().map(AsRef::as_ref).collect();
+            let Parsed::Call { call, json: false } =
+                table::parse(&args).unwrap_or_else(|why| panic!("{}: ctl grammar: {why:?}", line.source))
+            else {
+                panic!("{}: expected a ctl call", line.source)
+            };
+            if call.tool == table::WORK_START_AT {
+                assert_eq!(args, expected.iter().map(|arg| arg.as_bytes()).collect::<Vec<_>>(), "{}", line.source);
+                assert!(start.replace(index).is_none(), "{} starts work a second time", line.source);
+            }
+        }
+    }
+    start.expect("one work start")
 }
 
 #[test]

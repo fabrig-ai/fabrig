@@ -183,24 +183,23 @@ impl Watching {
 fn standing(copy: &w::CopyAnswer, number: u32) -> Option<&w::StandingOffer> {
     if let Some(offer) = &copy.offer
         && offer.number == number
+        && offer.way.is_some()
     {
         return Some(offer);
     }
     for offer in &copy.offers {
-        if offer.number == number {
+        if offer.number == number && offer.way.is_some() {
             return Some(offer);
         }
     }
     None
 }
 
+#[expect(clippy::manual_find, reason = "step code scans exits by name without a closure")]
 fn exit<'a>(copy: &'a w::CopyAnswer, offer: &w::StandingOffer) -> Option<&'a w::ChatExit> {
+    let way = offer.way.as_ref()?;
     for exit in &copy.exits {
-        let fits = match &offer.way {
-            Some(way) => way == &exit.name,
-            None => exit.kind == w::ExitKind::Landing,
-        };
-        if fits {
+        if way == &exit.name {
             return Some(exit);
         }
     }

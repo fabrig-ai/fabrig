@@ -586,6 +586,23 @@ fn creation_holdings(
     symbols: &[people::Symbol],
 ) {
     let parent_lineage = core.tasks.parent_lineage(parent);
+    let recipes = match &new.recipes {
+        Some(recipes) => Some(recipes.as_ref()),
+        None if new.recipe.is_some() => match parent {
+            Some(parent) => core.tasks.work(parent),
+            None => None,
+        },
+        None => None,
+    };
+    let mut work_numbers = List::uncapped();
+    if let Some(recipes) = recipes {
+        for parameter in &recipes.parameters {
+            if let tasks::Parameter::Number { .. } = parameter {
+                work_numbers.push(parameter.clone()).expect("bounded work parameters");
+            }
+        }
+    }
+    let work_numbers = work_numbers.into_boxed();
     for &connector in core.config.resource_recipients() {
         let mut named = List::with_capacity(u32::try_from(symbols.len()).expect("bounded member symbols"));
         for symbol in symbols {
@@ -602,6 +619,7 @@ fn creation_holdings(
                 number: new.number,
                 executor,
                 spec: new.spec.clone(),
+                work_numbers: work_numbers.clone(),
                 tracked: new.tracked.is_some(),
                 parent_lineage: parent_lineage.clone(),
                 symbols: named.into_boxed(),

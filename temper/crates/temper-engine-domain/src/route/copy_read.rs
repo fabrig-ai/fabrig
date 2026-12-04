@@ -126,15 +126,9 @@ pub(super) fn answered(
                 Ok(value) => value,
                 Err(why) => return deliver(domain, env, decision, to, Err(why)),
             };
-            let Some((mut view, change)) = copies::view(
-                &domain.forge,
-                &domain.work_settings,
-                &domain.models,
-                env,
-                row,
-                root,
-                copies::hold_words(facts.as_deref()),
-            ) else {
+            let Some((mut view, change)) =
+                copies::view(&domain.forge, env, row, root, copies::hold_words(facts.as_deref()))
+            else {
                 return deliver(domain, env, decision, to, Ok(None));
             };
             let person = copy::holder_person(&domain.forge, task, row);

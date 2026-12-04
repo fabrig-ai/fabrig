@@ -766,6 +766,11 @@ impl Domain {
             return Some(crate::Answered::WaysRefused { faults: faults.clone(), past: *past });
         }
         match self.application_outcome(token) {
+            Some(crate::ApplicationOutcome::WaysWriting(row)) => match &row.problem {
+                Some(words) => Some(ways_failure(words)),
+                None => None,
+            },
+            Some(crate::ApplicationOutcome::WaysWriteFailed(row)) => Some(ways_failure(&row.words)),
             Some(crate::ApplicationOutcome::Work(answer)) => Some(crate::Answered::Work(answer.clone())),
             Some(crate::ApplicationOutcome::Follow(words)) => Some(crate::Answered::Follow(words.clone())),
             Some(crate::ApplicationOutcome::MakeKept) => Some(crate::Answered::Make(crate::MakeAnswer::Kept)),
@@ -774,6 +779,7 @@ impl Domain {
             }
             Some(
                 outcome @ (crate::ApplicationOutcome::Opened { .. }
+                | crate::ApplicationOutcome::WaysPushed(_)
                 | crate::ApplicationOutcome::OpenRefused(_)
                 | crate::ApplicationOutcome::OfferLanding { .. }
                 | crate::ApplicationOutcome::OfferStarted { .. }
@@ -3728,6 +3734,7 @@ fn saved_work(d: &mut Domain, env: &Env<Limits>, task: u64, branches: &[Name], o
         let row = Hold {
             beside: None,
             caught_up: None,
+            start_head: None,
             dot_goal: crate::DotGoal::Unrecorded,
             design_writers: Box::new([]),
             name: name.clone(),
@@ -3981,6 +3988,7 @@ fn hold(
         Some(row) => {
             if row.task != task {
                 row.caught_up = None;
+                row.start_head = None;
             }
             row.task = task;
             row.writer = writer;
@@ -3995,6 +4003,7 @@ fn hold(
             beside: None,
             drift,
             caught_up: None,
+            start_head: None,
             dot_goal: crate::DotGoal::Unrecorded,
         },
     };
@@ -8847,6 +8856,10 @@ fn change_write(
             Some(skein_forge::api::Write::Merge { number: row.pull?, head, how: skein_forge::api::MergeHow::Style })
         }
     }
+}
+
+fn ways_failure(words: &[u8]) -> crate::Answered {
+    crate::Answered::WaysRefused { faults: Box::new([words.into()]), past: 0 }
 }
 
 fn settled_account(d: &Domain, entry: u64, outcome: skein_forge_client::Outcome) -> Option<crate::EffectAccount> {

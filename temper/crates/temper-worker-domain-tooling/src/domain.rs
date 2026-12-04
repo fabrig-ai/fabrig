@@ -180,7 +180,10 @@ fn start(domain: &mut Domain, env: &Env<Limits>, run: Run, out: &mut Queue<Reque
         refuse(run.owner, b"kind not entered", out);
         return;
     };
-    let own = (run.kind == JobKind(1) || run.kind == crate::HEAD_KIND || run.kind == crate::WRITE_KIND)
+    let own = (run.kind == JobKind(1)
+        || run.kind == crate::HEAD_KIND
+        || run.kind == crate::WRITE_KIND
+        || run.kind == crate::PUBLISH_WAYS_KIND)
         && run.spec.command.is_empty();
     let limits = &env.limits;
     let why = if !within(&run.spec.request, limits.file_bytes) || !within(&run.spec.request, kind.bound.spec) {

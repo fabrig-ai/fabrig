@@ -35,3 +35,17 @@ fn write_jobs_refuse_malformed_requests_before_checkout() {
 fn write_jobs_require_one_writable_repository_at_the_expected_tip() {
     write::invalid_items().expect("worker answer and operator evidence name the condition");
 }
+
+#[test]
+fn publish_ways_overlays_the_pin_and_creates_only_after_admission() {
+    use write::Publication::{AdmissionLost, AtProposal, Denied, Fresh, Identical, MovedBase, Refused, WrongAnswer};
+    for case in [Fresh, Identical, MovedBase, AtProposal, Denied, WrongAnswer, AdmissionLost, Refused] {
+        let _receipt = write::publication(341, case, std::convert::identity, |_, done| done)
+            .unwrap_or_else(|error| panic!("{case:?}: {error}"));
+    }
+}
+
+#[test]
+fn publish_ways_rejects_assignments_without_its_exact_authority() {
+    write::invalid_publication().expect("publication workspace and paths are checked before checkout");
+}

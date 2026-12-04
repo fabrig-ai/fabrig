@@ -191,6 +191,8 @@ fn assign(
     let checked =
         if (!items.repositories.is_empty() || items.documents.is_some()) && assignment.assignment.workspace.is_none() {
             Err(&b"workstream"[..])
+        } else if crate::assignment::has_publication(&items) {
+            Err(b"create-only access requires publish ways".as_slice())
         } else if crate::assignment::has_prefixes(&items) {
             Err(b"prefixes require temper prepare".as_slice())
         } else {
@@ -486,6 +488,9 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
 /// One of the checkout's requests: out to io, or to the host.
 fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Request, out: &mut Queue<Request>) {
     match request {
+        checkout::Request::CheckOfferWay { client, hold, repository, branch, way } => {
+            crate::push_admission::check_offer_way(domain, env, client, hold, repository, branch, way, out);
+        }
         checkout::Request::AdmitPush { client, hold, repository, branch, expected, commit, admission } => {
             crate::push_admission::start(
                 domain, env, client, hold, repository, branch, expected, commit, admission, out,

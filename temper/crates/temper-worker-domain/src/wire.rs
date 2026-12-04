@@ -42,6 +42,17 @@ pub enum Verdict {
 pub enum Ask {
     Reds,
     Results(CheckResults),
+    CheckOfferWay {
+        tag: u64,
+        branch: Box<[u8]>,
+        way: Option<Box<[u8]>>,
+    },
+    AdmitPublication {
+        tag: u64,
+        branch: Box<[u8]>,
+        base: [u8; 32],
+        commit: [u8; 32],
+    },
     Admit {
         tag: u64,
         branch: Box<[u8]>,
@@ -90,6 +101,7 @@ pub enum Answer {
     Landed,
     Unlanded,
     Admitted,
+    PublicationAdmitted,
     Unadmitted { words: Box<[u8]> },
     Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
     Reds { reds: Box<[Red]> },
@@ -129,6 +141,13 @@ pub struct JobSpec {
 pub struct FinishRequest {
     pub hook: bool,
     pub push: bool,
+}
+
+/// The publish ways job's typed receipt, encoded by the worker service.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Publication {
+    Pushed { commit: [u8; 32] },
+    Exists,
 }
 
 /// The finish job's typed answer, encoded by the worker service.
@@ -271,6 +290,9 @@ pub enum Access {
         offer: Option<Target>,
     },
     ReadOnly,
+    CreateOnly {
+        branch: Box<[u8]>,
+    },
     /// Ordered branches that a prepare may create, and no others.
     Prefixes {
         branches: Box<[Box<[u8]>]>,

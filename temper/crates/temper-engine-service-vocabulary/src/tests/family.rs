@@ -13,50 +13,135 @@ const REPLY: ReplyTo = ReplyTo::new(Token::new(19));
 const REQUEST_KEY: [u8; 16] = [5; 16];
 const WATCHER: Token = Token::new(7);
 fn forge_request(record: &w::Requesting) -> root::Event {
+    forge_request_bytes(wire::requesting(record)).unwrap()
+}
+
+fn forge_request_bytes(record: Box<[u8]>) -> Result<root::Event, Box<kit::Event>> {
     family::to_root(
         &jig_protocol_config::Directories::working(),
-        exchange(wire::FORGE, wire::CLIENT_VERSION, wire::requesting(record)),
+        exchange(wire::FORGE, wire::CLIENT_VERSION, record),
         &fixtures::forge_table(&[]),
         None,
         &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
         None,
         &w::CEILINGS,
     )
-    .unwrap()
+}
+
+fn start_request(deadline: w::WorkDeadline, from: Option<w::WorkFrom>) -> w::Requesting {
+    w::Requesting {
+        request: w::Request::StartWork(w::StartWork {
+            project: 7,
+            way: Some(b"ship".as_slice().into()),
+            words: b"Fix the docs".as_slice().into(),
+            repository: Some(w::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() }),
+            into: Some(11),
+            from,
+            budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: Some(250) })),
+            deadline: Some(deadline),
+            priority: Some(4),
+            llm: Some(w::WorkLlm { model: Some(b"model".as_slice().into()), effort: None, speed: None }),
+            ci: Some(false),
+            up_to_date: Some(true),
+            approvals: Some(List::from_boxed(Box::new([w::WorkApproval {
+                role: 0,
+                people: 1,
+                freshness: w::WorkFreshness::Exact,
+            }]))),
+            after: List::from_boxed(Box::new([9, 7, 9])),
+        }),
+    }
 }
 
 #[test]
-fn start_work_wire_preserves_after_and_explicit_deadline_overrides() {
+fn start_work_wire_preserves_source_and_other_inputs() {
     let at = skein_lib::Wall::from_nanos(1_793_797_200_000_000_000);
-    for (deadline, expected) in [
-        (w::WorkDeadline::At(w::WorkDeadlineAt { at: at.as_nanos() }), ways::WorkDeadline::At(at)),
-        (w::WorkDeadline::None, ways::WorkDeadline::None),
+    let branch = b"topic".as_slice();
+    for (deadline, expected, source) in [
+        (w::WorkDeadline::At(w::WorkDeadlineAt { at: at.as_nanos() }), ways::WorkDeadline::At(at), None),
+        (w::WorkDeadline::None, ways::WorkDeadline::None, Some((branch, None))),
+        (w::WorkDeadline::None, ways::WorkDeadline::None, Some((branch, Some([b'a'; 40].as_slice())))),
+        (w::WorkDeadline::None, ways::WorkDeadline::None, Some((branch, Some([b'b'; 64].as_slice())))),
     ] {
-        let event = forge_request(&w::Requesting {
-            request: w::Request::StartWork(w::StartWork {
-                project: 7,
-                way: None,
-                words: b"Fix the docs".as_slice().into(),
-                repository: None,
-                into: Some(11),
-                budget: None,
-                deadline: Some(deadline),
-                priority: None,
-                llm: None,
-                ci: None,
-                up_to_date: None,
-                approvals: None,
-                after: List::from_boxed(Box::new([9, 7, 9])),
+        let from = match source {
+            Some((branch, at)) => Some(w::WorkFrom {
+                branch: branch.into(),
+                at: match at {
+                    Some(at) => Some(at.into()),
+                    None => None,
+                },
             }),
-        });
-        let root::Event::Party(root::PartyInput::Application { request: root::Application::StartWork(start), .. }) =
-            event
-        else {
-            panic!("work start");
+            None => None,
         };
+        let event = forge_request(&start_request(deadline, from));
+        let root::Event::Party(root::PartyInput::Application {
+            request: root::Application::StartWork(start),
+            reply_to,
+            sign_in,
+            key,
+            digest,
+            ..
+        }) = event
+        else {
+            panic!("work start")
+        };
+        assert_eq!((reply_to, sign_in, key, digest), (REPLY, 3, REQUEST_KEY, [7; 32]));
+        assert_eq!(start.project, 7);
+        assert_eq!(start.way.as_deref(), Some(b"ship".as_slice()));
+        assert_eq!(start.words.as_ref(), b"Fix the docs");
+        let repo = start.repository.as_ref().unwrap();
+        assert_eq!((repo.owner.as_ref(), repo.name.as_ref()), (b"org".as_slice(), b"repo".as_slice()));
         assert_eq!(start.into, Some(11));
+        let received = match &start.from {
+            Some(from) => Some((from.branch.as_ref(), from.at.as_deref())),
+            None => None,
+        };
+        assert_eq!(received, source);
         assert_eq!(start.after.as_ref(), &[9, 7, 9]);
-        assert_eq!(start.values.deadline, Some(expected));
+        assert_eq!(
+            start.values,
+            ways::WorkValues {
+                budget: Some(jig_domain_core::tasks::TemplateBudget::AsAllowed { cap: Some(250) }),
+                deadline: Some(expected),
+                priority: Some(4),
+                llm: None,
+                ci: Some(false),
+                up_to_date: Some(true),
+                approvals: Some(Box::new([root::WorkApproval {
+                    role: 0,
+                    people: 1,
+                    freshness: root::WorkFreshness::Exact
+                }])),
+            }
+        );
+        assert_eq!(start.llm.unwrap().model.as_deref(), Some(b"model".as_slice()));
+    }
+}
+
+#[test]
+fn a_malformed_work_source_never_becomes_an_application_request() {
+    const SHA1_HEX: usize = 40;
+    let topic = b"topic".as_slice();
+    for (branch, at, truncate) in [
+        (topic, [b'a'; SHA1_HEX].as_slice(), true),
+        (b"".as_slice(), [b'a'; SHA1_HEX].as_slice(), false),
+        (topic, [b'a'; SHA1_HEX - 1].as_slice(), false),
+        (topic, [b'A'; SHA1_HEX].as_slice(), false),
+        (topic, [b'z'; SHA1_HEX].as_slice(), false),
+    ] {
+        let from = w::WorkFrom { branch: branch.into(), at: Some(at.into()) };
+        let record = wire::requesting(&start_request(w::WorkDeadline::None, Some(from)));
+        let bytes = if truncate {
+            let (_, rest) = record.split_last().expect("the request has bytes");
+            rest.into()
+        } else {
+            record
+        };
+        let refusal = forge_request_bytes(bytes).expect_err("a malformed source is not a request");
+        let kit::Event::Application(kit::FromApplication::Undecodable { to }) = *refusal else {
+            panic!("expected a wire refusal: {refusal:?}")
+        };
+        assert_eq!(to, REPLY);
     }
 }
 
@@ -92,7 +177,12 @@ fn ways_wire_reports_the_start_executor_and_its_inputs() {
         offered: Box::new([root::OfferedWorkWay {
             name: b"fix".as_slice().into(),
             start: Some(b"change".as_slice().into()),
-            inputs: Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()]),
+            inputs: Box::new([
+                b"repository".as_slice().into(),
+                b"priority".as_slice().into(),
+                b"from".as_slice().into(),
+            ]),
+            takes: Box::new([forge::CopyExitTake::Words, forge::CopyExitTake::Diff]),
             headline: b"Fix".as_slice().into(),
             line: None,
             default: true,
@@ -104,48 +194,25 @@ fn ways_wire_reports_the_start_executor_and_its_inputs() {
     let ways = w::Ways::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
     let offered = ways.offered.get(0).unwrap();
     assert_eq!(offered.start.as_deref(), Some(b"change".as_slice()));
-    assert_eq!(offered.inputs.as_slice(), [Box::from(b"repository".as_slice()), Box::from(b"priority".as_slice())]);
+    assert_eq!(
+        offered.inputs.as_slice(),
+        [Box::from(b"repository".as_slice()), Box::from(b"priority".as_slice()), Box::from(b"from".as_slice())]
+    );
+    assert_eq!(offered.takes.as_slice(), [w::ExitTake::Words, w::ExitTake::Diff]);
 }
 
 #[test]
-fn opening_wire_preserves_the_request_and_its_typed_outcomes() {
-    for (budget, expected_budget) in [
-        (w::OpenBudget::Amount(w::OpenAmount { amount: 500 }), forge::OpenBudget::Amount(500)),
-        (w::OpenBudget::AsAllowed, forge::OpenBudget::AsAllowed),
-    ] {
-        let input = w::OpenChange {
-            project: 7,
-            repository: Some(w::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() }),
-            branch: b"docs/x".as_slice().into(),
-            at: Some(Box::new([b'a'; 40])),
-            into: Some(b"release".as_slice().into()),
-            title: b"Fix the docs".as_slice().into(),
-            body: Some(b"Keep examples.".as_slice().into()),
-            budget,
-        };
-        let event = forge_request(&w::Requesting { request: w::Request::OpenChange(input) });
-        let root::Event::Party(root::PartyInput::Application { request, reply_to, sign_in, key, digest, .. }) = event
-        else {
-            panic!("opening")
-        };
-        assert_eq!((reply_to, sign_in, key, digest), (REPLY, 3, REQUEST_KEY, [7; 32]));
-        assert_eq!(
-            request,
-            root::Application::OpenChange(forge::OpenChange {
-                project: 7,
-                repository: Some(forge::DraftRepository {
-                    owner: b"org".as_slice().into(),
-                    name: b"repo".as_slice().into()
-                }),
-                branch: b"docs/x".as_slice().into(),
-                at: Some(Box::new([b'a'; 40])),
-                into: Some(b"release".as_slice().into()),
-                title: b"Fix the docs".as_slice().into(),
-                body: Some(b"Keep examples.".as_slice().into()),
-                budget: expected_budget,
-            })
-        );
-    }
+fn retired_opening_never_reaches_application_dispatch() {
+    let old = b"\x00\x2f\x18\x00\x00\x00\x01\0\x00\x00\x00\x06docs/x\0\0\x00\x00\x00\x03Fix\0\x01";
+    let refusal = forge_request_bytes(old.as_slice().into()).expect_err("no application for the retired request");
+    let kit::Event::Application(kit::FromApplication::Undecodable { to }) = *refusal else {
+        panic!("expected a wire refusal: {refusal:?}");
+    };
+    assert_eq!(to, REPLY);
+}
+
+#[test]
+fn opening_answers_remain_readable_for_saved_and_historical_outcomes() {
     assert_eq!(
         encoded(Some(forge::ApplicationOutcome::Opened { task: 81 })),
         w::Outcome::Opened(w::Opened { task: 81 })
@@ -1629,7 +1696,6 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::StartWork(_)
                         | root::Application::StartChat(_)
                         | root::Application::MoveWork { .. }
-                        | root::Application::OpenChange(_)
                         | root::Application::WriteWays(_)
                         | root::Application::Attend(_)
                         | root::Application::AcceptOffer(_)
@@ -3468,6 +3534,7 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         gallery: Box::default(),
         writing: None,
         own_ways: false,
+        written_default: None,
     }
 }
 
@@ -3973,6 +4040,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         gallery,
         writing: Some(ways::WaysWriting { task: u64::MAX, title: repeated(b't', w::CEILINGS.ways_writing_title) }),
         own_ways: true,
+        written_default: None,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();

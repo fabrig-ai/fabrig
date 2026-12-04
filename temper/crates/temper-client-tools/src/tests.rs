@@ -21,8 +21,8 @@ mod forge_link;
 
 mod repositories;
 
+mod accept_offer;
 mod change;
-mod change_open;
 mod checkpoint;
 
 mod words;

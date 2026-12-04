@@ -326,6 +326,7 @@ const PROPERTIES: &[(Role, Property, &str)] = &[
         r#"<details data-node="1" data-folds-away=""><summary></summary></details>"#,
     ),
     (Role::Form, Property::State(State::FoldsAway), r#"<form data-node="1" data-folds-away=""></form>"#),
+    (Role::Dialog, Property::State(State::FoldsAway), r#"<dialog data-node="1" closedby="any"></dialog>"#),
     (
         Role::Button,
         Property::State(State::ToLogEnd),

@@ -1,0 +1,144 @@
+use super::*;
+use crate::viewport::{self, Effect, Entry};
+use skein_ui_web::history::History;
+
+const LIST: &[u8] = b"/projects/3/tasks";
+const SHEET: &[u8] = b"/projects/3/tasks?task=19";
+const NEXT_SHEET: &[u8] = b"/projects/3/tasks?task=20";
+const UNCLEAN_SHEET: &[u8] = b"/projects/3/tasks?task=19&x=1";
+const FULL: &[u8] = b"/tasks/19";
+const OTHER_PROJECT: &[u8] = b"/projects/4/tasks";
+const VISIBLE: (f64, f64) = (4.0, 320.0);
+const RECORDED: (f64, f64) = (10.0, 120.0);
+
+type Position = (f64, f64);
+
+struct World {
+    host: Host,
+    page: Page<'static>,
+    history: History,
+}
+
+struct Draw {
+    entry: Option<Entry>,
+    checkpoint: Option<Position>,
+    scroll: Option<Position>,
+    effects: &'static [Effect],
+}
+
+impl World {
+    fn at(path: &[u8]) -> Self {
+        let host = fixture_at(path);
+        let page = page(&host.bounds.tree, Primary::Control);
+        let mut world = Self { host, page, history: History::default() };
+        world.patch();
+        world
+    }
+
+    fn patch(&mut self) {
+        self.host.draw(&mut self.page, &mut Vec::new());
+    }
+
+    fn go(&mut self, to: &[u8]) -> Draw {
+        let Place::Address(address) = parse(to) else { panic!("a page's address") };
+        self.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::Go { address }) });
+        self.report(Report::Start)
+    }
+
+    fn pop(&mut self, to: &[u8]) -> Draw {
+        let path = self.history.gone_to(to, RECORDED);
+        self.report(Report::Place { path })
+    }
+
+    fn report(&mut self, report: Report) -> Draw {
+        let duties = self.host.report(report);
+        let entry = viewport::entry(duties.show, duties.viewport);
+        let checkpoint = match &entry {
+            Some(Entry::Show { keep: true, .. } | Entry::Checkpoint) => Some(self.history.keep(VISIBLE)),
+            Some(Entry::Show { keep: false, .. }) | None => None,
+        };
+        self.patch();
+        let effects = duties.viewport.unwrap_or(Viewport::Restore).after_patches();
+        let mut scroll = None;
+        for effect in effects {
+            match effect {
+                Effect::Top => scroll = Some((0.0, 0.0)),
+                Effect::Restore => scroll = self.history.take_scroll().or(scroll),
+                Effect::Heading { .. } | Effect::CancelHeading => {}
+            }
+        }
+        Draw { entry, checkpoint, scroll, effects }
+    }
+}
+
+#[test]
+fn a_sheet_link_pushes_without_moving_the_list() {
+    // The second row starts directly at the sheet: there is no entry to go back to.
+    for (from, to) in [(LIST, SHEET), (SHEET, LIST), (SHEET, NEXT_SHEET)] {
+        let mut world = World::at(from);
+        let Draw { entry, checkpoint, scroll, effects } = world.go(to);
+        assert_eq!(print(world.host.root.pages().address()).as_ref(), to);
+        assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: true }));
+        assert_eq!(checkpoint, Some(VISIBLE));
+        assert_eq!(scroll, None);
+        assert_eq!(effects, &[Effect::CancelHeading]);
+    }
+}
+
+#[test]
+fn back_and_forward_checkpoint_instead_of_restoring_the_sheet_entry() {
+    let mut world = World::at(SHEET);
+    for to in [LIST, SHEET] {
+        let Draw { entry, checkpoint, scroll, effects } = world.pop(to);
+        assert_eq!(print(world.host.root.pages().address()).as_ref(), to);
+        assert_eq!(entry, Some(Entry::Checkpoint));
+        assert_eq!(checkpoint, Some(VISIBLE));
+        assert_eq!(scroll, None);
+        assert_eq!(effects, &[Effect::CancelHeading]);
+    }
+    assert_eq!(world.report(Report::Start).scroll, None, "no restore leaks to the next draw");
+}
+
+#[test]
+fn a_page_link_after_a_kept_pop_starts_at_the_top() {
+    for to in [FULL, OTHER_PROJECT] {
+        let mut world = World::at(LIST);
+        world.pop(SHEET);
+        let Draw { entry, checkpoint, scroll, effects } = world.go(to);
+        assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: false }));
+        assert_eq!(checkpoint, None);
+        assert_eq!(scroll, Some((0.0, 0.0)));
+        assert!(effects.contains(&Effect::Heading { new_page: true }));
+    }
+}
+
+#[test]
+fn a_page_traversal_outside_the_census_restores_its_entry() {
+    for to in [FULL, OTHER_PROJECT] {
+        let mut world = World::at(LIST);
+        world.go(SHEET);
+        let Draw { entry, checkpoint, scroll, .. } = world.pop(to);
+        assert_eq!(entry, None);
+        assert_eq!(checkpoint, None);
+        assert_eq!(scroll, Some(RECORDED));
+    }
+}
+
+#[test]
+fn a_kept_pop_still_canonicalizes_the_destination_in_place() {
+    let mut world = World::at(LIST);
+    let Draw { entry, checkpoint, scroll, effects } = world.pop(UNCLEAN_SHEET);
+    assert_eq!(entry, Some(Entry::Show { path: SHEET.into(), replace: true, keep: true }));
+    assert_eq!((checkpoint, scroll), (Some(VISIBLE), None));
+    assert_eq!(effects, &[Effect::CancelHeading]);
+}
+
+#[test]
+fn a_page_return_is_not_a_kept_sheet_pop() {
+    let mut world = World::at(LIST);
+    let path = world.history.shown(UNCLEAN_SHEET, true).expect("kept page returns");
+    let Draw { entry, checkpoint, scroll, effects } = world.report(Report::Returned { path });
+    assert_eq!(entry, Some(Entry::Show { path: SHEET.into(), replace: true, keep: false }));
+    assert_eq!((checkpoint, scroll), (None, None));
+    assert_eq!(effects, &[Effect::Heading { new_page: false }, Effect::Restore]);
+}

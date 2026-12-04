@@ -111,6 +111,7 @@ pub struct Joint {
     lose_answers: u32,
     lost_answer: Option<(ClientId, Token)>,
     hosting: BTreeMap<u64, u64>,
+    held_cancel: Option<HeldCancel>,
     pub(crate) seed: u64,
     now: Time,
     last_commit: u64,
@@ -133,6 +134,12 @@ enum LandingMode {
 enum ReplyScript {
     AtOnce(&'static [u8]),
     Pieces(&'static [&'static [u8]]),
+}
+
+struct HeldCancel {
+    run: Token,
+    attempt: Token,
+    channel: Option<Token>,
 }
 
 struct HeldReply {
@@ -1974,6 +1981,7 @@ impl Joint {
             lose_answers: 0,
             lost_answer: None,
             hosting: BTreeMap::new(),
+            held_cancel: None,
             seed,
             now: Time::ZERO,
             last_commit,
@@ -2757,6 +2765,22 @@ impl Joint {
             }
         }
     }
+    /// Leave just this attempt closing until the scripted worker sends its terminal.
+    pub fn hold_cancel(&mut self, task: u64, attempt: u64) {
+        assert!(self.held_cancel.is_none());
+        self.held_cancel = Some(HeldCancel { run: Token::new(task), attempt: Token::new(attempt), channel: None });
+    }
+
+    pub fn finish_cancel(&mut self) {
+        let cancel = self.held_cancel.take().expect("scripted cancellation");
+        self.answer_cancel(cancel.channel.expect("worker received the cancellation"), cancel.run, cancel.attempt);
+        self.drain();
+    }
+
+    fn answer_cancel(&mut self, channel: Token, run: Token, attempt: Token) {
+        self.engine.answer(channel, run.raw(), attempt.raw(), 0, jig_domain_tasks::End::Parked, engine::Parts::none());
+    }
+
     fn drain(&mut self) {
         self.settle();
         for models in std::mem::take(&mut self.engine.protocol.catalogues) {
@@ -2777,14 +2801,13 @@ impl Joint {
                 &delivery
             {
                 self.hosting.remove(&run.raw());
-                self.engine.answer(
-                    *channel,
-                    run.raw(),
-                    attempt.raw(),
-                    0,
-                    jig_domain_tasks::End::Parked,
-                    engine::Parts::none(),
-                );
+                if let Some(held) = &mut self.held_cancel
+                    && (held.run, held.attempt) == (*run, *attempt)
+                {
+                    assert!(held.channel.replace(*channel).is_none());
+                } else {
+                    self.answer_cancel(*channel, *run, *attempt);
+                }
             }
             if self.park_runs
                 && let engine::Delivery::Assigned { assignment, .. } = &delivery

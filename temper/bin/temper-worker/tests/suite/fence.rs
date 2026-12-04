@@ -192,6 +192,7 @@ fn assignment() -> wire::Assignment {
         workstream: 1,
         items: items(&v1::Items {
             offer_answers: false,
+            check_offer_way: false,
             read_goals: false,
             documents: None,
             repositories,

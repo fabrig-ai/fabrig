@@ -51,7 +51,6 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         Application::Forge(forge::Ask::MakeRepository { into: Some(into), .. }) => {
             people::ApplicationScope::Project(into.project)
         }
-        Application::OpenChange(call) => people::ApplicationScope::Project(call.project),
         Application::WriteWays(batch) => people::ApplicationScope::Project(batch.project),
         Application::AcceptOffer(call) => people::ApplicationScope::Project(call.project),
         Application::StartWork(call) => people::ApplicationScope::Project(call.project),
@@ -90,7 +89,6 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             None
         }
         Application::Checkpoint
-        | Application::OpenChange(_)
         | Application::WriteWays(_)
         | Application::AcceptOffer(_)
         | Application::StartWork(_)
@@ -142,7 +140,6 @@ fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
         Application::TriageFinding(call) => super::findings::named_for(domain, call.project, &call.act),
         Application::Checkpoint
         | Application::StartChat(_)
-        | Application::OpenChange(_)
         | Application::WriteWays(_)
         | Application::Tier(_)
         | Application::Follow { .. }
@@ -186,23 +183,10 @@ pub(super) fn admitted(
             return_unused(domain, carried);
             super::checkpoints::admitted(domain, request, token, facts.deployment_role);
         }
-        Application::OpenChange(call) => {
-            super::opened::admitted(
-                domain,
-                env,
-                decision,
-                request,
-                token,
-                retention,
-                person,
-                call,
-                facts.creating_offer.as_deref(),
-            );
-        }
         Application::WriteWays(batch) => {
             return_unused(domain, carried);
             let admission = super::work::Admission { request, token, retention };
-            super::written::admitted(domain, env, decision, admission, person, *batch, facts.creating_offer.as_deref());
+            super::written::admitted(domain, env, decision, admission, person, *batch, &facts);
         }
         Application::AcceptOffer(call) => {
             let caller = domain.milestone_caller.take().expect("the accept has its original key");

@@ -1,23 +1,8 @@
 //! Section writes follow temper/docs/design/domain/agent/ask-temper.md, 3.
 use super::{DocumentFlight, heading, made};
+use crate::tests::note_limits;
 use jig_domain_core_vocabulary::{authority, notes};
 use temper_engine_domain_store::{DocumentAction as A, DocumentRefusal as R};
-
-fn limits() -> notes::Limits {
-    notes::Limits {
-        scopes: 1,
-        entries_per_scope: 1,
-        party_entries: 1,
-        party_bytes: 16,
-        pattern_bytes: 32,
-        description_bytes: 16,
-        body_bytes: 128,
-        references: 1,
-        load_rows: 1,
-        lines: 1,
-        recalled: 1,
-    }
-}
 
 #[test]
 #[expect(
@@ -32,7 +17,7 @@ fn a_document_is_made_by_section() {
     let long_body = format!("# Title\n{}", "x".repeat(120));
     let cut_heading = "x".repeat(1021);
     let cut_body = format!("# Title\n## {cut_heading}\n## Left\n");
-    let mut roomy = limits();
+    let mut roomy = note_limits();
     roomy.body_bytes = 4096;
     let rows = [
         (
@@ -40,7 +25,7 @@ fn a_document_is_made_by_section() {
             None,
             A::Write,
             b"#  New  \nBody\n\n".as_slice(),
-            limits(),
+            note_limits(),
             Ok((b"New".as_slice().into(), b"#  New  \nBody\n".as_slice().into())),
         ),
         (
@@ -48,7 +33,7 @@ fn a_document_is_made_by_section() {
             read,
             A::Write,
             b"# New\n",
-            limits(),
+            note_limits(),
             Ok((b"New".as_slice().into(), b"# New\n".as_slice().into())),
         ),
         (
@@ -56,7 +41,7 @@ fn a_document_is_made_by_section() {
             read,
             A::Append,
             b"## Three\nNext\n\n",
-            limits(),
+            note_limits(),
             Ok((
                 b"Title".as_slice().into(),
                 b"# Title\n\n## One\nOld\n\n\n## Two\nEnd\n\n## Three\nNext\n".as_slice().into(),
@@ -67,7 +52,7 @@ fn a_document_is_made_by_section() {
             Some((b"Title".as_slice(), b"# Title\n## One\nOld".as_slice())),
             A::Append,
             b"## Two\nEnd",
-            limits(),
+            note_limits(),
             Ok((b"Title".as_slice().into(), b"# Title\n## One\nOld\n\n## Two\nEnd\n".as_slice().into())),
         ),
         (
@@ -75,7 +60,7 @@ fn a_document_is_made_by_section() {
             read,
             A::Replace,
             b"##  oNE  \nNew\n",
-            limits(),
+            note_limits(),
             Ok((b"Title".as_slice().into(), b"# Title\n\n##  oNE  \nNew\n\n\n## Two\nEnd\n".as_slice().into())),
         ),
         (
@@ -83,7 +68,7 @@ fn a_document_is_made_by_section() {
             read,
             A::Replace,
             b"## Two\nNew",
-            limits(),
+            note_limits(),
             Ok((b"Title".as_slice().into(), b"# Title\n\n## One\nOld\n\n\n## Two\nNew\n".as_slice().into())),
         ),
         (
@@ -91,7 +76,7 @@ fn a_document_is_made_by_section() {
             read,
             A::Append,
             b"## Three\n```md\n## Hidden\n```\n",
-            limits(),
+            note_limits(),
             Ok((
                 b"Title".as_slice().into(),
                 b"# Title\n\n## One\nOld\n\n\n## Two\nEnd\n\n## Three\n```md\n## Hidden\n```\n".as_slice().into(),
@@ -102,34 +87,41 @@ fn a_document_is_made_by_section() {
             read,
             A::Append,
             b"## Three\n~~~md\n## Hidden\n~~~\n",
-            limits(),
+            note_limits(),
             Ok((
                 b"Title".as_slice().into(),
                 b"# Title\n\n## One\nOld\n\n\n## Two\nEnd\n\n## Three\n~~~md\n## Hidden\n~~~\n".as_slice().into(),
             )),
         ),
-        ("no title", None, A::Write, b"Body", limits(), Err(R::NoTitle)),
-        ("empty title", None, A::Write, b"#   \nBody", limits(), Err(R::NoTitle)),
-        ("work title", None, A::Write, b"# work: private", limits(), Err(R::NoTitle)),
+        ("no title", None, A::Write, b"Body", note_limits(), Err(R::NoTitle)),
+        ("empty title", None, A::Write, b"#   \nBody", note_limits(), Err(R::NoTitle)),
+        ("work title", None, A::Write, b"# work: private", note_limits(), Err(R::NoTitle)),
         (
             "title at bound",
             None,
             A::Write,
             b"# abcdefghijklmnop",
-            limits(),
+            note_limits(),
             Ok((b"abcdefghijklmnop".as_slice().into(), b"# abcdefghijklmnop\n".as_slice().into())),
         ),
-        ("title past bound", None, A::Write, long_title, limits(), Err(R::TitlePastBound { bytes: 17, bound: 16 })),
-        ("no heading", read, A::Append, b"text", limits(), Err(R::NotOneSection)),
-        ("two headings", read, A::Replace, b"## One\n## Two", limits(), Err(R::NotOneSection)),
-        ("no document append", None, A::Append, b"## One", limits(), Err(R::NoDocument)),
-        ("no document replace", None, A::Replace, b"## One", limits(), Err(R::NoDocument)),
+        (
+            "title past bound",
+            None,
+            A::Write,
+            long_title,
+            note_limits(),
+            Err(R::TitlePastBound { bytes: 17, bound: 16 }),
+        ),
+        ("no heading", read, A::Append, b"text", note_limits(), Err(R::NotOneSection)),
+        ("two headings", read, A::Replace, b"## One\n## Two", note_limits(), Err(R::NotOneSection)),
+        ("no document append", None, A::Append, b"## One", note_limits(), Err(R::NoDocument)),
+        ("no document replace", None, A::Replace, b"## One", note_limits(), Err(R::NoDocument)),
         (
             "missing section",
             read,
             A::Replace,
             b"## Missing",
-            limits(),
+            note_limits(),
             Err(R::NoSection { headings: Box::new([b"One".as_slice().into(), b"Two".as_slice().into()]), more: false }),
         ),
         (
@@ -137,7 +129,7 @@ fn a_document_is_made_by_section() {
             Some((b"Title".as_slice(), b"# Title\n```\n## Hidden\n```\n".as_slice())),
             A::Replace,
             b"## Missing",
-            limits(),
+            note_limits(),
             Err(R::NoSection { headings: Box::new([]), more: false }),
         ),
         (
@@ -148,13 +140,13 @@ fn a_document_is_made_by_section() {
             roomy,
             Err(R::NoSection { headings: Box::new([cut_heading.as_bytes().into()]), more: true }),
         ),
-        ("section there", read, A::Append, b"##  ONE  \nOther", limits(), Err(R::SectionThere)),
+        ("section there", read, A::Append, b"##  ONE  \nOther", note_limits(), Err(R::SectionThere)),
         (
             "body at bound",
             None,
             A::Write,
             bound_body.as_bytes(),
-            limits(),
+            note_limits(),
             Ok((b"Title".as_slice().into(), format!("{bound_body}\n").as_bytes().into())),
         ),
         (
@@ -162,7 +154,7 @@ fn a_document_is_made_by_section() {
             None,
             A::Write,
             long_body.as_bytes(),
-            limits(),
+            note_limits(),
             Err(R::PastBound { bytes: 129, bound: 128 }),
         ),
     ];

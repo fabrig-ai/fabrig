@@ -8,7 +8,7 @@ use jig_domain_contract::{
 };
 use skein_lib::{Decimal, List, Queue, bytes};
 use temper_engine_domain_ways::work::{
-    accept::{DelegateExit, delegate_start, offer_inputs},
+    accept::{DelegateExit, offer_inputs, offer_start},
     bounded_text,
     offers::{StartExecutor, recipe_executor},
     party, tool_refusal_words,
@@ -74,7 +74,7 @@ fn prepare(
         .repository_tag(call.project, offer.repository)
         .ok_or(forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown))?;
     let (words, mut documents) = offer_inputs(&offer.offer, &exit.takes);
-    let start = delegate_start(call, words, after);
+    let start = offer_start(call, words, after);
     let work::Member { mut delegate, symbols, .. } = match work::delegate_exit_member(
         domain,
         env.wall,

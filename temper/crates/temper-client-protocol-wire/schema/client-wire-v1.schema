@@ -173,10 +173,9 @@ record TierHeldBy { party: u64 reason: bytes 1024 }
 enum TierRefusal { no_repository, no_tier, held: TierHeldBy, not_held, words }
 record TierOutcome { refusal: option TierRefusal }
 
-# A person's own change (temper/docs/design/domain/forge/change/opened.md, 2 and 3).
+# Offer funding and written or historical opening answers.
 record OpenAmount { amount: u64 }
 enum OpenBudget { amount: OpenAmount, as_allowed }
-record OpenChange { project: u32 repository: option DraftRepository branch: bytes 1024 at: option bytes 64 into: option bytes 1024 title: bytes 256 body: option bytes 16384 budget: OpenBudget }
 record Opened { task: u64 }
 record SeveralRepositories { repositories: list 64 DraftRepository }
 record UnderPrefix { owner: bytes 1024 name: bytes 1024 prefix: bytes 1024 }
@@ -194,7 +193,8 @@ enum WorkDeadline { named, span: WorkDeadlineSpan, at: WorkDeadlineAt, none }
 record WorkLlm { model: option text 4096 = none effort: option text 32 = none speed: option text 32 = none }
 enum WorkFreshness { exact, clean }
 record WorkApproval { role: u32 = 0 people: u32 = 0 freshness: WorkFreshness = clean }
-record StartWork { project: u32 = 0 way: option text 32 = none words: text 16384 = "" repository: option DraftRepository = none into was milestone: option u64 = none budget: option WorkBudget = none deadline: option WorkDeadline = none priority: option u32 = none llm: option WorkLlm = none ci: option bool = none up_to_date: option bool = none approvals: option list 4 WorkApproval = none after: list 32 u64 = [] }
+record WorkFrom { branch: bytes 1024 at: option bytes 64 }
+record StartWork { project: u32 = 0 way: option text 32 = none words: text 16384 = "" repository: option DraftRepository = none into was milestone: option u64 = none budget: option WorkBudget = none deadline: option WorkDeadline = none priority: option u32 = none llm: option WorkLlm = none ci: option bool = none up_to_date: option bool = none approvals: option list 4 WorkApproval = none after: list 32 u64 = [] from: option WorkFrom = none }
 record MoveWork { task: u64 = 0 }
 record StartChat { project: u32 = 0 words: text 16384 = "" budget: option WorkBudget = none deadline: option WorkDeadline = none llm: option WorkLlm = none after: list 32 u64 = [] }
 record Started { task: u64 = 0 way: text 32 = "" source: text 256 = "" ignored: list 3 text 4608 = [] }
@@ -217,7 +217,8 @@ record LandRefused { task: u64 offer: u32 reason: LandRefusal }
 record BatchFile { path: text 256 text: bytes 16609 }
 record WaysBatchRead { project: u32 offer: list 64 text 32 default: option text 32 = none files: list 62 BatchFile }
 record WriteWays { batch: WaysBatchRead }
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, open_change: OpenChange, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat }
+# The reserved request tag carries no act. Keep the following request bytes stable for keyed replay.
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, reserved_24, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount, attend: Attend, write_ways: WriteWays, start_chat: StartChat }
 versioned record Requesting { request: Request }
 enum ForgeTable { forges, setup_runs }
 record ForgeFull { table: ForgeTable figure: u32 }
@@ -317,7 +318,8 @@ record WayRow { name: text 32 headline: text 120 line: option text 480 exit: opt
 enum GalleryKind { way, defaults, floor, grant }
 record GalleryRow { name: text 32 kind: GalleryKind line: text 256 needs: option text 256 files: list 8 text 256 path: option BranchPath }
 record WaysWriting { task: u64 title: bytes 256 }
-versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false }
+record WrittenDefault { key: option text 32 = none }
+versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false written_default: option WrittenDefault = none }
 # A view, read when shown (client/forge/records.md and client/pages/chat/conversation.md, 3).
 record ViewRead { project: u32 address: text 512 }
 record WayView { name: text 64 line: text 256 path: BranchPath current: bool }
@@ -422,7 +424,7 @@ versioned record LimitHoldsAnswer { rows: list 32 LimitHold next: option u64 }
 record WaysRead { project: u32 = 0 }
 record OwnWays { revision: u64 = 0 source: text 256 = "" }
 enum WaysState { unread, stock, own: OwnWays }
-record OfferedWay { name: text 32 = "" start: option text 16 = none inputs: list 2 text 16 = [] headline: text 120 = "" line: option text 160 = none default: bool = false ignored: list 8 text 480 = [] }
+record OfferedWay { name: text 32 = "" start: option text 16 = none inputs: list 3 text 16 = [] headline: text 120 = "" line: option text 160 = none default: bool = false ignored: list 8 text 480 = [] takes: list 4 ExitTake = [] }
 versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] ignored: list 8 text 480 = [] }
 
 record CopyRead { task: u64 }
@@ -651,8 +653,9 @@ record CheckpointFailed { path: text 128 error: text 128 }
 enum CheckpointWhy { not_owner, in_progress, unavailable, files, unrecognized: CheckpointPath, vanished: CheckpointPath, failed: CheckpointFailed }
 record CheckpointRefused { why: CheckpointWhy }
 
+record WaysPushed { branch: bytes 1024 commit: fixed 32 }
 record WaysRefused { faults: list 16 text 1024 past: u32 }
-enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused }
+enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused, offer_started: OfferStarted, attended, ways_refused: WaysRefused, ways_pushed: WaysPushed }
 versioned record Answer { outcome: Outcome }
 
 # Values of temper's settings kinds (temper/docs/design/domain/routing.md, 6;
