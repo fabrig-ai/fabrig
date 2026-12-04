@@ -9,4 +9,4 @@
   - 5: jig's `protocol/store/retention.md`, 6.1, and `protocol/store/logs.md`, 5, drop the turns log and transcript file alone.
   - 6.1 and 6.2: jig's `client/domain/contract/reads.md`, 1, has no read of a process's output, and a task's document lists no processes.
   - 6.3: `../client/pages/task.md`, 3, shows a job's task as its header and "Its tasks".
-- **Open:** each point of section 9, the first the user's question of 2026-12-04.
+- **Open:** each point of section 10: the output log's number, the bounds' defaults, its own horizon and a pass's output.
