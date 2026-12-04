@@ -1245,6 +1245,7 @@ fn reserve_message(
         &mut domain,
         &env,
         run::Event::Delegated {
+            jobs: None,
             conversation,
             call: Token::new(20),
             name,

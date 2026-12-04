@@ -15,6 +15,8 @@ const CODE: &[u8] = b"pub fn answer() -> u32 { 43 }\n";
 const WAKE: &[u8] = b"Please read the source while checking that job.";
 const RESTART: &[u8] = b"Continue the pending read after the worker stopped.";
 const UNTIL_SETTLED: u32 = 20_000;
+const COLLECT: &[u8] = b"Cannot wait: collect job 1 with `job` first. Use `stop: true` to stop it.";
+const REPLY: &[u8] = b"The build is underway.";
 
 #[derive(Clone, Copy)]
 struct Checkout {
@@ -27,12 +29,28 @@ fn tool(name: &[u8], arguments: &[u8]) -> Line {
     Line::Call { name: name.into(), arguments: arguments.into() }
 }
 
+fn batch(calls: impl Into<Box<[Line]>>) -> Turn {
+    smith_agent_world::fixture::calls(calls.into(), 1)
+}
+
 fn call(name: &[u8], arguments: &[u8]) -> Turn {
-    smith_agent_world::fixture::calls(Box::new([tool(name, arguments)]), 1)
+    batch([tool(name, arguments)])
+}
+
+fn yielding_shell() -> Line {
+    tool(b"shell", br#"{"command":"cargo build","yield_seconds":0}"#)
+}
+
+fn wait_call() -> Line {
+    tool(b"wait", b"{}")
+}
+
+fn say(text: &[u8]) -> Turn {
+    smith_agent_world::fixture::says(Box::new([Line::Text { text: text.into() }]), 1)
 }
 
 fn shell() -> Turn {
-    call(b"shell", br#"{"command":"cargo build","yield_seconds":0}"#)
+    batch([yielding_shell()])
 }
 
 fn poll_arguments() -> &'static [u8] {
@@ -44,7 +62,7 @@ fn poll() -> Turn {
 }
 
 fn wait() -> Turn {
-    call(b"wait", b"{}")
+    batch([wait_call()])
 }
 
 fn report() -> Turn {
@@ -81,6 +99,16 @@ fn source_fixture() -> Fixture {
 }
 
 fn setup(settings: &Settings, turns: Vec<Turn>, children: Vec<Script>, checkout: Checkout) -> World {
+    setup_on(settings, turns, children, checkout, scripted_charter(settings))
+}
+
+fn setup_on(
+    settings: &Settings,
+    turns: Vec<Turn>,
+    children: Vec<Script>,
+    checkout: Checkout,
+    mut charter: run::Charter,
+) -> World {
     let mut fixture = source_fixture();
     fixture.checkout.program(b"cargo build", program(checkout.build_ms, b"Finished\n", Exit::Code(0), &[]));
     if checkout.checks {
@@ -88,7 +116,6 @@ fn setup(settings: &Settings, turns: Vec<Turn>, children: Vec<Script>, checkout:
         fixture.checkout.link(b"work/temper/.temper/hooks/finish", b"deliver");
     }
     let workspace = workspace(&fixture);
-    let mut charter = scripted_charter(settings);
     if checkout.wind_down {
         charter.reserve.turns = 1;
     }
@@ -191,6 +218,106 @@ fn a_build_run_as_a_job_while_main_reads_and_edits_is_read_to_its_end() {
     );
     assert_eq!(ends(&world), vec![tools::JobEnd::Ended(tools::Exit::Code { code: 0 })]);
     assert_eq!(world.code(), b"pub fn answer() -> u32 { 44 }\n");
+}
+
+fn no_wait_before_last_completion(world: &World, completions: usize) {
+    assert!(matches!(world.answer(), run::Answer::Parked { .. }));
+    let [waiting] = world.waiting() else { panic!("one host wait, after collection") };
+    assert_eq!(world.completions().len(), completions);
+    assert!(world.completions().last().expect("collection response").terminal.expect("completed").0 <= waiting.0);
+}
+
+fn wait_errors(world: &World) -> Vec<(&[u8], bool)> {
+    world
+        .prompts()
+        .last()
+        .expect("request to collect")
+        .messages
+        .iter()
+        .flat_map(|message| &message.parts)
+        .filter_map(|part| match part {
+            Part::ToolOutput { output, is_error, .. } if output.starts_with(b"Cannot wait:") => {
+                Some((output.as_ref(), *is_error))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_running_poll_does_not_clear_a_job_before_wait() {
+    let world = run(
+        &Settings { job: Job::Waiting, waiting: Duration::ZERO, ..Settings::calm(1009) },
+        vec![
+            batch([
+                yielding_shell(),
+                wait_call(),
+                tool(b"edit", br#"{"path":"src/lib.rs","edits":[{"old":"43","new":"44"}]}"#),
+            ]),
+            batch([tool(b"job", br#"{"job":1,"wait_seconds":0}"#), wait_call()]),
+            batch([tool(b"job", br#"{"job":1,"stop":true}"#), wait_call()]),
+        ],
+        vec![],
+        Checkout { checks: false, build_ms: BUILD_OUTLASTING_THE_RUN_MS, wind_down: false },
+    );
+    assert_eq!(wait_errors(&world), [(COLLECT, true), (COLLECT, true)]);
+    assert_eq!(world.code(), b"pub fn answer() -> u32 { 44 }\n");
+    assert_eq!(ends(&world), [tools::JobEnd::Running, tools::JobEnd::Stopped]);
+    no_wait_before_last_completion(&world, 3);
+}
+
+#[test]
+fn an_ended_job_blocks_wait_until_its_exit_is_collected() {
+    let settings = Settings { job: Job::Waiting, ..Settings::calm(1010) };
+    let world = run(
+        &settings,
+        vec![
+            // A second foreground build outlasts the yielded build.
+            batch([yielding_shell(), tool(b"shell", br#"{"command":"cargo build"}"#), wait_call()]),
+            batch([tool(b"job", poll_arguments()), wait_call()]),
+        ],
+        vec![],
+        Checkout { checks: false, build_ms: QUICK_BUILD_MS, wind_down: false },
+    );
+    assert_eq!(wait_errors(&world), [(COLLECT, true)]);
+    assert_eq!(ends(&world), [tools::JobEnd::Ended(tools::Exit::Code { code: 0 })]);
+    let collection = world.turns().last().expect("collection turn");
+    assert!(collection.messages.iter().flat_map(|m| &m.content).any(|block| {
+        matches!(block, Block::ToolResult {
+            result: Returned::Owned { outcome: tools::Outcome::Job { head, tail, .. } }, ..
+        } if [head.as_ref(), tail.as_ref()].concat() == b"Finished\n")
+    }));
+    no_wait_before_last_completion(&world, 2);
+    let waiting_at = world.waiting()[0].0;
+    assert!(world.answered_at() >= waiting_at.saturating_add(settings.waiting));
+}
+
+#[test]
+fn a_reply_is_told_once_before_the_collection_instruction() {
+    let settings = Settings { job: Job::Waiting, ..Settings::calm(1011) };
+    let mut charter = scripted_charter(&settings);
+    charter.conversation = true;
+    let mut world = setup_on(
+        &settings,
+        vec![shell(), say(REPLY), poll(), say(b"The build passed.")],
+        vec![],
+        Checkout { checks: false, build_ms: QUICK_BUILD_MS, wind_down: false },
+        charter,
+    );
+    world.run(UNTIL_SETTLED);
+    let replies = world
+        .turns()
+        .iter()
+        .flat_map(|turn| &turn.messages)
+        .flat_map(|m| &m.content)
+        .filter(|block| matches!(block, Block::Text { text, .. } if text.as_ref() == REPLY))
+        .count();
+    assert_eq!(replies, 1);
+    assert_eq!(ends(&world), [tools::JobEnd::Ended(tools::Exit::Code { code: 0 })]);
+    no_wait_before_last_completion(&world, 4);
+    let continuation = &world.prompts()[2]; // After the conversational reply, before collecting.
+    let parts: Vec<_> = continuation.messages.last().expect("recovery message").parts.iter().collect();
+    assert!(matches!(parts.as_slice(), [Part::Text { text }] if text.as_ref() == COLLECT));
 }
 
 #[test]
@@ -333,10 +460,10 @@ fn resume(first: &World, settings: &Settings, message: Token, text: &[u8]) -> Wo
 
 fn park_with_a_job(settings: &Settings) -> World {
     run(
-        settings,
+        &Settings { budget: run::Budget { turns: 2, ..settings.budget }, ..*settings },
         vec![shell(), wait()],
         vec![],
-        Checkout { checks: false, build_ms: BUILD_OUTLASTING_THE_RUN_MS, wind_down: false },
+        Checkout { checks: false, build_ms: BUILD_OUTLASTING_THE_RUN_MS, wind_down: true },
     )
 }
 

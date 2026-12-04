@@ -549,7 +549,7 @@ impl Process {
             identity: start.identity,
             window: smith::Window { turns: window.turns, bytes: largest * u64::from(window.turns) },
             messages: messages(start.messages),
-            charter,
+            charter: activation_charter(charter, self.park_cell_job),
             workspace,
             transcript,
             answered: answered(start.answered),
@@ -1036,6 +1036,16 @@ fn measure(charter: &run::Charter, workspace: Option<&run::Workspace>, limits: &
         limits.run_bytes,
         limits.host_part
     );
+}
+
+fn activation_charter(mut charter: run::Charter, park_cell_job: bool) -> run::Charter {
+    if park_cell_job {
+        // One ordinary turn to yield the shell, then a granted wait in wind-down.
+        // Only the cell's first activation uses this charter; resume makes a new Process.
+        charter.budget.turns = 2;
+        charter.reserve.turns = 1;
+    }
+    charter
 }
 
 fn activation_settings(seed: u64, charter: &run::Charter, resumed: bool, receiving: &run::Limits) -> Settings {

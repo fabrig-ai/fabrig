@@ -52,17 +52,31 @@
   (`run.md`, section 9).
 - **Waiting.** A run whose work depends on what comes next (a chat on its
   person, a coordinator on its delegates) calls `wait`. With messages
-  queued, the call is answered at once, with them. Otherwise its result
-  is withheld until a message arrives, and the result and the messages
+  queued, the call is answered at once, with them. If the run can go idle
+  (below), its result is withheld until a message arrives, and the result and the messages
   then go to the model in one request, so an exchange costs one
   completion. Meanwhile the run tells its host it is waiting, naming its
   fence, and its host holds it, the watchdog paused; the run is idle only
   when that fence covers every message its host sent (host.md, section
   4). Time spent waiting counts against wall time (`budget.md`).
+- **Before going idle.** An ordinary main `wait` or conversational reply,
+  with nothing queued, may listen or park only when its session has no
+  numbered job left to collect (`session.md`, 5). A shell job's end is
+  local: it cannot wake a message wait, and closing the session loses the
+  chance to poll it. Consult the session at the transition, after earlier
+  calls in the response. With a job held, answer `wait` with recoverable
+  error feedback: name a job, say to collect it with `job` or stop it with
+  `stop: true`, and say how many remain if more than one. The run stays
+  working: no Waiting, withheld answer or cancellation. For a text reply,
+  tell the real turn once and continue with the same instruction instead
+  of a tool result. Neither refusal spends an unsuccessful-end nudge.
+  This is a condition on ordinary idling, not on message delivery, drain,
+  cancel, hard limits or the wind-down's final reply or granted `wait`:
+  the reserve need not offer `job` (`budget.md`, 1).
 - **Open text replies.** Main ending a turn with nonempty assistant text
   under an EndTurn stop has replied. Reasoning, metadata and refusal blocks
   do not count as assistant text. After the real turn is told, queued
-  messages take precedence; otherwise the run tells Waiting with its read
+  messages take precedence; otherwise, if it can go idle, the run tells Waiting with its read
   fence and listens for the charter's waiting interval. A new message
   continues main as a user message, once, without a tool result. No tool
   call or result is invented, and a successful reply spends no nudge.
@@ -76,7 +90,7 @@
   run does, and keeps a Finite run's tools, as temper's pair does
   (temper's `temper/docs/design/draft/archive/pair.md`, 3.2). Its text replies are
   Open text replies, above: they spend no nudge, queued messages take
-  precedence, then it listens for the charter's waiting interval and
+  precedence, then, if it can go idle, it listens for the charter's waiting interval and
   parks, at once for a zero interval. Its `finish`, `deliver` and `save`
   are a Finite run's (`run.md`, 7.2; `run-delivery.md`, 1.2 and 1.5): a
   `finish` ends the run with its result, judged against the contract, a

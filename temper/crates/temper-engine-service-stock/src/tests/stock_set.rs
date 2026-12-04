@@ -273,6 +273,20 @@ fn the_implementer_reports_simplifications() {
 }
 
 #[test]
+fn the_implementer_collects_yielded_check_exits() {
+    const SENTENCE: &str = "Run checks in the foreground unless you have other work; if `shell` yields, collect its exit with `job`, not `wait`.";
+    let engine = engine(&generated());
+    let coder = engine.charters.iter().find(|charter| charter.number == 2).unwrap();
+    let instructions = core::str::from_utf8(&coder.policy.instructions).unwrap();
+    let rule = instructions
+        .lines()
+        .find(|line| line.starts_with("- **Run only what your change needs,**"))
+        .expect("stock implementer test rule");
+    assert!(rule.contains(SENTENCE), "missing check exit guidance in {rule}");
+    assert_eq!(instructions.matches(SENTENCE).count(), 1);
+}
+
+#[test]
 fn the_implementer_works_without_reading_history() {
     let engine = engine(&generated());
     let coder = engine.charters.iter().find(|charter| charter.number == 2).unwrap();

@@ -168,6 +168,8 @@ fn live_layout(
     true
 }
 
+const IMPLEMENTER: u32 = 2;
+
 /// Release the named stock defaults, holding prior charter revisions for live tasks.
 #[expect(clippy::too_many_lines, reason = "the release comparison names every allowed setting row change")]
 fn stock_release(
@@ -183,8 +185,9 @@ fn stock_release(
     use skein_lib::Reader;
     const STATUS: u32 = 9;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
-    // Charter number and the only parts whose words change, in addition to the shared words.
-    const CHARTERS: [(u32, &[usize]); 7] = [
+    // The earlier release moves these charters together with write delegation.
+    // Each number is paired with the parts whose words change in addition to the shared words.
+    const EARLIER_CHARTERS: [(u32, &[usize]); 7] = [
         (5, &[0, 2, 3]), // Designer's first wake, results and reds.
         (STATUS, &[]),
         (13, &[1]),
@@ -195,17 +198,32 @@ fn stock_release(
     ];
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
     let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
-    let delegation = [settings::Setting::Policy(1), settings::Setting::Rules];
-    if CHARTERS
+    let earlier_delegation = [settings::Setting::Policy(1), settings::Setting::Rules];
+    let earlier_release = EARLIER_CHARTERS
         .into_iter()
         .map(|(number, _)| default_key(number))
-        .chain(delegation.map(|setting| key(settings::Key::Default(setting))))
-        .all(|key| before.store.get(&key) == after.store.get(&key))
-    {
-        return std::collections::BTreeSet::new();
-    }
+        .chain(earlier_delegation.map(|setting| key(settings::Key::Default(setting))))
+        .any(|key| before.store.get(&key) != after.store.get(&key));
     let read_default =
         |bytes: &[u8]| wire::Default::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stock charter default");
+    let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
+    let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+    let stock_implementer = stock.charters.iter().find(|charter| charter.number == IMPLEMENTER).expect("implementer");
+    let prior_implementer = read_default(&source.serving(&default_key(IMPLEMENTER)).expect("kept implementer"));
+    let wire::Value::Charter(prior_implementer) = prior_implementer.value else { panic!("implementer default") };
+    let mut charters: Vec<(u32, &[usize])> = Vec::new();
+    if prior_implementer.policy.instructions != stock_implementer.policy.instructions {
+        charters.push((IMPLEMENTER, &[]));
+    }
+    let delegation = if earlier_release {
+        charters.extend(EARLIER_CHARTERS);
+        earlier_delegation.as_slice()
+    } else {
+        &[]
+    };
+    if charters.is_empty() {
+        return std::collections::BTreeSet::new();
+    }
     let previous = read_default(&source.serving(&default_key(CHAT)).expect("stock release row")).revision;
     let newest = previous.checked_add(1).expect("one release revision");
     let held = key(settings::Key::Held(newest));
@@ -217,8 +235,6 @@ fn stock_release(
     assert!(revision.head.at >= upgrade_started.as_nanos(), "released during startup");
     assert!(revision.head.proposal.is_none() && !revision.head.moved);
 
-    let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
-    let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
     let limits = crate::stories::playground::codec();
     let names = codec::names(&engine.llm.models());
     let models = source_models(before, source, &limits.settings, &names);
@@ -228,11 +244,11 @@ fn stock_release(
     let settings::Record::Revision { revision: recorded, .. } = decode(settings::Key::Held(newest), &bytes) else {
         panic!("release revision")
     };
-    assert_eq!(recorded.items.len(), CHARTERS.len() + delegation.len(), "only the named settings are released");
-    let (charter_items, delegation_items) = recorded.items.split_at(CHARTERS.len());
+    assert_eq!(recorded.items.len(), charters.len() + delegation.len(), "only the named settings are released");
+    let (charter_items, delegation_items) = recorded.items.split_at(charters.len());
     let mut changed = std::collections::BTreeSet::from([held]);
     release_agents(source, target, newest, &recorded.applications, &mut changed);
-    for ((number, parts), item) in CHARTERS.into_iter().zip(charter_items) {
+    for ((number, parts), item) in charters.into_iter().zip(charter_items) {
         let setting = settings::Setting::Charter(number);
         assert_eq!(item.setting, setting);
         assert_eq!(item.replaced, settings::Replaced::Default);
@@ -288,7 +304,7 @@ fn stock_release(
         );
         changed.extend([default, kept]);
     }
-    for (setting, item) in delegation.into_iter().zip(delegation_items) {
+    for (&setting, item) in delegation.iter().zip(delegation_items) {
         let setting_key = settings::Key::Default(setting);
         let row = key(setting_key);
         let mut expected = read_default(&source.serving(&row).expect("source delegation default"));
@@ -307,11 +323,13 @@ fn stock_release(
         );
         changed.insert(row);
     }
-    // The kept project gains the job at the end of each already-delegating list,
-    // rather than taking the stock default's executor order.
-    let project = keys::encode(&Key::People(jig_domain_people::Key::Policy(1)), 64).expect("project policy key");
-    project_write_executor(source, target, &project);
-    changed.insert(project.into_vec());
+    if earlier_release {
+        // The kept project gains the job at the end of each already-delegating list,
+        // rather than taking the stock default's executor order.
+        let project = keys::encode(&Key::People(jig_domain_people::Key::Policy(1)), 64).expect("project policy key");
+        project_write_executor(source, target, &project);
+        changed.insert(project.into_vec());
+    }
     changed
 }
 
@@ -438,6 +456,13 @@ fn release_words(
     parts: &[usize],
 ) {
     assert_ne!(charter.policy.instructions, stock.policy.instructions);
+    if stock.number == IMPLEMENTER {
+        const NEXT: &str = " `finish` runs the delivery checks.";
+        const SENTENCE: &str = " Run checks in the foreground unless you have other work; if `shell` yields, collect its exit with `job`, not `wait`.";
+        let old = core::str::from_utf8(&charter.policy.instructions).expect("kept implementer words");
+        let expected = old.replacen(NEXT, &format!("{SENTENCE}{NEXT}"), 1);
+        assert_eq!(stock.policy.instructions.as_ref(), expected.as_bytes(), "only the test rule gains a sentence");
+    }
     charter.policy.instructions.clone_from(&stock.policy.instructions);
     assert_eq!(charter.parts.as_slice().len(), stock.parts.len());
     for (index, (old, new)) in charter.parts.iter_mut().zip(&stock.parts).enumerate() {

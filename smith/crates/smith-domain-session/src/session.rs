@@ -835,7 +835,7 @@ pub(crate) fn continued(
     conclude(domain, env, id, out, mark);
 }
 
-pub(crate) use jobs::cancel as cancel_jobs;
+pub(crate) use jobs::{cancel as cancel_jobs, uncollected as uncollected_jobs};
 
 /// Relay the run's one yield request only while this session owes a completion.
 pub(crate) fn yield_completion(domain: &Domain, session: Token, out: &mut Queue<Request>) {

@@ -202,7 +202,7 @@ fn the_provider_reads_job_status_and_numbered_read_continuation() {
         done: Done::Held { head: Box::default(), tail: Box::default(), dropped: 0 },
     });
     assert_eq!(world.prompts.len(), 2, "the shell yields before its end");
-    assert_eq!(provider_output(&world, b"shell"), (bytes(b"job 1 running; use job to read the rest"), false));
+    assert_eq!(provider_output(&world, b"shell"), (bytes(b"job 1 running; use `job` for output and exit."), false));
 
     complete(&mut world, vec![job(false)]);
     world.env.now = Time::from_nanos(500_000_000);

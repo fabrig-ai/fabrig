@@ -859,9 +859,14 @@ fn from_session(domain: &mut Domain, env: &Env<Limits>, request: session::Reques
             let id = peer(domain, opener);
             let peer = domain.peers.get_mut(id).expect("found above");
             let text = peer.yielded_text(text);
+            let jobs = if peer.is_main() && stop == session::Yield::Done && !text.is_empty() {
+                held_jobs(&domain.session, peer)
+            } else {
+                None
+            };
             let forgotten = peer.forget_asks(&env.limits.session);
             domain.tickets = domain.tickets.saturating_sub(forgotten);
-            run::Event::Yielded { conversation: opener, stop: translate::stop(stop), text }
+            run::Event::Yielded { conversation: opener, stop: translate::stop(stop), text, jobs }
         }
         session::Request::Used { opener, usage } => {
             run::Event::Used { conversation: opener, spend: translate::spend(1, usage) }
@@ -903,6 +908,11 @@ fn delegated(
     let activation = domain.peers.get(id).expect("found above").activation;
     let ask = domain.peers.get_mut(id).expect("found above").take(call);
     domain.tickets = domain.tickets.saturating_sub(1);
+    let jobs = if ask == run::Ask::Wait {
+        held_jobs(&domain.session, domain.peers.get(id).expect("found above"))
+    } else {
+        None
+    };
     let omit_on_cut = match &ask {
         run::Ask::Save | run::Ask::Wait | run::Ask::Host { .. } | run::Ask::SubAgent { .. } => true,
         run::Ask::Deliver { .. } | run::Ask::Finish { .. } => false,
@@ -919,8 +929,14 @@ fn delegated(
         call: owner,
         ask,
         deadline,
+        jobs,
         name: run::CallName { activation, completion: run::call_turn(&domain.run, opener), position: origin.position },
     }
+}
+
+fn held_jobs(session: &session::Domain, peer: &Peer) -> Option<run::HeldJobs> {
+    let (first, count) = session.uncollected_jobs(peer.session?)?;
+    Some(run::HeldJobs { first, count })
 }
 
 /// Price a conversational reply in the finish call's reserved feedback slot. Only an

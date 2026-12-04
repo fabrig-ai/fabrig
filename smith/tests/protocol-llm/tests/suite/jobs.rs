@@ -96,11 +96,11 @@ fn a_shell_call_with_a_yield_is_answered_running_then_read_with_job_in_each_dial
         let mut world = world(configuration, READ);
         world.run(ITERATIONS);
         assert!(matches!(world.answer(), run::Answer::Accepted { .. }));
-        assert_eq!(outputs(&world, 1), [b"job 1 running; use job to read the rest\nab".to_vec()]);
+        assert_eq!(outputs(&world, 1), [b"job 1 running; use `job` for output and exit.\nab".to_vec()]);
         assert_eq!(
             outputs(&world, 2),
             [
-                b"job 1 running; use job to read the rest\nab".to_vec(),
+                b"job 1 running; use `job` for output and exit.\nab".to_vec(),
                 b"job 1 output since its last answer:\ncdef\nexit code 0".to_vec(),
             ]
         );
@@ -116,7 +116,7 @@ fn a_job_call_with_stop_is_rendered_stopped() {
         assert_eq!(
             outputs(&world, 2),
             [
-                b"job 1 running; use job to read the rest\nab".to_vec(),
+                b"job 1 running; use `job` for output and exit.\nab".to_vec(),
                 b"job 1 output since its last answer:\nstopped".to_vec(),
             ]
         );

@@ -401,6 +401,14 @@ child domain `smith-domain-session`, whose own child is the tools domain
   answers, `running` or ended. A job that is running holds no place in
   any later batch: the session's later reads, writes and commands run by
   these rules while it runs, and its completions go on.
+  - **What is left to collect.** At dispatch of `wait` and at a text
+    yield the session lets its opener see one held job number and the
+    count, if any, for the run's ordinary idle decision
+    (`run-messages.md`, 1). These are the session's existing numbered
+    jobs: an end still unread counts; a returned terminal clears the
+    number, a `running` poll does not. This view adds no stored state.
+    Refusing to wait is a recoverable answer, not an `invalid` call,
+    and suppresses no later write.
   - **They are the session's writes in progress.** Its opener cancels
     them, and waits for them to settle, before another writer takes the
     lease or a check or a delivery runs (run.md, section 5.3, and run-delivery.md, section 1.1).

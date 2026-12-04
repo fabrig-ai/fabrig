@@ -380,8 +380,9 @@ system world (`tiers.md`, 1.1) running `COMPOSED`'s draw.
   the composed world's driver draws, from `Faults`, part `cells`, a
   producer eligible for `JOB_RUNNING_PARKS_ON_NOTHING`, a change's
   producer that doesn't ask, and arms both halves: its first activation
-  starts a yielding shell and calls `wait` with nothing queued before
-  its work, so it parks with its job running and nothing to await; jig
+  starts a yielding shell in its one ordinary turn, then calls its
+  granted `wait` in wind-down with nothing queued. It parks with the job
+  still held and nothing to await; an ordinary `wait` would be refused. jig
   wakes it with Nothing left to await's notice; its resumed activation
   names the old job, refused as unknown, then works, delivers and
   finishes. The driver keys the park by the producer's task, its attempt

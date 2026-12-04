@@ -1776,7 +1776,7 @@ impl World {
             | run::Event::Turn { conversation, .. }
             | run::Event::Priced { conversation, .. }
             | run::Event::Used { conversation, .. } => (conversation, false, false),
-            run::Event::Delegated { conversation, call, ask, deadline, name } => {
+            run::Event::Delegated { conversation, call, ask, deadline, name, .. } => {
                 // Relay admission is bounded by both the caller's and the run's deadline.
                 let deadline = if matches!(ask, run::Ask::Host { .. }) {
                     let run = self.run_of_conversation[conversation];
