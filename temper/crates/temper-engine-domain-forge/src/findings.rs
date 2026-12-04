@@ -1,4 +1,5 @@
-//! Findings (temper/docs/design/domain/findings.md, 2, 6, 9; domain/areas.md, 3 to 7).
+//! Findings (temper/docs/design/domain/findings.md, 2, 6, 9; domain/areas.md, 3 to 7;
+//! temper/docs/design/domain/escalations.md, 4–5).
 use crate::{
     Domain, Key, Limits, Request, Stored,
     settings::{AreaOwner, ProjectAreas},
@@ -407,6 +408,7 @@ impl Domain {
             }
             Triage::Repair(_) | Triage::Blame(_) | Triage::Escalate(_) => {}
         }
+        let mut escalation = None;
         match call.act {
             Triage::Route(goal) => {
                 row.state = FindingState::Routed;
@@ -421,10 +423,30 @@ impl Domain {
                 row.reason = Some(reason);
             }
             Triage::Repair(_) | Triage::Escalate(_) => return Err(FindingRefusal::NoGoal),
-            Triage::Blame(act) => row.blame = Some(self.moved_blame(&row, by, act)?),
+            Triage::Blame(act) => {
+                let moved = self.moved_blame(&row, by, act)?;
+                escalation = self.reconfirmed_escalation(&row, by, &moved);
+                row.blame = Some(moved);
+            }
         }
-        row.escalation = None;
+        row.escalation = escalation;
         Ok(FindingWrite { row, erase: None })
+    }
+
+    /// An answered question survives its maker confirming the attribution.
+    fn reconfirmed_escalation(&self, row: &Finding, by: Filer, moved: &FindingBlame) -> Option<u64> {
+        let task = row.escalation?;
+        let held = self.escalation(task)?;
+        if !held.answered || held.by != by || held.project != row.project || !held.findings.contains(&row.number) {
+            return None;
+        }
+        let before = row.blame.as_ref()?;
+        let unchanged = match moved.landings.as_ref() {
+            [] => before.landings.is_empty(),
+            [landing] => confirmed_landing(before, landing.commit) == Some(landing),
+            [_, _, ..] => false,
+        };
+        unchanged.then_some(task)
     }
     /// A move uses the followed branch and retained log, or the finding's confirmed attribution (domain/red-repairs.md, 3).
     fn moved_blame(&self, row: &Finding, by: Filer, act: BlameAct) -> Result<FindingBlame, FindingRefusal> {
@@ -480,7 +502,7 @@ impl Domain {
                     }
                 }
                 if !logged {
-                    found = confirmed_landing(row.blame.as_ref().expect("checked blame"), commit);
+                    found = confirmed_landing(row.blame.as_ref().expect("checked blame"), commit).cloned();
                 }
                 let Some(landing) = found else {
                     let digits = crate::commit_text(&commit);
@@ -573,11 +595,11 @@ impl Domain {
         }
     }
 }
-fn confirmed_landing(blame: &FindingBlame, commit: skein_forge::api::Commit) -> Option<BlamedLanding> {
+fn confirmed_landing(blame: &FindingBlame, commit: skein_forge::api::Commit) -> Option<&BlamedLanding> {
     match blame.strength {
         BlameStrength::Owned | BlameStrength::Moved => {
             let landing = blame.landings.first()?;
-            if blame.landings.len() == 1 && landing.commit == commit { Some(landing.clone()) } else { None }
+            if blame.landings.len() == 1 && landing.commit == commit { Some(landing) } else { None }
         }
         BlameStrength::Suspected | BlameStrength::Unblamed => None,
     }

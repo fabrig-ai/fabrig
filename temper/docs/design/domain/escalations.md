@@ -163,9 +163,14 @@ it names as the repair, lets one `repair` of them start on that answer
 - **Consumed** by the `repair` that names it in `answered`, in that
   repair's decision: erased and its findings' `escalation` cleared, so a
   second `answered` naming it finds none and is refused.
-- **An answered escalation's finding** leaves it as section 4 says, and
-  also by any act on it, its `escalation` cleared; an answered one left
-  with no finding is erased.
+- **An answered escalation's finding** leaves it as section 4 says, or
+  when another act takes it. The exception is `blame` by the escalation's
+  maker that confirms the same attribution: no landing before and after,
+  or the same sole `owned` or `moved` landing with the same recorded goals,
+  milestones and persons. The move is recorded (`red-repairs.md`, section
+  3), but its new reason does not undo the person's choice. Confirming a
+  suspected landing changes the attribution and the finding leaves. On
+  leaving, its `escalation` clears; an answered one left empty is erased.
 - **The answer reaches** the maker as its delegate's result, as any
   person task's does: code keeps none of its words but whether it took
   the repair choice.
