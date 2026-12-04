@@ -56,7 +56,7 @@ fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
         base: [0; 32],
         saved: None,
         conflicts: List::with_capacity(0),
-        offer: Some(offer(2, b"Retry the write", None)),
+        offer: Some(offer(2, b"Retry the write", Some(b"land"))),
         change: None,
         asks: List::with_capacity(0),
         state: f::CopyState::Pairing,

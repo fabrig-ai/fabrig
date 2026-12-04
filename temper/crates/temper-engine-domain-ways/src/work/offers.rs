@@ -1,5 +1,5 @@
 //! Select from the project's last good home revision (domain/ways/README.md, 2 and 4).
-use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text, words};
+use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharters;
 use jig_domain_core_vocabulary::tasks;
@@ -255,7 +255,7 @@ pub fn select_chat(project: &[u8], catalog: &Catalog<'_>) -> Result<Recipe, Refu
 /// A delivery must name one of the chat's current exits.
 pub fn select_delivery_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Result<Way, Refusal> {
     if let Some(wanted) = wanted {
-        return select_exit(catalog, Some(wanted));
+        return select_exit(catalog, wanted);
     }
     let mut names = List::uncapped();
     for exit in exits(catalog)? {
@@ -264,23 +264,18 @@ pub fn select_delivery_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Res
     Err(Refusal::Words(bytes::concat(&[b"deliver: name a way: ", &list_names(names.as_slice())])))
 }
 
-/// The named exit, or the landing exit for legacy acceptance only.
-pub fn select_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Result<Way, Refusal> {
+/// The named exit of this chat.
+pub fn select_exit(catalog: &Catalog<'_>, wanted: &[u8]) -> Result<Way, Refusal> {
     let mut exits = List::uncapped();
     for name in names(catalog) {
         let way = read_way(catalog, &name)?;
-        if let Some(kind) = method::exit_kind(&way) {
-            match wanted {
-                Some(wanted) if wanted == way.name.as_ref() => return Ok(way),
-                None if kind == method::ExitKind::Landing => return Ok(way),
-                Some(_) | None => {}
+        if method::exit_kind(&way).is_some() {
+            if wanted == way.name.as_ref() {
+                return Ok(way);
             }
             exits.push(name).expect("at most one exit per offered way");
         }
     }
-    let Some(wanted) = wanted else {
-        return Err(words(b"this project's ways offer no landing exit, so nothing delivered can be offered"));
-    };
     let mut parts = List::uncapped();
     for part in [b"way `".as_slice(), wanted, b"` isn't one of this chat's exits; its exits: "] {
         parts.push(part).expect("the refusal grows with the list of exits");

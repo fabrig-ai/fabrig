@@ -246,7 +246,7 @@ fn root_member(
     let mut resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
     let handed = match from {
         Some(source::Selected { repository, input: source::Input::Diff(input) }) => {
-            Some(members::HandedChange { repository, input, title: None })
+            Some(members::HandedChange { repository, input, title: None, holder: None })
         }
         Some(source::Selected { repository, input: source::Input::Branch(source) }) => {
             keep_branch_repository(&mut resolved.recipes, &repository);
@@ -269,7 +269,17 @@ fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>) -> forge::Wo
 
 pub(super) struct CapturedExit {
     pub offer: forge::OfferExit,
-    pub delegate: Option<Box<DelegateExit>>,
+    pub start: CapturedStart,
+}
+
+pub(super) enum CapturedStart {
+    Landing(Box<LandingExit>),
+    Delegate(Box<DelegateExit>),
+}
+
+pub(super) struct LandingExit {
+    pub way: Way,
+    pub origin: Origin,
 }
 
 /// Delivery, re-offering and accepting resolve the exit with the same current project inputs.
@@ -290,7 +300,7 @@ pub(super) fn capture_exit(
             temper_engine_domain_ways::work::offers::names(&temper_engine_domain_ways::work::offers::Catalog::Stock)
         }
     };
-    let (offer, delegate) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
+    let (offer, start) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
         forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
         let bindings = charter_bindings(&domain.work_settings, &domain.forge, project, origin.revision);
         let input = temper_engine_domain_ways::ChangeResolving {
@@ -300,10 +310,9 @@ pub(super) fn capture_exit(
             values: &WorkValues::EMPTY,
             charters: bindings.names(),
         };
-        (
-            temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes),
-            None,
-        )
+        let offer =
+            temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes);
+        (offer, CapturedStart::Landing(Box::new(LandingExit { way, origin })))
     } else {
         let roster = super::findings::roster(domain, env, project);
         let selection =
@@ -311,14 +320,14 @@ pub(super) fn capture_exit(
         let resolved = resolution(domain, env, decision, project, &selection, &WorkValues::EMPTY)?;
         let StartRecipe::Way(way) = selection.start else { unreachable!("a delegate exit is a way") };
         let offer = temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals);
-        (offer, Some(Box::new(DelegateExit { resolved, takes: way.takes })))
+        (offer, CapturedStart::Delegate(Box::new(DelegateExit { resolved, takes: way.takes })))
     };
     let mut offer = match offer {
         Ok(offer) => offer,
         Err(why) => return Err(Refusal::Unresolved(why)),
     };
     offer.offered_ways = offered_ways;
-    Ok(CapturedExit { offer, delegate })
+    Ok(CapturedExit { offer, start })
 }
 
 /// Use the same filling as a party's own root, including their authority, not the chat's.

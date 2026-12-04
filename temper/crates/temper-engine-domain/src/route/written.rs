@@ -91,6 +91,7 @@ fn make(
         repository: home.clone(),
         input: draft.source.input,
         title: Some(draft.source.title),
+        holder: None,
     };
     let mut member = work::members::resolved_root(domain, env, values, resolved, Some(source))?;
     let terms = &mut member.delegate.authority;

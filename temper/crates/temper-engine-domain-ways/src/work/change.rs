@@ -1,6 +1,5 @@
 //! A change task takes its recorded policy from its recipe (temper/docs/design/protocol/way-file.md, 7.1).
 use super::models;
-use crate::resolving::RECIPE_OFFERS;
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_protocol_temper_dir as dir;
@@ -294,14 +293,6 @@ pub fn delegate(
         | forge_change::Delegate::Head { .. }
         | forge_change::Delegate::Finish => None,
     }
-}
-
-/// The pinned landing start for a chat's offer, or for a retained Pair.
-#[must_use]
-pub fn offer_recipe(context: &tasks::RunContext) -> Option<&tasks::Recipe> {
-    let work = context.recipes.as_deref()?;
-    let holder = work.named(context.recipe.as_deref()?)?;
-    work.named(change_text(&holder.parameters, RECIPE_OFFERS)?)
 }
 
 #[must_use]

@@ -402,7 +402,7 @@ pub struct CopyExitOffer {
 pub struct OlderOffer {
     pub number: u32,
     pub way: Option<Box<[u8]>>,
-    /// A re-offer may carry the checked commit to the new landing way.
+    /// Historical slot marker, retained by the store layout; it does not identify a successor.
     pub landing: bool,
     pub started: Option<u64>,
 }
@@ -462,14 +462,14 @@ impl CopyRecord {
     }
 
     #[must_use]
-    pub fn newest_for_way(&self, way: Option<&[u8]>) -> Option<&CopyOffer> {
+    pub fn newest_for_way(&self, way: &[u8]) -> Option<&CopyOffer> {
         if let Some(offer) = &self.offer
-            && offer.way.as_deref() == way
+            && offer.way.as_deref() == Some(way)
         {
             return Some(offer);
         }
         for entry in &self.offers {
-            if entry.offer.way.as_deref() == way {
+            if entry.offer.way.as_deref() == Some(way) {
                 return Some(&entry.offer);
             }
         }
@@ -636,6 +636,7 @@ pub struct CopyOffer {
     pub body: Box<[u8]>,
     pub repairs: Option<CopyRepair>,
     pub state: CopyOfferState,
+    /// A nameless stored offer is readable by the registry but is not an exit.
     pub way: Option<Box<[u8]>>,
     pub revision: u64,
     pub recipe: Box<[u8]>,
@@ -643,6 +644,18 @@ pub struct CopyOffer {
     pub spend: Option<u64>,
     pub prompt: Box<[u8]>,
     pub hook: Option<Box<[u8]>>,
+}
+
+impl CopyOffer {
+    /// The one name carried over until the development deployment has passed the rename.
+    #[must_use]
+    pub fn renamed_delegate(&self) -> Option<&'static [u8]> {
+        if self.recipe_digest.is_some() && self.way.as_deref() == Some(b"hand-it-over") {
+            Some(b"change")
+        } else {
+            None
+        }
+    }
 }
 
 /// A milestone's goal, with its budget resolved at offer admission.

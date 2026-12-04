@@ -126,7 +126,7 @@ fn member(
     let words = words(person, &call, &base);
     let source = forge_route::OpenedSource {
         title: call.title,
-        input: forge_route::OpenedInput::Pushed { parameter: source.into_boxed(), handed: None },
+        input: forge_route::OpenedInput::Pushed { parameter: source.into_boxed() },
     };
     build(domain, env, offer, &repository, base, call.budget, words, source)
 }

@@ -114,8 +114,8 @@ impl Domain {
         let branch = crate::routing::tree_branch(&repository, root, b'p', row.task, None, name_bytes)?;
         let mut offers = List::with_capacity(COPY_EXIT_LIMIT);
         for entry in &row.offers {
-            if entry.offer.state == CopyOfferState::Standing {
-                offers.push(offer_view(&entry.offer, entry.saves_after)).expect("bounded exits");
+            if let Some(offer) = offer_view(&entry.offer, entry.saves_after) {
+                offers.push(offer).expect("bounded exits");
             }
         }
         Some(CopyView {
@@ -128,8 +128,8 @@ impl Domain {
             },
             conflicts: row.conflicts.clone(),
             offer: match &row.offer {
-                Some(offer) if offer.state == CopyOfferState::Standing => Some(offer_view(offer, row.saves_after)),
-                Some(_) | None => None,
+                Some(offer) => offer_view(offer, row.saves_after),
+                None => None,
             },
             offers: offers.into_boxed(),
             change: match row.change {
@@ -187,8 +187,12 @@ pub(super) fn offer_title(offer: &CopyOffer) -> Box<[u8]> {
     bytes::copy_of(title.get(..end).expect("title's character boundary"))
 }
 
-fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
-    CopyOfferView {
+fn offer_view(offer: &CopyOffer, saves_after: u32) -> Option<CopyOfferView> {
+    if offer.state != CopyOfferState::Standing {
+        return None;
+    }
+    let way = offer.way.as_ref()?;
+    Some(CopyOfferView {
         goals: offer.goals.clone(),
         number: offer.number,
         commit: offer.commit,
@@ -196,8 +200,8 @@ fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
         title: offer_title(offer),
         saves_after,
         prompt: if offer.prompt.is_empty() { None } else { Some(offer.prompt.clone()) },
-        way: offer.way.clone(),
-    }
+        way: Some(way.clone()),
+    })
 }
 
 pub(super) fn known_head(d: &Domain, name: &Name, task: u64) -> bool {
@@ -385,11 +389,12 @@ fn mark_offers(out: &mut Queue<Request>) {
 fn copy_has_standing(row: &CopyRecord) -> bool {
     if let Some(offer) = &row.offer
         && offer.state == CopyOfferState::Standing
+        && offer.way.is_some()
     {
         return true;
     }
     for entry in &row.offers {
-        if entry.offer.state == CopyOfferState::Standing {
+        if entry.offer.state == CopyOfferState::Standing && entry.offer.way.is_some() {
             return true;
         }
     }
@@ -407,6 +412,12 @@ pub(crate) fn reoffer(
 ) -> Option<u32> {
     let row = d.copies.get_mut(&task)?;
     let mut offer = row.offer(previous)?.clone();
+    let way = offer.way.as_deref()?;
+    let target = exit.way.as_ref();
+    let renamed = offer.renamed_delegate() == Some(target) && exit.recipe_digest.is_some();
+    if offer.state != CopyOfferState::Standing || (way != target && !renamed) {
+        return None;
+    }
     let mut saves_after = row.saves_after;
     for entry in &row.offers {
         if entry.offer.number == previous {
@@ -417,22 +428,16 @@ pub(crate) fn reoffer(
     let number = row.next_offer;
     offer.number = number;
     offer.kept_at = wall;
-    let ways = set_exit(&mut offer, exit);
-    keep_offer(row, offer, saves_after, Some(previous), &ways)?;
-    save(row, out);
-    mark_offers(out);
-    Some(number)
-}
-
-fn set_exit(offer: &mut CopyOffer, exit: OfferExit) -> Box<[Box<[u8]>]> {
     offer.way = Some(exit.way);
     offer.revision = exit.revision;
     offer.recipe = exit.recipe;
     offer.recipe_digest = exit.recipe_digest;
     offer.spend = exit.spend;
     offer.prompt = exit.prompt;
-    offer.goals = exit.goals;
-    exit.offered_ways
+    keep_offer(row, offer, saves_after, Some(previous), &exit.offered_ways)?;
+    save(row, out);
+    mark_offers(out);
+    Some(number)
 }
 
 /// Keep whole offers by way, and keep only the number and way of the replaced ones.
@@ -443,6 +448,7 @@ fn keep_offer(
     reoffered: Option<u32>,
     offered_ways: &[Box<[u8]>],
 ) -> Option<()> {
+    let name = offer.way.as_deref()?;
     let next = row.next_offer.max(offer.number.checked_add(1)?);
     let keep_from = next.saturating_sub(COPY_OFFER_HISTORY);
     let mut older = List::with_capacity(COPY_OFFER_HISTORY);
@@ -453,7 +459,7 @@ fn keep_offer(
     }
     track_from(row, offer.number);
     // A reoffer can be kept while an earlier push still waits for readback.
-    if let Some(newest) = row.newest_for_way(offer.way.as_deref())
+    if let Some(newest) = row.newest_for_way(name)
         && newest.number > offer.number
     {
         remember(&mut older, offer, keep_from);
@@ -470,7 +476,7 @@ fn keep_offer(
         }
     }
     if let Some(old) = row.offer.take() {
-        if old.way == offer.way || Some(old.number) == reoffered || (landing && old.way.is_none()) {
+        if old.way == offer.way || Some(old.number) == reoffered {
             remember(&mut older, old, keep_from);
         } else if landing {
             extra
@@ -813,6 +819,10 @@ pub(super) fn admission(
         if push.rewind {
             return Err(b"a rewind may write only the copy ref");
         }
+        let Some(exit) = push.exit else { return Err(b"the offer needs a named exit") };
+        if facts.way.as_deref() != Some(exit.way.as_ref()) {
+            return Err(b"the delivery does not name its admitted exit");
+        }
         let repairs = match turn.start {
             Some(CopyDue::Repair { change, head }) => Some(CopyRepair { change, head }),
             Some(CopyDue::Replay { .. }) | None => None,
@@ -821,7 +831,7 @@ pub(super) fn admission(
             base: checked_base(d, row, sender),
             facts,
             repairs,
-            exit: push.exit,
+            exit: Some(exit),
             number: None,
         })))
     } else if push.offer.is_some() {
@@ -931,9 +941,12 @@ pub(super) fn settled(
     for (commit, fact, documents) in settled.into_boxed() {
         match fact {
             CopyWrite::Offer { base, facts, repairs, exit, number } => {
-                let mut offer = CopyOffer {
+                // The old layout can still settle its lease, but cannot create an unnamed offer.
+                let Some(exit) = exit else { continue };
+                let OfferExit { goals, way, revision, recipe, recipe_digest, spend, prompt, offered_ways } = *exit;
+                let offer = CopyOffer {
                     kept_at: wall,
-                    goals: Box::default(),
+                    goals,
                     documents,
                     number: number.unwrap_or(row.next_offer),
                     commit,
@@ -948,22 +961,15 @@ pub(super) fn settled(
                     } else {
                         CopyOfferState::Retired
                     },
-                    way: None,
-                    revision: 0,
-                    recipe: Box::default(),
-                    recipe_digest: None,
-                    spend: None,
-                    prompt: Box::default(),
-                    hook: None,
+                    way: Some(way),
+                    revision,
+                    recipe,
+                    recipe_digest,
+                    spend,
+                    prompt,
+                    hook: facts.hook,
                 };
-                let ways = match exit {
-                    Some(exit) => {
-                        offer.hook = facts.hook;
-                        set_exit(&mut offer, *exit)
-                    }
-                    None => Box::default(),
-                };
-                offers_changed |= keep_offer(row, offer, 0, None, &ways).is_some();
+                offers_changed |= keep_offer(row, offer, 0, None, &offered_ways).is_some();
             }
             CopyWrite::Rewind { from, onto } => {
                 if row.due == Some(CopyDue::Replay { from, onto }) {
@@ -1041,7 +1047,7 @@ mod tests {
             body: Box::new([]),
             repairs: None,
             state: CopyOfferState::Standing,
-            way: None,
+            way: Some(b"land".as_slice().into()),
             revision: 0,
             recipe: Box::new([]),
             spend: None,

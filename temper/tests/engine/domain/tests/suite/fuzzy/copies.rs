@@ -3,16 +3,16 @@ use crate::forge_routes::{seeded_copy_accepts, seeded_multiple_exits};
 
 #[test]
 fn seeded_copy_accepts_only_open_the_kept_recipe_and_one_live_change() {
-    let mut opened = false;
-    let mut refused_stale = false;
-    let mut refused_busy = false;
+    let mut covered = [false; 5];
     for seed in 0..8 {
-        let (open, stale, busy) = seeded_copy_accepts(seed);
-        opened |= open;
-        refused_stale |= stale;
-        refused_busy |= busy;
+        for (seen, action) in covered.iter_mut().zip(seeded_copy_accepts(seed)) {
+            *seen |= action;
+        }
     }
-    assert!(opened && refused_stale && refused_busy, "the seeds exercised both freshness and one-in-flight");
+    assert_eq!(
+        covered, [true; 5],
+        "the seeds exercise opening, recipe changes, another live way, removal and revision alone"
+    );
 }
 
 #[test]

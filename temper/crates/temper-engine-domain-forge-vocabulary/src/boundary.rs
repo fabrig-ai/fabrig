@@ -1591,6 +1591,12 @@ pub struct ChangeHot {
     pub history: Option<crate::history::ChangeHistory>,
 }
 impl ChangeRow {
+    /// A handed change's opening way, kept with the policy through repairs and restarts.
+    #[must_use]
+    pub fn opening_way(&self) -> Option<&[u8]> {
+        self.way_policy.as_ref()?.way.as_deref()
+    }
+
     /// Repairs, resolutions and merge jobs write to the goal's branch for a prepared landing.
     #[must_use]
     pub fn writing_branch(&self) -> &[u8] {

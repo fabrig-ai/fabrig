@@ -51,7 +51,7 @@ pub(super) fn resolve(
         return Err(super::words(b"--from: give BRANCH[@COMMIT]"));
     }
     let input = if takes.contains(&Take::Diff) {
-        Input::Diff(OpenedInput::Pushed { parameter, handed: None })
+        Input::Diff(OpenedInput::Pushed { parameter })
     } else {
         Input::Branch(parameter)
     };

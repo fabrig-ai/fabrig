@@ -116,7 +116,7 @@ pub(super) fn finish_turn(world: &mut World, attempt: u64) {
     world.run_for(EFFECT_TICKS);
 }
 
-pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64, exit: Option<top::OfferExit>) -> raw::Op {
+pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64, exit: top::OfferExit) -> raw::Op {
     let (answer, write) = offer_admit(world, attempt, commit, exit);
     assert!(!answer.standing, "a checked write was expected");
     write
@@ -126,14 +126,15 @@ pub(super) fn offer_admit(
     world: &mut World,
     attempt: u64,
     commit: u64,
-    exit: Option<top::OfferExit>,
+    exit: top::OfferExit,
 ) -> (top::OfferAdmission, raw::Op) {
     let expected = world.branch(OFFER);
+    let way = exit.way.clone();
     let facts = top::CopyPush {
         rewind: false,
-        exit: exit.map(Box::new),
+        exit: Some(Box::new(exit)),
         offer: Some(top::OfferFacts {
-            way: None,
+            way: Some(way),
             hook: None,
             title: b"Offer".as_slice().into(),
             body: b"Checked tree".as_slice().into(),
@@ -145,6 +146,19 @@ pub(super) fn offer_admit(
     (answer, raw::Op::Git(raw::Git::Push { branch: OFFER.into(), commit, expected: Some(expected) }))
 }
 
+fn land_exit() -> top::OfferExit {
+    top::OfferExit {
+        goals: Box::default(),
+        way: b"land".as_slice().into(),
+        revision: 1,
+        recipe: Box::default(),
+        recipe_digest: None,
+        spend: None,
+        prompt: Box::default(),
+        offered_ways: Box::default(),
+    }
+}
+
 #[test]
 fn an_offer_whose_push_did_not_land_is_dropped_on_readback() {
     let mut world = held_world(World::new(HOLDER));
@@ -153,12 +167,12 @@ fn an_offer_whose_push_did_not_land_is_dropped_on_readback() {
     claim(&mut world, attempt);
     world.push_attempt(&ref_name(COPY), (HOLDER, attempt), COPY, b"file", b"unoffered edit");
     let copy_head = world.branch(COPY);
-    let _not_sent = offer_write(&mut world, attempt, copy_head, None);
+    let _not_sent = offer_write(&mut world, attempt, copy_head, land_exit());
     // A later delivery can contain that candidate without the offer ref
     // ever having been at the abandoned commit.
     world.push_attempt(&ref_name(COPY), (HOLDER, attempt), COPY, b"file", b"checked follow-up");
     let later = world.branch(COPY);
-    let write = offer_write(&mut world, attempt, later, None);
+    let write = offer_write(&mut world, attempt, later, land_exit());
     assert_eq!(world.branch(OFFER), before);
     assert_eq!(world.external(write, 1), raw::Answer::Pushed(raw::Pushed::Pushed));
     finish_turn(&mut world, attempt);
@@ -194,7 +208,7 @@ fn settled_deliveries_keep_the_other_exits_at_their_commits() {
             &mut world,
             attempt,
             commit,
-            Some(top::OfferExit {
+            top::OfferExit {
                 goals: if way == b"milestone" { Box::new([goal.clone()]) } else { Box::default() },
                 way: way.into(),
                 revision: 3,
@@ -203,7 +217,7 @@ fn settled_deliveries_keep_the_other_exits_at_their_commits() {
                 spend: Some(105),
                 prompt: b"A prompt kept by the admission".as_slice().into(),
                 offered_ways: Box::default(),
-            }),
+            },
         );
         let before_settlement = world.wall();
         assert_eq!(world.external(write, 1), raw::Answer::Pushed(raw::Pushed::Pushed));

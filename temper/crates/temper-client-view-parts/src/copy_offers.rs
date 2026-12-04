@@ -18,15 +18,21 @@ use temper_client_protocol_wire::v1 as w;
 pub fn standing(copy: &w::CopyAnswer) -> Map<u32, &w::StandingOffer> {
     let mut standing = Map::with_capacity(copy.offers.len().saturating_add(1));
     for offer in copy.offer.iter().chain(copy.offers.iter()) {
-        let _prior = standing.insert(offer.number, offer).expect("both parts of the copy fit");
+        if offer.way.is_some() {
+            let _prior = standing.insert(offer.number, offer).expect("both parts of the copy fit");
+        }
     }
     standing
 }
 
-/// Every offer uses its exit's recorded headline, or the way's name if the exit is gone.
+/// Head the offer with the current exit's headline, if that name is still offered.
 #[must_use]
 pub fn label(offer: &w::StandingOffer, exit: Option<&w::ChatExit>, words: &Words) -> Box<[u8]> {
-    concat(&[&headline(offer, exit, words), &words.say(Word::OfferSeparator, &[]), &lossy(&offer.title)])
+    if let Some(exit) = exit {
+        concat(&[&lossy(&exit.headline), &words.say(Word::OfferSeparator, &[]), &lossy(&offer.title)])
+    } else {
+        lossy(&offer.title)
+    }
 }
 
 #[must_use]
@@ -48,7 +54,7 @@ pub fn reoffered(copy: &w::CopyAnswer, reason: &w::LandRefusal) -> bool {
         | w::LandRefusal::Words(_) => None,
     };
     for offer in copy.offer.iter().chain(copy.offers.iter()) {
-        if again == Some(offer.number) {
+        if offer.way.is_some() && again == Some(offer.number) {
             return true;
         }
     }
@@ -56,26 +62,24 @@ pub fn reoffered(copy: &w::CopyAnswer, reason: &w::LandRefusal) -> bool {
 }
 
 #[must_use]
+#[expect(clippy::manual_find, reason = "step code scans exits by name without a closure")]
 pub fn exit_for<'a>(copy: &'a w::CopyAnswer, offer: &w::StandingOffer) -> Option<&'a w::ChatExit> {
+    let way = offer.way.as_ref()?;
     for exit in &copy.exits {
-        let fits = match &offer.way {
-            Some(way) => way == &exit.name,
-            None => exit.kind == w::ExitKind::Landing,
-        };
-        if fits {
+        if way == &exit.name {
             return Some(exit);
         }
     }
     None
 }
 
-fn headline(offer: &w::StandingOffer, exit: Option<&w::ChatExit>, words: &Words) -> Box<[u8]> {
+fn headline(offer: &w::StandingOffer, exit: Option<&w::ChatExit>) -> Box<[u8]> {
     if let Some(exit) = exit {
         lossy(&exit.headline)
     } else if let Some(way) = &offer.way {
         lossy(way)
     } else {
-        words.say(Word::OfferLand, &[])
+        Box::default()
     }
 }
 
@@ -117,7 +121,7 @@ pub fn accepted(accept: &Accept, words: &Words) -> Option<Box<[u8]>> {
         Accepted::Started { task, after, .. } => {
             let line = words.say(
                 Word::OfferStarted,
-                &[Hole::Name(headline(&accept.offer, accept.exit.as_ref(), words)), Hole::Number(*task)],
+                &[Hole::Name(headline(&accept.offer, accept.exit.as_ref())), Hole::Number(*task)],
             );
             let work = words.say(Word::OfferThisWork, &[Hole::Name(lossy(&accept.offer.title))]);
             let tail = match *after {
@@ -178,15 +182,13 @@ fn refused(root: &Domain, accept: &Accept, reason: &w::LandRefusal, words: &Word
                 word,
                 &[
                     Hole::Name(project_name(root).unwrap_or_default()),
-                    Hole::Name(headline(&accept.offer, accept.exit.as_ref(), words)),
+                    Hole::Name(headline(&accept.offer, accept.exit.as_ref())),
                 ],
             );
         }
         w::LandRefusal::DelegateNotAccepted => {
-            return words.say(
-                Word::OfferDelegateNotAccepted,
-                &[Hole::Name(headline(&accept.offer, accept.exit.as_ref(), words))],
-            );
+            return words
+                .say(Word::OfferDelegateNotAccepted, &[Hole::Name(headline(&accept.offer, accept.exit.as_ref()))]);
         }
         w::LandRefusal::Started(answer) => return words.say(Word::OfferAlreadyStarted, &[Hole::Number(answer.task)]),
         w::LandRefusal::Words(answer) => return lossy(&answer.words),

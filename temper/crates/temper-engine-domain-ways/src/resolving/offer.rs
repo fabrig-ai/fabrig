@@ -240,7 +240,7 @@ mod tests {
 
     #[test]
     fn stock_land_prompts_for_ci_and_an_up_to_date_head() {
-        let way = select_exit(&Catalog::Stock, None).expect("stock land");
+        let way = select_exit(&Catalog::Stock, b"land").expect("stock land");
         let exit = capture_landing_exit(
             &ChangeResolving {
                 ways: None,

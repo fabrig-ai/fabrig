@@ -280,7 +280,7 @@ fn claim_copy(d: &mut Domain, attempt: u64, start: Option<CopyDue>) {
 
 fn facts() -> OfferFacts {
     OfferFacts {
-        way: None,
+        way: Some(b"land".as_slice().into()),
         hook: None,
         title: b"A proofread copy".as_slice().into(),
         body: b"Checked words".as_slice().into(),
@@ -361,10 +361,10 @@ fn a_copy_keeps_its_turn_start_until_the_next_assignment() {
 fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     let mut d = ready_copy(None);
     claim_copy(&mut d, ATTEMPT, None);
-    let offer = CopyPush { offer: Some(facts()), rewind: false, exit: None };
+    let offer = named_offer();
     assert_eq!(
         admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, offer).unwrap(),
-        Some(OfferAdmission { number: 1, way: None, standing: false })
+        Some(OfferAdmission { number: 1, way: Some(b"land".as_slice().into()), standing: false })
     );
     assert_eq!(d.copy(HOLDER).unwrap().next_offer, 2);
     assert_eq!(d.copy(HOLDER).unwrap().offer, None, "admission is not settlement");
@@ -387,8 +387,8 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
             finish,
             repairs: None,
             state: CopyOfferState::Standing,
-            way: None,
-            revision: 0,
+            way: Some(b"land".as_slice().into()),
+            revision: 1,
             recipe: Box::new([]),
             spend: None,
             prompt: Box::new([]),
@@ -397,6 +397,10 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
         })
     );
     assert_eq!((row.copy_head, row.offer_head, row.next_offer), (TIP, AFTER, 2));
+}
+
+fn named_offer() -> CopyPush {
+    CopyPush { offer: Some(facts()), rewind: false, exit: Some(Box::new(land_exit(1))) }
 }
 
 fn land_exit(revision: u64) -> OfferExit {
@@ -521,7 +525,7 @@ fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
                 Some(TIP),
                 AFTER,
                 Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
-                CopyPush { offer: Some(facts()), rewind: false, exit: None },
+                named_offer(),
                 &mut out,
             )
             .unwrap();
@@ -600,7 +604,7 @@ fn an_offer_ref_refuses_missing_delivery_facts() {
 
 #[test]
 fn a_copy_ref_refuses_offer_facts() {
-    refused_push(COPY, CopyPush { offer: Some(facts()), rewind: false, exit: None }, b"belong to the offer");
+    refused_push(COPY, named_offer(), b"belong to the offer");
 }
 
 #[test]
@@ -679,7 +683,7 @@ fn a_repair_offer_names_the_change_and_head_assigned_to_its_turn() {
     assert_eq!(copy_item(&d).start, merge, "preparing another attempt does not consume a repair");
     claim_copy(&mut d, ATTEMPT, due);
     d.copies.get_mut(&HOLDER).unwrap().due = None;
-    admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, CopyPush { rewind: false, offer: Some(facts()), exit: None }).unwrap();
+    admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, named_offer()).unwrap();
     d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut Queue::uncapped());
     assert_eq!(d.copy(HOLDER).unwrap().offer.as_ref().unwrap().repairs, Some(repair));
 }
@@ -792,7 +796,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             finish: FinishHook::Same,
             repairs: None,
             state: CopyOfferState::Standing,
-            way: None,
+            way: Some(b"land".as_slice().into()),
             revision: 0,
             recipe: Box::new([]),
             spend: None,
@@ -862,7 +866,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             Some(TIP),
             NEXT,
             Sender::Attempt { task: HOLDER, attempt },
-            CopyPush { offer: Some(facts()), rewind: false, exit: None },
+            named_offer(),
             &mut Queue::uncapped(),
         )
         .unwrap();

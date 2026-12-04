@@ -656,49 +656,107 @@ pub(super) fn observe_revision(world: &mut World, files: &[(&[u8], &[u8])]) -> u
     panic!("home did not take the new revision: {:?}", world.root.project_temper_revision(PROJECT));
 }
 
-pub(crate) fn seeded_copy_accepts(seed: u64) -> (bool, bool, bool) {
+const DIFF_EXITS: [(&[u8], &[u8]); 2] = [(b"land", EXIT_FILE), (b"ship", b".temper/ways/ship.toml")];
+const EXIT_ORDERS: [(&[u8], &[usize]); 4] = [
+    (b"offer = ['land', 'ship']", &[0, 1]),
+    (b"offer = ['ship', 'land']", &[1, 0]),
+    (b"offer = ['land']", &[0]),
+    (b"offer = ['ship']", &[1]),
+];
+
+pub(crate) fn seeded_copy_accepts(seed: u64) -> [bool; 5] {
     let mut rng = skein_lib::Rng::new(seed);
     let mut world = method_world(
         unadopted(),
         &[
-            (WAY_FILE, b"offer = ['land']"),
+            (WAY_FILE, EXIT_ORDERS[0].0),
             (b".temper/charters/chat.md", CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
             (EXIT_FILE, LAND_AT_ONCE),
+            (DIFF_EXITS[1].1, LAND_AT_ONCE),
         ],
     );
     host_stock(&mut world);
     let (task, _, _) = started(begin_chat(&mut world, 160, chat_request()), b"chat");
     let run = first_turn(&mut world, task);
-    reply(&mut world, &run, engine::Parts::none());
-    let mut ci = false;
-    let mut covered = (false, false, false);
+    let mut ci = [false; 2];
+    let mut order = EXIT_ORDERS[0].1;
+    let mut covered = [false; 5];
+    if seed == 0 {
+        // A removal with both exits standing, before the draws can close or supersede either.
+        let commit = multiple::deliver_exit(&mut world, &run, DIFF_EXITS[1].0, b"First checked patch");
+        let run = say(&mut world, task, 159);
+        assert_eq!(
+            deliver_as(&mut world, &run, commit, offer_facts(wire::FinishHook::Same, Some(DIFF_EXITS[0].0), None)),
+            wire::Landing::Landed(wire::Commit { commit: translate::commit(commit) })
+        );
+        observe_revision(&mut world, &[(WAY_FILE, EXIT_ORDERS[3].0)]);
+        order = EXIT_ORDERS[3].1;
+        let exits = [DIFF_EXITS[1].0];
+        for (key, index) in [(158, 0), (157, 1), (156, 0)] {
+            assert_seeded_accept(&mut world, key, task, DIFF_EXITS[index].0, &exits, ci[index], &mut covered);
+        }
+    } else {
+        reply(&mut world, &run, engine::Parts::none());
+    }
     for key in 161..177 {
-        let before = copy(&world, task).clone();
-        let live = before.change.filter(|change| !change.landed);
-        match rng.below(4) {
-            0 => {
+        let index = usize::try_from(rng.below(2)).expect("one of two diff ways");
+        let action = rng.below(7);
+        match action {
+            0 | 1 => {
+                let way = DIFF_EXITS[order[index % order.len()]].0;
                 let run = say(&mut world, task, key);
-                let branch = run.workspace.repositories[0].push.clone().expect("copy branch");
-                let text = format!("seed {seed}, delivery {key}");
-                let head = world.run_push_edit(&run, &branch, b"chat.txt", text.as_bytes(), 1);
-                deliver_saved(&mut world, &run, head);
+                let row = copy(&world, task);
+                if action == 1 && row.copy_head != row.base {
+                    let head = row.copy_head;
+                    let unchanged = row.newest_for_way(way).is_some_and(|offer| {
+                        offer.state == forge_top::CopyOfferState::Standing && offer.commit == head
+                    });
+                    let expected = if unchanged {
+                        wire::Landing::Unchanged
+                    } else {
+                        wire::Landing::Landed(wire::Commit { commit: head })
+                    };
+                    let facts = offer_facts(wire::FinishHook::Same, Some(way), None);
+                    assert_eq!(deliver_as(&mut world, &run, raw_commit(head), facts), expected);
+                } else {
+                    let text = format!("seed {seed}, delivery {key}");
+                    multiple::deliver_exit(&mut world, &run, way, text.as_bytes());
+                }
             }
-            1 => assert_seeded_accept(&mut world, seed, key, task, ci, before, &mut covered),
-            2 => {
-                ci = !ci;
+            2 | 3 => {
+                let exits = order.iter().map(|&i| DIFF_EXITS[i].0).collect::<Vec<_>>();
+                let mut index = index;
+                if action == 3
+                    && let Some(live) = copy(&world, task).change.filter(|change| !change.landed)
+                    && let Some(row) = world.store.change(live.task)
+                    && row.opening_way() == Some(DIFF_EXITS[index].0)
+                {
+                    index = 1 - index;
+                }
+                assert_seeded_accept(&mut world, key, task, DIFF_EXITS[index].0, &exits, ci[index], &mut covered);
+            }
+            4 => {
+                ci[index] = !ci[index];
                 let edited = std::str::from_utf8(LAND_AT_ONCE)
                     .expect("landing file is TOML")
-                    .replace("ci = false", if ci { "ci = true" } else { "ci = false" });
-                observe_revision(&mut world, &[(EXIT_FILE, edited.as_bytes())]);
+                    .replace("ci = false", if ci[index] { "ci = true" } else { "ci = false" });
+                observe_revision(&mut world, &[(DIFF_EXITS[index].1, edited.as_bytes())]);
             }
-            3 => {
-                if let Some(change) = live {
+            5 => {
+                let (file, new) = EXIT_ORDERS[usize::try_from(rng.below(4)).expect("one of four exit orders")];
+                if order != new {
+                    observe_revision(&mut world, &[(WAY_FILE, file)]);
+                    order = new;
+                }
+            }
+            6 => {
+                if let Some(change) = copy(&world, task).change.filter(|change| !change.landed) {
                     super::super::cancel_task_with_key(&mut world, change.task, key);
                     assert!(copy(&world, task).change.is_none());
                 }
             }
-            _ => unreachable!("four actions"),
+            _ => unreachable!("seven actions"),
         }
     }
     if let Some(change) = copy(&world, task).change.filter(|change| !change.landed) {
@@ -710,83 +768,80 @@ pub(crate) fn seeded_copy_accepts(seed: u64) -> (bool, bool, bool) {
 
 fn assert_seeded_accept(
     world: &mut World,
-    seed: u64,
     key: u8,
     task: u64,
+    way: &[u8],
+    exits: &[&[u8]],
     ci: bool,
-    before: forge_top::CopyRecord,
-    covered: &mut (bool, bool, bool),
+    covered: &mut [bool; 5],
 ) {
+    use forge_top::{CopyOfferState as State, LandRefusal as No};
+    let before = copy(world, task);
     let live = before.change.filter(|change| !change.landed);
-    let number = before.offer.as_ref().map_or(1, |offer| offer.number);
-    let answer = application(world, key, u64::from(key), Application::AcceptOffer(accept_request(task, number)));
-    if let Some(offer) = before.offer {
-        let kept = temper_protocol_temper_dir::read_change(&offer.recipe).expect("kept landing recipe");
-        match (offer.state, live) {
-            (forge_top::CopyOfferState::Standing, None) if kept.landing.ci == ci => {
-                let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = answer else {
-                    panic!("seed {seed}, key {key}: a current offer should open: {answer:?}");
-                };
-                assert!(
-                    live_task(world, change)
-                        .spec
-                        .parameters
-                        .contains(&tasks::Parameter::Bytes { name: forge_top::WAY_CHANGE, value: offer.recipe })
-                );
-                assert_eq!(
-                    world
-                        .store
-                        .change(change)
-                        .expect("change row")
-                        .way_policy
-                        .as_ref()
-                        .expect("opened by the offer recipe")
-                        .landing
-                        .ci,
-                    ci
-                );
-                assert_eq!(copy(world, task).change.expect("change link").task, change);
-                covered.0 = true;
+    let opening = live.and_then(|link| world.store.change(link.task));
+    let offer = before.newest_for_way(way).cloned();
+    let next = before.next_offer;
+    // Ask for an unallocated number if this way has never offered.
+    let number = offer.as_ref().map_or(next, |offer| offer.number);
+    let revision = world.root.project_temper_revision(PROJECT).expect("read project ways").number;
+    let request = Application::AcceptOffer(accept_request(task, number));
+    let answer = application(world, key, u64::from(key), request.clone());
+    let reason = match offer {
+        None => No::NoOffer,
+        Some(offer) => match offer.state {
+            State::Landed => No::Landed,
+            State::Retired => No::Retired,
+            State::Superseded => No::Superseded { newest: number },
+            State::Started { task } | State::Starting { task } => No::Started { task },
+            State::Standing => {
+                let kept = temper_protocol_temper_dir::read_change(&offer.recipe).expect("kept landing recipe");
+                if let Some(row) = &opening
+                    && row.opening_way() != Some(way)
+                {
+                    covered[2] = true;
+                    No::Busy { change: row.task }
+                } else if !exits.contains(&way) {
+                    covered[3] = true;
+                    No::WayNotExit {
+                        way: way.into(),
+                        exits: exits.iter().map(|&exit| exit.into()).collect(),
+                        again: None,
+                    }
+                } else if kept.landing.ci != ci {
+                    let again = copy(world, task).offer(next).expect("only a changed recipe is reoffered");
+                    assert_eq!((again.commit, again.way.as_deref()), (offer.commit, Some(way)));
+                    assert_eq!(application(world, key, u64::from(key) + 100, request), answer);
+                    covered[1] = true;
+                    No::RecipeChanged {
+                        way: way.into(),
+                        offered_revision: offer.revision,
+                        current_revision: revision,
+                        again: Some(next),
+                    }
+                } else if let Some(row) = &opening {
+                    No::Busy { change: row.task }
+                } else {
+                    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = answer else {
+                        panic!("key {key}: a current offer should open: {answer:?}");
+                    };
+                    assert!(
+                        live_task(world, change)
+                            .spec
+                            .parameters
+                            .contains(&tasks::Parameter::Bytes { name: forge_top::WAY_CHANGE, value: offer.recipe })
+                    );
+                    let row = world.store.change(change).expect("opened by the offer recipe");
+                    assert_eq!(row.opening_way(), Some(way));
+                    assert_eq!(row.way_policy.as_ref().expect("retained policy").landing.ci, ci);
+                    assert_eq!(copy(world, task).change.expect("change link").task, change);
+                    covered[0] = true;
+                    covered[4] |= revision != offer.revision;
+                    return;
+                }
             }
-            (forge_top::CopyOfferState::Standing, None) => {
-                assert!(
-                    matches!(
-                        answer,
-                        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
-                            reason: forge_top::LandRefusal::RecipeChanged { again: Some(_), .. },
-                            ..
-                        })
-                    ),
-                    "seed {seed}, key {key}: {answer:?}"
-                );
-                covered.1 = true;
-            }
-            (forge_top::CopyOfferState::Standing, Some(change)) => {
-                assert!(
-                    matches!(answer, ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
-                    reason: forge_top::LandRefusal::Busy { change: found }, ..
-                }) if found == change.task),
-                    "seed {seed}, key {key}: {answer:?}"
-                );
-                covered.2 = true;
-            }
-            (
-                forge_top::CopyOfferState::Landed
-                | forge_top::CopyOfferState::Retired
-                | forge_top::CopyOfferState::Superseded
-                | forge_top::CopyOfferState::Started { .. }
-                | forge_top::CopyOfferState::Starting { .. },
-                _,
-            ) => {
-                assert!(matches!(answer, ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { .. })));
-            }
-        }
-    } else {
-        assert!(matches!(
-            answer,
-            ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { reason: forge_top::LandRefusal::NoOffer, .. })
-        ));
-    }
+        },
+    };
+    assert_eq!(answer, ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { task, offer: number, reason }));
 }
 
 fn accept_request(task: u64, offer: u32) -> forge_top::AcceptOffer {
@@ -794,10 +849,10 @@ fn accept_request(task: u64, offer: u32) -> forge_top::AcceptOffer {
 }
 
 #[test]
-fn accept_refuses_a_missing_exit_and_only_reoffers_for_a_landing_exit() {
-    for (new_offer, names, again) in [
-        (b"offer = ['ship']".as_slice(), vec![b"ship".as_slice().into()].into_boxed_slice(), Some(2)),
-        (b"offer = ['deliver']".as_slice(), Box::<[Box<[u8]>]>::default(), None),
+fn accept_refuses_a_missing_exit_even_when_another_landing_way_is_offered() {
+    for (new_offer, names) in [
+        (b"offer = ['ship']".as_slice(), vec![b"ship".as_slice().into()].into_boxed_slice()),
+        (b"offer = ['deliver']".as_slice(), Box::<[Box<[u8]>]>::default()),
     ] {
         let mut world = method_world(
             unadopted(),
@@ -814,7 +869,7 @@ fn accept_refuses_a_missing_exit_and_only_reoffers_for_a_landing_exit() {
         let branch = run.workspace.repositories[0].push.clone().unwrap();
         let head = world.run_push_edit(&run, &branch, b"chat.txt", b"checked", 1);
         deliver_saved(&mut world, &run, head);
-        let revision = publish(
+        publish(
             &mut world,
             &[(WAY_FILE, new_offer), (b".temper/ways/ship.toml", LAND_AT_ONCE), (b".temper/ways/deliver.toml", GOAL)],
             false,
@@ -831,21 +886,17 @@ fn accept_refuses_a_missing_exit_and_only_reoffers_for_a_landing_exit() {
             ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
                 task,
                 offer: 1,
-                reason: forge_top::LandRefusal::WayNotExit { way: b"land".as_slice().into(), exits: names, again },
+                reason: forge_top::LandRefusal::WayNotExit {
+                    way: b"land".as_slice().into(),
+                    exits: names,
+                    again: None
+                },
             })
         );
-        let offer = copy(&world, task).offer.as_ref().unwrap();
-        assert_eq!(offer.commit, translate::commit(head));
-        assert!(copy(&world, task).change.is_none());
-        if let Some(number) = again {
-            assert_eq!(
-                (offer.number, offer.way.as_deref(), offer.revision),
-                (number, Some(b"ship".as_slice()), revision.number)
-            );
-        } else {
-            assert_eq!(offer.number, 1);
-            assert_eq!(copy(&world, task).next_offer, 2);
-        }
+        let row = copy(&world, task);
+        assert_eq!(row.offer(1).unwrap().commit, translate::commit(head));
+        assert!(row.change.is_none());
+        assert_eq!(row.next_offer, 2);
         world.close();
     }
 }
@@ -1100,7 +1151,7 @@ fn an_old_pair_must_name_a_current_exit_too() {
 }
 
 #[test]
-fn an_old_pair_restores_its_copy_offers_and_accepts_by_the_work_recipe() {
+fn an_old_pairs_unnamed_offer_is_retained_but_neither_served_nor_accepted() {
     let mut world = world();
     let (task, run) = delegate::chat(&mut world);
     let branch = run.workspace.repositories[0].push.clone().expect("copy ref");
@@ -1119,23 +1170,21 @@ fn an_old_pair_restores_its_copy_offers_and_accepts_by_the_work_recipe() {
         false,
     );
     assert_eq!(copy(&world, task).offer.as_ref(), Some(&offer), "the retained offer survived restart");
-    let answer = application(&mut world, 183, 183, Application::AcceptOffer(accept_request(task, 1)));
-    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = answer else {
-        panic!("the legacy offer has neither way refusal: {answer:?}");
-    };
-    let row = world.store.change(change).expect("registered change");
-    assert_eq!(row.kept, Some(offer.commit));
-    let policy = row.way_policy.as_ref().unwrap();
-    assert!(policy.landing.ci && policy.landing.up_to_date, "the old recipe, not today's exit");
-    cancel_task(&mut world, change);
+    let view = world.party_copy(PROJECT, task).unwrap();
+    assert!(view.offer.is_none() && view.offers.is_empty());
+    attention::watch_offers(&mut world);
+    assert!(attention::watched_offers(&mut world).rows.is_empty());
+    let before = world.root.deployment().tasks;
     assert_eq!(
-        application(&mut world, 184, 184, Application::AcceptOffer(accept_request(task, 1))),
+        application(&mut world, 183, 183, Application::AcceptOffer(accept_request(task, 1))),
         ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
             task,
             offer: 1,
-            reason: forge_top::LandRefusal::Landed
+            reason: forge_top::LandRefusal::NoOffer,
         })
     );
+    assert_eq!(world.root.deployment().tasks, before);
+    assert_eq!(copy(&world, task).offer.as_ref(), Some(&offer));
     world.close();
 }
 
@@ -1931,10 +1980,15 @@ fn held_chat_in(world: World) -> (World, u64, u64, u64) {
     let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = answer else {
         panic!("initial landing: {answer:?}")
     };
+    wait_repair_hold(&mut world, holder, change, commit);
+    (world, holder, change, commit)
+}
+
+fn wait_repair_hold(world: &mut World, holder: u64, change: u64, commit: u64) {
     world.tick_interval = skein_lib::Duration::from_secs(1);
     let mut reviewed = std::collections::BTreeSet::new();
     for _ in 0..BOUND {
-        if copy(&world, holder).due.is_some() && matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }) {
+        if copy(world, holder).due.is_some() && matches!(live_task(world, change).phase, tasks::Phase::Held { .. }) {
             break;
         }
         if let Some(review) = world
@@ -1970,24 +2024,22 @@ fn held_chat_in(world: World) -> (World, u64, u64, u64) {
     assert_eq!(hold.cause, change::Cause::Copy { holder });
     assert_eq!(row.change.repairs, 0);
     let head = translate::commit(commit);
-    assert_eq!(copy(&world, holder).due, Some(forge_top::CopyDue::Repair { change, head }));
+    assert_eq!(copy(world, holder).due, Some(forge_top::CopyDue::Repair { change, head }));
     assert!(
         matches!(
-            live_task(&world, change).escalation,
+            live_task(world, change).escalation,
             tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(1), .. }
         ),
         "the person hears the hold"
     );
     assert!(
-        matches!(live_task(&world, holder).phase, tasks::Phase::Active(tasks::Active::Idle)),
+        matches!(live_task(world, holder).phase, tasks::Phase::Active(tasks::Active::Idle)),
         "kept news must not wake it"
     );
-    (world, holder, change, commit)
 }
 
 #[test]
 fn chat_repairs_its_held_change_with_offer_four() {
-    use wire::Record as _;
     let (mut world, holder, change, red) = held_chat();
     let head = translate::commit(red);
     let run = say(&mut world, holder, 187);
@@ -2010,32 +2062,7 @@ fn chat_repairs_its_held_change_with_offer_four() {
     let answer = ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change });
     assert_eq!(application(&mut world, 188, 188, Application::AcceptOffer(request)), answer);
     assert_eq!(application(&mut world, 188, 189, Application::AcceptOffer(request)), answer);
-    for _ in 0..BOUND {
-        if world.jobs.iter().any(|job| job.kind == jig_domain_link::JobKind(5)) {
-            break;
-        }
-        world.tick();
-    }
-    let position =
-        world.jobs.iter().position(|job| job.kind == jig_domain_link::JobKind(5)).expect("repair finish job");
-    let job = world.jobs.remove(position);
-    let spec = wire::JobSpec::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&job.spec))
-        .expect("copy repair story fixture");
-    let request = wire::FinishRequest::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&spec.request))
-        .expect("copy repair story fixture");
-    assert_eq!(request, wire::FinishRequest { hook: true, push: true });
-    let [item] = world.job_workspaces[&job.run.raw()].repositories.as_ref() else { panic!("one home") };
-    let branch = item.push.clone().expect("change destination");
-    assert_eq!(item.expected, Some(head));
-    assert_eq!(item.start, engine::ForgeStart::Commit(translate::commit(repaired)));
-    assert_eq!(world.fake.branch(REPO_PATH, &branch), Some(red));
-    world.job_push(CHANNEL, &job, &branch, repaired, 1);
-    let result = wire::FinishAnswer::Passed(wire::Pushed { commit: Some(translate::commit(repaired)) })
-        .encode(&wire::CEILINGS)
-        .expect("copy repair story fixture");
-    let ending = host::JobEnding::Finished { result, work: host::Work { left: None, saved: None } };
-    let answer = world.protocol.answer_job(CHANNEL, job.run.raw(), job.attempt.raw(), ending);
-    world.send(answer);
+    finish_repair(&mut world, red, repaired, true);
     for _ in 0..BOUND {
         if copy(&world, holder).due.is_none() {
             break;
@@ -2055,6 +2082,37 @@ fn chat_repairs_its_held_change_with_offer_four() {
     assert!(matches!(copy(&world, holder).due, Some(forge_top::CopyDue::Replay { .. })));
     assert_eq!(world.merges, 1);
     world.close();
+}
+
+fn finish_repair(world: &mut World, red: u64, repaired: u64, hook: bool) {
+    use wire::Record as _;
+    let head = translate::commit(red);
+    for _ in 0..BOUND {
+        if world.jobs.iter().any(|job| job.kind == jig_domain_link::JobKind(5)) {
+            break;
+        }
+        world.tick();
+    }
+    let position =
+        world.jobs.iter().position(|job| job.kind == jig_domain_link::JobKind(5)).expect("repair finish job");
+    let job = world.jobs.remove(position);
+    let spec = wire::JobSpec::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&job.spec))
+        .expect("copy repair story fixture");
+    let request = wire::FinishRequest::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&spec.request))
+        .expect("copy repair story fixture");
+    assert_eq!(request, wire::FinishRequest { hook, push: true });
+    let [item] = world.job_workspaces[&job.run.raw()].repositories.as_ref() else { panic!("one home") };
+    let branch = item.push.clone().expect("change destination");
+    assert_eq!(item.expected, Some(head));
+    assert_eq!(item.start, engine::ForgeStart::Commit(translate::commit(repaired)));
+    assert_eq!(world.fake.branch(REPO_PATH, &branch), Some(red));
+    world.job_push(CHANNEL, &job, &branch, repaired, 1);
+    let result = wire::FinishAnswer::Passed(wire::Pushed { commit: Some(translate::commit(repaired)) })
+        .encode(&wire::CEILINGS)
+        .expect("copy repair story fixture");
+    let ending = host::JobEnding::Finished { result, work: host::Work { left: None, saved: None } };
+    let answer = world.protocol.answer_job(CHANNEL, job.run.raw(), job.attempt.raw(), ending);
+    world.send(answer);
 }
 
 #[test]

@@ -16,7 +16,7 @@ use forge::change_words::{REPAIR_PRESERVATION, context_fixed, landing_words, rep
 use jig_domain_contract::ops::Op;
 pub(crate) use temper_engine_domain_procedures::change::ChangeRefused;
 pub use temper_engine_domain_procedures::change::{ChangeBuildRefused, ChangeOrigin};
-pub(super) use temper_engine_domain_procedures::change::{HandedSource, OpenedInput, OpenedSource};
+pub(super) use temper_engine_domain_procedures::change::{OpenedInput, OpenedSource};
 use temper_engine_domain_procedures::change_holds;
 use temper_engine_domain_procedures::delegates as procedure_delegates;
 use temper_engine_domain_procedures::effects as effect_routes;
@@ -1423,9 +1423,11 @@ pub(super) fn register_handed(
     context: &tasks::RunContext,
     holder: u64,
     finish: Option<skein_forge::api::Commit>,
-    way: Option<Box<[u8]>>,
+    way: &[u8],
 ) {
-    let pin = HandedPin { holder, finish, way };
+    let recipes = context.recipes.as_ref().expect("the handed task has resolved recipes");
+    assert_eq!(recipes.name.as_ref(), way, "the task keeps its opening offer's way");
+    let pin = HandedPin { holder, finish };
     if !change_start(domain, env, context, None, Some(pin)) {
         start_refused(domain, context.task);
     }
