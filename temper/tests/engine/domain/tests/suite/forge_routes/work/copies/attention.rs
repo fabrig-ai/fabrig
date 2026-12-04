@@ -37,8 +37,8 @@ fn a_copy_chat_is_attended_only_by_its_person_and_without_a_durable_lease() {
     let (mut world, chat) = start_watched_chat();
     let turn = first_turn(&mut world, chat);
     reply(&mut world, &turn, engine::Parts::none());
-    let ordinary = ordinary_start(&mut world, 182);
-    assert_eq!(attend(&mut world, 183, ordinary, false), AttendAnswer::Unknown);
+    let asking = ordinary_start(&mut world, 182);
+    assert_eq!(attend(&mut world, 183, asking, false), AttendAnswer::Unknown);
     let owner = world.signed_in;
     sign_in_other(&mut world);
     assert_eq!(attend(&mut world, 184, chat, false), AttendAnswer::Unknown);

@@ -1,10 +1,14 @@
 //! Copied project ceilings on shipped capacities (domain/landing.md, 4.2, and domain/landing-prepare.md, 1.1, and domain/landing-proof.md, 2.3, and domain/landing.md, 13 and 16
 //! ; domain/landing-search.md, 3–5).
 use super::*;
+use jig_domain_contract::{
+    ops::{Amending, Batch, Op},
+    requests::ApplicationScope,
+};
 use jig_domain_core::settings as s;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
-use temper_engine_domain_world::forge_routes::box_limits;
+use temper_engine_domain_world::{forge_routes::box_limits, starting};
 
 // Four dispatched proofs include the shipped client's fallback polling intervals.
 const STEPS: u32 = 6000;
@@ -26,7 +30,7 @@ fn copied_authority(value: &mut authority::Authority, policy: Policy, brought: &
         .filter(|kind| {
             brought.contains(kind)
                 || match kind {
-                    authority::Executor::Charter(number) => [1, 2, 4, 5, 9, 11, 12, 13, 14, 15, 16].contains(number),
+                    authority::Executor::Charter(number) => [2, 4, 5, 9, 11, 13, 14, 15, 16, 17].contains(number),
                     authority::Executor::Procedure(number) => [2, 3, 4, 6].contains(number),
                     authority::Executor::Job(number) => [3, 4].contains(number),
                     authority::Executor::Role(number) => [0, 1, 2].contains(number),
@@ -111,7 +115,7 @@ fn repository(world: &mut World) {
     assert_eq!(world.fake.object(main).expect("root").tree.len(), ROOT_ENTRIES);
 }
 
-fn setup(policy: Policy, batch: u16) -> (World, engine::Assignment) {
+fn setup(policy: Policy, batch: u16) -> World {
     let defaults = goal_branch::stock_defaults();
     let mut copy = copied_policy(&defaults, policy);
     let mut limits = box_limits();
@@ -128,6 +132,8 @@ fn setup(policy: Policy, batch: u16) -> (World, engine::Assignment) {
             project_policy: Some(copy.clone()),
             settings_owner: Some(forge_top::user_key(1, 7)),
             forge_body_bytes: Some(limits.forge.client.op_bytes),
+            // Live member CI and candidate proofs occupy separate forge status slots.
+            forge_statuses: Some(2 * u32::from(batch) + 2),
             ..StoryLimits::default()
         },
     );
@@ -196,9 +202,28 @@ fn setup(policy: Policy, batch: u16) -> (World, engine::Assignment) {
         output: model.output,
     }]);
     world.send(hello);
-    let ask = world.chat(1, b"Land the copied project's changes");
-    let chat = assigned_chat(&mut world, 92, ask);
-    (world, chat)
+    world
+}
+
+fn start_change(world: &mut World, key: u8) -> (u64, engine::Assignment) {
+    let mut request = starting::call(Some(b"change"));
+    request.words = b"Small fix".as_slice().into();
+    request.repository =
+        Some(forge_top::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() });
+    // Fund the implementer and any review or repair from the person's pool.
+    request.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    let change = starting::task(world, key, request, b"change");
+    for _ in 0..STEPS {
+        world.tick();
+        if let Some(run) = world
+            .assigned
+            .iter()
+            .find(|run| task_row(world, run.task).is_some_and(|row| row.requester == tasks::Party::Task(change)))
+        {
+            return (change, run.clone());
+        }
+    }
+    panic!("producer assigned for {change}: {:?}", task_row(world, change));
 }
 
 fn push(world: &mut World, producer: &engine::Assignment, file: &[u8], content: &[u8]) -> api::Commit {
@@ -211,6 +236,11 @@ fn push(world: &mut World, producer: &engine::Assignment, file: &[u8], content: 
 }
 
 fn finish(world: &mut World, producer: &engine::Assignment) {
+    let tasks::Party::Task(change) = live_task(world, producer.task).requester else { panic!("change's producer") };
+    let row = goal_landing::row(world, change);
+    let head = world.fake.branch(b"org/repo", &row.branch).expect("admitted head");
+    // The branch CI passes. Only the dispatched proof on a landing candidate tests CUE.
+    goal_landing::pass_landing_ci(world, &row, translate::commit(head));
     goal_landing::finish_run(
         world,
         producer,
@@ -344,8 +374,8 @@ fn merged_pull(world: &mut World, number: u64) {
 
 #[test]
 fn a_deployment_sized_repository_root_lands_by_turn() {
-    let (mut world, chat) = setup(Policy::StockCopy, 1);
-    let (change, producer) = make_change(&mut world, &chat, 100, b"org/repo");
+    let mut world = setup(Policy::StockCopy, 1);
+    let (change, producer) = start_change(&mut world, 100);
     push(&mut world, &producer, b"file1", b"fixed");
     finish(&mut world, &producer);
     let landing = await_landing_end(&mut world, &[change], None);
@@ -377,9 +407,9 @@ fn a_deployment_sized_repository_root_lands_by_turn() {
 
 #[test]
 fn a_copied_projects_red_member_repairs_and_lands_later() {
-    let (mut world, chat) = setup(Policy::WithoutDeleteBranch, 1);
+    let mut world = setup(Policy::WithoutDeleteBranch, 1);
     let base = world.fake.branch(b"org/repo", b"main");
-    let (change, producer) = make_change(&mut world, &chat, 100, b"org/repo");
+    let (change, producer) = start_change(&mut world, 100);
     let red_head = push(&mut world, &producer, CUE, b"red");
     finish(&mut world, &producer);
     let first = await_landing_end(&mut world, &[change], None);
@@ -472,46 +502,83 @@ fn a_copied_projects_red_member_repairs_and_lands_later() {
     merged_pull(&mut world, change);
 }
 
+fn readiness_latch(world: &mut World) -> u64 {
+    let mut ask = world.chat(1, b"Ready together");
+    let Some(Op::Create { batch: Batch::People(batch) }) = ask.ops.get_mut(0) else { unreachable!("task creation") };
+    let member = &mut batch[0];
+    member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(1));
+    member.contract = people::Contract::Report { words: tasks::REPORT_FLOOR };
+    member.flags = people::Flags::PLAIN;
+    member.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    member.budget = people::Budget::AsAllowed { cap: Some(100) };
+    let outcome = milestones::ask(world, 110, ask);
+    let people::Outcome::Created { first, .. } = outcome else { panic!("readiness latch: {outcome:?}") };
+    first
+}
+
+fn wait_on(world: &mut World, task: u64, latch: u64, key: u8) {
+    let revision = live_task(world, task).revisions.spec;
+    let outcome = milestones::ask(
+        world,
+        key,
+        people::PartyIntent::one(
+            ApplicationScope::Project(1),
+            Op::Amend {
+                task,
+                revision,
+                change: Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        name: None,
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: None,
+                        wake: None,
+                        dependencies: Some(Box::new([latch])),
+                        authority: None,
+                        llm: None,
+                        reason: b"Ready together".as_slice().into(),
+                    }),
+                    release: None,
+                },
+            },
+        ),
+    );
+    assert!(matches!(outcome, people::Outcome::Amended { .. }), "dependency: {outcome:?}");
+    assert_eq!(live_task(world, task).waiting_on.as_ref(), [latch]);
+}
+
+fn release_latch(world: &mut World, task: u64) {
+    let revision = live_task(world, task).revisions.person;
+    let outcome = milestones::ask(
+        world,
+        125,
+        people::PartyIntent::one(
+            ApplicationScope::Project(1),
+            Op::AnswerPerson {
+                task,
+                revision,
+                result: people::PersonResult::Report { words: b"Ready together".as_slice().into() },
+            },
+        ),
+    );
+    assert_eq!(outcome, people::Outcome::PersonAnswered { task });
+}
+
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one copied batch follows shared readiness through its search and both round turns"
-)]
 fn a_batch_of_four_narrows_its_breaking_member_with_deployment_limits() {
-    let (mut world, chat) = setup(Policy::StockCopy, 4);
+    let mut world = setup(Policy::StockCopy, 4);
     // One dependency keeps every reviewed change out of the forming decision.
-    let mut latch = temper_engine_domain_world::fixtures::report_delegate(b"Ready together", Box::new([]));
-    latch.authority = live_task(&world, chat.task).authority.clone();
-    latch.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    latch.authority.budget.spend = goal_branch::stock_defaults()
-        .charters
-        .iter()
-        .find(|charter| charter.number == 1)
-        .expect("stock chat charter")
-        .spend;
-    let engine::CallAnswer::Delegated(made) =
-        world.scripted_call(&chat, 110, engine::Tool::Delegate { batch: Box::new([latch]) })
-    else {
-        panic!("latch delegated")
-    };
-    let latch = made[0].task;
+    let latch = readiness_latch(&mut world);
     let mut changes = Vec::new();
     for number in 1..=4 {
-        let (change, producer) = make_change(&mut world, &chat, 100 + number, b"org/repo");
+        let (change, producer) = start_change(&mut world, 100 + number);
         push(&mut world, &producer, format!("file{number}").as_bytes(), b"fixed");
         if number == 2 {
             push(&mut world, &producer, CUE, b"red");
         }
         changes.push(change);
-        let mut amendment = temper_engine_domain_world::fixtures::task_amendment(None, None, b"Ready together");
-        amendment.dependencies = Some(Box::new([latch]));
-        let revision = live_task(&world, change).revisions.spec;
-        let answer = world.scripted_call(
-            &chat,
-            120 + number,
-            engine::Tool::Amend { keep_parameters: false, target: change, revision, amendment },
-        );
-        assert!(matches!(answer, engine::CallAnswer::Amended { .. }), "dependency: {answer:?}");
+        wait_on(&mut world, change, latch, 120 + number);
         finish(&mut world, &producer);
         for _ in 0..STEPS {
             world.tick();
@@ -536,12 +603,7 @@ fn a_batch_of_four_narrows_its_breaking_member_with_deployment_limits() {
             priority: i32::try_from(index).expect("four changes"),
         })));
     }
-    let latch_run = world.assigned.iter().find(|run| run.task == latch).expect("latch run").clone();
-    goal_landing::finish_run(
-        &mut world,
-        &latch_run,
-        tasks::TaskResult::Report { words: b"Ready together".as_slice().into() },
-    );
+    release_latch(&mut world, latch);
     let landing = await_landing_end(&mut world, &changes, None);
     let rows = landing_rows(&world);
     assert_eq!(rows.len(), 1);
