@@ -3,6 +3,9 @@ use super::TASK_ZERO_BYTES;
 use crate::*;
 use skein_lib::{List, Reader};
 
+// Shortest Tasks: empty rows (4), false more (1), zero ended mark (8), and an absent live_tail tag (1).
+const TASKS_ZERO_BYTES: u32 = 4 + 1 + 8 + 1;
+
 macro_rules! value {
     ($rows:expr, $limits:expr, $variant:ident, $record:ident, $length:expr, $wrap:path) => {{
         let bytes = super::bytes($length);
@@ -23,7 +26,7 @@ pub fn delivery_values(limits: &Limits) -> List<(&'static str, DeliveryValue)> {
     value!(values, limits, Tree, Tree, 17);
     value!(values, limits, Chips, Chips, 4);
     value!(values, limits, Inbox, Inbox, 36);
-    value!(values, limits, Tasks, Tasks, 13);
+    value!(values, limits, Tasks, Tasks, TASKS_ZERO_BYTES);
     value!(values, limits, RunState, RunState, 15);
     value!(values, limits, Deployment, Deployment, 153);
     values
