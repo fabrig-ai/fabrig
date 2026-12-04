@@ -3,16 +3,14 @@ use super::{Delegate, Domain, Env, Limits, forge_route::ChangeRefused, work};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Up, requests, settings::Budgets};
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::{Decimal, Writer};
-use temper_engine_domain_forge as forge;
+use skein_lib::Decimal;
 
 /// The root names an advisor after the caller's words (domain/agent/tools-goal.md, 1).
 const ADVISOR_SCOPE: &[u8] =
     b"You are an advisor: you read what your brief asks and report what you found; you change nothing and ask no one.";
 
 use temper_client_protocol_wire::GOAL_AGREED;
-
-const PERSON_WORDS: &[u8] = b"Your person's words, whole:";
+use temper_engine_domain_translate::goal_brief;
 
 /// Work goals carry a tracked priority; advisors and chats are untracked.
 /// The caller owns its plan regardless of who requested it (domain/agent/tools-goal.md, 1).
@@ -54,7 +52,7 @@ pub(super) fn advisor(
     }
     let authority =
         temper_engine_domain_translate::advisor_authority(domain.config.forge_connector, context, facts.read, spend);
-    let words = brief(env.limits.tasks.spec_bytes, words, ADVISOR_SCOPE, None)?;
+    let words = goal_brief(env.limits.tasks.spec_bytes, words, ADVISOR_SCOPE, None)?;
     Ok(Delegate {
         recipe: None,
         recipes: None,
@@ -172,7 +170,7 @@ pub(super) fn member(
     }
     let agreed = person_words.is_some();
     // A recipe's agent is not bound to the stock goal's restriction to advisors.
-    let brief = match brief(env.limits.tasks.spec_bytes, words, b"", person_words) {
+    let brief = match goal_brief(env.limits.tasks.spec_bytes, words, b"", person_words) {
         Ok(words) => words,
         Err(why) => return Err(ChangeRefused::Refusal(why)),
     };
@@ -189,46 +187,6 @@ pub(super) fn member(
         }
         Err(why) => Err(work::tool::refused(why)),
     }
-}
-
-/// Root lines and caller words are whole; only the person's archived words may be cut.
-fn brief(
-    bound: u32,
-    words: Box<[u8]>,
-    scope: &[u8],
-    person_words: Option<Box<[u8]>>,
-) -> Result<Box<[u8]>, tasks::Refusal> {
-    let agreed = if person_words.is_some() { GOAL_AGREED } else { b"" };
-    let scope_break = if scope.is_empty() { b"".as_slice() } else { b"\n\n".as_slice() };
-    let separator = if agreed.is_empty() {
-        b"".as_slice()
-    } else if scope.is_empty() {
-        b"\n\n".as_slice()
-    } else {
-        b"\n".as_slice()
-    };
-    let heading = if person_words.is_some() { PERSON_WORDS } else { b"" };
-    let before_heading = if heading.is_empty() { b"".as_slice() } else { b"\n\n".as_slice() };
-    let after_heading = if heading.is_empty() { b"".as_slice() } else { b"\n".as_slice() };
-    let parts = [words.as_ref(), scope_break, scope, separator, agreed, before_heading, heading, after_heading];
-    let mut length = 0_usize;
-    for part in parts {
-        length = length.checked_add(part.len()).ok_or(tasks::Refusal::Spec)?;
-    }
-    let room = skein_lib::usize_of(bound).checked_sub(length).ok_or(tasks::Refusal::Spec)?;
-    let person = match person_words {
-        Some(bytes) => forge::ResultText { bytes, cut: 0 }
-            .fitted(u32::try_from(room).expect("room within spec bound"))
-            .ok_or(tasks::Refusal::Spec)?,
-        None => Box::new([]),
-    };
-    length = length.checked_add(person.len()).ok_or(tasks::Refusal::Spec)?;
-    let mut writer = Writer::new(length);
-    for part in parts {
-        writer.put(part).expect("measured goal brief");
-    }
-    writer.put(&person).expect("measured person's words");
-    Ok(writer.finish())
 }
 
 pub(crate) use temper_engine_domain_boundary::routing::GoalFacts as Facts;

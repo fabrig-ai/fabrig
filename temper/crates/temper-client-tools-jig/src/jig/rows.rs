@@ -106,8 +106,7 @@ pub const DEPLOYMENT_CENSUS: Tool = Tool {
     area: 3,
     notes: b"Needs a deployment role; jig's refusal exits 2 without one.\nPrefixes print in lower-case hex, - for the empty prefix or no name.\nHeads print H:R,H:R, - for an unnumbered head, heads - for none.\nJSON keeps the census whole, or null before the first report.\n",
 };
-/// Read the switch from the live `me` (temper/docs/design/client/ctl/tools-reads.md, 1)
-/// or change it with a keyed act (temper/docs/design/client/ctl/tools-acts.md, 1).
+/// Read the deployment's budgets from the live `me`, or set them with a keyed act.
 pub const SET_BUDGETS_AT: u8 = 136;
 pub const DEPLOYMENT_BUDGETS_AT: u8 = 137;
 pub const DEPLOYMENT_BUDGETS: Tool = Tool {
