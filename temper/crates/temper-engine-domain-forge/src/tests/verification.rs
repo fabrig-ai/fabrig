@@ -279,6 +279,7 @@ fn merged(d: &mut Domain, task: u64, commit: skein_forge::api::Commit) -> Queue<
         skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Merged(commit), found: false },
         &mut out,
     );
+    tests::judge_ready(d, &env(), &mut out);
     out
 }
 
@@ -328,6 +329,7 @@ fn advance(d: &mut Domain, task: u64, wall: Wall, cancelled: bool) -> Queue<Requ
         },
         &mut out,
     );
+    tests::judge_ready(d, &environment, &mut out);
     out
 }
 
@@ -777,14 +779,16 @@ fn a_replayed_merge_keeps_its_first_verdict_and_clock() {
     let expected = d.verifications.get(&(REPO, LAST)).expect("row").clone();
     let mut environment = env();
     environment.wall = Wall::from_nanos(env().wall.as_nanos() + BOUND.as_nanos());
+    let mut out = Queue::uncapped();
     outcome_facts(
         &mut d,
         &environment,
         OPEN,
         SECOND,
         skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Merged(LAST), found: true },
-        &mut Queue::uncapped(),
+        &mut out,
     );
+    tests::judge_ready(&mut d, &environment, &mut out);
     assert_eq!(d.verifications.get(&(REPO, LAST)), Some(&expected));
     assert_eq!(d.change(SECOND).expect("change").change.state, change::State::Red { merge: LAST, since: env().wall });
 }

@@ -7547,6 +7547,10 @@ fn offer_ready_judgement(task: u64, out: &mut Queue<Request>) {
 }
 
 impl Domain {
+    pub(crate) fn change_judgement_pending(&self, task: u64) -> bool {
+        self.fresh_steps.contains_key(&task) && repository_reads::change_fresh(self, task)
+    }
+
     /// Judge the ready forge observations under the deployment's current budget enforcement.
     pub fn judge_change(&mut self, env: &Env<Limits>, task: u64, budgets: Budgets, out: &mut Queue<Request>) {
         if !repository_reads::change_fresh(self, task) {
@@ -7562,6 +7566,10 @@ impl Domain {
                 FreshStep::Gather(pending) => decide_step(self, env, *pending, budgets, out),
                 FreshStep::Verified { merge, heard } => judge_verified(self, env, task, merge, *heard, budgets, out),
             }
+            if !self.write_heads.is_empty() || !self.client_out.is_empty() {
+                drain(self, env, out);
+            }
+            crate::waits::changed(self, task);
             crate::room::finish_step(self, env, out);
             crate::status::recount_marked(self, &env.limits, before, out);
         }

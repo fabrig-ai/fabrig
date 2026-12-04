@@ -387,7 +387,7 @@ pub(crate) fn active_domain() -> Domain {
     active_domain_with_limits(&LIMITS)
 }
 
-fn judge_ready(d: &mut Domain, environment: &Env<Limits>, out: &mut Queue<Request>) {
+pub(crate) fn judge_ready(d: &mut Domain, environment: &Env<Limits>, out: &mut Queue<Request>) {
     let mut pending = core::mem::replace(out, Queue::uncapped());
     while let Some(request) = pending.pop() {
         if let Request::LandingReady { task } = request {

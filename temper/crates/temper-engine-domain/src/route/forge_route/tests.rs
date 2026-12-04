@@ -33,6 +33,28 @@ mod settling_due;
 mod taking;
 mod written;
 
+fn step_and_judge_change(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    event: super::forge::Event,
+) -> skein_lib::Queue<super::forge::Request> {
+    use super::forge;
+    use skein_lib::Queue;
+    let environment = crate::route::environment_forge(env);
+    let mut pending = Queue::uncapped();
+    let mut out = Queue::uncapped();
+    forge::step(&mut domain.forge, &environment, event, &mut pending);
+    while let Some(request) = pending.pop() {
+        if let forge::Request::JudgeChange { task } = request {
+            let budgets = domain.deployment().budgets;
+            domain.forge.judge_change(&environment, task, budgets, &mut pending);
+        } else {
+            out.push(request);
+        }
+    }
+    out
+}
+
 fn call_answer(domain: &super::Domain, key: crate::CallKey) -> Option<crate::CallAnswer> {
     match test_access::core(&domain.engine).replay_call(key) {
         Some(jig_domain_core::CallReplay::Core(part)) => Some(super::effect_answer(domain, key, &part)),

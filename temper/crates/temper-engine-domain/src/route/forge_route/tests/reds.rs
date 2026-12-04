@@ -575,8 +575,7 @@ fn a_reported_pass_ends_its_red_when_the_changes_landing_is_read_back() {
     );
     fresh_reads(&mut domain, &env);
     let event = super::super::change_step(&domain, &env, 20, 1, adopted(1).provider, b"temper/8/g7", false);
-    let mut out = Queue::uncapped();
-    forge::step(&mut domain.forge, &env.with(env.limits.forge), event, &mut out);
+    let out = super::step_and_judge_change(&mut domain, &env, event);
     assert_eq!(domain.forge.reds(7).map(|(_, red)| red.key.as_ref()).collect::<Box<[_]>>().as_ref(), [b"z".as_slice()]);
     assert!(out.iter().any(|request| *request
         == forge::Request::Erase { key: forge::Key::RedPass { change: 20, key: b"a".as_slice().into() } }));

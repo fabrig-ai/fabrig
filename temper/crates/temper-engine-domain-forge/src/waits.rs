@@ -465,7 +465,7 @@ pub(crate) fn report(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Que
 fn publish(d: &mut Domain, env: &Env<Limits>, task: u64, force: bool, out: &mut Queue<Request>) {
     // A gathered decision replaces the wait when its handoff settles, not
     // when it first queues. In particular, do not report the expired run again.
-    if d.landing_decision_pending(task) {
+    if d.landing_decision_pending(task) || d.change_judgement_pending(task) {
         return;
     }
     let waits = if d.changes.contains_key(&task) {
