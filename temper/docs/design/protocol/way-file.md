@@ -7,8 +7,8 @@ Provisional, 2026-11-28, revised 2026-11-29, from
 `../draft/one-door.md`, sections 4.2 and 7 (`../draft/one-door.execution.md`,
 C1), and revised 2026-11-30 from `../draft/archive/temper-dir-settings.md`, 4.3
 (`../draft/archive/temper-dir-settings.execution.md`, S2), for `[defaults]
-combine`, 2026-12-01 for `line`'s bound, and 2026-12-02 for `takes`
-on a person's start. What a way's file
+combine`, 2026-12-01 for `line`'s bound, 2026-12-02 for `takes`
+on a person's start, and 2026-12-04 for `../draft/land-first.md`, 3. What a way's file
 `.temper/ways/NAME.toml` says, what it takes from a chat's offer, what
 `ways.toml` adds for the project's defaults across its ways and for the
 chat's own recipe, the stock ways' own files, the checks they
@@ -288,16 +288,24 @@ with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
   no documents. Save hands in the files its batch writes as `diff`. A
   run gives words alone. Outside an accept, words are the request's,
   whether or not `takes` names `words`.
-- **What combines:** `diff` alone; `branch` with `words` or `documents`,
-  never with `diff`; `words` and `documents` with each other. A fault
-  names both: ``.temper/ways/land.toml:6: `takes`: `diff` takes nothing
-  beside it, so `words` can't join it``.
-- **Where each may stand:** `diff` only on a way whose `start` is a
-  change with `producer = "handed"`; `branch` only on one whose start
+- **What combines:** `diff` alone on a handed change's way, elsewhere
+  with `words`, `documents` or both: a delegate exit that lands first;
+  `branch` with `words` or `documents`, never with `diff`; `words` and
+  `documents` with each other. A fault names both:
+  ``.temper/ways/land.toml:6: `takes`: `diff` on a handed change takes
+  nothing beside it, so `words` can't join it``,
+  ``.temper/ways/goal.toml:4: `takes`: `diff` lands before the work
+  starts, so `branch` can't join it``.
+- **Where each may stand:** `diff` alone only on a way whose `start` is
+  a change with `producer = "handed"`, beside others where `offer`
+  names a landing exit; `branch` only on one whose start
   holds a branch; `documents` only on one whose start is an agent, a
   gathering, or a change whose producer is an agent:
-  ``.temper/ways/fast.toml:5: `takes`: `diff` needs a start that is a
-  handed change; `build` is an agent``, ``.temper/ways/fast.toml:5:
+  ``.temper/ways/fast.toml:5: `takes`: `diff` alone needs a start that
+  is a handed change; `build` is an agent``,
+  ``.temper/ways/milestone.toml:4: `takes`: `diff` on a delegate exit
+  lands through the project's landing exit, and `ways.toml` offers
+  none``, ``.temper/ways/fast.toml:5:
   `takes`: `documents` needs a start that is an agent, a gathering or a
   change an agent produces; `land` is a handed change``. A handed change
   whose way doesn't take `diff` is refused (3.2).
@@ -312,9 +320,12 @@ with nonempty `takes`, in `offer` order (`temper-dir.md`, 3.1).
   only a change that writes the file is refused for it; anywhere else
   the way reads with no `takes`, the value every reader gives (7), so it
   is no exit, and a file that landed with it keeps reading (11).
-- **Several ways may take `diff`.** Each needs code to start. Save and
-  `work start --from` with no named way take the first in `offer` order;
-  no-code defaults, and the ways a standing role's brief lists for its
+- **Several ways may take `diff`.** Each needs code to start. The first
+  landing exit in `offer` order is the project's: Save and `work start
+  --from` naming no way take it, and a delegate exit taking `diff` lands
+  an offer's commit or `--from`'s head through it
+  (`../domain/copies/offers.md`, 3.4).
+  No-code defaults, and the ways a standing role's brief lists for its
   `start`, skip all of them. Neither delivery nor accept guesses a name.
 
 ### 4.5 `share`
@@ -781,6 +792,7 @@ Focused, with fuzzy where it says, in the reader's crate.
   one keeps its last good revision there. The stock Hand it over and
   Milestone take them from this build, in temper's own files, which no
   project's revision holds. fabrig's `.temper/` ways take `diff` alone.
+  So is `diff` beside them, from `../draft/land-first.md`, 7's build.
 - **`line` at most 160 bytes,** from 480, format 1's still: a file a
   project landed with a longer line keeps reading. A landing branch's
   tree is judged laid on itself (`temper-dir.md`, 8), so its revision

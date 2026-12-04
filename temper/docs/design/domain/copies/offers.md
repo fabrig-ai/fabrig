@@ -4,13 +4,15 @@ Provisional, 2026-11-29, revised 2026-11-30, and 2026-12-02 for an
 offer's heading, a milestone's `takes`, and an offer made whether or not
 the copy changed, its answer naming it, from `../../draft/archive/pair.md`, sections 3.4 to
 3.7 (`../../draft/archive/pair.execution.md`, P1), and `../../draft/one-door.md`,
-4.1 to 4.3 and 5 (`../../draft/one-door.execution.md`, C1 and C3).
+4.1 to 4.3 and 5 (`../../draft/one-door.execution.md`, C1 and C3);
+revised 2026-12-04 from `../../draft/land-first.md`, 4 to 7, for a
+delegate exit that lands first.
 What a chat (`README.md`) offers when it delivers, and for which of its
 exits; how its person accepts an offer, by code, with no agent turn; how
-the change a way taking `diff` opens is repaired while the chat is open; how
+the change a landing exit opens is repaired while the chat is open; how
 the copy moves onto the base once that change lands; and how accepting a
 delegate exit starts its way's work beneath the chat, a milestone's
-goals among it. The change a way taking `diff` opens is temper's change
+goals among it, once what it lands first has landed. The change a landing exit opens is temper's change
 procedure (`../forge/change/README.md`), started as a handed change of that way (`../forge/change/opened.md`); a delegate exit's work is its way's
 (`../ways/README.md`), started as a work beneath the chat (jig's
 `domain/tasks/recipes.md`, 3).
@@ -30,7 +32,7 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
 - **Accepting is its person's act** (3): `temper ctl task accept TASK
   OFFER --budget B --key K`. Code checks the offer is the newest for
   its way, stands, and was offered at the way the project offers now.
-  For a way taking `diff` (3.1) it runs the `finish` hook only where it is
+  For a landing exit (3.1) it runs the `finish` hook only where it is
   another hook (4), and opens a change of the person's own from exactly
   that commit into the base, funded apart; the queue lands it. For a
   delegate exit (3.2) it starts the way's work beneath the chat, the
@@ -39,10 +41,15 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
 - **A milestone's goals** (2.1, 3.3) are the chat's goals file, `<documents>/goals.md`, kept on
   its offer and shown in its prompt; accepting makes the milestone, its
   goals and its whole at once.
-- **One change of its own in flight** (3): an offer of another way taking
-  `diff` waits until that change ends; one of its own way may update it; a delegate
+- **One change of its own in flight** (3): an offer landing through
+  another way waits until that change ends; one of its own way may update it; a delegate
   exit's is accepted meanwhile, its work starting once that change has
   landed.
+- **A delegate exit taking `diff`** (3.4) lands the offer's commit
+  first, as a change of the project's landing exit, and starts its work
+  once that has landed, in one accept: its offer keeps the landing
+  exit's recipe beside its own, and its prompt opens with what lands
+  first.
 - **Its repairs are the copy's** while the chat is open (5): a red CI or
   a review asking for changes holds the change for the chat, asks the
   person once, and their yes wakes the agent; its repair's offer,
@@ -148,6 +155,11 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   7.1), and that recipe's `budget` where it sets one; for a delegate
   exit, the digest of the work's recipes as the resolution writes them
   (`../ways/README.md`, 4), and what the prompt says it may spend; its
+  **landing**, for a delegate exit taking `diff` offered at a commit
+  that is not the copy's base: the project's landing exit
+  (`../../protocol/way-file.md`, 4.4), its name, its start recipe's
+  change text and that recipe's `budget` where it sets one, as that
+  exit's own offer keeps them (3.4), none otherwise; its
   **goals**, for an exit whose start is a gathering (2.1); its
   **prompt** (below); the change it
   repairs and the head that repair started from, where it was made in a
@@ -208,7 +220,13 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   stock `change`'s: `It lands after CI, once up to date, after its
   review.`; the stock Milestone's, with three goals: `Its
   goals: shape; reads, after shape; pages, after shape and reads. Each
-  goal lands after CI, once up to date. It may spend up to 60.` The floor's rules,
+  goal lands after CI, once up to date. It may spend up to 60.` An
+  offer with a landing (3.4) opens with `First this lands `, the landing
+  exit's waits as its own prompt gives them, and `; then the work
+  starts. `, then the way's own: `First this lands after CI, once up to
+  date; then the work starts. Its goals: shape; reads, after shape;
+  pages, after shape and reads. Each goal lands after CI, once up to
+  date. It may spend up to 60.` The floor's rules,
   which may add waits by the paths a change touches, are the change's
   to compute when it starts, not the prompt's.
 - **What its person reads** (`README.md`, 6): its number, its way, its
@@ -288,18 +306,19 @@ The reads the pages draw.
 
 `temper ctl task accept TASK OFFER --budget B --key K`, Land this's
 `task land` renamed, sent as the client wire's keyed `AcceptOffer` (8).
-The engine decides it with no agent turn: in one step for a way taking
-`diff` (3.1) and a delegate exit (3.2), and in one step per act for a
-milestone (3.3).
+The engine decides it with no agent turn: in one step for a landing
+exit (3.1) and a delegate exit (3.2), and in one step per act for a
+milestone (3.3) and an offer that lands first (3.4).
 
-### 3.1 Refusals, and a way taking `diff`
+### 3.1 Refusals, and a landing exit
 
 1. **Refusals, in order, nothing made:** a task that isn't a chat, or
    has ended, its close begun counting so (`README.md`, 5); a sender who isn't its requester; an offer it has never
    made; one superseded, naming the newest of its way; one retired,
    saying its base moved; one landed; one starting or started, naming
-   its work, ``offer 5 started task 812``; for a way taking `diff`,
-   while a change of the chat's in **another way** is live, name it:
+   its work, ``offer 5 started task 812``; for a landing exit, or an
+   offer that lands first through one (3.4), while a change of the
+   chat's in **another way** is live, name it:
    ``task N's change C is still landing``. A repair cannot switch ways.
    Compare the name with the way kept by the live change, not with the
    latest standing offer. Same-way updates still check the change's head
@@ -308,8 +327,8 @@ milestone (3.3).
    offered:** ``way `land` is no longer an exit in acme; its exits:
    ship``; list today's exits in offer order. The chat delivers again;
    make no offer for a replacement way. **Changed but still offered:**
-   changed start recipe, work recipes' digest or spend, not a revision
-   bump alone: ``way `land` changed at revision 14 since offer 3 was
+   changed start recipe, work recipes' digest or spend, or an offer's
+   landing (3.4), not a revision bump alone: ``way `land` changed at revision 14 since offer 3 was
    made at revision 12``. Then, for a milestone, a budget below its
    goals' sum: ``offer 6's goals need 60; --budget gives 40``. A replay
    gets the first answer (jig's `domain/people/acts.md`, 1).
@@ -325,7 +344,7 @@ milestone (3.3).
 3. **A new offer in the live change's way** updates that change at its
    held head (5), and the answer names it. It makes no second task and
    spends no second opening budget.
-4. **Otherwise a way taking `diff` starts its handed change**
+4. **Otherwise a landing exit starts its handed change**
    (`../forge/change/opened.md`, 3): the person its requester and funder,
    funded by `--budget`, reserved from the person's pool. It keeps the
    way's resolved recipes, with the destination, landing and gates the
@@ -392,10 +411,13 @@ work beneath the chat, in the step that admits it
   - *branch:* the start's branch is made at the offer's commit, not at
     its base's tip, its base still the repository's landing branch, so
     it catches up as any branch does (`../forge/branches.md`, 1);
+  - *diff:* the offer's commit lands first, through the project's
+    landing exit (3.4);
   - its repository, always the copy's.
 - **After the chat's own change:** where a change of the chat's is live
   at the accept, the start depends on it, so the work starts once that
-  change has landed. So a draft the project's guide keeps in the
+  change has landed; an offer that lands first depends on the change
+  its accept opens or finds (3.4). So a draft the project's guide keeps in the
   repository, offered for the landing exit, lands before the work that
   cites it (`../../draft/one-door.md`, 3.3). That change failing or
   closed holds the work, as a goal waiting on a failed one is held
@@ -427,7 +449,7 @@ person's that the host makes in order, each a step of its own:
    start --milestone` makes one (`../milestones.md`, 4): its words its
    title, then a blank line and its words; its budget its own or its
    recipe's; its dependencies the goals its `After:` names, as made,
-   and the chat's live change where 3.2 found one; its documents
+   and the chat's live change where 3.2 found one or 3.4 opened it; its documents
    starting at the offer's documents commit where its way takes
    `documents`, as a goal started by hand where it doesn't. The goals are the goals
    file's (2.1) whatever `takes` says: it is how the chat cuts them.
@@ -435,7 +457,8 @@ person's that the host makes in order, each a step of its own:
 
 - **Resumed, not repeated:** each act is keyed by the accept's key and
   its place, and the copy's record keeps the accept's progress, the
-  offer starting, its key, the milestone and each goal made so far, so a
+  offer starting, its key, its landing change (3.4), the milestone and
+  each goal made so far, so a
   restart between two acts goes on at the next, and a replay of the
   accept answers its first answer.
 - **A refusal after the milestone is made** cancels the milestone, its
@@ -447,6 +470,65 @@ person's that the host makes in order, each a step of its own:
 - **Its goals ask the chat,** their questions passing the milestone to
   it and waiting with it for its person (jig's
   `domain/tasks/gatherings.md`, 4; `../milestones.md`, 5).
+
+### 3.4 A delegate exit that lands first
+
+An offer with a landing (2), a delegate exit's taking `diff` made at a
+commit that is not the copy's base, lands that commit through the
+project's landing exit (`../../protocol/way-file.md`, 4.4), then starts
+its way's work once it has landed, in one accept
+(`../../draft/land-first.md`, 5 and 6). One made at the copy's base
+keeps none, lands nothing first, and is accepted as 3.2 or 3.3 says. Its
+steps, each keyed by the accept's key and its place, kept in the
+accept's progress as a milestone's acts are (3.3, *Resumed, not
+repeated*):
+
+1. **Refusals,** nothing made: 3.1, step 1's, for the way and its
+   landing both. Where only the landing changed, the refusal names the
+   landing exit's way, ``way `land` changed at revision 14 since offer 3
+   was made at revision 12``, and the same commit is offered again in
+   the offer's way, its landing and prompt read afresh (3.1, step 2).
+2. **The landing change,** the landing exit's, kept in the accept's
+   progress once opened or found:
+   - no change of the chat's live: 3.1's steps 4 to 6 open the person's
+     handed change from the offer's commit;
+   - the chat's live change opened from this offer, its record's change
+     naming it: nothing more is made, and the work waits on it;
+   - another live change of the chat's in the landing exit's way: the
+     offer updates it at its held head where it is that change's
+     repair's offer (3.1, step 3; 5), and is refused as 3.1, step 1
+     refuses a same-way update otherwise;
+   - a live change of another way: refused, ``task N's change C is
+     still landing``.
+3. **The work:** 3.2's start, or 3.3's acts for a gathering, the landing
+   change its dependency as 3.2, *After the chat's own change* and 3.3,
+   step 2 make a live change of the chat's; its words and documents as
+   its way takes them.
+
+- **Funded** (the user, 2026-12-04): `--budget` funds the work alone, as
+  3.2 and 3.3 say, and 3.1's budget refusal counts the work's goals
+  alone. The landing change takes the landing exit's start budget where
+  its recipe sets one, and none otherwise, so the accept takes no second
+  amount; only its resolutions and repairs spend, and past its bounds it
+  is held for the person (`../forge/change/opened.md`, 3 and 5).
+- **A refusal of the work** after the change is opened, jig's or a
+  goal's, leaves the change as accepting the landing exit would have,
+  linked to the chat, and the offer stands again, as a milestone's
+  refused goal leaves it (3.3); a new accept finds the change live and
+  waits on it (step 2).
+- **Linked:** the copy's record names the change, opened from this
+  offer, and the offer is started, naming the work's root (3.2). The
+  answer names both, `started: task 812, once change 790 lands`, or for
+  a milestone `started: milestone 812, goals 813 814 815, once change
+  790 lands`.
+- **While it lands:** the change's repairs are the copy's while the chat
+  is open (5), their offers the landing exit's; the work waits, and is
+  held where the change fails or closes (3.2). Landed, the copy is
+  replayed and its standing offers retire (6); the started offer isn't
+  one, so its work goes on, from the base's tip, the commit on it.
+- **Keyed and never twice,** as 3.1: a started offer is refused (3.1,
+  step 1); a restart between two steps goes on at the next, and a replay
+  of the accept answers its first answer.
 
 ## 4. The finish job
 
@@ -602,6 +684,13 @@ work's states, and whether it is attended, are `following.md`, 6 and
   wait for a worker that hears it, as for the goals (*Workers*), and a
   run already on one at the redeploy is drained as any message it can't
   take (jig's `protocol/channel/layouts.md`, 5.2).
+- **An offer that lands first** (3.4): the offer's record, and the exit
+  its admission captures, gain its landing, and an accept's progress its
+  landing change, each a member with a default, none, so an offer kept
+  before reads with none and lands nothing first, and an accept resumed
+  across the upgrade keeps the plan its first act saved. The clients'
+  wire is unchanged: `ExitTake` holds `diff`, an exit's kind is the
+  ways' reader's, and the prompt is text.
 
 ## 9. Testing
 
@@ -629,7 +718,7 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   settles.
 - **Accepting:** each refusal of 3 in order; a way no longer offered
   refused with no replacement; one still offered but changed offered
-  again in that way; another way taking `diff` refused while the chat's
+  again in that way; another landing exit refused while the chat's
   first change lives, naming it; an opening from the
   offer's commit while a later delivery moves the offer ref; the
   change's text, words, funds and link; a replay under the key; an
@@ -661,6 +750,17 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   taking `documents` alone, the milestone's words the title alone, and
   one taking `words` alone, its goals' documents not started at the
   offer's.
+- **An offer that lands first** (3.4), beside the branch tests: a goal
+  way taking `diff` opening the handed change at the offer's commit and
+  starting the goal once it lands; at the copy's base, starting at
+  once; a live landing change opened from the offer waited on, not
+  doubled; a red holding the goal and reaching the chat; a milestone's
+  goals waiting on the change; a restart between two steps going on at
+  the next; a refused work leaving the change and the offer standing;
+  the change's budget the landing exit's start budget or none, and
+  `--budget` the work's alone; an offer whose landing exit changed
+  offered again; the prompt's first landing, with and without a commit
+  to land.
 - **Headed by its way** (2): `task show` heading each offer with its
   exit's headline and its title, and by its title alone where no exit
   names its way.

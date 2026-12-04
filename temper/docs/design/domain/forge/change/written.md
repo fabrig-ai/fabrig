@@ -21,7 +21,7 @@ publishes a branch (`../../../draft/ways-only.md`, 4.5).
   charters' files, the stock's text where the batch takes a stock way;
   every other file of the repository, `.temper/`'s included, as the
   landing branch holds it.
-- **The first offered way taking `diff`** (4) starts its handed change,
+- **The first offered landing exit** (4) starts its handed change,
   the files its input and the write job its producer (5). The change
   keeps the way's recipes; its gates, temper's check and the owners'
   sign-off hold as for any change (6). The page offers Review the change.
@@ -100,7 +100,9 @@ at landing as any two changes of the same files do.
 
 - **Select from the home's current good ways**, stock where there is no
   `ways.toml`, not from the edited tree awaiting judgement and landing.
-  The first name in `offer` whose `takes` holds `diff` governs the Save.
+  The first name in `offer` that is a landing exit, its start a handed
+  change taking `diff` alone, governs the Save, never a delegate exit
+  taking `diff` (`../../../protocol/way-file.md`, 4.4).
   Resolve its handed change as at a work start (`opened.md`, 3), retain
   its recipes, gates and `into`, the person its requester and funder in
   the home repository. Budget as allowed. The work's usual parameters

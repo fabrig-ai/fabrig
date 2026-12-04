@@ -74,7 +74,7 @@ are `../../client/ctl/ways.md`.
   stock's is `change`, its first such way. None is refused, naming the
   ways offered, ``no default way in acme; it offers land``. A standing
   role's default is its grant's (10). With `from` and no way, take the
-  first offered way taking `diff` (`../forge/change/opened.md`, 2).
+  first offered landing exit (`../forge/change/opened.md`, 2).
 - **`into`** (`../../draft/ways-only.md`, 4.3) names the root task of a
   piece of work whose start recipe gathers: the task is made beneath it
   from its `gathers` recipe, with the start's words and values as a
