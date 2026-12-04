@@ -175,7 +175,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
             region(look::LIST, Place::Bottom, Arrange::Lines, 0, None),
             region(
                 look::PANE,
-                Place::Side { percent: 50 },
+                Place::Side { percent: crate::view::pane::SIDE_PERCENT },
                 Arrange::Lines,
                 1,
                 Some(Border { title: false, sides: false, ..border }),
@@ -215,7 +215,7 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option
         StyleLook { mark: Some(Mark { glyph: ' ', paint: fore(dim), gap: 1 }), ..style(look::RUN_OFF, fore(dim)) },
         style(look::RUN_FAILED, fore(alarm)),
         StyleLook { mark: Some(Mark { glyph: '└', paint: fore(faint), gap: 2 }), ..style(look::RESULT, Paint::NONE) },
-        StyleLook { mark: star, ..style(look::RUNNING, fore(dim)) },
+        style(look::RUNNING, fore(dim)),
         style(look::END, Paint { reverse: true, ..Paint::NONE }),
         StyleLook { label: false, focused_value: Some(Paint::NONE), ..style(look::FIELD, Paint::NONE) },
         style(look::LIST_HEAD, bold),
