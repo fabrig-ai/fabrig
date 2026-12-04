@@ -281,7 +281,7 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
   `temper_client_domain::pages::attention`, gives each In flight card of
   Work's placing (`../pages/work.md`, 1, *What goes where*) what needs
   attention in its piece of work as the reader sees it, the first that
-  holds in 4's order with *waits on you* between `repairing` and `reds`:
+  holds, *waits on you* before any fact in 4's order:
   - *from its part:* a milestone's card its milestone part's `attention`,
     a goal's its goal part's, a chat's its change part's, the chats' query
     naming `CHANGE_PART` beside `CHAT_PART` (below); its goal lines and
