@@ -24,6 +24,7 @@ const CHARTER: u32 = 1;
 const BOUND: Duration = Duration::from_secs(10 * 60);
 const HOLDS: [core::QuestionHold; 1] = [core::QuestionHold { charter: CHARTER, bound: BOUND }];
 const GRACE: Duration = Duration::from_secs(5);
+const EXCEEDED: tasks::Exceeded = tasks::Exceeded { bound: tasks::Bound::Reasoning, value: 2048 };
 
 struct Story {
     world: World,
@@ -35,8 +36,11 @@ struct Story {
 
 impl Story {
     fn new(seed: u64, holds: &[core::QuestionHold]) -> Self {
-        let (mut world, conversation) =
-            question_world_with_obligation(seed, None, None, true, false, None, holds.into());
+        let (world, conversation) = conversation_world(seed, holds);
+        Self::ask(world, conversation)
+    }
+
+    fn ask(mut world: World, conversation: u64) -> Self {
         let asker = chat_task(&world);
         assert_eq!(live_row(&world, conversation).executor(), tasks::Executor::Agent { charter: CHARTER });
         let (now, at) = world.clocks();
@@ -217,6 +221,93 @@ fn asking_the_conversation_to_finish_releases_its_question_before_the_grace_ends
     let row = live_row(&story.world, story.conversation);
     assert!(row.grace.as_ref().expect("finish requested").until > story.world.env().wall);
     story.assert_entry(611);
+    story.assert_held_until(None);
+}
+
+fn conversation_world(seed: u64, holds: &[core::QuestionHold]) -> (World, u64) {
+    question_world_with_obligation(seed, None, None, true, false, None, holds.into())
+}
+
+fn end_conversation_run(world: &mut World, task: u64, end: tasks::End) {
+    world.send(root::Event::Answer {
+        read: None,
+        refused: Box::new([]),
+        channel: Token::new(7),
+        task,
+        attempt: run_key(world, task, 0).attempt,
+        cumulative: 0,
+        end,
+    });
+}
+
+fn backoff_until(world: &World, conversation: u64) -> Wall {
+    let tasks::Phase::Active(tasks::Active::BackingOff { until }) = live_row(world, conversation).phase else {
+        panic!("the conversation is backing off");
+    };
+    until
+}
+
+#[test]
+fn exhausting_the_conversations_tries_releases_its_question_in_the_hold_decision() {
+    let mut story = Story::new(882, &HOLDS);
+    assert_eq!(story.needs(610), []);
+    let allowance = story.world.env().limits.engine.tasks.retries.run.retries;
+    for _ in 0..allowance {
+        end_conversation_run(&mut story.world, story.conversation, tasks::End::Failed(tasks::Class::Run));
+        let retry = backoff_until(&story.world, story.conversation);
+        fire_at(&mut story.world, retry);
+    }
+    assert!(story.world.env().wall < story.until());
+    story.assert_held_until(Some(story.until()));
+    end_conversation_run(&mut story.world, story.conversation, tasks::End::Failed(tasks::Class::Run));
+    assert!(matches!(
+        live_row(&story.world, story.conversation).phase,
+        tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Run), .. }
+    ));
+    story.assert_entry(611);
+    story.assert_held_until(None);
+}
+
+#[test]
+fn a_question_asked_of_a_held_conversation_enters_the_inbox_at_once() {
+    let (mut world, conversation) = conversation_world(883, &HOLDS);
+    end_conversation_run(&mut world, conversation, tasks::End::Exceeded(EXCEEDED));
+    let row = live_row(&world, conversation);
+    assert!(matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Exceeded(EXCEEDED), .. }));
+    let revision = row.revisions.hold;
+
+    let mut story = Story::ask(world, conversation);
+    story.assert_entry(610);
+    story.assert_held_until(None);
+    request(
+        &mut story.world,
+        1,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Release { task: conversation, revision, again: None },
+        ),
+    );
+    assert!(matches!(live_row(&story.world, conversation).phase, tasks::Phase::Active(_)));
+    story.assert_entry(611);
+    story.assert_held_until(None);
+}
+
+#[test]
+fn a_retry_leaves_the_question_held_until_its_original_bound() {
+    let mut story = Story::new(884, &HOLDS);
+    let until = story.until();
+    let before = run_key(&story.world, story.conversation, 0);
+    end_conversation_run(&mut story.world, story.conversation, tasks::End::Failed(tasks::Class::Run));
+    let retry = backoff_until(&story.world, story.conversation);
+    assert_eq!(story.needs(610), []);
+    story.assert_held_until(Some(until));
+
+    fire_at(&mut story.world, retry);
+    assert_ne!(run_key(&story.world, story.conversation, 0).attempt, before.attempt);
+    story.fire_at(Wall::from_nanos(until.as_nanos() - 1));
+    assert_eq!(story.needs(611), []);
+    story.fire_at(until);
+    story.assert_entry(612);
     story.assert_held_until(None);
 }
 

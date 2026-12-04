@@ -1,7 +1,7 @@
 //! Question credits, requester moves and unanswered exits (domain/tasks/lifecycle-endings.md, 1 and domain/tasks/changes.md).
 use crate::domain::{Domain, publish, record, refused, task_mut};
 use crate::{
-    EscalationHolder, Limits, MessageKind, Party, QuestionAnswerNotice, QuestionAnswerer, QuestionCredit,
+    EscalationHolder, Limits, MessageKind, Party, Phase, QuestionAnswerNotice, QuestionAnswerer, QuestionCredit,
     QuestionOffer, QuestionResolution, Refusal, Request, Word,
 };
 use alloc::boxed::Box;
@@ -349,7 +349,10 @@ pub(crate) fn person_question(
     if recipient.requester != Party::Person(person) || word.kind != MessageKind::Question {
         return refused(reply_to, Some(task), Refusal::Reference, out);
     }
-    let held_until = if recipient.grace.is_none() { held_until } else { None };
+    let held_until = match recipient.phase {
+        Phase::Waiting | Phase::Active(_) if recipient.grace.is_none() => held_until,
+        Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } | Phase::Ended(_) => None,
+    };
     let mut plan = match crate::inbox::check_message(
         domain,
         &crate::compound::Staged::new(0),
@@ -911,7 +914,7 @@ pub(crate) const OWED_WORDS: &[u8] =
 
 pub(crate) fn owed(domain: &mut Domain, env: &Env<Limits>, task: u64, message: u64, out: &mut Queue<Request>) {
     let Some(row) = record(domain, task) else { return };
-    if !row.spec.asks || row.asked_requester || row.phase != crate::Phase::Active(crate::Active::Idle) {
+    if !row.spec.asks || row.asked_requester || row.phase != Phase::Active(crate::Active::Idle) {
         return;
     }
     if let Some((previous, word)) = append_notice(
