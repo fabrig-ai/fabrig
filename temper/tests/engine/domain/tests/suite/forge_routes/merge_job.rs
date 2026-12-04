@@ -181,13 +181,8 @@ impl Writer<'_> {
 }
 
 pub(super) fn push_merge(world: &mut World, writer: Writer<'_>, head: u64, base: u64) -> u64 {
-    push_merge_tree(
-        world,
-        writer,
-        head,
-        base,
-        Box::new([raw::File { path: b"file".as_slice().into(), content: b"settled".as_slice().into() }]),
-    )
+    let tree = world.files_with(head, &[(b"file", b"settled")]);
+    push_merge_tree(world, writer, head, base, tree)
 }
 
 pub(crate) fn push_merge_tree(
@@ -206,7 +201,7 @@ pub(crate) fn push_merge_tree(
 /// Another actor moves the branch before the resolver's assignment.
 pub(super) fn outside_merge(world: &mut World, task: u64, head: u64, base: u64) -> u64 {
     let branch = change_row(world, task).branch.clone();
-    let tree = Box::new([raw::File { path: b"file".as_slice().into(), content: b"settled".as_slice().into() }]);
+    let tree = world.files_with(head, &[(b"file", b"settled")]);
     let merged = fake::merge_commit(&mut world.fake, &world.fake_env.limits, head, base, tree, b"Resolve merge")
         .expect("resolved merge with both parents");
     assert_eq!(
@@ -217,19 +212,7 @@ pub(super) fn outside_merge(world: &mut World, task: u64, head: u64, base: u64) 
 }
 
 fn passed_ci(world: &mut World, head: u64) {
-    assert_eq!(
-        world.external(
-            1,
-            raw::Op::Write(raw::Write::Status {
-                commit: head,
-                context: b"build".as_slice().into(),
-                state: raw::Check::Passed,
-                description: Box::new([]),
-                link: Box::new([]),
-            })
-        ),
-        raw::Answer::Done
-    );
+    super::goal_landing::status(world, head, raw::Check::Passed);
 }
 
 pub(super) fn landed(world: &mut World, task: u64, head: u64) {

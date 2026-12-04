@@ -19,6 +19,10 @@ fn goal_world(merge_job: bool) -> (World, engine::Assignment, Box<[u8]>) {
         goal_branch::with_goals(StoryLimits {
             merge_kind: merge_job,
             merge_authority: merge_job,
+            // These cases release one landing in place, with room for its next delegate.
+            landing_attempts: Some(1),
+            forge_peer_calls: Some(8), // A scripted status or ancestry probe may overlap the engine's reads.
+            request_retention: Some(Duration::from_secs(600)),
             ..StoryLimits::default()
         }),
     );
@@ -47,6 +51,7 @@ fn wait_held(world: &mut World, task: u64) {
 }
 
 fn release(world: &mut World, task: u64, revision: u64) {
+    world.renew_sign_in();
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(
@@ -95,15 +100,9 @@ fn fail_delegate(world: &mut World, task: u64, merge_job: bool, head: u64, base:
     }
     let (child, kind) = row(world, task).delegate.expect("conflict delegate");
     assert!(if merge_job { matches!(kind, Delegate::Merge { .. }) } else { matches!(kind, Delegate::Resolve { .. }) });
-    let saved = fake::merge_commit(
-        &mut world.fake,
-        &world.fake_env.limits,
-        head,
-        base,
-        Box::new([raw::File { path: b"plan".as_slice().into(), content: b"saved work needs a fix".as_slice().into() }]),
-        b"Saved resolution",
-    )
-    .expect("saved merge contains its inputs");
+    let tree = world.files_with(head, &[(b"plan", b"saved work needs a fix")]);
+    let saved = fake::merge_commit(&mut world.fake, &world.fake_env.limits, head, base, tree, b"Saved resolution")
+        .expect("saved merge contains its inputs");
     let branch = row(world, task).branch.clone();
     if merge_job {
         let index = world.jobs.iter().position(|job| job.run.raw() == child).expect("merge job assigned");
@@ -173,6 +172,7 @@ fn fail_merge_job(world: &mut World, child: u64, reason: &[u8]) {
         live_task(world, child).phase,
         tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), .. }
     ));
+    world.renew_sign_in();
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(

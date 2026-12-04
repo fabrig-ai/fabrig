@@ -386,11 +386,64 @@ fn a_live_producer_is_not_held_past_the_stall() {
     close(world, &goal);
 }
 
+fn updating_goal_landing() -> (World, engine::Assignment, u64) {
+    let mut world = World::configured_limits(
+        true,
+        true,
+        true,
+        STEPS,
+        Gate::default(),
+        None,
+        goal_branch::with_goals(StoryLimits {
+            primary_pull_news: true,
+            // Allow the open and its readback to settle, but reach the update's wait before its write expires.
+            stall: Some(Duration::from_secs(8)),
+            landing_attempts: Some(1),
+            ..StoryLimits::default()
+        }),
+    )
+    .with_landing_deployment(Box::new([engine::LandingRule {
+        sets: Box::new([]),
+        connector: 0,
+        kind: 4,
+        enforce: true,
+        pattern: authority::Pattern {
+            segments: Box::new([b"forge".as_slice().into()]),
+            last: authority::Last::Open(Box::new([])),
+        },
+        ci: true,
+        up_to_date: true,
+        gates: Box::new([]),
+        approvals: Box::new([]),
+    }]));
+    world.tick_interval = Duration::from_millis(10);
+    // Deliver the open webhook after the change records the pull's identity.
+    world.fake_env.limits.hook_min = Duration::from_secs(1);
+    world.fake_env.limits.hook_max = Duration::from_secs(1);
+    let mut world = goal_branch::method(world);
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let (mut world, goal, branch) = goal_branch::running_goal_in(world);
+    super::goal_closer::add_change(&mut world, &goal, &branch, 93, b"First", b"done");
+    let head = goal_branch::branch_tip(&mut world, &branch);
+    super::goal_landing::status(&mut world, head, raw::Check::Passed);
+    let main = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"base", b"new main", 1)
+        .expect("main advances");
+    super::goal_landing::status(&mut world, main, raw::Check::Passed);
+    let task = super::goal_closer::start_landing(&mut world, &goal);
+    for _ in 0..STEPS {
+        world.tick();
+        if matches!(row(&world, task).change.state, State::Updating { .. }) {
+            break;
+        }
+    }
+    assert!(matches!(row(&world, task).change.state, State::Updating { .. }), "{:?}", row(&world, task).change.state);
+    assert_eq!(world.writes.iter().filter(|write| matches!(write, skein_forge::api::Write::Update { .. })).count(), 0);
+    (world, goal, task)
+}
+
 #[test]
 fn a_stalled_update_names_its_wait_and_reaches_its_goal() {
-    // A tiny stall reaches the wait before the pending write's ten-second lifetime.
-    let (mut world, goal, _, _, task) =
-        super::goal_closer::updating_landing_with_stall(false, Some(Duration::from_secs(5)));
+    let (mut world, goal, task) = updating_goal_landing();
     let State::Updating { from, base, .. } = row(&world, task).change.state else { panic!("updating") };
     world.hold_write_answers = Some(HoldWrite::Update);
     for _ in 0..STEPS {

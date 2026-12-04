@@ -266,6 +266,8 @@ fn a_merge_attempt_end_restarts_before_readback_and_is_written_once() {
             break;
         }
     }
+    // The restarted engine needs a new session for the party's release.
+    world.renew_sign_in();
     let revision = live_task(&world, first.run.raw()).revisions.hold;
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({

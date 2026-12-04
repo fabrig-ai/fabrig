@@ -158,12 +158,21 @@ fn a_conflicting_catch_up_resolves_then_lands_merged_on_the_goals_turn() {
     let task = catch_up(&mut world, &goal, main);
     let job = next_job(&mut world, task);
     check_job(&world, task, &job, &branch, head, main);
+    assert_eq!(change_row(&world, task).change.resolutions, 0, "the merge job is the catch-up's producer");
     finish_job(&mut world, &job, LEFT);
     let resolution = super::reviews::next_assignment(&mut world, 1);
-    assert_eq!(live_task(&world, resolution.task).requester, tasks::Party::Task(task));
-    assert_eq!(resolution.charter, change_row(&world, task).producing_charter);
-    assert!(live_task(&world, resolution.task).spec.words.windows(LEFT.len()).any(|words| words == LEFT));
-    assert_eq!(change_row(&world, task).change.resolutions, 1);
+    let resolver = live_task(&world, resolution.task);
+    let row = change_row(&world, task);
+    assert_eq!(resolver.requester, tasks::Party::Task(task));
+    let Some(forge_top::change_way::WayCharter::Project(producer)) =
+        row.way_policy.as_ref().and_then(|way| way.producer.as_ref())
+    else {
+        panic!("the recipe retains a project producer charter");
+    };
+    assert_eq!(resolver.scope(), Some(&tasks::CharterRef::Project(producer.clone())));
+    assert_eq!(resolver.executor(), tasks::Executor::Agent { charter: resolution.charter });
+    assert!(resolver.spec.words.windows(LEFT.len()).any(|words| words == LEFT));
+    assert_eq!(row.change.resolutions, 1);
     let item = &resolution.workspace.repositories[0];
     assert_eq!(item.start, engine::ForgeStart::Merge { branch: branch.clone(), base: translate::commit(main) });
     assert_eq!(item.push.as_deref(), Some(change_row(&world, task).branch.as_ref()));

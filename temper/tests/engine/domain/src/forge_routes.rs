@@ -199,6 +199,8 @@ pub struct World {
     pub fake: fake::Domain,
     pub fake_env: Env<fake::Config>,
     fake_out: Queue<fake::Request>,
+    branch_hooks: bool,
+    primary_pull_news: bool,
     pub pending: BTreeMap<Token, skein_forge::api::Op>,
     pending_repositories: BTreeMap<Token, Box<[u8]>>,
     /// Physical reply rights are never reused, even when a process restarts.
@@ -407,6 +409,8 @@ pub struct StoryLimits {
     pub tasks: Option<u32>,
     /// Cached party requests retained while a full live-task room is exercised.
     pub party_requests: Option<u32>,
+    /// Keep a story's party receipts across its cold reads.
+    pub request_retention: Option<Duration>,
     pub authority_batch: Option<u32>,
     pub authority_segments: Option<u32>,
     pub tasks_batch: Option<u32>,
@@ -446,6 +450,8 @@ pub struct StoryLimits {
     pub forge_peer_calls: Option<u32>,
     /// CI contexts whose real fake-forge jobs run at every pushed head.
     pub ci_contexts: Option<&'static [&'static [u8]]>,
+    /// The primary repository sends its pull news rather than waiting on the poll.
+    pub primary_pull_news: bool,
     pub kinds: bool,
     pub follow_ways: bool,
     /// Two stock standing roles with the world's scripted model, beside a tier.
@@ -942,6 +948,9 @@ impl World {
             if with_change {
                 // One adoption, three chat creations and two Says survive the restart cut.
                 limits.people.requests = timing.party_requests.unwrap_or(6);
+                if let Some(retention) = timing.request_retention {
+                    limits.people.request_retention = retention;
+                }
                 // Adoption stories ask in 128 bytes of words.
                 limits.people.words = 128;
                 limits.tasks.message_bytes = if batch.unwrap_or(1) > 1 { 256 } else { 128 };
@@ -1966,7 +1975,7 @@ impl World {
                 cue: None,
             },
             protection: None,
-            hooked: timing.branch_hooks,
+            hooked: timing.primary_pull_news || timing.branch_hooks,
         };
         fake::repository(&mut fake, &fake_config, setup.clone());
         if across {
@@ -2090,6 +2099,8 @@ impl World {
             fake,
             fake_env,
             fake_out: Queue::uncapped(),
+            branch_hooks: timing.branch_hooks,
+            primary_pull_news: timing.primary_pull_news,
             pending: BTreeMap::new(),
             pending_repositories: BTreeMap::new(),
             wire_calls: BTreeMap::new(),
@@ -4408,9 +4419,16 @@ impl World {
                         self.events.push_back(event);
                     }
                 }
+                ref hook @ fake::Request::Hook { change: raw::Change::Pull, ref repository, .. }
+                    if self.primary_pull_news && repository.as_ref() == b"org/repo" =>
+                {
+                    if let Some(hint) = translate::hint(forge_world::REPO, hook) {
+                        self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Hint { hint })));
+                    }
+                }
                 fake::Request::Hook {
                     repository, change: raw::Change::Push, branch: Some(branch), commit, by, ..
-                } if repository.as_ref() == b"org/repo" => {
+                } if self.branch_hooks && repository.as_ref() == b"org/repo" => {
                     let change = match (commit, by) {
                         (Some(commit), Some(actor)) => {
                             skein_forge::api::Change::BranchMoved { branch, head: translate::commit(commit), actor }
@@ -4526,6 +4544,12 @@ impl World {
         self.until(Until::Ready);
         self.request_sign_in();
         self.until(Until::SignedIn);
+    }
+
+    /// Wait for a new session when the cached session may have expired.
+    pub fn renew_sign_in(&mut self) {
+        self.signed_in = None;
+        self.sign_in();
     }
 
     /// Ask without draining unrelated forge retries before the local request.
