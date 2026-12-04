@@ -31,23 +31,20 @@ pub(in crate::codec) fn wire_delivery_value(
 
 fn wire_summary(value: &c::ProjectSummary) -> w::ProjectSummary {
     let mut names = skein_lib::List::with_capacity(value.names.len());
-    let mut groups = skein_lib::List::with_capacity(value.groups.len());
     for name in &value.names {
         names
             .push(w::SummaryName { name: name.name.clone(), count: name.count, mark: name.mark })
             .expect("one wire name per name");
     }
-    for group in &value.groups {
-        let on = match &group.on {
-            c::SummaryOn::Whom(whom) => w::SummaryOn::Whom(w::SummaryWhom { value: super::wire_whom(whom) }),
-            c::SummaryOn::SignOff => w::SummaryOn::SignOff,
-            c::SummaryOn::Other => w::SummaryOn::Other,
-        };
-        groups
-            .push(w::SummaryGroup { held: group.held, on, count: group.count, oldest: group.oldest.as_nanos() })
-            .expect("one wire group per group");
+    w::ProjectSummary {
+        names,
+        queued: value.queued,
+        idle: value.idle,
+        waiting: value.waiting,
+        closing: value.closing,
+        paused: value.paused,
+        stuck: value.stuck,
     }
-    w::ProjectSummary { names, queued: value.queued, idle: value.idle, groups }
 }
 
 pub(in crate::codec) fn wire_run_state(value: &c::RunState) -> Result<w::RunState, w::Problem> {

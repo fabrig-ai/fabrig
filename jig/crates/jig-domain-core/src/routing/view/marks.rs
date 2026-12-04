@@ -88,6 +88,7 @@ fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
         return;
     }
     core.touch_deployment();
+    core.watches.touch_summary(row.project, row.number);
     let mut trees = List::with_capacity(limits.tasks.depth.checked_add(1).expect("bounded lineage"));
     trees.push(row.number).expect("a task is in its own tree");
     let mut requester = row.requester;
@@ -103,8 +104,6 @@ fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
             tasks::Party::Person(_) | tasks::Party::Deployment { .. } => break,
         };
     }
-    // A delegate can change an ancestor's first wait as well as its own.
-    core.watches.touch_summary(row.project, trees.as_slice());
     for (_, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let subject = core.watches.subject(binding.subject).expect("bound subject");
@@ -375,7 +374,7 @@ fn mark_summary_moves(core: &mut Core, env: &Env<Limits>) {
     for (&(name, task), ()) in &core.watches.take_summary_touches() {
         let Some(snapshot) = core.watches.summary(name) else { continue };
         let current = match core.tasks.task(task) {
-            Some(row) => documents::summary::contribution(core, &env.limits, row),
+            Some(row) => documents::summary::contribution(core, row),
             None => None,
         };
         if current.as_ref() != snapshot.counted.get(&task) {
@@ -554,7 +553,7 @@ pub(crate) fn settings_revised(core: &mut Core, frames_changed: bool, charters_c
         for candidate in core.tasks.view_tasks().as_ref() {
             let row = core.tasks.task(candidate.number).expect("live task view");
             if documents::summary::uses_current_charter_name(row) {
-                core.watches.touch_summary(row.project, &[row.number]);
+                core.watches.touch_summary(row.project, row.number);
             }
         }
     }

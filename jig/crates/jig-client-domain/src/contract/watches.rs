@@ -92,7 +92,10 @@ pub struct ProjectSummary {
     pub names: List<SummaryName>,
     pub queued: u32,
     pub idle: u32,
-    pub groups: List<SummaryGroup>,
+    pub waiting: u32,
+    pub closing: u32,
+    pub paused: u32,
+    pub stuck: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -100,21 +103,6 @@ pub struct SummaryName {
     pub name: Box<[u8]>,
     pub count: u32,
     pub mark: u8,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct SummaryGroup {
-    pub held: bool,
-    pub on: SummaryOn,
-    pub count: u32,
-    pub oldest: Wall,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum SummaryOn {
-    Whom(super::Whom),
-    SignOff,
-    Other,
 }
 
 /// Current owner run state; absent writing does not assert a call ended.

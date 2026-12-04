@@ -3582,7 +3582,15 @@ fn dashboard_summary_follows_home_and_stays_ended_until_return() {
     let returned = opened(&go(&mut f.root, f::PROJECT), &subject).unwrap();
     assert_ne!(returned, f.summary);
     f.summary = returned;
-    let empty = c::ProjectSummary { names: List::with_capacity(0), queued: 0, idle: 0, groups: List::with_capacity(0) };
+    let empty = c::ProjectSummary {
+        names: List::with_capacity(0),
+        queued: 0,
+        idle: 0,
+        waiting: 0,
+        closing: 0,
+        paused: 0,
+        stuck: 0,
+    };
     deliver_summary(&mut f, empty.clone());
     assert!(tile_facts(&f, Wall::EPOCH).running.is_some());
     let ended = up(&mut f.root, Up::WatchEnded { watch: f.summary, end: c::WatchEnd::SubjectEnded });
@@ -3596,7 +3604,7 @@ fn running_summary(names: &[(&str, u32, u8)], queued: u32, idle: u32) -> c::Proj
     for (name, count, mark) in names {
         rows.push(c::SummaryName { name: name.as_bytes().into(), count: *count, mark: *mark }).unwrap();
     }
-    c::ProjectSummary { names: rows, queued, idle, groups: List::with_capacity(0) }
+    c::ProjectSummary { names: rows, queued, idle, waiting: 0, closing: 0, paused: 0, stuck: 0 }
 }
 
 fn summary_event(f: &mut Fixture, now: Time, delivery: c::WatchEvent) -> Queue<Request> {
@@ -3720,7 +3728,7 @@ fn dashboard_running_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
 }
 
 #[test]
-fn dashboard_ignores_held_and_waiting_summary_groups() {
+fn dashboard_running_is_unchanged_by_nonrunning_phase_counts() {
     let mut f = enter_skipped();
     let now = Wall::from_nanos(TILE_NOW);
     let mut summary = running_summary(&[("job", 1, 0)], 2, 0);
@@ -3728,10 +3736,8 @@ fn dashboard_ignores_held_and_waiting_summary_groups() {
     let before = tile_facts(&f, now);
     assert_eq!(before.running.as_ref().unwrap().count, 1);
 
-    summary.groups = List::from_boxed(Box::new([
-        c::SummaryGroup { held: false, on: c::SummaryOn::SignOff, count: 2, oldest: now },
-        c::SummaryGroup { held: true, on: c::SummaryOn::Other, count: 3, oldest: now },
-    ]));
+    summary.waiting = 2;
+    summary.paused = 3;
     deliver_summary(&mut f, summary);
     assert_eq!(tile_facts(&f, now), before);
 }

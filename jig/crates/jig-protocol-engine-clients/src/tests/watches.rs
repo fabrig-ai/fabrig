@@ -420,10 +420,14 @@ fn a_summary_delivery_passes_the_cores_mark_to_wire() {
         names: List::from_boxed(Box::new([d::SummaryName { name: NAME.into(), count: COUNT, mark: MARK }])),
         queued: 0,
         idle: 0,
-        groups: List::with_capacity(0),
+        waiting: 2,
+        closing: 3,
+        paused: 4,
+        stuck: 5,
     });
     let wire = watches::delivery(&summary, 0, &[], &List::with_capacity(0), &fixtures::wire()).unwrap();
     let w::DeliveryValue::Summary(wire) = wire else { panic!("summary delivery") };
+    assert_eq!((wire.waiting, wire.closing, wire.paused, wire.stuck), (2, 3, 4, 5));
     assert_eq!(wire.names.as_slice(), [w::SummaryName { name: NAME.into(), count: COUNT, mark: MARK }]);
 }
 

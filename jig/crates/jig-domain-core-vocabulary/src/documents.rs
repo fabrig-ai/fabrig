@@ -60,7 +60,7 @@ pub use project_note::{
 pub use settings::{Follows, HeldRevision, SettingLine, Settings, SettingsProposal};
 pub use settings_review::{ApplicationReview, ReviewItem, SettingsReview, settings_heads};
 pub use small::text as bounded_text;
-pub use summary::{AgentKindMark, ProjectSummary, SummaryGroup, SummaryName, SummaryOn, summary_task_bound};
+pub use summary::{AgentKindMark, ProjectSummary, SummaryName, summary_task_bound};
 pub use task_lines::{ConversationRead, TaskLine};
 pub use task_query::{Lines, PhaseClass, QueryOrder, TaskQuery};
 pub use task_tree::{

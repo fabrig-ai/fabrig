@@ -3548,7 +3548,8 @@ fn tile_summary(
     names: &[(&[u8], u32, u8)],
     queued: u32,
     idle: u32,
-    groups: List<c::SummaryGroup>,
+    waiting: u32,
+    paused: u32,
 ) {
     let mut ranked = List::uncapped();
     for (name, count, mark) in names {
@@ -3557,7 +3558,7 @@ fn tile_summary(
     deliver(
         &mut page.root,
         page.summary,
-        c::Delivery::Summary(c::ProjectSummary { names: ranked, queued, idle, groups }),
+        c::Delivery::Summary(c::ProjectSummary { names: ranked, queued, idle, waiting, closing: 0, paused, stuck: 0 }),
     );
 }
 
@@ -3634,7 +3635,7 @@ fn dashboard_draws_both_running_cuts_with_marks_and_a_separate_footer() {
         (b"review", 2, 3),
         (b"triager", 1, 4),
     ];
-    tile_summary(&mut page, &names[..5], 0, 0, List::with_capacity(0));
+    tile_summary(&mut page, &names[..5], 0, 0, 0, 0);
     let mut browser = status_view(&page.root, true);
     check_tile(
         &mut browser,
@@ -3646,7 +3647,7 @@ fn dashboard_draws_both_running_cuts_with_marks_and_a_separate_footer() {
     );
     check_running_terminal(&page.root, "19", &["agent 2", "goal 3", "implementer 5", "review 2", "job 7"]);
 
-    tile_summary(&mut page, &names, 2, 0, List::with_capacity(0));
+    tile_summary(&mut page, &names, 2, 0, 0, 0);
     let mut browser = status_view(&page.root, true);
     check_tile(
         &mut browser,
@@ -3689,8 +3690,8 @@ fn dashboard_fades_a_retained_name_without_changing_its_mark() {
 
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
-    tile_summary(&mut page, &[(b"review", 2, 3)], 0, 0, List::with_capacity(0));
-    tile_summary(&mut page, &[(b"job", 7, 0)], 1, 3, List::with_capacity(0));
+    tile_summary(&mut page, &[(b"review", 2, 3)], 0, 0, 0, 0);
+    tile_summary(&mut page, &[(b"job", 7, 0)], 1, 3, 0, 0);
     let mut browser = status_view(&page.root, true);
     let lines = &["review 0", "job 7", "queued 1 · idle 3"];
     check_tile(&mut browser, "Running", "7", lines, RUNNING_ADDRESS, true);
@@ -3703,7 +3704,7 @@ fn dashboard_draws_idle_only_or_no_footer_when_the_summary_is_empty() {
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
     for (idle, footer, lines) in [(3, Some("idle 3"), &["idle 3"][..]), (0, None, &[][..])] {
-        tile_summary(&mut page, &[], 0, idle, List::with_capacity(0));
+        tile_summary(&mut page, &[], 0, idle, 0, 0);
         let mut browser = status_view(&page.root, true);
         check_tile(&mut browser, "Running", "0", lines, RUNNING_ADDRESS, true);
         check_running_styles(&browser, &[], footer);
@@ -3714,19 +3715,8 @@ fn dashboard_draws_idle_only_or_no_footer_when_the_summary_is_empty() {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the fixture checks the Dashboard's ordered links")]
 fn dashboard_never_draws_the_blocked_tile() {
-    const OLDEST: u64 = STATUS_NOW - 10_000_000_000;
     let mut page = queue_dashboard();
-    let now = skein_lib::Wall::from_nanos(OLDEST);
-    tile_summary(
-        &mut page,
-        &[(b"job", 1, 0)],
-        0,
-        0,
-        List::from_boxed(Box::new([
-            c::SummaryGroup { held: false, on: c::SummaryOn::SignOff, count: 2, oldest: now },
-            c::SummaryGroup { held: true, on: c::SummaryOn::Other, count: 3, oldest: now },
-        ])),
-    );
+    tile_summary(&mut page, &[(b"job", 1, 0)], 0, 0, 2, 3);
     for browser in [true, false] {
         let view = status_view(&page.root, browser);
         let tree = view.tree();
@@ -3737,7 +3727,6 @@ fn dashboard_never_draws_the_blocked_tile() {
             .map(|node| node.name.as_deref().unwrap())
             .collect();
         assert_eq!(links.as_ref(), [b"Running".as_slice(), b"Landing queue", b"Landed today"]);
-        assert_ne!(view.next_change(), Some(skein_lib::Wall::from_nanos(OLDEST + STATUS_MINUTE)));
     }
 }
 
@@ -4163,7 +4152,7 @@ fn landing_queue_reports_either_documents_refusal_in_its_tile() {
 fn dashboard_summary_refusal_leaves_the_other_tiles_drawn_and_linked() {
     let mut page = queue_dashboard();
     deliver_tile_queue(&mut page, home_queue(w::Way::Turn, 4), 0);
-    tile_summary(&mut page, &[(b"job", 1, 0)], 0, 0, List::with_capacity(0));
+    tile_summary(&mut page, &[(b"job", 1, 0)], 0, 0, 0, 0);
     refuse_watch(&mut page.root, page.summary, "Summary.names");
     for browser in [true, false] {
         let mut view = status_view(&page.root, browser);
@@ -4183,7 +4172,7 @@ fn dashboard_summary_refusal_leaves_the_other_tiles_drawn_and_linked() {
 fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
-    tile_summary(&mut page, &[(b"job", 1, 0)], 0, 0, List::with_capacity(0));
+    tile_summary(&mut page, &[(b"job", 1, 0)], 0, 0, 0, 0);
     let entry = super::documents::entry(QUESTIONS[0], f::PROJECT, 1, f::NOW, None);
     let inbox = super::documents::inbox(
         List::from_boxed(Box::new([entry])),

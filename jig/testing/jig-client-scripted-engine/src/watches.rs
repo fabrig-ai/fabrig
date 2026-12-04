@@ -329,7 +329,10 @@ impl<A: crate::Application> Engine<A> {
                 names: list(&[]),
                 queued: 0,
                 idle: 0,
-                groups: list(&[]),
+                waiting: 0,
+                closing: 0,
+                paused: 0,
+                stuck: 0,
             }),
             Subject::Terminal { .. } => {
                 Delivery::Terminal(Box::new(jig_client_domain::contract::Terminal { login: None }))
