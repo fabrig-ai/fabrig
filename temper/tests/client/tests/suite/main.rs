@@ -21,6 +21,7 @@ mod clearing;
 mod composer;
 mod connect_forge;
 mod connect_model;
+mod dashboard;
 mod delete_project;
 mod dismissed;
 mod follows;
