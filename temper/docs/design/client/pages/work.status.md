@@ -1,8 +1,9 @@
 # work: status
 
-2026-12-03. Where the tree's code lags or departs from [work.md](work.md).
+2026-12-04. Where the tree's code lags or departs from [work.md](work.md).
 
 
+- **Not yet:** 1, *Complete live lists* and *Beyond the window*: Work and Goals place and count a cut live window without completing it, and Goals' unread count includes that cut [in flight: change 33366].
 - **Not yet:** 1, *Work*: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].

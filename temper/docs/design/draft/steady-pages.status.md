@@ -1,6 +1,6 @@
 # steady-pages: status
 
-2026-11-30. Where the design lags or departs from [steady-pages.md](steady-pages.md).
+2026-12-04. Where the design lags or departs from [steady-pages.md](steady-pages.md).
 
 - **Design departs:** 5: an inbox row whose object's read would load from the store carries no card, and the client reads that card as before (jig's `client/domain/contract/cards.md`, 3): a watch's making waits on no load for a card, and a need waits on a live task, so every need's card comes. A cut card text is continued by the reads that already hold it whole, a task's activity or `task_text`, with no new read. Decided by goal S1's designer, 2026-11-29, within the draft's intent.
   - 5: a card is bounded, 64 KiB in jig's standard profile, and a card past it is left off its row, the row saying so apart from a row with no card (jig's `client/domain/contract/cards.md`, 3): a proposal's texts are bounded each, so one card could pass a page's whole document bytes. Every card a load or a delivery leaves off is read in the page's one exchange with its other reads (4), never a request per card, so Home's and Work's counts stay what 5 says however many are left off; a focused test at the client's bounds draws such a row whole after that one exchange, jig's side in S1, the pages' in S2. Decided by the requester, 2026-11-29, answering goal S1's question on a card larger than a page's document.
