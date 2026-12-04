@@ -224,7 +224,19 @@ pub fn select_chat(project: &[u8], catalog: &Catalog<'_>) -> Result<Recipe, Refu
     })
 }
 
-/// Select the named exit or, for an unnamed delivery, the landing exit.
+/// A delivery must name one of the chat's current exits.
+pub fn select_delivery_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Result<Way, Refusal> {
+    if let Some(wanted) = wanted {
+        return select_exit(catalog, Some(wanted));
+    }
+    let mut names = List::uncapped();
+    for exit in exits(catalog)? {
+        names.push(exit.name).expect("one name per exit");
+    }
+    Err(Refusal::Words(bytes::concat(&[b"deliver: name a way: ", &list_names(names.as_slice())])))
+}
+
+/// The named exit, or the landing exit for legacy acceptance only.
 pub fn select_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Result<Way, Refusal> {
     let mut exits = List::uncapped();
     for name in names(catalog) {

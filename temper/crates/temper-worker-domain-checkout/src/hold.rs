@@ -563,6 +563,9 @@ fn unchecked_head(to: &To) -> bool {
 /// The operation or dependency answer a pushing hold waits for.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum PushStep {
+    CheckOfferWay {
+        repository: u32,
+    },
     Documents(documents::Step),
     Offer {
         repository: u32,
@@ -883,6 +886,12 @@ pub(crate) fn push_admission(
     let mark = out.len();
     let was_active = active(&hold.state) || hold.holding.recovering;
     hold.state = match mem::replace(&mut hold.state, State::Closed) {
+        State::Pushing { push, step: PushStep::CheckOfferWay { repository }, asked: Asked::Nothing } => {
+            match admitted_push(answer) {
+                Ok(()) => documents::begin(&hold.holding, id, push, env, out),
+                Err(words) => offer::refused(&hold.holding, push, repository, words, out),
+            }
+        }
         State::Pushing { push, step: PushStep::Documents(step @ documents::Step::Admit { .. }), asked } => {
             documents::answer(&hold.holding, id, push, step, asked, admitted_push(answer), env, out)
         }
@@ -900,6 +909,7 @@ pub(crate) fn push_admission(
                 (admission::Target::Offer { copy_moved, .. }, Ok(Admitted::Offer(offer))) => {
                     Ok(PushStep::Offer { repository, step: offer::Step::Push { offer, copy_moved } })
                 }
+                (admission::Target::Offer { .. }, Err(words)) => Err(Landing::Unadmitted { words }),
                 (admission::Target::Offer { .. }, Ok(Admitted::Push)) => Err(Landing::Unadmitted {
                     words: admission::refusal(&branch, b"the engine answered a different ask"),
                 }),
@@ -985,7 +995,8 @@ pub(crate) fn documents_told(
 
 fn waiting_for_answer(step: &PushStep) -> bool {
     match step {
-        PushStep::Dependency { .. }
+        PushStep::CheckOfferWay { .. }
+        | PushStep::Dependency { .. }
         | PushStep::AdmitPush { .. }
         | PushStep::Documents(documents::Step::Admit { .. } | documents::Step::Tell { .. }) => true,
         PushStep::Documents(
@@ -1100,7 +1111,10 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, hold: Token, now: Asked, out: &mu
                 // A push, once attempted, must be told even while its hold is winding down.
                 State::Pushing { push, step, asked }
             } else if waiting_for_answer(&step) {
-                if let PushStep::AdmitPush { .. } | PushStep::Documents(documents::Step::Admit { .. }) = step {
+                if let PushStep::CheckOfferWay { .. }
+                | PushStep::AdmitPush { .. }
+                | PushStep::Documents(documents::Step::Admit { .. }) = step
+                {
                     out.push(Request::WithdrawAdmission { client: hold.holding.client });
                 }
                 end_push(&hold.holding, push, asked, out)
@@ -1411,6 +1425,7 @@ fn sent(facts: &mut Facts, cache: &mut Cache, holding: &Holding, out: &Queue<Req
     for request in out.iter().skip(made) {
         let fact = match request {
             Request::DependencyLanded { .. }
+            | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::TellDocuments { .. }
@@ -3191,7 +3206,7 @@ fn begin(
         return State::Ready;
     }
     let push = Push::new(holding, to, message);
-    documents::begin(holding, id, push, env, out)
+    offer::preflight(holding, id, push, env, out)
 }
 
 /// Pushing, from the repository at `from`: commits the next writable one, a
@@ -3291,7 +3306,7 @@ fn pushed(
 ) -> State {
     let (repository, landing) = match step {
         PushStep::Documents(step) => return documents::pushed(holding, id, push, step, asked, done, env, out),
-        PushStep::Dependency { .. } | PushStep::AdmitPush { .. } => {
+        PushStep::CheckOfferWay { .. } | PushStep::Dependency { .. } | PushStep::AdmitPush { .. } => {
             unreachable!("an application answer has no IO terminal")
         }
         PushStep::ReadPush { target, commit } => {
@@ -4304,7 +4319,8 @@ fn expire_before_step(hold: &mut Hold, now: Time, out: &mut Queue<Request>) -> b
         PushStep::Documents(documents::Step::Scan | documents::Step::Commit { .. } | documents::Step::Admit { .. }) => {
             true
         }
-        PushStep::Offer { .. }
+        PushStep::CheckOfferWay { .. }
+        | PushStep::Offer { .. }
         | PushStep::ReadPush { .. }
         | PushStep::AdmitPush { .. }
         | PushStep::Dependency { .. }
@@ -4371,7 +4387,7 @@ fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Re
                 }
             }
             Request::Released { client } if client == hold.holding.client => hold.releasing = true,
-            ask @ (Request::DependencyLanded { .. } | Request::AdmitPush { .. }) => {
+            ask @ (Request::DependencyLanded { .. } | Request::AdmitPush { .. } | Request::CheckOfferWay { .. }) => {
                 if !expire_before_step(hold, env.now, &mut produced) {
                     produced.push(ask);
                 }

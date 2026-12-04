@@ -65,6 +65,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             }
             other @ (Request::Results { .. }
             | Request::DependencyLanded { .. }
+            | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::TellDocuments { .. }

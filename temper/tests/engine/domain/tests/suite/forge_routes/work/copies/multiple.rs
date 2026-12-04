@@ -318,8 +318,20 @@ fn seeded_goals(seed: u64) -> String {
     file
 }
 
-pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 6] {
-    let mut covered = [false; 6];
+fn assert_unnamed_delivery_refused(world: &mut World, run: &engine::Assignment) {
+    const WORDS: &[u8] = b"deliver: name a way: land, change, goal, milestone";
+    let row = copy(world, run.task).clone();
+    assert_eq!(
+        check_offer_way(world, run, None),
+        Some(wire::Answer::Unadmitted(wire::Unadmitted { words: WORDS.into() }))
+    );
+    assert_offer_refused(world, run, raw_commit(row.copy_head), offer_facts(wire::FinishHook::Same, None, None), WORDS);
+    assert_eq!(copy(world, run.task), &row);
+}
+
+pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 7] {
+    const REFUSAL: usize = 6;
+    let mut covered = [false; 7];
     let mut rng = skein_lib::Rng::new(seed);
     let (mut world, task) = start_watched_chat();
     let run = first_turn(&mut world, task);
@@ -338,6 +350,10 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 6] {
             match pick {
                 0..=2 => {
                     let run = say(&mut world, task, key);
+                    if !covered[REFUSAL] && !delivered.is_empty() {
+                        assert_unnamed_delivery_refused(&mut world, &run);
+                        covered[REFUSAL] = true;
+                    }
                     let text = format!("seed {seed}, delivery {key}");
                     let commit = if EXITS[pick] == MILE {
                         let file = seeded_goals(seed.saturating_mul(u64::from(key)));
@@ -412,10 +428,6 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 6] {
     }
     world.close();
     covered
-}
-
-fn raw_commit(commit: skein_forge::api::Commit) -> u64 {
-    skein_fake_forge_domain::commit_count(&commit).expect("fake commit")
 }
 
 fn replay(

@@ -192,6 +192,7 @@ impl Harness {
                 }
                 other @ (Request::Results { .. }
                 | Request::DependencyLanded { .. }
+                | Request::CheckOfferWay { .. }
                 | Request::AdmitPush { .. }
                 | Request::WithdrawAdmission { .. }
                 | Request::TellDocuments { .. }
@@ -367,6 +368,7 @@ fn landings(request: Request) -> Box<[Landing]> {
         | Request::Saved { client: _, outcome: Outcome::Pushed { landings, .. } } => landings,
         other @ (Request::Results { .. }
         | Request::DependencyLanded { .. }
+        | Request::CheckOfferWay { .. }
         | Request::AdmitPush { .. }
         | Request::WithdrawAdmission { .. }
         | Request::TellDocuments { .. }
@@ -390,6 +392,7 @@ fn refused(request: Request) -> Refusal {
         | Request::Prepared { client: _, prepared: Prepared::Refused { refusal } } => refusal,
         other @ (Request::Results { .. }
         | Request::DependencyLanded { .. }
+        | Request::CheckOfferWay { .. }
         | Request::AdmitPush { .. }
         | Request::WithdrawAdmission { .. }
         | Request::TellDocuments { .. }
@@ -1367,6 +1370,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             Request::Prepared { prepared: Prepared::Ready { .. }, .. } => return (hold, seen),
             other @ (Request::Results { .. }
             | Request::DependencyLanded { .. }
+            | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::TellDocuments { .. }
@@ -3643,6 +3647,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 }
                 other @ (Request::Results { .. }
                 | Request::DependencyLanded { .. }
+                | Request::CheckOfferWay { .. }
                 | Request::AdmitPush { .. }
                 | Request::WithdrawAdmission { .. }
                 | Request::TellDocuments { .. }

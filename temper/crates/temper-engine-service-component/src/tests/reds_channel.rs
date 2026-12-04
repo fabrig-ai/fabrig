@@ -239,6 +239,7 @@ fn exchange(
             false
         }
         temper_worker_domain::wire::Ask::Landed { .. }
+        | temper_worker_domain::wire::Ask::CheckOfferWay { .. }
         | temper_worker_domain::wire::Ask::Admit { .. }
         | temper_worker_domain::wire::Ask::Documents(_) => false,
         temper_worker_domain::wire::Ask::Results(_) => {

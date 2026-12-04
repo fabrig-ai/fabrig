@@ -8,9 +8,9 @@ use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::bytes;
 use temper_engine_domain_translate::offered_goals::milestone_goals;
-use temper_engine_domain_ways::work::offers::select_exit;
+use temper_engine_domain_ways::work::offers::{Catalog, select_delivery_exit};
 use temper_engine_domain_ways::work::{Refusal, tool_refusal_words};
-use temper_protocol_ways::{Executor, judgement::find};
+use temper_protocol_ways::{Executor, Way, judgement::find};
 
 #[derive(Hash, Debug)]
 pub(crate) struct Claim {
@@ -150,10 +150,9 @@ pub(crate) fn ask(
             && domain.forge.is_copy_offer(&name)
         {
             match offer_exit(domain, env, decision, context, asking, facts, goals, workspace) {
-                Ok(exit) => copy.exit = exit,
+                Ok(exit) => copy.exit = Some(Box::new(exit)),
                 Err(words) => {
-                    let words = forge::text::fit(&words, skein_lib::usize_of(forge::EFFECT_ACCOUNT_BYTES), b"...");
-                    answer_ask(decision, env, asking, Answer::Unadmitted { words });
+                    answer_ask(decision, env, asking, offer_refused(&words));
                     return;
                 }
             }
@@ -282,6 +281,43 @@ fn answer_ask(decision: &mut Decision, env: &Env<Limits>, asking: Asking, answer
     emit(decision, &env.limits, Delivery::Host(Box::new(crate::HostDelivery::Asked { asking, answer })));
 }
 
+/// A fenced read before the worker starts the documents and copy writes.
+/// It neither admits a write nor reserves an offer number.
+pub(crate) fn check_offer_way(
+    domain: &Domain,
+    context: &jig_domain_contract::ops::RunContext,
+    attempt: u64,
+    tag: u64,
+    branch: &[u8],
+    wanted: Option<&[u8]>,
+) -> Answer {
+    if let Some(name) = named(domain, &domain.limits, context.task, attempt, tag, branch, false)
+        && domain.forge.is_copy_offer(&name)
+    {
+        return match delivery_exit(domain, context.project, wanted) {
+            Ok(_) => Answer::Admitted,
+            Err(words) => offer_refused(&words),
+        };
+    }
+    unadmitted(b"this attempt has no such offer ref")
+}
+
+fn offer_refused(words: &[u8]) -> Answer {
+    Answer::Unadmitted { words: forge::text::fit(words, skein_lib::usize_of(forge::EFFECT_ACCOUNT_BYTES), b"...") }
+}
+
+fn delivery_exit<'a>(domain: &'a Domain, project: u32, wanted: Option<&[u8]>) -> Result<(Catalog<'a>, Way), Box<[u8]>> {
+    let catalog = match work::catalog(domain, project) {
+        Ok(catalog) => catalog,
+        Err(Refusal::Unread) => return Err(b"this project's `.temper/` has not been read yet".as_slice().into()),
+        Err(why) => return Err(tool_refusal_words(why)),
+    };
+    match select_delivery_exit(&catalog, wanted) {
+        Ok(way) => Ok((catalog, way)),
+        Err(why) => Err(tool_refusal_words(why)),
+    }
+}
+
 #[expect(clippy::too_many_arguments, reason = "the offer takes the admitted ask and its workspace facts")]
 fn offer_exit(
     domain: &mut Domain,
@@ -292,22 +328,10 @@ fn offer_exit(
     facts: &forge::OfferFacts,
     goals: goals::Delivery,
     workspace: Option<&jig_domain_contract::parts::Preparation>,
-) -> Result<Option<Box<forge::OfferExit>>, Box<[u8]>> {
+) -> Result<forge::OfferExit, Box<[u8]>> {
     let task = context.task;
-    let Some(record) = &context.recipes else { return Ok(None) };
-    if record.name.as_ref() != b"chat" {
-        return Ok(None); // The old Pair's work keeps its own offers recipe.
-    }
     let project = context.project;
-    let catalogue = match work::catalog(domain, project) {
-        Ok(catalogue) => catalogue,
-        Err(Refusal::Unread) => return Err(b"this project's `.temper/` has not been read yet".as_slice().into()),
-        Err(why) => return Err(tool_refusal_words(why)),
-    };
-    let way = match select_exit(&catalogue, facts.way.as_deref()) {
-        Ok(way) => way,
-        Err(why) => return Err(tool_refusal_words(why)),
-    };
+    let (catalogue, way) = delivery_exit(domain, project, facts.way.as_deref())?;
     let Some(person) = super::super::decided::person(domain.config.forge_connector, context) else {
         return Err(b"this chat has no person requester".as_slice().into());
     };
@@ -321,7 +345,7 @@ fn offer_exit(
         Box::default()
     };
     match work::capture_exit(domain, env, decision, project, person, catalogue.origin(), way, goals) {
-        Ok(exit) => Ok(Some(Box::new(exit.offer))),
+        Ok(exit) => Ok(exit.offer),
         Err(why) => Err(tool_refusal_words(why)),
     }
 }

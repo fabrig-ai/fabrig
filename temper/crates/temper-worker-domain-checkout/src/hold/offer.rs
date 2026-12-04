@@ -1,10 +1,11 @@
-//! The second, separately admitted write of a checked copy delivery
+//! The preflight and the separately admitted offer ref of a checked copy delivery
 //! (temper/docs/design/domain/copies/offers.md, 2).
 use super::{
-    Asked, Hold, Holding, Push, PushStep, State, To, admission, complete_push, failed_landing, io, nth, place, tips,
+    Asked, Hold, Holding, Push, PushStep, State, To, admission, answer, complete_push, count, documents,
+    failed_landing, io, nth, place, tips,
 };
 use crate::git::{Done, Fault, Op};
-use crate::{Landing, Limits, Offer, Request, goals};
+use crate::{Landing, Limits, Offer, Outcome, Request, goals};
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue};
 
@@ -17,6 +18,53 @@ pub(super) enum Step {
 
 pub(super) fn checked(holding: &Holding, to: &To, repository: u32) -> bool {
     if let To::Branches { .. } = to { nth(holding, repository).offer.is_some() } else { false }
+}
+
+/// Check the requested way before scanning documents or committing the copy.
+pub(super) fn preflight(
+    holding: &Holding,
+    id: Id<Hold>,
+    push: Push,
+    env: &Env<Limits>,
+    out: &mut Queue<Request>,
+) -> State {
+    if let To::Branches { way } = &push.to {
+        for (index, item) in holding.repositories.iter().enumerate() {
+            if let Some(target) = &item.offer {
+                let repository = count(index);
+                out.push(Request::CheckOfferWay {
+                    client: holding.client,
+                    hold: id.token(),
+                    repository,
+                    branch: target.branch.clone(),
+                    way: way.clone(),
+                });
+                return State::Pushing { push, step: PushStep::CheckOfferWay { repository }, asked: Asked::Nothing };
+            }
+        }
+    }
+    documents::begin(holding, id, push, env, out)
+}
+
+/// Deliver the engine's exact words against the copy; nothing else was written.
+pub(super) fn refused(
+    holding: &Holding,
+    mut push: Push,
+    repository: u32,
+    words: Box<[u8]>,
+    out: &mut Queue<Request>,
+) -> State {
+    let mut why = Some(words);
+    for index in 0..count(holding.repositories.len()) {
+        let landing = if index == repository {
+            Landing::Unadmitted { words: why.take().expect("one copy refusal") }
+        } else {
+            Landing::Unchanged
+        };
+        push.landings.push(landing).expect("room for each repository's landing");
+    }
+    answer(holding.client, &push.to, Outcome::Pushed { landings: push.landings.into_boxed(), documents: None }, out);
+    State::Ready
 }
 
 #[expect(clippy::too_many_arguments, reason = "the offer starts with the copy push outcome and its hold")]

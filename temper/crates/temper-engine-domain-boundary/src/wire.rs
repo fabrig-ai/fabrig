@@ -39,6 +39,11 @@ pub enum Verdict {
 pub enum Ask {
     Reds,
     Results(CheckResults),
+    CheckOfferWay {
+        tag: u64,
+        branch: Box<[u8]>,
+        way: Option<Box<[u8]>>,
+    },
     Admit {
         tag: u64,
         branch: Box<[u8]>,

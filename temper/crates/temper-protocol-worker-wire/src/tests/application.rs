@@ -129,7 +129,7 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     // default on the way back. The payloads use the real temper encoders.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "offer_answers: bool = false }",
+        "check_offer_way: bool = false }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
         "documents: option Landing = none }",
@@ -299,8 +299,38 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
 }
 
 #[expect(clippy::disallowed_types, reason = "the fixture derives the previous worker schema text")]
-fn before_offer_answers() -> String {
+fn before_check_offer_way() -> String {
     wire::TEXT
+        .replace(" check_offer_way: bool = false", "")
+        .replace("record CheckOfferWay { tag: u64 branch: bytes 1024 way: option bytes 32 }\n", "")
+        .replace(", check_offer_way: CheckOfferWay", "")
+}
+
+#[test]
+fn checked_copy_delivery_waits_for_a_worker_that_checks_ways() {
+    use jig_protocol_worker_wire::layouts::{Cause, Nested};
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let old = parse(before_check_offer_way().as_bytes()).unwrap();
+    let mut older = peer(&old);
+    let root = Nested::Carried(Carried::Items);
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    let mut items = fixtures::items(1);
+    older.down(root, &crate::items(&items), &mut out).expect("ordinary assignments use the default");
+    let bytes = transcode(Mode::Read, &old, &engine, "Items", out.as_slice());
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut skein_lib::Reader::new(&bytes)).unwrap(), items);
+
+    out.clear();
+    items.check_offer_way = true;
+    let refused = older.down(root, &crate::items(&items), &mut out).expect_err("the reader predates the way check");
+    assert_eq!(refused.cause, Cause::Field);
+    assert_eq!(&*refused.kept(), b"the worker's layout cannot keep temper-worker-wire Items.check_offer_way: field");
+    assert_eq!(out.as_slice(), []);
+}
+
+#[expect(clippy::disallowed_types, reason = "the fixture derives the previous worker schema text")]
+fn before_offer_answers() -> String {
+    before_check_offer_way()
         .replace(" offer_answers: bool = false", "")
         .replace("record Offered { number: u32 way: option bytes 32 standing: bool }\n", "")
         .replace(", offered: Offered", "")

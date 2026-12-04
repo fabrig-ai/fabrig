@@ -53,6 +53,7 @@ pub fn items(count: u32) -> v1::Items {
     }
     v1::Items {
         offer_answers: false,
+        check_offer_way: false,
         read_goals: false,
         documents: None,
         repositories,

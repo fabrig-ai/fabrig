@@ -531,6 +531,17 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
             }
         }),
         temper_worker_domain::wire::Ask::Documents(held) => temper_protocol_worker_wire::v1::Ask::Documents(documents_end_to_record(held)),
+        temper_worker_domain::wire::Ask::CheckOfferWay { tag: field_000000, branch: field_000001, way: field_000002 } => temper_protocol_worker_wire::v1::Ask::CheckOfferWay(temper_protocol_worker_wire::v1::CheckOfferWay {
+            tag: *field_000000,
+            branch: field_000001.clone(),
+            way: match field_000002 {
+                Some(item) => {
+                    let converted = item.clone();
+                    Some(converted)
+                }
+                None => None,
+            }
+        }),
     })
 }
 

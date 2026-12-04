@@ -26,6 +26,14 @@ pub(super) struct Copy {
 
 impl Copy {
     pub(super) fn ask(&mut self, ask: wire::Ask) -> Box<[u8]> {
+        let ask = match ask {
+            wire::Ask::CheckOfferWay { tag, branch, way } => {
+                assert_eq!((tag, branch.as_ref()), (1, OFFER));
+                assert!(way.is_some(), "the delivery names an exit");
+                return b"admit copy".as_slice().into();
+            }
+            other => other,
+        };
         let wire::Ask::Admit {
             tag,
             branch,

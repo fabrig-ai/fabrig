@@ -106,6 +106,8 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         red_key: bounds.red_key_bytes,
         red_head: v1::CEILINGS.red_head,
         admit_branch: bounds.name_bytes,
+        check_offer_way_branch: bounds.name_bytes,
+        check_offer_way_way_some: v1::CEILINGS.check_offer_way_way_some,
         edited_document_name: v1::CEILINGS.edited_document_name,
         documents_change_files: v1::CEILINGS.documents_change_files,
         documents_change_patch: v1::CEILINGS.documents_change_patch,

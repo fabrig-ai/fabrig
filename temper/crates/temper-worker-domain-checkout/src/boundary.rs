@@ -155,6 +155,14 @@ pub enum Request {
         client: Token,
         head: Commit,
     },
+    /// Read the current exits before publishing any part of a checked copy delivery.
+    CheckOfferWay {
+        client: Token,
+        hold: Token,
+        repository: u32,
+        branch: Box<[u8]>,
+        way: Option<Box<[u8]>>,
+    },
     AdmitPush {
         client: Token,
         hold: Token,

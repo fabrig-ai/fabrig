@@ -77,7 +77,9 @@ pub(super) fn take_up(
             forge_route::reds::check_results(domain, env, decision, context, attempt, results);
             Answer::Kept
         }
-        ask @ (Ask::Reds | Ask::Landed { .. }) => wire::answer(domain, context, attempt, ask),
+        ask @ (Ask::Reds | Ask::Landed { .. } | Ask::CheckOfferWay { .. }) => {
+            wire::answer(domain, context, attempt, ask)
+        }
     };
     let delivery = Delivery::Host(Box::new(HostDelivery::Asked { asking, answer }));
     let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));

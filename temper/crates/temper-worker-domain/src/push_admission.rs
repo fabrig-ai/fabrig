@@ -112,6 +112,27 @@ pub(crate) fn start(
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "the checkout names the hold and its offer destination")]
+pub(crate) fn check_offer_way(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    client: Token,
+    hold: Token,
+    repository: u32,
+    branch: Box<[u8]>,
+    way: Option<Box<[u8]>>,
+    out: &mut Queue<Request>,
+) {
+    if let Some((owner, tag)) = workspace::report_repository(domain, client, repository)
+        && let Some(hosting) = domain.host.hosting(owner)
+    {
+        let ask = wire::Ask::CheckOfferWay { tag, branch, way };
+        request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, None, out);
+    } else {
+        reply(domain, env, hold, Err(b"the attempt is not hosted".as_slice().into()));
+    }
+}
+
 pub(crate) fn settled(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -143,7 +164,11 @@ fn request(
     let cookie = state.cookie;
     let offer = match &ask {
         wire::Ask::Admit { offer, .. } => offer.is_some(),
-        wire::Ask::Documents(_) | wire::Ask::Reds | wire::Ask::Results(_) | wire::Ask::Landed { .. } => false,
+        wire::Ask::CheckOfferWay { .. }
+        | wire::Ask::Documents(_)
+        | wire::Ask::Reds
+        | wire::Ask::Results(_)
+        | wire::Ask::Landed { .. } => false,
     };
     let pending =
         Pending { hold, run, attempt, cookie, deadline: deadline(env), phase: Phase::Encoding, offer, settlement };

@@ -349,6 +349,7 @@ fn a_repositorys_account_reaches_the_workers_domain() {
     repositories.push(wire::Repository { account: Some(19), ..repository }).unwrap();
     let items = wire::Items {
         offer_answers: false,
+        check_offer_way: false,
         read_goals: false,
         documents: None,
         repositories,

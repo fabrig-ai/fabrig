@@ -44,6 +44,9 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
             worker_wire::documents_landing_to_domain(landing),
             if let Some(phase) = phase { Some(worker_wire::documents_save_phase_to_domain(phase)) } else { None },
         ),
+        v1::Ask::CheckOfferWay(v1::CheckOfferWay { tag, branch, way }) => {
+            engine::wire::Ask::CheckOfferWay { tag, branch, way }
+        }
         v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
             let (offer, goals) = match offer {
                 Some(facts) => (
@@ -156,15 +159,16 @@ pub(crate) fn workspace_items(
     }
     let mut repositories = List::with_capacity(limits.items_repositories);
     // Refuse at the first failing lookup, item conversion or list insertion, in assignment order.
-    let mut read_goals = false;
+    let mut has_copy = false;
     for repository in &workspace.repositories {
-        read_goals |= repository.copy.is_some();
+        has_copy |= repository.copy.is_some();
         let value = repository_item(repository, save, forges, tokens, limits)?;
         repositories.push(value).or(Err(problem(v1::paths::ITEMS_REPOSITORIES)))?;
     }
     Ok(Some(v1::Items {
-        read_goals,
-        offer_answers: read_goals,
+        read_goals: has_copy,
+        offer_answers: has_copy,
+        check_offer_way: has_copy,
         repositories,
         rerun: workspace.rerun,
         hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,
@@ -609,7 +613,7 @@ mod tests {
         let items = v1::Items::decode(&limits, &mut reader).unwrap();
         assert!(reader.is_empty());
         let [repo] = items.repositories.as_slice() else { panic!("one home") };
-        assert!(repo.copy && repo.admit);
+        assert!(repo.copy && repo.admit && items.check_offer_way);
         assert_eq!(repo.name.as_ref(), b"home");
         assert_eq!(repo.start, v1::Start::Replay(v1::Replay { branch: copy.into(), from: offered, onto }));
         assert_eq!(repo.save.as_deref(), Some(copy));
