@@ -2,8 +2,8 @@
 
 use super::{fixtures, harness::Harness};
 use crate::checkout::git::{Commit, Done, Into, Op, Want};
-use crate::{Domain, Event, Request, host, tooling, wire};
-use jig_domain_link::JobBound;
+use crate::{Domain, Event, ProcessOutput, Request, host, tooling, wire};
+use jig_domain_link::{JobBound, OutputEnding, OutputPart, OutputPipe};
 use skein_lib::{Duration, List, Queue, Time, Token};
 
 const HEAD: Commit = Commit::new([1; 32]);
@@ -127,6 +127,11 @@ fn offer(h: &mut Harness, event: Event) -> Request {
 }
 
 fn hooked(h: &mut Harness, start: Request, exit: tooling::Exit, output: &[u8], files: &[&[u8]]) -> Request {
+    let owner = spawned(h, start);
+    check_ended(h, owner, exit, output, files)
+}
+
+fn spawned(h: &mut Harness, start: Request) -> Token {
     let Request::Job { owner, op: tooling::Request::Spawn { args, dir, program, hooks, deadline, .. } } = start else {
         panic!("finish spawns as a check: {start:?}");
     };
@@ -136,6 +141,10 @@ fn hooked(h: &mut Harness, start: Request, exit: tooling::Exit, output: &[u8], f
     assert_eq!(hooks.ceiling, 67);
     assert_eq!(deadline, h.env.now.saturating_add(DEADLINE));
     assert!(h.step(Event::Job { owner, event: tooling::Event::Spawned { owner } }).is_empty());
+    owner
+}
+
+fn check_ended(h: &mut Harness, owner: Token, exit: tooling::Exit, output: &[u8], files: &[&[u8]]) -> Request {
     assert!(
         h.step(Event::Job { owner, event: tooling::Event::CheckExited { owner, exit, tail: output.into(), cut: 0 } })
             .is_empty()
@@ -198,18 +207,7 @@ fn finish_checks_the_offer_before_spending_its_lease() {
         (None, &[], false, None, Some(passed())),
     ];
     for (hook, files, push, pushed, expected) in cases {
-        let mut h = Harness::new();
-        h.env.limits.tooling.file_bytes = 8_192;
-        h.domain = Domain::new(
-            &h.env.limits,
-            Box::new([tooling::Kind {
-                bound: JobBound { kind: tooling::FINISH_KIND, spec: 4_096, result: 8_192, deadline: DEADLINE },
-                verb: b"finish".as_slice().into(),
-                delivers: false,
-            }]),
-        );
-        h.env.now = Time::from_nanos(1);
-        h.step(Event::Ready);
+        let mut h = finish_worker();
         let start = offer(&mut h, assignment(hook.is_some(), push));
         let next = if let Some((exit, output)) = hook { hooked(&mut h, start, exit, output, files) } else { start };
         let encode = if let Some(done) = pushed {
@@ -244,4 +242,74 @@ fn finish_checks_the_offer_before_spending_its_lease() {
         assert_eq!(result.as_ref(), bytes);
         assert_eq!(h.domain.workspaces(), 0);
     }
+}
+
+fn finish_worker() -> Harness {
+    let mut h = Harness::new();
+    h.env.limits.tooling.file_bytes = 8_192;
+    h.domain = Domain::new(
+        &h.env.limits,
+        Box::new([tooling::Kind {
+            bound: JobBound { kind: tooling::FINISH_KIND, spec: 4_096, result: 8_192, deadline: DEADLINE },
+            verb: b"finish".as_slice().into(),
+            delivers: false,
+        }]),
+    );
+    h.env.now = Time::from_nanos(1);
+    h.step(Event::Ready);
+    h
+}
+
+#[test]
+fn a_finish_hook_streams_output_beside_its_refusal_tail() {
+    const LABEL: &[u8] = b"hook `.temper/hooks/finish`";
+    const TAIL: &[u8] = b"test failed\n";
+    let mut h = finish_worker();
+    let start = offer(&mut h, assignment(true, true));
+    let Request::Job { owner, .. } = &start else { panic!("a finish hook") };
+    let owner = *owner;
+    let request = one(
+        &mut h,
+        Event::JobOutput { owner, event: ProcessOutput::Began { label: LABEL.into(), wall: skein_lib::Wall::EPOCH } },
+    );
+    let Request::Link(host::LinkUp::Output { output, .. }) = request else { panic!("the process begins") };
+    assert_eq!((output.process, output.at), (1, 0));
+    let OutputPart::Begin(begin) = output.part else { panic!("a begin record") };
+    assert_eq!(begin.label.as_ref(), LABEL);
+    spawned(&mut h, start);
+    let at = h.env.now;
+    assert!(
+        h.step(Event::JobOutput {
+            owner,
+            event: ProcessOutput::Read { pipe: OutputPipe::Stdout, bytes: TAIL.into(), at }
+        })
+        .is_empty()
+    );
+    let rows = h.step(Event::JobOutput {
+        owner,
+        event: ProcessOutput::Ended { ending: OutputEnding::Exited { code: 1 }, wall: skein_lib::Wall::EPOCH },
+    });
+    let [
+        Request::Link(host::LinkUp::Output { output: bytes, .. }),
+        Request::Link(host::LinkUp::Output { output: end, .. }),
+    ] = &*rows
+    else {
+        panic!("the chunk and end: {rows:?}");
+    };
+    assert_eq!((bytes.process, end.process), (1, 1));
+    let OutputPart::Chunk(chunk) = &bytes.part else { panic!("the refusal's printout") };
+    assert_eq!(chunk.bytes.as_ref(), TAIL);
+    let OutputPart::End(ended) = &end.part else { panic!("the process end") };
+    assert_eq!(ended.ending, OutputEnding::Exited { code: 1 });
+    assert!(
+        h.step(Event::Link(host::LinkDown::OutputKept {
+            run: fixtures::RUN,
+            attempt: fixtures::ATTEMPT,
+            output: end.number
+        }))
+        .is_empty()
+    );
+    let result = check_ended(&mut h, owner, tooling::Exit::Code(1), TAIL, &[]);
+    let Request::EncodeFinish { answer, .. } = result else { panic!("refusal to encode: {result:?}") };
+    assert_eq!(answer, wire::FinishAnswer::Refused { output: TAIL.into(), cut: 0 });
 }

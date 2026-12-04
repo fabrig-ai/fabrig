@@ -1,6 +1,6 @@
 # tooling: status
 
-2026-12-01. Where temper's code lags or departs from [tooling.md](tooling.md).
+2026-12-04. Where temper's code lags or departs from [tooling.md](tooling.md).
 
 
 

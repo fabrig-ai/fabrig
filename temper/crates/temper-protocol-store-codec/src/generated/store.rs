@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xa9, 0xb9, 0x75, 0x8d, 0xed, 0xd2, 0x57, 0x77, 0x09, 0x26, 0xde, 0x67, 0x44, 0x44, 0x5a, 0x29, 0xec, 0xad, 0xd2,
-    0x07, 0x1d, 0x13, 0x9d, 0xaf, 0x2b, 0x58, 0x3e, 0x43, 0xd8, 0x91, 0x14, 0x37,
+    0xf6, 0xe9, 0xcd, 0x30, 0xf6, 0x3a, 0x80, 0x11, 0x28, 0xab, 0x38, 0x12, 0x1f, 0xa5, 0x29, 0x85, 0x26, 0x91, 0x0c,
+    0xa7, 0xa6, 0x32, 0xe3, 0x23, 0x8b, 0x97, 0x37, 0xcc, 0x59, 0x90, 0xab, 0x61,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -134,6 +134,8 @@ pub struct Limits {
     pub compare_answer_files_item: u32,
     pub checks_answer_statuses: u32,
     pub collaborators_answer_collaborators: u32,
+    pub reach_set_name: u32,
+    pub reach_words: u32,
     pub decided_choice_choice: u32,
     pub call_decided_took_some: u32,
     pub live_branch_branch: u32,
@@ -623,6 +625,8 @@ pub const CEILINGS: Limits = Limits {
     compare_answer_files_item: 1_048_576,
     checks_answer_statuses: 2_097_152,
     collaborators_answer_collaborators: 65_536,
+    reach_set_name: 32,
+    reach_words: 120,
     decided_choice_choice: 120,
     call_decided_took_some: 120,
     live_branch_branch: 4_096,
@@ -1112,6 +1116,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "compare_answer_files_item",
     "checks_answer_statuses",
     "collaborators_answer_collaborators",
+    "reach_set_name",
+    "reach_words",
     "decided_choice_choice",
     "call_decided_took_some",
     "live_branch_branch",
@@ -1605,6 +1611,8 @@ impl Limits {
             self.compare_answer_files_item,
             self.checks_answer_statuses,
             self.collaborators_answer_collaborators,
+            self.reach_set_name,
+            self.reach_words,
             self.decided_choice_choice,
             self.call_decided_took_some,
             self.live_branch_branch,
@@ -2099,6 +2107,8 @@ impl Limits {
             compare_answer_files_item: self.compare_answer_files_item.min(most),
             checks_answer_statuses: self.checks_answer_statuses.min(most),
             collaborators_answer_collaborators: self.collaborators_answer_collaborators.min(most),
+            reach_set_name: self.reach_set_name.min(most),
+            reach_words: self.reach_words.min(most),
             decided_choice_choice: self.decided_choice_choice.min(most),
             call_decided_took_some: self.call_decided_took_some.min(most),
             live_branch_branch: self.live_branch_branch.min(most),
@@ -2601,6 +2611,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COMPARE_ANSWER_FILES,
     paths::CHECKS_ANSWER_STATUSES,
     paths::COLLABORATORS_ANSWER_COLLABORATORS,
+    paths::REACH_SET_NAME,
+    paths::REACH_WORDS,
     paths::DECIDED_CHOICE_CHOICE,
     paths::CALL_DECIDED_TOOK,
     paths::LIVE_BRANCH_BRANCH,
@@ -3557,6 +3569,7 @@ pub mod paths {
     pub const REACH_KIND_TAG: Path = Path::new("ReachKind (tag)");
     pub const REACH_CLASS_TAG: Path = Path::new("ReachClass (tag)");
     pub const REACH_SET_NUMBER: Path = Path::new("ReachSet.number");
+    pub const REACH_SET_NAME: Path = Path::new("ReachSet.name");
     pub const REACH_SET_TAIL: Path = Path::new("ReachSet (tail)");
     pub const REACH_REASON_TAG: Path = Path::new("ReachReason (tag)");
     pub const REACH_KIND: Path = Path::new("Reach.kind");
@@ -3566,6 +3579,7 @@ pub mod paths {
     pub const REACH_SETS: Path = Path::new("Reach.sets");
     pub const REACH_MATCHED: Path = Path::new("Reach.matched");
     pub const REACH_AWAY: Path = Path::new("Reach.away");
+    pub const REACH_WORDS: Path = Path::new("Reach.words");
     pub const REACH_TAIL: Path = Path::new("Reach (tail)");
     pub const DECIDED_QUESTION_NUMBER_QUESTION: Path = Path::new("DecidedQuestionNumber.question");
     pub const DECIDED_QUESTION_NUMBER_TAIL: Path = Path::new("DecidedQuestionNumber (tail)");
@@ -15333,7 +15347,7 @@ impl Record for ReachKind {
 pub enum ReachClass {
     Decide,
     Ask,
-    AskAway,
+    MustAsk,
     Wait,
 }
 
@@ -15376,7 +15390,7 @@ impl Record for ReachClass {
         match self {
             Self::Decide => field::put(out, &[0], paths::REACH_CLASS_TAG),
             Self::Ask => field::put(out, &[1], paths::REACH_CLASS_TAG),
-            Self::AskAway => field::put(out, &[2], paths::REACH_CLASS_TAG),
+            Self::MustAsk => field::put(out, &[2], paths::REACH_CLASS_TAG),
             Self::Wait => field::put(out, &[3], paths::REACH_CLASS_TAG),
         }
     }
@@ -15386,7 +15400,7 @@ impl Record for ReachClass {
         match tag {
             0 => Ok(Self::Decide),
             1 => Ok(Self::Ask),
-            2 => Ok(Self::AskAway),
+            2 => Ok(Self::MustAsk),
             3 => Ok(Self::Wait),
             4..=u8::MAX => Err(Problem { path: paths::REACH_CLASS_TAG, reason: skein_codec::Reason::Tag }),
         }
@@ -15397,17 +15411,19 @@ impl Record for ReachClass {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReachSet {
     pub number: u8,
+    pub name: Box<[u8]>,
 }
 
 // Record: ReachSet.
 impl ReachSet {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, reach_set_name) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 5;
 }
 
 impl Record for ReachSet {
@@ -15433,12 +15449,14 @@ impl Record for ReachSet {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U8, &self.number, limits, out, paths::REACH_SET_NUMBER)?;
+        field::write(field::Bytes { limit: limits.reach_set_name.min(CEILINGS.reach_set_name) }, &self.name, limits, out, paths::REACH_SET_NAME)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             number: field::read(field::U8, limits, reader, paths::REACH_SET_NUMBER)?,
+            name: field::read(field::Bytes { limit: limits.reach_set_name.min(CEILINGS.reach_set_name) }, limits, reader, paths::REACH_SET_NAME)?,
         })
     }
 }
@@ -15461,7 +15479,7 @@ impl ReachReason {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for ReachReason {
@@ -15514,6 +15532,7 @@ pub struct Reach {
     pub sets: u8,
     pub matched: u8,
     pub away: bool,
+    pub words: Box<[u8]>,
 }
 
 // Record: Reach.
@@ -15526,11 +15545,12 @@ impl Reach {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, reach_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
+    pub const ENCODED_AT_ZERO: u64 = 16;
 }
 
 impl Record for Reach {
@@ -15562,6 +15582,7 @@ impl Record for Reach {
         field::write(field::U8, &self.sets, limits, out, paths::REACH_SETS)?;
         field::write(field::U8, &self.matched, limits, out, paths::REACH_MATCHED)?;
         field::write(field::Boolean, &self.away, limits, out, paths::REACH_AWAY)?;
+        field::write(field::Bytes { limit: limits.reach_words.min(CEILINGS.reach_words) }, &self.words, limits, out, paths::REACH_WORDS)?;
         Ok(())
     }
 
@@ -15574,6 +15595,7 @@ impl Record for Reach {
             sets: field::read(field::U8, limits, reader, paths::REACH_SETS)?,
             matched: field::read(field::U8, limits, reader, paths::REACH_MATCHED)?,
             away: field::read(field::Boolean, limits, reader, paths::REACH_AWAY)?,
+            words: field::read(field::Bytes { limit: limits.reach_words.min(CEILINGS.reach_words) }, limits, reader, paths::REACH_WORDS)?,
         })
     }
 }
@@ -15838,7 +15860,7 @@ impl CallDecided {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 32;
+    pub const ENCODED_AT_ZERO: u64 = 40;
 }
 
 impl Record for CallDecided {
@@ -34358,7 +34380,7 @@ impl ClassSubject {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for ClassSubject {
@@ -34473,7 +34495,7 @@ impl ClassItem {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 13;
 }
 
 impl Record for ClassItem {
@@ -35538,7 +35560,7 @@ impl KeepAsking {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 14;
+    pub const ENCODED_AT_ZERO: u64 = 18;
 }
 
 impl Record for KeepAsking {
@@ -37182,7 +37204,7 @@ impl Decided {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 96;
+    pub const ENCODED_AT_ZERO: u64 = 104;
 }
 
 impl Record for Decided {
@@ -52247,6 +52269,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.compare_answer_files_item,
     CEILINGS.checks_answer_statuses,
     CEILINGS.collaborators_answer_collaborators,
+    CEILINGS.reach_set_name,
+    CEILINGS.reach_words,
     CEILINGS.decided_choice_choice,
     CEILINGS.call_decided_took_some,
     CEILINGS.live_branch_branch,

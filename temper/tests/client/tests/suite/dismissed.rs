@@ -114,7 +114,6 @@ impl Story {
                                 dismissed::ask(WHAT, &self.env.limits.forge).expect("fixture fits wire bounds"),
                                 dismissed::ask(GOAL_FROM, &self.env.limits.forge).expect("fixture fits wire bounds"),
                                 keep_asking_request(10),
-                                keep_asking_request(20),
                             ]
                             .iter()
                             .any(|asked| asked == request)
@@ -193,12 +192,15 @@ impl Story {
             .collect()
     }
     fn answered_dismissed(&self, who: ClientId) {
+        self.answered(who, &w::Outcome::Dismissed);
+    }
+    fn answered(&self, who: ClientId, outcome: &w::Outcome) {
         let [Answered::Family(record)] = self.probes[who.0].answers.as_slice() else {
             panic!("one family answer: {:?}", self.probes[who.0].answers);
         };
         assert_eq!((record.family, record.version), (wire::FORGE, wire::CLIENT_VERSION));
         let answer = w::Answer::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&record.bytes)).expect("forge answer");
-        assert_eq!(&answer.outcome, &w::Outcome::Dismissed);
+        assert_eq!(&answer.outcome, outcome);
         let key = self.probes[who.0].sent.expect("sent dismissal");
         assert!(self.probes[who.0].root.person().client().pending(key).is_none(), "answer retires the pending");
     }
@@ -242,47 +244,18 @@ fn a_second_dismissal_is_answered_as_the_first() {
     story.dismiss(SECOND_DEVICE, SECOND);
     story.answered_dismissed(SECOND_DEVICE);
     assert_eq!(story.rows(), rows);
-    for (number, at) in [(2200, 10), (2201, 10), (2202, 20)] {
-        let key = Key { asker: Owner::Forge.asker(), number };
-        story.dismiss_request(CLIENT, key, keep_asking_request(at));
-        story.answered_dismissed(CLIENT);
-        let what = forge::PersonFact::KeepAsking {
-            project: PROJECT,
-            subject: temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Tests),
-            at,
-        };
-        let mut expected = rows.clone();
-        expected.push((
-            StoreKey::Forge(forge::Key::Dismissed { party: fixtures::PARTY, what }),
-            Record::Forge { row: Box::new(forge::Stored::Dismissed { party: fixtures::PARTY, what }) },
-        ));
-        assert_eq!(story.rows(), expected, "only the latest KeepAsking remains");
-        // The forge side's dismissal watch is handle 2; read its wire facts before the reader filters them.
-        let watched = story.probes[SECOND_DEVICE.0]
-            .root
-            .person()
-            .client()
-            .document(jig_client::Handle { asker: Owner::Forge.asker(), number: 2 })
-            .expect("second device's dismissal watch");
-        let Some(jig_client::Latest::Family(record)) = watched.latest else {
-            panic!("second device's facts delivered")
-        };
-        let document = wire::decode_dismissals(&record.bytes, &w::CEILINGS).expect("dismissal document");
-        assert_eq!(document.dismissed.len(), 2);
-        let facts = document.dismissed.iter().collect::<Vec<_>>();
-        let w::PersonFact::KeepAsking(value) = facts[1] else { panic!("keep asking fact") };
-        assert_eq!(
-            (value.project, &value.subject, value.at),
-            (
-                PROJECT,
-                &temper_protocol_reaches::subject_record(temper_protocol_reaches::Subject::Kind(
-                    temper_protocol_reaches::Kind::Tests
-                )),
-                at
-            )
-        );
-        assert_eq!(story.fact(SECOND_DEVICE), Some(true), "To begin still reads its fact");
-    }
+}
+
+#[test]
+fn a_legacy_dismiss_is_refused_on_the_wire() {
+    let mut story = Story::new();
+    story.dismiss(CLIENT, FIRST);
+    story.answered_dismissed(CLIENT);
+    let rows = story.rows();
+    story.dismiss_request(CLIENT, SECOND, keep_asking_request(10));
+    story.answered(CLIENT, &w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::Refused }));
+    assert_eq!(story.rows(), rows);
+    assert_eq!(story.fact(SECOND_DEVICE), Some(true));
 }
 
 fn keep_asking_request(at: u64) -> jig_client::Ask {

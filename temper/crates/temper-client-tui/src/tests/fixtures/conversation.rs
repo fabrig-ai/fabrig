@@ -131,6 +131,7 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) talk: bool,
     pub(in crate::tests) now: bool,
     pub(in crate::tests) weekly: bool,
+    pub(in crate::tests) budgets: c::Budgets,
     pub(in crate::tests) task: Option<Box<c::Task>>,
     pub(in crate::tests) rows: Box<[c::DecodedActivityLine]>,
     /// An older page's rows, read after `rows` and reaching the history's start.
@@ -159,6 +160,7 @@ impl Input {
             talk: false,
             now: false,
             weekly: true,
+            budgets: c::Budgets::On,
             task: None,
             rows: Box::default(),
             earlier: Box::default(),
@@ -274,6 +276,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
     step(&mut root, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } });
     let mut out = Queue::uncapped();
     let mut me = f::me(&[if input.copy.is_some() { b"hello" } else { b"Hello" }]);
+    me.budgets = input.budgets;
     if input.session || input.asking || input.draft {
         let mut template = crate::tests::foot::template(if input.session { 6 } else { 5 });
         template.executor = c::TemplateExecutor::Charter(if input.session { 12 } else { 1 });
@@ -650,35 +653,28 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
                 request:
                     UnlinkedRequest::Down { down: Down::Read { read, what: jig_client::Readable::Family { record, .. } } },
             } => {
-                if input.goal.is_some() && f::classes_read(&record.bytes) {
-                    Some(jig_client::Up::ReadDone {
-                        read,
-                        result: jig_client::Readout::Family { family: wire::FORGE, record: Some(f::classes_setting()) },
-                    })
-                } else {
-                    let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
-                    if let w::Read::View(view) = &reading.read {
-                        assert_eq!(view.address.as_ref(), p::ADDRESS);
-                        let result = match &input.shown {
-                            None | Some(Shown::Asking) => None,
-                            Some(Shown::Failed) => {
-                                Some(jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)))
-                            }
-                            Some(Shown::Drawn(view)) => {
-                                let answer = w::ViewAnswer { view: *view.clone() };
-                                Some(jig_client::Readout::Family {
-                                    family: wire::FORGE,
-                                    record: Some(wire::view_answer(&answer)),
-                                })
-                            }
-                        };
-                        match result {
-                            Some(result) => Some(jig_client::Up::ReadDone { read, result }),
-                            None => None,
+                let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
+                if let w::Read::View(view) = &reading.read {
+                    assert_eq!(view.address.as_ref(), p::ADDRESS);
+                    let result = match &input.shown {
+                        None | Some(Shown::Asking) => None,
+                        Some(Shown::Failed) => {
+                            Some(jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)))
                         }
-                    } else {
-                        None
+                        Some(Shown::Drawn(view)) => {
+                            let answer = w::ViewAnswer { view: *view.clone() };
+                            Some(jig_client::Readout::Family {
+                                family: wire::FORGE,
+                                record: Some(wire::view_answer(&answer)),
+                            })
+                        }
+                    };
+                    match result {
+                        Some(result) => Some(jig_client::Up::ReadDone { read, result }),
+                        None => None,
                     }
+                } else {
+                    None
                 }
             }
             _ => None,

@@ -62,6 +62,7 @@ fn asked(number: u32, task: u64, asker: u64, question: u64, suggestion: Option<w
             sets: 0,
             matched: 0,
             away: false,
+            words: Box::default(),
         },
         answered: Some(w::Answered { asker, question, head: None }),
         suggestion,

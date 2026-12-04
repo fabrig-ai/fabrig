@@ -137,7 +137,7 @@ impl Staged {
                     let funder = row.funder;
                     let before = row.numbers;
                     let spent = crate::funders::total(before).expect("refunding checked spend");
-                    let left = budget.checked_sub(spent).expect("refunding checked budget");
+                    let left = budget.saturating_sub(spent);
                     let mut source = self.numbers(domain, funder).expect("checked source");
                     source.reserved = source.reserved.checked_sub(before.budget).expect("refunding checked source");
                     source.spent_below = source.spent_below.checked_add(spent).expect("refunding checked source");
@@ -319,7 +319,7 @@ impl<'a> CompoundAdmission<'a> {
         };
         // Opens precede every operation, so earlier projected refunds cannot pay for them.
         opened.reserved = opened.reserved.checked_add(context.pool_budget).ok_or(Refusal::Funding)?;
-        if crate::funders::available(opened).is_none() {
+        if !crate::funders::fits(self.domain, opened) {
             return Err(Refusal::Funding);
         }
         let needed = if self.domain.funding.contains_key(&period) { 1 } else { 2 };
@@ -331,7 +331,7 @@ impl<'a> CompoundAdmission<'a> {
         }
         let mut numbers = self.staged.numbers(self.domain, period).unwrap_or(empty);
         numbers.reserved = numbers.reserved.checked_add(context.pool_budget).ok_or(Refusal::Funding)?;
-        if crate::funders::available(numbers).is_none() {
+        if !crate::funders::fits(self.domain, numbers) {
             return Err(Refusal::Funding);
         }
         self.staged.funding.push((period, numbers)).expect("period projection per amendment");

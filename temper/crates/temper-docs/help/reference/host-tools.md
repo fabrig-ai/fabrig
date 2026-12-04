@@ -92,7 +92,7 @@ Offered where the run's charter names the control family and its authority holds
 - `why`: text; required. Max 400B.
 - `kind`: one of `wording|retry|implementation|tests|dependency|departure|money|irreversible|rules|other|findings`; required. Class.
 - `paths`: array. Repo-relative; 1-256B each.
-- `under`: integer [1, 20]. Project item for paths, work item for kind (project if no way); a matching path item wins.
+- `under`: integer [1, 20]. Item with words for this kind, in the work classes (project classes if no way).
 - `answers`: integer >=1. Your copy chat's open work question.
 
 ## start
@@ -663,7 +663,7 @@ Offered to an asking run, where its authority holds the asking family.
 
 ### kind
 
-one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|project-questions|project-classes|charter-words|follow|dependency|project-areas|project-triager|welcome|agents`.
+one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|project-questions|charter-words|follow|dependency|project-areas|project-triager|welcome|agents`.
 
 ### approvals
 

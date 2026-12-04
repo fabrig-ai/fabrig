@@ -299,7 +299,7 @@ pub fn account_rows(providers: &jig_domain_accounts::Providers) -> Box<[root::Re
 /// one: the deployment header marking every seeded number, then each project's policy row.
 #[must_use]
 pub fn seeded_project_rows(config: &core::Config) -> Vec<core::Record> {
-    let mut deployment = core::Counters::bootstrap(config.deployment).deployment();
+    let mut deployment = core::Counters::bootstrap(config.deployment, config.budgets).deployment();
     for project in &config.seed_projects {
         deployment.projects = deployment.projects.max(u64::from(project.number));
     }

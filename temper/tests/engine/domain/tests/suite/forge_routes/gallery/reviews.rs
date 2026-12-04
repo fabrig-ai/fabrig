@@ -104,7 +104,7 @@ fn careful_newcomer_asks_its_person_even_away_and_lands() {
     decided::away(&mut world, true, None);
 
     let producer = producer_for(&mut world, change);
-    let reach = decided::reach(Kind::Implementation, Class::AskAway, true);
+    let reach = decided::reach(Kind::Implementation, Class::MustAsk, true);
     let tool = decided::tool(Kind::Implementation);
     let answer = world.scripted_call(&producer, 103, tool.clone());
     assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: Some(reach), feedback: None });

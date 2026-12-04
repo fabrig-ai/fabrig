@@ -42,7 +42,7 @@ pub(super) fn card(
     let Some(line) = own else { return };
     b.style(look::MS_CARD);
     let count = milestones::count(milestone.goals.as_slice(), milestone.totals.as_ref());
-    from_line(b, words, bindings, line, milestone, count);
+    from_line(b, words, bindings, line, milestone, count, super::super::budgets(root.pages().me(root.client())));
     attention_line(b, why);
     let goals_read = root.pages().goals();
     let names = super::super::goals::Names::of(root);
@@ -158,6 +158,7 @@ fn from_line(
     line: &c::TaskLine,
     milestone: &milestones::Milestone,
     count: milestones::Count,
+    budgets: c::Budgets,
 ) {
     let mut parts = List::with_capacity(3);
     if milestone.totals.is_some() {
@@ -169,7 +170,8 @@ fn from_line(
         let state = if facts.whole.is_some() { Word::MsWhole } else { Word::MsSoFar };
         parts.push(FromPart::Quiet(words.say(state, &[]))).expect("count, state and spend");
     }
-    if let Some(totals) = &milestone.totals
+    if budgets == c::Budgets::On
+        && let Some(totals) = &milestone.totals
         && line.budget.numbers.budget > 0
     {
         parts
@@ -290,7 +292,13 @@ fn goal_line(
     if let Some(read) = read {
         has_report |= read.report(line.chip.task).is_some();
     }
-    let state = goals::state(&line.chip, needs, has_report, line.delegates_total);
+    let state = super::super::goals::visible_state(
+        super::super::budgets(root.pages().me(root.client())),
+        &line.chip,
+        needs,
+        has_report,
+        line.delegates_total,
+    );
     let (mut status, _) = super::super::goals::state_word(words, state, names, &line.chip);
     let mark: &[u8] = match state {
         goals::State::Landed => {

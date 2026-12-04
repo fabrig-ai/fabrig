@@ -43,7 +43,10 @@
     invalidate it (`watches.md`, 1.2). The document also gives what they may create
     in each project, as the bounds a draft is compared with (3);
     their role in the deployment, if
-    any; the **offer** in each project, what they can pick there now, one
+    any; whether the deployment's budgets are on (`budgets`,
+    `../../../domain/authority-budgets.md`, section 2), which moves
+    every `me` when it changes, so that a client may leave out what
+    budgets say while they are off; the **offer** in each project, what they can pick there now, one
     list that every client draws from and works nothing out, so that a page
     can't show what it leaves out: the models of the brief's catalogue
     (`../../../domain/engine/briefs.md`, section 1), in the catalogue's order, that

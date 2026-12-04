@@ -4,8 +4,12 @@ use hand::Stock;
 
 const REV: u32 = 2;
 fn stock_fixture(owner: bool, offered: bool) -> Reads {
+    stock_fixture_with_budgets(owner, offered, c::Budgets::On)
+}
+fn stock_fixture_with_budgets(owner: bool, offered: bool, budgets: c::Budgets) -> Reads {
     let mut f = fixture(owner, &[(b"tests", owner_role())]);
     let mut me = reader();
+    me.budgets = budgets;
     let project = me.projects.get_mut(0).unwrap();
     project.name = text(b"vsr");
     project.role = if owner { c::HeldRole::Owner } else { c::HeldRole::Member };
@@ -50,6 +54,9 @@ fn stock_fixture(owner: bool, offered: bool) -> Reads {
 fn settings(f: &mut Reads, stock: Stock) -> (jig_client::Key, c::Ask) {
     act(f, Act::Stock(stock));
     act(f, Act::Budget(b"40".as_slice().into()));
+    send_settings(f)
+}
+fn send_settings(f: &mut Reads) -> (jig_client::Key, c::Ask) {
     let out = act(f, Act::Send);
     let read = reading(&out, REV);
     let out = deliver_record(f, read, REV, Some(record(&[(b"tests", owner_role())])));
@@ -168,6 +175,23 @@ fn stock_handoffs_save_or_propose_before_starting_template_seven() {
         }
     }
 }
+#[test]
+fn a_stock_handoff_sends_the_hidden_fields_number_or_zero() {
+    for (entered, expected) in [(None, 0), (Some(b"40".as_slice()), 40)] {
+        let mut f = stock_fixture_with_budgets(true, true, c::Budgets::Off);
+        act(&mut f, Act::Stock(Stock::Prover));
+        if let Some(entered) = entered {
+            act(&mut f, Act::Budget(entered.into()));
+        }
+        let (key, _) = send_settings(&mut f);
+        let out = answer(&mut f, key, settings_done(true));
+        let sent = saves(&out);
+        assert_eq!(sent.len(), 1);
+        let Some((_, c::Ask::Create { tasks, .. })) = sent.first() else { panic!("creates a stock role") };
+        assert_eq!(tasks.get(0).expect("one role").authority.spend, expected);
+    }
+}
+
 #[test]
 fn a_refused_stock_start_keeps_the_settings_and_sheet_without_rollback() {
     for offered in [true, false] {

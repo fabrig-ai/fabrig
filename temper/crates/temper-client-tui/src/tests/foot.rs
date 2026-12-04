@@ -263,31 +263,6 @@ fn root_state_with_name(
             }
         }
     }
-    if !chat {
-        while let Some(request) = out.pop() {
-            if let d::Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } },
-                    },
-            } = request
-                && f::classes_read(&record.bytes)
-            {
-                f::client(
-                    &mut root,
-                    jig_client::Event::Up {
-                        up: jig_client::Up::ReadDone {
-                            read,
-                            result: jig_client::Readout::Family {
-                                family: temper_client_protocol_wire::FORGE,
-                                record: Some(f::classes_setting()),
-                            },
-                        },
-                    },
-                );
-            }
-        }
-    }
     if state == TaskState::SessionOffline {
         f::client(
             &mut root,
@@ -2492,17 +2467,6 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     })),
                 }
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
-                if f::classes_read(&record.bytes) =>
-            {
-                Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family {
-                        family: temper_client_protocol_wire::FORGE,
-                        record: Some(f::classes_setting()),
-                    },
-                }
-            }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, message }) } => {
                 let mut chip = walk_task().chip;
                 chip.task = task;
@@ -2576,6 +2540,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     sets: 0,
                     matched: 0,
                     away: false,
+                    words: None,
                 };
                 let asked = w::Asked {
                     number: 1,

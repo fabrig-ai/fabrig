@@ -4,13 +4,23 @@ use crate::pages::{Root, Routing};
 use crate::{
     Address, Limits,
     owner::Owner,
-    pages::{Pages, needs::Toasted, stop_asking},
+    pages::{Pages, needs::Toasted},
 };
 use alloc::boxed::Box;
 use jig_client::{Handle, Key, Outcome, Readable, Readout, Told, contract as c};
 use skein_lib::{Env, List, Queue, Reader, Writer, bytes::concat};
 use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
+
+fn owner(root: &dyn Root, project: u32) -> bool {
+    let Some(me) = root.pages().me(root.client()) else { return false };
+    for row in &me.projects {
+        if row.project == project {
+            return row.role == c::HeldRole::Owner;
+        }
+    }
+    false
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -85,6 +95,7 @@ pub struct Open {
     retried: bool,
     settings_toast: Option<Toasted>,
     budget_beyond: u64,
+    submitted_budget: Option<u64>,
 }
 impl Pages {
     #[must_use]
@@ -126,6 +137,7 @@ impl Open {
             retried: false,
             settings_toast: None,
             budget_beyond: 0,
+            submitted_budget: None,
         }
     }
     #[must_use]
@@ -303,8 +315,7 @@ fn open(root: &mut dyn Routing, give: bool) {
     } else {
         None
     };
-    root.pages_mut().hand_area =
-        Some(Open::new(project, project_name, facts.clone(), stop_asking::owner(&*root, project), give));
+    root.pages_mut().hand_area = Some(Open::new(project, project_name, facts.clone(), owner(&*root, project), give));
 }
 pub fn act(root: &mut dyn Routing, env: &Env<Limits>, act: Act) {
     match act {
@@ -408,13 +419,24 @@ fn close(root: &mut dyn Routing, env: &Env<Limits>) {
     }
 }
 fn submit(root: &mut dyn Routing, env: &Env<Limits>) {
+    let budgets = match root.pages().me(root.client()) {
+        Some(me) => me.budgets,
+        None => c::Budgets::Off,
+    };
     let Some(open) = &mut root.pages_mut().hand_area else { return };
     if open.busy() {
         return;
     }
+    // A stock start needs a number even when the field is hidden. Keep a
+    // figure already entered, or give zero when the hidden field has none.
+    let budget = match budgets {
+        c::Budgets::On => open.budget_value(),
+        c::Budgets::Off => Some(open.budget_value().unwrap_or(0)),
+    };
     if open.settings_toast.is_some() {
         open.judged = true;
-        if open.budget_value().is_some() {
+        if budget.is_some() {
+            open.submitted_budget = budget;
             start(root, env);
         }
         return;
@@ -428,7 +450,7 @@ fn submit(root: &mut dyn Routing, env: &Env<Limits>) {
     open.judged = true;
     if open.give.is_none()
         && ((open.chosen_role().is_none() && open.stock.is_none())
-            || (open.stock.is_some() && open.budget_value().is_none())
+            || (open.stock.is_some() && budget.is_none())
             || (open.area.is_none() && (!open.can_add_area() || open.name_problem().is_some() || !open.words_valid())))
     {
         return;
@@ -438,10 +460,11 @@ fn submit(root: &mut dyn Routing, env: &Env<Limits>) {
         return;
     }
     let Some(revision) = root.forge().settings_newest() else { return };
-    let apply = stop_asking::owner(&*root, project);
+    let apply = owner(&*root, project);
     let open = root.pages_mut().hand_area.as_mut().expect("sheet is open");
     open.apply = apply;
     open.retried = false;
+    open.submitted_budget = budget;
     read(root, env, revision);
 }
 fn next(pages: &mut Pages) -> Key {
@@ -609,7 +632,7 @@ fn start_ask(root: &dyn Root, env: &Env<Limits>) -> Result<c::Ask, c::Refusal> {
     let draft = GoalDraft {
         words,
         executor: c::Executor::Agent { charter: stock.charter() },
-        budget: open.budget_value().expect("budget judged before settings"),
+        budget: open.submitted_budget.expect("stock budget judged on submit"),
         deadline: None,
         priority: None,
         llm: None,

@@ -1,10 +1,14 @@
-//! Coverage agrees with the sets' patterns, independently of its bit mask (change/gates.md, 2).
+//! Way rules follow their patterns; stored settings rules follow their branch (change/gates.md, 2).
 use skein_lib::Rng;
 use skein_world::sweep::cases;
 use std::convert::Infallible;
-use temper_engine_domain_forge::{self as forge, settings::LandingRule};
+use temper_engine_domain_forge::{
+    self as forge,
+    change_way::{ChangeWay, WayPathRule, WayRequirements},
+    settings::LandingRule,
+};
 use temper_engine_forge_world::{REPO, World};
-use temper_protocol_reaches::{Classes, PathSet, matches};
+use temper_protocol_reaches::{PathSet, matches};
 
 fn word(rng: &mut Rng, pattern: bool) -> Box<[u8]> {
     let mut bytes = Vec::new();
@@ -50,7 +54,6 @@ fn path_rules_agree_with_the_independent_pattern_statement() {
                     sets.push(PathSet { number, name: b"set".as_slice().into(), patterns });
                 }
             }
-            let classes = Classes { items: Box::new([]), sets: sets.into_boxed_slice() };
             let paths: Box<[_]> = (0..rng.below(7)).map(|_| word(&mut rng, false)).collect();
             let named: Box<[_]> = (1..=6).filter(|_| rng.below(2) == 0).collect();
             let whole = rng.below(2) != 0;
@@ -66,19 +69,34 @@ fn path_rules_agree_with_the_independent_pattern_statement() {
                 gates: Box::new([]),
                 approvals: Box::new([]),
             };
-            let expected = rule.sets.is_empty()
-                || !whole
-                || rule.sets.iter().any(|number| {
-                    classes.sets.iter().find(|set| set.number == *number).is_none_or(|set| {
-                        set.patterns.iter().any(|pattern| paths.iter().any(|path| matches(pattern, path)))
-                    })
-                });
-            let touched = forge::touched(&classes, &paths, whole);
-            assert_eq!(
-                forge::covers(&rule, repository, b"main", touched),
-                expected,
-                "seed {seed}: {classes:?}, {paths:?}, {rule:?}, whole {whole}"
-            );
+            for set in sets {
+                let expected = set.patterns.iter().any(|pattern| paths.iter().any(|path| matches(pattern, path)));
+                let landing = WayRequirements { ci: true, up_to_date: true, approvals: Box::default() };
+                let way = ChangeWay {
+                    producer: None,
+                    way: None,
+                    priority: None,
+                    share: None,
+                    landing: landing.clone(),
+                    gates: Box::default(),
+                    rules: Box::new([WayPathRule {
+                        patterns: set.patterns,
+                        gates: Box::default(),
+                        unless_only: false,
+                        landing,
+                    }]),
+                };
+                let mut touched = forge::touched(true);
+                way.touch(&paths, &mut touched);
+                assert_eq!(touched.covers_way_rule(0), expected, "seed {seed}: {way:?}, {paths:?}");
+            }
+            for (branch, expected) in [(b"main".as_slice(), true), (b"other".as_slice(), false)] {
+                assert_eq!(
+                    forge::covers(&rule, repository, branch, forge::touched(whole)),
+                    expected,
+                    "seed {seed}: {rule:?}, {branch:?}, whole {whole}"
+                );
+            }
         }
         Ok::<(), Infallible>(())
     })

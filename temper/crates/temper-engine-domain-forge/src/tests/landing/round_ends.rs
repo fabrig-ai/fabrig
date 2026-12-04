@@ -665,7 +665,7 @@ fn a_kept_prefixs_refused_second_page_holds_the_round() {
     );
 }
 
-fn unchanged_walk_world(since: Wall, stall: Duration) -> World {
+fn unchanged_gather_world(since: Wall, stall: Duration) -> World {
     let mut w = World::with_members(1, true, false, 2);
     w.env.limits.change_policy.stall = stall;
     w.env.wall = since;
@@ -679,6 +679,7 @@ fn unchanged_walk_world(since: Wall, stall: Duration) -> World {
         member.candidate = Some(fixtures::HEAD);
     }
     landing::save(&mut w.d, &w.env, row, &mut Queue::uncapped());
+    // A stored rule naming sets covers the branch without a path comparison.
     turn_rule(&mut w.d, b"main", &[1], false);
     w
 }
@@ -686,10 +687,9 @@ fn unchanged_walk_world(since: Wall, stall: Duration) -> World {
 #[test]
 fn unchanged_walks_stall_across_ancestry_and_read_waits() {
     use policy::{Awaited, Decision};
-    const READS: u64 = 39; // Three complete gathers and one ending at pull #2.
     const FIRST_POLL: Duration = Duration::from_secs(4);
     let since = Wall::from_nanos(Duration::from_secs(127 * 60).as_nanos());
-    let mut w = unchanged_walk_world(since, STALL);
+    let mut w = unchanged_gather_world(since, STALL);
     for (refused, on, code, change) in [
         (None, Awaited::Ancestry { member: 0 }, LANDING_ANCESTRY, 51),
         (Some(2), Awaited::Read, LANDING_READ, 52),
@@ -701,18 +701,14 @@ fn unchanged_walks_stall_across_ancestry_and_read_waits() {
         let name = if refused.is_some() { LandingWaitFor::Read } else { LandingWaitFor::Ancestry };
         assert_panel_wait(&w.d, &w.env, TASK, name, Some(&w.wait_report.as_ref().unwrap()[0]));
     }
-    assert_eq!(w.walks.as_slice(), &[fixtures::BASE, fixtures::HEAD], "repeated gathers reuse the pinned walk");
-    assert_eq!(w.d.landing_advance(TASK), Some((since, READS)));
+    assert!(w.walks.is_empty(), "the stored rule needs no tree walk");
+    assert_eq!(w.d.landing_advance(TASK), Some((since, UNCHANGED_GATHER_READS)));
     w.d.wait_landing(&w.env, TASK, Some(wall_after(&w, w.env.limits.client.poll)));
     let before = Duration::from_secs(2);
     assert!(!has_wake(fixtures::advance(&mut w.d, &mut w.env, before)));
     assert!(has_wake(fixtures::advance(&mut w.d, &mut w.env, Duration::from_secs(1))));
     assert_eq!(w.decide_heard(preparing_heard(None)), Decision::Hold(policy::Hold::Read));
-    let reason = alloc::format!(
-        "read: tree {}, page 1, for change 52: answered; {READS} reads since 02:07Z, none advanced the round",
-        "04".repeat(fixtures::BASE.len())
-    );
-    assert_eq!(w.d.landing_hold_words(TASK).unwrap().as_ref(), reason.as_bytes());
+    assert_unchanged_gather_hold(&w);
     assert_eq!(w.read_log.len(), 3, "one read run and one hold");
     assert!(matches!(w.read_log.as_slice()[2].kind, LandingReadNoteKind::Held { elapsed: STALL, .. }));
 }
@@ -887,7 +883,7 @@ fn a_read_queued_for_room_holds_without_an_answer() {
 }
 
 fn accepted(d: &mut Domain, env: &Env<Limits>, mut out: Queue<Request>) -> Queue<Request> {
-    accept_landings(d, env, &mut out);
+    judge_ready(d, env, &mut out);
     out
 }
 
@@ -898,11 +894,10 @@ fn an_outage_retry_resumes_the_read_stall_clock() {
 
 fn walk_through_outage(away: bool) {
     use policy::{Awaited, Decision};
-    const READS: u64 = 39; // The initial ancestry gather, the refused pull gather, and the last ancestry gather.
     let stall = Duration::from_secs(30 * 60);
     let gap = Duration::from_secs(2 * 60 * 60);
     let since = Wall::from_nanos(Duration::from_secs(127 * 60).as_nanos());
-    let mut w = unchanged_walk_world(since, stall);
+    let mut w = unchanged_gather_world(since, stall);
     w.env.limits.client.read_attempts = 1;
     assert!(matches!(w.decide_after(Duration::from_secs(4)), Decision::Wait { on: Awaited::Ancestry { .. }, .. }));
     w.refused_pull = Some(2);
@@ -945,15 +940,22 @@ fn walk_through_outage(away: bool) {
     );
     let decision = if away { w.drive(Queue::uncapped()) } else { w.decide_after(Duration::ZERO) };
     assert!(matches!(decision, Decision::Wait { on: Awaited::Ancestry { .. }, .. }));
-    assert_eq!(w.d.landing_advance(TASK), Some((since, READS)));
+    assert_eq!(w.d.landing_advance(TASK), Some((since, UNCHANGED_GATHER_READS)));
     w.d.wait_landing(&w.env, TASK, Some(wall_after(&w, stall)));
     assert!(!has_wake(fixtures::advance(&mut w.d, &mut w.env, Duration::from_secs(1199))));
     assert!(has_wake(fixtures::advance(&mut w.d, &mut w.env, Duration::from_secs(1))));
     assert_eq!(w.env.wall, advanced_wall(since, shifted));
     assert_eq!(w.decide_heard(preparing_heard(None)), Decision::Hold(policy::Hold::Read));
+    assert_unchanged_gather_hold(&w);
+}
+
+// Two ancestry gathers and one ending at the refused pull #2.
+const UNCHANGED_GATHER_READS: u64 = 34;
+
+fn assert_unchanged_gather_hold(w: &World) {
     let reason = alloc::format!(
-        "read: tree {}, page 1, for change 52: answered; {READS} reads since 02:07Z, none advanced the round",
-        "04".repeat(fixtures::BASE.len()),
+        "read: pull request #2's reviews, page 1, for change 52: answered; \
+         {UNCHANGED_GATHER_READS} reads since 02:07Z, none advanced the round"
     );
     assert_eq!(w.d.landing_hold_words(TASK).unwrap().as_ref(), reason.as_bytes());
 }

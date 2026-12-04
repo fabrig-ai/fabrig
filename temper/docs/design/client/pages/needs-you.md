@@ -141,9 +141,7 @@
     - `temper-why`, the reason line (*Why it reached you,* below), over
       the choices, as the whole story's `needs.html` draws its `.why`:
       13px, `--gf-signal-ink` on the signal ground, `--gf-signal-pale`,
-      radius 6, padding 7px 10px, its acts `--gf-signal-ink`, underlined
-      in `--gf-signal-line`; "Keep asking" and the narrower rule at its
-      end, and the offers under it when open (*Stop asking,* below);
+      radius 6, padding 7px 10px, a sentence with no act of its own;
     - `.choices` in a column: min-height 54, padding 10 18, radius 12,
       16px; the recommended one, with none the first, primary, and on a
       question alone `.rec`, "recommended", at the far right, 12px, 400,
@@ -348,7 +346,7 @@
       `at` is at or before the card's `since` (a person task with none
       takes the newest). The row's reach says why: "Reached you because
       CLAUSE, which CLASS." CLASS is "asks you unless you’re away" for
-      `ask`, "asks you, even when away" for `ask_away` and "always waits
+      `ask`, "asks you, even when away" for `must_ask` and "always waits
       for you" for `wait`. CLAUSE names the reason's subject: for a reason
       `kind`, "it is a wording choice", "it retries or splits a failing
       task", "it is an implementation choice", "it changes only tests", "it
@@ -357,11 +355,13 @@
       you" (`rules`), "no kind of decision names it" (`other`), "it starts
       work on findings" (`findings`, `../../draft/home-for-a-person.md`,
       5); for a reason
-      `set`, "it changes NAME", NAME the set's name in the project's classes
-      (`settings.md`, 2), or "one of PROJECT’s path sets" until they are read. With
-      `under` an item with words, " under “WORDS”" follows the subject. A
+      `set`, "it changes NAME", NAME the set's name the reach carries
+      (`../../domain/forge/attention.md`, 6), or "one of PROJECT’s path
+      sets" where it carries none. Where the reach carries an item's
+      words (`../../domain/forge/attention.md`, 6), " under “WORDS”"
+      follows the subject; no table is read for them. A
       reason `always` reads "Reached you because its goal always asks you."
-      So: "Reached you because it changes vsr’s protocol core, which asks
+      So: "Reached you because it changes budgets, which asks
       you, even when away.", and a triager's group's: "Reached you because
       it starts work on findings, which asks you unless you’re away."
     - *A question with no row,* its project's document delivered and not
@@ -386,7 +386,7 @@
       owns come to you."; else "Reached you as PROJECT’s owner: findings
       that no area owns come to you." PROJECT is the project's name as
       `me` names it. Until the project's `findings` document is read, no
-      line. No Stop asking: no reach brought it. It is drawn on this
+      line. It is drawn on this
       page's finding card over its acts, and on Home's (`home.md`, 1,
       **Findings, drawn**, *A finding's own card*).
     - *A finding raised to the project's owners*
@@ -396,7 +396,7 @@
       reasons: "Reached you because task T, which holds it, hasn’t heard
       it in six hours: it was offered and never taken." where its state
       is `delivered`, "…: it couldn’t be handed to it." where `blocked`.
-      No Stop asking. It leaves with the raise.
+      It leaves with the raise.
     - *The domain's reason,* `pages::needs::Why`, gains `Finding {
       project: u32, holds: needs::Holds }`, `Holds` one of `Area { name:
       Box<[u8]> }`, `Triager`, `Owner` and `Raised { task: u64, blocked:
@@ -439,95 +439,17 @@
       draws once its project's `decided` document is delivered or its watch
       refused or ended, as the column waits for the inbox, so that a line
       never moves the choices under a finger.
-  - *Stop asking,* at the reason line's end, offered where the reach asked and
-    the kit offers something for it (`offers`, `../../domain/forge/attention.md`, 6:
-    none for a fixed kind, for `always`, or where the table has no room),
-    the card's project's classes are read (`settings.md`, 2), the person's dismissals
-    are delivered, and no Keep asking of the reach's subject in that
-    project is less than 7 days old; with none of it offered the line is
-    its sentence alone.
-    - *On this page,* as the whole story's `needs.html` draws it, the
-      line's sentence is followed by two acts, buttons in the `.link`'s
-      look, inline with no least height of their own, so that the line
-      takes one or two rows of the column, joined by " · ": "Keep asking" (*Keep asking,* below), then
-      the narrower rule, "Stop asking: let agents decide RULE",
-      `State::Expanded` while open. RULE names what the kit's first offer
-      narrows to: for `Decide(subject)`, OBJECT (*Its offers in words,*
-      below), so "Stop asking: let agents decide new dependencies"; for
-      `Words(set)` or `Split(set)`, "some changes to NAME", NAME the set's
-      name in the project's classes, so "Stop asking: let agents decide
-      some changes to vsr’s protocol core", since the person words that
-      narrowing, or takes the split, once it opens. On a phone the line is
-      the same.
-    - *On Home's cards* (`home-across-projects.md`, 1, *Its cards*) and the terminal's
-      inbox (1, *A card that needs the person*), as the whole story's
-      `home.html` draws it, the line ends in "Stop asking" alone, a button
-      in the `.link`'s look, `State::Expanded` while open, and "Keep
-      asking" stands under the offers.
-    - *Its offers,* opened in place by the narrower rule or "Stop
-      asking", under the line, `temper-why-offers`: a column, gap 8, a row
-      an offer in the kit's order, its words at the left and its act at
-      the right, `.btn.small`; then, on Home's cards and the terminal's
-      inbox alone, "Keep asking", quiet and small. One is open at a time;
-      pressing its act on the line again, another card's, an answer,
-      Later, Keep asking or leaving the card closes it.
-    - *Its offers in words,* each the narrowed table's change
-      (`narrowed`): `Decide(subject)`, "Let agents decide OBJECT, then tell
-      you."; `Words(set)`, "Let agents decide changes to NAME that are:",
-      then under that sentence a `.text` field, "Which changes", its
-      placeholder "fixes that keep the wire format", 1 to 120 bytes, the
-      two together at the row's left, its act off until the field holds;
-      `Split(set)`, "Let agents decide changes to PATTERNS, apart from the
-      rest of NAME.", PATTERNS the matched patterns joined by ", ". OBJECT
-      is the subject's plural: "wording choices", "retries and splits",
-      "implementation choices", "test-only changes", "new dependencies",
-      "departures from a landed design", "starting work on findings",
-      "changes to NAME", with `under`'s words after it as in CLAUSE; so
-      Decided for you's "Allowed: starting work on findings.", but for
-      starting work on findings under an item with words, which names
-      the item's words alone, "Allowed: routine repairs after landing."
-      (`home-decisions.md`, 1, *What allowed it*).
-    - *Starting work on findings,* `Decide(Kind(Findings))`, names who
-      asks it, as `../../draft/home-for-a-person.md`, 5 words it: its
-      offer reads "Let the triager start goals for findings, then tell
-      you.", and its narrower rule on this page "Stop asking: let the
-      triager start goals for findings", each with `under`'s words after
-      "findings" as in CLAUSE. Only the triager's charter names the kind
-      (`../../domain/areas.md`, 6, *Its groups*), so the words name it
-      whoever asked; the offer moves the project's item, as any
-      `Decide`'s. A Stop asking proposal's reason (*Its act*) says it as
-      any kind's, by OBJECT.
-    - *Its act:* an owner of the card's project (`me`'s row for it `Owner`)
-      has "Apply": jig's `ChangeSettings` of one item, kind 8 of that
-      project (`../../protocol/configuration/settings-kinds.md`, 1), set to the offer's
-      table, running work staying, against the newest revision the person
-      has, as `settings.md`, 2's controls send it, a `stale` refusal sent once more
-      against the revision it names. Anyone else has "Propose": jig's
-      `Propose` in the deployment's scope, a change of settings of that one
-      item against the newest revision, its reason "Stop asking in PROJECT:
-      let agents decide OBJECT, then tell whoever they would have asked.",
-      which a party with a role in the project may make and the owners
-      decide (jig's `domain/people/acts.md`, 1, and `jig/docs/design/domain/engine/settings-proposals.md`, 1);
-      it is the person's own proposal, never a procedure's. While one is out
-      every act of the open offers, and the line's own, is off. Applied, the toast "Applied: the
-      next one is decided and listed. This one still waits for you.";
-      proposed, "Proposed: it applies once an owner accepts it. This one
-      still waits for you."; refused, jig's words under the offers, as a
-      settings row's refusal (`settings.md`, 2), the offers staying open. The need in
-      hand waits for its answer whatever is applied: the rule changes what
-      comes next, never what was asked.
-  - *Keep asking,* on the line or under the offers, one act of the card's
-    own, `stop_asking::Act::Keep { object }`, the card's object, whether or
-    not its offers are open, sends the FORGE request `Dismiss { keep_asking(project,
-    subject, at) }` (`../forge/records.md`), `subject` the card's reach's (the kind for a reason
-    `kind`, the set for a reason `set`), `at` the wall, one act, one request
-    (`../root.md`, 1.6), and closes the offers where they are open. Answered, the toast "It keeps asking.
-    Stop asking comes back in 7 days."; refused or lost, "temper couldn't
-    keep that. Try Keep asking again."; *unknown,* the subject `dismissed`
-    answers it. While it is out, and once kept, the line offers neither
-    Keep asking nor Stop asking for that subject in that project, on every card and device,
-    until 7 days after its `at`; a later Keep asking of the same replaces
-    it (`../../domain/forge/attention.md`, 1).
+  - *No Stop asking:* the line offers no act. What reaches a person
+    changes only by a change to `.temper/`, reviewed as code
+    (`../../domain/forge/attention.md`, 6); Stop asking and Keep asking,
+    which wrote kind 8, are gone (`../../draft/autonomy-dial.md`, 6).
+  - *A subject's object,* its plural, which Decided for you and How work
+    runs name (`home-decisions.md`, 1; `settings-workflow.md`, 1):
+    "wording choices", "retries and splits", "implementation choices",
+    "test-only changes", "new dependencies", "departures from a landed
+    design", "starting work on findings", "changes to NAME", with the
+    words the reach carries after it as in CLAUSE.
+
 ### 1.5 Only you
 
 - **Only you** (`../../draft/what-reaches-you.md`, section 8;

@@ -21,9 +21,9 @@ use temper_client_domain::{
 };
 
 pub(super) use super::fixtures::needs::{
-    QUESTION, approval_row, approvals, check_size, decided_fixture, deliver_asked, event, fixture, fixture_classes,
-    fixture_classes_role, fixture_title, fixture_watched, held, kinds, kinds_read, limits, object, offers, person,
-    proposal, settings_owned, size_cases, stop_root, words,
+    QUESTION, approval_row, approvals, check_size, decided_fixture, deliver_asked, event, fixture, fixture_role,
+    fixture_title, fixture_watched, held, kinds, kinds_read, limits, object, offers, person, proposal, settings_owned,
+    size_cases, words,
 };
 
 #[test]
@@ -131,16 +131,22 @@ fn standing_person_group_draws_requester_title_rows_choices_and_terminal_questio
     assert!(!terminal.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::FINDING_ROWS)));
 }
 
-fn deliver_decided(root: &mut d::Domain, watch: skein_lib::Token) {
+fn deliver_decided(
+    root: &mut d::Domain,
+    watch: skein_lib::Token,
+    kind: temper_protocol_reaches::Kind,
+    words: Option<&[u8]>,
+) {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let reach = temper_protocol_reaches::Reach {
-        kind: temper_protocol_reaches::Kind::Tests,
+        kind,
         class: temper_protocol_reaches::Class::Decide,
         reason: temper_protocol_reaches::Reason::Kind,
-        under: 0,
+        under: if words.is_some() { 2 } else { 0 },
         sets: 0,
         matched: 0,
         away: false,
+        words: words.and_then(skein_lib::Name::from_checked),
     };
     let row = w::Decision {
         goal: None,
@@ -284,7 +290,10 @@ fn example_parts_are_in_order_and_choices_keep_their_names_and_acts() {
             panic!("inbox card")
         };
         if card.whole.is_some() {
-            assert_eq!(crate::pages::ask::read(card, &f::words()).short.as_ref(), b"Fix the dropped watch");
+            assert_eq!(
+                crate::pages::ask::read(card, &f::words(), c::Budgets::On).short.as_ref(),
+                b"Fix the dropped watch"
+            );
         }
         let mut view = f::browser_page_view(&root);
         let styles = [
@@ -356,7 +365,7 @@ fn example_parts_are_in_order_and_choices_keep_their_names_and_acts() {
 
 #[test]
 fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_rec() {
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
+    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
     for (words, primary, rec) in [
         ("Where?\nChoice: First\nChoice: Second", b"First".as_slice(), false),
         ("Where?\nChoice: First\nChoice: Second (recommended)", b"Second".as_slice(), true),
@@ -366,19 +375,6 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         assert_eq!(styled(&view, look::RECOMMENDED).name.as_deref(), Some(primary));
         assert_eq!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::REC)), rec);
     }
-    let classes = Classes {
-        items: Box::new([Item {
-            subject: Subject::Kind(Kind::Implementation),
-            words: b"small repairs".as_slice().into(),
-            class: Class::Ask,
-            act: None,
-        }]),
-        sets: Box::new([PathSet {
-            number: 1,
-            name: b"the protocol core".as_slice().into(),
-            patterns: Box::new([b"src/**".as_slice().into()]),
-        }]),
-    };
     let base = Reach {
         kind: Kind::Implementation,
         class: Class::Ask,
@@ -387,6 +383,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         sets: 0,
         matched: 0,
         away: false,
+        words: None,
     };
     let mut cases = Vec::new();
     for (kind, clause) in [
@@ -403,7 +400,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
     ] {
         for (class, words) in [
             (Class::Ask, "asks you unless you’re away"),
-            (Class::AskAway, "asks you, even when away"),
+            (Class::MustAsk, "asks you, even when away"),
             (Class::Wait, "always waits for you"),
         ] {
             let mut expected = String::from("Reached you because ");
@@ -415,9 +412,27 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         }
     }
     cases.extend([
-        (Reach { reason: Reason::Set(1), ..base }, true, "Reached you because it changes the protocol core, which asks you unless you’re away.".into()),
-        (Reach { reason: Reason::Set(1), ..base }, false, "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into()),
-        (Reach { under: 1, ..base }, true, "Reached you because it is an implementation choice under “small repairs”, which asks you unless you’re away.".into()),
+        (
+            Reach {
+                reason: Reason::Set {
+                    number: 1,
+                    name: skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen),
+                },
+                ..base
+            },
+            true,
+            "Reached you because it changes budgets, which asks you unless you’re away.".into(),
+        ),
+        (
+            Reach { reason: Reason::Set { number: 1, name: None }, ..base },
+            false,
+            "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into(),
+        ),
+        (
+            Reach { under: 2, words: skein_lib::Name::from_checked(b"fixes that keep the wire format"), ..base },
+            true,
+            "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.".into(),
+        ),
         (Reach { reason: Reason::Always, ..base }, true, "Reached you because its goal always asks you.".into()),
     ]);
     for (reach, read, expected) in cases {
@@ -426,24 +441,10 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         } else {
             d::address::Filter::ALL
         };
-        let (mut root, _, watch) =
-            fixture_classes(QUESTION, false, 1, false, filter, None, if read { Some(&classes) } else { None });
+        let (mut root, _, watch) = fixture_watched(QUESTION, false, 1, false, filter, None);
         deliver_asked(&mut root, watch, Some(reach));
         let view = f::browser_page_view(&root);
         assert_eq!(styled(&view, look::WHY).name.as_deref(), Some(expected.as_bytes()), "{reach:?}");
-        let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
-        let offered = pages::stop_asking::offered(&root, needs::Need::Card(card), f::NOW).is_some();
-        assert_eq!(f::find(view.tree(), Role::Button, b"Keep asking").is_some(), offered, "{reach:?}");
-        if offered {
-            let rule = if reach.reason == Reason::Set(1) {
-                "Stop asking: let agents decide some changes to the protocol core"
-            } else if reach.under == 1 {
-                "Stop asking: let agents decide implementation choices under “small repairs”"
-            } else {
-                continue;
-            };
-            assert!(f::find(view.tree(), Role::Button, rule.as_bytes()).is_some());
-        }
     }
 }
 
@@ -561,7 +562,7 @@ fn plain_and_cut_words_have_no_choices_or_saw() {
             let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
             let message = card.group == c::InboxGroup::Questions;
             assert_eq!(
-                crate::pages::ask::read(card, &f::words()).short.as_ref(),
+                crate::pages::ask::read(card, &f::words(), c::Budgets::On).short.as_ref(),
                 words.lines().next().unwrap().as_bytes()
             );
             assert_eq!(has(&view, b"This question is cut here."), short);
@@ -591,8 +592,7 @@ fn phone_bar_links_home_and_counts_answered_including_cut() {
     ] {
         for more in [false, true] {
             let filter = d::address::Filter { project, ..d::address::Filter::ALL };
-            let (mut root, _, decided) =
-                fixture_classes_role(QUESTION, false, 3, more, filter, None, None, false, projects);
+            let (mut root, _, decided) = fixture_role(QUESTION, false, 3, more, filter, None, false, projects);
             deliver_asked(&mut root, decided, None);
             let mut view = f::browser_page_view(&root);
             assert!(
@@ -718,7 +718,7 @@ fn opened_card_and_later_order() {
         d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
         None,
     );
-    deliver_decided(&mut root, decided);
+    deliver_decided(&mut root, decided, temper_protocol_reaches::Kind::Tests, None);
     let view = f::browser_page_view(&root);
     assert!(!has(&view, b"Next:"));
     act(&mut root, needs::Act::Open { object: object(3) });
@@ -847,7 +847,7 @@ fn done_with_and_without_lines_and_home_project() {
         let (mut root, _, decided) =
             fixture_watched(QUESTION, false, u32::from(answered), false, d::address::Filter::ALL, None);
         if decided_rows {
-            deliver_decided(&mut root, decided);
+            deliver_decided(&mut root, decided, temper_protocol_reaches::Kind::Tests, None);
         }
         if answered {
             choose(&mut root, 1);
@@ -877,6 +877,22 @@ fn done_with_and_without_lines_and_home_project() {
             crate::act(&mut view, home, Act::Press),
             Some(d::Action::Pages(pages::Act::Go { address: Address::AllHome }))
         );
+    }
+}
+
+#[test]
+fn decided_rows_draw_their_recorded_rule() {
+    use temper_protocol_reaches::Kind;
+    for (kind, words, expected) in [
+        (Kind::Findings, Some(b"routine repairs after landing".as_slice()), "Allowed: routine repairs after landing."),
+        (Kind::Findings, None, "Allowed: starting work on findings."),
+        (Kind::Tests, Some(b"snapshots only".as_slice()), "Allowed: test-only changes under “snapshots only”."),
+    ] {
+        let (mut root, _, watch) = fixture_watched(QUESTION, false, 0, false, d::address::Filter::ALL, None);
+        deliver_decided(&mut root, watch, kind, words);
+        for view in [f::browser_page_view(&root), f::page_view(&root)] {
+            assert!(has(&view, expected.as_bytes()), "{expected}");
+        }
     }
 }
 
@@ -1760,7 +1776,7 @@ fn proposal_short_stops_at_sentence_or_first_line_and_batch_uses_heading() {
         else {
             panic!("inbox card")
         };
-        assert_eq!(crate::pages::ask::read(card, &f::words()).short.as_ref(), expected.as_bytes());
+        assert_eq!(crate::pages::ask::read(card, &f::words(), c::Budgets::On).short.as_ref(), expected.as_bytes());
     }
     let mut p = proposal(c::Proposer::Task(9));
     p.reason = words("");
@@ -1800,7 +1816,7 @@ fn a_proposal_s_question_line_leaves_off_a_heading_s_marks() {
         else {
             panic!("inbox card")
         };
-        let asked = crate::pages::ask::read(card, &f::words());
+        let asked = crate::pages::ask::read(card, &f::words(), c::Budgets::On);
         assert_eq!(asked.short.as_ref(), expected.map_or(asked.title.as_ref(), str::as_bytes), "{reason}");
         assert_eq!(styled(&f::browser_page_view(&root), look::FLOW_Q).name.as_deref(), Some(asked.short.as_ref()));
     }
@@ -2030,6 +2046,37 @@ fn funds_use_budget_reason_plain_numbers_and_held_acts() {
 }
 
 #[test]
+fn a_budget_escalation_is_an_ordinary_hold_when_budgets_are_off() {
+    let mut escalation = held(Some(c::HoldCategory::Budget));
+    escalation.task.spec.specification.words = words("first-run-projects\nBoth halves of the store task run.");
+    let mut root = kinds(&[held_row(escalation)]);
+    for (budgets, question, funds) in
+        [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is held.", false)]
+    {
+        f::set_fixture_budgets(&mut root, budgets);
+        for (view, release) in
+            [(f::page_view(&root), b"Release task".as_slice()), (f::browser_page_view(&root), b"Release")]
+        {
+            assert!(has(&view, question));
+            for fact in [
+                b"31 of 40 used.".as_slice(),
+                b"money past a budget always waits for you.",
+                b"Insufficient activation budget.",
+            ] {
+                assert_eq!(has(&view, fact), funds, "{fact:?}");
+            }
+            assert!(!has(&view, b"The Ready page waits for this decision."));
+            assert!(has(&view, b"Both halves of the store task run."));
+            assert!(f::find(view.tree(), Role::Button, release).is_some());
+            assert!(
+                f::find(view.tree(), Role::Button, b"Leave held").is_some()
+                    || f::find(view.tree(), Role::Disclosure, b"Leave held").is_some()
+            );
+        }
+    }
+}
+
+#[test]
 fn person_spec_and_plain_acts() {
     let person = person();
     let object = c::ObjectKey::PersonTask(person.task.task);
@@ -2076,7 +2123,7 @@ fn mixed_kinds_keep_each_short_and_later_order() {
         else {
             panic!("inbox card")
         };
-        assert_eq!(crate::pages::ask::read(card, &f::words()).short.as_ref(), short.as_bytes());
+        assert_eq!(crate::pages::ask::read(card, &f::words(), c::Budgets::On).short.as_ref(), short.as_bytes());
         let view = f::browser_page_view(&root);
         assert!(!has(&view, b"Next:"));
         act(&mut root, needs::Act::Later { object: row.0 });
@@ -2692,174 +2739,19 @@ fn approval_parts_say_the_rule_and_offer_the_review_where_it_counts() {
     );
 }
 
-fn rule_in_terminal(root: &d::Domain, rule: &[u8]) {
-    use crate::frame::Bindings;
-    use crate::pages::needs::{WhyForm, why_line};
-    let tree_limits = f::tree_limits();
-    let mut visible = skein_ui::View::new(&tree_limits);
-    let mut b = visible.builder();
-    let mut bindings = Bindings::new(128);
-    let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
-    b.open(Role::Main);
-    why_line(&mut b, root, &f::words(), &mut bindings, needs::Need::Card(card), WhyForm::Rule);
-    b.close();
-    visible.finish(b, 1, &mut Queue::uncapped());
-    let tree = visible.tree();
-    for (name, action) in [
-        (b"Keep asking".as_slice(), pages::stop_asking::Act::Keep { object: card.object }),
-        (rule, pages::stop_asking::Act::Open { object: card.object }),
-    ] {
-        let control = f::find(tree, Role::Button, name).unwrap();
-        let (node, first) = f::terminal_command(tree, &tree_limits, control, name, b"Reached you because");
-        assert_eq!(
-            bindings.decode(tree.bound(node).unwrap().token, first),
-            Some(d::Action::Pages(pages::Act::StopAsking(action)))
-        );
-    }
-    assert!(f::find(tree, Role::Button, b"Stop asking").is_none());
-}
-
 #[test]
-fn reason_line_rules_and_open_offers_belong_to_the_card() {
-    use d::pages::stop_asking::Act as Stop;
-    use temper_protocol_reaches::{Kind, Offer, Subject};
-    for owner in [true, false] {
-        for set in [false, true] {
-            let mut root = stop_root(owner, set);
-            let mut view = f::browser_page_view(&root);
-            let rule = if set {
-                b"Stop asking: let agents decide some changes to protocol core".as_slice()
-            } else {
-                b"Stop asking: let agents decide implementation choices".as_slice()
-            };
-            rule_in_terminal(&root, rule);
-            let mut kept = stop_root(owner, set);
-            page_act(&mut kept, pages::Act::StopAsking(Stop::Keep { object: object(1) }), &mut Queue::uncapped());
-            let kept_view = f::browser_page_view(&kept);
-            assert!(f::find(kept_view.tree(), Role::Button, b"Keep asking").is_none());
-            assert!(f::find(kept_view.tree(), Role::Button, rule).is_none());
-            assert!(has(&kept_view, b"Reached you because"));
-            assert!(f::find(view.tree(), Role::Button, b"Stop asking").is_none());
-            let line = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::WHY));
-            let buttons: Vec<_> =
-                line.iter().filter(|n| n.role == Role::Button).map(|n| n.name.as_deref().unwrap()).collect();
-            assert_eq!(buttons, [b"Keep asking".as_slice(), rule]);
-            assert!(line.iter().any(|n| n.text.iter().any(|run| run.text.as_ref() == " · ".as_bytes())));
-            let nodes = main(&view);
-            let position = |style| nodes.iter().position(|n| n.styles.as_slice().contains(&style)).unwrap();
-            assert!(position(look::ASK_CONTEXT) < position(look::WHY));
-            assert!(position(look::ASK_SAW) < position(look::WHY));
-            assert!(position(look::WHY) < position(look::ASK_CHOICES));
-            assert_eq!(
-                press(&mut view, b"Keep asking"),
-                d::Action::Pages(pages::Act::StopAsking(Stop::Keep { object: object(1) }))
-            );
-            assert_eq!(
-                press(&mut view, rule),
-                d::Action::Pages(pages::Act::StopAsking(Stop::Open { object: object(1) }))
-            );
-            page_act(&mut root, pages::Act::StopAsking(Stop::Open { object: object(1) }), &mut Queue::uncapped());
-            let mut view = f::browser_page_view(&root);
-            let toggle = f::find(view.tree(), Role::Button, rule).unwrap();
-            assert!(view.tree().find(toggle).unwrap().states.as_slice().contains(&skein_ui::State::Expanded));
-            let offers = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::WHY_OFFERS));
-            let controls: Vec<_> = offers.iter().filter(|n| n.role == Role::Button).map(|n| n.id).collect();
-            let expected = if set {
-                Vec::from([
-                    (Offer::Words(1), "Let agents decide changes to protocol core that are:", true),
-                    (
-                        Offer::Split(1),
-                        "Let agents decide changes to src/**, apart from the rest of protocol core.",
-                        false,
-                    ),
-                ])
-            } else {
-                Vec::from([(
-                    Offer::Decide(Subject::Kind(Kind::Implementation)),
-                    "Let agents decide implementation choices, then tell you.",
-                    false,
-                )])
-            };
-            assert_eq!(controls.len(), expected.len());
-            assert!(!offers.iter().any(|n| n.name.as_deref() == Some(b"Keep asking".as_slice())));
-            for (id, (offer, words, disabled)) in controls.iter().zip(expected) {
-                assert!(has(&view, words.as_bytes()));
-                let node = view.tree().find(*id).unwrap();
-                assert_eq!(node.name.as_deref(), Some(if owner { b"Apply".as_slice() } else { b"Propose" }));
-                assert_eq!(node.states.as_slice().contains(&skein_ui::State::Disabled), disabled);
-                if !disabled {
-                    assert_eq!(
-                        crate::act(&mut view, *id, Act::Press),
-                        Some(d::Action::Pages(pages::Act::StopAsking(if owner {
-                            Stop::Apply { offer }
-                        } else {
-                            Stop::Propose { offer }
-                        })))
-                    );
-                }
-            }
-            assert_eq!(
-                press(&mut view, b"Keep asking"),
-                d::Action::Pages(pages::Act::StopAsking(Stop::Keep { object: object(1) }))
-            );
-            if set {
-                let field = f::find(view.tree(), Role::TextField, b"Which changes").unwrap();
-                let offers = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::WHY_OFFERS));
-                let sentence = offers
-                    .iter()
-                    .position(|n| {
-                        n.name.as_deref() == Some(b"Let agents decide changes to protocol core that are:".as_slice())
-                    })
-                    .unwrap();
-                let field_at = offers.iter().position(|n| n.id == field).unwrap();
-                let act_at = offers.iter().position(|n| n.role == Role::Button).unwrap();
-                assert!(sentence < field_at && field_at < act_at);
-                assert_eq!(
-                    view.tree().find(field).unwrap().placeholder.as_deref(),
-                    Some(b"fixes that keep the wire format".as_slice())
-                );
-                for words in [b"fixes".as_slice(), &[b'x'; 120], &[b'x'; 121], b""] {
-                    let action = crate::act(&mut view, field, Act::Input { value: words.into() }).unwrap();
-                    assert_eq!(action, d::Action::Pages(pages::Act::StopAsking(Stop::Words { words: words.into() })));
-                    event(&mut root, Event::Act { action }, &mut Queue::uncapped());
-                    f::build(&mut view, &root);
-                    let offers =
-                        super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::WHY_OFFERS));
-                    let words_act = offers.iter().find(|n| n.role == Role::Button).unwrap();
-                    assert_eq!(
-                        words_act.states.as_slice().contains(&skein_ui::State::Disabled),
-                        words.is_empty() || words.len() > 120
-                    );
-                }
-            }
-            if set {
-                page_act(
-                    &mut root,
-                    pages::Act::StopAsking(if owner {
-                        Stop::Apply { offer: Offer::Words(1) }
-                    } else {
-                        Stop::Propose { offer: Offer::Words(1) }
-                    }),
-                    &mut Queue::uncapped(),
-                );
-                let view = f::browser_page_view(&root);
-                let offers = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::WHY_OFFERS));
-                assert!(offers.iter().any(|n| n.role == Role::Alert), "a narrowed refusal stays under the offers");
-            }
-            let offer = if set { Offer::Split(1) } else { Offer::Decide(Subject::Kind(Kind::Implementation)) };
-            page_act(
-                &mut root,
-                pages::Act::StopAsking(if owner { Stop::Apply { offer } } else { Stop::Propose { offer } }),
-                &mut Queue::uncapped(),
-            );
-            let view = f::browser_page_view(&root);
-            let offers = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::WHY_OFFERS));
-            let line = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::WHY));
-            for control in
-                line.iter().chain(offers.iter()).filter(|n| n.role == Role::Button || n.role == Role::TextField)
-            {
-                assert!(control.states.as_slice().contains(&skein_ui::State::Disabled));
-            }
-        }
-    }
+fn a_needs_question_has_a_reason_without_acts() {
+    let root = f::needs::asked_root();
+    let view = f::browser_page_view(&root);
+    let line = styled(&view, look::WHY);
+    assert_eq!(line.role, Role::Paragraph);
+    assert_eq!(
+        line.name.as_deref(),
+        Some("Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes())
+    );
+    assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
+    assert!(line.binding.is_none());
+    assert!(main(&view).iter().all(|node| {
+        node.name.as_deref().is_none_or(|name| !name.starts_with(b"Stop asking") && name != b"Keep asking")
+    }));
 }

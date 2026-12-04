@@ -45,6 +45,26 @@ This document holds across pages, split from [`README.md`](README.md).
     let the screen wrap it (`../tui/pages/chat.md`, 1, *a card*): the
     shared lines keep the cut for the browser's terminal, and
     `shared::proposal_title` gives a proposal's whole.
+- **Budgets off:** while `me` says the deployment's budgets are off
+  (jig's `client/domain/contract/documents.md`, 1; jig's
+  `domain/authority-budgets.md`, 2), no page shows what budgets say:
+  no budget, spend, pool, what is left of one, fund act or hold's
+  budget words. So Home's tiles leave out funds and a spent budget;
+  Work's, a goal's, a milestone's and a task's rows and headers their
+  "S of B spent" and "N spent"; a chat's and a talk's bars their
+  spend; a proposal's and an acceptance's cards their budget and
+  funds facts; Needs you no funds card or funds reason; Team its
+  roles' and sessions' spend and the hand's budget field; How it runs
+  its Budgets and its "money past a budget" line; the TUI's launchpad
+  its money mark. A hold for its budget draws as a hold, without its
+  budget words. The layout closes over what it leaves out: a line, a
+  cell, a column or a section left empty is not drawn, nor the
+  separator beside it, and a form's budget field left out sends what it
+  sends untouched. It holds in the browser, the terminal and the TUI,
+  and moves live with `me`. With no `me`, before it comes or for a
+  public page's reader who is not signed in, none shows, since such a
+  reader has no `me` to say. On, each page is as its document says. No page names a help page about budgets,
+  on or off.
 - **A task's words after its title:** a card or page that draws a
   task's title and then its words leaves the words out when they are
   only the title: whole, not cut, with nothing past their first line
@@ -72,14 +92,12 @@ This document holds across pages, split from [`README.md`](README.md).
   classes let Away decide, each listed under *Decided for you* (`home.md`, 1). The
   classes are the project's, the switch each person's. It is the rail's and
   Settings'.
-  - *Shown* while either holds, one function's answer (`Domain::away_shown`),
-    so the rail and Settings agree: the project's classes, kind 8 as `settings.md`, 2
-    reads it, hold an item Away may decide (`Classes::away_may_decide`,
-    `../../domain/forge/attention.md`, 6), or the party's row there is on, so that a
-    switch left on can be turned off. A project with no class that Away may decide has no switch. One
-    with no value of kind 8 has the stock classes and so
-    has one. Until kind 8 is read, or after a lasting refusal, only an on row
-    shows it.
+  - *Shown* in every project, one function's answer (`Domain::away_shown`),
+    so the rail and Settings agree: no page reads the project's classes
+    outside How work runs (`settings-workflow.md`, 1), and the stock's
+    hold items Away may decide (`../../domain/forge/attention.md`, 6), so
+    the switch stands until the person's dial replaces it
+    (`../../draft/autonomy-dial.md`, 4 and 6).
   - *The control,* in the rail's foot above Settings, a button, `State::Pressed` while on,
     in `temper-away`, the mock's `.away`: 8 below it, full
     width, 8 10 padding, 1px `--gf-line`, radius 8, `--gf-surface`, 13.5 px

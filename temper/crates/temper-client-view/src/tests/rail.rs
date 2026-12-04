@@ -1040,7 +1040,7 @@ fn deliver_count(root: &mut d::Domain, watch: Token, count: u32, cut: bool) {
 }
 
 #[test]
-fn the_switch_shows_when_a_fresh_projects_classes_read_as_stock() {
+fn the_switch_shows_without_a_classes_document() {
     let root = f::root_for(Address::Home { project: f::PROJECT });
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         let node = &styled(view.tree(), look::AWAY)[0];
@@ -1058,8 +1058,8 @@ fn the_switch_shows_when_a_fresh_projects_classes_read_as_stock() {
     }
 }
 #[test]
-fn a_goal_alone_does_not_show_the_switch() {
-    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_classes(
+fn the_switch_shows_when_a_goal_is_open() {
+    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Home { project: f::PROJECT },
         &f::domain_limits(),
         b"Shop",
@@ -1068,26 +1068,15 @@ fn a_goal_alone_does_not_show_the_switch() {
         None,
         Some(&[]),
         true,
-        None,
     );
     with_goal_fact(&mut root, me, Some(true));
     assert!(!root.away_on(f::PROJECT, f::NOW));
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::AWAY)));
-        assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::AWAY_CHIP)));
+        assert_eq!(styled(view.tree(), look::AWAY)[0].role, Role::Button);
     }
 }
 #[test]
-fn you_approves_classes_do_not_show_the_switch() {
-    let root =
-        f::root_with_classes(Address::Home { project: f::PROJECT }, &temper_protocol_reaches::Classes::default());
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::AWAY)));
-        assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::AWAY_CHIP)));
-    }
-}
-#[test]
-fn the_switch_shows_across_projects_with_stock_classes() {
+fn the_switch_shows_across_projects() {
     for (address, expected) in [
         (Address::Home { project: f::PROJECT }, pages::away::Act::Toggle { project: f::PROJECT }),
         (Address::AllHome, pages::away::Act::ToggleAll),

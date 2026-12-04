@@ -135,7 +135,9 @@ pub fn status_words(
         ChatStatus::Parked | ChatStatus::Closing | ChatStatus::Ended { .. } => crate::look::STATUS_QUIET,
     };
     let name = match status {
-        ChatStatus::Held(ref reason @ HoldCategory::Exceeded(_)) => crate::cards::hold_phrase(chip.task, reason, words),
+        ChatStatus::Held(ref reason @ HoldCategory::Exceeded(_)) => {
+            crate::cards::hold_phrase(chip.task, reason, words, me.budgets)
+        }
         ChatStatus::WaitingForYou { .. } => words.say(Word::WaitingForYou, &[]),
         ChatStatus::Ended { .. } => words.say(Word::ChatClosed, &[]),
         ChatStatus::RunWaiting(_)

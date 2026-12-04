@@ -531,7 +531,7 @@ fn sign_out_lost_moves_with_it() {
     }
 }
 
-use d::forge::ways::{Asked, Route};
+use d::forge::ways::Route;
 use skein_lib::Token;
 fn settings() -> Address {
     Address::Settings { project: f::PROJECT }
@@ -647,7 +647,7 @@ fn the_questions_select_sends_its_route() {
             let mut bindings = crate::forge::bindings::Bindings::new(1, 1, f::FORGE, f::tree_limits().text_per_node);
             let bound = bindings.insert(crate::forge::bindings::Meaning::Ways(d::forge::ways::Act::Set {
                 project: f::PROJECT,
-                asked: Asked::Questions(Route::None),
+                route: Route::None,
             }));
             let expected = match route {
                 w::QuestionsRoute::Up => Route::Up,
@@ -657,7 +657,7 @@ fn the_questions_select_sends_its_route() {
                 crate::forge::bindings::decode(&bindings, bound.token, Act::Input { value: value.into() }),
                 Some(d::Action::Forge(d::forge::Act::Ways(d::forge::ways::Act::Set {
                     project: f::PROJECT,
-                    asked: Asked::Questions(expected)
+                    route: expected
                 })))
             );
             assert_eq!(
@@ -920,7 +920,6 @@ struct ReachesCase {
     classes: Option<temper_protocol_reaches::Classes>,
     columns: [Vec<String>; 3],
     notes: [Option<&'static str>; 3],
-    away: bool,
     several: bool,
 }
 #[test]
@@ -942,7 +941,7 @@ fn reaches_columns_follow_the_project_table() {
                 act: None,
             },
             Item { subject: Subject::Kind(Kind::Tests), words: Box::default(), class: Class::Decide, act: None },
-            Item { subject: Subject::Set(1), words: Box::default(), class: Class::AskAway, act: None },
+            Item { subject: Subject::Set(1), words: Box::default(), class: Class::MustAsk, act: None },
             Item { subject: Subject::Kind(Kind::Dependency), words: Box::default(), class: Class::Ask, act: None },
             Item { subject: Subject::Kind(Kind::Departure), words: Box::default(), class: Class::Ask, act: None },
             Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask, act: None },
@@ -998,7 +997,37 @@ fn reaches_columns_follow_the_project_table() {
             }
         })
         .collect();
+    let budgets = Classes {
+        items: Box::new([
+            Item { subject: Subject::Kind(Kind::Dependency), words: Box::default(), class: Class::Decide, act: None },
+            Item { subject: Subject::Set(1), words: Box::default(), class: Class::MustAsk, act: None },
+        ]),
+        sets: Box::new([PathSet {
+            number: 1,
+            name: b"budgets".as_slice().into(),
+            patterns: Box::new([b"tools/tiers/budgets.toml".as_slice().into()]),
+        }]),
+    };
     let cases = [
+        ReachesCase {
+            name: "written defaults",
+            classes: Some(budgets),
+            columns: [
+                lines(&[MOVABLE_LINES[4]]),
+                lines(&[
+                    MOVABLE_LINES[0],
+                    MOVABLE_LINES[1],
+                    MOVABLE_LINES[2],
+                    MOVABLE_LINES[3],
+                    MOVABLE_LINES[5],
+                    MOVABLE_LINES[6],
+                    "a change to budgets",
+                ]),
+                lines(&FIXED_LINES),
+            ],
+            notes: [Some(DECIDE_NOTE), Some("They ask even while you’re away."), Some("Away or not.")],
+            several: false,
+        },
         ReachesCase {
             name: "Agents review",
             classes: Some(review.clone()),
@@ -1008,7 +1037,6 @@ fn reaches_columns_follow_the_project_table() {
                 lines(&FIXED_LINES),
             ],
             notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Away or not.")],
-            away: true,
             several: false,
         },
         ReachesCase {
@@ -1016,7 +1044,6 @@ fn reaches_columns_follow_the_project_table() {
             classes: Some(Classes::default()),
             columns: [vec![], lines(&MOVABLE_LINES), lines(&FIXED_LINES)],
             notes: [None, Some(AWAY_NONE), Some("Away or not.")],
-            away: false,
             several: false,
         },
         ReachesCase {
@@ -1034,7 +1061,6 @@ fn reaches_columns_follow_the_project_table() {
                 ),
                 Some("Away or not."),
             ],
-            away: true,
             several: false,
         },
         ReachesCase {
@@ -1052,7 +1078,6 @@ fn reaches_columns_follow_the_project_table() {
                 lines(&FIXED_LINES),
             ],
             notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Away or not.")],
-            away: true,
             several: false,
         },
         ReachesCase {
@@ -1060,7 +1085,6 @@ fn reaches_columns_follow_the_project_table() {
             classes: Some(decided),
             columns: [lines(&MOVABLE_LINES), vec![], lines(&FIXED_LINES)],
             notes: [Some(DECIDE_NOTE), None, Some("Away or not.")],
-            away: false,
             several: false,
         },
         ReachesCase {
@@ -1068,7 +1092,6 @@ fn reaches_columns_follow_the_project_table() {
             classes: Some(full),
             columns: [full_lines, lines(&MOVABLE_LINES[1..]), lines(&FIXED_LINES)],
             notes: [Some(DECIDE_NOTE), Some(AWAY_NONE), Some("Away or not.")],
-            away: false,
             several: false,
         },
         ReachesCase {
@@ -1076,7 +1099,6 @@ fn reaches_columns_follow_the_project_table() {
             classes: None,
             columns: [vec![], vec![], vec![]],
             notes: [None, None, None],
-            away: false,
             several: false,
         },
         ReachesCase {
@@ -1088,7 +1110,6 @@ fn reaches_columns_follow_the_project_table() {
                 lines(&FIXED_LINES),
             ],
             notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Away or not.")],
-            away: true,
             several: true,
         },
     ];
@@ -1172,16 +1193,16 @@ fn reaches_columns_follow_the_project_table() {
                     }
                 }
             }
-            assert!(!section.iter().any(|n| n.role == Role::Check), "classes change by proposal");
+            assert!(!section.iter().any(|n| n.role == Role::Check), "classes are read only");
             assert!(
                 section.iter().any(|n| n.role == Role::Select
                     && n.name.as_deref() == Some(b"Questions a goal can answer from its plan"))
             );
+            assert!(section.iter().any(|n| n.role == Role::Select && n.name.as_deref() == Some(b"Away until")));
+            let notice = b"Written in .temper/ways.toml; a change there changes it.";
             assert_eq!(
-                section.iter().any(|n| n.role == Role::Select && n.name.as_deref() == Some(b"Away until")),
-                case.away,
-                "{}",
-                case.name
+                section.iter().any(|n| n.role == Role::Paragraph && n.name.as_deref() == Some(notice)),
+                case.classes.is_some()
             );
             if !browser {
                 let mut print = skein_ui_text::Print::new(&view.limits().tree).unwrap();

@@ -274,10 +274,6 @@ pub enum Toasted {
     AreasGivenBack { revision: u32 },
     AreasProposed,
     AwayOn { project: u32, until: Option<Wall> },
-    StopApplied,
-    StopProposed,
-    KeptAsking,
-    KeepAskingRefused,
     AwayOff,
     AwayRefused,
     AwayAll { on: bool, changed: u32, sent: u32 },
@@ -1105,11 +1101,6 @@ fn undoable(session: &Session, subject: Subject, now: Time) -> Option<u32> {
     None
 }
 pub(super) fn select(pages: &mut Pages, subject: Option<Subject>) {
-    if let Some(offers) = &pages.stop_asking
-        && subject != Some(Subject::Object(offers.object()))
-    {
-        pages.stop_asking = None;
-    }
     pages.needs.set_open(subject);
 }
 /// A Home row's At and a press on Needs you use the same card read.
@@ -1123,10 +1114,6 @@ pub(super) fn read_at(pages: &mut Pages, out: &mut Queue<Request>) {
         pages.next = pages.next.max(inbox.next);
     }
 }
-#[expect(
-    clippy::too_many_lines,
-    reason = "the Needs acts share one exhaustive dispatch, including session toast variants"
-)]
 pub(crate) fn act(
     pages: &mut Pages,
     env: &Env<Limits>,
@@ -1135,24 +1122,6 @@ pub(crate) fn act(
     act: Act,
     out: &mut Queue<Request>,
 ) {
-    let closing = match &act {
-        Act::Choose { object, .. }
-        | Act::SendReply { object }
-        | Act::Later { object }
-        | Act::Undo { subject: Subject::Object(object) } => Some(*object),
-        Act::Open { .. }
-        | Act::Close
-        | Act::OpenReply { .. }
-        | Act::CancelReply
-        | Act::Dismiss
-        | Act::Undo { subject: Subject::Finding(_) } => None,
-    };
-    if let Some(object) = closing
-        && let Some(open) = &pages.stop_asking
-        && open.object() == object
-    {
-        pages.stop_asking = None;
-    }
     match act {
         Act::Choose { object, words } => answer(pages, env, client, approvals, object, Some(words), out),
         Act::Close => select(pages, None),

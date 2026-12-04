@@ -125,7 +125,7 @@ fn a_reds_outlook_names_its_attempts_cancellation_and_last_failure() {
 #[test]
 fn escalation_outlook_follows_the_answer_and_repair_needs_no_judgement() {
     let (mut world, triager) = judging::world(TRIAGE_WORDS, None);
-    judging::table(&mut world, PROJECT, Class::Ask, true, 31);
+    judging::table(&mut world, PROJECT, Class::Ask);
     let answer = escalations::finding_call(&mut world, &triager, 180, escalations::CALL);
     let Ok(forge::FindingDone::Escalated(escalation)) = escalations::reply(&answer).result else {
         panic!("{answer:?}")

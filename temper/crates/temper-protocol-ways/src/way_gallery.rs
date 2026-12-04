@@ -100,10 +100,14 @@ const ENTRIES: &[GalleryEntry] = &[
         },
         GalleryEntry {
             name: b"sensitive-paths",
-            kind: GalleryKind::Floor,
-            line: b"Require two owners' approvals for changes touching these paths, whatever the way.",
+            kind: GalleryKind::Defaults,
+            line: b"Ask even when away and require two owners' approvals for changes touching these paths, whatever the way.",
             needs: None,
-            files: &[GalleryFile { path: b"settings.json", text: include_bytes!("gallery/sensitive-paths.json") }],
+            files: &[
+                GalleryFile { path: b".temper/ways.toml", text: include_bytes!("gallery/sensitive-paths.toml") },
+                GalleryFile { path: b".temper/ways/change.toml", text: CHANGE },
+                GalleryFile { path: b".temper/ways/milestone.toml", text: MILESTONE },
+            ],
         },
         GalleryEntry {
             name: b"second-opinion",

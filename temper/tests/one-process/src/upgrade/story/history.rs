@@ -91,7 +91,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
                     } else if wire.name.as_ref() == b"temper-host-tools" {
                         let current = u32::from(temper_engine_smith::wire::VERSION);
                         if wire.version != current {
-                            assert_eq!(wire.version, 17, "the kept image's host tools");
+                            assert_eq!(wire.version, 23, "the kept image's host tools");
                             wire.version = current;
                         }
                     }
@@ -185,10 +185,11 @@ fn stock_release(
     const STATUS: u32 = 9;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
     // Each number is paired with the parts whose words change in addition to the shared words.
-    const CHARTERS: [(u32, &[usize]); 8] = [
+    const CHARTERS: [(u32, &[usize]); 9] = [
         (IMPLEMENTER, &[]),
-        (5, &[0, 2, 3]), // Designer's first wake, results and reds.
+        (5, &[]), // The goal's shared instructions name .temper/ways.toml.
         (STATUS, &[]),
+        (11, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
         (13, &[1]),
         (14, &[0, 1]), // Triager also gains the holding lines on the first wake.
         (15, &[1]),
@@ -266,10 +267,8 @@ fn stock_release(
         .map(|&(n, _)| settings::Setting::Charter(n))
         .chain(defaults.iter().map(|(setting, _, _)| *setting))
         .collect();
-    assert!(
-        recorded.items.iter().map(|item| item.setting).eq(expected_settings.iter().copied()),
-        "only the source's named stock changes are released: expected {expected_settings:?}"
-    );
+    let recorded_settings: Vec<_> = recorded.items.iter().map(|item| item.setting).collect();
+    assert_eq!(recorded_settings, expected_settings, "only the source's named stock changes are released");
     let (charter_items, delegation_items) = recorded.items.split_at(charters.len());
     let mut changed = std::collections::BTreeSet::from([held]);
     release_agents(source, target, newest, &recorded.applications, &mut changed);

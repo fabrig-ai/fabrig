@@ -612,6 +612,7 @@ record MeDefault = c::MeDefault
 record ProviderOffer by hand
 enum Readiness = c::Readiness
 record MeCharter = c::MeCharter
+enum Budgets = c::Budgets both ways
 record Me by hand
 record LiveDelegate = c::LiveDelegate
 record TaskContext by hand
@@ -932,12 +933,13 @@ enum RevisionAnswer = c::RevisionAnswer { revision tuple, forgotten tuple }
 record ReadRevisionAnswer = c::ReadRevisionAnswer
 record RevisionRow = c::RevisionRow
 record RevisionsPage = c::RevisionsPage
+record OutcomeBudgetsSet = c::OutcomeBudgetsSet
 record OutcomeMovedToNewest = c::OutcomeMovedToNewest
 record OutcomeRestored
 record AccountReading
 enum AccountAnswer = c::AccountAnswer
 record OutcomeAccount stands for answer
-enum Outcome = c::Outcome { document tuple, settings_changed tuple, moved_to_newest tuple, account tuple }
+enum Outcome = c::Outcome { document tuple, settings_changed tuple, moved_to_newest tuple, account tuple, budgets_set tuple }
 enum Malformed = c::Malformed { name tuple, settings tuple }
 enum Refusal by hand
 record Done stands for outcome
@@ -973,6 +975,7 @@ enum Admission = c::Admission { refused tuple }
 record Offered = c::Offered
 record CreatingBounds = c::Creating
 record MeProject by hand
+record SetBudgets = c::SetBudgets both ways
 record MoveToNewest = c::MoveToNewest both ways
 record Restore by hand
 enum Ask by hand

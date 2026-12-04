@@ -26,6 +26,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
             charter_capabilities: None,
             charter_room: None,
             charter_admission: None,
+            budgets: config.core.budgets,
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,

@@ -1,6 +1,6 @@
 # deferred-questions: status
 
-2026-11-30. Where the design lags or departs from [deferred-questions.md](deferred-questions.md).
+2026-12-04. Where the design lags or departs from [deferred-questions.md](deferred-questions.md).
 
 - **Design lags:** none: the milestone's three goals have landed (`deferred-questions.execution.md`, 1).
 - **Design departs:**
@@ -9,4 +9,5 @@
   - 8, *The holder's side*: a holder's received questions are its askers' `question` waits, so a question asked of a task other than its asker's requester, with no bound and no deferral to show, is not among them; the holder's brief still shows it (`jig/docs/design/domain/engine/waits.status.md`). The goal's design for 8, 2026-11-30.
   - 8, *A relay shows the upstream deferral*: no relay's `step` wait names the deferral; the change task's own `question` wait carries it, and `change show` prints it on the question's line, since a deferral sends the asker nothing for a step to follow (`temper/docs/design/domain/forge/waits.status.md`). The goal's design for 8, 2026-11-30.
   - 8, *The asker's own wait*: a client at the layout before the `deferral` member is refused at its hello and reloads, rather than showing the wait without it, since clients are not bridged (`jig/docs/design/client/domain/contract/documents.status.md`). The goal's design for 8, 2026-11-30.
+  - 9: the stock coordinator prioritizes answering implementers, subscribes to a dependency that blocks an answer, and parks only the work an unresolved choice names. Deferral remains available through `message`. The user chose Fabrig’s question guidance for stock on 2026-12-04 (`../domain/agent/charter.md`, 4).
 - **Open:** none.

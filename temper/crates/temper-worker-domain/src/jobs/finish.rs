@@ -322,9 +322,8 @@ pub(crate) fn stop(domain: &mut Domain, env: &Env<Limits>, owner: Token, out: &m
 }
 
 fn end(domain: &mut Domain, env: &Env<Limits>, owner: Token, ending: Option<host::JobEnd>) {
-    domain.jobs.remove(&owner);
     if let Some(end) = ending {
         route::host_step(domain, env, host::Event::Job(host::FromJob::Ended { owner, end }));
     }
-    route::host_step(domain, env, host::Event::Job(host::FromJob::Gone { owner, detail: Box::new([]) }));
+    super::output::gone(domain, env, owner, Box::new([]));
 }

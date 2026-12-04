@@ -552,7 +552,8 @@ fn a_hold_short_of_authority_goes_on_when_ci_passes() {
         Gate::default(),
         None,
         StoryLimits { stall: Some(Duration::from_secs(30 * 60)), ..StoryLimits::default() },
-    );
+    )
+    .with_budgets_on();
     let (mut world, _, producer, branch) =
         temper_engine_domain_world::forge_routes::change_world_funded(configured, Change::default(), 10);
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change") };

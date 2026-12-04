@@ -14,7 +14,6 @@ skein-json.workspace = true
 skein-codec.workspace = true
 jig-client-protocol-wire.workspace = true
 temper-client-protocol-wire.workspace = true
-temper-protocol-reaches.workspace = true
 
 [dev-dependencies]
 skein-codegen.workspace = true

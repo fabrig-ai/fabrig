@@ -14,6 +14,7 @@ use crate::ops::{
     Status, Word,
 };
 use crate::resources::Holding;
+use crate::settings::Budgets;
 use skein_lib::{List, ReplyTo, Token};
 
 /// A dependency named by a delegate before the core assigns batch task IDs.
@@ -513,7 +514,13 @@ impl RepairSeed {
 
     /// Make an application-narrowed goal with its task's reservation, never cutting its budget
     /// to fit (jig/docs/design/domain/authority.md, 6.3).
-    pub fn goal(self, task: u64, context: &DelegationContext, goal: SeededGoal) -> Result<Up, TaskRefusal> {
+    pub fn goal(
+        self,
+        task: u64,
+        context: &DelegationContext,
+        goal: SeededGoal,
+        budgets: Budgets,
+    ) -> Result<Up, TaskRefusal> {
         if context.tasks_left == 0 {
             return Err(TaskRefusal::Tree);
         }
@@ -528,7 +535,7 @@ impl RepairSeed {
             .saturating_sub(context.numbers.spent)
             .saturating_sub(context.numbers.spent_below)
             .saturating_sub(context.numbers.reserved);
-        if available < goal.budget {
+        if budgets == Budgets::On && available < goal.budget {
             return Err(TaskRefusal::Funding);
         }
         authority.budget.spend = goal.budget;
@@ -564,6 +571,7 @@ impl RepairSeed {
 
     /// Make a single work root beneath a task, with the start's narrowed authority and named spend
     /// (jig/docs/design/domain/authority.md, 6.3).
+    #[expect(clippy::too_many_arguments, reason = "the seed binds the work, resolved holdings and current enforcement")]
     pub fn work(
         self,
         task: u64,
@@ -572,6 +580,7 @@ impl RepairSeed {
         symbols: Box<[crate::recipes::Symbol]>,
         holdings: Box<[Holding]>,
         wall: skein_lib::Wall,
+        budgets: Budgets,
     ) -> Result<Up, TaskRefusal> {
         if self.project != context.project {
             return Err(TaskRefusal::Project);
@@ -595,7 +604,7 @@ impl RepairSeed {
             .saturating_sub(context.numbers.spent_below)
             .saturating_sub(context.numbers.reserved);
         let budget = delegate.authority.budget.spend;
-        if budget > available {
+        if budgets == Budgets::On && budget > available {
             return Err(TaskRefusal::Funding);
         }
         let kind = match delegate.executor {

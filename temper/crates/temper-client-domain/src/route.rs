@@ -74,9 +74,6 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             Action::Pages(crate::pages::Act::HandArea(act)) => {
                 crate::pages::team::hand::act(&mut Routed { root, out }, env, act);
             }
-            Action::Pages(crate::pages::Act::StopAsking(act)) => {
-                crate::pages::stop_asking::act(&mut Routed { root, out }, env, act);
-            }
             Action::Pages(crate::pages::Act::Away(act)) => crate::pages::away::act(&mut Routed { root, out }, env, act),
             Action::Pages(act) => pages(root, env, crate::pages::Event::Act { act }, out),
             Action::Forge(act) => forge(root, env, forge::Event::Act { act }, out),
@@ -396,9 +393,6 @@ fn tell(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut 
     if crate::pages::team::hand::told(&mut Routed { root, out }, env, &told) {
         return;
     }
-    if crate::pages::stop_asking::told(&mut Routed { root, out }, env, &told) {
-        return;
-    }
     let asker = match &told {
         Told::Link { link } => {
             pages(root, env, crate::pages::Event::Link { link: *link }, out);
@@ -704,18 +698,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
         | Address::Ask { .. }
         | Address::Welcome { .. } => false,
     };
-    let shown = if let Address::Inbox { .. } = root.pages.address() {
-        match root.pages.inbox() {
-            Some(inbox) => match root.pages.needs().shown(inbox, root.forge.approvals()) {
-                Some(need) => need.project(),
-                None => None,
-            },
-            None => None,
-        }
-    } else {
-        None
-    };
-    forge::ways::progress(&mut root.forge, env.now, root.pages.project(), shown, on_tab, env.limits.forge, &mut child);
+    forge::ways::progress(&mut root.forge, env.now, root.pages.project(), on_tab, env.limits.forge, &mut child);
     if let Some(cards) = root.pages.cards() {
         forge::ways::proposals(
             &mut root.forge,
@@ -729,7 +712,6 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
 fn forge_ways(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, out: &mut Queue<Request>) -> bool {
     let mut child = Queue::uncapped();
     let consumed = forge::ways::told(&mut root.forge, env.now, &root.client, told, env.limits.forge, &mut child);
-    crate::pages::stop_asking::applied(&mut Routed { root, out }, env, told);
     route_forge(root, env, &mut child, out);
     if consumed
         && let jig_client::Told::Changed { handle } | jig_client::Told::Ended { handle, .. } = told

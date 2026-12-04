@@ -106,6 +106,32 @@ pub const DEPLOYMENT_CENSUS: Tool = Tool {
     area: 3,
     notes: b"Needs a deployment role; jig's refusal exits 2 without one.\nPrefixes print in lower-case hex, - for the empty prefix or no name.\nHeads print H:R,H:R, - for an unnumbered head, heads - for none.\nJSON keeps the census whole, or null before the first report.\n",
 };
+/// Read the deployment's budgets from the live `me`, or set them with a keyed act.
+pub const SET_BUDGETS_AT: u8 = 136;
+pub const DEPLOYMENT_BUDGETS_AT: u8 = 137;
+pub const DEPLOYMENT_BUDGETS: Tool = Tool {
+    name: b"deployment budgets",
+    line: b"Read whether the deployment's budgets are on",
+    prints: b"`budgets on` or `budgets off`",
+    result: b"budgets",
+    forms: &[&[]],
+    keyed: Keyed::Never,
+    area: DEPLOYMENT_CENSUS.area,
+    notes: b"Any signed-in party can read the switch. Other ctl reads still show\nbudgets, pools and spend when it is off.\n",
+};
+pub const SET_BUDGETS: Tool = Tool {
+    line: b"Turn the deployment's budgets on or off",
+    forms: &[&[positional(
+        b"budgets",
+        b"on|off",
+        Kind::Word { set: &[b"on", b"off"] },
+        Required,
+        b"The switch's new state",
+    )]],
+    keyed: Keyed::Required,
+    notes: b"Only an owner of the deployment can set the switch.\n",
+    ..DEPLOYMENT_BUDGETS
+};
 pub const ME: Tool = Tool {
     name: b"me",
     line: b"Read your party: its projects, what it may start, and what waits on it",

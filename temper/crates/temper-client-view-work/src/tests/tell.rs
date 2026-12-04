@@ -142,6 +142,7 @@ fn fill_named(root: &mut d::Domain, mut out: Queue<Request>, title: &[u8]) {
                                 sets: 0,
                                 matched: 0,
                                 away: false,
+                                words: None,
                             }),
                             facts: None,
                             answered: None,

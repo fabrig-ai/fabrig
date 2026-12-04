@@ -113,6 +113,7 @@ fn operation(op: &Op) -> Option<u64> {
         | Op::SetVisibility { .. }
         | Op::PauseWorker { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::ReissueService { .. }
         | Op::Withdraw { .. }
         | Op::Seen { .. }

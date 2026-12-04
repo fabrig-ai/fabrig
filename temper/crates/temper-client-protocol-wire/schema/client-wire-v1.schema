@@ -62,8 +62,8 @@ record Looked { project: u32 act: LookAct = look }
 
 # Away and decisions (temper/docs/design/client/forge/records.md).
 enum ReachKind { wording, retry, implementation, tests, dependency, departure, money, irreversible, rules, other, findings }
-enum ReachClass { decide, ask, ask_away, wait }
-record ReachSet { number: u8 }
+enum ReachClass { decide, ask, must_ask was ask_away, wait }
+record ReachSet { number: u8 name: bytes 32 = 0x }
 record ReachKindOf { kind: ReachKind }
 enum ClassSubject { kind: ReachKindOf, set: ReachSet }
 # A person's dismissals (client/forge/records.md).
@@ -75,7 +75,7 @@ enum PersonFact { to_begin: ToBegin goal_from: GoalFrom keep_asking: KeepAsking 
 record Dismiss { what: PersonFact }
 versioned record Dismissals { dismissed: list 8192 PersonFact }
 enum ReachReason { kind, set: ReachSet, always }
-record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool }
+record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool words: bytes 120 = 0x }
 record SetAway { project: u32 on: bool until: option u64 }
 record Overturn { project: u32 number: u32 }
 record AwayRow { project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }
@@ -319,7 +319,13 @@ enum GalleryKind { way, defaults, floor, grant }
 record GalleryRow { name: text 32 kind: GalleryKind line: text 256 needs: option text 256 files: list 8 text 256 path: option BranchPath }
 record WaysWriting { task: u64 title: bytes 256 }
 record WrittenDefault { key: option text 32 = none }
-versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false written_default: option WrittenDefault = none }
+# What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
+enum ClassAct { repair }
+record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act: option ClassAct = none }
+record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
+record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
+
+versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false written_default: option WrittenDefault = none classes: option ProjectClasses = none }
 # A view, read when shown (client/forge/records.md and client/pages/chat/conversation.md, 3).
 record ViewRead { project: u32 address: text 512 }
 record WayView { name: text 64 line: text 256 path: BranchPath current: bool }
@@ -696,12 +702,6 @@ record RepositoryGates { forge: u16 repository: u32 gates: bytes 1114240 pieces 
 record ProjectGates { repositories: bytes 1114240 pieces RepositoryGates }
 
 record ProjectWays { dropped drafts: bool = false dropped goals: bool = false dropped changes: bool = false dropped way: u32 = 0 }
-# What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
-enum ClassAct { repair }
-record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act: option ClassAct = none }
-record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
-record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
-
 # A project's follows (temper/docs/design/domain/forge/follows.md, 2).
 record Dependency { project: u32 }
 record DependencyView { number: u32 project: u32 }

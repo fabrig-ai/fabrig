@@ -10,7 +10,6 @@ use jig_client::{Family, Readable, Readout, contract as c};
 use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_protocol_reaches::{Classes, classes_from, classes_record};
 pub(crate) fn resolve_project(call: &mut Call, me: Option<&c::Me>) -> bool {
     if call.tool != rows::SETTING_AT || call.form != 2 && call.form != 4 && call.form != 7 {
         return true;
@@ -82,10 +81,6 @@ fn valid(kind: u32, bytes: &[u8]) -> bool {
         12 => w::Follow::decode(&w::CEILINGS, &mut reader).is_ok(),
         11 => w::TemplateGoal::decode(&w::CEILINGS, &mut reader).is_ok(),
         6 => w::ProjectQuestions::decode(&w::CEILINGS, &mut reader).is_ok(),
-        8 => match w::ProjectClasses::decode(&w::CEILINGS, &mut reader) {
-            Ok(record) => classes_from(&record).check().is_ok(),
-            Err(_) => false,
-        },
         9 => w::CharterWords::decode(&w::CEILINGS, &mut reader).is_ok(),
         14 => w::ProjectAreas::decode(&w::CEILINGS, &mut reader).is_ok(),
         15 => w::ProjectTriager::decode(&w::CEILINGS, &mut reader).is_ok(),
@@ -331,10 +326,6 @@ fn stock(kind: u32) -> Option<c::SettingValue> {
             let value = w::ProjectQuestions { route: w::QuestionsRoute::None };
             value.encode(&w::CEILINGS).expect("stock setting within ceilings")
         }
-        8 => {
-            let value = classes_record(&Classes::stock()).expect("stock classes fit");
-            value.encode(&w::CEILINGS).expect("stock setting within ceilings")
-        }
         _ => return None,
     };
     Some(c::SettingValue::Application(bytes))
@@ -406,11 +397,10 @@ pub(crate) fn selector(call: &Call) -> Option<c::Setting> {
         return Some(c::Setting::Application {
             kind: match *kind {
                 0 => 6,
-                1 => 8,
-                2 => 14,
-                3 => 15,
-                4 => 4,
-                5 => 5,
+                1 => 14,
+                2 => 15,
+                3 => 4,
+                4 => 5,
                 _ => unreachable!("project setting kind"),
             },
             scope: *project,
@@ -458,7 +448,7 @@ use crate::jig::table::{
 #[expect(clippy::indexing_slicing, reason = "the host keeps the kit's named and rules forms first")]
 pub const SETTING: Tool = Tool {
     prints:
-        b"`KIND N, revision R`, or `rules, revision R`, then the whole value; project classes in words; temper's settings also show their state",
+        b"`KIND N, revision R`, or `rules, revision R`, then the whole value; temper's settings also show their state",
     forms: &[
         rows::SETTING.forms[0],
         rows::SETTING.forms[1],
@@ -500,10 +490,18 @@ pub const SETTING: Tool = Tool {
         &[
             positional(
                 b"kind",
-                b"project-questions|project-classes|project-areas|project-triager|project-landing|project-gates",
-                Kind::Word { set: &[b"project-questions", b"project-classes", b"project-areas", b"project-triager", b"project-landing", b"project-gates"] },
+                b"project-questions|project-areas|project-triager|project-landing|project-gates",
+                Kind::Word {
+                    set: &[
+                        b"project-questions",
+                        b"project-areas",
+                        b"project-triager",
+                        b"project-landing",
+                        b"project-gates",
+                    ],
+                },
                 Required,
-                b"A project's questions, classes, areas, triager, landing or gates",
+                b"A project's questions, areas, triager, landing or gates",
             ),
             positional(
                 b"project",
@@ -550,13 +548,31 @@ pub const SETTING: Tool = Tool {
         ],
         &[
             positional(b"kind", b"follow", Kind::Word { set: &[b"follow"] }, Required, b"A project's follow"),
-            positional(b"number", b"NUMBER", Kind::NumberRange { min: 1, max: 4_294_967_295 }, Required, b"The follow's number"),
+            positional(
+                b"number",
+                b"NUMBER",
+                Kind::NumberRange { min: 1, max: 4_294_967_295 },
+                Required,
+                b"The follow's number",
+            ),
             flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The follow's project"),
             revision_flag(),
         ],
         &[
-            positional(b"kind", b"dependency", Kind::Word { set: &[b"dependency"] }, Required, b"A project's dependency"),
-            positional(b"number", b"NUMBER", Kind::NumberRange { min: 1, max: 4_294_967_295 }, Required, b"The dependency's number"),
+            positional(
+                b"kind",
+                b"dependency",
+                Kind::Word { set: &[b"dependency"] },
+                Required,
+                b"A project's dependency",
+            ),
+            positional(
+                b"number",
+                b"NUMBER",
+                Kind::NumberRange { min: 1, max: 4_294_967_295 },
+                Required,
+                b"The dependency's number",
+            ),
             flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The dependent project"),
             revision_flag(),
         ],
@@ -569,7 +585,16 @@ pub const SETTING: Tool = Tool {
             revision_flag(),
         ],
         &[positional(b"kind", b"limits", Kind::Word { set: &[b"limits"] }, Required, b"Overrides of jig's limits")],
-        &[positional(b"kind", b"temper-limits", Kind::Word { set: &[b"temper-limits"] }, Required, b"Overrides of temper's limits"), revision_flag()],
+        &[
+            positional(
+                b"kind",
+                b"temper-limits",
+                Kind::Word { set: &[b"temper-limits"] },
+                Required,
+                b"Overrides of temper's limits",
+            ),
+            revision_flag(),
+        ],
         rows::SETTING.forms[2],
         rows::CHARTER_PREVIEW,
     ],

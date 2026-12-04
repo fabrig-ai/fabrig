@@ -3095,6 +3095,14 @@ pub(crate) fn ask_classes() -> Vec<(PartyIntent, ApplicationScope, bool)> {
             Deployment,
             true,
         ),
+        (
+            PartyIntent::one(
+                Deployment,
+                jig_domain_contract::ops::Op::SetBudgets { budgets: jig_domain_contract::settings::Budgets::Off },
+            ),
+            Deployment,
+            true,
+        ),
         (PartyIntent::one(Deployment, jig_domain_contract::ops::Op::MoveToNewest { revision: 9 }), Deployment, true),
         (PartyIntent::one(Own, jig_domain_contract::ops::Op::Seen { seen: Seen::Results { through: 9 } }), Own, false),
         (

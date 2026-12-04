@@ -134,8 +134,8 @@ This document holds the forge's request records, split from [`records.md`](recor
 - **`SetAway`:** of the project it names, from any party with a role
   there, as `Dismiss` (`../../domain/forge/attention.md`, 4): `project`, u32; `on`,
   bool; `until`, an optional u64, nanoseconds since the epoch as
-  `ChangesLanded.at`. What Away may decide is the project's classes', not
-  the switch's (`../../domain/forge/attention.md`, 6). Its outcome: *away*, `away`, no fields, once the row has committed;
+  `ChangesLanded.at`. What Away may decide is the project's classes', as
+  `.temper/` gives them, not the switch's (`../../domain/forge/attention.md`, 6). Its outcome: *away*, `away`, no fields, once the row has committed;
   *forge refused*, `too large`, the family's bound reached; or *unknown*,
   no longer held, which the subject `away` answers.
 - **`Overturn`:** of the project it names, from any party with a role

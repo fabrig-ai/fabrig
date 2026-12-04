@@ -451,6 +451,35 @@ fn a_trial_row_draws_its_wait_and_keeps_it_after_timeout() {
     }
 }
 
+#[test]
+fn a_model_check_keeps_the_run_refusal_but_not_its_spend_cause_with_budgets_off() {
+    use jig_client_protocol_wire as j;
+    let (mut root, watch, _) = fed(d::WayKind::Program);
+    let wait = j::TaskRunWait::Refused(j::TaskRunWaitRefused {
+        value: j::TaskWaitRefused::Bounds(j::TaskWaitBounds {
+            kind: j::HostKind::Worker,
+            why: Some(j::AgentShortfall::Spend),
+            figures: None,
+        }),
+    });
+    let mut writer = Writer::new(usize::try_from(wait.measure(&j::CEILINGS).unwrap()).unwrap());
+    wait.write(&j::CEILINGS, &mut writer).unwrap();
+    let mut parts = row(v::TrialStep::Answers, v::TrialState::Running);
+    parts.run_wait = Some(writer.finish());
+    rows(&mut root, watch, &[parts]);
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        f::set_budgets(&mut root, Token::new(0), budgets);
+        for words in [f::words(), f::browser_words()] {
+            let expected = match budgets {
+                c::Budgets::On => b"No worker can take this. Agent spend too small.".as_slice(),
+                c::Budgets::Off => b"No worker can take this.".as_slice(),
+            };
+            let (tree, _) = from_root(&root, &words);
+            position(&tree, Role::Paragraph, expected);
+        }
+    }
+}
+
 // Nov 27, 2026, 08:25 and 08:30 UTC: 09:25 and 09:30 with a +60 minute zone.
 const BEFORE_LIMIT: skein_lib::Wall = skein_lib::Wall::from_nanos(1_795_767_900_000_000_000);
 const LIMIT_RESET: skein_lib::Wall = skein_lib::Wall::from_nanos(1_795_768_200_000_000_000);

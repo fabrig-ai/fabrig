@@ -7,9 +7,11 @@
 //! checks funder links and commits a task's settlement once; these
 //! snapshots cannot recognize a duplicate settlement.
 
+use jig_domain_contract::settings::Budgets;
+
 use crate::{Authority, Rules};
 
-/// The four numbers against one current allotment. Every recorded charge fits within its budget.
+/// The four numbers against one current allotment, including spend recorded past its budget.
 /// Caller-owned allotment snapshot; value queries return replacements without keeping a ledger or
 /// recognizing duplicate settlements. (domain/authority-budgets.md, section 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -31,12 +33,24 @@ pub fn left(numbers: Numbers) -> u64 {
     numbers.budget.saturating_sub(numbers.spent).saturating_sub(numbers.spent_below).saturating_sub(numbers.reserved)
 }
 
+/// The spend dimension of a ceiling, when checking whether to admit work.
+pub(crate) const fn spend_limit(budgets: Budgets, limit: u64) -> u64 {
+    match budgets {
+        Budgets::On => limit,
+        Budgets::Off => u64::MAX,
+    }
+}
+
 /// A run holds back at most half of what its task has left, where half funds a run.
 /// Where the authority may start a delegate and half, rounded down, is above the deployment's
-/// minimum, take half; otherwise take what is left. Either share is capped by the deployment
+/// minimum, take half; otherwise take what is left. Either share is capped by the deployment.
+/// With budgets off, take that cap regardless of the task's balance
 /// (jig/docs/design/domain/authority-budgets.md, section 1).
 #[must_use]
-pub fn run_spend(rules: &Rules, authority: &Authority, numbers: Numbers) -> u64 {
+pub fn run_spend(rules: &Rules, budgets: Budgets, authority: &Authority, numbers: Numbers) -> u64 {
+    if budgets == Budgets::Off {
+        return rules.maximum_run_spend;
+    }
     let delegation = &authority.delegation;
     let available = left(numbers);
     let half = available.saturating_div(2);
@@ -56,16 +70,18 @@ pub fn run_spend(rules: &Rules, authority: &Authority, numbers: Numbers) -> u64 
 /// over caller-admitted `budgets`; returns replacement funder numbers or `None` on
 /// arithmetic/accounting refusal, with no partial mutation.
 #[must_use]
-pub fn carve(funder: Numbers, budgets: &[u64]) -> Option<Numbers> {
+pub fn carve(funder: Numbers, amounts: &[u64], budgets: Budgets) -> Option<Numbers> {
     valid(funder)?;
     let mut requested = 0_u64;
-    for budget in budgets {
+    for budget in amounts {
         requested = requested.checked_add(*budget)?;
     }
-    if requested > left(funder) {
+    if budgets == Budgets::On && requested > left(funder) {
         return None;
     }
-    Some(Numbers { reserved: funder.reserved.checked_add(requested)?, ..funder })
+    let result = Numbers { reserved: funder.reserved.checked_add(requested)?, ..funder };
+    valid(result)?;
+    Some(result)
 }
 
 /// Close an allotment: remove its full reservation and count all its spend below its funder. Every
@@ -87,12 +103,12 @@ pub fn settle(funder: Numbers, ended: Numbers) -> Option<Numbers> {
     Some(result)
 }
 
-/// Charge at most what this allotment has left. The caller checks a maximum before the effect or
-/// completion is made and commits this replacement with the accepted record.
+/// Charge a checked amount, admitting at most what is left while budgets are on. The caller
+/// commits this replacement with the accepted effect or completion.
 #[must_use]
-pub fn charge(task: Numbers, amount: u64) -> Option<Numbers> {
+pub fn charge(task: Numbers, amount: u64, budgets: Budgets) -> Option<Numbers> {
     valid(task)?;
-    if amount > left(task) {
+    if budgets == Budgets::On && amount > left(task) {
         return None;
     }
     let numbers = Numbers { spent: task.spent.checked_add(amount)?, ..task };
@@ -105,8 +121,6 @@ fn spend(numbers: Numbers) -> Option<u64> {
 }
 
 fn valid(numbers: Numbers) -> Option<()> {
-    if spend(numbers)?.checked_add(numbers.reserved)? > numbers.budget {
-        return None;
-    }
+    spend(numbers)?.checked_add(numbers.reserved)?;
     Some(())
 }

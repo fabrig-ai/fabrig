@@ -33,6 +33,7 @@ pub const DEPLOYMENT: Deployment = Deployment {
     projects: 0,
     restart_wait_ms: None,
     wait_floors: None,
+    budgets: jig_domain_core::settings::Budgets::On,
     id: [19; 16],
     tasks: 0,
     people: 0,
@@ -67,7 +68,11 @@ macro_rules! journal_fixture {
 
             impl Journal {
                 pub fn bootstrap(id: [u8; 16], _limits: &Limits) -> Journal {
-                    Journal { inner: SkeinJournal::uncapped(1, 0), counters: Counters::bootstrap(id), durable: 0 }
+                    Journal {
+                        inner: SkeinJournal::uncapped(1, 0),
+                        counters: Counters::bootstrap(id, jig_domain_core::settings::Budgets::On),
+                        durable: 0,
+                    }
                 }
 
                 pub fn new(deployment: Deployment, _limits: &Limits) -> Journal {

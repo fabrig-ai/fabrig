@@ -19,9 +19,8 @@
   `all-home-away` and `all-home-away-on`, add to it, and so do the rows
   `ui-p5a-phone` added to `print_writes_every_page_and_the_bundle`, which
   read the `needs-list`, `ask-chat` and `rail-new-change` prints, with no
-  CPU figure on record either; so do the five states `ui-reaches` added,
-  `home-decided`, `needs-decided`, `needs-why`, `needs-stop-asking` and
-  `needs-stop-asking-set`, with none on record, the four `ui-n3a-only`
+  CPU figure on record either; so do `ui-reaches`'s `home-decided`,
+  `needs-decided` and `needs-why`, with none on record, the four `ui-n3a-only`
   added, `needs-only-you`, `needs-only-you-done`, `night-needs-only-you`
   and `accounts-expiring`, with none on record either, and What reaches
   you's columns in `how` and `how-approve` and its two states,
@@ -33,7 +32,7 @@
   record; `tell-area` and `tell-page` add to it too, with no CPU figure
   on record.
 
-Section 2 holds the five states that reach a person, by plan `ui-reaches`,
+Section 2 holds the three states that reach a person, by plan `ui-reaches`,
 each with its row of `each_state_holds_what_its_name_says`.
 
 - **Not yet:** 2: `accounts-try-stopped` and the trial's own `welcome-ready-*`

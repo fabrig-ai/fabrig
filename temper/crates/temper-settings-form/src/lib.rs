@@ -10,7 +10,6 @@ mod generated {
     pub(crate) mod client_wire;
 }
 
-mod classes;
 #[cfg(test)]
 mod drift;
 pub mod fields;

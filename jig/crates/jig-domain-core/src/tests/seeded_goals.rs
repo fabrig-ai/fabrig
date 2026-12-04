@@ -2,7 +2,7 @@
 use super::*;
 use crate::engine::{self, Class, Engine, Event, Peer, Request, application};
 use crate::test_access;
-use jig_domain_contract::{self as contract, Connector, procedures};
+use jig_domain_contract::{self as contract, Connector, procedures, settings::Budgets};
 
 const DECLARED: Connector = Connector(1);
 
@@ -90,7 +90,7 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     let mut authority = asked.authority.clone();
     authority.budget.spend = BUDGET;
     authority.delegation.depth = 3;
-    let event = seed.goal(TASK, &context, asked).expect("goal fits its requester");
+    let event = seed.goal(TASK, &context, asked, Budgets::On).expect("goal fits its requester");
     let procedures::Up::MakeSameDecision { creator, reply: None, ref batch } = event else {
         panic!("one seeded making")
     };
@@ -119,20 +119,15 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     assert_eq!(&*parent.delegates, &[number]);
 }
 
-#[test]
-fn a_seeded_work_is_admitted_as_its_own_root_under_a_task() {
-    let (mut core, limits) = fixture();
-    let context = core.tasks.delegation(TASK).expect("live requester");
-    let seed = core.repair_seed(1).expect("seed");
-    let number = seed.number();
-    let asked = goal(&context, BUDGET);
+fn work(context: &tasks::DelegationContext, budget: u64) -> Delegate {
+    let asked = goal(context, budget);
     let recipe = tasks::Recipe {
         name: Box::from(*b"start"),
         template: tasks::RecipeTemplate {
             executor: tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)),
             contract: asked.contract.clone(),
             shallower: 1,
-            budget: tasks::TemplateBudget::Amount(BUDGET),
+            budget: tasks::TemplateBudget::Amount(budget),
             deadline: tasks::TemplateDeadline::None,
             tracked: asked.tracked,
             flags: asked.flags,
@@ -155,11 +150,11 @@ fn a_seeded_work_is_admitted_as_its_own_root_under_a_task() {
         recipes: Box::new([recipe]),
     };
     let mut authority = asked.authority;
-    authority.budget.spend = BUDGET;
-    let delegate = Delegate {
+    authority.budget.spend = budget;
+    Delegate {
         charter: None,
         recipe: Some(Box::from(*b"start")),
-        recipes: Some(Box::new(recipes.clone())),
+        recipes: Some(Box::new(recipes)),
         executor: tasks::Executor::Agent { charter: 1 },
         charter_scope: tasks::CharterScope::Project,
         spec: asked.spec,
@@ -174,8 +169,19 @@ fn a_seeded_work_is_admitted_as_its_own_root_under_a_task() {
         label: asked.label,
         flags: asked.flags,
         budget: procedures::Budget::Named,
-    };
-    let made = seed.work(TASK, &context, delegate, Box::new([]), Box::new([]), Wall::EPOCH).expect("work fits");
+    }
+}
+
+#[test]
+fn a_seeded_work_is_admitted_as_its_own_root_under_a_task() {
+    let (mut core, limits) = fixture();
+    let context = core.tasks.delegation(TASK).expect("live requester");
+    let seed = core.repair_seed(1).expect("seed");
+    let number = seed.number();
+    let delegate = work(&context, BUDGET);
+    let recipes = delegate.recipes.clone().expect("work recipes");
+    let made =
+        seed.work(TASK, &context, delegate, Box::new([]), Box::new([]), Wall::EPOCH, Budgets::On).expect("work fits");
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     assert_eq!(engine.core.check_make(&env.limits, &made), Ok(()));
@@ -185,7 +191,7 @@ fn a_seeded_work_is_admitted_as_its_own_root_under_a_task() {
     assert_eq!((row.work, row.root), (number, TASK));
     assert_eq!(row.recipe.as_deref(), Some(b"start".as_slice()));
     assert_eq!(row.funder, tasks::Funder::Task(TASK));
-    assert_eq!(core.work(number), Some(&recipes));
+    assert_eq!(core.work(number), Some(recipes.as_ref()));
     assert!(core.work(TASK).is_none());
 }
 
@@ -202,16 +208,65 @@ fn a_seeded_goal_never_cuts_its_budget_to_fit_any_of_its_requesters_four_numbers
     ] {
         context.numbers = numbers;
         let seed = core.repair_seed(1).expect("seed");
-        assert_eq!(seed.goal(TASK, &context, goal(&context, BUDGET)).expect_err("one short"), tasks::Refusal::Funding);
+        assert_eq!(
+            seed.goal(TASK, &context, goal(&context, BUDGET), Budgets::On).expect_err("one short"),
+            tasks::Refusal::Funding
+        );
     }
     context.numbers = tasks::Numbers { budget: 20_000, spent: 2_000, spent_below: 3_000, reserved: 5_000 };
     let seed = core.repair_seed(1).expect("seed");
     assert_eq!(
-        seed.goal(TASK, &context, goal(&context, 12_000)).expect_err("only 10,000 left"),
+        seed.goal(TASK, &context, goal(&context, 12_000), Budgets::On).expect_err("only 10,000 left"),
         tasks::Refusal::Funding
     );
     let seed = core.repair_seed(1).expect("seed");
-    assert!(seed.goal(TASK, &context, goal(&context, 10_000)).is_ok(), "exact remaining balance fits");
+    assert!(seed.goal(TASK, &context, goal(&context, 10_000), Budgets::On).is_ok(), "exact remaining balance fits");
+}
+
+#[test]
+fn seeded_goals_and_work_keep_their_named_budget_when_budgets_are_off() {
+    for budgets in [Budgets::On, Budgets::Off] {
+        for is_work in [false, true] {
+            let (mut core, limits) = match budgets {
+                Budgets::On => fixture(),
+                Budgets::Off => parent_fixture(
+                    tree_core_with_declarations(
+                        Box::new([]),
+                        Box::new([]),
+                        &[],
+                        &[],
+                        &[],
+                        limits().brief,
+                        |config, _| config.budgets = Budgets::Off,
+                    ),
+                    false,
+                ),
+            };
+            let context = core.tasks.delegation(TASK).expect("live requester");
+            let budget = context.numbers.budget + 1;
+            let seed = core.repair_seed(1).expect("seed");
+            let number = seed.number();
+            let seeded = if is_work {
+                seed.work(TASK, &context, work(&context, budget), Box::new([]), Box::new([]), Wall::EPOCH, budgets)
+            } else {
+                seed.goal(TASK, &context, goal(&context, budget), budgets)
+            };
+            if budgets == Budgets::On {
+                assert_eq!(seeded.unwrap_err(), tasks::Refusal::Funding);
+            } else {
+                let make = seeded.expect("the seed keeps the entire budget");
+                let mut engine = Engine::from_core(core);
+                let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+                assert_eq!(engine.core.check_make(&env.limits, &make), Ok(()));
+                make_goal(&mut engine, &env, make);
+                let core = test_access::core(&engine);
+                let row = core.tasks.task(number).expect("the requested task was made");
+                assert_eq!(row.numbers, tasks::Numbers { budget, spent: 0, spent_below: 0, reserved: 0 });
+                assert_eq!(row.funder, tasks::Funder::Task(TASK));
+                assert_eq!(core.tasks.task(TASK).expect("requester").numbers.reserved, budget);
+            }
+        }
+    }
 }
 
 #[test]
@@ -220,13 +275,13 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
     let context = core.tasks.delegation(TASK).expect("seeded goal fixture");
     let before = core.tasks.task(TASK).expect("seeded goal fixture").clone();
     let seed = core.repair_seed(1).expect("seeded goal fixture");
-    let valid = seed.goal(TASK, &context, goal(&context, BUDGET)).expect("seeded goal fixture");
+    let valid = seed.goal(TASK, &context, goal(&context, BUDGET), Budgets::On).expect("seeded goal fixture");
     assert_eq!(core.check_make(&limits, &valid), Ok(()));
     let seed = core.repair_seed(1).expect("seeded goal fixture");
     let number = seed.number();
     let mut asked = goal(&context, BUDGET);
     asked.authority.models = tasks::Models::NONE;
-    let mut made = seed.goal(TASK, &context, asked).expect("seeded goal fixture");
+    let mut made = seed.goal(TASK, &context, asked, Budgets::On).expect("seeded goal fixture");
     let request = name_goal_reply(&mut made, number);
     let why = tasks::Refusal::Llm { model: 0, why: tasks::LlmFault::Authority };
     assert_eq!(core.check_make(&limits, &made), Err(why));
@@ -256,7 +311,7 @@ fn goal_with_unreported_holding() -> (Core, Env<Limits>, u64, tasks::Name, proce
     let resource = tasks::Name { connector: 1, path: Box::new([Box::from(*b"g")]) };
     let mut asked = goal(&context, BUDGET);
     asked.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
-    let make = seed.goal(TASK, &context, asked).expect("fits the requester");
+    let make = seed.goal(TASK, &context, asked, Budgets::On).expect("fits the requester");
     (core, env, number, resource, make)
 }
 
@@ -359,15 +414,21 @@ fn a_seeded_goal_requires_lifetime_room_and_a_delegation_level() {
     let mut context = core.tasks.delegation(TASK).expect("live requester");
     context.tasks_left = 0;
     let seed = core.repair_seed(1).expect("seed");
-    assert_eq!(seed.goal(TASK, &context, goal(&context, BUDGET)).expect_err("no task left"), tasks::Refusal::Tree);
+    assert_eq!(
+        seed.goal(TASK, &context, goal(&context, BUDGET), Budgets::On).expect_err("no task left"),
+        tasks::Refusal::Tree
+    );
     context.tasks_left = 1;
     context.authority.delegation.depth = 0;
     let seed = core.repair_seed(1).expect("seed");
-    assert_eq!(seed.goal(TASK, &context, goal(&context, BUDGET)).expect_err("no level left"), tasks::Refusal::Depth);
+    assert_eq!(
+        seed.goal(TASK, &context, goal(&context, BUDGET), Budgets::On).expect_err("no level left"),
+        tasks::Refusal::Depth
+    );
     context.authority.delegation.depth = 1;
     let seed = core.repair_seed(1).expect("seed");
     let procedures::Up::MakeSameDecision { batch, .. } =
-        seed.goal(TASK, &context, goal(&context, BUDGET)).expect("last level fits")
+        seed.goal(TASK, &context, goal(&context, BUDGET), Budgets::On).expect("last level fits")
     else {
         panic!("making")
     };
@@ -597,7 +658,7 @@ fn a_seeded_goal_binds_an_internal_admission_reply_when_the_engine_takes_make() 
     let number = seed.number();
     let mut bad = goal(&context, BUDGET);
     bad.authority.models = tasks::Models::NONE;
-    let make = seed.goal(TASK, &context, bad).expect("the goal fits before admission");
+    let make = seed.goal(TASK, &context, bad, Budgets::On).expect("the goal fits before admission");
     let mut engine = Engine::from_core(core);
     let out = make_goal(&mut engine, &env, make);
     assert!(test_access::core(&engine).tasks.task(number).is_none(), "admission refused the model");

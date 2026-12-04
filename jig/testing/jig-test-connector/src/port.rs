@@ -1459,6 +1459,7 @@ fn application_answer(outcome: ops::party::Outcome) -> crate::ApplicationCoreAns
         | ops::party::Outcome::VisibilitySet { .. }
         | ops::party::Outcome::SettingsChanged { .. }
         | ops::party::Outcome::MovedToNewest { .. }
+        | ops::party::Outcome::BudgetsSet { .. }
         | ops::party::Outcome::PolicyChanged { .. }
         | ops::party::Outcome::PoolSet { .. }
         | ops::party::Outcome::EscalationDecided { .. }

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 17;
 pub const LAYOUT: [u8; 32] = [
-    0x25, 0xe8, 0xd3, 0x36, 0xd4, 0x39, 0xce, 0x7b, 0xfe, 0x05, 0xaf, 0x8a, 0x4a, 0xb7, 0x34, 0x81, 0xe1, 0xd0, 0x11,
-    0xf9, 0xf3, 0x69, 0x33, 0x7e, 0xec, 0x30, 0xe1, 0x0b, 0x54, 0x40, 0x0f, 0x2d,
+    0x55, 0x29, 0xe6, 0x97, 0x65, 0x75, 0x7f, 0x56, 0xf6, 0x45, 0xfc, 0x7d, 0x08, 0x70, 0xb8, 0x66, 0x33, 0xaf, 0x52,
+    0x8e, 0x2b, 0xf2, 0xb2, 0x0c, 0xd3, 0x68, 0xfb, 0x97, 0x6d, 0xa9, 0x92, 0x5e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1262,6 +1262,9 @@ pub mod paths {
     pub const ASK_ACCOUNT_CHANGE_HOLDER: Path = Path::new("AskAccountChange.holder");
     pub const ASK_ACCOUNT_CHANGE_CHANGE: Path = Path::new("AskAccountChange.change");
     pub const ASK_ACCOUNT_CHANGE_TAIL: Path = Path::new("AskAccountChange (tail)");
+    pub const BUDGETS_TAG: Path = Path::new("Budgets (tag)");
+    pub const ASK_SET_BUDGETS_BUDGETS: Path = Path::new("AskSetBudgets.budgets");
+    pub const ASK_SET_BUDGETS_TAIL: Path = Path::new("AskSetBudgets (tail)");
     pub const ASK_MOVE_TO_NEWEST_REVISION: Path = Path::new("AskMoveToNewest.revision");
     pub const ASK_MOVE_TO_NEWEST_TAIL: Path = Path::new("AskMoveToNewest (tail)");
     pub const ASK_REMOVE_PROJECT_PROJECT: Path = Path::new("AskRemoveProject.project");
@@ -1565,6 +1568,8 @@ pub mod paths {
     pub const OUTCOME_ACCOUNT_MOVED_IN_TAIL: Path = Path::new("OutcomeAccountMovedIn (tail)");
     pub const OUTCOME_ACCOUNT_FINISHING_SOURCE: Path = Path::new("OutcomeAccountFinishing.source");
     pub const OUTCOME_ACCOUNT_FINISHING_TAIL: Path = Path::new("OutcomeAccountFinishing (tail)");
+    pub const OUTCOME_BUDGETS_SET_BUDGETS: Path = Path::new("OutcomeBudgetsSet.budgets");
+    pub const OUTCOME_BUDGETS_SET_TAIL: Path = Path::new("OutcomeBudgetsSet (tail)");
     pub const OUTCOME_MOVED_TO_NEWEST_NEWEST: Path = Path::new("OutcomeMovedToNewest.newest");
     pub const OUTCOME_MOVED_TO_NEWEST_MOVED: Path = Path::new("OutcomeMovedToNewest.moved");
     pub const OUTCOME_MOVED_TO_NEWEST_STAYED: Path = Path::new("OutcomeMovedToNewest.stayed");
@@ -13704,6 +13709,113 @@ impl Record for AskAccountChange {
     }
 }
 
+// Type: Budgets.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Budgets {
+    On,
+    Off,
+}
+
+// Record: Budgets.
+impl Budgets {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for Budgets {
+    type Limits = Limits;
+    const TAIL: Path = paths::BUDGETS_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Budgets")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Budgets")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::On => field::put(out, &[0], paths::BUDGETS_TAG),
+            Self::Off => field::put(out, &[1], paths::BUDGETS_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::BUDGETS_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::On),
+            1 => Ok(Self::Off),
+            2..=u8::MAX => Err(Problem { path: paths::BUDGETS_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: AskSetBudgets.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AskSetBudgets {
+    pub budgets: Budgets,
+}
+
+// Record: AskSetBudgets.
+impl AskSetBudgets {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Budgets"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for AskSetBudgets {
+    type Limits = Limits;
+    const TAIL: Path = paths::ASK_SET_BUDGETS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AskSetBudgets")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AskSetBudgets")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.budgets, limits, out, paths::ASK_SET_BUDGETS_BUDGETS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            budgets: field::read(field::Nested, limits, reader, paths::ASK_SET_BUDGETS_BUDGETS)?,
+        })
+    }
+}
+
 // Type: AskMoveToNewest.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct AskMoveToNewest {
@@ -14227,6 +14339,7 @@ pub enum Ask {
     PauseWorker(AskPauseWorker),
     ReissueService(ServiceParty),
     Measure(AskMeasure),
+    SetBudgets(AskSetBudgets),
 }
 
 // Record: Ask.
@@ -14275,7 +14388,8 @@ impl Ask {
         skein_codec::bounds::Node::Named("AskPauseWorker"),
         skein_codec::bounds::Node::Named("ServiceParty"),
         skein_codec::bounds::Node::Named("AskMeasure"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42] },
+        skein_codec::bounds::Node::Named("AskSetBudgets"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -14347,6 +14461,7 @@ impl Record for Ask {
             Self::PauseWorker(value) => { field::put(out, &[39], paths::ASK_TAG)?; value.write(limits, out) },
             Self::ReissueService(value) => { field::put(out, &[40], paths::ASK_TAG)?; value.write(limits, out) },
             Self::Measure(value) => { field::put(out, &[41], paths::ASK_TAG)?; value.write(limits, out) },
+            Self::SetBudgets(value) => { field::put(out, &[42], paths::ASK_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -14395,7 +14510,8 @@ impl Record for Ask {
             39 => Ok(Self::PauseWorker(AskPauseWorker::read(limits, reader)?)),
             40 => Ok(Self::ReissueService(ServiceParty::read(limits, reader)?)),
             41 => Ok(Self::Measure(AskMeasure::read(limits, reader)?)),
-            42..=u8::MAX => Err(Problem { path: paths::ASK_TAG, reason: skein_codec::Reason::Tag }),
+            42 => Ok(Self::SetBudgets(AskSetBudgets::read(limits, reader)?)),
+            43..=u8::MAX => Err(Problem { path: paths::ASK_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -21579,6 +21695,56 @@ impl Record for OutcomeAccountFinishing {
     }
 }
 
+// Type: OutcomeBudgetsSet.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutcomeBudgetsSet {
+    pub budgets: Budgets,
+}
+
+// Record: OutcomeBudgetsSet.
+impl OutcomeBudgetsSet {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Budgets"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for OutcomeBudgetsSet {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTCOME_BUDGETS_SET_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutcomeBudgetsSet")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutcomeBudgetsSet")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.budgets, limits, out, paths::OUTCOME_BUDGETS_SET_BUDGETS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            budgets: field::read(field::Nested, limits, reader, paths::OUTCOME_BUDGETS_SET_BUDGETS)?,
+        })
+    }
+}
+
 // Type: OutcomeMovedToNewest.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct OutcomeMovedToNewest {
@@ -21945,6 +22111,7 @@ pub enum Outcome {
     Concluded(OutcomeConcluded),
     WorkerPauseAsked(OutcomeWorkerPauseAsked),
     ServiceReissued(ServiceParty),
+    BudgetsSet(OutcomeBudgetsSet),
 }
 
 // Record: Outcome.
@@ -22001,7 +22168,8 @@ impl Outcome {
         skein_codec::bounds::Node::Named("OutcomeConcluded"),
         skein_codec::bounds::Node::Named("OutcomeWorkerPauseAsked"),
         skein_codec::bounds::Node::Named("ServiceParty"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50] },
+        skein_codec::bounds::Node::Named("OutcomeBudgetsSet"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -22082,6 +22250,7 @@ impl Record for Outcome {
             Self::Concluded(value) => { field::put(out, &[48], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::WorkerPauseAsked(value) => { field::put(out, &[49], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::ServiceReissued(value) => { field::put(out, &[50], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::BudgetsSet(value) => { field::put(out, &[51], paths::OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -22139,7 +22308,8 @@ impl Record for Outcome {
             48 => Ok(Self::Concluded(OutcomeConcluded::read(limits, reader)?)),
             49 => Ok(Self::WorkerPauseAsked(OutcomeWorkerPauseAsked::read(limits, reader)?)),
             50 => Ok(Self::ServiceReissued(ServiceParty::read(limits, reader)?)),
-            51..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            51 => Ok(Self::BudgetsSet(OutcomeBudgetsSet::read(limits, reader)?)),
+            52..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -23191,6 +23361,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AskRename", nodes: AskRename::SHAPE },
     skein_codec::bounds::Declaration { name: "AskRestore", nodes: AskRestore::SHAPE },
     skein_codec::bounds::Declaration { name: "AskSay", nodes: AskSay::SHAPE },
+    skein_codec::bounds::Declaration { name: "AskSetBudgets", nodes: AskSetBudgets::SHAPE },
     skein_codec::bounds::Declaration { name: "AskSetPool", nodes: AskSetPool::SHAPE },
     skein_codec::bounds::Declaration { name: "AskSetRoles", nodes: AskSetRoles::SHAPE },
     skein_codec::bounds::Declaration { name: "AskSetVisibility", nodes: AskSetVisibility::SHAPE },
@@ -23201,6 +23372,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Bound", nodes: Bound::SHAPE },
     skein_codec::bounds::Declaration { name: "Budget", nodes: Budget::SHAPE },
     skein_codec::bounds::Declaration { name: "BudgetAsAllowed", nodes: BudgetAsAllowed::SHAPE },
+    skein_codec::bounds::Declaration { name: "Budgets", nodes: Budgets::SHAPE },
     skein_codec::bounds::Declaration { name: "CeilingDimension", nodes: CeilingDimension::SHAPE },
     skein_codec::bounds::Declaration { name: "CeilingHolder", nodes: CeilingHolder::SHAPE },
     skein_codec::bounds::Declaration { name: "CeilingRole", nodes: CeilingRole::SHAPE },
@@ -23321,6 +23493,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "OutcomeAgain", nodes: OutcomeAgain::SHAPE },
     skein_codec::bounds::Declaration { name: "OutcomeAmended", nodes: OutcomeAmended::SHAPE },
     skein_codec::bounds::Declaration { name: "OutcomeApplied", nodes: OutcomeApplied::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutcomeBudgetsSet", nodes: OutcomeBudgetsSet::SHAPE },
     skein_codec::bounds::Declaration { name: "OutcomeCancelled", nodes: OutcomeCancelled::SHAPE },
     skein_codec::bounds::Declaration { name: "OutcomeCompound", nodes: OutcomeCompound::SHAPE },
     skein_codec::bounds::Declaration { name: "OutcomeCompoundRefused", nodes: OutcomeCompoundRefused::SHAPE },

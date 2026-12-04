@@ -141,6 +141,7 @@ pub(super) fn acted(domain: &mut Domain, key: forge::MakingKey, outcome: people:
         | people::Outcome::AccountFinishing { .. }
         | people::Outcome::SettingsChanged { .. }
         | people::Outcome::MovedToNewest { .. }
+        | people::Outcome::BudgetsSet { .. }
         | people::Outcome::Compound { .. }
         | people::Outcome::Created { .. }
         | people::Outcome::MarkedSeen { .. }

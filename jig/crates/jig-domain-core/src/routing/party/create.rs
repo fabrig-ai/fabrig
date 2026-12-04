@@ -223,7 +223,7 @@ pub(crate) fn checked(
             return Err(refusal);
         }
         let policy = core.authority.policy(*project).expect("checked project");
-        if creation.task_funder().is_none() && core.period_budget(*project) > policy.period_spend {
+        if core.budgets_on() && creation.task_funder().is_none() && core.period_budget(*project) > policy.period_spend {
             return Err(people::Refusal::Authority {
                 lacking: people::Lack::Budget { needs: core.period_budget(*project), left: policy.period_spend },
                 proposable: None,

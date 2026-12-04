@@ -614,6 +614,7 @@ pub fn payloads() -> List<top::CallPayload> {
                 sets: 0,
                 matched: 0,
                 away: false,
+                words: None,
             }),
         ] {
             rows.push(top::CallPayload::Decided { took: took.clone(), reach, feedback: None }).expect("fixture room");

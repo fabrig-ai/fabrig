@@ -151,7 +151,9 @@ impl Sheet<'_> {
             }
             c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {}
         }
-        fact(b, w, Word::TasksSpent, Decimal::of(task.budget.numbers.spent).as_bytes(), false);
+        if super::super::budgets(self.view.me) == c::Budgets::On {
+            fact(b, w, Word::TasksSpent, Decimal::of(task.budget.numbers.spent).as_bytes(), false);
+        }
         if self.state == Read::Live
             && let Some(Phase::Queued | Phase::Waiting | Phase::Paused | Phase::Stuck) = phase
         {

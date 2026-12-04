@@ -2,119 +2,86 @@
 //! temper/docs/design/client/pages/home-decisions.md, 1).
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_ui::phrases::Hole;
-use temper_protocol_reaches::{Class, Classes, Kind, Offer, Reach, Reason, Subject};
+use temper_protocol_reaches::{Class, Classes, Kind, Reach, Reason, Subject};
 
-/// A subject's plural, as Stop asking names it.
+/// A subject's plural in a table drawn on How work runs or a proposal card.
 #[must_use]
-pub fn object(w: &Words, subject: Subject, under: u8, classes: Option<&Classes>) -> Box<[u8]> {
-    let word = match subject {
-        Subject::Kind(kind) => match kind {
-            Kind::Wording => Word::ReachWording,
-            Kind::Retry => Word::ReachRetry,
-            Kind::Implementation => Word::ReachImplementation,
-            Kind::Tests => Word::ReachTests,
-            Kind::Dependency => Word::ReachDependency,
-            Kind::Departure => Word::ReachDeparture,
-            Kind::Money => Word::ReachMoney,
-            Kind::Irreversible => Word::ReachIrreversible,
-            Kind::Rules => Word::ReachRules,
-            Kind::Other => Word::ReachOther,
-            Kind::Findings => Word::ReachFindings,
+pub fn object(w: &Words, subject: Subject, under: u8, classes: &Classes, budgets: Budgets) -> Option<Box<[u8]>> {
+    if subject == Subject::Kind(Kind::Money) && budgets == Budgets::Off {
+        return None;
+    }
+    let words = match subject {
+        Subject::Kind(kind) => w.say(kind_object(kind), &[]),
+        Subject::Set(number) => match classes.set(number) {
+            Some(set) => set_object(w, Some(&set.name)),
+            None => set_object(w, None),
         },
-        Subject::Set(number) => {
-            if let Some(classes) = classes
-                && let Some(set) = classes.set(number)
-            {
-                return under_words(w, w.say(Word::ReachSet, &[Hole::Name(set.name.clone())]), under, Some(classes));
-            }
-            Word::ReachPathSet
-        }
     };
-    under_words(w, w.say(word, &[]), under, classes)
+    Some(under_words(w, words, under_item_words(under, classes)))
 }
-fn under_words(w: &Words, object: Box<[u8]>, under: u8, classes: Option<&Classes>) -> Box<[u8]> {
-    if let Some(words) = under_item_words(under, classes) {
+fn kind_object(kind: Kind) -> Word {
+    match kind {
+        Kind::Wording => Word::ReachWording,
+        Kind::Retry => Word::ReachRetry,
+        Kind::Implementation => Word::ReachImplementation,
+        Kind::Tests => Word::ReachTests,
+        Kind::Dependency => Word::ReachDependency,
+        Kind::Departure => Word::ReachDeparture,
+        Kind::Money => Word::ReachMoney,
+        Kind::Irreversible => Word::ReachIrreversible,
+        Kind::Rules => Word::ReachRules,
+        Kind::Other => Word::ReachOther,
+        Kind::Findings => Word::ReachFindings,
+    }
+}
+fn set_object(w: &Words, name: Option<&[u8]>) -> Box<[u8]> {
+    match name {
+        Some(name) => w.say(Word::ReachSet, &[Hole::Name(name.into())]),
+        None => w.say(Word::ReachPathSet, &[]),
+    }
+}
+fn under_words(w: &Words, object: Box<[u8]>, words: Option<&[u8]>) -> Box<[u8]> {
+    if let Some(words) = words {
         return w.say(Word::ReachUnder, &[Hole::Name(object), Hole::Name(words.into())]);
     }
     object
 }
-fn under_item_words(under: u8, classes: Option<&Classes>) -> Option<&[u8]> {
-    let item = classes?.items.get(usize::from(under.checked_sub(1)?))?;
+fn under_item_words(under: u8, classes: &Classes) -> Option<&[u8]> {
+    let item = classes.items.get(usize::from(under.checked_sub(1)?))?;
     if item.words.is_empty() { None } else { Some(&item.words) }
 }
-/// The first offer's narrower rule (client/pages/needs-you.md, 1, Stop asking).
-#[must_use]
-pub fn rule(w: &Words, classes: &Classes, reach: &Reach, first: Offer) -> Box<[u8]> {
-    if first == Offer::Decide(Subject::Kind(Kind::Findings)) {
-        return w.say(Word::StopAskingFindingsRule, &[Hole::Name(findings_verb(w, classes, reach.under))]);
-    }
-    let object = match first {
-        Offer::Decide(subject) => object(w, subject, reach.under, Some(classes)),
-        Offer::Words(number) | Offer::Split(number) => {
-            let Some(set) = classes.set(number) else { return Box::default() };
-            w.say(Word::ReachSomeChanges, &[Hole::Name(set.name.clone())])
-        }
-    };
-    w.say(Word::StopAskingRule, &[Hole::Name(object)])
+fn reach_words(reach: &Reach) -> Option<&[u8]> {
+    Some(reach.words.as_ref()?.as_bytes())
 }
-/// An offer's words: the narrowed table's change (temper/docs/design/client/pages/README.md, Needs you, Stop asking).
+
+/// What allowed a decided reach, if its reason is visible.
 #[must_use]
-pub fn offer(w: &Words, classes: &Classes, reach: &Reach, offer: Offer) -> Box<[u8]> {
-    if offer == Offer::Decide(Subject::Kind(Kind::Findings)) {
-        return w.say(Word::StopAskingFindingsDecide, &[Hole::Name(findings_verb(w, classes, reach.under))]);
-    }
-    match offer {
-        Offer::Decide(subject) => {
-            w.say(Word::StopAskingDecide, &[Hole::Name(object(w, subject, reach.under, Some(classes)))])
-        }
-        Offer::Words(number) => {
-            let Some(set) = classes.set(number) else { return Box::default() };
-            w.say(Word::StopAskingWords, &[Hole::Name(set.name.clone())])
-        }
-        Offer::Split(number) => {
-            let Some(set) = classes.set(number) else { return Box::default() };
-            let mut patterns: Box<[u8]> = Box::default();
-            for (index, pattern) in set.patterns.iter().enumerate() {
-                let bit = match u32::try_from(index) {
-                    Ok(shift) => 1_u8.checked_shl(shift).unwrap_or(0),
-                    Err(_error) => 0,
-                };
-                if reach.matched & bit == 0 {
-                    continue;
-                }
-                if patterns.is_empty() {
-                    patterns.clone_from(pattern);
-                } else {
-                    patterns = w.say(Word::StopAskingPatterns, &[Hole::Name(patterns), Hole::Name(pattern.clone())]);
-                }
-            }
-            w.say(Word::StopAskingSplit, &[Hole::Name(patterns), Hole::Name(set.name.clone())])
-        }
-    }
-}
-fn findings_verb(w: &Words, classes: &Classes, under: u8) -> Box<[u8]> {
-    under_words(w, w.say(Word::ReachFindingsVerb, &[]), under, Some(classes))
-}
-/// What allowed a decided reach; empty for a reach that asked.
-#[must_use]
-pub fn allowed(w: &Words, reach: &Reach, classes: Option<&Classes>) -> Box<[u8]> {
+pub fn allowed(w: &Words, reach: &Reach, budgets: Budgets) -> Option<Box<[u8]>> {
     let word = match reach.class {
         Class::Decide => Word::AllowedDecide,
         Class::Ask if reach.away => Word::AllowedAway,
-        Class::Ask | Class::AskAway | Class::Wait => return Box::default(),
+        Class::Ask | Class::MustAsk | Class::Wait => return None,
     };
-    let subject = match reach.reason {
-        Reason::Kind => Subject::Kind(reach.kind),
-        Reason::Set(number) => Subject::Set(number),
-        Reason::Always => return Box::default(),
+    let words = reach_words(reach);
+    let object = match reach.reason {
+        Reason::Kind if reach.kind == Kind::Money && budgets == Budgets::Off => return None,
+        Reason::Kind => {
+            if reach.kind == Kind::Findings
+                && let Some(words) = words
+            {
+                return Some(w.say(word, &[Hole::Name(words.into())]));
+            }
+            w.say(kind_object(reach.kind), &[])
+        }
+        Reason::Set { name, .. } => match name {
+            Some(name) => set_object(w, Some(name.as_bytes())),
+            None => set_object(w, None),
+        },
+        Reason::Always => return None,
     };
-    if subject == Subject::Kind(Kind::Findings)
-        && let Some(words) = under_item_words(reach.under, classes)
-    {
-        return w.say(word, &[Hole::Name(words.into())]);
-    }
-    w.say(word, &[Hole::Name(object(w, subject, reach.under, classes))])
+    Some(w.say(word, &[Hole::Name(under_words(w, object, words))]))
 }
 
 /// A need's reason line, every shell's (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
@@ -158,11 +125,10 @@ pub fn why_words(
             }
         }
         Why::Funds => {
-            if plural {
-                Word::WhyPluralFunds
-            } else {
-                Word::WhyFunds
+            if super::budgets(root) == Budgets::Off {
+                return None;
             }
+            if plural { Word::WhyPluralFunds } else { Word::WhyFunds }
         }
         Why::Finding { project, holds } => {
             let (one, many, hole) = match holds {
@@ -186,7 +152,7 @@ pub fn why_words(
             };
             return Some(w.say(if plural { many } else { one }, &[hole]));
         }
-        Why::Reach { project, reach } => return why_reach(root, w, *project, *reach, plural),
+        Why::Reach { project, reach } => return why_reach(root, w, *project, reach, plural),
     };
     Some(w.say(word, &[]))
 }
@@ -194,34 +160,30 @@ fn why_reach(
     root: &temper_client_domain::Domain,
     w: &Words,
     project: u32,
-    reach: Reach,
+    reach: &Reach,
     plural: bool,
 ) -> Option<Box<[u8]>> {
-    let classes = root.forge().classes(project);
     let clause = match reach.reason {
+        Reason::Kind if reach.kind == Kind::Money && super::budgets(root) == Budgets::Off => return None,
         Reason::Kind => w.say(why_kind(reach.kind, plural), &[]),
-        Reason::Set(number) => {
-            let name = match classes {
-                Some(classes) => match classes.set(number) {
-                    Some(set) => set.name.clone(),
-                    None => path_set(root, w, project),
-                },
+        Reason::Set { name, .. } => {
+            let name = match name {
+                Some(name) => name.as_bytes().into(),
                 None => path_set(root, w, project),
             };
             w.say(if plural { Word::WhyPluralSet } else { Word::WhySet }, &[Hole::Name(name)])
         }
         Reason::Always => return Some(w.say(if plural { Word::WhyPluralAlways } else { Word::WhyAlways }, &[])),
     };
-    let clause = under_words(w, clause, reach.under, classes);
     let class = match reach.class {
         Class::Ask => Word::WhyAsk,
-        Class::AskAway => Word::WhyAskAway,
+        Class::MustAsk => Word::WhyAskAway,
         Class::Wait => Word::WhyWait,
         Class::Decide => return None,
     };
     Some(w.say(
         if plural { Word::WhyPluralReach } else { Word::WhyReach },
-        &[Hole::Name(clause), Hole::Name(w.say(class, &[]))],
+        &[Hole::Name(under_words(w, clause, reach_words(reach))), Hole::Name(w.say(class, &[]))],
     ))
 }
 fn why_kind(kind: Kind, plural: bool) -> Word {

@@ -8,7 +8,6 @@ use crate::{
 };
 use jig_client::{Ask, Down, Family, Link, Told, Up, Watchable, contract as c};
 use skein_lib::{List, Queue, Token};
-use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 use skein_lib::Wall;
@@ -401,124 +400,16 @@ fn limits_raises_the_focus_count() {
     assert_eq!(root.pages.away_focus(), 2);
 }
 #[test]
-fn shown_by_classes_or_an_on_row() {
-    use temper_protocol_reaches::Classes;
-    for (table, on, goal, expected) in [
-        (Some(Classes::stock()), false, false, true),
-        (Some(Classes::default()), false, false, false),
-        (Some(Classes::default()), true, false, true),
-        (None, false, false, false),
-        (None, false, true, false),
-    ] {
-        let (mut root, away_watch, me_watch) = opened();
-        let mut me = f::chats::me();
-        let template = me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap();
-        template.number = jig_client::shapes::GOAL;
-        template.tracked = Some(1);
-        let out = up(
-            &mut root,
-            Up::Watched { watch: me_watch, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) },
-        );
-        let mut classes_read = None;
-        let mut goals_watch = None;
-        for request in &out {
-            if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
-                match down {
-                    Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { window: 1, .. }), .. } => {
-                        goals_watch = Some(*watch);
-                    }
-                    Down::Read { read, what: jig_client::Readable::Family { record, .. } } => {
-                        if let w::Read::Setting(setting) =
-                            &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
-                            && setting.kind == 8
-                        {
-                            classes_read = Some(*read);
-                        }
-                    }
-                    Down::Save { .. }
-                    | Down::Erase { .. }
-                    | Down::Send { .. }
-                    | Down::Open { .. }
-                    | Down::Continue { .. }
-                    | Down::Close { .. }
-                    | Down::Read { .. } => {}
-                }
-            }
-        }
-        if let Some(table) = table {
-            let record = temper_protocol_reaches::classes_record(&table).unwrap();
-            let mut writer = skein_lib::Writer::new(
-                usize::try_from(record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                    .unwrap(),
-            );
-            record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-            let record = wire::setting_answer(&w::SettingAnswer {
-                areas_from: None,
-                combine_from: None,
-                files: List::with_capacity(0),
-                revision: None,
-                value: Some(writer.finish()),
-            });
-            up(
-                &mut root,
-                Up::ReadDone {
-                    read: classes_read.expect("classes read"),
-                    result: jig_client::Readout::Family { family: wire::FORGE, record: Some(record) },
-                },
-            );
-        }
+fn away_shows_in_every_project_even_without_a_row() {
+    for on in [false, true] {
+        let (mut root, watch, _) = opened();
         if on {
-            deliver(&mut root, away_watch, &[f::PROJECT]);
+            deliver(&mut root, watch, &[f::PROJECT]);
         }
-        if goal {
-            up(
-                &mut root,
-                Up::Watched {
-                    watch: goals_watch.expect("goals watch"),
-                    event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
-                        live_tail: None,
-                        ended_mark: 0,
-                        rows: List::from_boxed(Box::new([goal_line()])),
-                        more: false,
-                    }))),
-                },
-            );
+        assert_eq!(root.away_on(f::PROJECT, Wall::EPOCH), on);
+        for project in [f::PROJECT, OTHER.project] {
+            assert!(root.away_shown(project, Wall::EPOCH));
         }
-        assert_eq!(root.away_shown(f::PROJECT, Wall::EPOCH), expected, "on {on}, goal {goal}");
-        assert!(!root.away_shown(17, Wall::EPOCH));
-    }
-}
-fn goal_line() -> c::TaskLine {
-    let task = f::chat::task();
-    let budget = task.chip.details.details.budget.clone();
-    c::TaskLine {
-        parts: List::with_capacity(0),
-        work: 0,
-        recipe: None,
-        recipes: None,
-        chip: task.chip,
-        project: f::PROJECT,
-        requester: c::Requester::Person(f::PARTY),
-        tracked: Some(1),
-        label: f::chat::LABEL,
-        flags: c::TaskFlags {
-            ended_by: c::EndedBy::Result,
-            conversation: false,
-            listed: true,
-            retention: c::Retention::Kept,
-        },
-        changed: Wall::EPOCH,
-        last_activity: Wall::EPOCH,
-        ended_at: None,
-        budget,
-        waits_on: c::WaitsOn::Nothing,
-        wait: None,
-        nearest: None,
-        phases: c::PhaseCounts::ZERO,
-        delegates_done: 0,
-        delegates_total: 0,
-        held_below: 0,
-        conversation: None,
     }
 }
 
@@ -577,7 +468,7 @@ fn across_counts_the_projects_on() {
         AwayRow { project: THIRD, until: Some(minute(600)), ..WHAT },
     ];
     for (name, rows, wall, expected) in [
-        ("no rows", Some([].as_slice()), minute(479), Across { projects: 3, on: 0, until: None, shown: false }),
+        ("no rows", Some([].as_slice()), minute(479), Across { projects: 3, on: 0, until: None, shown: true }),
         ("one on", Some([WHAT].as_slice()), minute(479), Across { projects: 3, on: 1, until: None, shown: true }),
         (
             "all on",

@@ -229,6 +229,7 @@ fn store_decoders_never_panic_and_reencode_the_same() {
                 sets: 0,
                 matched: 0,
                 away: false,
+                words: None,
             }),
             feedback: None,
         },
@@ -825,6 +826,7 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
             sets: u8::try_from(rng.below(64)).expect("six bits"),
             matched: u8::try_from(rng.below(64)).expect("six bits"),
             away: rng.below(2) == 0,
+            words: None,
         },
         answered: None,
         suggestion: None,
@@ -835,10 +837,12 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         row.options = Box::new([]);
         row.why = Box::new([]);
         row.overturned = false;
-        row.reach.class = temper_protocol_reaches::Class::AskAway;
+        row.reach.class = temper_protocol_reaches::Class::MustAsk;
         row.reach.away = rng.below(2) == 0;
-        row.reach.reason =
-            temper_protocol_reaches::Reason::Set(u8::try_from(rng.below(6) + 1).expect("set number fits"));
+        row.reach.reason = temper_protocol_reaches::Reason::Set {
+            number: u8::try_from(rng.below(6) + 1).expect("set number fits"),
+            name: None,
+        };
         row.reach.sets = u8::try_from(rng.below(64)).expect("six bits");
         row.reach.matched = u8::try_from(rng.below(64)).expect("six bits");
         row.reach.under = u8::try_from(rng.below(21)).expect("item number fits");

@@ -9,7 +9,7 @@ use crate::{shared, words::Words};
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
 use temper_client_domain::{self as d, Event, pages::Act};
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, Reach, Reason, Subject};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
 
 pub(crate) fn act(root: &mut d::Domain, act: Act) {
     f::root_event(root, Event::Act { action: d::Action::Pages(act) });
@@ -248,6 +248,7 @@ fn need_prompts_keep_the_wait_and_the_shared_reason() {
             sets: 0,
             matched: 0,
             away: false,
+            words: None,
         }),
     );
     let mut proposal = f::needs::proposal(c::Proposer::Task(f::INBOX_TASK));
@@ -360,7 +361,7 @@ fn shared_finding_refusal_says_full_and_context_free_owners_and_areas() {
 const FIRST_REACH_ITEM: u8 = 1; // The reach's `under` index is one-based.
 
 fn kind_reach(kind: Kind, under: u8) -> Reach {
-    Reach { kind, class: Class::Ask, reason: Reason::Kind, under, sets: 0, matched: 0, away: false }
+    Reach { kind, class: Class::Ask, reason: Reason::Kind, under, sets: 0, matched: 0, away: false, words: None }
 }
 
 fn reach_classes(kind: Kind, words: &[u8]) -> Classes {
@@ -371,7 +372,7 @@ fn reach_classes(kind: Kind, words: &[u8]) -> Classes {
 }
 
 #[test]
-fn findings_reach_words_name_the_triager_and_the_work() {
+fn findings_reach_words_name_the_work() {
     use d::pages::needs::Why;
     let w = f::browser_words();
     let root = d::unlinked(&f::domain_limits(), f::SEED);
@@ -387,54 +388,105 @@ fn findings_reach_words_name_the_triager_and_the_work() {
             Some(expected.as_bytes())
         );
     }
-    for (under, object, allowed, offer, rule) in [
+    for (under, object) in
+        [(0, "starting work on findings"), (FIRST_REACH_ITEM, "starting work on findings under “small repairs”")]
+    {
+        assert_eq!(shared::object(&w, subject, under, &classes, c::Budgets::On).as_deref(), Some(object.as_bytes()));
+    }
+}
+
+#[test]
+fn the_why_line_keeps_a_reachs_words_in_both_numbers() {
+    use d::pages::needs::Why;
+    use skein_lib::Name;
+    let root = d::unlinked(&f::domain_limits(), f::SEED);
+    let w = f::browser_words();
+    let words = Name::from_checked(b"fixes that keep the wire format");
+    for (words, plural, expected) in [
         (
-            0,
-            "starting work on findings",
-            "Allowed: starting work on findings.",
-            "Let the triager start goals for findings, then tell you.",
-            "Stop asking: let the triager start goals for findings",
+            words,
+            false,
+            "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.",
         ),
+        (None, false, "Reached you because it is an implementation choice, which asks you unless you’re away."),
         (
-            FIRST_REACH_ITEM,
-            "starting work on findings under “small repairs”",
-            "Allowed: small repairs.",
-            "Let the triager start goals for findings under “small repairs”, then tell you.",
-            "Stop asking: let the triager start goals for findings under “small repairs”",
+            words,
+            true,
+            "These reached you because they are implementation choices under “fixes that keep the wire format”, which asks you unless you’re away.",
         ),
+        (None, true, "These reached you because they are implementation choices, which asks you unless you’re away."),
     ] {
-        let reach = Reach { under, ..reach };
-        assert_eq!(shared::object(&w, subject, under, Some(&classes)).as_ref(), object.as_bytes());
-        assert_eq!(shared::offer(&w, &classes, &reach, Offer::Decide(subject)).as_ref(), offer.as_bytes());
-        assert_eq!(shared::rule(&w, &classes, &reach, Offer::Decide(subject)).as_ref(), rule.as_bytes());
+        let reach = Reach { words, ..kind_reach(Kind::Implementation, 2) };
+        let why = Why::Reach { project: f::PROJECT, reach };
+        assert_eq!(shared::why_words(&root, &w, &why, plural).as_deref(), Some(expected.as_bytes()));
+    }
+}
+
+#[test]
+fn what_allowed_it_uses_the_reachs_words_as_the_findings_rule_or_a_suffix() {
+    use skein_lib::Name;
+    let w = f::browser_words();
+    for (kind, under, words, expected) in [
+        (
+            Kind::Findings,
+            8,
+            Name::from_checked(b"routine repairs after landing"),
+            "Allowed: routine repairs after landing.",
+        ),
+        (Kind::Findings, 8, None, "Allowed: starting work on findings."),
+        (Kind::Tests, 2, Name::from_checked(b"snapshots only"), "Allowed: test-only changes under “snapshots only”."),
+    ] {
         for (class, away) in [(Class::Decide, false), (Class::Ask, true)] {
-            assert_eq!(
-                shared::allowed(&w, &Reach { class, away, ..reach }, Some(&classes)).as_ref(),
-                allowed.as_bytes()
-            );
+            let reach = Reach { class, away, words, ..kind_reach(kind, under) };
+            assert_eq!(shared::allowed(&w, &reach, c::Budgets::On).as_deref(), Some(expected.as_bytes()));
         }
     }
 }
 
 #[test]
-fn allowed_findings_without_item_words_names_the_subject() {
+fn a_sets_reason_uses_its_recorded_name_or_the_project_fallback() {
+    use d::pages::needs::Why;
+    let root = f::root_for(d::Address::Home { project: f::PROJECT });
     let w = f::browser_words();
-    let reach = Reach { class: Class::Decide, ..kind_reach(Kind::Findings, FIRST_REACH_ITEM) };
-    let empty = reach_classes(Kind::Findings, b"");
-    for classes in [Some(&empty), None] {
-        assert_eq!(shared::allowed(&w, &reach, classes).as_ref(), b"Allowed: starting work on findings.");
+    for (name, expected) in [
+        (
+            skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen),
+            "Reached you because it changes budgets, which asks you, even when away.",
+        ),
+        (None, "Reached you because it changes one of Shop’s path sets, which asks you, even when away."),
+    ] {
+        let reach =
+            Reach { reason: Reason::Set { number: 1, name }, class: Class::MustAsk, ..kind_reach(Kind::Tests, 0) };
+        let why = Why::Reach { project: f::PROJECT, reach };
+        assert_eq!(shared::why_words(&root, &w, &why, false).as_deref(), Some(expected.as_bytes()));
     }
 }
 
 #[test]
-fn allowed_other_kinds_keep_item_words_after_the_subject() {
+fn money_reach_words_disappear_when_budgets_are_off() {
+    use d::pages::needs::Why;
+    let mut root = f::root_in_project(Some(f::PROJECT));
     let w = f::browser_words();
-    let reach = Reach { class: Class::Decide, ..kind_reach(Kind::Tests, FIRST_REACH_ITEM) };
-    let classes = reach_classes(Kind::Tests, b"the parser");
-    assert_eq!(
-        shared::allowed(&w, &reach, Some(&classes)).as_ref(),
-        "Allowed: test-only changes under “the parser”.".as_bytes()
-    );
+    let reach = Reach { class: Class::Wait, ..kind_reach(Kind::Money, 0) };
+    let subject = Subject::Kind(Kind::Money);
+    let classes = Classes::stock();
+    for (budgets, object, reason, funds) in [
+        (
+            c::Budgets::On,
+            Some("spending past a budget"),
+            Some("Reached you because it spends money past a budget, which always waits for you."),
+            Some("Reached you because money past a budget always waits for you."),
+        ),
+        (c::Budgets::Off, None, None, None),
+    ] {
+        f::set_fixture_budgets(&mut root, budgets);
+        assert_eq!(shared::object(&w, subject, 0, &classes, budgets).as_deref(), object.map(str::as_bytes));
+        assert_eq!(
+            shared::why_words(&root, &w, &Why::Reach { project: f::PROJECT, reach }, false).as_deref(),
+            reason.map(str::as_bytes),
+        );
+        assert_eq!(shared::why_words(&root, &w, &Why::Funds, false).as_deref(), funds.map(str::as_bytes));
+    }
 }
 
 #[test]

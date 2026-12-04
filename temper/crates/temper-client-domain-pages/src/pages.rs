@@ -64,7 +64,6 @@ pub mod project_ways;
 pub mod rail;
 pub mod report;
 mod signing;
-pub mod stop_asking;
 pub mod switcher;
 pub mod task;
 pub mod task_sheet;
@@ -102,10 +101,8 @@ pub struct Pages {
     listing: Option<terminal::Listing>,
     notes: skein_lib::List<terminal::Note>,
     needs: needs::Session,
-    stop_asking: Option<stop_asking::Open>,
     limit_settings: Box<limit_settings::State>,
     hand_area: Option<team::hand::Open>,
-    keep_asking: skein_lib::List<stop_asking::Keeping>,
     decided: decided::Store,
     away: Option<away::Pending>,
     away_all: Option<away_all::Pending>,
@@ -240,7 +237,6 @@ pub enum Act {
         words: Box<[u8]>,
         about: Option<tell::About>,
     },
-    StopAsking(stop_asking::Act),
     LimitSettings(limit_settings::Act),
     HandArea(team::hand::Act),
     Away(away::Act),
@@ -430,10 +426,8 @@ impl Pages {
             listing: None,
             notes: skein_lib::List::with_capacity(8),
             needs: needs::Session::default(),
-            stop_asking: None,
             limit_settings: Box::new(limit_settings::State::new()),
             hand_area: None,
-            keep_asking: skein_lib::List::uncapped(),
             away: None,
             away_all: None,
             overturns: away::Overturns::new(),
@@ -896,7 +890,7 @@ fn step_with_approvals(
                 page.act(client, &pages.address, chosen, pages.playground_provider, act, &mut pages.serial, out);
             }
         }
-        Event::Act { act: Act::StopAsking(_) | Act::HandArea(_) } => {
+        Event::Act { act: Act::HandArea(_) } => {
             unreachable!("these sheet acts resolve at the root")
         }
         Event::Act { act: Act::Terminal(_) } => unreachable!("terminal acts resolved before page dispatch"),
@@ -2294,9 +2288,6 @@ fn went(
     if changing {
         pages.forges_opened = None;
     }
-    if changing {
-        pages.stop_asking = None;
-    }
     pages.needs.went(&pages.address, &address, returned);
     pages.switcher.went(&address);
     if !returned
@@ -2990,13 +2981,8 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
                 chat.restarting = false;
             }
         }
-        act @ Act::Decide { object, .. } => {
+        act @ Act::Decide { .. } => {
             pages.deleting = None;
-            if let Some(open) = &pages.stop_asking
-                && open.object() == object
-            {
-                pages.stop_asking = None;
-            }
             crate::acts::step(pages, env, act, out);
         }
         act @ (Act::CardWords { .. } | Act::Again { .. } | Act::Confirm) => {
@@ -3022,7 +3008,6 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::Builders(_)
         | Act::Models(_)
         | Act::HandArea(_)
-        | Act::StopAsking(_)
         | Act::LimitSettings(_)
         | Act::Needs(_)
         | Act::Finding(_)
@@ -3340,9 +3325,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.tell_words = Box::default();
             pages.tell = tell::Store::new();
             pages.tell_said = 0;
-            pages.stop_asking = None;
             team::hand::leave(pages, out);
-            pages.keep_asking.clear();
             pages.overturns = away::Overturns::new();
             pages.choice = choice::Draft::default();
             pages.switcher = switcher::Switcher::default();

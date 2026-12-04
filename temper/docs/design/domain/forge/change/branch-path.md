@@ -23,8 +23,9 @@ Ask temper's `see ways` and views (`../../agent/ask-temper.md`, 1;
     merge job (`repairs.md`, *The merge job*), and the repository's CI, its test
     gates and its tiers, each with the branch it follows (`../../landing-settings.md`,
     1.1; `../../after-landing-runs.md`, section 1);
-  - the project's path sets, its classes' `sets` (kind 8; `../attention.md`,
-    6), each its number, name and patterns, which its rules by path name
+  - the project's path sets that a landing rule's `sets` name: none,
+    since kind 8 is retired (`../../../protocol/configuration/settings-kinds.md`,
+    1), so a stored rule naming sets covers every change of its branch
     (*A rule by path*, below);
   - each role of the project's policy: its name, whether the reader
     holds it, and how many people hold it in the project, jig's project
@@ -198,11 +199,13 @@ stands then (`../../../draft/ways-recipes.md`, 5):
 ## 3. Rules and stops on the path
 
 - **A rule by path** (`../../../draft/what-reaches-you.md`, section 7) is a
-  rule whose `sets` the project's classes all hold: it covers a change
+  rule whose `sets` a table holds: it covers a change
   only where the change touches one of them at the head judged (`gates.md`, 2).
-  A rule naming a set the classes don't hold covers every change
+  A rule naming a set no table holds covers every change
   (`../../../protocol/configuration/engine.md`, `sets`), and the path draws
-  it as a rule with none. A stop that only rules by path ask is theirs
+  it as a rule with none: so does every landing rule stored with sets,
+  kind 8 being retired (`../../../protocol/configuration/settings-kinds.md`,
+  1). A stop that only rules by path ask is theirs
   alone: CI's "check", and the second after a repair, where every covering
   rule that enforces and asks CI is one; a gate's stop where every
   covering rule asking that gate is one; a role's sign-off where every

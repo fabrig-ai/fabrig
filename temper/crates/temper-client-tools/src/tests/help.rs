@@ -315,7 +315,7 @@ const USAGES: &[(u8, &[u8])] = &[
     (jig::rows::HELP_AT, b"help [GROUP [VERB]]\n"),
     (jig::rows::UPGRADE_SETTINGS_AT, b"settings upgrade FILE\n"),
     (table::CHARTER_COPY_AT, b"charter copy NUMBER [--into DIR]\n"),
-    (jig::rows::SETTING_AT, b"settings show charter|template|policy NUMBER [--revision REVISION]\nsettings show rules\nsettings show landing-rule NUMBER [--project PROJECT] [--revision REVISION]\nsettings show forge-charter NUMBER [--revision REVISION]\nsettings show project-questions|project-classes|project-areas|project-triager|project-landing|project-gates PROJECT [--revision REVISION]\nsettings show charter-words NUMBER [--revision REVISION]\nsettings show template-goal NUMBER [--revision REVISION]\nsettings show follow NUMBER --project PROJECT [--revision REVISION]\nsettings show dependency NUMBER --project PROJECT [--revision REVISION]\nsettings show agents [--revision REVISION]\nsettings show welcome [--revision REVISION]\nsettings show limits\nsettings show temper-limits [--revision REVISION]\nsettings show model|worker|provider NUMBER [--revision REVISION]\nsettings show charter NUMBER [--reason REASON] --project PROJECT\n"),
+    (jig::rows::SETTING_AT, b"settings show charter|template|policy NUMBER [--revision REVISION]\nsettings show rules\nsettings show landing-rule NUMBER [--project PROJECT] [--revision REVISION]\nsettings show forge-charter NUMBER [--revision REVISION]\nsettings show project-questions|project-areas|project-triager|project-landing|project-gates PROJECT [--revision REVISION]\nsettings show charter-words NUMBER [--revision REVISION]\nsettings show template-goal NUMBER [--revision REVISION]\nsettings show follow NUMBER --project PROJECT [--revision REVISION]\nsettings show dependency NUMBER --project PROJECT [--revision REVISION]\nsettings show agents [--revision REVISION]\nsettings show welcome [--revision REVISION]\nsettings show limits\nsettings show temper-limits [--revision REVISION]\nsettings show model|worker|provider NUMBER [--revision REVISION]\nsettings show charter NUMBER [--reason REASON] --project PROJECT\n"),
 ];
 #[test]
 fn a_tools_usage_reads_as_the_design_writes_it() {
@@ -549,6 +549,19 @@ fn the_documents_reference_is_what_the_table_renders() {
 #[test]
 fn the_forge_reference_is_what_the_table_renders() {
     reference_matches(b"forge", b"ctl-forge");
+}
+#[test]
+fn help_deployment_budgets_lists_both_forms_and_their_keys() {
+    let call = fixtures::call(&["help", "deployment", "budgets"]);
+    let help = fixtures::selected_help(crate::help::selection(&call).expect("budgets help selection"));
+    for line in [
+        b"deployment budgets on|off --key KEY\n".as_slice(),
+        b"Key: --key KEY, required.\n",
+        b"deployment budgets\n",
+        b"Key: none.\n",
+    ] {
+        assert!(skein_lib::bytes::find(&help, line).is_some(), "missing help line: {line:?}");
+    }
 }
 #[test]
 fn the_playground_push_and_deployment_references_are_what_the_table_renders() {

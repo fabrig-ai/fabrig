@@ -114,6 +114,37 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
     assert!(shown.contains("talking with role T7"), "{shown}");
 }
 #[test]
+fn talk_budget_figures_leave_no_separator_when_hidden() {
+    // Wide enough for the period wording and triager without elision.
+    const COLUMNS: u16 = 120;
+    for (case, budgets, heading, session) in [
+        (
+            "open",
+            c::Budgets::On,
+            "Porter · a standing role · owns vsr-rs · this week 49 of 60",
+            "this session 9 min · 42",
+        ),
+        ("open", c::Budgets::Off, "Porter · a standing role · owns vsr-rs", "this session 9 min"),
+        (
+            "period",
+            c::Budgets::On,
+            "Porter · a standing role · owns vsr-rs · Hello's triager · this period 49 of 60",
+            "this session 9 min · 42",
+        ),
+        ("period", c::Budgets::Off, "Porter · a standing role · owns vsr-rs · Hello's triager", "this session 9 min"),
+    ] {
+        let root = f::talk_root_with_budgets(case, &[], budgets);
+        let mut tui = Tui::new(f::ADDRESS);
+        tui.step(Told::Size { columns: COLUMNS });
+        tui.step(Told::ReplyAside { turn: chat::REPLY_TURN });
+        let view = build(&root, &tui);
+        assert!(text(&view).lines().any(|line| line == heading), "{case}, {budgets:?}: {heading}");
+        let (_, right) = f::bottom_halves(view.tree());
+        assert_eq!(f::text(view.tree(), right).as_ref(), session.as_bytes());
+    }
+}
+
+#[test]
 fn open_and_unopened_talks_reserve_the_row_without_a_stop_hint() {
     use f::conversation::{Input, root, task};
     let tui = Tui::new(f::ADDRESS);

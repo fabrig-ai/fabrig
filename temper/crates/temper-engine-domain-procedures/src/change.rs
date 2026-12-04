@@ -5,6 +5,7 @@ use forge::routing::{
     append, branch_parts, branch_what, change_parameters, decimal, repository_name, resource_name, tree_branch,
 };
 use jig_domain_contract::procedures::{Delegate, Dependency};
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::{Model, authority, people, tasks};
 use skein_lib::{Decimal, Env, List, Writer};
 use temper_engine_domain_boundary as boundary;
@@ -237,16 +238,15 @@ pub fn change_plan_authority(
     Ok(())
 }
 
-pub fn change_batch_spend(context: &tasks::DelegationContext, count: u32) -> Result<u64, ChangeRefused> {
-    let available = context
-        .numbers
-        .budget
-        .checked_sub(context.numbers.spent)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?
-        .checked_sub(context.numbers.spent_below)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?
-        .checked_sub(context.numbers.reserved)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?;
+pub fn change_batch_spend(
+    context: &tasks::DelegationContext,
+    count: u32,
+    budgets: Budgets,
+) -> Result<u64, ChangeRefused> {
+    let available = match temper_engine_domain_translate::change_plan::shareable_spend(context.numbers, budgets) {
+        Ok(available) => available,
+        Err(why) => return Err(ChangeRefused::Refusal(why)),
+    };
     let spend = (available / 2).checked_div(u64::from(count)).ok_or(ChangeRefused::Refusal(tasks::Refusal::Batch))?;
     Ok(spend)
 }
@@ -530,12 +530,13 @@ pub fn chat_change(
     base: Box<[u8]>,
     branch: Option<Box<[u8]>>,
     spend: u64,
+    budgets: Budgets,
 ) -> Result<Delegate, ChangeBuildRefused> {
     let head = match branch {
         Some(branch) => ChangeHead::Held(branch),
         None => ChangeHead::Own,
     };
-    build_change(forge, connector, env, origin, change, repository, base, head, None, spend)
+    build_change(forge, connector, env, origin, change, repository, base, head, None, spend, budgets)
 }
 
 /// A goal's prepared landing delegate (temper/docs/design/domain/forge/goal-plan.md, 4).
@@ -550,8 +551,21 @@ pub fn prepared_change(
     base: Box<[u8]>,
     source: Box<[u8]>,
     spend: u64,
+    budgets: Budgets,
 ) -> Result<Delegate, ChangeBuildRefused> {
-    build_change(forge, connector, env, origin, change, repository, base, ChangeHead::Prepared(source), None, spend)
+    build_change(
+        forge,
+        connector,
+        env,
+        origin,
+        change,
+        repository,
+        base,
+        ChangeHead::Prepared(source),
+        None,
+        spend,
+        budgets,
+    )
 }
 
 #[expect(clippy::too_many_arguments, reason = "the resolved branch and landing accompany the admitted change context")]
@@ -567,6 +581,7 @@ pub fn build_change(
     head: ChangeHead,
     way: Option<&[u8]>,
     spend: u64,
+    budgets: Budgets,
 ) -> Result<Delegate, ChangeBuildRefused> {
     let ChangeOrigin { authority: terms, tasks_left, source } = origin;
     let producer_charter = change.producer.unwrap_or(forge.charters().change);
@@ -582,7 +597,7 @@ pub fn build_change(
     if terms.delegation.depth == 1 {
         return Err(ChangeBuildRefused::Task(tasks::Refusal::Depth));
     }
-    if spend <= forge.minimum_run_spend() {
+    if budgets == Budgets::On && spend <= forge.minimum_run_spend() {
         return Err(ChangeBuildRefused::Task(tasks::Refusal::Funding));
     }
     let mut authority = terms.clone();

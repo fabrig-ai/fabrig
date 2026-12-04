@@ -35,6 +35,7 @@ pub(crate) fn request(
         | Op::ChangeSettings { .. }
         | Op::PauseWorker { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::MakeProject { .. }
         | Op::ReissueService { .. }
         | Op::Application { .. }
@@ -213,6 +214,7 @@ pub(crate) fn request(
         | Op::ChangeSettings { .. }
         | Op::PauseWorker { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::ChangePolicy { .. }
         | Op::SetRoles { .. }
         | Op::MakeService { .. }

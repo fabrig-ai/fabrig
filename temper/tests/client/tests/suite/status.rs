@@ -991,7 +991,7 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
         }]),
         Box::new([]),
     );
-    story.front = Joint::with_engine(fixtures::SEED, &story.env.limits, retained, configs, &limits, 1);
+    story.front = Joint::with_engine_budgets_on(fixtures::SEED, &story.env.limits, retained, configs, &limits, 1);
     story.front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Period {
         project: PROJECT,
         period: 2,

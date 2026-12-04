@@ -173,7 +173,7 @@ fn deployment_census_parses_and_help_lists_it() {
     assert_eq!(row.keyed, jig::table::Keyed::Never);
     assert_eq!(row.area, 3);
     for (words, line) in [
-        (&["help"][..], b"Read the deployment's store census or take a checkpoint".as_slice()),
+        (&["help"][..], b"Read the deployment's store census, take a checkpoint, or turn budgets on or off".as_slice()),
         (&["help", "deployment"][..], b"Read the store's census in the deployment's document".as_slice()),
         (&["help", "deployment", "census"][..], b"Read the store's census in the deployment's document".as_slice()),
     ] {

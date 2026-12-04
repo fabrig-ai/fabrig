@@ -2,7 +2,7 @@
 use crate::cards::CardWords as _;
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
-use jig_client::contract::{InboxGroup, ReadValue, Requester};
+use jig_client::contract::{Budgets, HoldCategory, InboxGroup, Numbers, ReadValue, Requester, Task};
 use skein_ui::phrases::Hole;
 use temper_client_domain::pages::inbox::{Card, QuestionWords};
 
@@ -29,12 +29,22 @@ pub struct Asked<'a> {
 }
 
 #[must_use]
-pub fn read<'a>(card: &'a Card, w: &Words) -> Asked<'a> {
-    read_parts(card, w, true)
+pub fn read<'a>(card: &'a Card, w: &Words, budgets: Budgets) -> Asked<'a> {
+    read_parts(card, w, true, budgets)
+}
+
+/// The figures on a funds card. Without budgets, the escalation is an ordinary hold.
+#[must_use]
+pub fn funds(task: &Task, budgets: Budgets) -> Option<Numbers> {
+    if budgets == Budgets::On && task.hold.as_ref()?.reason == HoldCategory::Budget {
+        Some(task.budget.numbers)
+    } else {
+        None
+    }
 }
 
 #[must_use]
-pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool) -> Asked<'a> {
+pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool, budgets: Budgets) -> Asked<'a> {
     let mut kind = match card.group {
         InboxGroup::Words => Kind::Words,
         InboxGroup::Questions => Kind::Question,
@@ -43,10 +53,8 @@ pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool) -> Asked<'a> {
         InboxGroup::PersonTasks | InboxGroup::Results | InboxGroup::Replies => Kind::PersonTask,
     };
     if let Some(ReadValue::Escalation(held)) = &card.page
-        && let Some(hold) = &held.task.hold
-        && hold.reason == jig_client::contract::HoldCategory::Budget
+        && let Some(numbers) = funds(&held.task, budgets)
     {
-        let numbers = held.task.budget.numbers;
         kind = Kind::Funds { spent: numbers.spent, limit: numbers.budget };
     }
     let mut cut = false;
@@ -157,9 +165,9 @@ pub fn title_in_from(card: &Card) -> bool {
 /// The question under a card's from line, distinct from its SHORT on need lines.
 /// temper/docs/design/client/pages/home.md, 1, The cards.
 #[must_use]
-pub fn question(asked: &Asked<'_>, w: &Words) -> Option<Box<[u8]>> {
+pub fn question(asked: &Asked<'_>, w: &Words, budgets: Budgets) -> Option<Box<[u8]>> {
     match asked.kind {
-        Kind::Held => Some(hold_sentence(asked.card.document(), w)),
+        Kind::Held => Some(hold_sentence(asked.card.document(), w, budgets)),
         Kind::Funds { spent, limit } => Some(w.say(Word::NeedsFundsUsed, &[Hole::Number(spent), Hole::Number(limit)])),
         Kind::PersonTask => None,
         Kind::Question => {
@@ -179,12 +187,15 @@ pub fn question(asked: &Asked<'_>, w: &Words) -> Option<Box<[u8]>> {
 /// A held card's question, without the account kept on its task's page.
 /// temper/docs/design/client/pages/needs-you.md, 1, Why it's held.
 #[must_use]
-pub fn hold_sentence(task: Option<&jig_client::contract::Task>, w: &Words) -> Box<[u8]> {
+pub fn hold_sentence(task: Option<&Task>, w: &Words, budgets: Budgets) -> Box<[u8]> {
     if let Some(task) = task {
         if let Some(question) = crate::cards::proposal::dependency_question(task, w) {
             return question;
         }
         if let Some(hold) = &task.hold {
+            if crate::cards::hides_hold_reason(&hold.reason, budgets) {
+                return w.say_card(crate::cards::P::HeldSentence, &[]);
+            }
             if let Some(words) = &hold.words {
                 let bytes = words.bytes();
                 let end = [skein_lib::bytes::find(bytes, b"; "), skein_lib::bytes::find(bytes, b"\n")]
@@ -196,7 +207,7 @@ pub fn hold_sentence(task: Option<&jig_client::contract::Task>, w: &Words) -> Bo
                     return sentence(clause, words.cut && end.is_none());
                 }
             }
-            return sentence(&crate::cards::hold_phrase(task.chip.task, &hold.reason, w), false);
+            return sentence(&crate::cards::hold_phrase(task.chip.task, &hold.reason, w, budgets), false);
         }
     }
     w.say_card(crate::cards::P::HeldSentence, &[])

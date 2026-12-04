@@ -153,6 +153,31 @@ pub fn covers_repository(rule: &settings::LandingRule, repository: &temper_engin
     pattern_at_most(&pattern, &branches) || pattern_at_most(&branches, &pattern)
 }
 
+/// Whether a proposal requires approval for a writable repository on an owned Forgejo.
+#[must_use]
+pub fn owned_approval(forge: &forge::Domain, items: &[(settings::SettingKey, settings::Edit)]) -> bool {
+    for (key, edit) in items {
+        if key.kind != 1 && key.kind != 2 {
+            continue;
+        }
+        let settings::Edit::Set(value) = edit else { continue };
+        let settings::Value::Rule(rule) = &value.value else { continue };
+        if !rule.enforce || rule.approvals.is_empty() {
+            continue;
+        }
+        for repository in forge.writable_adoptions() {
+            if key.scope != 0 && key.scope != repository.project {
+                continue;
+            }
+            let Some(configured) = forge.configured(repository.provider.forge) else { continue };
+            if configured.mode == forge::Mode::Owned && covers_repository(rule, repository) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Eligible members in roster order (domain/forge/change/questions.md, 2).
 #[must_use]
 pub fn eligible_members(connector: &forge::Domain, roster: &application::Roster, forge: u16, role: u32) -> List<u64> {

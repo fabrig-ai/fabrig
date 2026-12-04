@@ -230,6 +230,7 @@ forge, temper adds:
   - `domain/worker/checkouts-prepare.md`: checkout preparation, starting points and failure diagnostics.
   - `domain/worker/checkouts-push.md`: delivery, saving and their open questions.
   - `domain/worker/jobs.md`: job kinds, commands and failure diagnostics.
+  - `domain/worker/output.md`: a job's processes' output, its chunks and its bounds.
   - `testing/README.md`: the testing overview, neighbours and layout.
   - `testing/tiers.md`: temper's testing tiers and their open work.
   - `testing/scenarios.md`: scenarios and their referee.

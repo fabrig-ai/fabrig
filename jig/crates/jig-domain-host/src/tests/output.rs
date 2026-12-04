@@ -71,20 +71,32 @@ fn finished_answer() -> Request {
 }
 
 #[test]
-fn output_is_taken_only_between_run_and_gone() {
+fn output_is_taken_from_preparation_until_gone() {
     const LABEL_BYTES: usize = 4;
     let mut h = jobs::harness();
     let owner = jobs::assign(&mut h);
     let part = begin(LABEL_BYTES);
-    assert_eq!(tell(&mut h, owner, 0, part.clone()).as_ref(), []);
+    assert_eq!(&*tell(&mut h, owner, 0, part.clone()), took(owner, record(1, 0, part.clone())));
+    assert!(kept(&mut h, 1).is_empty());
 
     h.step(Event::Prepared { owner, workspace: jobs::SPACE });
     // The capability need not have replied Started yet.
     let unknown = Token::new(7000);
     assert_eq!(tell(&mut h, unknown, 0, part.clone()).as_ref(), []);
-    assert_eq!(&*tell(&mut h, owner, 0, part.clone()), took(owner, record(1, 0, part)));
+    assert_eq!(&*tell(&mut h, owner, 0, end(0)), took(owner, record(2, 0, end(0))));
     h.step(jobs::gone(owner));
-    assert_eq!(tell(&mut h, owner, 0, end(0)).as_ref(), []);
+    assert_eq!(tell(&mut h, owner, 0, part.clone()).as_ref(), []);
+
+    let mut h = jobs::harness();
+    let owner = jobs::assign(&mut h);
+    assert_eq!(
+        &*h.step(Event::Down(LinkDown::Cancel { run: jobs::RUN, attempt: jobs::ATTEMPT })),
+        [Request::Abort { owner }],
+    );
+    assert_eq!(&*tell(&mut h, owner, 0, part.clone()), took(owner, record(1, 0, part)));
+    let large = chunk(LARGE_CHUNK, 1);
+    assert!(tell(&mut h, owner, 0, large.clone()).is_empty());
+    assert_eq!(&*kept(&mut h, 1), took(owner, record(2, 0, large)));
 }
 
 #[test]

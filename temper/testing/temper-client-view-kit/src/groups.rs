@@ -117,7 +117,7 @@ fn at_with(
     address: Address,
     person: bool,
 ) -> d::Domain {
-    let (mut root, me_watch, _, _, _, _, _, standing, _) = f::root_at_with_classes(
+    let (mut root, me_watch, _, _, _, _, _, standing, _) = f::root_at_with_values(
         Address::Settings { project: PROJECT },
         &limits(),
         b"Shop",
@@ -126,7 +126,6 @@ fn at_with(
         None,
         Some(&[]),
         true,
-        None,
     );
     let mut out = Queue::uncapped();
     let mut me = root.pages().me(root.client()).unwrap().clone();

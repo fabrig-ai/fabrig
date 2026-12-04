@@ -1,8 +1,7 @@
 //! Hand-made ways documents and page presses (temper/docs/design/client/web/gallery.md, 2).
 use super::{Address, Domain, Event, FirstRun, List, Queue, Request, Then, c, doc, step, world_in_layout};
-use skein_lib::{Token, Writer, bytes};
+use skein_lib::{Token, bytes};
 use temper_client_domain::{Action, pages::Act};
-use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_protocol_reaches::{Classes, classes_record};
 
@@ -42,15 +41,19 @@ pub(super) fn frame(me: &mut c::Me, name: &str) {
     }
 }
 
-pub(super) fn reaches_setting(name: &str) -> Box<[u8]> {
+fn reaches(name: Option<&str>) -> Classes {
     use temper_protocol_reaches::{Class, Item, Kind, PathSet, Subject};
-    let classes = Classes {
+    let name = name.unwrap_or("how");
+    if !matches!(name, "how-reaches" | "how-rules" | "how-rules-card") {
+        return if name == "how-approve" { Classes::default() } else { Classes::stock() };
+    }
+    Classes {
         items: [
             (Subject::Kind(Kind::Wording), Class::Decide),
             (Subject::Kind(Kind::Retry), Class::Decide),
             (Subject::Kind(Kind::Implementation), Class::Decide),
             (Subject::Kind(Kind::Tests), Class::Decide),
-            (Subject::Set(1), Class::AskAway),
+            (Subject::Set(1), Class::MustAsk),
             (Subject::Kind(Kind::Dependency), Class::Ask),
             (Subject::Kind(Kind::Departure), Class::Ask),
             (Subject::Kind(Kind::Findings), Class::Ask),
@@ -65,14 +68,7 @@ pub(super) fn reaches_setting(name: &str) -> Box<[u8]> {
                 .map(|pattern| pattern.as_bytes().into())
                 .into(),
         }]),
-    };
-    let record = classes_record(&classes).expect("whole story's classes");
-    let mut writer = Writer::new(
-        usize::try_from(record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .expect("classes bytes"),
-    );
-    record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
-    writer.finish()
+    }
 }
 
 pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Option<&str>, out: &mut Queue<Request>) {
@@ -106,6 +102,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: Some(classes_record(&reaches(name)).expect("the story's classes fit")),
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },

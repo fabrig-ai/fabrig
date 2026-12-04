@@ -1,6 +1,18 @@
 # documentation: status
 
-2026-12-01. Where temper's code lags or departs from [documentation.md](documentation.md).
+2026-12-04. Where temper's code lags or departs from [documentation.md](documentation.md).
+
+- **Design departs:** 4, 5 and 7, from the request for a budgets switch of
+  2026-12-04, decided by its goal's designer: the request asked that,
+  while budgets are off, the help the UI offers list neither `budget` nor
+  `weekly-budget` and that other pages not link to them. The web UI and
+  the TUI offer no help listing and render no help page (7), and no word
+  of theirs names a budget's page, which a test of theirs holds
+  (`../client/pages/shared-behaviour.md`, 1, *Budgets off*); the help
+  `temper help`, `read_docs` and `see help` serve reads no configuration
+  and is the same for every run (1, 4 and 5), and agents' tools stay as
+  they are while budgets are off, so the pages and their links are
+  unchanged.
 
 
 

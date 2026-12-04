@@ -35,18 +35,7 @@ fn discard_startup_facts(world: &mut World) {
 }
 
 fn project_asks(world: &mut World) {
-    classes(
-        world,
-        Classes {
-            items: Box::new([Item {
-                subject: Subject::Kind(Kind::Tests),
-                words: Box::new([]),
-                class: Class::Ask,
-                act: None,
-            }]),
-            sets: Box::new([]),
-        },
-    );
+    set_project_reaches(world, 1, b"[defaults.reaches]\ntests = 'ask'\n", false);
 }
 
 #[test]
@@ -62,7 +51,7 @@ fn a_way_supplies_the_kinds_but_always_ask_still_applies() {
         (
             true,
             b"Review the tests\nAsks: always",
-            Reach { reason: Reason::Always, ..reach(Kind::Tests, Class::AskAway, false) },
+            Reach { reason: Reason::Always, ..reach(Kind::Tests, Class::MustAsk, false) },
             "your words say Asks: always",
         ),
     ] {

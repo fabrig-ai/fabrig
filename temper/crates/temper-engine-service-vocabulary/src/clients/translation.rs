@@ -273,10 +273,9 @@ mod tests {
     }
 
     #[test]
-    fn a_clients_project_ways_reaches_the_root_typed() {
+    fn a_clients_charter_words_and_template_goal_reach_the_root_typed() {
         use temper_engine_domain_forge::settings::{TemplateGoal, Value};
         for (kind, scope, number, value) in [
-            (8, 1, 1, Value::Classes(temper_protocol_reaches::Classes::stock())),
             (9, 0, 1, Value::CharterWords(b"Reviews changes".as_slice().into())),
             (11, 0, 4, Value::Goal(TemplateGoal { design: true, close_out: true })),
         ] {

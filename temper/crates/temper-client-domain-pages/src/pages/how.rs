@@ -30,7 +30,7 @@ pub struct Facts {
     pub rules: List<w::PathRule>,
     /// The page has read at least one project role.
     pub roles: bool,
-    /// Kind 8 read for the project: `root.forge().classes(project)` answers.
+    /// The project’s `ways` document gave a valid classes table.
     pub classes: bool,
     /// `me` lists two projects or more.
     pub several: bool,
@@ -108,7 +108,7 @@ pub fn parts(facts: &Facts) -> Parts {
     }
 }
 
-/// Gather from `me`, the forge's kind 8, ways and roles held for the address.
+/// Gather from `me`, ways and roles held for the address.
 #[must_use]
 pub fn facts(root: &dyn Root, project: u32) -> Facts {
     use crate::{Address, pages::project_ways::State};
@@ -120,6 +120,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     };
     let mut read = Read::Reading;
     let mut path_rules = List::with_capacity(0);
+    let mut classes = false;
     if (pages.address() == &(Address::Ask { project }) || pages.address() == &(Address::Settings { project }))
         && let Some(ways) = pages.project_ways()
     {
@@ -131,6 +132,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
                 State::Ended => Read::Ended,
                 State::Shown(panel) => {
                     path_rules = panel.rules.rows.clone();
+                    classes = pages.address() == &(Address::Settings { project }) && ways.classes().is_some();
                     Read::Shown
                 }
             }
@@ -156,7 +158,6 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     } else {
         false
     };
-    let classes = root.forge().classes(project).is_some();
     let several = match me {
         Some(me) => me.projects.len() >= 2,
         None => false,
@@ -181,7 +182,7 @@ pub struct Line {
     /// The item's place in the table, from 1; 0 for a subject with no item
     /// of its own: a movable kind or a set with none, and every fixed kind.
     pub item: u8,
-    /// The line's class: its item's, `AskAway` with no item, `Wait` for a fixed kind.
+    /// The line's class: its item's, `MustAsk` with no item, `Wait` for a fixed kind.
     pub class: Class,
 }
 
@@ -190,22 +191,22 @@ pub struct Line {
 pub struct Reaches {
     /// "Agents decide, then tell you": the lines at `Decide`, in the settings order.
     pub decide: Box<[Line]>,
-    /// "Asks you": the lines at `AskAway`, then those at `Ask`, each in the settings order.
+    /// "Asks you": the lines at `MustAsk`, then those at `Ask`, each in the settings order.
     pub ask: Box<[Line]>,
     /// "Always waits for you": the fixed kinds in `Kind::ALL`'s order, item 0, `Wait`.
     pub wait: Box<[Line]>,
 }
 
 #[must_use]
-pub fn reaches(classes: &Classes) -> Reaches {
+pub fn reaches(classes: &Classes, budgets: c::Budgets) -> Reaches {
     let mut decide = List::uncapped();
     let mut ask = List::uncapped();
     let mut wait = List::uncapped();
     settings_lines(classes, Class::Decide, &mut decide);
-    settings_lines(classes, Class::AskAway, &mut ask);
+    settings_lines(classes, Class::MustAsk, &mut ask);
     settings_lines(classes, Class::Ask, &mut ask);
     for kind in Kind::ALL {
-        if kind.fixed() {
+        if kind.fixed() && (budgets == c::Budgets::On || kind != Kind::Money) {
             wait.push(Line { subject: Subject::Kind(kind), item: 0, class: Class::Wait }).expect("fixed kinds fit");
         }
     }
@@ -232,7 +233,7 @@ fn settings_lines(classes: &Classes, class: Class, lines: &mut List<Line>) {
                 }
             }
             None => {
-                if class == Class::AskAway {
+                if class == Class::MustAsk {
                     lines.push(Line { subject, item: 0, class }).expect("settings lines grow");
                 }
             }
@@ -256,7 +257,7 @@ fn settings_lines(classes: &Classes, class: Class, lines: &mut List<Line>) {
                 break;
             }
         }
-        if !own && class == Class::AskAway {
+        if !own && class == Class::MustAsk {
             lines.push(Line { subject, item: 0, class }).expect("settings lines grow");
         }
     }

@@ -957,6 +957,27 @@ fn the_taskbar_says_number_title_state_executor_and_own_spend() {
 }
 
 #[test]
+fn an_agents_header_closes_over_spend_with_budgets_off() {
+    let mut task = f::delegate();
+    task.llm = Some(super::chat::model_choice("next-model", Some("high")));
+    task.budget.numbers.spent = 47;
+    task.result =
+        Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Done(c::ResultValue::Report(f::document_words(b"Done"))))));
+    let mut root = f::agent_root_with_page(task, None, super::chat::model_line_page(None));
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        // The agent fixture opens `me` as its first watch.
+        fixtures::set_budgets(&mut root, skein_lib::Token::new(0), budgets);
+        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+            let tree = view.tree();
+            let bar = subtree(tree, styled(tree, look::TASKBAR));
+            assert!(named(bar, Role::Paragraph, b"Agent"));
+            assert!(named(bar, Role::Paragraph, "next-model · high".as_bytes()));
+            assert_eq!(named(bar, Role::Paragraph, b"47 spent"), budgets == c::Budgets::On);
+        }
+    }
+}
+
+#[test]
 fn a_closed_agents_task_says_what_it_ran_on_after_its_spend() {
     for latest in [None, Some(super::chat::model_effort("recorded-model", Some("low")))] {
         let mut task = f::delegate();

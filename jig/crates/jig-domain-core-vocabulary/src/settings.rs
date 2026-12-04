@@ -27,6 +27,7 @@ pub use catalogue::{CatalogueModel, ModelSource};
 pub use change::change_shape;
 pub use check::check_change;
 use jig_domain_authority as authority;
+pub use jig_domain_contract::settings::Budgets;
 use jig_domain_people as people;
 pub use models::{model_bit, moves, remap};
 pub use overlays::{Overlay, overlaid};

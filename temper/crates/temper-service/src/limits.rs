@@ -4,6 +4,7 @@ pub use temper_engine_service::limits::*;
 pub fn worker(limits: &Limits) -> crate::worker_settings::Limits {
     crate::worker_settings::Limits {
         checkout: limits.checkout,
+        output: limits.output,
         git_component: limits.git_component,
         peer: temper_service_core::limits::Peer {
             forges: limits.forge.forges,

@@ -47,6 +47,7 @@ pub fn shown(name: &[u8], w: &Words) -> Box<[u8]> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Word {
     AttentionHeld,
+    AttentionHeldOnly,
     AttentionCloseAgain,
     AttentionCloseRefused,
     AttentionCloseNames,
@@ -197,24 +198,7 @@ pub enum Word {
     TellLongOne,
     TellLost,
 
-    StopAsking,
-    StopAskingRule,
-    StopAskingFindingsRule,
-    ReachSomeChanges,
-    StopAskingDecide,
-    StopAskingFindingsDecide,
-    StopAskingWords,
-    StopAskingSplit,
-    StopAskingPatterns,
-    StopAskingWhich,
-    StopAskingPlaceholder,
-    StopAskingApply,
-    StopAskingPropose,
-    KeepAsking,
-    StopAskingApplied,
-    StopAskingProposed,
-    KeepAskingKept,
-    KeepAskingFailed,
+    HandAreaPropose,
     WhyFindingArea,
     WhyFindingTriager,
     WhyFindingOwner,
@@ -281,7 +265,6 @@ pub enum Word {
     ReachRules,
     ReachOther,
     ReachFindings,
-    ReachFindingsVerb,
     ReachSet,
     ReachPathSet,
     ReachUnder,
@@ -360,6 +343,7 @@ pub enum Word {
     HowReachAwayNone,
     HowReachAwayBut,
     HowReachWaitNote,
+    HowReachWritten,
     HowLineWording,
     HowLineRetry,
     HowLineImplementation,
@@ -1162,8 +1146,10 @@ pub enum Word {
     HomeWritingMinutes,
     HomeWorkNeedsYou,
     HomeWorkNeedsYouTitle,
+    HomeWorkNeedsYouTitleWithoutFunds,
     HomeWorkStuck,
     HomeWorkStuckTitle,
+    HomeWorkStuckTitleWithoutBudgets,
     HomeWorkFailed,
     HomeWorkFailedTitle,
     HomeWorkRedOnMain,
@@ -1281,6 +1267,7 @@ pub enum Word {
     HomeTileClosingTitle,
     HomeTilePausedTitle,
     HomeTileStuckTitle,
+    HomeTileStuckTitleWithoutBudgets,
     HomeTileMoved,
     HomeTileMovedNow,
     HomeTileBatchOne,
@@ -2616,7 +2603,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
-const PHRASES: u32 = 3193;
+const PHRASES: u32 = 3180;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2651,11 +2638,12 @@ const PHRASES: u32 = 3193;
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
-const SEGMENTS: u32 = 5994;
+const SEGMENTS: u32 = 5963;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 74030;
-const ALL: [Word; 2429] = [
+const ENGLISH_BYTES: u32 = 73770;
+const ALL: [Word; 2416] = [
     Word::AttentionHeld,
+    Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
     Word::AttentionCloseRefused,
     Word::AttentionCloseNames,
@@ -2803,24 +2791,7 @@ const ALL: [Word; 2429] = [
     Word::TellLong,
     Word::TellLongOne,
     Word::TellLost,
-    Word::StopAsking,
-    Word::StopAskingRule,
-    Word::StopAskingFindingsRule,
-    Word::ReachSomeChanges,
-    Word::StopAskingDecide,
-    Word::StopAskingFindingsDecide,
-    Word::StopAskingWords,
-    Word::StopAskingSplit,
-    Word::StopAskingPatterns,
-    Word::StopAskingWhich,
-    Word::StopAskingPlaceholder,
-    Word::StopAskingApply,
-    Word::StopAskingPropose,
-    Word::KeepAsking,
-    Word::StopAskingApplied,
-    Word::StopAskingProposed,
-    Word::KeepAskingKept,
-    Word::KeepAskingFailed,
+    Word::HandAreaPropose,
     Word::WhyFindingArea,
     Word::WhyFindingTriager,
     Word::WhyFindingOwner,
@@ -2887,7 +2858,6 @@ const ALL: [Word; 2429] = [
     Word::ReachRules,
     Word::ReachOther,
     Word::ReachFindings,
-    Word::ReachFindingsVerb,
     Word::ReachSet,
     Word::ReachPathSet,
     Word::ReachUnder,
@@ -2964,6 +2934,7 @@ const ALL: [Word; 2429] = [
     Word::HowReachAwayNone,
     Word::HowReachAwayBut,
     Word::HowReachWaitNote,
+    Word::HowReachWritten,
     Word::HowLineWording,
     Word::HowLineRetry,
     Word::HowLineImplementation,
@@ -3751,8 +3722,10 @@ const ALL: [Word; 2429] = [
     Word::HomeWritingMinutes,
     Word::HomeWorkNeedsYou,
     Word::HomeWorkNeedsYouTitle,
+    Word::HomeWorkNeedsYouTitleWithoutFunds,
     Word::HomeWorkStuck,
     Word::HomeWorkStuckTitle,
+    Word::HomeWorkStuckTitleWithoutBudgets,
     Word::HomeWorkFailed,
     Word::HomeWorkFailedTitle,
     Word::HomeWorkRedOnMain,
@@ -3870,6 +3843,7 @@ const ALL: [Word; 2429] = [
     Word::HomeTileClosingTitle,
     Word::HomeTilePausedTitle,
     Word::HomeTileStuckTitle,
+    Word::HomeTileStuckTitleWithoutBudgets,
     Word::HomeTileMoved,
     Word::HomeTileMovedNow,
     Word::HomeTileBatchOne,
@@ -5297,6 +5271,7 @@ impl Word {
             Self::HowReachAwayNone => 5638,
             Self::HowReachAwayBut => 5639,
             Self::HowReachWaitNote => 5640,
+            Self::HowReachWritten => 5657,
             Self::HowLineWording => 5641,
             Self::HowLineRetry => 5642,
             Self::HowLineImplementation => 5643,
@@ -5333,28 +5308,10 @@ impl Word {
             Self::ReachRules => 4329,
             Self::ReachOther => 4330,
             Self::ReachFindings => 9277,
-            Self::ReachFindingsVerb => 9279,
             Self::ReachSet => 4331,
             Self::ReachPathSet => 4332,
             Self::ReachUnder => 4333,
-            Self::StopAsking => 4400,
-            Self::StopAskingRule => 5670,
-            Self::StopAskingFindingsRule => 9280,
-            Self::ReachSomeChanges => 5671,
-            Self::StopAskingDecide => 4401,
-            Self::StopAskingFindingsDecide => 9281,
-            Self::StopAskingWords => 4402,
-            Self::StopAskingSplit => 4403,
-            Self::StopAskingPatterns => 4404,
-            Self::StopAskingWhich => 4405,
-            Self::StopAskingPlaceholder => 4406,
-            Self::StopAskingApply => 4407,
-            Self::StopAskingPropose => 4408,
-            Self::KeepAsking => 4409,
-            Self::StopAskingApplied => 4410,
-            Self::StopAskingProposed => 4411,
-            Self::KeepAskingKept => 4412,
-            Self::KeepAskingFailed => 4413,
+            Self::HandAreaPropose => 4408,
 
             Self::WhyFindingArea => 9250,
             Self::WhyFindingTriager => 9251,
@@ -5917,6 +5874,7 @@ impl Word {
             Self::GoalsMore => 3284,
             Self::Goals => 3252,
             Self::AttentionHeld => 9767,
+            Self::AttentionHeldOnly => 9780,
             Self::AttentionCloseAgain => 11101,
             Self::AttentionCloseRefused => 11102,
             Self::AttentionCloseNames => 11103,
@@ -6233,8 +6191,10 @@ impl Word {
             Self::HomeWritingMinutes => 10262,
             Self::HomeWorkNeedsYou => 10351,
             Self::HomeWorkNeedsYouTitle => 10352,
+            Self::HomeWorkNeedsYouTitleWithoutFunds => 10380,
             Self::HomeWorkStuck => 10353,
             Self::HomeWorkStuckTitle => 10354,
+            Self::HomeWorkStuckTitleWithoutBudgets => 10381,
             Self::HomeWorkFailed => 10355,
             Self::HomeWorkFailedTitle => 10356,
             Self::HomeWorkRedOnMain => 10357,
@@ -6352,6 +6312,7 @@ impl Word {
             Self::HomeTileClosingTitle => 10348,
             Self::HomeTilePausedTitle => 10349,
             Self::HomeTileStuckTitle => 10350,
+            Self::HomeTileStuckTitleWithoutBudgets => 10382,
             Self::HomeTileMoved => 10248,
             Self::HomeTileMovedNow => 10281,
             Self::HomeTileBatchOne => 10269,
@@ -8077,6 +8038,29 @@ fn english_language(
 }
 
 #[cfg(test)]
+mod help_tests {
+    use super::{Segment, Shell, english_language};
+
+    #[test]
+    fn no_shared_phrase_names_a_budgets_help_page() {
+        for shell in [Shell::Browser, Shell::Terminal] {
+            let (_, language) = english_language(1, 256, shell, 513).expect("bounded English");
+            for phrase in &language.phrases {
+                for form in &phrase.forms {
+                    for segment in &form.segments {
+                        if let Segment::Text(text) = segment {
+                            for command in [b"temper help budget".as_slice(), b"temper help weekly-budget"] {
+                                assert!(skein_lib::bytes::find(text, command).is_none(), "{:?}", phrase.id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn english_declarations() -> [(&'static str, u64, u64); 3] {
     let mut most_phrases = 0_u64;
     let mut most_segments = 0_u64;
@@ -8531,6 +8515,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowReachAwayNone => (&[b"They ask even while you\xe2\x80\x99re away."], &[]),
         Word::HowReachAwayBut => (&[b"While you\xe2\x80\x99re away, all but ", b" are decided with the recommended choice and listed."], &[Name]),
         Word::HowReachWaitNote => (&[b"Away or not."], &[]),
+        Word::HowReachWritten => (&[b"Written in .temper/ways.toml; a change there changes it."], &[]),
         Word::HowLineWording => (&[b"wording and names inside a spec"], &[]),
         Word::HowLineRetry => (&[b"retrying or splitting a task"], &[]),
         Word::HowLineImplementation => (&[b"implementation choices a spec leaves open"], &[]),
@@ -8729,6 +8714,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitInDescendant => (&[b"T", b": "], &[Number]),
         Word::MsBandGoal => (&[b"", b": "], &[Name]),
         Word::AttentionHeld => (&[b"Held ", b": ", b"."], &[Name, Name]),
+        Word::AttentionHeldOnly => (&[b"Held ", b"."], &[Name]),
         Word::AttentionCloseAgain => (&[b"Repairing: preparing to check the branch again."], &[]),
         Word::AttentionCloseRefused => (&[b"Repairing: the close check refused the branch."], &[]),
         Word::AttentionCloseNames => (&[b"Repairing: the close check refused the branch: ", b"."], &[Name]),
@@ -9151,8 +9137,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWritingMinutes => (&[b" \xc2\xb7 ", b" min"], &[Number]),
         Word::HomeWorkNeedsYou => (&[b"needs you"], &[]),
         Word::HomeWorkNeedsYouTitle => (&[b"a question, an approval or funds that only you can give."], &[]),
+        Word::HomeWorkNeedsYouTitleWithoutFunds => (&[b"a question or an approval that only you can give."], &[]),
         Word::HomeWorkStuck => (&[b"stuck"], &[]),
         Word::HomeWorkStuckTitle => (&[b"temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it."], &[]),
+        Word::HomeWorkStuckTitleWithoutBudgets => (&[b"temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it."], &[]),
         Word::HomeWorkFailed => (&[b"failed"], &[]),
         Word::HomeWorkFailedTitle => (&[b"one of its goals gave up and ended failed; someone decides whether to retry, drop or change it."], &[]),
         Word::HomeWorkRedOnMain => (&[b"red on main"], &[]),
@@ -9270,6 +9258,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeTileClosingTitle => (&[b"its work is over, and it is settling: its sub-tasks closing, its last effects going out."], &[]),
         Word::HomeTilePausedTitle => (&[b"a person paused it."], &[]),
         Word::HomeTileStuckTitle => (&[b"temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it."], &[]),
+        Word::HomeTileStuckTitleWithoutBudgets => (&[b"temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it."], &[]),
         Word::HomeTileMoved => (&[b"", b" moved ", b" ago"], &[Name, Name]),
         Word::HomeTileMovedNow => (&[b"", b" moved just now"], &[Name]),
         Word::HomeTileBatchOne => (&[b"batch of 1 change"], &[]),
@@ -9937,8 +9926,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ReachRules => (&[b"changes to what reaches you"], &[]),
         Word::ReachOther => (&[b"other decisions"], &[]),
         Word::ReachFindings => (&[b"starting work on findings"], &[]),
-        Word::ReachFindingsVerb => (&[b"start goals for findings"], &[]),
-        Word::ReachPathSet => (&[b"changes to a path set"], &[]),
+        Word::ReachPathSet => (&[b"a path set"], &[]),
         Word::DecidedCountMore => (&[b"Decided for you \xc2\xb7 ", b"+"], &[Number]),
         Word::AllowedDecide | Word::AllowedAway => (&[b"Allowed: ", b"."], &[Name]),
         Word::WhyFindingArea => (&[b"Reached you as ", b"\xe2\x80\x99s owner."], &[Name]),
@@ -9994,24 +9982,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyHeld => (&[b"Reached you because a held task always waits for whoever may release it."], &[]),
         Word::WhyFunds => (&[b"Reached you because money past a budget always waits for you."], &[]),
         Word::ReachSet => (&[b"changes to ", b""], &[Name]),
-        Word::StopAsking => (&[b"Stop asking"], &[]),
-        Word::StopAskingRule => (&[b"Stop asking: let agents decide ", b""], &[Name]),
-        Word::StopAskingFindingsRule => (&[b"Stop asking: let the triager ", b""], &[Name]),
-        Word::ReachSomeChanges => (&[b"some changes to ", b""], &[Name]),
-        Word::StopAskingDecide => (&[b"Let agents decide ", b", then tell you."], &[Name]),
-        Word::StopAskingFindingsDecide => (&[b"Let the triager ", b", then tell you."], &[Name]),
-        Word::StopAskingWords => (&[b"Let agents decide changes to ", b" that are:"], &[Name]),
-        Word::StopAskingSplit => (&[b"Let agents decide changes to ", b", apart from the rest of ", b"."], &[Name, Name]),
-        Word::StopAskingPatterns => (&[b"", b", ", b""], &[Name, Name]),
-        Word::StopAskingWhich => (&[b"Which changes"], &[]),
-        Word::StopAskingPlaceholder => (&[b"fixes that keep the wire format"], &[]),
-        Word::StopAskingApply => (&[b"Apply"], &[]),
-        Word::StopAskingPropose => (&[b"Propose"], &[]),
-        Word::KeepAsking => (&[b"Keep asking"], &[]),
-        Word::StopAskingApplied => (&[b"Applied: the next one is decided and listed. This one still waits for you."], &[]),
-        Word::StopAskingProposed => (&[b"Proposed: it applies once an owner accepts it. This one still waits for you."], &[]),
-        Word::KeepAskingKept => (&[b"It keeps asking. Stop asking comes back in 7 days."], &[]),
-        Word::KeepAskingFailed => (&[b"temper couldn't keep that. Try Keep asking again."], &[]),
+        Word::HandAreaPropose => (&[b"Propose"], &[]),
         Word::ReachUnder => (&[b"", b" under \xe2\x80\x9c", b"\xe2\x80\x9d"], &[Name, Name]),
         Word::HomeDecidedCount => (&[b"Decided for you \xc2\xb7 ", b""], &[Number]),
         Word::HomeDecidedMany => (&[b"", b" things were decided for you."], &[Name]),

@@ -50,6 +50,7 @@ mod times;
 mod toast;
 mod told;
 mod views;
+mod waits;
 mod welcome;
 mod welcome_copy;
 mod words;

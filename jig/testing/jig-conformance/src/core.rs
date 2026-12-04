@@ -303,6 +303,7 @@ pub struct Observer {
     roles: BTreeMap<(u32, u32), r::Scope>,
     decisions_by_role: BTreeMap<(u32, u32), u8>,
     applied: u64,
+    budgets: Option<core::settings::Budgets>,
     projection: Projection,
     activity: BTreeMap<(u64, u64), tasks::ActivityLine>,
     activity_erases: BTreeMap<u64, Vec<(u64, u64)>>,
@@ -395,6 +396,7 @@ impl Observer {
             roles,
             decisions_by_role,
             applied: 0,
+            budgets: None,
             projection: Projection::default(),
             activity: BTreeMap::new(),
             activity_erases: BTreeMap::new(),
@@ -950,6 +952,9 @@ impl Observer {
                         ));
                     }
                 }
+                core::Record::Core(core::CoreRecord::Deployment(header)) => {
+                    self.budgets = Some(header.budgets);
+                }
                 core::Record::People(people::Stored::Roles { project, holdings }) => {
                     self.project_holdings(*project, holdings);
                 }
@@ -1179,14 +1184,17 @@ impl Observer {
                     self.requests.remove(&to);
                 }
             }
-            people::Reply::Outcome(_) => {
+            people::Reply::Outcome(outcome) => {
                 let to = destination(to);
                 if let Some((person, key, seen)) = self.requests.remove(&to) {
                     if let Some(fence) = seen {
                         if self.applied < fence.after {
                             return Err("Seen reply preceded its durable position/forget commit".into());
                         }
-                    } else {
+                    } else if !matches!(outcome, people::Outcome::BudgetsSet { budgets } if self.budgets == Some(*budgets))
+                    {
+                        // A no-op needs the durable header, not a new receipt. A replay of a
+                        // prior switch can differ from the header and still has its receipt.
                         requires.push(r::Receipt::Party(person, key));
                     }
                 }

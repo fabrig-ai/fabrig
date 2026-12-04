@@ -725,7 +725,7 @@ fn roles_fixture(
 }
 
 #[test]
-fn path_sets_and_people_word_the_document_and_rule_card() {
+fn legacy_sets_do_not_condition_the_document_or_rule_card() {
     use temper_protocol_reaches::{Classes, PathSet};
     let (mut domain, env) = roster_fixture(true);
     let classes = Classes {
@@ -759,7 +759,7 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
             .into(),
     );
     let got = read_inputs(&mut domain, &env, PROJECT, READER, &[], None, None);
-    assert_eq!(got.sets, classes.sets);
+    assert!(got.sets.is_empty());
     assert_eq!(got.roles.first().unwrap().holders, 1, "a service holds none");
     assert!(got.roles.first().unwrap().yours);
     assert!(
@@ -767,13 +767,12 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
         "a service cannot sign"
     );
     let doc = read_ways(&mut domain, &env, PROJECT, READER).unwrap();
-    assert_eq!(doc.rules.rows.len(), 1);
-    assert_eq!(doc.rules.rows.first().unwrap().sign_off.as_ref(), b"you");
+    assert!(doc.rules.rows.is_empty(), "the rule is not a condition by path");
     let mut found = false;
     for stop in &doc.own.stops {
         if stop.step == ways::Step::Approve {
             found = true;
-            assert_eq!((stop.words.as_ref(), stop.over.as_ref()), (b"you".as_slice(), b"if protocol core".as_slice()));
+            assert_eq!((stop.words.as_ref(), stop.over.as_ref()), (b"you approve".as_slice(), b"".as_slice()));
         }
     }
     assert!(found);
@@ -781,7 +780,7 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
         let item = ways::Item { kind: 8, scope: PROJECT, number: 1, edit };
         assert!(
             read_inputs(&mut domain, &env, PROJECT, READER, &[item], None, None).sets.is_empty(),
-            "classes items lay over the project's sets"
+            "a classes edit cannot condition a setting's rule"
         );
     }
     people::step(
@@ -819,7 +818,7 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
         panic!("rule answer")
     };
     let ways::View::Rule { card, .. } = view.as_ref() else { panic!("rule card") };
-    assert_eq!(card.facts.first().unwrap().value.as_ref(), b"the branch main, where a change touches protocol core");
+    assert_eq!(card.facts.first().unwrap().value.as_ref(), b"the branch main");
     assert_eq!(card.facts.last().unwrap().value.as_ref(), b"you approve");
 }
 

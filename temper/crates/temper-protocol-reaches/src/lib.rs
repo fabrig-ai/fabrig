@@ -15,14 +15,16 @@ mod generated {
 use alloc::boxed::Box;
 
 mod judgement;
-mod narrowing;
 mod pattern;
 mod record;
 mod table;
 pub use judgement::judge;
-pub use narrowing::{narrowed, offers};
 pub use pattern::{matches, may_match_below, well_formed};
-pub use record::{classes_from, classes_record, largest, reach_from, reach_record, subject_from, subject_record};
+pub(crate) use record::reach_words_to_domain;
+pub use record::{
+    class_subject_to_domain, class_subject_to_record, classes_from, classes_record, largest, reach_from, reach_record,
+    reach_words_to_record, set_name_to_domain, set_name_to_record, subject_from, subject_record,
+};
 #[cfg(test)]
 mod tests;
 
@@ -54,7 +56,7 @@ pub enum Kind {
 pub enum Class {
     Decide,
     Ask,
-    AskAway,
+    MustAsk,
     Wait,
 }
 
@@ -121,7 +123,7 @@ pub struct Ask<'a> {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Reason {
     Kind,
-    Set(u8),
+    Set { number: u8, name: Option<skein_lib::Name<32>> },
     Always,
 }
 
@@ -134,11 +136,5 @@ pub struct Reach {
     pub sets: u8,
     pub matched: u8,
     pub away: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Offer {
-    Decide(Subject),
-    Words(u8),
-    Split(u8),
+    pub words: Option<skein_lib::Name<WORDS_BYTES>>,
 }

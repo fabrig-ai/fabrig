@@ -19,10 +19,10 @@ executor = { agent = "reviewer" }
 contract = "verdict"
 
 [reaches]
-wording = "ask-away"
-retry = "ask-away"
-tests = "ask-away"
-implementation = "ask-away"
-dependency = "ask-away"
-departure = "ask-away"
-findings = "ask-away"
+wording = "must-ask"
+retry = "must-ask"
+tests = "must-ask"
+implementation = "must-ask"
+dependency = "must-ask"
+departure = "must-ask"
+findings = "must-ask"

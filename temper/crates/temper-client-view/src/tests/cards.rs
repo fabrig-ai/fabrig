@@ -69,6 +69,42 @@ fn proposal_titles_head_the_cards_and_funding_is_said_once_in_both_pages() {
 }
 
 #[test]
+fn proposal_cards_leave_no_budget_row_when_budgets_are_off() {
+    use skein_ui::Role;
+    const LABELS: u32 = 4; // Why, Goal, Landing and, only when on, Budget.
+    let page = batch_proposal();
+    let c::ReadValue::Proposal(proposal) = &page else { panic!("batch proposal") };
+    let key = proposal.key;
+    let mut root = fixtures::needs::kinds(&[(c::ObjectKey::Proposal(key), c::Read::Proposal { proposal: key }, page)]);
+    for (budgets, funds) in [(c::Budgets::On, true), (c::Budgets::Off, false)] {
+        fixtures::set_fixture_budgets(&mut root, budgets);
+        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+            let tree = view.tree();
+            let facts = super::inbox::subtree(tree, super::inbox::styled(tree, crate::look::PROPOSAL_FACTS));
+            let mut labels = List::with_capacity(LABELS);
+            for node in facts {
+                if node.role == Role::Term {
+                    labels.push(node.name.as_deref().unwrap()).unwrap();
+                }
+            }
+            let expected: &[&[u8]] =
+                if funds { &[b"Why", b"Goal", b"Landing", b"Budget"] } else { &[b"Why", b"Goal", b"Landing"] };
+            assert_eq!(labels.as_slice(), expected);
+            let drawn = fixtures::nodes_text(facts);
+            for fact in
+                [b"Funding needed: 40".as_slice(), b"Funding left: 120", b"Funding after: 80", b"pool", b"yours"]
+            {
+                assert_eq!(skein_lib::bytes::find(&drawn, fact).is_some(), funds, "{fact:?}");
+            }
+            for kept in [b"Make a goal".as_slice(), b"Agent charter 2", b"robin/tally"] {
+                assert!(skein_lib::bytes::find(&drawn, kept).is_some(), "{kept:?}");
+            }
+            assert!(fixtures::find(tree, Role::Button, b"Accept").is_some());
+        }
+    }
+}
+
+#[test]
 fn a_proposal_kicker_precedes_the_title_in_a_chat_but_not_in_the_inbox() {
     use crate::cards::Place;
     use skein_ui::Role;
@@ -496,7 +532,7 @@ pub(crate) fn proposed_values(
         .push(temper_protocol_reaches::Item {
             subject: temper_protocol_reaches::Subject::Set(1),
             words: Box::default(),
-            class: temper_protocol_reaches::Class::AskAway,
+            class: temper_protocol_reaches::Class::MustAsk,
             act: None,
         })
         .unwrap();
@@ -504,7 +540,7 @@ pub(crate) fn proposed_values(
         .push(temper_protocol_reaches::Item {
             subject: temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Implementation),
             words: b"inside the wasm crate".as_slice().into(),
-            class: temper_protocol_reaches::Class::AskAway,
+            class: temper_protocol_reaches::Class::MustAsk,
             act: None,
         })
         .unwrap();

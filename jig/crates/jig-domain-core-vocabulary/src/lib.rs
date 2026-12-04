@@ -127,6 +127,8 @@ pub struct Config {
     pub build: Box<str>,
     /// Identity committed with the first decision.
     pub deployment: [u8; 16],
+    /// A fresh deployment starts with this switch; a restored row keeps its own.
+    pub budgets: jig_domain_contract::settings::Budgets,
     /// Deterministic task scheduling seed.
     pub seed: u64,
     /// Workers share this engine's process and cannot outlive it.

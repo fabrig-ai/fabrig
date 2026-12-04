@@ -51,6 +51,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         Event::Assign { assignment, items } => assign(domain, env, assignment, items, out),
         Event::AssignJob { job, items, spec } => jobs::assign(domain, env, job, items, spec, out),
         Event::Job { owner, event } => jobs::event(domain, env, owner, event),
+        Event::JobOutput { owner, event } => jobs::output::process(domain, env, owner, event),
         Event::Link(host::LinkDown::AssignJob { job }) => {
             jobs::assign(domain, env, job, Err(wire::Undecodable), Err(wire::Undecodable), out);
         }
@@ -413,7 +414,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             }
         }
         host::Request::Job(host::ToJob::OutputTaken { owner }) => {
-            jobs::step(domain, env, tooling::Event::OutputTaken { owner });
+            jobs::output::taken(domain, env, owner);
         }
         host::Request::DeliverJob { owner, workspace, delivery } => {
             jobs::deliver(domain, env, owner, workspace, &delivery);

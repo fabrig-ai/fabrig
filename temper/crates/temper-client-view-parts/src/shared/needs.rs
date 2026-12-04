@@ -51,15 +51,16 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
     let needs = root.pages().needs().needs(inbox, root.forge().approvals());
     let mut prompts = List::with_capacity(u32::try_from(needs.len()).expect("needs fit"));
     let forges = Forges::new();
+    let budgets = super::budgets(root);
     for need in &needs {
         let (object, project, mark, act) = match need {
             Need::Card(card) => {
-                let mark = match ask::read(card, w).kind {
+                let mark = match ask::read(card, w, budgets).kind {
                     ask::Kind::Question => NeedMark::Question,
                     ask::Kind::Funds { .. } => NeedMark::Money,
                     ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => NeedMark::Other,
                 };
-                let act = match for_card(card, w) {
+                let act = match for_card(card, w, budgets) {
                     Some(question) => NeedAct::Answer(question),
                     None => NeedAct::Web,
                 };
@@ -98,7 +99,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
         };
         let why = super::why(root, w, *need);
         prompts
-            .push(NeedPrompt { object, project, mark, line: need_line(need, w), act, since, overdue, why })
+            .push(NeedPrompt { object, project, mark, line: need_line(need, w, budgets), act, since, overdue, why })
             .expect("needs fit");
     }
     prompts.into_boxed()

@@ -27,8 +27,7 @@ The stock catalogue of charters, templates, policies and project settings.
 | kind 2, rule 1 | for every project: every branch of each of its repositories (`branch`, open: `settings-kinds.md`, 1), enforced: CI passed, up to date, and gate 1, an agent's review, blocking, fresh at a clean head; no approvals (`../../draft/archive/stock-ways.md`, 3.1) |
 | kind 3 | number 1, the change's charter: charter 2; number 2, its reviews' charter: charter 4; no number 3, the foreman being retired (`settings-kinds.md`, 1) |
 | kind 6 | none for every project: a change asks no one unless its maker names `up`, the one other route (`../../domain/forge/change/questions.md`, 1) |
-| kinds 7 and 10 | none: both retired (`settings-kinds.md`, 1) |
-| kind 8 | for every project: the stock classes (`../../domain/forge/attention.md`, 6): `wording`, `retry` and `tests` decided and listed, `implementation`, `dependency`, `departure` and `findings` asking, which Away may decide; no path set |
+| kinds 7, 8 and 10 | none: all three retired (`settings-kinds.md`, 1); a project's `.temper/` that names no classes has the stock classes (`../../domain/forge/attention.md`, 6) |
 | a period's span | 7 days, from each project's first period, renewed by the calendar (`../../domain/routing.md`, 7), so policy 1's period spend of 1,944K is a week's. A constant of the stock until `settings.md`, 5's second step, which makes it a setting of temper's, the deployment's |
 
 - **The stock's names** (jig's `domain/engine/settings.md`, 1, Names;

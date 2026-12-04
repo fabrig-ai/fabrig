@@ -440,6 +440,26 @@ pub fn me(me: &contract::Me, json: bool, limits: &Limits, vocabulary: &dyn Parts
     document::print(document::Document::Me(me), json, limits, vocabulary)
 }
 #[must_use]
+pub(crate) fn budgets(budgets: contract::Budgets, json: bool, limits: &Limits, vocabulary: &dyn Parts) -> Printed {
+    document::print(document::Document::Budgets(budgets), json, limits, vocabulary)
+}
+fn budgets_word(budgets: contract::Budgets) -> &'static [u8] {
+    match budgets {
+        contract::Budgets::On => b"on",
+        contract::Budgets::Off => b"off",
+    }
+}
+fn budgets_text(budgets: contract::Budgets, out: &mut Text) {
+    out.put(b"budgets ");
+    out.put(budgets_word(budgets));
+}
+fn budgets_json(budgets: contract::Budgets, out: &mut Encoder) {
+    out.object_start();
+    out.key(b"budgets");
+    out.string(budgets_word(budgets));
+    out.object_end();
+}
+#[must_use]
 pub fn read(
     page: &Readout,
     client: &Client,

@@ -205,6 +205,9 @@ impl Caller {
             self.commands.push_back(Command::new(&[b"sign-out"]));
         }
         self.commands.push_back(Command::sign_in(link));
+        if crate::stories::held_change() && crate::stories::first_start() {
+            self.commands.push_back(Command::new(&[b"deployment", b"budgets", b"on", b"--key", b"world-budgets"]));
+        }
         if crate::stories::first_start() {
             let (kind, file): (&[u8], &[u8]) =
                 if hooked { (b"forgejo", b"/setup/forge.tokens") } else { (b"forgejo-admin", b"/setup/admin.token") };

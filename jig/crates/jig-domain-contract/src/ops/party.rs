@@ -130,6 +130,9 @@ pub enum Outcome {
     SettingsChanged {
         revision: u32,
     },
+    BudgetsSet {
+        budgets: crate::settings::Budgets,
+    },
     /// Live agent tasks moved to the newest, and those that finish on their revision (domain/engine/settings.md, 4).
     MovedToNewest {
         newest: u32,
@@ -419,6 +422,7 @@ impl Outcome {
             | Self::VisibilitySet { .. }
             | Self::SettingsChanged { .. }
             | Self::MovedToNewest { .. }
+            | Self::BudgetsSet { .. }
             | Self::EscalationDecided { .. }
             | Self::AccountSignInStarted { .. }
             | Self::AccountSignedOut { .. }
@@ -476,6 +480,7 @@ impl Outcome {
             | Self::VisibilitySet { .. }
             | Self::SettingsChanged { .. }
             | Self::MovedToNewest { .. }
+            | Self::BudgetsSet { .. }
             | Self::EscalationDecided { .. }
             | Self::AccountSignInStarted { .. }
             | Self::AccountSignedOut { .. }

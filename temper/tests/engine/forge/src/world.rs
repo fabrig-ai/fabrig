@@ -2382,6 +2382,15 @@ impl World {
                     };
                     self.step_top(top::Event::PlaceChosen { request, place: Some(place), git_program: None });
                 }
+                top::Request::JudgeChange { task } => {
+                    self.top.judge_change(
+                        &self.env,
+                        task,
+                        jig_domain_contract::settings::Budgets::On,
+                        &mut self.top_out,
+                    );
+                    self.check_queue_count();
+                }
                 top::Request::LandingReady { task } => {
                     self.top.decide_landing(&self.env, task, true, &mut self.top_out);
                     self.check_queue_count();

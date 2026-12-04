@@ -387,7 +387,7 @@ mod set;
 fn the_coordinator_prioritizes_relayed_questions() {
     let set = crate::stock::charter_set();
     assert!(set.goal.unwrap().contains("read your report note and the task tree first"));
-    assert!(set.coordinator.unwrap().contains("answer or defer before you go on with anything else"));
+    assert!(set.coordinator.unwrap().contains("answer before you go on with anything else"));
     assert!(set.coordinator.unwrap().contains("in the answer form naming its question"));
 }
 
@@ -425,14 +425,14 @@ fn the_implementer_leaves_failures_in_work_it_started_from() {
 }
 
 #[test]
-fn the_goal_defers_questions_it_cannot_answer_yet() {
+fn the_goal_answers_only_settled_choices() {
     let engine = engine(&generated());
     let coordinator = engine.charters.iter().find(|charter| charter.number == 5).unwrap();
     let part = coordinator.parts.iter().find(|part| part.on.contains(jig_domain_tasks::Reasons::QUESTION)).unwrap();
     assert!(part.on.contains(jig_domain_tasks::Reasons::FIRST));
     let words = core::str::from_utf8(&part.instructions).unwrap();
     assert!(words.contains(
-        "defer it, with `message`'s `defer` form\n  to its asker, naming what you wait for (the answer to the question you\n  passed up, a task, or a time) and why. Never leave a question open without\n  answering or deferring it."
+        "Never answer what you have not settled; an unresolved choice of your person's parks only what it names."
     ));
 }
 
@@ -445,9 +445,9 @@ fn the_coordinator_waits_for_started_from_dependencies_before_answering() {
     assert!(words.contains("`after` permits starting from checked, unlanded work,\n  named by `[Started from …]`"));
     assert!(words.contains("Failures there belong to that dependency, not a red\n  to record"));
     assert!(words.contains("If delivery passes, answer: leave it under `## Left`"));
-    assert!(words.contains("If refused,\n  defer the question until the dependency ends; answer only once it lands"));
-    assert!(words.contains("The engine relays your answer at once to the producer that started from it"));
-    assert!(words.contains("its next run first merges g's landing tip, then delivers"));
+    assert!(words.contains("If refused,\n  `subscribe` to the dependency; answer only once it lands"));
+    assert!(words.contains("The engine relays your\n  answer at once to the producer that started from it"));
+    assert!(words.contains("its next run first merges\n  g\'s landing tip, then delivers"));
 }
 
 #[test]
@@ -529,9 +529,7 @@ fn ask_temper_is_charter_11_and_template_5() {
     assert_eq!(charter.policy.instructions.as_ref(), ASK_INSTRUCTIONS.as_bytes());
     let words = core::str::from_utf8(&charter.policy.instructions).unwrap();
     assert!(words.contains(temper_engine_smith::ADDRESSES));
-    assert!(
-        words.contains("project-classes: what agents decide for a person and what asks them, by kind and by path set.")
-    );
+    assert!(words.contains("What reaches a person is written in `.temper/ways.toml`, by kind and by path set."));
     ask_design_first_rules(words);
     assert!(words.len() <= 10_240, "Ask temper's instructions fit draft/ask-temper.md, 4.1's 10 KB");
     for heading in [
@@ -969,12 +967,12 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
         .split("\n\n")
         .find(|paragraph| paragraph.starts_with("**Asking your requester.**"))
         .expect("goal's asking paragraph");
-    assert!(asking.contains("(see settings project-classes). Write its question in one sentence, the situation as a person reads it, and each option in one line; commits, figures and task or pull numbers go in its why. On Decided, carry on with it and ask no one; on Ask, ask as the answer says."));
+    assert!(asking.contains("(a way's `[[reaches.narrow]]` or `[defaults.reaches]` in `.temper/ways.toml`). Write its question in one sentence, the situation as a person reads it, and each option in one line; commits, figures and task or pull numbers go in its why. On Decided, carry on with it and ask no one; on Ask, ask as the answer says."));
     assert!(goal.contains("`decide_escalation`, which passes an escalation up"));
     for words in [
         "Before you ask anything, call `decided`",
         "the question, its options, the one you'd take, why, its kind, the paths",
-        "see settings project-classes",
+        "where an item with words of your work's classes covers it",
         "other for what fits none of the eleven",
         "On Decided, carry on with it and ask no one; on Ask, ask as the answer says.",
         "If you're told a decision was overturned, ask it with `message`",
@@ -1701,9 +1699,10 @@ fn the_coders_words_preserve_both_sides_in_repairs_and_resolutions() {
 #[expect(clippy::too_many_lines, reason = "each setting kind is checked against its admission bounds")]
 fn kinds_are_declared_with_their_bounds() {
     const CONNECTOR: u16 = 5;
-    // Two list lengths, twenty 128-byte items (each with an act option tag),
-    // one extra byte for the Repair tag in the largest table, and six 553-byte path sets.
-    const CLASSES_BYTES: u32 = 8 + 20 * 128 + 1 + 6 * 553;
+    // Two list lengths, one 129-byte findings item with Repair, nineteen
+    // 132-byte set items (128 plus the empty ReachSet name's length),
+    // and six 553-byte path sets.
+    const CLASSES_BYTES: u32 = 8 + 129 + 19 * 132 + 6 * 553;
     use jig_domain_core::settings::{Kind, KindScope};
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();

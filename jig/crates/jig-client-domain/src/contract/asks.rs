@@ -106,6 +106,7 @@ pub enum Ask {
     ChangeSettings(super::ChangeSettings),
     ChangeModel(super::ChangeModel),
     MoveToNewest(super::MoveToNewest),
+    SetBudgets(super::SetBudgets),
     /// Admit and create a batch together.
     Create {
         project: u32,
@@ -320,6 +321,7 @@ pub enum Outcome {
     },
     SettingsChanged(super::OutcomeSettingsChanged),
     MovedToNewest(super::OutcomeMovedToNewest),
+    BudgetsSet(super::OutcomeBudgetsSet),
     /// Whole committed owner facts, without inferred names or explanations.
     Document(super::DocumentOutcome),
     /// A named thing was made.

@@ -234,6 +234,7 @@ pub fn named(ask: &Ask) -> Vec<(Object, Revision)> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::SetPool { .. } => Vec::new(),

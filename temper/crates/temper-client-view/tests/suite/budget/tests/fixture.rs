@@ -692,6 +692,7 @@ impl Project {
                     sets: 0,
                     matched: 0,
                     away: false,
+                    words: Box::default(),
                 },
                 facts: Some(f::DecidedTask {
                     title: format!("Decided task {number}").into_bytes().into(),

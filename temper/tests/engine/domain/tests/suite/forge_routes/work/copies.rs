@@ -1235,7 +1235,10 @@ const COPY_WATCH: Token = Token::new(0x4e33);
 const COPY_START: u8 = 181;
 
 fn start_watched_chat() -> (World, u64) {
-    let mut world = world();
+    start_watched_chat_in(world())
+}
+
+fn start_watched_chat_in(mut world: World) -> (World, u64) {
     host_stock(&mut world);
     let (task, _, _) = started(begin_chat(&mut world, COPY_START, chat_request()), b"chat");
     (world, task)

@@ -91,10 +91,10 @@ browser without a sign-in. Follow a task to
 
 Expect: the project's name and its goals and tasks in a tree. Each row
 shows the goal's or task's identity and title, then its phase and for how
-long. A goal's row shows its spend, never a task's, and no budget:
-"running · for 14 minutes · 126 spent". An ended row says how it ended
-and how long ago: "landed · 2 hours ago · 126 spent". A goal reads
-"landed", "failed" or "ended"; a task reads "done", "failed" or "ended".
+long: "running · for 14 minutes". An ended row says how it ended and how
+long ago: "landed · 2 hours ago". A goal reads "landed", "failed" or
+"ended"; a task reads "done", "failed" or "ended". No row shows spend or
+a budget.
 
 The board says: "Work that ended before this project went public, or
 before temper last restarted, isn't shown." Goals that ended before the

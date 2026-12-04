@@ -138,7 +138,7 @@ fn its_answers_read_as_the_design_says() {
         (None, Some((Kind::Money, Class::Wait, Reason::Kind, true)), "money always waits for your person"),
         (
             None,
-            Some((Kind::Implementation, Class::AskAway, Reason::Kind, true)),
+            Some((Kind::Implementation, Class::MustAsk, Reason::Kind, true)),
             "implementation asks your person, even when away",
         ),
         (
@@ -148,15 +148,23 @@ fn its_answers_read_as_the_design_says() {
         ),
         (
             None,
-            Some((Kind::Wording, Class::AskAway, Reason::Set(2), true)),
-            "changes to path set 2 ask your person, even when away",
+            Some((
+                Kind::Wording,
+                Class::MustAsk,
+                Reason::Set {
+                    number: 2,
+                    name: skein_lib::Name::new(b"schemas", skein_lib::Grammar::LowercaseDigitsHyphen),
+                },
+                true,
+            )),
+            "changes to schemas ask your person, even when away",
         ),
         (
             None,
-            Some((Kind::Wording, Class::Ask, Reason::Set(1), false)),
+            Some((Kind::Wording, Class::Ask, Reason::Set { number: 1, name: None }, false)),
             "changes to path set 1 ask your person while they are here",
         ),
-        (None, Some((Kind::Wording, Class::AskAway, Reason::Always, true)), "your words say Asks: always"),
+        (None, Some((Kind::Wording, Class::MustAsk, Reason::Always, true)), "your words say Asks: always"),
         (
             None,
             Some((Kind::Wording, Class::Decide, Reason::Kind, false)),
@@ -170,7 +178,7 @@ fn its_answers_read_as_the_design_says() {
     ] {
         let reach = match reach {
             Some((kind, class, reason, away)) => {
-                Some(Reach { kind, class, reason, under: 0, sets: 0, matched: 0, away })
+                Some(Reach { kind, class, reason, under: 0, sets: 0, matched: 0, away, words: None })
             }
             None => None,
         };

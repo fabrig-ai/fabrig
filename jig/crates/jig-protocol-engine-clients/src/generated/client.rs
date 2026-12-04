@@ -3100,6 +3100,22 @@ pub fn me_charter_to_record(value: &jig_domain_core_vocabulary::documents::Frame
     }
 }
 
+#[must_use]
+pub fn budgets_to_record(value: &jig_domain_core_vocabulary::settings::Budgets) -> jig_client_protocol_wire::v44::Budgets {
+    match value {
+        jig_domain_core_vocabulary::settings::Budgets::On => jig_client_protocol_wire::v44::Budgets::On,
+        jig_domain_core_vocabulary::settings::Budgets::Off => jig_client_protocol_wire::v44::Budgets::Off,
+    }
+}
+
+#[must_use]
+pub fn budgets_to_domain(record: jig_client_protocol_wire::v44::Budgets) -> jig_domain_core_vocabulary::settings::Budgets {
+    match record {
+        jig_client_protocol_wire::v44::Budgets::On => jig_domain_core_vocabulary::settings::Budgets::On,
+        jig_client_protocol_wire::v44::Budgets::Off => jig_domain_core_vocabulary::settings::Budgets::Off,
+    }
+}
+
 pub fn live_delegate_to_record(value: &jig_domain_core_vocabulary::documents::LiveDelegate, context: &(&[crate::Model] , &jig_client_protocol_wire::Limits)) -> Result<jig_client_protocol_wire::v44::LiveDelegate, jig_client_protocol_wire::v44::Problem> {
     let jig_domain_core_vocabulary::documents::LiveDelegate { chip: field_000000, takeover_budget: field_000001 } = value;
     Ok(jig_client_protocol_wire::v44::LiveDelegate {

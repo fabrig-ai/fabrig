@@ -89,7 +89,7 @@ pub(super) fn ask(holding: &Holding, hold: Token, repository: u32, phase: Phase,
         Phase::Run { kind, seconds } => {
             let (head, base) = commits(holding, repository);
             let budget = if let Some((budget, _)) = budget(holding, repository) { Some(budget) } else { None };
-            PreMerge::Run { at, kind, head, base, seconds, budget }
+            PreMerge::Run { at, kind, head, base, seconds, budget, member: candidate::hook_member(holding) }
         }
         Phase::Contents { .. } | Phase::Recheck { .. } => unreachable!("git steps use git's lane"),
     };

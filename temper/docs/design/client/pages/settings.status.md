@@ -41,16 +41,14 @@ with a line, its chip in who acts' mark, its lines in `how.html`'s
 words and its small line, "Asks you"'s saying what Away changes; then
 the question route and "Away until". The checks owners ticked are gone,
 `forge::classes` and `WaysRow::Classes` with them: the page has no
-control of kind 8, which changes by a proposal or Stop asking's Apply.
+control of kind 8.
 The domain's
 `parts_and_facts_follow_the_project_rules`, the view's
 `reaches_columns_follow_the_project_table` and
 `limits_focuses_the_section`, the fuzzy suite's
 `what_reaches_you_places_each_subject_once` and
 `parts_and_drawing_follow_only_the_current_facts`, the joint world's
-`what_reaches_a_person_follows_the_classes_away_and_stop_asking`,
-reading the columns before and after Stop asking's Apply, the text
-shell's `settings.txt` golden and the gallery's `how`, `how-approve`,
+`what_reaches_a_person_follows_the_classes_and_away`, the text shell's `settings.txt` golden and the gallery's `how`, `how-approve`,
 `how-reaches` and `night-how-reaches` hold it. Its render check and
 walk follow landing (`../README.md`, section 5, *What reaches you after landing*).
 

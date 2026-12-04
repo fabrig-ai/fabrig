@@ -136,7 +136,7 @@ pub fn main(
                 super::document::seg(b, chat, words, bindings);
             }
             if refused.is_none() {
-                spend(b, task, words);
+                spend(b, root, task, words);
             }
             b.close();
             b.close();
@@ -339,7 +339,7 @@ fn rename<'a>(root: &'a Domain, task: &c::Task) -> Option<&'a chat_name::ChatNam
 fn bar_actions(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words, bindings: &mut Bindings) {
     let Some(chat) = root.pages().chat() else { return };
     if chat.talk().is_some() {
-        spend(b, task, words);
+        spend(b, root, task, words);
         return;
     }
     if rename(root, task).is_none() && chat.renamable(root.client()) {
@@ -819,7 +819,10 @@ fn end_line(b: &mut Builder, value: &[u8]) {
     b.text(Run::Plain, value);
     b.close();
 }
-fn spend(b: &mut Builder, task: &c::Task, words: &Words) {
+fn spend(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words) {
+    if super::budgets(root.pages().me(root.client())) == c::Budgets::Off {
+        return;
+    }
     text(
         b,
         Role::Paragraph,

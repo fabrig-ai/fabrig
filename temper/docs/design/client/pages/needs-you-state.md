@@ -94,7 +94,7 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     where what it names has left them; `needs::Session::shown_all`, the
     shown one, is the open one, else the first, which a phone's pager
     shows (`needs-you.md`, 1, *The pager's card*). `needs::Act::Close`
-    leaves none open, closing the Stop asking offers and an open reply
+    leaves none open, closing an open reply
     with it. A held answer of the open one (a choice, "Send", a finding's
     "Backlog"; *The held send*, below) opens the next in that order, the
     one after it, and none after the last; Undo opens nothing. An act
@@ -211,9 +211,6 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     held for the session as `dismissed` is, from when `me` is first delivered
     while the link is live: a watch refused or ended is kept as such, with no
     rows, and not opened again until the next sign-in.
-  - *Stop asking,* the one open (`needs-you.md`, 1): its card's object,
-    the words typed for a `Words` offer, the act out and its refusal, gone
-    when it closes; and the Keep asking out, by its key, until answered.
 
 ## 2. Open questions
 

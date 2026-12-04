@@ -818,11 +818,20 @@ fn forgetting_erases_replaced_rows_of_older_revisions_only() {
     assert_eq!(d.proposal_settings(2).len(), 3);
 }
 
-fn retired_values() -> [(u32, SizedValue); 2] {
-    [(7, SizedValue { value: Value::Ways, size: 7 }), (10, SizedValue { value: Value::ProjectWords, size: 20 })]
+fn retired_values() -> [(u32, SizedValue); 3] {
+    let classes = temper_protocol_reaches::Classes::default();
+    let size = temper_protocol_reaches::classes_record(&classes)
+        .unwrap()
+        .measure(&temper_client_protocol_wire::v1::CEILINGS)
+        .expect("within ceilings");
+    [
+        (7, SizedValue { value: Value::Ways, size: 7 }),
+        (8, SizedValue { value: Value::Classes(classes), size }),
+        (10, SizedValue { value: Value::ProjectWords, size: 20 }),
+    ]
 }
 
-fn project_values() -> [(u32, SizedValue); 4] {
+fn project_values() -> [(u32, SizedValue); 3] {
     [
         (14, SizedValue { value: Value::ProjectAreas(crate::settings::ProjectAreas { areas: Box::new([]) }), size: 4 }),
         (
@@ -835,16 +844,6 @@ fn project_values() -> [(u32, SizedValue); 4] {
             },
         ),
         (6, SizedValue { value: Value::Questions(temper_engine_domain_forge_change::Route::Up), size: 1 }),
-        (
-            8,
-            SizedValue {
-                value: Value::Classes(temper_protocol_reaches::Classes::default()),
-                size: temper_protocol_reaches::classes_record(&temper_protocol_reaches::Classes::default())
-                    .unwrap()
-                    .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                    .expect("within ceilings"),
-            },
-        ),
     ]
 }
 
@@ -972,10 +971,7 @@ fn project_values_keep_replace_restore_and_propose_as_rules_do() {
         let scope = u32::from(kind != 11);
         let asked = item(kind, scope, 1, Edit::Set(value.clone()));
         d.keep_settings(&env(), 2, None, from_ref(&asked), &mut out);
-        if let Value::Classes(classes) = &value.value {
-            assert_eq!(d.project_classes(1), *classes);
-            assert_eq!(d.project_classes(2), stock);
-        }
+        assert_eq!(d.project_classes(1), stock, "a stored setting does not shape judgement");
         assert_eq!(d.judge_settings(&BOUNDS, from_ref(&asked)).as_ref(), &[Judged::Same]);
         d.keep_settings(&env(), 3, None, &[item(kind, scope, 1, Edit::Remove)], &mut out);
         assert_eq!(d.project_classes(1), stock);

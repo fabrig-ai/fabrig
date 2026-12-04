@@ -321,7 +321,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         renaming: rename.is_some(),
         talk_name,
         talk_session: match talking {
-            Some(talking) => super::talk::session(talking, words, wall),
+            Some(talking) => super::talk::session(root, talking, words, wall),
             None => None,
         },
         tick: match talking {

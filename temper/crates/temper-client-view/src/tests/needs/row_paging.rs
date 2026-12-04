@@ -208,7 +208,7 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>) -> u32 {
     pages
 }
 fn paged() -> d::Domain {
-    let (mut root, _, _, _, _, _, _, standing, _) = f::root_at_with_classes(
+    let (mut root, _, _, _, _, _, _, standing, _) = f::root_at_with_values(
         Address::Settings { project: f::PROJECT },
         &limits(),
         b"Shop",
@@ -217,7 +217,6 @@ fn paged() -> d::Domain {
         None,
         Some(&[]),
         true,
-        None,
     );
     let mut out = Queue::uncapped();
     event(

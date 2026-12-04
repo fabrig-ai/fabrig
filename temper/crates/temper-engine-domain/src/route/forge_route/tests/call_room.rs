@@ -22,9 +22,7 @@ const BASE: [u8; 32] = [4; 32];
 const RIGHT: Token = Token::new(501);
 
 fn step(domain: &mut Domain, env: &Env<Limits>, event: forge::Event) -> Queue<forge::Request> {
-    let mut out = Queue::uncapped();
-    forge::step(&mut domain.forge, &env.with(env.limits.forge), event, &mut out);
-    out
+    super::step_and_judge_change(domain, env, event)
 }
 
 fn fixture(full: bool) -> (Domain, Env<Limits>, CallKey) {

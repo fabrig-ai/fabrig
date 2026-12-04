@@ -6,6 +6,7 @@ use crate::work_members::{self, Inputs, Making};
 use crate::work_tools;
 use alloc::boxed::Box;
 use jig_domain_contract::procedures::Delegate;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Decimal, Env, List, bytes};
 use temper_engine_domain_boundary::{ChangeCall, ChangeLlm, StartCall};
@@ -142,9 +143,10 @@ pub fn spend(
     settings: &temper_engine_domain_settings::work::WorkSettings,
     context: &tasks::DelegationContext,
     count: u32,
+    budgets: Budgets,
 ) -> Result<u64, ChangeRefused> {
-    let spend = proc_change::change_batch_spend(context, count)?;
-    if spend <= settings.minimum_spend() {
+    let spend = proc_change::change_batch_spend(context, count, budgets)?;
+    if budgets == Budgets::On && spend <= settings.minimum_spend() {
         return Err(ChangeRefused::Refusal(tasks::Refusal::Funding));
     }
     Ok(spend)

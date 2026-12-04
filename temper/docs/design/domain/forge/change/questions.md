@@ -647,9 +647,10 @@ rest of the branch lands while a sign-off waits a night
   It names, too, the goal the change was made under, the outermost goal
   above its task, if any, for that goal's page to show it, and, for the
   row's approval, `sets`: each set of its rule the change touches, by
-  number in order, `ApprovalSet { number, name }`, its name the project's
-  classes' as the forge holds them (`../attention.md`, 6), empty for a number
-  the classes hold no set at; none for a rule naming no set. The client
+  number in order, `ApprovalSet { number, name }`, its name empty, since
+  no table holds a set for a setting's rule
+  (`../../../protocol/configuration/settings-kinds.md`, 1); none for a
+  rule naming no set. The client
   says them on the card (`../../../client/forge/README.md`, 4.1). It carries
   the size the forge's part gives, each count kept in 32 bits as the row's other
   counts are, one past 4294967295 kept at it and the size marked cut, so

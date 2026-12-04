@@ -1,7 +1,7 @@
 //! Restart waiters judge only their repositories (domain/forge/catching-up.md, 2 and 4).
 use super::{
-    Domain, Env, FreshStep, Limits, List, Name, Queue, Request, claim, continue_release_once, decide_step, emit,
-    finish_release_outcome, fresh_reads_in, repository_fresh, step_verified, take_entry, wake_once,
+    Domain, Env, Limits, List, Name, Queue, Request, claim, continue_release_once, emit, finish_release_outcome,
+    fresh_reads_in, repository_fresh, take_entry, wake_once,
 };
 use skein_forge::api::Repository;
 
@@ -131,25 +131,14 @@ pub(super) fn wake(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         crate::follows::fresh(d, repository, out);
     }
 
-    let mut steps = List::with_capacity(d.fresh_steps.capacity());
     for (task, _) in &d.fresh_steps {
         if change_fresh(d, *task) {
-            steps.push(*task).expect("parked changes");
-        }
-    }
-    for task in steps.into_boxed() {
-        let step = d.fresh_steps.remove(&task).expect("collected parked step");
-        d.fresh_waits.remove(&task);
-        if !d.stopping {
-            match step {
-                FreshStep::Gather(pending) => decide_step(d, env, *pending, out),
-                FreshStep::Verified { merge, heard } => step_verified(d, env, task, merge, *heard, out),
-            }
+            super::offer_ready_judgement(*task, out);
         }
     }
     let mut waiting = List::with_capacity(d.fresh_waits.capacity());
     for (task, repositories) in &d.fresh_waits {
-        if all_fresh(d, repositories) {
+        if !d.fresh_steps.contains_key(task) && all_fresh(d, repositories) {
             waiting.push(*task).expect("parked procedures");
         }
     }

@@ -129,6 +129,11 @@ pub enum Event {
         owner: Token,
         event: tooling::Event,
     },
+    /// A process that belongs to a job, including one in workspace preparation.
+    JobOutput {
+        owner: Token,
+        event: ProcessOutput,
+    },
     /// A preparatory hook has drained all its IO.
     PreMerge {
         hold: Token,
@@ -413,10 +418,20 @@ pub enum Request {
     },
 }
 
-/// The names and bounds of a merge job while its checkout is being prepared.
+/// A job's process stream, independent of the job's result and diagnostic tail.
+#[derive(PartialEq, Eq, Debug)]
+pub enum ProcessOutput {
+    Began { label: Box<[u8]>, wall: skein_lib::Wall },
+    Read { pipe: jig_domain_link::OutputPipe, bytes: Box<[u8]>, at: Time },
+    Ended { ending: jig_domain_link::OutputEnding, wall: skein_lib::Wall },
+    EndUnobserved,
+}
+
+/// The job names and bounds for a hook in workspace preparation.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PreMergeJob {
     pub hold: Token,
+    pub owner: Token,
     pub run: Token,
     pub attempt: Token,
     pub ceiling: u32,

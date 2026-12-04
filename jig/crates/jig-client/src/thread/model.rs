@@ -171,6 +171,7 @@ impl Thread {
                 | Outcome::Account(_)
                 | Outcome::SettingsChanged(_)
                 | Outcome::MovedToNewest(_)
+                | Outcome::BudgetsSet(_)
                 | Outcome::Restored { .. },
             )
             | Answer::Refused { .. } => None,

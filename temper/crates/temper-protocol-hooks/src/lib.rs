@@ -358,6 +358,12 @@ pub fn hook_path(command: &[u8]) -> Option<(&[u8], &[u8])> {
     if repository.is_empty() || !path.starts_with(HOOK_DIR) { None } else { Some((repository, path)) }
 }
 
+/// The hook's name as it appears in diagnostics and job output.
+#[must_use]
+pub fn hook_label(path: &[u8]) -> Box<[u8]> {
+    bytes::concat(&[b"hook `", &one_line(path), b"`"])
+}
+
 /// The one-line tail of a command that could not run its hook.
 #[must_use]
 pub fn hook_failure(path: &[u8], why: &[u8]) -> Box<[u8]> {

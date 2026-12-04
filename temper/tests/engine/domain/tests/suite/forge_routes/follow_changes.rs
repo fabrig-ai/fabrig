@@ -365,17 +365,17 @@ fn configured_follow(start: s::FollowStart, passes: u32, gate: Gate, cued: bool)
     world
 }
 fn unaccepted_follow(passes: u32, gate: Gate, cued: bool, context: bool) -> World {
-    unaccepted_follow_with_tables(passes, gate, cued, context, false, None)
+    unaccepted_follow_with_tables(passes, gate, cued, context, FollowTables::default())
 }
-fn unaccepted_follow_with_tables(
-    passes: u32,
-    gate: Gate,
-    cued: bool,
-    context: bool,
+#[derive(Clone, Copy, Default)]
+struct FollowTables {
     tiny: bool,
     message_bytes: Option<u32>,
-) -> World {
-    unaccepted_follow_with_files(passes, gate, cued, context, tiny, message_bytes, &[])
+    budgets_on: bool,
+}
+
+fn unaccepted_follow_with_tables(passes: u32, gate: Gate, cued: bool, context: bool, tables: FollowTables) -> World {
+    unaccepted_follow_with_files(passes, gate, cued, context, tables, &[])
 }
 
 fn unaccepted_follow_with_files(
@@ -383,10 +383,10 @@ fn unaccepted_follow_with_files(
     gate: Gate,
     cued: bool,
     context: bool,
-    tiny: bool,
-    message_bytes: Option<u32>,
+    tables: FollowTables,
     files: &[raw::File],
 ) -> World {
+    let FollowTables { tiny, message_bytes, budgets_on } = tables;
     let mut world = World::configured_limits(
         true,
         true,
@@ -449,6 +449,9 @@ fn unaccepted_follow_with_files(
         world.fake_env.limits.limits.workflow_runs = 64;
     }
     world.fake = fake::Domain::new(&world.fake_env.limits, 71);
+    if budgets_on {
+        world = world.with_budgets_on();
+    }
     world.sign_in();
     if !files.is_empty() {
         world.fake_env.limits.limits.content_bytes = 2048;

@@ -980,6 +980,38 @@ fn behind_with_unanswered_reads_chats_claims_no_empty() {
 }
 
 #[test]
+fn chats_rows_keep_delegates_but_no_spend_or_empty_detail_with_budgets_off() {
+    let mut page = fixtures::ReadPage::new(temper_client_domain::Address::Chats { filter: ChatsFilter::All });
+    let live = timed(9, 90, None);
+    let mut ended = timed(8, 200, Some(40));
+    ended.flags.retention = Retention::ForgottenOnceRead;
+    page.live_chats(&[live]);
+    page.closed(&[ended]);
+    for budgets in [Budgets::On, Budgets::Off] {
+        fixtures::set_budgets(&mut page.root, page.me.unwrap(), budgets);
+        for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
+            let tree = view.tree();
+            assert!(fixtures::find(tree, Role::Link, b"T8").is_some());
+            assert!(fixtures::find(tree, Role::Link, b"T9").is_some());
+            let expected: &[&[u8]] = match budgets {
+                Budgets::On => &["7 spent · 3 delegates".as_bytes(), b"7 spent"],
+                Budgets::Off => &[b"3 delegates"],
+            };
+            let mut shown = List::uncapped();
+            for (index, node) in tree.nodes().iter().enumerate() {
+                if node.styles.as_slice().contains(&crate::look::DETAILS) {
+                    shown.push(fixtures::node_text(tree, index)).unwrap();
+                }
+            }
+            assert_eq!(shown.as_slice().len(), expected.len());
+            for (said, expected) in shown.iter().zip(expected) {
+                assert_eq!(said.as_ref(), *expected);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_lost_closed_read_keeps_the_closed_rows() {
     let mut page = fixtures::ReadPage::new(temper_client_domain::Address::Chats { filter: ChatsFilter::All });
     let ended = timed(8, 0, Some(0));

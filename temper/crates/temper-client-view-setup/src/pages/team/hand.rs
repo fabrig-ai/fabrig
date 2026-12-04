@@ -6,6 +6,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
     Domain,
@@ -49,7 +50,10 @@ pub fn sheet(b: &mut Builder, root: &Domain, open: &Open, w: &Words, bindings: &
     } else {
         areas(b, root, open, w, bindings);
         roles(b, open, w, bindings);
-        if open.stock.is_some() {
+        if open.stock.is_some()
+            && let Some(me) = root.pages().me(root.client())
+            && me.budgets == Budgets::On
+        {
             budget(b, root, open, w, bindings);
         }
     }
@@ -216,7 +220,7 @@ fn foot(b: &mut Builder, open: &Open, w: &Words, bindings: &mut Bindings) {
     let send = if open.give.is_none() && open.role.is_none() && open.stock.is_none() {
         Word::HandAsk
     } else if !open.apply {
-        Word::StopAskingPropose
+        Word::HandAreaPropose
     } else if open.give.is_some() {
         if plural { Word::GiveSendMany } else { Word::GiveSend }
     } else {

@@ -397,20 +397,21 @@ fn entry(
             return;
         }
         if crate::cards::proposal::settings(b, root, card, words, bindings, false) {
-            super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+            super::needs::why_line(b, root, words, needs::Need::Card(card));
             b.close();
             return;
         }
-        body(b, page, words);
+        let budgets = crate::shared::budgets(root);
+        body(b, page, words, budgets);
         crate::cards::proposal_reason(b, page);
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
-        if has_facts(page) {
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
+        if has_facts(page, budgets) {
             let proposal = crate::cards::proposal_has_rows(page);
             if !proposal {
                 b.open(Role::Slot);
                 b.style(look::DETAILS);
             }
-            crate::confirm::facts_at(b, page, words, rows, crate::cards::Place::Inbox);
+            crate::confirm::facts_at(b, page, words, rows, crate::cards::Place::Inbox, budgets);
             if !proposal {
                 b.close();
             }
@@ -425,7 +426,7 @@ fn entry(
         }
     } else if !update {
         crate::confirm::card_controls(b, root, card, words, bindings);
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
     } else if update && let Some(task) = source_task(card.object) {
         b.open(Role::Heading { level: 3 });
         b.style(look::TITLE);
@@ -526,7 +527,7 @@ fn row_entry(
     }
     b.close();
     if let Some(card) = card {
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
     }
     control(
         b,
@@ -572,7 +573,7 @@ pub(crate) fn card_name(root: &Domain, object: ObjectKey, kind: Word, words: &Wo
         None => kind,
     }
 }
-fn has_facts(page: &ReadValue) -> bool {
+fn has_facts(page: &ReadValue, budgets: jig_client::contract::Budgets) -> bool {
     let proposal = match page {
         ReadValue::Proposal(_) => true,
         ReadValue::Task(task) => task.hold.is_some(),
@@ -602,7 +603,7 @@ fn has_facts(page: &ReadValue) -> bool {
         | ReadValue::Notes(_)
         | ReadValue::Deployment(_) => false,
     };
-    let decision = jig_client::facts::decision(Some(page), jig_client::contract::ActKind::Accept);
+    let decision = crate::cards::decision_facts(Some(page), jig_client::contract::ActKind::Accept, budgets);
     proposal || decision.dangerous || decision.effect.is_some() || !decision.funding.is_empty()
 }
 fn title(b: &mut Builder, value: &[u8]) {
@@ -613,7 +614,7 @@ fn title(b: &mut Builder, value: &[u8]) {
     b.text(Run::Plain, &value);
     b.close();
 }
-fn body(b: &mut Builder, page: &ReadValue, words: &Words) {
+fn body(b: &mut Builder, page: &ReadValue, words: &Words, budgets: jig_client::contract::Budgets) {
     match page {
         ReadValue::Words(message) => {
             text(b, Role::Paragraph, message.words.bytes());
@@ -630,19 +631,16 @@ fn body(b: &mut Builder, page: &ReadValue, words: &Words) {
 
         ReadValue::Escalation(held) => {
             title(b, held.task.chip.title.bytes());
-            if let Some(hold) = &held.task.hold
-                && hold.reason == jig_client::contract::HoldCategory::Budget
-            {
-                let numbers = held.task.budget.numbers;
+            if let Some(numbers) = crate::common::ask::funds(&held.task, budgets) {
                 text(
                     b,
                     Role::Paragraph,
                     &words.say(Word::NeedsFundsUsed, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]),
                 );
                 crate::cards::specification_words(b, &held.task.spec, words, false);
-                crate::cards::hold(b, held.task.chip.task, &hold.reason, words);
+                crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, words, budgets);
             } else {
-                text(b, Role::Paragraph, &crate::shared::hold_sentence(Some(&held.task), words));
+                text(b, Role::Paragraph, &crate::shared::hold_sentence(Some(&held.task), words, budgets));
                 crate::cards::specification_words(b, &held.task.spec, words, false);
             }
         }

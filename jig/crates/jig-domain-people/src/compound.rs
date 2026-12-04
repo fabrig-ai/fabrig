@@ -22,6 +22,7 @@ pub(crate) fn allowed(op: &Op) -> bool {
         | Op::Introduce { .. }
         | Op::Measure { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::MarkRead { .. }
         | Op::Seen { .. }

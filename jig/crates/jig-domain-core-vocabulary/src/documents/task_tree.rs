@@ -506,12 +506,9 @@ pub fn budget(row: &tasks::TaskRecord) -> BudgetLine {
 pub fn budget_figures(numbers: tasks::Numbers, funder: tasks::Funder, deadline: Option<Wall>) -> BudgetLine {
     let left = numbers
         .budget
-        .checked_sub(numbers.spent)
-        .expect("spend within allotment")
-        .checked_sub(numbers.spent_below)
-        .expect("settled spend within allotment")
-        .checked_sub(numbers.reserved)
-        .expect("reservations within remaining allotment");
+        .saturating_sub(numbers.spent)
+        .saturating_sub(numbers.spent_below)
+        .saturating_sub(numbers.reserved);
     BudgetLine { numbers, left, funder, deadline }
 }
 

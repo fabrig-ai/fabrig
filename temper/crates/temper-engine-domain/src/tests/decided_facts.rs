@@ -76,6 +76,7 @@ impl World {
                             sets: 0,
                             matched: 0,
                             away: false,
+                            words: None,
                         },
                         answered: None,
                         suggestion: None,

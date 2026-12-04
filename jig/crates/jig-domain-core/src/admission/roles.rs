@@ -42,7 +42,7 @@ impl Core {
             return Err(people::Refusal::NoEscalationHolder);
         }
         let Some(policy) = self.authority.policy(project) else { unreachable!("configured policy") };
-        if self.period_budget(project) > policy.period_spend {
+        if self.budgets_on() && self.period_budget(project) > policy.period_spend {
             return Err(people::Refusal::Authority {
                 proposable: None,
                 lacking: people::Lack::Budget { needs: self.period_budget(project), left: policy.period_spend },

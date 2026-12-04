@@ -23,7 +23,7 @@
     on the world's clock advanced by 31 minutes.
 
 The document (*Away*, *Decided for you*, *Home on any project*, and
-*Needs you*'s *Why it reached you*, *Stop asking* and *Keep asking*),
+*Needs you*'s *Why it reached you*),
 `../forge/records.md`, `goal.md`, 2, `settings.md`, 2 (*What the project shows* and *The card in a chat*'s
 kind 8) and `goal.md`, 3 have no known
 gap in the web client but those below: the whole story's milestone N1,
@@ -32,17 +32,14 @@ watches, at most four projects unfiltered, "+" past them; a row says
 what allowed it from its reach, and Overturn works from Home and Needs
 you; Away shows by the project's classes or an on row; each need's
 reason line comes from its task's newest asked row, its card waiting
-for that document; Stop asking applies or proposes the kit's narrowed
-table; and Keep asking sends the person's
-fact, which holds Stop asking back for 7 days. The domain's and view's
+for that document. The domain's and view's
 tables hold them (`shown_by_classes_or_an_on_row`,
 `why_matches_the_asking_task_and_time_and_waits_for_its_document`,
-`stop_asking_offers_closes_and_sends_the_narrowed_change_or_person_fact`,
+`a_needs_question_has_a_reason_without_acts`,
 `overturned_says_it_asks_again_under_needs_you`), and the joint world's
-`what_reaches_a_person_follows_the_classes_away_and_stop_asking` walks
-`../testing.md`'s story on a filtered Needs you, but not a `money` question
-with Away off, Overturn, the unfiltered page, Keep asking or a member's
-Propose, which the domain's tables hold alone. Its render check and walk
+`what_reaches_a_person_follows_the_classes_and_away` walks
+`../testing.md`'s story on a filtered Needs you, including a `money`
+question while Away is on. Its render check and walk
 follow landing (`../README.md`, section 5).
 
 - **Not yet:** *Needs you*, *Why it reached you*, in the TUI (`../tui/pages/launchpad.md`, 1): its need lines and a need walked by `n` say no reason, though

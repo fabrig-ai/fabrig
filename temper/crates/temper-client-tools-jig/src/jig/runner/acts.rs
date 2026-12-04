@@ -148,6 +148,14 @@ fn immediate(call: &Call, limits: &Limits) -> Option<Prepared> {
             let revision = u32::try_from(number(call, 0).expect("revision argument")).expect("revision fits u32");
             Ok((Request::Ask(c::Ask::MoveToNewest(c::MoveToNewest { revision })), None))
         }
+        rows::SET_BUDGETS_AT => {
+            let budgets = match value(call, 0) {
+                Some(Value::Word(0)) => c::Budgets::On,
+                Some(Value::Word(1)) => c::Budgets::Off,
+                _ => unreachable!("checked budgets switch argument"),
+            };
+            Ok((Request::Ask(c::Ask::SetBudgets(c::SetBudgets { budgets })), None))
+        }
         _ => return None,
     };
     Some(request)

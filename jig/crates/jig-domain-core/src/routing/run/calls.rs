@@ -1046,6 +1046,7 @@ fn decide_act(
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::Seen { .. }
         | Op::PauseWorker { .. }
@@ -1145,6 +1146,7 @@ fn op_tool_kind(op: &Op) -> ToolKind {
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::Seen { .. }
         | Op::PauseWorker { .. }

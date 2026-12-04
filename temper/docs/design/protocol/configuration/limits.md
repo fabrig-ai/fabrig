@@ -196,6 +196,7 @@
   | `root.` | the engine root's own limits, beyond those jig's `engine.limits` sets |
   | `forge.` | `temper-engine-domain-forge`'s `Limits`: `forge.client.`, `forge.change_policy.` and `forge.issue_policy.` for its children, `forge.queue_window_ms`, `forge.sitting_ms` |
   | `checkout.` | `temper-worker-domain-checkout`'s `Limits` |
+  | `output.` | the job capability's bounds on a job's output, `temper-worker-domain-tooling`'s: `output.head_bytes`, `output.tail_bytes` and `output.flush_ms` (`../../domain/worker/output.md`, 7); `output.chunk_bytes` and `output.room_bytes` are jig's (jig's `protocol/channel/output.md`, 2 and 4) |
   | `forge_component.` | the forge component's, its webhooks' listener's and its GitHub App's among them (../forge/README.md, section 6): the owner's, given once for every forge as the component is made (skein's `forge/connection-machines.md`, 1.2), so none is per forge |
   | `git_component.` | the git component's (../git.md, section 8) |
   | `records.` | the engine's routing's: a forge's records and carried values in jig's secrets' store (../credentials.md, 2.1) |

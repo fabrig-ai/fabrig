@@ -24,6 +24,7 @@ pub(super) fn decision(number: u32, at: u64) -> w::Decision {
             sets: 0,
             matched: 0,
             away: false,
+            words: Box::default(),
         },
         facts: Some(w::DecidedTask { title: b"A useful task title".as_slice().into(), milestone: None, ended: None }),
         answered: None,

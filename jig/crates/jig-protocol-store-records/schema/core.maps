@@ -160,6 +160,7 @@ record PartRecord = d::PartRecord
 enum WaitKind = d::waits::WaitKind
 record WaitFloor
 record WaitFloors by hand
+enum Budgets = d::settings::Budgets
 record Deployment = d::Deployment
 record PhaseBytes by hand
 record ChangeBytes by hand

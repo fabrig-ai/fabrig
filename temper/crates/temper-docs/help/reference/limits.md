@@ -198,6 +198,14 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `checkout.rerun_processes` | count | 4 | live | Bounds failing test processes run again by a check; 0 to 16. |
 | `checkout.facts` | count | 256 | next start | Bounds facts kept until the parent drains them; later facts are dropped and counted. |
 
+## output
+
+| Name | Unit | Stock | Applies | Bounds |
+|---|---|---|---|---|
+| `output.head_bytes` | bytes | 8,388,608 | next start | Bounds the first bytes kept from each job process; 0 to 1,073,741,824. |
+| `output.tail_bytes` | bytes | 1,048,576 | next start | Bounds the last bytes kept after the head of each job process; 0 to 67,108,864. |
+| `output.flush_ms` | milliseconds | 1,000 | next start | Bounds the wait from the first byte of a head chunk until it is due; 100 to 60,000 milliseconds. |
+
 ## git_component
 
 | Name | Unit | Stock | Applies | Bounds |

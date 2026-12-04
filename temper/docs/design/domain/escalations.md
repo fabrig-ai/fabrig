@@ -116,7 +116,7 @@ it names as the repair, lets one `repair` of them start on that answer
   decision, the asked row `decided` would have written
   (`forge/attention.md`, section 5): its task the caller, its question
   the escalation's, its reach the judgement's. So the card says why it
-  reached the person and offers Stop asking. Where the project's rows
+  reached the person. Where the project's rows
   leave no room, no row is written and the escalation is still made.
   With `decision`, or by a party, no class is judged and no row
   written: a group whose `decided` call asked has its row already.

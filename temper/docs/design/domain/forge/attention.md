@@ -6,12 +6,14 @@ What is true of a person, kept by the engine so that it holds on every
 device and across restarts, each a `PersonFact`: `ToBegin { project }`, "Skip"
 on that project's "To begin" (`../../draft/to-begin.md`, section 5); and `GoalFrom
 { project, chat, goal, at }`, that the person started goal `goal` from chat `chat`'s
-document, at the client's clock's `at` (`../../client/pages/README.md`); `KeepAsking
-{ project, subject, at }`, that the person pressed Keep asking on a need's reason
-for the item of `subject` (6) at the client's clock's `at`, so that its Stop
-asking is not offered for 7 days (`../../draft/what-reaches-you.md`, section 5);
-and `Ways { project }`, Keep these with no edits on that project's ways,
+document, at the client's clock's `at` (`../../client/pages/README.md`); and
+`Ways { project }`, Keep these with no edits on that project's ways,
 which counts To begin's ways step done (`change/written.md`, 7).
+`KeepAsking { project, subject, at }` is written no more, since a need
+offers no Stop asking (6): its variant and record keep their places on
+the wire and in the store, as a variant has no tombstone (skein's
+`docs/design/data/codec/README.md`, 3), so that a row stored of it is
+restored, read by no one, and erased with its project.
 It owes nothing to the forge: the
 connector keeps it because `Stored` holds every family of temper's, as it does
 `Binding` (`../../protocol/store.md`, section 2).
@@ -25,9 +27,7 @@ connector keeps it because `Stored` holds every family of temper's, as it does
   may dismiss too, having no Home, its rows doing no harm. The core's
   ask names the party, and the root hands the connector the request
   with it. In the decision:
-  - a `KeepAsking` where the party holds one of that project and subject
-    with another `at`: that row erased and the new one saved, the subject
-    `dismissed` marked, answered dismissed;
+  - a `KeepAsking`: answered refused, nothing written;
   - a row held already: answered dismissed, nothing written;
   - the bound reached, all rows' or the party's own (`DISMISSED`, the document's):
     answered too large, nothing written;
@@ -527,7 +527,7 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
   which asks in turn. The root hands over too whether the caller's words
   hold a line `Asks: always`, as `always`.
 - **The judgement,** in the call's decision: 6's `judge` of the
-  project's classes (kind 8, or its stock), the call's `kind`, `paths`
+  project's classes (6), the call's `kind`, `paths`
   and `under`, the party's `Away` row for the task's project on at the
   decision's wall (4), and `always`. A `took` past the options is
   answered ask, whatever the judgement, with no reach and no row.
@@ -580,16 +580,36 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
 
 ## 6. What reaches a person
 
-What an agent may decide for a person, and what reaches them, is one
-setting of a project's, its classes (`../../protocol/configuration/settings-kinds.md`,
-1, kind 8), judged by one pure function that the forge's `decided`
-(5) and the client (`../../client/pages/README.md`) both call: the crate
+What an agent may decide for a person, and what reaches them, is
+written in the project's `.temper/` alone, reviewed as code: each kind's
+class and the path sets' classes (`../../draft/autonomy-dial.md`, 2 and
+3). No setting holds it: kind 8 is retired
+(`../../protocol/configuration/settings-kinds.md`, 1). It is judged by
+one pure function that the forge's `decided` (5) calls: the crate
 `temper-protocol-reaches`, a step crate on `skein-lib` and the client
-wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
+wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 4).
 
+- **The project's classes,** its table, are `.temper/ways.toml`'s at its home's last
+  good revision (`temper-dir.md`, 3), read at each judgement as the floor
+  is (`../ways/README.md`, 3; `../../protocol/way-file.md`, 6):
+  - *its items:* `[defaults.reaches]`'s, else the stock table's;
+  - *its sets:* each of `[[defaults.sets]]` that writes `reaches`,
+    numbered by its place among them all, from 1, with its name and
+    patterns, and one item of its class without words. A set without
+    `reaches` serves the rules by path alone and is no subject.
+  - *with no file:* a project with no home, or whose home's revision
+    holds no `ways.toml`, has the stock table;
+  - *unread:* a project whose home has no good revision read, or whose
+    last good `ways.toml` no longer reads, has the empty table, so every
+    movable kind asks even when away: nothing is decided by a table the
+    forge can't read.
+
+  The same table is the `ways` document's `classes`
+  (`../../client/forge/records.md`), which How work runs draws
+  (`../../client/pages/settings-workflow.md`, 1).
 - **A way's work has classes of its own,** resolved at its start, which
-  stand in for the project's for every decision in that work; the path
-  sets' classes, the fixed waits and Always ask still apply
+  stand in for the project's items for every decision in that work; the
+  project's sets, the fixed waits and Always ask still apply
   (`../ways/README.md`, 8).
 - **The kinds,** `Kind`, named in the asker's call as the draft's table
   names them: `wording`, `retry`, `implementation`, `tests`, `dependency`,
@@ -614,9 +634,11 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
     family, takes the variant in place, its version unmoved and no
     patch written (jig's `protocol/store/layouts.md`).
 - **The classes,** `Class`, strictest last: `Decide`, agents decide, then
-  tell you; `Ask`, asks you, and Away may decide (4); `AskAway`, asks
+  tell you; `Ask`, asks you, and Away may decide (4); `MustAsk`, asks
   you, even when away; `Wait`, always waits for you, the fixed kinds'
-  alone.
+  alone. On the wire and in the store, `ReachClass`'s `must_ask`, its
+  former name `ask_away` in `was`; in `.temper/`, `"must-ask"`
+  (`../../protocol/way-file.md`, 5).
 - **The table,** `Classes { items, sets }`:
   - `items`, at most 20, each `Item { subject, words, class }`: `subject`
     a movable kind or a path set's number (`Subject::Kind`,
@@ -625,11 +647,11 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
     wire format"), for agents to follow and no code to check, so that a
     decision taken under them is listed as any other; `class` one of the
     first three; `act`, `../red-repairs.md`, 4.5. An item is numbered by its place, from 1. A subject has
-    at most one item without words; a subject with none is `AskAway`.
+    at most one item without words; a subject with none is `MustAsk`.
   - `sets`, at most 6, each `PathSet { number, name, patterns }`:
-    `number` 1 to 6, unique in the table; `name`, 1 to 40 bytes, as the
-    person reads it ("vsr's protocol core"); `patterns`, 1 to 6, each 1 to
-    80 bytes, over the paths of any repository of the project.
+    `number` 1 to 6, unique in the table; `name`, 1 to 40 bytes, in the
+    project's classes the set's name in `.temper/`; `patterns`, 1 to 6,
+    each 1 to 80 bytes, over the paths of any repository of the project.
   - `Classes::check` refuses, naming the first fault by item or set: more
     items or sets than the bounds; an item of a fixed kind, of `Wait`, of
     words past 120 bytes, naming a set the table lacks, or a second item
@@ -648,8 +670,9 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
   and `findings` at `Ask`, in that order. Its eighth item is `findings`
   with the words "routine repairs after landing" at `Decide`, marked
   `repair` (`../red-repairs.md`, 4.1 and 9). It has no path sets. A
-  project with no value of kind 8 takes this table; in a table of its
-  own, a movable subject with no item asks even when away.
+  project whose `ways.toml` writes no `[defaults.reaches]` takes its
+  items; in a table written, a movable kind with no item asks even when
+  away (`../../protocol/way-file.md`, 5).
 - **The judgement,** `judge(classes, ask) -> Reach`, of an
   `Ask { kind, paths, under, away, always }`: the call's kind, its
   paths, `under` the number of an item with words it says its choice
@@ -659,10 +682,10 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
   - *its subjects:* the kind, and each set one of whose patterns matches
     one of the paths;
   - *each subject's class:* a fixed kind's `Wait`; otherwise its own
-    item's, or `AskAway` with none, but where `under` names an item with
+    item's, or `MustAsk` with none, but where `under` names an item with
     words of that subject, which gives its class instead. An `under`
     naming anything else is not used;
-  - *`Asks: always`* lifts every class below `AskAway` to `AskAway`, as
+  - *`Asks: always`* lifts every class below `MustAsk` to `MustAsk`, as
     the goal's own choice (`../../client/pages/goal.md`, 3);
   - *the strictest class wins;* its reason the kind where the kind's
     class is the strictest, otherwise the lowest-numbered set at it, or
@@ -670,38 +693,26 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
   - *decided* where that class is `Decide`, or `Ask` with Away on;
     otherwise ask.
 
-  Its answer, `Reach { kind, class, reason, under, sets, matched, away
-  }`: `reason` `Reason::Kind`, `Reason::Set(number)` or `Reason::Always`;
-  `under` the item used, 0 for none; `sets` the touched sets, bit
-  `number − 1` each; `matched` the reason set's patterns a path matched,
-  bit `i` for its pattern `i`, 0 for any other reason; `away` whether Away
-  was on. `Reach::decided` says which. On the wire and in the store a
-  reach is the record `Reach`, and a table `ProjectClasses`
-  (`../../protocol/configuration/settings-kinds.md`, 1).
-- **Away may decide** while the table holds an item of `Ask`
-  (`Classes::away_may_decide`): what the client's switch is shown by
-  (`../../client/pages/README.md`).
-- **Stop asking,** `offers(classes, reach)` and `narrowed(classes, reach,
-  offer, words)`: the narrowest changes that would have decided a reach
-  that asked, each a whole table the person proposes or an owner applies
-  (`../../client/pages/README.md`; `../../draft/what-reaches-you.md`, section
-  5):
-  - `Offer::Decide(subject)`, for a reason `Kind` of a movable kind: the
-    item `under` named moved to `Decide`, or with none the kind's own
-    item, added at the end where it has none;
-  - `Offer::Words(set)`, for a reason `Set`: an item of that set with the
-    person's words, 1 to 120 bytes, at `Decide`, added at the end;
-  - `Offer::Split(set)`, for a reason `Set` whose set holds two patterns
-    or more of which `matched` is some but not all: the matched patterns
-    leave it for a new set at the lowest free number, named the set's
-    name and ", in part", cut at a character to 40 bytes, with an item
-    at `Decide`; the set keeps its number, its other patterns and its
-    items.
-
-  None for a fixed kind, for `Always`, or for a reach decided; an offer
-  the table has no room for is left out. Where a second subject asked as
-  strictly, the narrowed table still asks, and the need it raises next
-  names that one.
+  Its answer, `Reach { kind, class, reason, under, sets, matched, away,
+  words }`: `reason` `Reason::Kind`, `Reason::Set { number, name }` or
+  `Reason::Always`, a set's `name` its name in the table, so that a
+  reach names its set whatever `.temper/` says later, and none where a
+  record holds no name; `under` the item used, 0 for none; `sets` the
+  touched sets, bit `number − 1` each; `matched` the reason set's
+  patterns a path matched, bit `i` for its pattern `i`, 0 for any other
+  reason; `away` whether Away was on; `words` the used item's words as
+  the table held them, for the same reason as a set's name, none where
+  `under` is 0 or a record holds none. `Reach::decided` says which. On
+  the wire and in the store a reach is the record `Reach`, its reason's
+  set a `ReachSet { number, name }`, `name` at most 32 bytes and empty
+  for none, and `words` last, at most 120 bytes, `= ""` for none; and a
+  table `ProjectClasses`
+  (`../../protocol/configuration/settings-kinds.md`, 1). Pages that say
+  a reach's set or item say what the reach carries, and read no table.
+- **No narrowing from a need:** a class changes only by a change to
+  `.temper/`, reviewed as code (`../../draft/autonomy-dial.md`, 6). A
+  need offers no Stop asking and no Keep asking, and no person fact
+  records one (1).
 
 ## 7. Being told
 
