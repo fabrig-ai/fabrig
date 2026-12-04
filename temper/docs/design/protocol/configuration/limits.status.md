@@ -23,4 +23,3 @@
 
 - **Not yet:** "A limit's refusal names it", every other step of the forge's: past its holds, entries, subscriptions, paths, names, gates, steps, watches or landing keys it refuses with the bare `Refused`, naming no limit.
 
-- **Not yet:** 3: the `output.` prefix: temper names no `output.head_bytes`, `output.tail_bytes` or `output.flush_ms`, and refuses them as unknown. [in flight: change 33600]
