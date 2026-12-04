@@ -1,7 +1,7 @@
 //! Policies in force, changed only by bounded events (domain/authority.md, 6).
 
 use alloc::boxed::Box;
-use jig_domain_contract::{ModelMoves, ops};
+use jig_domain_contract::{ModelMoves, ops, settings::Budgets};
 use skein_lib::{List, Map, Queue};
 
 use crate::limits::{authority_fits, authority_within, requirements_within, within};
@@ -13,6 +13,7 @@ use crate::{Limits, Models, Policy, Requirement, Role, Rules, stored_finding_lim
 #[derive(Hash, Debug)]
 pub struct Domain {
     rules: Rules,
+    budgets: Budgets,
     policies: Map<u32, Policy>,
     limits: Limits,
     start: Start,
@@ -110,6 +111,30 @@ impl Domain {
         }
     }
 
+    /// Apply the deployment's committed enforcement mode without changing the rules.
+    pub fn set_budgets(&mut self, budgets: Budgets) {
+        self.budgets = budgets;
+    }
+
+    #[must_use]
+    pub const fn budgets(&self) -> Budgets {
+        self.budgets
+    }
+
+    /// Check a ceiling, rather than compare two grants of authority for a change.
+    #[must_use]
+    pub fn admits(&self, given: &crate::Authority, ceiling: &crate::Authority) -> bool {
+        crate::order::differences(
+            given,
+            ceiling,
+            ceiling.delegation.tasks,
+            ceiling.delegation.depth,
+            crate::numbers::spend_limit(self.budgets, ceiling.budget.spend),
+            &self.rules.implies,
+        )
+        .is_empty()
+    }
+
     /// Admit owned `rules` and `limits`, creating an empty bounded policy table; return `None` for
     /// unrepresentable bounds, oversized rules or inconsistent run ceilings. Allocates only
     /// configured retained capacity.
@@ -121,6 +146,7 @@ impl Domain {
         }
         Some(Domain {
             rules,
+            budgets: Budgets::On,
             policies: Map::with_capacity(limits.projects),
             limits,
             start: Start::NotStarted,
@@ -238,7 +264,7 @@ pub fn step(domain: &mut Domain, event: Event, out: &mut Queue<PolicyFact>) {
                 domain.start == Start::Linked && domain.failure.is_none(),
                 "authority mutation requires successful link"
             );
-            if let Some(reason) = invalid(&domain.rules, &domain.limits, policy) {
+            if let Some(reason) = invalid(&domain.rules, &domain.limits, policy, domain.budgets) {
                 out.push(PolicyFact::Refused { project: *project, reason });
                 return;
             }
@@ -302,7 +328,18 @@ fn moved_models(moves: &ModelMoves, before: Models) -> Models {
 /// Check a policy before a settings value is admitted; allocates nothing.
 #[must_use]
 pub fn policy_refusal(rules: &Rules, limits: &Limits, policy: &Policy) -> Option<PolicyRefusal> {
-    invalid(rules, limits, policy)
+    policy_refusal_with_budgets(rules, limits, policy, Budgets::On)
+}
+
+/// Live policy admission uses the deployment's enforcement mode.
+#[must_use]
+pub fn policy_refusal_with_budgets(
+    rules: &Rules,
+    limits: &Limits,
+    policy: &Policy,
+    budgets: Budgets,
+) -> Option<PolicyRefusal> {
+    invalid(rules, limits, policy, budgets)
 }
 /// The rules' bounded shape and consistent run ceilings.
 #[must_use]
@@ -313,7 +350,7 @@ pub fn valid_rules(rules: &Rules, limits: &Limits) -> bool {
         && rules.minimum_run_spend < rules.maximum_run_spend
         && rules.maximum_run_spend <= rules.ceiling.budget.spend
 }
-fn invalid(rules: &Rules, limits: &Limits, policy: &Policy) -> Option<PolicyRefusal> {
+fn invalid(rules: &Rules, limits: &Limits, policy: &Policy, budgets: Budgets) -> Option<PolicyRefusal> {
     if !within(policy.projections.len(), limits.grants)
         || !authority_within(&policy.ceiling, limits)
         || !within(policy.roles.len(), limits.roles)
@@ -321,7 +358,8 @@ fn invalid(rules: &Rules, limits: &Limits, policy: &Policy) -> Option<PolicyRefu
     {
         return Some(PolicyRefusal::Oversized);
     }
-    if !at_most_but_models(&policy.ceiling, &rules.ceiling, &rules.implies) || policy.period_spend > rules.period_spend
+    if !at_most_but_models(&policy.ceiling, &rules.ceiling, &rules.implies, budgets)
+        || (budgets == Budgets::On && policy.period_spend > rules.period_spend)
     {
         return Some(PolicyRefusal::AboveRules);
     }
@@ -341,7 +379,7 @@ fn invalid(rules: &Rules, limits: &Limits, policy: &Policy) -> Option<PolicyRefu
         if !authority_within(&role.authority, limits) {
             return Some(PolicyRefusal::Oversized);
         }
-        if !at_most_but_models(&role.authority, &policy.ceiling, &rules.implies)
+        if !at_most_but_models(&role.authority, &policy.ceiling, &rules.implies, budgets)
             || role.period_spend > policy.period_spend
             || role.requests.0 & !crate::Requests::ALL.0 != 0
             || role.decides.0 & !crate::Proposals::ALL.0 != 0

@@ -75,7 +75,7 @@ impl Core {
             None => self.period_budget(project),
         };
         given.budget.spend = given.budget.spend.min(available).min(self.authority.rules().maximum_run_spend);
-        if given.budget.spend == 0 { None } else { Some(given) }
+        if given.budget.spend == 0 && self.budgets_on() { None } else { Some(given) }
     }
 
     /// Allocate a person's task in no project (jig/docs/design/domain/authority.md, 6.1).
@@ -92,7 +92,7 @@ impl Core {
                 .saturating_sub(numbers.spent_below)
                 .saturating_sub(numbers.reserved),
         );
-        if authority.budget.spend == 0 {
+        if self.budgets_on() && authority.budget.spend == 0 {
             return None;
         }
         authority.tools = authority::Tools(0);
@@ -121,7 +121,7 @@ impl Core {
             .saturating_sub(numbers.spent_below)
             .saturating_sub(numbers.reserved);
         authority.budget.spend = authority.budget.spend.min(available).min(self.authority.rules().maximum_run_spend);
-        if authority.budget.spend == 0 {
+        if self.budgets_on() && authority.budget.spend == 0 {
             return None;
         }
         let number = fresh(&mut self.counters, Family::Task)?;
@@ -459,7 +459,7 @@ impl Core {
     ) -> authority::Answer {
         let Some(current) = self.tasks.run_context(task) else { return authority::Answer::Wait };
         let Ok(choice) = self.run_choice(task) else { return authority::Answer::Wait };
-        self.run_write_with_bindings(&current, effect, now, &choice.accounts, findings)
+        self.run_write_with_bindings(&current, effect, now, (&choice.accounts, false), findings)
     }
 
     /// An admitted call uses the bindings of its running attempt, not a new placement probe.
@@ -475,7 +475,7 @@ impl Core {
         if proof.attempt != key.attempt {
             return authority::Answer::Wait;
         }
-        self.run_write_with_bindings(context, Some(effect), now, &proof.accounts, findings)
+        self.run_write_with_bindings(context, Some(effect), now, (&proof.accounts, true), findings)
     }
 
     fn run_write_with_bindings(
@@ -483,45 +483,47 @@ impl Core {
         current: &tasks::RunContext,
         effect: Option<authority::Effect>,
         now: Wall,
-        bindings: &[authority::AccountBinding],
+        (bindings, claimed): (&[authority::AccountBinding], bool),
         findings: &mut Queue<authority::Finding>,
     ) -> authority::Answer {
         let numbers = translate::authority_numbers(current.numbers);
         let mut authority = translate::tasks_authority(&current.authority);
         authority.budget.deadline = self.tasks.deadline(current.task, now);
-        let budget = authority::run_spend(self.authority.rules(), &authority, numbers);
+        let budget =
+            authority::run_spend(self.authority.rules(), self.counters.deployment.budgets, &authority, numbers);
         let mut accounts = List::with_capacity(tasks::MODELS);
         for binding in bindings {
             accounts
                 .push(authority::AccountCheck { binding: *binding, usable: true, host_eligible: true })
                 .expect("checked providers");
         }
-        authority::check_run(
-            &self.authority,
-            &authority::RunAsk {
-                project: current.project,
-                authority,
-                numbers,
-                budget,
-                reserve: self.run_reserve(current.task),
-                wall: now,
-                main_provider: match bindings.first() {
-                    Some(binding) => binding.provider,
-                    None => 0,
-                },
-                accounts: accounts.into_boxed(),
-                credentials: self.run_credentials_check(current.task, self.decision.now()),
-                writes: match effect {
-                    Some(effect) => Box::new([authority::Write {
-                        effect: super::resources::effect(self, current.project, effect),
-                        held: authority::Writer::Task,
-                    }]),
-                    None => Box::new([]),
-                },
+        let ask = authority::RunAsk {
+            project: current.project,
+            authority,
+            numbers,
+            budget,
+            reserve: self.run_reserve(current.task),
+            wall: now,
+            main_provider: match bindings.first() {
+                Some(binding) => binding.provider,
+                None => 0,
             },
-            findings,
-        )
-        .verdict()
+            accounts: accounts.into_boxed(),
+            credentials: self.run_credentials_check(current.task, self.decision.now()),
+            writes: match effect {
+                Some(effect) => Box::new([authority::Write {
+                    effect: super::resources::effect(self, current.project, effect),
+                    held: authority::Writer::Task,
+                }]),
+                None => Box::new([]),
+            },
+        };
+        let answer = if claimed {
+            authority::check_live_run(&self.authority, &ask, findings)
+        } else {
+            authority::check_run(&self.authority, &ask, findings)
+        };
+        answer.verdict()
     }
 
     /// Decide authority for a connector-described effect. The root gives
@@ -560,15 +562,25 @@ impl Core {
             verdicts,
             findings,
         );
-        if answer == authority::Answer::Allow
-            && let Some(funder) = period
+        if let Some(maximum) = description.effect.price
+            && maximum != 0
+            && answer == authority::Answer::Allow
         {
-            let available = match self.tasks.funding(funder) {
-                Some(row) => authority::left(translate::authority_numbers(row.numbers)),
-                None => 0,
-            };
-            if description.effect.price.unwrap_or(0) > available {
-                return authority::Answer::Wait;
+            let funder = period.unwrap_or(tasks::Funder::Task(task));
+            if let Some(funder) = period {
+                let Some(row) = self.tasks.funding(funder) else { return authority::Answer::Wait };
+                let numbers = translate::authority_numbers(row.numbers);
+                if self.budgets_on() && maximum > authority::left(numbers) {
+                    return authority::Answer::Wait;
+                }
+                if authority::charge(numbers, maximum, jig_domain_contract::settings::Budgets::Off).is_none() {
+                    findings.push(authority::Finding::Arithmetic);
+                    return authority::Answer::Refuse;
+                }
+            }
+            if !self.tasks.effect_charge_fits(funder, maximum) {
+                findings.push(authority::Finding::Arithmetic);
+                return authority::Answer::Refuse;
             }
         }
         answer

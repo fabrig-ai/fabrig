@@ -129,13 +129,13 @@ impl Core {
         if !authority::at_most(&after, &before, implies) {
             let hard = match self.authority.policy(current.project) {
                 Some(policy) => {
-                    authority::at_most(&after, &policy.ceiling, implies)
-                        && authority::at_most(&after, &self.authority.rules().ceiling, implies)
+                    self.authority.admits(&after, &policy.ceiling)
+                        && self.authority.admits(&after, &self.authority.rules().ceiling)
                 }
                 None => false,
             };
             let answer = if hard {
-                if authority::at_most(&after, &translate::tasks_authority(&holder.authority), implies) {
+                if self.authority.admits(&after, &translate::tasks_authority(&holder.authority)) {
                     authority::Answer::Allow
                 } else {
                     authority::Answer::Propose

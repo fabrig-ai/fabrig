@@ -44,6 +44,10 @@ fn configuration(seed: u64, decides: authority::Proposals) -> root::Config {
 }
 
 fn world(seed: u64, decides: authority::Proposals, slots: u32) -> World {
+    world_with_batch(seed, decides, slots, 1)
+}
+
+fn world_with_batch(seed: u64, decides: authority::Proposals, slots: u32, batch: u32) -> World {
     const CALL_RECORDS: u32 = 3; // Two proposals and the goal's decision.
     let (_, mut limits) = fixture(seed, false);
     let config = configuration(seed, decides);
@@ -59,6 +63,8 @@ fn world(seed: u64, decides: authority::Proposals, slots: u32) -> World {
     limits.engine.fleet.attempts = slots + 1; // Room for the running slots and one closing attempt.
     limits.engine.views.runs = limits.engine.fleet.attempts;
     limits.engine.call_records = CALL_RECORDS;
+    limits.engine.tasks.batch = batch;
+    limits.engine.authority.batch = batch;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() });
     act(
@@ -79,10 +85,14 @@ fn act(world: &mut World, key: u8, op: ops::Op) {
 }
 
 fn milestone(world: &mut World, spend: u64, slots: u32, depth: u32) {
+    start_milestone(world, spend, slots, depth, 0);
+}
+
+fn start_milestone(world: &mut World, spend: u64, slots: u32, depth: u32, tools: u64) {
     let mut row = people_member(b"milestone", spend);
     row.executor = people::TaskExecutor::Procedure { connector: core::RECURRING, code: core::GATHERING };
     row.flags.ended_by = people::EndedBy::Requester;
-    row.authority.tools = core::ToolFamilies::JIG.propose.0 | core::ToolFamilies::JIG.decide.0;
+    row.authority.tools = core::ToolFamilies::JIG.propose.0 | core::ToolFamilies::JIG.decide.0 | tools;
     row.authority.delegation = delegation(slots, depth);
     act(world, 31, ops::Op::Create { batch: ops::Batch::People(Box::new([row])) });
     let Some(people::Reply::Outcome(people::Outcome::Created { .. })) = world.people_answers.last() else {
@@ -180,6 +190,110 @@ fn a_spent_milestone_routes_its_goals_proposal_to_its_requester() {
     assert_pending_holder(&world, GOAL, tasks::ProposalHolder::Person(PARTY));
     assert_eq!(inbox_objects(&mut world, requester, reads::Group::Proposals), [goal_proposal(proposal)]);
     assert_eq!(inbox_objects(&mut world, owner, reads::Group::Proposals), NO_PROPOSALS);
+}
+
+fn turn_budgets_off(world: &mut World, key: u8) {
+    let budgets = core::settings::Budgets::Off;
+    ask(world, key, people::PartyIntent::one(ApplicationScope::Deployment, ops::Op::SetBudgets { budgets }));
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::BudgetsSet { budgets })));
+}
+
+#[test]
+fn budgets_off_returns_a_proposal_to_the_nearer_unfunded_holder() {
+    const INTERMEDIATE: u64 = 4;
+    const PROPOSER: u64 = 5;
+    let mut world = world(428, BATCH_DECISIONS, 4);
+    milestone(&mut world, 100, 7, 4);
+    delegate(&mut world, 32, MILESTONE, goal(b"goal", 100, 6, 3));
+    delegate(&mut world, 33, GOAL, goal(b"intermediate", 40, 3, 2));
+    delegate(&mut world, 34, INTERMEDIATE, goal(b"proposer", 10, 1, 1));
+    delegate(&mut world, 35, INTERMEDIATE, people_member(b"other child", 10));
+    propose(&mut world, PROPOSER, FIRST_PROPOSAL, 10, true);
+    assert_pending_holder(&world, PROPOSER, tasks::ProposalHolder::Task(GOAL));
+    turn_budgets_off(&mut world, 47);
+    assert_pending_holder(&world, PROPOSER, tasks::ProposalHolder::Task(INTERMEDIATE));
+}
+
+#[test]
+fn budgets_off_claims_both_delegates_beyond_their_parents_budget() {
+    let mut world = world_with_batch(428, BATCH_DECISIONS, 4, 2);
+    start_milestone(&mut world, GOAL_SPEND, MILESTONE_SLOTS + 1, 3, core::ToolFamilies::JIG.delegate.0);
+    let mut creator = goal(b"goal", GOAL_SPEND, MILESTONE_SLOTS, 2);
+    creator.authority.tools |= core::ToolFamilies::JIG.delegate.0;
+    delegate(&mut world, 32, MILESTONE, creator);
+    let parent = live_row(&world, GOAL);
+    let before = parent.numbers;
+    assert!(matches!(parent.phase, tasks::Phase::Active(tasks::Active::Running { .. })));
+    turn_budgets_off(&mut world, 47);
+    let mut first = member(&world, AGENT, b"first concurrent delegate");
+    first.authority = live_row(&world, GOAL).authority.clone();
+    first.authority.budget.spend = GOAL_SPEND + 1;
+    first.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let mut second = first.clone();
+    second.spec.words = b"second concurrent delegate".as_slice().into();
+    run_act(&mut world, GOAL, FIRST_PROPOSAL, ops::Op::Create { batch: ops::Batch::Tasks(Box::new([first, second])) });
+    let parent = live_row(&world, GOAL);
+    assert_eq!(parent.delegates.len(), 2, "{:?}", world.answers.last());
+    assert_eq!(parent.numbers.budget, before.budget);
+    assert_eq!(parent.numbers.reserved, before.reserved + 2 * (GOAL_SPEND + 1));
+    assert_eq!(core::documents::budget_from_row(parent).left, 0);
+    let children = parent.delegates.to_vec();
+    for &task in &children {
+        let row = live_row(&world, task);
+        assert_eq!((row.funder, row.numbers.budget), (tasks::Funder::Task(GOAL), GOAL_SPEND + 1));
+        assert!(world.assignments.contains(&(task, row.attempt)));
+        assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. })));
+    }
+    let budgets = core::settings::Budgets::On;
+    ask(&mut world, 48, people::PartyIntent::one(ApplicationScope::Deployment, ops::Op::SetBudgets { budgets }));
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::BudgetsSet { budgets })));
+    let before_close = live_row(&world, MILESTONE).numbers;
+    let expense = GOAL_SPEND + 2;
+    for task in children {
+        finish_run(&mut world, task, expense);
+    }
+    let parent = live_row(&world, GOAL);
+    assert_eq!(parent.numbers.spent_below, expense * 2);
+    assert_eq!(parent.numbers.reserved, before.reserved);
+    finish_run(&mut world, GOAL, 4);
+    let after_close = live_row(&world, MILESTONE).numbers;
+    assert_eq!(after_close.reserved, before_close.reserved - GOAL_SPEND);
+    assert_eq!(after_close.spent_below, before_close.spent_below + expense * 2 + 4);
+}
+
+fn finish_run(world: &mut World, task: u64, cumulative: u64) {
+    let attempt = live_row(world, task).attempt;
+    world.send(root::Event::Answer {
+        read: None,
+        refused: Box::new([]),
+        channel: Token::new(7),
+        task,
+        attempt,
+        cumulative,
+        end: tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            cancel_delegates: false,
+        },
+    });
+}
+
+#[test]
+fn budgets_off_accepts_a_batch_beyond_the_accepters_pool() {
+    let (mut world, requester, _) = spent_milestone(427, BATCH_DECISIONS);
+    world.sign_in = Some(requester);
+    turn_budgets_off(&mut world, 47);
+    let (funder, before) = world.domain.core().person_pool(PROJECT, PARTY);
+    let spend = before.budget + 1;
+    let proposal = propose(&mut world, GOAL, SECOND_PROPOSAL, spend, false);
+    let row = live_row(&world, GOAL).proposal.as_ref().expect("pending proposal");
+    let tasks::ProposalAction::Batch(batch) = &row.action else { panic!("proposed batch") };
+    let made = batch[0].number;
+    act(&mut world, 48, accept(GOAL, proposal));
+    assert_eq!((live_row(&world, made).funder, live_row(&world, made).numbers.budget), (funder, spend));
+    assert_eq!(
+        world.domain.core().tasks.funding(funder).expect("accepters pool").numbers.reserved,
+        before.reserved + spend
+    );
 }
 
 #[test]

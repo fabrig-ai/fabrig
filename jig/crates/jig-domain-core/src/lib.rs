@@ -360,6 +360,7 @@ impl Core {
             settings,
             config: configured,
         };
+        core.tell_budgets();
         declarations::install(&mut core.tasks, &limits.tasks, core.config.declarations());
         Ok(core)
     }

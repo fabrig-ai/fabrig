@@ -76,6 +76,7 @@ pub(crate) enum Startup {
 /// transport receipt, connector state or mutable root shadow ledger. (domain/tasks/README.md, sections 2 and 4 and domain/tasks/lifecycle.md and domain/tasks/README.md, section 5).
 #[derive(Hash, Debug)]
 pub struct Domain {
+    pub(crate) budgets: jig_domain_contract::settings::Budgets,
     pub(crate) startup: Startup,
     pub(crate) subscription_capacity: u32,
     pub(crate) restore_failure: Option<crate::RestoreFailure>,
@@ -311,6 +312,7 @@ impl Domain {
         validate_charters(limits, kept, &charters, &efforts);
         let timer_capacity = crate::limits::timer_capacity(limits).expect("timer room");
         Domain {
+            budgets: jig_domain_contract::settings::Budgets::On,
             startup: Startup::Restoring,
             subscription_capacity: crate::subscriptions::kept_capacity(limits).expect("validated subscriptions"),
             restore_failure: None,
@@ -500,6 +502,11 @@ impl Domain {
     #[must_use]
     pub fn suspension(&self, task: u64) -> Option<crate::Suspension> {
         record(self, task)?.suspension()
+    }
+
+    /// Apply the deployment's committed enforcement mode; ledger rows are unchanged.
+    pub fn set_budgets(&mut self, budgets: jig_domain_contract::settings::Budgets) {
+        self.budgets = budgets;
     }
 
     /// Reservation a new requester must fund, including this task's live reservations
@@ -1371,6 +1378,7 @@ fn step_with_facts(
             crate::placed::Lift { by, number: hold, revision, with_tasks },
             out,
         ),
+        Event::ReleaseBudgetHolds => crate::control::release_budget_holds(domain, env, out),
         Event::HoldTask { task, why } => crate::run::hold(domain, env, task, why, out),
         Event::HoldFrom { task, why, source } => crate::run::hold_from(domain, env, task, why, Some(source), out),
         Event::EffectsSettled { task } => crate::closing::effects_settled(domain, env, task, out),
@@ -1630,6 +1638,23 @@ impl Domain {
             }
         }
         Some(last)
+    }
+
+    /// Whether this maximum can be recorded and eventually posted to the period.
+    /// Funding permission is a separate check, including when there is no spend enforcement.
+    #[must_use]
+    pub fn effect_charge_fits(&self, funder: crate::Funder, maximum: u64) -> bool {
+        if maximum == 0 {
+            return true;
+        }
+        match funder {
+            crate::Funder::Task(number) => crate::funders::representable(self, number, maximum),
+            crate::Funder::Pool { project, period, .. }
+            | crate::Funder::Period { project, period }
+            | crate::Funder::Recurring { project, period, .. } => {
+                crate::funders::period_charge_fits(self, crate::funders::Period { project, period }, maximum)
+            }
+        }
     }
 
     /// Financial numbers a run can claim (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).

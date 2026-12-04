@@ -5,6 +5,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::length::len_u64;
@@ -152,6 +153,17 @@ pub fn check_change(
     connectors: &[u16],
     limits: &Limits,
 ) -> Result<(), Failure> {
+    check_change_with_budgets(current, items, settings, connectors, limits, Budgets::On)
+}
+
+pub fn check_change_with_budgets(
+    current: &Current,
+    items: &[Item],
+    settings: &Settings,
+    connectors: &[u16],
+    limits: &Limits,
+    budgets: Budgets,
+) -> Result<(), Failure> {
     check_edits(current, items, limits)?;
     super::workers::check_change(current, items)?;
     super::providers::check_change(current, items)?;
@@ -196,15 +208,26 @@ pub fn check_change(
             }
         }
     }
-    check_set(current, false, items, settings, connectors, limits)
+    check_set_with_budgets(current, (false, budgets), items, settings, connectors, limits)
 }
+pub fn check_set(
+    current: &Current,
+    defaults: bool,
+    items: &[Item],
+    settings: &Settings,
+    connectors: &[u16],
+    limits: &Limits,
+) -> Result<(), Failure> {
+    check_set_with_budgets(current, (defaults, Budgets::On), items, settings, connectors, limits)
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "the whole-set check judges catalogue, charters, templates, policies and rules"
 )]
-pub fn check_set(
+fn check_set_with_budgets(
     current: &Current,
-    defaults: bool,
+    (defaults, budgets): (bool, Budgets),
     items: &[Item],
     settings: &Settings,
     connectors: &[u16],
@@ -336,12 +359,16 @@ pub fn check_set(
                 }
                 template_fault(current, defaults, items, template, template.executor, (&catalogue, &models), limits)
             }
-            Value::Policy(policy) => match authority::policy_refusal(rules, &limits.authority, &policy.policy) {
-                Some(authority::PolicyRefusal::AboveRules) => Some(Fault::Rules),
-                Some(authority::PolicyRefusal::Oversized | authority::PolicyRefusal::InvalidRole) => Some(Fault::Shape),
-                Some(authority::PolicyRefusal::Full) => Some(Fault::Count),
-                None => policy_fault(current, defaults, items, policy, (&catalogue, &models), connectors, limits),
-            },
+            Value::Policy(policy) => {
+                match authority::policy_refusal_with_budgets(rules, &limits.authority, &policy.policy, budgets) {
+                    Some(authority::PolicyRefusal::AboveRules) => Some(Fault::Rules),
+                    Some(authority::PolicyRefusal::Oversized | authority::PolicyRefusal::InvalidRole) => {
+                        Some(Fault::Shape)
+                    }
+                    Some(authority::PolicyRefusal::Full) => Some(Fault::Count),
+                    None => policy_fault(current, defaults, items, policy, (&catalogue, &models), connectors, limits),
+                }
+            }
             Value::Model(value) => super::catalogue::shape(value, value.number, &providers).err(),
             Value::Overlay(_) => unreachable!("overlay made into a charter"),
             Value::Provider(_) | Value::Limits(_) | Value::Worker(_) | Value::Rules(_) | Value::Application(_) => None,

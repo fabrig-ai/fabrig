@@ -270,9 +270,8 @@ impl Core {
         self.proposed_action_accounts(action)?;
         let Some(needed) = authority::needs(checked) else { return Err(tasks::Refusal::AuthorityShape) };
         let Some(policy) = self.authority.policy(project) else { return Err(tasks::Refusal::Project) };
-        let implies = &self.authority.rules().implies;
-        if !authority::at_most(&needed, &policy.ceiling, implies)
-            || !authority::at_most(&needed, &self.authority.rules().ceiling, implies)
+        if !self.authority.admits(&needed, &policy.ceiling)
+            || !self.authority.admits(&needed, &self.authority.rules().ceiling)
         {
             return Err(tasks::Refusal::AuthorityShape);
         }
@@ -307,37 +306,44 @@ impl Core {
     pub fn proposal_recheck_project(&self, limits: &Limits, project: u32, decision: Wall) -> Queue<tasks::Event> {
         let mut out = Queue::uncapped();
         for view in self.tasks.view_tasks() {
-            if view.project != project {
-                continue;
-            }
-            let Some(record) = self.tasks.task(view.number) else { continue };
-            let Some(proposal) = &record.proposal else { continue };
-            let current = match proposal.state {
-                tasks::ProposalState::Pending {
-                    holder: holder @ (tasks::ProposalHolder::Task(_) | tasks::ProposalHolder::Person(_)),
-                    ..
-                } => holder,
-                tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Policy { .. }, .. }
-                | tasks::ProposalState::Accepted { .. }
-                | tasks::ProposalState::Rejected { .. }
-                | tasks::ProposalState::Withdrawn => continue,
-            };
-            let Some(next) =
-                self.proposal_holder(limits, view.number, &proposal.action, proposal.as_holder, None, decision)
-            else {
-                continue;
-            };
-            if current != next {
-                out.push(tasks::Event::StalledProposal {
-                    proposer: view.number,
-                    proposal: proposal.number,
-                    from: current,
-                    revision: record.revision,
-                    holder: next,
-                });
+            if view.project == project
+                && let Some(event) = self.proposal_recheck(limits, view.number, decision, false)
+            {
+                out.push(event);
             }
         }
         out
+    }
+
+    pub(crate) fn proposal_recheck(
+        &self,
+        limits: &Limits,
+        proposer: u64,
+        decision: Wall,
+        include_policy: bool,
+    ) -> Option<tasks::Event> {
+        let record = self.tasks.task(proposer)?;
+        let proposal = record.proposal.as_ref()?;
+        let current = match proposal.state {
+            tasks::ProposalState::Pending { holder, .. } => holder,
+            tasks::ProposalState::Accepted { .. }
+            | tasks::ProposalState::Rejected { .. }
+            | tasks::ProposalState::Withdrawn => return None,
+        };
+        if !include_policy && let tasks::ProposalHolder::Policy { .. } = current {
+            return None;
+        }
+        let next = self.proposal_holder(limits, proposer, &proposal.action, proposal.as_holder, None, decision)?;
+        if current == next {
+            return None;
+        }
+        Some(tasks::Event::StalledProposal {
+            proposer,
+            proposal: proposal.number,
+            from: current,
+            revision: record.revision,
+            holder: next,
+        })
     }
 
     /// Whether a person's current role may decide this proposal kind.

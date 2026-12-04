@@ -670,6 +670,7 @@ impl World {
             | Event::AllocationGone { .. }
             | Event::ReadAfresh { .. }
             | Event::ChargeEffect { .. }
+            | Event::ReleaseBudgetHolds
             | Event::EffectInFlight { .. }
             | Event::EffectSettled { .. }
             | Event::OpenPeriod { .. }
@@ -811,6 +812,7 @@ impl World {
             | Event::AllocationGone { .. }
             | Event::ReadAfresh { .. }
             | Event::ChargeEffect { .. }
+            | Event::ReleaseBudgetHolds
             | Event::EffectInFlight { .. }
             | Event::EffectSettled { .. }
             | Event::OpenPeriod { .. }

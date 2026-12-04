@@ -263,7 +263,7 @@ pub(crate) fn check(
             Some(reserved) => reserved,
             None => return Err(crate::Problem::new(Some(number), Refusal::Funding)),
         };
-        if crate::funders::available(after).is_none() {
+        if !crate::funders::fits(domain, after) {
             return Err(crate::Problem::new(Some(number), Refusal::Funding));
         }
         let needed = if create_period { 2 } else { 1 };

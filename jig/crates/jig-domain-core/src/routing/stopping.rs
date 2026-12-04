@@ -213,6 +213,7 @@ pub(super) fn gate_work(core: &Core, work: Work) -> Result<Work, Queue<Output>> 
         work @ (Work::People(_)
         | Work::Fleet(_)
         | Work::Tasks(_)
+        | Work::RecheckBudgetsOff
         | Work::Account(_)
         | Work::Notes(_)
         | Work::EffectStart { .. }

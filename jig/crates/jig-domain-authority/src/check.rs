@@ -2,15 +2,17 @@
 
 use alloc::boxed::Box;
 
+use jig_domain_contract::settings::Budgets;
 use skein_lib::{List, Queue, Wall};
 
 use crate::limits::{authority_within, name_within, pattern_within, within};
+use crate::numbers::spend_limit;
 use crate::order::{differences, first_missing_executor, fit_lacks};
 use crate::{
     Action, Answer, Authority, BatchAsk, Budget, Call, CallAsk, Checked, Delegate, Delegation, Domain, Effect,
     EffectAccess, EffectAsk, Finding, Given, Grant, Guard, Holder, Judge, Last, Limits, Models, NoteScope, PersonAsk,
     PersonRequest, Policy, ProposalKind, RequestKind, Requirement, Role, RunAsk, Scopes, Source, Tools, Verdict,
-    Writer, at_most, carve, charge, grant_at_most, grant_covers, left, pattern_at_most, pattern_covers,
+    Writer, carve, charge, grant_at_most, grant_covers, left, pattern_at_most, pattern_covers,
 };
 
 fn find(answer: &mut Answer, why: &mut Queue<Finding>, strict: Answer, finding: Finding) {
@@ -34,7 +36,7 @@ fn ceilings(domain: &Domain, policy: &Policy, authority: &Authority, answer: &mu
             ceiling,
             ceiling.delegation.tasks,
             ceiling.delegation.depth,
-            ceiling.budget.spend,
+            spend_limit(domain.budgets(), ceiling.budget.spend),
             &domain.rules().implies,
         );
         if !lacks.is_empty() {
@@ -189,7 +191,8 @@ fn batch(
     let mut spend = Some(0_u64);
     let mut count = Some(0_u32);
     for (at, task) in tasks.iter().enumerate() {
-        let lacks = fit_lacks(&task.authority, creator, &numbers, tasks_left, &domain.rules().implies);
+        let lacks =
+            fit_lacks(&task.authority, creator, &numbers, tasks_left, &domain.rules().implies, domain.budgets());
         if !lacks.is_empty() {
             let executor = if source == Source::Role && lacks.executors {
                 first_missing_executor(&task.authority, creator)
@@ -285,12 +288,12 @@ fn batch(
         if count > capacity {
             find(&mut answer, why, strict, Finding::Tasks { source: origin });
         }
-        if spend > budget {
+        if spend > spend_limit(domain.budgets(), budget) {
             find(&mut answer, why, strict, Finding::Spend { source: origin });
         }
     }
     let reserved = if answer == Answer::Allow {
-        match carve(numbers, &[spend]) {
+        match carve(numbers, &[spend], domain.budgets()) {
             Some(numbers) => Some(numbers),
             None => {
                 find(&mut answer, why, Answer::Refuse, Finding::Arithmetic);
@@ -376,7 +379,7 @@ fn price(
 ) {
     let Drawn { numbers, source: funder } = drawn;
     let Some(maximum) = effect.price else { return };
-    if numbers.spent.checked_add(numbers.spent_below).is_none() {
+    if charge(numbers, maximum, Budgets::Off).is_none() {
         find(answer, why, Answer::Refuse, Finding::Arithmetic);
     }
     for (source, available) in [
@@ -384,7 +387,7 @@ fn price(
         (Source::Project, policy.ceiling.budget.spend),
         (Source::Deployment, domain.rules().ceiling.budget.spend),
     ] {
-        if maximum > available {
+        if maximum > spend_limit(domain.budgets(), available) {
             let strict = if source == Source::Task { Answer::Propose } else { Answer::Refuse };
             find(answer, why, strict, Finding::Price { source });
         }
@@ -545,6 +548,16 @@ fn projection_grant(
 /// No claim, run start or ledger mutation.
 #[must_use]
 pub fn check_run(domain: &Domain, ask: &RunAsk, why: &mut Queue<Finding>) -> crate::RunAnswer {
+    run(domain, ask, false, why)
+}
+
+/// Check a live run's writes without trying to fund its already reserved allowance again.
+#[must_use]
+pub fn check_live_run(domain: &Domain, ask: &RunAsk, why: &mut Queue<Finding>) -> crate::RunAnswer {
+    run(domain, ask, true, why)
+}
+
+fn run(domain: &Domain, ask: &RunAsk, claimed: bool, why: &mut Queue<Finding>) -> crate::RunAnswer {
     if !authority_within(&ask.authority, domain.limits())
         || !within(ask.accounts.len(), domain.limits().accounts)
         || !within(ask.credentials.len(), domain.limits().accounts)
@@ -569,20 +582,8 @@ pub fn check_run(domain: &Domain, ask: &RunAsk, why: &mut Queue<Finding>) -> cra
         }
     };
     let mut answer = Answer::Allow;
-    if ask.numbers.spent.checked_add(ask.numbers.spent_below).is_none() {
-        find(&mut answer, why, Answer::Refuse, Finding::Arithmetic);
-    }
-    if ask.budget <= domain.rules().minimum_run_spend || ask.budget > left(ask.numbers) {
-        find(&mut answer, why, Answer::Wait, Finding::RunBudget);
-    }
-    if ask.budget < ask.reserve {
-        find(&mut answer, why, Answer::Wait, Finding::RunBudget);
-    }
-    if ask.budget > domain.rules().maximum_run_spend || ask.budget > ask.authority.budget.spend {
-        find(&mut answer, why, Answer::Refuse, Finding::RunCap);
-    }
-    if ask.budget > ceiling.budget.spend {
-        find(&mut answer, why, Answer::Refuse, Finding::RunCap);
+    if !claimed {
+        run_funding(domain, ask, ceiling, &mut answer, why);
     }
     if let Some(deadline) = ask.authority.budget.deadline
         && ask.wall > deadline
@@ -642,6 +643,25 @@ pub fn check_run(domain: &Domain, ask: &RunAsk, why: &mut Queue<Finding>) -> cra
         Answer::Wait => crate::RunAnswer::Wait,
         Answer::Propose => crate::RunAnswer::Propose,
         Answer::Refuse => crate::RunAnswer::Refuse,
+    }
+}
+
+fn run_funding(domain: &Domain, ask: &RunAsk, ceiling: &Authority, answer: &mut Answer, why: &mut Queue<Finding>) {
+    let rules = domain.rules();
+    let budgets = domain.budgets();
+    if carve(ask.numbers, &[ask.budget], Budgets::Off).is_none() {
+        find(answer, why, Answer::Refuse, Finding::Arithmetic);
+    }
+    if ask.budget < ask.reserve
+        || (budgets == Budgets::On && (ask.budget <= rules.minimum_run_spend || ask.budget > left(ask.numbers)))
+    {
+        find(answer, why, Answer::Wait, Finding::RunBudget);
+    }
+    if ask.budget > rules.maximum_run_spend || ask.budget > spend_limit(budgets, ask.authority.budget.spend) {
+        find(answer, why, Answer::Refuse, Finding::RunCap);
+    }
+    if ask.budget > spend_limit(budgets, ceiling.budget.spend) {
+        find(answer, why, Answer::Refuse, Finding::RunCap);
     }
 }
 
@@ -817,7 +837,10 @@ fn give(
         &role.authority,
         ask.tasks_left.min(role.authority.delegation.tasks),
         role.authority.delegation.depth,
-        left(ask.pool).saturating_add(ask.request.funding_credit()).min(role.authority.budget.spend),
+        spend_limit(
+            domain.budgets(),
+            left(ask.pool).saturating_add(ask.request.funding_credit()).min(role.authority.budget.spend),
+        ),
         &domain.rules().implies,
     );
     if !lacks.is_empty() {
@@ -826,7 +849,8 @@ fn give(
     }
     ceilings(domain, policy, authority, &mut answer, why);
     let numbers = if answer == Answer::Allow {
-        match carve(ask.pool, &[authority.budget.spend.saturating_sub(ask.request.funding_credit())]) {
+        match carve(ask.pool, &[authority.budget.spend.saturating_sub(ask.request.funding_credit())], domain.budgets())
+        {
             Some(numbers) => Some(numbers),
             None => {
                 find(&mut answer, why, Answer::Refuse, Finding::Arithmetic);
@@ -909,7 +933,7 @@ pub fn check_request_with_standing(
     if !standing && !role.requests.allows(kind) {
         return checked(refuse(why, Finding::Unpermitted), None);
     }
-    if needs_funding(&ask.request) && ask.pool.budget > role.period_spend {
+    if domain.budgets() == Budgets::On && needs_funding(&ask.request) && ask.pool.budget > role.period_spend {
         return checked(refuse(why, Finding::PeriodSpend), None);
     }
     let drawn = Drawn { numbers: ask.pool, source: Source::Role };
@@ -979,7 +1003,7 @@ pub fn check_request_with_standing(
                     price(domain, policy, &role.authority, drawn, effect, &mut answer, why);
                     let numbers = if answer == Answer::Allow {
                         match effect.price {
-                            Some(amount) => charge(ask.pool, amount),
+                            Some(amount) => charge(ask.pool, amount, domain.budgets()),
                             None => Some(ask.pool),
                         }
                     } else {
@@ -1173,7 +1197,7 @@ pub fn covers(domain: &Domain, needed: &Authority, holder: &Holder, below: u32) 
             };
             if !role.requests.allows(RequestKind::Accept)
                 || !role.decides.allows(*proposal)
-                || (needed.budget.spend != 0 && pool.budget > role.period_spend)
+                || (domain.budgets() == Budgets::On && needed.budget.spend != 0 && pool.budget > role.period_spend)
             {
                 return false;
             }
@@ -1186,9 +1210,7 @@ pub fn covers(domain: &Domain, needed: &Authority, holder: &Holder, below: u32) 
     let Some(policy) = domain.policy(project) else {
         return false;
     };
-    if !at_most(needed, &policy.ceiling, &domain.rules().implies)
-        || !at_most(needed, &domain.rules().ceiling, &domain.rules().implies)
-    {
+    if !domain.admits(needed, &policy.ceiling) || !domain.admits(needed, &domain.rules().ceiling) {
         return false;
     }
     let Some(depth) = authority.delegation.depth.checked_sub(below) else {
@@ -1199,7 +1221,7 @@ pub fn covers(domain: &Domain, needed: &Authority, holder: &Holder, below: u32) 
         authority,
         tasks_left.min(authority.delegation.tasks),
         depth,
-        left(numbers).min(authority.budget.spend),
+        spend_limit(domain.budgets(), left(numbers).min(authority.budget.spend)),
         &domain.rules().implies,
     )
     .is_empty()

@@ -505,8 +505,7 @@ pub(crate) fn tag_people_part(
                         routed.work.push(Work::People(people::Event::Decided { request, outcome }));
                     }
                     Op::SetBudgets { budgets } => {
-                        let event = set_budgets(core, request, budgets);
-                        routed.work.push(Work::People(event));
+                        set_budgets(core, &mut routed.work, request, budgets);
                     }
                     Op::MoveToNewest { revision } => {
                         let outcome = match crate::routing::settings::dispatch::move_to_newest(
@@ -819,14 +818,21 @@ fn seen_words(core: &Core, work: &mut Queue<Work>, request: skein_lib::Token, pe
 
 fn set_budgets(
     core: &mut Core,
+    work: &mut Queue<Work>,
     request: skein_lib::Token,
     budgets: jig_domain_contract::settings::Budgets,
-) -> people::Event {
+) {
     if core.counters.deployment.budgets == budgets {
-        return people::Event::BudgetsUnchanged { request, budgets };
+        work.push(Work::People(people::Event::BudgetsUnchanged { request, budgets }));
+        return;
     }
     core.counters.deployment.budgets = budgets;
     core.counters.header = crate::numbers::Header::Dirty;
+    core.tell_budgets();
     core.touch_frames();
-    people::Event::Decided { request, outcome: people::Outcome::BudgetsSet { budgets } }
+    if !core.budgets_on() {
+        work.push(Work::Tasks(jig_domain_tasks::Event::ReleaseBudgetHolds));
+        work.push(Work::RecheckBudgetsOff);
+    }
+    work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::BudgetsSet { budgets } }));
 }

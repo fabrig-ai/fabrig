@@ -6,6 +6,8 @@ use jig_domain_contract::ops::AuthorityExecutor;
 
 use skein_lib::{List, Queue};
 
+use jig_domain_contract::settings::Budgets;
+
 use crate::{Authority, Grant, Last, Limits, Name, Numbers, Pattern, left};
 
 /// Resolve open-prefix symbolic grants after the root assigns a task number.
@@ -150,8 +152,15 @@ pub fn at_most(a: &Authority, b: &Authority, implies: &Implies) -> bool {
 /// Whether every part of `a` but its models is at most `b`. A policy's ceiling or a role naming
 /// models beyond the rules' or the ceiling's is narrowed to their intersection (`Domain::models`,
 /// section 6), not refused, so a policy's validity leaves models out.
-pub(crate) fn at_most_but_models(a: &Authority, b: &Authority, implies: &Implies) -> bool {
-    let lacks = differences(a, b, b.delegation.tasks, b.delegation.depth, b.budget.spend, implies);
+pub(crate) fn at_most_but_models(a: &Authority, b: &Authority, implies: &Implies, budgets: Budgets) -> bool {
+    let lacks = differences(
+        a,
+        b,
+        b.delegation.tasks,
+        b.delegation.depth,
+        crate::numbers::spend_limit(budgets, b.budget.spend),
+        implies,
+    );
     Lacks { models: false, ..lacks }.is_empty()
 }
 
@@ -169,7 +178,7 @@ pub fn fits(
     implies: &Implies,
     lacks: &mut Queue<Lack>,
 ) -> bool {
-    let parts = fit_lacks(child, creator, numbers, tasks_left, implies);
+    let parts = fit_lacks(child, creator, numbers, tasks_left, implies, Budgets::On);
     if parts.tools {
         lacks.push(Lack::Tools);
     }
@@ -206,13 +215,14 @@ pub(crate) fn fit_lacks(
     numbers: &Numbers,
     tasks_left: u32,
     implies: &Implies,
+    budgets: Budgets,
 ) -> Lacks {
     let mut parts = differences(
         child,
         creator,
         tasks_left.min(creator.delegation.tasks),
         creator.delegation.depth.saturating_sub(1),
-        left(*numbers).min(creator.budget.spend),
+        crate::numbers::spend_limit(budgets, left(*numbers).min(creator.budget.spend)),
         implies,
     );
     if creator.delegation.depth == 0 {

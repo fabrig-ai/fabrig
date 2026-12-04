@@ -33,6 +33,16 @@ pub(crate) struct PoolResize {
 }
 
 impl Core {
+    pub(crate) fn budgets_on(&self) -> bool {
+        self.counters.deployment.budgets == jig_domain_contract::settings::Budgets::On
+    }
+
+    pub(crate) fn tell_budgets(&mut self) {
+        let budgets = self.counters.deployment.budgets;
+        self.authority.set_budgets(budgets);
+        self.tasks.set_budgets(budgets);
+    }
+
     /// Plan the open period and pools before committing any part of a policy edit.
     pub(crate) fn resize(
         &self,
@@ -77,13 +87,16 @@ impl Core {
             }
         }
         let reserved = i128::from(row.numbers.reserved).checked_add(increase).ok_or(arithmetic.clone())?;
-        if reserved < 0 {
+        if u64::try_from(reserved).is_err() {
             return Err(arithmetic);
         }
         let spent =
             i128::from(row.numbers.spent).checked_add(i128::from(row.numbers.spent_below)).ok_or(arithmetic.clone())?;
         let used = spent.checked_add(reserved).ok_or(arithmetic.clone())?;
-        if used > i128::from(plan.period.unwrap_or(row.numbers.budget)) {
+        if u64::try_from(used).is_err() {
+            return Err(arithmetic);
+        }
+        if self.budgets_on() && used > i128::from(plan.period.unwrap_or(row.numbers.budget)) {
             let Ok(needs) = u64::try_from(increase) else { return Err(arithmetic) };
             let left = row
                 .numbers

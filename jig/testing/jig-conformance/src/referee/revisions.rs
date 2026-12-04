@@ -43,7 +43,8 @@ impl Revisions {
                     .placed
                     .and_then(|hold| whole.get(&hold))
                     .is_some_and(|root| (number == *root || old.placed_reason) && below(last, number, *root));
-                if !whole_release {
+                let budgets_released = now.budgets_off && !last.budgets_off && last.budget_holds.contains(&number);
+                if !whole_release && !budgets_released {
                     self.consume(number, Revision::Hold(old.hold_revision))?;
                 }
             }
