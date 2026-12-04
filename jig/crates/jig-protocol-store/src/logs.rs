@@ -6,15 +6,22 @@ pub mod record;
 pub(crate) mod write;
 
 pub const EXTENTS: [u8; 2] = [0, 9];
+pub(crate) const OUTPUT_BASE: u64 = 1 << 63_u32;
+const TASK_LIMIT: u64 = 1 << 62_u32;
 
 #[must_use]
 pub fn history(task: u64) -> Option<u64> {
-    task.checked_mul(2)
+    if task < TASK_LIMIT { task.checked_mul(2) } else { None }
 }
 
 #[must_use]
 pub fn turns(task: u64) -> Option<u64> {
     history(task)?.checked_add(1)
+}
+
+#[must_use]
+pub fn output(task: u64) -> Option<u64> {
+    if task < TASK_LIMIT { OUTPUT_BASE.checked_add(task) } else { None }
 }
 
 pub(crate) fn extent_key(log: u64) -> Box<[u8]> {

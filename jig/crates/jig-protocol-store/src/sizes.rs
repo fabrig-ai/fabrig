@@ -216,9 +216,9 @@ fn largest(
             .max(u64::from(application.value)),
     )
     .ok()?;
-    // Each journal write can produce a log append and two turn places; the first commit also
-    // inserts Format, Floor and the installation's identifier. Each put
-    // uses skein-kv’s exported operation and frame sizes.
+    // A turn append can put two places; a transcript drop can erase one place and drop two logs.
+    // The first commit also inserts Format, Floor and the installation's identifier.
+    // Each put uses skein-kv’s exported operation and frame sizes.
     let ops = crate::commits::most_ops(commits.writes, orphan_erases)?;
     let commit = u32::try_from(
         budget

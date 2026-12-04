@@ -192,7 +192,8 @@ fn next(store: &mut Store, walk: &mut Walk, below: &mut Below) -> Result<bool, (
         | keys::Own::Text(_)
         | keys::Own::Job { .. }
         | keys::Own::History { .. }
-        | keys::Own::LogAttempt { .. } => return Err(()),
+        | keys::Own::LogAttempt { .. }
+        | keys::Own::OutputPlace { .. } => return Err(()),
     }
     Ok(false)
 }

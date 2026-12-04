@@ -10,6 +10,7 @@ mod people;
 mod settings;
 pub(crate) use settings::{changed_model, model_changes, worker_changes};
 mod tasks;
+pub(crate) use own::OUTPUT_PLACES;
 pub use own::Own;
 pub const COMPONENT: u8 = 0;
 pub const JIG: u8 = 1;
@@ -33,6 +34,7 @@ pub const KEYSPACES: &[(&[u8], &str)] = &[
     (&[0, 12], "component.log-attempts"),
     (&[0, 13], "component.floor"),
     (&[0, 14], "component.registry-orders"),
+    (&[0, OUTPUT_PLACES], "component.output-places"),
     (&[1, 0, 0], "core.deployment"),
     (&[1, 0, 1], "core.projections"),
     (&[1, 0, 2], "core.run-proofs"),

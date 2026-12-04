@@ -1,6 +1,7 @@
 //! Ended erasure pages find logged tasks by their summaries (protocol/store/logs.md, 4 and 9).
 use super::{Failure, Spent, erasure, point};
 use crate::{Store, intervals, keys, pages};
+use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
 use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, reads};
@@ -15,7 +16,11 @@ pub(super) fn read(
     if spent.rows == 0 {
         return Ok(super::empty());
     }
-    let extents = pages::load(store, Range::prefix(&crate::logs::EXTENTS)).or(Err(Failure::Corrupt))?;
+    let extents = pages::load(
+        store,
+        Range { start: Box::new(crate::logs::EXTENTS), end: Some(crate::logs::extent_key(crate::logs::OUTPUT_BASE)) },
+    )
+    .or(Err(Failure::Corrupt))?;
     if extents.rows.is_empty() {
         return erasure::read(store, range, None, spent);
     }

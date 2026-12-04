@@ -82,7 +82,7 @@ impl Selection {
                 Walk::Extents => {
                     let (log, extent) =
                         crate::logs::extent_row(&row.key, &row.value).ok_or(CheckpointRefusal::Unavailable)?;
-                    let turns = log & 1 == 1;
+                    let turns = log < crate::logs::OUTPUT_BASE && log & 1 == 1;
                     self.add(3, log, Some(extent), turns && !self.live.contains(&(log >> 1_u32)))?;
                 }
                 Walk::Done => unreachable!("finished selection loads no page"),

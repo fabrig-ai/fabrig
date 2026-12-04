@@ -15,7 +15,10 @@ pub enum Own {
     TurnLog { task: u64 },
     LogAttempt { task: u64, attempt: u64 },
     Floor,
+    OutputPlace { task: u64, attempt: u64, process: u32 },
 }
+
+pub(crate) const OUTPUT_PLACES: u8 = 15;
 const fn owner_byte(owner: crate::Owner) -> u8 {
     match owner {
         crate::Owner::Skein => 0,
@@ -38,6 +41,14 @@ pub(super) fn write(writer: &mut KeyWriter, key: &Own) {
             writer.tag(12);
             writer.u64(*task);
             writer.u64(*attempt);
+        }
+        Own::OutputPlace { task, attempt, process } => {
+            writer.tag(OUTPUT_PLACES);
+            writer.u64(*task);
+            writer.u64(*attempt);
+            for byte in process.to_be_bytes() {
+                writer.tag(byte);
+            }
         }
         Own::Layout { family, number, id } => {
             writer.tag(6);
@@ -98,6 +109,11 @@ pub(super) fn read(reader: &mut KeyReader<'_>) -> Option<Own> {
         10 => Own::History { task: reader.u64()? },
         11 => Own::TurnLog { task: reader.u64()? },
         12 => Own::LogAttempt { task: reader.u64()?, attempt: reader.u64()? },
+        OUTPUT_PLACES => Own::OutputPlace {
+            task: reader.u64()?,
+            attempt: reader.u64()?,
+            process: u32::from_be_bytes([reader.tag()?, reader.tag()?, reader.tag()?, reader.tag()?]),
+        },
         0 => Own::Format,
         13 => Own::Floor,
         // Tag 3 is reserved for an older build's unread layouts row.
