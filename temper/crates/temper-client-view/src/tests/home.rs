@@ -2583,12 +2583,7 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         for name in [b"Needs you".as_slice(), b"Decided for you", b"Where things stand"] {
             assert!(f::find(tree, Role::Region, name).is_none());
         }
-        assert_action(
-            &mut view,
-            Role::Link,
-            b"Tasks",
-            PageAct::Go { address: Address::Work { project: f::PROJECT, filter: d::WorkFilter::All } },
-        );
+        assert_action(&mut view, Role::Link, b"Tasks", PageAct::Go { address: TASKS_ADDRESS });
         let terminal = home_view_at(&root, false, wall);
         let printed = printed(&terminal);
         contains(&printed, "Brief");
@@ -4573,14 +4568,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());
     let foot = home_foot(view.tree());
     assert_eq!(f::nodes_text(subtree(view.tree(), foot.id)), landing);
-    check_tile(
-        &mut view,
-        "Tasks",
-        "1",
-        &["job 1"],
-        Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
-        true,
-    );
+    check_tile(&mut view, "Tasks", "1", &["job 1"], TASKS_ADDRESS, true);
 
     watch_event(
         &mut page.root,
