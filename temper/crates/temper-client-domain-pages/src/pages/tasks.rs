@@ -1,8 +1,12 @@
 //! The live project census (temper/docs/design/client/pages/tasks.md, 1 and 2).
-use super::Request;
-use crate::{Limits, owner::Owner};
+use super::{
+    Request, handle,
+    live_tasks::{LiveRead, Progress, Received, collect},
+    read, unwatch,
+};
+use crate::Limits;
 use alloc::boxed::Box;
-use jig_client::{Client, Handle, Latest, Link, Readable, Readout, State, Told, Watchable, contract as c};
+use jig_client::{Client, Handle, Latest, Link, State, Told, Watchable, contract as c};
 pub use jig_domain_contract::summary::Phase;
 use jig_domain_contract::{
     ops::Active,
@@ -13,7 +17,6 @@ use skein_lib::{Duration, Env, List, Map, Queue, Time, Wall};
 mod references;
 pub use references::{Piece, dependency, question_number};
 
-const PACE: Duration = Duration::from_secs(2);
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// The exact chip, not a row's counts for its subtree, supplies the census stage.
@@ -133,9 +136,7 @@ pub struct Tasks {
     window: Option<Window>,
     census: Option<Census>,
     references: references::References,
-    traversal: Option<Traversal>,
-    due: Option<Time>,
-    next_start: Time,
+    live: LiveRead,
     unavailable: bool,
 }
 
@@ -177,20 +178,6 @@ impl Census {
     }
 }
 
-#[derive(Debug)]
-struct Received {
-    row: c::TaskLine,
-    clock: RowClock,
-}
-
-#[derive(Debug)]
-struct Traversal {
-    handle: Handle,
-    phase: c::PhaseClass,
-    cursor: Option<c::Cursor>,
-    rows: Map<u64, Received>,
-}
-
 impl Tasks {
     pub(super) fn new(project: u32) -> Self {
         Self {
@@ -208,9 +195,7 @@ impl Tasks {
             window: None,
             census: None,
             references: references::References::new(),
-            traversal: None,
-            due: None,
-            next_start: Time::ZERO,
+            live: LiveRead::new(),
             unavailable: false,
         }
     }
@@ -315,7 +300,7 @@ impl Tasks {
     pub const fn rows_state(&self) -> RowsState {
         if self.unavailable {
             RowsState::Unavailable
-        } else if self.traversal.is_some() || self.due.is_some() {
+        } else if self.live.pending() {
             RowsState::CatchingUp
         } else {
             match &self.census {
@@ -367,7 +352,7 @@ impl Tasks {
             self.reader = Some(me.party.number);
             self.summary_watch = Some(watch(c::Subject::Summary { project: self.project }, next, out));
             self.list_watch = Some(watch(
-                c::Subject::Tasks { query: query(self.project, None), window: env.limits.client.domain.rows },
+                c::Subject::Tasks { query: query(self.project), window: env.limits.client.domain.rows },
                 next,
                 out,
             ));
@@ -390,42 +375,24 @@ impl Tasks {
         if let Some(handle) = self.list_watch.take() {
             unwatch(handle, out);
         }
-        self.cancel_traversal(out);
+        self.live.cancel(out);
         self.references.leave(out);
-    }
-
-    fn cancel_traversal(&mut self, out: &mut Queue<Request>) {
-        if let Some(traversal) = self.traversal.take() {
-            unwatch(traversal.handle, out);
-        }
-        self.due = None;
     }
 
     fn dirty(&mut self) {
         if let Some(window) = &self.window
             && window.more
         {
-            self.due = Some(self.next_start);
+            self.live.schedule();
         }
     }
 
     pub(super) const fn next_deadline(&self) -> Option<Time> {
-        if self.online && self.traversal.is_none() { self.due } else { None }
+        self.live.next_deadline(self.online)
     }
 
     pub(super) fn fire(&mut self, now: Time, next: &mut u64, out: &mut Queue<Request>) {
-        if let Some(at) = self.next_deadline()
-            && at <= now
-        {
-            self.due = None;
-            self.next_start = now.saturating_add(PACE);
-            self.traversal = Some(Traversal {
-                handle: read_tasks(self.project, c::PhaseClass::Working, None, next, out),
-                phase: c::PhaseClass::Working,
-                cursor: None,
-                rows: Map::uncapped(),
-            });
-        }
+        self.live.fire(now, self.online, &query(self.project), next, out);
     }
 
     pub(super) fn told(
@@ -460,7 +427,7 @@ impl Tasks {
                 {
                     if document.too_large.is_some() {
                         self.unavailable = true;
-                        self.cancel_traversal(out);
+                        self.live.cancel(out);
                         self.window = None;
                     } else if let Some(Latest::Jig(c::Delivery::Tasks(window))) = document.latest {
                         self.accept_window(window, clock, next, out);
@@ -476,7 +443,7 @@ impl Tasks {
             Told::Ended { handle, .. } if Some(*handle) == self.list_watch => {
                 unwatch(*handle, out);
                 self.list_watch = None;
-                self.cancel_traversal(out);
+                self.live.cancel(out);
                 self.references.leave(out);
                 self.window = None;
                 self.census = None;
@@ -484,10 +451,17 @@ impl Tasks {
                 self.unavailable = true;
             }
             Told::Page { handle, page } => {
-                if let Some(read) = &self.traversal
-                    && read.handle == *handle
-                {
-                    self.accept_page(page, clock, next, out);
+                if let Some(progress) = self.live.accept(*handle, page, &query(self.project), clock, next, out) {
+                    match progress {
+                        Progress::Pending => {}
+                        Progress::Whole(rows) => {
+                            self.census = Some(Census::new(rows, true));
+                            self.schedule_ages();
+                            self.unavailable = false;
+                            self.refresh_references(next, out);
+                        }
+                        Progress::Unavailable => self.unavailable = true,
+                    }
                 } else if self.references.accept(*handle, page, self.project) {
                     self.refresh_references(next, out);
                 } else {
@@ -516,7 +490,7 @@ impl Tasks {
         self.window = Some(seen);
         self.unavailable = false;
         if !window.more {
-            self.cancel_traversal(out);
+            self.live.cancel(out);
         }
         let complete = match &self.census {
             Some(census) => census.complete,
@@ -524,51 +498,12 @@ impl Tasks {
         };
         if !window.more || !complete {
             let mut rows = Map::uncapped();
-            collect(&mut rows, self.project, &window.rows, clock);
+            collect(&mut rows, Some(self.project), &window.rows, clock);
             self.census = Some(Census::new(rows, !window.more));
             self.schedule_ages();
             self.refresh_references(next, out);
         }
         self.dirty();
-    }
-
-    fn accept_page(&mut self, page: &Readout, clock: RowClock, next: &mut u64, out: &mut Queue<Request>) {
-        let mut read = self.traversal.take().expect("only the traversal's handle reaches its page");
-        let Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) = page else {
-            self.unavailable = true;
-            if let Readout::Jig(c::ReadResult::None(why)) = page
-                && retry(*why, read.cursor.is_some())
-            {
-                self.dirty();
-            }
-            return;
-        };
-        collect(&mut read.rows, self.project, &page.live, clock);
-        let advance = if let Some(after) = &page.live_after {
-            // A non-advancing continuation cannot complete the census.
-            if read.cursor.as_ref() == Some(after) {
-                self.unavailable = true;
-                self.dirty();
-                return;
-            }
-            Some((read.phase, Some(after.clone())))
-        } else {
-            match next_phase(read.phase) {
-                Some(phase) => Some((phase, None)),
-                None => None,
-            }
-        };
-        if let Some((phase, after)) = advance {
-            read.handle = read_tasks(self.project, phase, after.clone(), next, out);
-            read.phase = phase;
-            read.cursor = after;
-            self.traversal = Some(read);
-        } else {
-            self.census = Some(Census::new(read.rows, true));
-            self.schedule_ages();
-            self.unavailable = false;
-            self.refresh_references(next, out);
-        }
     }
 
     fn refresh_references(&mut self, next: &mut u64, out: &mut Queue<Request>) {
@@ -580,41 +515,10 @@ impl Tasks {
     }
 }
 
-fn retry(why: c::ReadNone, continuing: bool) -> bool {
-    match why {
-        c::ReadNone::Unknown | c::ReadNone::Malformed => continuing,
-        c::ReadNone::Busy | c::ReadNone::Unreachable => true,
-        c::ReadNone::TooLarge { .. }
-        | c::ReadNone::TooLinked { .. }
-        | c::ReadNone::Gone
-        | c::ReadNone::Refused
-        | c::ReadNone::SignedOut => false,
-    }
-}
-
-fn collect(rows: &mut Map<u64, Received>, project: u32, lines: &List<c::TaskLine>, clock: RowClock) {
-    for row in lines {
-        if row.project == project {
-            drop(rows.insert(row.chip.task, Received { row: row.clone(), clock }).expect("census rows fit"));
-        }
-    }
-}
-
-// Jig has no union of live phase keys. Explicit phases on reads skip the ended
-// index; the unfiltered watch can still supply all phases in one delivery.
-const fn next_phase(phase: c::PhaseClass) -> Option<c::PhaseClass> {
-    match phase {
-        c::PhaseClass::Working => Some(c::PhaseClass::Waiting),
-        c::PhaseClass::Waiting => Some(c::PhaseClass::Held),
-        c::PhaseClass::Held => Some(c::PhaseClass::Closing),
-        c::PhaseClass::Closing | c::PhaseClass::Ended => None,
-    }
-}
-
-fn query(project: u32, phase: Option<c::PhaseClass>) -> c::TaskQuery {
+fn query(project: u32) -> c::TaskQuery {
     c::TaskQuery {
         project: Some(project),
-        phase,
+        phase: None,
         order: c::QueryOrder::Number,
         requester: None,
         root: None,
@@ -626,34 +530,8 @@ fn query(project: u32, phase: Option<c::PhaseClass>) -> c::TaskQuery {
     }
 }
 
-pub(super) fn handle(next: &mut u64) -> Handle {
-    let handle = Handle { asker: Owner::Pages.asker(), number: *next };
-    *next = next.checked_add(1).expect("page handles fit");
-    handle
-}
-
 fn watch(subject: c::Subject, next: &mut u64, out: &mut Queue<Request>) -> Handle {
     let handle = handle(next);
     out.push(Request::Client(jig_client::Event::Watch { handle, subject: Watchable::Jig(subject) }));
     handle
-}
-
-fn read_tasks(
-    project: u32,
-    phase: c::PhaseClass,
-    live: Option<c::Cursor>,
-    next: &mut u64,
-    out: &mut Queue<Request>,
-) -> Handle {
-    read(c::Read::Tasks { query: query(project, Some(phase)), live, ended: None }, next, out)
-}
-
-fn read(read: c::Read, next: &mut u64, out: &mut Queue<Request>) -> Handle {
-    let handle = handle(next);
-    out.push(Request::Client(jig_client::Event::Read { handle, read: Readable::Jig(read) }));
-    handle
-}
-
-fn unwatch(handle: Handle, out: &mut Queue<Request>) {
-    out.push(Request::Client(jig_client::Event::Unwatch { handle }));
 }

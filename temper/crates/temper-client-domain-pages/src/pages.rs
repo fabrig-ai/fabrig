@@ -4,8 +4,8 @@ use crate::ChatsFilter;
 use crate::{Address, Limits, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{
-    Client, Handle, Latest, Link, Told, Watchable,
-    contract::{Delivery, Me, Subject},
+    Client, Handle, Latest, Link, Readable, Told, Watchable,
+    contract::{Delivery, Me, Read, Subject},
 };
 use skein_lib::{Env, Queue, Time};
 use temper_client_protocol_wire::v1::Record;
@@ -53,6 +53,7 @@ pub mod how;
 pub mod inbox;
 pub mod launchpad;
 pub mod limit_settings;
+mod live_tasks;
 pub mod milestone;
 pub mod milestones;
 pub mod models;
@@ -1893,9 +1894,25 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     page_told(pages, env, client, told, out)
 }
 
+fn handle(next: &mut u64) -> Handle {
+    let handle = Handle { asker: Owner::Pages.asker(), number: *next };
+    *next = next.checked_add(1).expect("page handles fit");
+    handle
+}
+
+fn read(read: Read, next: &mut u64, out: &mut Queue<Request>) -> Handle {
+    let handle = handle(next);
+    out.push(Request::Client(jig_client::Event::Read { handle, read: Readable::Jig(read) }));
+    handle
+}
+
+fn unwatch(handle: Handle, out: &mut Queue<Request>) {
+    out.push(Request::Client(jig_client::Event::Unwatch { handle }));
+}
+
 fn select_task(pages: &mut Pages, env: &Env<Limits>, project: u32, number: u64, out: &mut Queue<Request>) {
-    let document = tasks::handle(&mut pages.next);
-    let activity = tasks::handle(&mut pages.next);
+    let document = handle(&mut pages.next);
+    let activity = handle(&mut pages.next);
     pages.task_sheet =
         Some(Box::new(task_sheet::TaskSheet::open(project, number, document, activity, &env.limits, out)));
 }
