@@ -69,6 +69,15 @@ new `me` watch, including after restart.
   client sees fewer deliveries, a fast one more; neither holds the engine
   up, and what the engine keeps per watch is a mark, a window and digests,
   never a backlog.
+- **A cut project task query** carries `live_tail`, an optional 32-byte
+  digest of the omitted live task numbers and their phase classes, in
+  query order (`reads.md`, 1.1). The engine makes it from the same live
+  selection as the head, without constructing tail lines or asking for
+  their parts. A whole window or a query without a project carries none.
+  A different tail can move the watch even with the same head, `more`
+  and ended mark. The digest does not cover edits to omitted row facts
+  that leave those numbers, their order and phase classes unchanged.
+  It is an invalidation, not a cursor or a snapshot of later reads.
 - **Equal is not sent:** the engine keeps the digest of the document the
   watch's client last took, over everything the client draws from: the
   layout, the subject and its window, each row's identity and fields, its
