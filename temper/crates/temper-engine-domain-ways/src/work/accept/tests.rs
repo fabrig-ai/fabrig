@@ -37,6 +37,7 @@ fn selected(
         let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
         row.next_offer = 3;
         row.offer = Some(forge::CopyOffer {
+            landing: None,
             kept_at: skein_lib::Wall::EPOCH,
             goals: Box::default(),
             documents: None,

@@ -70,7 +70,8 @@ pub(super) fn admitted(
     };
     let Selected { offer, repair, after } = selected;
     match check_exit(domain, env, decision, call.project, person, &offer.offer) {
-        ExitCheck::Stale { reason, replacement } => {
+        ExitCheck::Stale(stale) => {
+            let StaleExit { reason, replacement } = *stale;
             domain.forge.refuse_stale_offer(&judge, request, token, retention, call, reason, replacement, &mut out);
         }
         ExitCheck::Unread => {
@@ -292,7 +293,12 @@ pub(super) fn awaiting_landing(domain: &Domain, row: &tasks::RunContext) -> bool
 enum ExitCheck {
     Ready(CapturedStart),
     Unread,
-    Stale { reason: forge::LandRefusal, replacement: Option<forge::OfferExit> },
+    Stale(Box<StaleExit>),
+}
+
+struct StaleExit {
+    reason: forge::LandRefusal,
+    replacement: Option<forge::OfferExit>,
 }
 
 fn check_exit(
@@ -306,29 +312,42 @@ fn check_exit(
     let Some(way) = &offer.way else { return ExitCheck::Unread };
     let Ok(catalog) = work::catalog(domain, project) else { return ExitCheck::Unread };
     let Ok(offered) = exits(&catalog) else { return ExitCheck::Unread };
+    let at_base = offer.commit == offer.base;
     for exit in &offered {
         if &exit.name == way {
             let Ok(selected) = select_exit(&catalog, way) else { return ExitCheck::Unread };
             let origin = catalog.origin();
             let revision = origin.revision;
-            let Ok(current) =
-                work::capture_exit(domain, env, decision, project, person, origin, selected, offer.goals.clone())
-            else {
+            let Ok(current) = work::capture_exit(
+                domain,
+                env,
+                decision,
+                project,
+                person,
+                origin,
+                selected,
+                offer.goals.clone(),
+                at_base,
+            ) else {
                 return ExitCheck::Unread;
             };
-            if current.offer.recipe == offer.recipe
+            let same_work = current.offer.recipe == offer.recipe
                 && current.offer.recipe_digest == offer.recipe_digest
-                && current.offer.spend == offer.spend
-            {
+                && current.offer.spend == offer.spend;
+            if same_work && current.offer.landing == offer.landing {
                 return ExitCheck::Ready(current.start);
             }
+            let mut changed_way = way;
+            if same_work && let Some(landing) = current.offer.landing.as_ref().or(offer.landing.as_ref()) {
+                changed_way = &landing.way;
+            }
             let reason = forge::LandRefusal::RecipeChanged {
-                way: way.clone(),
+                way: changed_way.clone(),
                 offered_revision: offer.revision,
                 current_revision: revision,
                 again: None,
             };
-            return ExitCheck::Stale { reason, replacement: Some(current.offer) };
+            return ExitCheck::Stale(Box::new(StaleExit { reason, replacement: Some(current.offer) }));
         }
     }
     let mut names = List::with_capacity(u32::try_from(offered.len()).expect("bounded exits"));
@@ -345,14 +364,22 @@ fn check_exit(
     };
     let reason = forge::LandRefusal::WayNotExit { way: way.clone(), exits: names.into_boxed(), again: None };
     let replacement = if let Some(current) = current
-        && let Ok(current) =
-            work::capture_exit(domain, env, decision, project, person, catalog.origin(), current, offer.goals.clone())
-    {
+        && let Ok(current) = work::capture_exit(
+            domain,
+            env,
+            decision,
+            project,
+            person,
+            catalog.origin(),
+            current,
+            offer.goals.clone(),
+            at_base,
+        ) {
         Some(current.offer)
     } else {
         None
     };
-    ExitCheck::Stale { reason, replacement }
+    ExitCheck::Stale(Box::new(StaleExit { reason, replacement }))
 }
 
 // The synchronous Create part establishes provenance before a due procedure can take the source.

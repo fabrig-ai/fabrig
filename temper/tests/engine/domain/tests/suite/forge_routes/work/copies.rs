@@ -21,6 +21,8 @@ pub(crate) use delegate::hearing::accepted_goal;
 mod exits;
 #[path = "copies/holdings.rs"]
 mod holdings;
+#[path = "copies/land_first.rs"]
+mod land_first;
 
 #[path = "copies/milestone.rs"]
 mod milestone;

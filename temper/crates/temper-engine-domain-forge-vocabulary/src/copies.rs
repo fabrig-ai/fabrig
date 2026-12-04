@@ -625,6 +625,7 @@ pub struct OfferFacts {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOffer {
+    pub landing: Option<OfferLanding>,
     pub kept_at: Wall,
     pub goals: Box<[OfferGoal]>,
     pub documents: Option<Commit>,
@@ -656,6 +657,14 @@ impl CopyOffer {
             None
         }
     }
+}
+
+/// The project's landing exit, pinned alongside the work that follows it.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OfferLanding {
+    pub way: Box<[u8]>,
+    pub recipe: Box<[u8]>,
+    pub spend: Option<u64>,
 }
 
 /// A milestone's goal, with its budget resolved at offer admission.
@@ -773,6 +782,7 @@ pub struct CopyPush {
 /// The exit as read when the checked delivery's write was admitted.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OfferExit {
+    pub landing: Option<OfferLanding>,
     pub goals: Box<[OfferGoal]>,
     pub way: Box<[u8]>,
     pub revision: u64,

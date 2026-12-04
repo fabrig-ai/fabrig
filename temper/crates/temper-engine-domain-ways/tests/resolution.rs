@@ -252,7 +252,7 @@ contract = 'change'";
     ] {
         let way = read_way(b"fast", file).unwrap();
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
-        let offer = capture_delegate_exit(&way, &work, Box::default()).unwrap();
+        let offer = capture_delegate_exit(&way, &work, Box::default(), None).unwrap();
         assert_eq!((offer.spend, offer.prompt.as_ref()), (budget, prompt));
         assert!(offer.recipe.is_empty() && offer.recipe_digest.is_some());
     }
@@ -280,7 +280,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
     .unwrap();
     let hand = stock(b"change");
     let hand_work = resolve(&room.input(&hand.name, &WorkValues::EMPTY), &hand).unwrap();
-    let hand = capture_delegate_exit(&hand, &hand_work, Box::default()).unwrap();
+    let hand = capture_delegate_exit(&hand, &hand_work, Box::default(), None).unwrap();
     let milestone = stock(b"milestone");
     let milestone_work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
     let goals = Box::new([OfferGoal {
@@ -291,7 +291,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
         budget_line: Some(4),
         words: name(b"Reshape the store."),
     }]);
-    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals).unwrap();
+    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals, None).unwrap();
 
     for (offer, expected) in [
         (land, "It lands after CI, once up to date."),
@@ -307,13 +307,66 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
 }
 
 #[test]
+fn a_milestone_prompt_names_what_lands_first() {
+    use temper_engine_domain_forge_vocabulary::{OfferGoal, OfferLanding};
+    use temper_engine_domain_ways::{ChangeResolving, CharterNames, capture_delegate_exit, capture_landing_exit};
+
+    let room = Room::new();
+    let input = room.input(b"land", &WorkValues::EMPTY);
+    let land = capture_landing_exit(
+        &ChangeResolving {
+            ways: input.ways,
+            stock: input.stock,
+            questions: input.questions,
+            values: input.values,
+            charters: CharterNames { project: input.charters, composed: input.composed, deployment: input.deployment },
+        },
+        &stock(b"land"),
+        input.revision,
+        input.text_bytes,
+    )
+    .unwrap();
+    let stock_landing = OfferLanding { way: land.way, recipe: land.recipe, spend: land.spend };
+    let mut at_once = read_change(&stock_landing.recipe).unwrap();
+    at_once.landing.ci = false;
+    at_once.landing.up_to_date = false;
+    let at_once = OfferLanding { recipe: temper_protocol_temper_dir::write_change(&at_once), ..stock_landing.clone() };
+
+    let milestone = stock(b"milestone");
+    let work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
+    let order: [(&[u8], &[&[u8]]); 3] = [(b"shape", &[]), (b"reads", &[b"shape"]), (b"pages", &[b"shape", b"reads"])];
+    let goals: Box<[OfferGoal]> = order
+        .into_iter()
+        .map(|(goal, after)| OfferGoal {
+            name: name(goal),
+            title: name(goal),
+            after: after.iter().copied().map(name).collect(),
+            budget: 2_000,
+            budget_line: None,
+            words: name(goal),
+        })
+        .collect();
+    let work_prompt = "Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date. It may spend up to 60.";
+    for (landing, opening) in [
+        (Some(stock_landing), "First this lands after CI, once up to date; then the work starts. "),
+        (Some(at_once), "First this lands at once; then the work starts. "),
+        (None, ""),
+    ] {
+        let offer = capture_delegate_exit(&milestone, &work, goals.clone(), landing.clone()).unwrap();
+        assert_eq!(offer.prompt.as_ref(), format!("{opening}{work_prompt}").as_bytes());
+        assert_eq!(offer.landing, landing);
+    }
+}
+
+#[test]
 fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
     use temper_engine_domain_ways::capture_delegate_exit;
     let room = Room::new();
     let way = stock(b"change");
     let mut inputs = room.input(&way.name, &WorkValues::EMPTY);
-    let captured =
-        |inputs: &Resolving<'_>| capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default()).unwrap();
+    let captured = |inputs: &Resolving<'_>| {
+        capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default(), None).unwrap()
+    };
     let before = captured(&inputs);
     assert!(before.recipe_digest.is_some());
     inputs.revision = 14;

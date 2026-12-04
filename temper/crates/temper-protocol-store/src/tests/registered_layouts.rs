@@ -1348,6 +1348,7 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
     let new = schema::parse(family.current.as_bytes()).unwrap();
     let new_root = new.root(b"Row", Some(b"copy")).unwrap();
     let mut old_offer = CopyOffer {
+        landing: None,
         kept_at: skein_lib::Wall::EPOCH,
         goals: Box::default(),
         documents: Some([6; 32]),
@@ -1398,6 +1399,47 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
         }
         assert_eq!(records::decode(current.as_slice(), &bounds), Ok(Stored::Copy(Box::new(copy.clone()))));
     }
+}
+
+#[test]
+fn a_copy_offer_written_before_preliminary_landing_defaults_to_none() {
+    use temper_engine_domain_forge_vocabulary as d;
+    let layout = store_layout()
+        .replace("record OfferLandingRecipe { way: bytes 32 recipe: bytes 232000 spend: option u64 }\n", "")
+        .replace(" landing: option OfferLandingRecipe = none", "");
+    let mut offer = d::CopyOffer {
+        landing: Some(d::OfferLanding {
+            way: b"land".as_slice().into(),
+            recipe: b"handed = true".as_slice().into(),
+            spend: Some(105),
+        }),
+        kept_at: skein_lib::Wall::EPOCH,
+        goals: Box::default(),
+        documents: None,
+        number: 1,
+        commit: [4; 32],
+        base: [2; 32],
+        finish: d::FinishHook::Same,
+        title: b"Checked title".as_slice().into(),
+        body: b"Checked body".as_slice().into(),
+        repairs: None,
+        state: d::CopyOfferState::Standing,
+        way: Some(b"goal".as_slice().into()),
+        revision: 12,
+        recipe: Box::default(),
+        spend: None,
+        prompt: Box::default(),
+        hook: None,
+        recipe_digest: Some([6; 32]),
+    };
+    let mut copy = d::CopyRecord::new(7, 15, offer.base);
+    copy.offer_head = offer.commit;
+    copy.next_offer = 2;
+    copy.offers = Box::new([d::CopyExitOffer { offer: offer.clone(), saves_after: 0 }]);
+    let read = read_earlier_change_layout(&layout, b"copy", &d::Stored::Copy(Box::new(copy.clone())));
+    offer.landing = None;
+    copy.offers = Box::new([d::CopyExitOffer { offer, saves_after: 0 }]);
+    assert_eq!(read, d::Stored::Copy(Box::new(copy)));
 }
 
 #[test]

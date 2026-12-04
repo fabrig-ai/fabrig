@@ -25,7 +25,7 @@ use temper_protocol_temper_dir::{self as method, Way};
 use temper_engine_domain_procedures::work_members::{check_inputs, takes_repository};
 use temper_engine_domain_ways::work::accept::DelegateExit;
 use temper_engine_domain_ways::work::branch;
-use temper_engine_domain_ways::work::offers::{Origin, StartExecutor, recipe_executor};
+use temper_engine_domain_ways::work::offers::{Origin, StartExecutor, landing_exit, recipe_executor};
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
@@ -293,6 +293,7 @@ pub(super) fn capture_exit(
     origin: Origin,
     way: Way,
     goals: Box<[forge::OfferGoal]>,
+    at_base: bool,
 ) -> Result<CapturedExit, Refusal> {
     let offered_ways = match &origin.ways {
         Some(ways) => ways.offer.clone(),
@@ -300,34 +301,55 @@ pub(super) fn capture_exit(
             temper_engine_domain_ways::work::offers::names(&temper_engine_domain_ways::work::offers::Catalog::Stock)
         }
     };
-    let (offer, start) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
-        forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
-        let bindings = charter_bindings(&domain.work_settings, &domain.forge, project, origin.revision);
-        let input = temper_engine_domain_ways::ChangeResolving {
-            ways: origin.ways.as_deref(),
-            stock: origin.ways.is_none(),
-            questions: questions(&domain.forge, project),
-            values: &WorkValues::EMPTY,
-            charters: bindings.names(),
-        };
-        let offer =
-            temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes);
+    let (mut offer, start) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
+        let offer = capture_handed_exit(domain, env, decision, project, &origin, &way)?;
         (offer, CapturedStart::Landing(Box::new(LandingExit { way, origin })))
     } else {
+        let mut landing = None;
+        if method::lands_first(&way) {
+            let landing_way = landing_exit(&catalog(domain, project)?)?.ok_or(Refusal::Unread)?;
+            if !at_base {
+                let captured = capture_handed_exit(domain, env, decision, project, &origin, &landing_way)?;
+                landing =
+                    Some(forge::OfferLanding { way: captured.way, recipe: captured.recipe, spend: captured.spend });
+            }
+        }
         let roster = super::findings::roster(domain, env, project);
         let selection =
             Selection { person, start: StartRecipe::Way(way), origin, grant: None, roster: roster.as_ref() };
         let resolved = resolution(domain, env, decision, project, &selection, &WorkValues::EMPTY)?;
         let StartRecipe::Way(way) = selection.start else { unreachable!("a delegate exit is a way") };
-        let offer = temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals);
+        let offer = match temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals, landing) {
+            Ok(offer) => offer,
+            Err(why) => return Err(Refusal::Unresolved(why)),
+        };
         (offer, CapturedStart::Delegate(Box::new(DelegateExit { resolved, takes: way.takes })))
-    };
-    let mut offer = match offer {
-        Ok(offer) => offer,
-        Err(why) => return Err(Refusal::Unresolved(why)),
     };
     offer.offered_ways = offered_ways;
     Ok(CapturedExit { offer, start })
+}
+
+fn capture_handed_exit(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    origin: &Origin,
+    way: &Way,
+) -> Result<forge::OfferExit, Refusal> {
+    forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
+    let bindings = charter_bindings(&domain.work_settings, &domain.forge, project, origin.revision);
+    let input = temper_engine_domain_ways::ChangeResolving {
+        ways: origin.ways.as_deref(),
+        stock: origin.ways.is_none(),
+        questions: questions(&domain.forge, project),
+        values: &WorkValues::EMPTY,
+        charters: bindings.names(),
+    };
+    match temper_engine_domain_ways::capture_landing_exit(&input, way, origin.revision, env.limits.tasks.spec_bytes) {
+        Ok(offer) => Ok(offer),
+        Err(why) => Err(Refusal::Unresolved(why)),
+    }
 }
 
 /// Use the same filling as a party's own root, including their authority, not the chat's.

@@ -101,6 +101,13 @@ impl Domain {
         tasks.into_boxed()
     }
 
+    /// The base a delivery checked against, including a rewind awaiting readback.
+    #[must_use]
+    pub fn copy_offer_base(&self, task: u64, attempt: u64) -> Option<Commit> {
+        let row = self.copy(task)?;
+        Some(checked_base(self, row, Sender::Attempt { task, attempt }))
+    }
+
     /// Whether this destination is a copy's offer ref, rather than its saved tree.
     #[must_use]
     pub fn is_copy_offer(&self, name: &Name) -> bool {
@@ -433,6 +440,7 @@ pub(crate) fn reoffer(
     offer.recipe = exit.recipe;
     offer.recipe_digest = exit.recipe_digest;
     offer.spend = exit.spend;
+    offer.landing = exit.landing;
     offer.prompt = exit.prompt;
     keep_offer(row, offer, saves_after, Some(previous), &exit.offered_ways)?;
     save(row, out);
@@ -943,8 +951,10 @@ pub(super) fn settled(
             CopyWrite::Offer { base, facts, repairs, exit, number } => {
                 // The old layout can still settle its lease, but cannot create an unnamed offer.
                 let Some(exit) = exit else { continue };
-                let OfferExit { goals, way, revision, recipe, recipe_digest, spend, prompt, offered_ways } = *exit;
+                let OfferExit { goals, way, revision, recipe, recipe_digest, spend, landing, prompt, offered_ways } =
+                    *exit;
                 let offer = CopyOffer {
+                    landing,
                     kept_at: wall,
                     goals,
                     documents,
@@ -1036,6 +1046,7 @@ mod tests {
         let mut out = Queue::uncapped();
         let mut row = CopyRecord::new(HOLDER, 1, BASE);
         let offer = CopyOffer {
+            landing: None,
             kept_at: Wall::EPOCH,
             goals: Box::default(),
             documents: None,
