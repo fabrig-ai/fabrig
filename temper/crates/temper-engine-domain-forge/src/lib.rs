@@ -139,6 +139,7 @@ mod forming;
 mod train_refusal;
 pub use forming::{Selection, WaitingUnit, select_units};
 mod close;
+pub use close::{CloseRepair, change_attention};
 mod job_history;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod landing;

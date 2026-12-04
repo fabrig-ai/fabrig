@@ -248,7 +248,12 @@ supplies it: the page computes none (jig's `client/domain/contract/documents.md`
   | missing | "its branch is missing on the forge" |
   | closed | "its pull request was closed on the forge" |
   | retargeted | "its pull request was retargeted on the forge" |
-  | failed | "a change stopped: its agent failed, or the forge refused a push" |
+  | failed | "a change stopped: a delegate or forge effect failed" |
+  | runner | "CI's runner kept failing" |
+  | red_stands | "a red stands after a repair that changed nothing" |
+  | close_refused | "the close check refused the branch" |
+  | copy | "its copy is responsible for the repair" |
+  | goal_base | "the landing base gained .goal/" |
   | rejected | "a person rejected a gate" |
 
   The reasons are `../line.md`, 1's and `../line.md`, 2's, in the panel's measure (`../forge/README.md`,

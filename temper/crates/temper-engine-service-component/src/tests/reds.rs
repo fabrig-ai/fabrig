@@ -167,6 +167,8 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         owner_words: None,
         runner_ci: None,
         close_at: None,
+        close_failures: None,
+        close_refresh: None,
         report: Box::new([]),
         repairs: None,
         follows: None,

@@ -9,7 +9,7 @@ use temper_engine_domain_boundary::{delivery_output, released_delivery};
 use temper_engine_domain_world::forge_routes::{Gate, StoryLimits, Until, World};
 
 #[path = "parts/attention.rs"]
-mod attention;
+pub(crate) mod attention;
 #[path = "parts/need.rs"]
 mod need;
 

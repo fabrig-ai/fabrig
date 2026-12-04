@@ -4663,3 +4663,25 @@ fn all_home_keeps_inbox_decisions_findings_and_follows_refusals_separate() {
         contains(&main, detail);
     }
 }
+
+#[test]
+fn home_draws_close_repair_with_a_ring_but_no_signal() {
+    use crate::look::{HOME_TILE_WORK_REPAIRING as REPAIR, HOME_TILE_WORK_STATE as STATE};
+    use temper_fixtures::client_documents::close_attention;
+    const GOAL: u64 = 10;
+    const REPAIR_TITLE: &str =
+        "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.";
+    for current in [true, false] {
+        let goal = work_tile_goal(
+            GOAL,
+            c::ChipPhase::Active(c::RunStage::Idle),
+            w::GoalClosing::Closing,
+            Some(close_attention(current)),
+        );
+        let root = work_tile_root(&[goal], &[]);
+        let mut view = status_view(&root, true);
+        check_tile(&mut view, "Work", "1", &["repairing 1"], WORK_ADDRESS, true);
+        check_work_styles(&view, &[(REPAIR_TITLE, &[STATE, REPAIR])], false);
+        check_work_terminal(&root, "1", &["repairing 1"]);
+    }
+}

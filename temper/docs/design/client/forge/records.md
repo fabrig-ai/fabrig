@@ -60,8 +60,10 @@
   - its hold: none, or why: stalled; past its repairs, its resolutions
     or its updates; its branch moved; its branch missing; its pull
     request closed; its pull request retargeted; a delegate or effect
-    failed; a person rejected a gate. A held change's step is the one it
-    was held at;
+    failed; a person rejected a gate; CI's runner kept failing; a red
+    stands after a repair that changed nothing; the close check refused
+    the branch; its copy is responsible for a repair; or the landing
+    base gained `.goal/`. A held change's step is the one it was held at;
   - its wait: none, or why it waits, `ChangeWait`: for room in the
     forge's outbox, `outbox_room` (`../../domain/forge/room.md`, 7);
   - the task its step runs: none, or its number (u64);

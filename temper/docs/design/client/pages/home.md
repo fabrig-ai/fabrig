@@ -251,7 +251,8 @@
       2. *stuck:* its attention is a core-caused task hold or a forge
          hold. A placed hold alone isn't stuck.
       3. *failed:* its attention is a goal ended failed.
-      4. *repairing:* its attention is a change repairing before landing.
+      4. *repairing:* its attention is a change repairing before landing
+          or a goal repairing for its close check (`../forge/parts.md`, 4).
       5. *red on main:* its attention is reds owed after landing.
       6. *landing:* a goal's `closing` is `landing`; a change is in a
          landing train (on a chat card, its changes on their way); or a
@@ -273,7 +274,7 @@
       | stuck | `--gf-signal` | `--gf-signal` | temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it. |
       | failed | `--gf-signal` | `--gf-signal` | one of its goals gave up and ended failed; someone decides whether to retry, drop or change it. |
       | red on main | `--gf-signal` | `--gf-signal` | tests went red on main after it landed, and were blamed on it; a repair is owed. |
-      | repairing | `--gf-signal` ring | `--gf-ink-2` | before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself. |
+      | repairing | `--gf-signal` ring | `--gf-ink-2` | before landing, a check, gate or review refused a change or the goal's close check refused its branch, and temper is fixing it by itself. |
       | landing | `--gf-good` | `--gf-good` | all its work is built, and it is going into main. |
       | moving | `--gf-ink` | `--gf-ink-2` | under way. |
       | waiting | `--gf-muted` ring | `--gf-muted` | on other work it depends on, or for room to run. |

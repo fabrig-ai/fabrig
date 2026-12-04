@@ -81,12 +81,15 @@ After release, `reopening` reopens its pull; `recreating` pushes its missing bra
 
 **Held,** `held: REASON at STEP`, it makes no progress: `its wait
 stalled`, `its repairs are spent`, `its resolutions are spent`, `its
-updates are spent`, `its branch was moved on the forge`, `its branch
-is missing on the forge`, `its pull request was closed on the forge`,
-`its pull request was retargeted on the forge`, `a change stopped:
-its agent failed, or the forge refused a push`, or `a person rejected a
-gate`. Release resets counts
-and resumes the held step. Failed coders and repairs get fresh delegates for that reason, spending a task;
+updates are spent`, `its questions are spent`, `its branch was moved
+on the forge`, `its branch is missing on the forge`, `its pull request
+was closed on the forge`, `its pull request was retargeted on the forge`,
+`a change stopped: a delegate or forge effect failed`, `a person rejected a gate`,
+`CI's runner kept failing`, `a red stands after a repair that changed nothing`,
+`the close check refused the branch`, `its copy is responsible for the repair`,
+or `the landing base gained .goal/`. An authority hold names what the change lacks.
+Release resumes from the held step; it resets only the counts its cause allows.
+Failed coders and repairs get fresh delegates for that reason, spending a task;
 repairs use the reset limit. Without authority for one, it holds.
 Cancelled delegates hold likewise; their tasks say so.
 Held at `producing`, the hold and chat carry the coder's words whole

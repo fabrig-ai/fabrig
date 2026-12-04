@@ -5,6 +5,7 @@ mod drift;
 mod findings;
 mod fixtures;
 mod follow_needs;
+mod holds;
 mod landing_waits;
 mod opened;
 mod parts;

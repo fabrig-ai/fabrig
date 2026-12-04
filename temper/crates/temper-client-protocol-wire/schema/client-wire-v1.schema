@@ -574,7 +574,7 @@ record Cleared { merge: fixed 32 tiers: list 32 bytes 8192 uncleared: bool }
 enum Step { producing, opening, recreating, reopening, checking, gating, queued: Queued, first, updating, resolving, repairing: Repairing, landing, landed: Landed, ended, ready: InLanding, preparing: InLanding, verifying: Verifying, red: Red, cleared: Cleared, taking }
 record AuthorityHold { reason: bytes 512 }
 enum ChangeWait { outbox_room }
-enum Hold { stalled, repairs, resolutions, updates, moved, missing, closed, retargeted, failed, rejected, authority: AuthorityHold, questions, flake, no_test }
+enum Hold { stalled, repairs, resolutions, updates, moved, missing, closed, retargeted, failed, rejected, authority: AuthorityHold, questions, flake, no_test, runner, red_stands, close_refused, copy, goal_base }
 
 # Task row parts (client/forge/parts.md, 3).
 record GoalReport { headline: bytes 512 at: u64 }
@@ -586,7 +586,9 @@ record AttentionFailed { at: option u64 }
 # why: the change panel's Reason (client/forge/records.md, 4).
 record AttentionRepairing { why: Reason }
 record AttentionReds { owed: u32 }
-enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds }
+record CloseFailures { names: list 80 text 256 more: u64 }
+record AttentionClose { refusal: option CloseFailures }
+enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose }
 enum GoalClosing { none, closing, landing }
 versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none }
 versioned record ChatPart { document: option bytes 512 }

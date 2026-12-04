@@ -1342,6 +1342,27 @@ fn opened_panels_print_the_source_and_the_head_taking_kept() {
 }
 
 #[test]
+fn change_show_names_each_distinct_forge_hold_in_text_and_json() {
+    for (hold, machine, text) in [
+        (w::Hold::Failed, "failed", "a change stopped: a delegate or forge effect failed"),
+        (w::Hold::Runner, "runner", "CI's runner kept failing"),
+        (w::Hold::RedStands, "red_stands", "a red stands after a repair that changed nothing"),
+        (w::Hold::CloseRefused, "close_refused", "the close check refused the branch"),
+        (w::Hold::Copy, "copy", "its copy is responsible for the repair"),
+        (w::Hold::GoalBase, "goal_base", "the landing base gained .goal/"),
+    ] {
+        let mut parts = panel(w::Step::Checking);
+        parts.hold = Some(hold);
+        let answer = print_panel(&parts, false);
+        assert_eq!(answer.status, 0);
+        contains(&answer.stdout, &skein_lib::bytes::concat(&[b"held: ", text.as_bytes(), b" at checking\n"]));
+        let answer = print_panel(&parts, true);
+        assert_eq!(answer.status, 0);
+        contains(&answer.stdout, &skein_lib::bytes::concat(&[br#""hold":""#, machine.as_bytes(), b"\""]));
+    }
+}
+
+#[test]
 fn a_no_test_hold_has_its_machine_word() {
     for json in [false, true] {
         let mut root = f::signed_in(f::PARTY);

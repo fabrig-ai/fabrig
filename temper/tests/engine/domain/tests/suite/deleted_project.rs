@@ -128,6 +128,7 @@ fn tier(repository: Repository) -> forge::Stored {
 }
 
 // An ended change's panel outlives its task; the release must erase both parts.
+#[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn ended_change(repository: Repository) -> forge::Stored {
     forge::Stored::Change(Box::new(forge::ChangeRow {
         settling: false,
@@ -220,6 +221,8 @@ fn ended_change(repository: Repository) -> forge::Stored {
         owner_words: None,
         runner_ci: None,
         close_at: None,
+        close_failures: None,
+        close_refresh: None,
         report: Box::new([]),
         questions: change::Questions::default(),
         repairs: None,

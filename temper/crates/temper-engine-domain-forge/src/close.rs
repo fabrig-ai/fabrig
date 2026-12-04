@@ -1,12 +1,15 @@
 //! Classify a close job at the branch read after it ends (temper/docs/design/protocol/tooling.md, 4.2;
-//! temper/docs/design/domain/forge/change/repairs-releases.md, 1).
-use crate::ChangeRow;
+//! temper/docs/design/domain/forge/change/repairs-releases.md, 1; temper/docs/design/client/forge/parts.md, 5).
+use crate::{ChangeRow, CloseFailures, CloseRefresh, CloserRow, Domain, Name, Request};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_json::{Kind, document::Document};
-use skein_lib::{Decimal, List, bytes};
+use skein_lib::{Decimal, List, Queue, Wall, bytes};
 use temper_engine_domain_forge_change as change;
-use temper_engine_domain_forge_closer::relay::{CLOSE_FAILURES, CLOSE_REFUSED_AT as PREFIX};
+use temper_engine_domain_forge_closer::{
+    Running, Step,
+    relay::{CLOSE_FAILURES, CLOSE_REFUSED_AT as PREFIX},
+};
 use temper_engine_domain_forge_landing::{Fault, Judgement, Shown, judge};
 
 const BASE: &[u8] = b", against main at ";
@@ -17,6 +20,166 @@ const AGAIN: &[u8] = b"; its release runs it again.";
 const FINISHED: &[u8] = b"it finished with ";
 const RESULT_PREFIX_BYTES: usize = 64;
 const HOLD_BYTES: u32 = jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES;
+// The Work line reserves its prefix and period.
+const WORK_NAMES_BYTES: usize = 256_usize.saturating_sub(b"Repairing: the close check refused the branch: .".len());
+
+/// A close refusal can remain in the row after it stops being the current hold.
+fn refusal_held(row: &ChangeRow) -> Option<Wall> {
+    let change::State::Held { was, hold } = &row.change.state else { return None };
+    if row.close.is_some()
+        && **was == (change::State::Producing { requested: true })
+        && hold.cause == change::Cause::CloseRefused
+    {
+        Some(hold.since)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn released(row: &mut ChangeRow) {
+    if let Some(since) = refusal_held(row)
+        && !matches_preparing(row.close_refresh)
+    {
+        row.close_refresh = Some(CloseRefresh::Preparing { since });
+    }
+}
+
+const fn matches_preparing(refresh: Option<CloseRefresh>) -> bool {
+    match refresh {
+        Some(CloseRefresh::Preparing { .. }) => true,
+        Some(CloseRefresh::Moved) | None => false,
+    }
+}
+
+pub(crate) fn stale_hold(row: &ChangeRow) -> bool {
+    refusal_held(row).is_some()
+        && (row.close_refresh.is_some() || row.change.released == Some(change::Cause::CloseRefused))
+}
+
+/// Record only qualified moves, not an absent, old, unresolved or merely hinted tip.
+/// The close checks its base (the goal branch), never its own scratch branch.
+pub(crate) fn moved(d: &mut Domain, name: &Name, commit: Commit, out: &mut Queue<Request>) {
+    if !d.holds.contains_key(name) {
+        return;
+    }
+    let mut tasks = List::uncapped();
+    for (task, row) in d.changes() {
+        if row.close.is_some()
+            && !row.frozen()
+            && row.close_refresh.is_none()
+            && row.repository.forge == name.forge
+            && row.repository.repository == name.repository
+            && crate::items::branch_matches(name, &row.base)
+            && let Some(at) = row.close_at
+            && at.branch != commit
+        {
+            tasks.push(*task).expect("bounded close changes");
+        }
+    }
+    for task in tasks.into_boxed() {
+        let row = d.changes.get_mut(&task).expect("selected close change");
+        row.close_refresh = match refusal_held(row) {
+            Some(since) => Some(CloseRefresh::Preparing { since }),
+            None => Some(CloseRefresh::Moved),
+        };
+        let saved = row.clone();
+        crate::domain::save_change(d, out, saved);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CloseRepair {
+    pub goal: u64,
+    pub closer: u64,
+    /// Replace only this task's close hold, not an independent hold.
+    pub task: u64,
+    pub since: Wall,
+    /// The retained row that dates the refusal; also the repository for the project fence.
+    pub source: u64,
+    pub current: bool,
+}
+
+impl Domain {
+    /// The closer's current repair, before joining the live goal's task holds.
+    #[must_use]
+    pub fn close_repair(&self, closer: u64) -> Option<CloseRepair> {
+        repair(self, self.closer(closer)?)
+    }
+}
+
+/// The change document's fact, without task or goal context.
+#[must_use]
+pub fn change_attention(row: &ChangeRow) -> Option<crate::parts::ChangeFact> {
+    if stale_hold(row) { None } else { crate::parts::fact(&row.change) }
+}
+
+fn repair(d: &Domain, closer: &CloserRow) -> Option<CloseRepair> {
+    if closer.done {
+        return None;
+    }
+    let (latest, earlier) = closer.close_changes.split_last()?;
+    let running = match closer.closer.running {
+        Some(Running { step: Step::Close, change }) => Some(change),
+        Some(Running { step: Step::Land | Step::CatchUp, .. }) => return None,
+        None => None,
+    };
+    let row = d.change(*latest);
+    let mut repair = CloseRepair {
+        goal: closer.goal,
+        closer: closer.task,
+        task: *latest,
+        source: *latest,
+        since: Wall::EPOCH,
+        current: false,
+    };
+    if closer.superseded.contains(latest) {
+        // Cancellation can be admitted before there is room for the replacement.
+        repair.since = refused_since(row?)?;
+    } else if running == Some(*latest) {
+        if let Some(row) = row {
+            if row.frozen() {
+                return None;
+            }
+            if let Some(since) = refusal_held(row) {
+                repair.since = since;
+                repair.current = !stale_hold(row);
+                return Some(repair);
+            }
+            if let Some(CloseRefresh::Preparing { since }) = row.close_refresh {
+                repair.since = since;
+                return Some(repair);
+            }
+            // Once the job is admitted this is ordinary closing, even before a result.
+            if row.close_at.is_some() || row.delegate.is_some() {
+                return None;
+            }
+        }
+        let prior = earlier.last()?;
+        if !closer.superseded.contains(prior) {
+            return None;
+        }
+        repair.source = *prior;
+        repair.since = refused_since(d.change(*prior)?)?;
+    } else {
+        return None;
+    }
+    Some(repair)
+}
+
+fn refused_since(row: &ChangeRow) -> Option<Wall> {
+    match row.close_refresh {
+        Some(CloseRefresh::Preparing { since }) => Some(since),
+        Some(CloseRefresh::Moved) | None => {
+            if let Some(since) = refusal_held(row) {
+                Some(since)
+            } else if row.close_at?.refused.is_some() {
+                Some(row.change.since)
+            } else {
+                None
+            }
+        }
+    }
+}
 
 pub(crate) fn judged(row: &mut ChangeRow, pushed: bool) -> Option<Box<[u8]>> {
     let (_, kind) = row.delegate.as_ref()?;
@@ -30,14 +193,15 @@ pub(crate) fn judged(row: &mut ChangeRow, pushed: bool) -> Option<Box<[u8]>> {
         Some(Verdict::Settled) => clear_findings(row),
         Some(Verdict::Outdated(finding)) => {
             // No landing judgement was made. Leave the job passed so the change can end without a hold.
+            clear_findings(row);
             let at = row.close_at.as_mut().expect("an outdated finding names its attempt");
-            at.refused = None;
             at.outdated = Some(finding);
         }
-        Some(Verdict::Refused { counts, words, goal_words }) => {
+        Some(Verdict::Refused { counts, failures, words, goal_words }) => {
             let at = row.close_at.as_mut().expect("a refusal names its attempt");
             at.refused = Some(change::CloseRefused { counts });
             at.outdated = None;
+            row.close_failures = Some(failures);
             row.delegate_status = change::Status::Failed;
             row.producer_failure = Some(words);
             row.report = Box::new([]);
@@ -79,6 +243,7 @@ pub(crate) fn failed_words(words: &[u8], failed: bool, lost: bool) -> Box<[u8]> 
 }
 
 pub(crate) fn clear_findings(row: &mut ChangeRow) {
+    row.close_failures = None;
     if let Some(at) = &mut row.close_at {
         at.refused = None;
         at.outdated = None;
@@ -103,7 +268,7 @@ fn finished_words(result: &[u8]) -> Box<[u8]> {
 
 enum Verdict {
     Settled,
-    Refused { counts: Option<Commit>, words: Box<[u8]>, goal_words: Box<[u8]> },
+    Refused { counts: Option<Commit>, failures: CloseFailures, words: Box<[u8]>, goal_words: Box<[u8]> },
     Outdated(change::CloseOutdated),
 }
 
@@ -166,9 +331,10 @@ fn refusal(document: &Document, object: u32, start: Commit) -> Option<Verdict> {
     if members(document, object)? != expected || (names.is_empty() && more == 0) {
         return None;
     }
+    let failures = refusal_failures(document, names.clone(), more);
     let words = refusal_words(document, names.clone(), more, head, base, counts);
     let goal_words = goal_refusal_words(document, names, more, head);
-    Some(Verdict::Refused { counts, words, goal_words })
+    Some(Verdict::Refused { counts, failures, words, goal_words })
 }
 
 fn members(document: &Document, object: u32) -> Option<u32> {
@@ -288,7 +454,7 @@ fn refusal_words(
     }
     append(&mut words, b": ");
     let room = skein_lib::usize_of(words.room()).saturating_sub(MOVES.len());
-    let kept = fitting_names(document, names.clone(), more, room);
+    let kept = fitting_names(document, names.clone(), more, room, NameLine::Hold);
     for index in names.start..kept {
         if index != names.start {
             append(&mut words, b", ");
@@ -307,13 +473,29 @@ fn refusal_words(
     words.into_boxed()
 }
 
-fn fitting_names(document: &Document, names: core::ops::Range<u32>, more: u64, room: usize) -> u32 {
+fn refusal_failures(document: &Document, names: core::ops::Range<u32>, more: u64) -> CloseFailures {
+    let kept = fitting_names(document, names.clone(), more, WORK_NAMES_BYTES, NameLine::Work);
+    let mut prefix = List::with_capacity(kept.saturating_sub(names.start));
+    for index in names.start..kept {
+        prefix.push(Box::from(name(document, index))).expect("fitted prefix");
+    }
+    CloseFailures { names: prefix.into_boxed(), more: omitted(kept, names.end, more) }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NameLine {
+    Hold,
+    Work,
+}
+
+fn fitting_names(document: &Document, names: core::ops::Range<u32>, more: u64, room: usize, line: NameLine) -> u32 {
     let mut length = 0_usize;
     let mut kept = names.start;
     for index in names.clone() {
+        let name = name(document, index);
         let separator = if index == names.start { 0 } else { b", ".len() };
-        length = length.saturating_add(separator).saturating_add(name(document, index).len());
-        if length > room {
+        length = length.saturating_add(separator).saturating_add(name.len());
+        if length > room || (line == NameLine::Work && !work_name(name)) {
             break;
         }
         let end = index.saturating_add(1);
@@ -325,6 +507,20 @@ fn fitting_names(document: &Document, names: core::ops::Range<u32>, more: u64, r
         }
     }
     kept
+}
+
+fn work_name(name: &[u8]) -> bool {
+    const LINE_BREAKS: &[&[u8]] =
+        &[b"\n", b"\r", b"\x0b", b"\x0c", "\u{85}".as_bytes(), "\u{2028}".as_bytes(), "\u{2029}".as_bytes()];
+    if name.is_empty() {
+        return false;
+    }
+    for separator in LINE_BREAKS {
+        if bytes::find(name, separator).is_some() {
+            return false;
+        }
+    }
+    true
 }
 
 fn omitted(kept: u32, end: u32, more: u64) -> u64 {
@@ -354,7 +550,86 @@ mod tests {
 
     const AT: change::CloseAt =
         change::CloseAt { branch: [0x11; 32], landing: [0x22; 32], asked: true, refused: None, outdated: None };
+    const REFUSED_AT: change::CloseAt = change::CloseAt { refused: Some(change::CloseRefused { counts: None }), ..AT };
     const REFUSAL: &[u8] = br#"{"refused":{"head":"1111111111111111111111111111111111111111111111111111111111111111","tree":"2222222222222222222222222222222222222222","base":null,"counts":null,"failures":["test A::rules rule_00"]}}"#;
+
+    fn refusal_result(names: &str, more: u64) -> Box<[u8]> {
+        format!(
+            r#"{{"refused":{{"head":"1111111111111111111111111111111111111111111111111111111111111111","tree":"2222222222222222222222222222222222222222","base":null,"counts":null,"failures":[{names}],"more":{more}}}}}"#
+        )
+        .into_bytes()
+        .into_boxed_slice()
+    }
+
+    #[test]
+    fn work_keeps_whole_names_in_order_with_the_omitted_count() {
+        // 48 framing + 4 first name + 2 separator + 190 second name + 12 for " and 10 more".
+        const FITTING_REPEATS: usize = 95;
+        const WORKER_OMITTED: u64 = 9;
+        let first = b"zeta";
+        let second = "é".repeat(FITTING_REPEATS);
+        let too_long = format!("{second}x");
+        for (name, names, more) in [
+            (&second, Box::<[Box<[u8]>]>::from([first.as_slice().into(), second.as_bytes().into()]), 10),
+            (&too_long, Box::<[Box<[u8]>]>::from([first.as_slice().into()]), 11),
+        ] {
+            let result = refusal_result(&format!(r#""z\u0065ta","{name}","alphabet""#), WORKER_OMITTED);
+            let row = finished(AT, &result, false);
+            assert_eq!(row.close_failures, Some(CloseFailures { names, more }));
+        }
+    }
+
+    fn refusal_with_long_first_name() -> (Box<[u8]>, Box<[u8]>) {
+        const LONG_NAME_BYTES: usize = 512; // Fills the hold's bound even without framing.
+        let long = "x".repeat(LONG_NAME_BYTES);
+        let result = refusal_result(&format!(r#""{long}","short""#), 0);
+        (long.into_bytes().into_boxed_slice(), result)
+    }
+
+    #[test]
+    fn work_does_not_skip_an_overlong_first_name() {
+        let (_, result) = refusal_with_long_first_name();
+        let row = finished(AT, &result, false);
+        assert_eq!(row.close_failures, Some(CloseFailures { names: Box::new([]), more: 2 }));
+    }
+
+    #[test]
+    fn the_goal_hears_names_that_do_not_fit_the_hold() {
+        let (long, result) = refusal_with_long_first_name();
+        let (row, goal_words) = finished_with_words(AT, &result, false);
+        let hold = row.producer_failure.expect("a refusal has a hold account");
+        let message = goal_words.expect("the goal is told");
+        assert!(hold.len() <= skein_lib::usize_of(HOLD_BYTES));
+        assert!(hold.ends_with(&bytes::concat(&[b"2 more", MOVES])));
+        assert!(message.ends_with(&bytes::concat(&[&long, b", short."])));
+    }
+
+    #[test]
+    fn work_counts_empty_and_multiline_names_as_omitted() {
+        const WORKER_OMITTED: u64 = 3;
+        for unshowable in [r#""""#, r#""split\nname""#, r#""split\rname""#, r#""split\u2028name""#] {
+            let result = refusal_result(&format!(r#""first",{unshowable},"last""#), WORKER_OMITTED);
+            let row = finished(AT, &result, false);
+            assert_eq!(
+                row.close_failures,
+                Some(CloseFailures { names: Box::new([Box::from(b"first".as_slice())]), more: 5 })
+            );
+        }
+    }
+
+    #[test]
+    fn work_saturates_the_omitted_count() {
+        let row = finished(AT, &refusal_result(r#""""#, u64::MAX), false);
+        assert_eq!(row.close_failures, Some(CloseFailures { names: Box::new([]), more: u64::MAX }));
+    }
+
+    #[test]
+    fn settlement_and_breakage_clear_refusal_evidence() {
+        for result in [br#"{"settled":[]}"#.as_slice(), b"not a verdict"] {
+            let row = finished(REFUSED_AT, result, false);
+            assert_eq!(row.close_failures, None);
+        }
+    }
 
     #[test]
     fn a_judged_close_distinguishes_a_refusal_from_a_broken_result() {
@@ -408,6 +683,9 @@ mod tests {
         row.delegate = Some((CLOSE_JOB, change::Delegate::Close));
         row.delegate_status = change::Status::Passed;
         row.close_at = Some(at);
+        if at.refused.is_some() {
+            row.close_failures = Some(CloseFailures { names: Box::new([b"previous".as_slice().into()]), more: 0 });
+        }
         row.report = Box::from(words);
         let goal_words = judged(&mut row, pushed);
         (row, goal_words)
@@ -423,6 +701,7 @@ mod tests {
             let row = finished(at, &finding(HEAD, why), false);
             assert_eq!(row.delegate_status, change::Status::Passed);
             assert_eq!(row.close_at, Some(change::CloseAt { refused: None, outdated: Some(expected), ..at }));
+            assert_eq!(row.close_failures, None);
             assert!(row.producer_failure.is_none());
         }
     }

@@ -4119,3 +4119,27 @@ fn dashboard_bins_landings_from_the_viewers_local_midnight() {
         );
     }
 }
+
+#[test]
+fn a_close_repair_changes_work_without_reclassifying_the_tasks_census() {
+    let (mut f, opening, label) = work_opening();
+    deliver_progress_lists(&mut f, &opening, label, false, None);
+    deliver_progress_changes(&mut f, &opening, &progress_changes(0));
+    let goals = task_list_watch(&opening, wire::GOAL_PART);
+    let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    let summary = running_summary(&[], 0, 0);
+    deliver_summary(&mut f, c::ProjectSummary { stuck: 1, ..summary.clone() });
+    let close_attention = temper_fixtures::client_documents::close_attention;
+    for (attention, expected, stuck) in [
+        (Some(close_attention(true)), WorkState::Repairing, Some(1)),
+        (Some(close_attention(false)), WorkState::Repairing, Some(1)),
+        (None, WorkState::Moving, Some(1)),
+    ] {
+        work_goal(&mut goal, None, w::GoalClosing::Closing, attention);
+        work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
+        check_work_tile(&f, 1, &[(expected, 1)]);
+        assert_eq!(tile_facts(&f, PROGRESS_WALL).running.unwrap().stuck, stuck);
+    }
+    deliver_summary(&mut f, summary);
+    assert_eq!(tile_facts(&f, PROGRESS_WALL).running.unwrap().stuck, Some(0));
+}

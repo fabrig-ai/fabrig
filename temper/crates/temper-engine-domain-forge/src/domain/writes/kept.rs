@@ -57,6 +57,9 @@ fn judge(d: &mut Domain, env: &Env<Limits>, name: Name, movement: Movement, out:
             let expected = super::known_head(d, &name).unwrap_or(movement.expected);
             let change = crate::DriftChange::Branch { expected, observed: movement.observed };
             super::super::drift(d, env, resource, change, out);
+            if let Some(commit) = movement.observed {
+                crate::close::moved(d, &name, commit, out);
+            }
         }
     }
 }
@@ -123,6 +126,11 @@ pub(in crate::domain) fn sync_heads(d: &mut Domain, env: &Env<Limits>, out: &mut
         if previous != Some(commit) && owned {
             super::super::record_owned_head(d, env, &name, commit, None, out);
         }
+        if let Some(before) = advanced_from
+            && before != commit
+        {
+            crate::close::moved(d, &name, commit, out);
+        }
         let Some(resource) = super::super::to_client(&name, &env.limits) else { continue };
         // A settled write advances an observed shared tip without taking ownership.
         // A watch refresh alone must not overwrite that observation.
@@ -142,5 +150,114 @@ pub(in crate::domain) fn sync_heads(d: &mut Domain, env: &Env<Limits>, out: &mut
                 &mut d.client_out,
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::{adopted, domain, env, fixtures, outputs};
+    use crate::writes::{Operation, Sender, WriteState, Writes, Written};
+    use crate::{CloseRefresh, Event as ForgeEvent, Stored};
+    use temper_engine_domain_forge_change as change;
+
+    const GOAL: u64 = 31;
+    const OLDER: Commit = fixtures::BASE;
+    const PIN: Commit = fixtures::HEAD;
+    const NEW: Commit = [0x23; 32];
+    const GOAL_BRANCH: &[u8] = b"g/31";
+    const SENDER: Sender = Sender::Entry { task: GOAL, entry: 1 };
+
+    fn hold(d: &mut Domain, name: &Name, task: u64) {
+        outputs(
+            d,
+            ForgeEvent::Restore {
+                record: Stored::Hold(crate::Hold {
+                    name: name.clone(),
+                    task,
+                    writer: None,
+                    design_writers: Box::new([]),
+                    beside: None,
+                    caught_up: None,
+                    start_head: None,
+                    dot_goal: crate::DotGoal::Goal,
+                    drift: None,
+                }),
+            },
+        );
+    }
+
+    fn waiting_close() -> (Domain, Resource, Name) {
+        let mut d = domain();
+        let repo = adopted();
+        let resource =
+            Resource { repository: repo.provider, what: skein_forge_client::What::Branch(GOAL_BRANCH.into()) };
+        let name = crate::domain::from_client(&resource, &env().limits).unwrap();
+        outputs(&mut d, ForgeEvent::Restore { record: Stored::Repository(repo) });
+        hold(&mut d, &name, GOAL);
+        let mut row = fixtures::opening_row();
+        row.close = Some(b"close".as_slice().into());
+        row.base = GOAL_BRANCH.into();
+        row.goal = Some(GOAL);
+        row.close_at = Some(change::CloseAt {
+            branch: PIN,
+            landing: OLDER,
+            asked: true,
+            refused: Some(change::CloseRefused { counts: None }),
+            outdated: None,
+        });
+        row.change.state = change::State::Held {
+            was: Box::new(change::State::Producing { requested: true }),
+            hold: change::Hold::new(change::Cause::CloseRefused, env().wall),
+        };
+        outputs(&mut d, ForgeEvent::Change { row });
+        let entries = Box::new([
+            Written {
+                order: 1,
+                operation: Operation::Push { before: Some(OLDER), after: PIN },
+                sender: SENDER,
+                state: WriteState::Confirmed,
+                copy: None,
+            },
+            Written {
+                order: 2,
+                operation: Operation::Update { pull: 1, before: PIN, base: OLDER, after: None },
+                sender: SENDER,
+                state: WriteState::Sent,
+                copy: None,
+            },
+        ]);
+        d.writes.insert(name.clone(), Writes { name: name.clone(), head: Some(PIN), next: 3, entries }).unwrap();
+        (d, resource, name)
+    }
+
+    #[test]
+    fn an_unqualified_branch_observation_cannot_expire_a_close_refusal() {
+        for (observation, owed) in [(Some(OLDER), false), (Some(NEW), true), (None, false)] {
+            let (mut d, resource, name) = waiting_close();
+            moved(&mut d, &env(), &resource, PIN, observation, None, &mut Queue::uncapped());
+            assert_eq!(d.kept_moves.contains_key(&name), owed);
+            let row = d.change(fixtures::CHANGE).unwrap();
+            assert_eq!(row.close_refresh, None);
+            assert!(!crate::close::stale_hold(row));
+        }
+        let (mut d, _, _) = waiting_close();
+        let row = d.change(fixtures::CHANGE).unwrap();
+        let scratch = crate::domain::writes::branch(&env().limits, row.repository, &row.branch).unwrap();
+        hold(&mut d, &scratch, fixtures::CHANGE);
+        crate::close::moved(&mut d, &scratch, NEW, &mut Queue::uncapped());
+        assert_eq!(d.change(fixtures::CHANGE).unwrap().close_refresh, None);
+    }
+
+    #[test]
+    fn a_confirmed_owned_head_advance_expires_the_refusal() {
+        let (mut d, _, name) = waiting_close();
+        let mut out = Queue::uncapped();
+        super::super::accept_head(&mut d, &name, NEW, &mut out);
+        sync_heads(&mut d, &env(), &mut out);
+        assert_eq!(
+            d.change(fixtures::CHANGE).unwrap().close_refresh,
+            Some(CloseRefresh::Preparing { since: env().wall })
+        );
     }
 }

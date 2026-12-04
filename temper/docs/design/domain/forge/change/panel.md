@@ -10,7 +10,10 @@ What the connector makes of a change for the client's panel
 
 - **From its record:** its repository, by owner and name from the
   repository's record; its branch, landing branch and head; its pull
-  request's number; its state, with the step it was held at; the task
+  request's number; its state, with the step it was held at. A retained
+  close refusal is not its current hold once released or the goal
+  branch has moved: show its step without the old refusal
+  (`../../../client/forge/parts.md`, 4); the task
   its one delegate runs; its gates and their verdicts, each judged at
   the current head with its freshness (`gates.md`, 1), a gate whose review runs at
   that head pending until it reports; its repairs, resolutions and

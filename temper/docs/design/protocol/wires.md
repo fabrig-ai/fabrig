@@ -428,6 +428,14 @@ them.
   client at another layout of temper's owner finds that owner not
   served at the hello, and a public read at another layout is answered
   not served.
+- **A change's hold on either wire:** `runner`, `red_stands`,
+  `close_refused`, `copy` and `goal_base` follow the existing arms of
+  `Hold` and `PublicHold`; `failed` means a failed delegate or forge
+  effect. A public hold gives only its kind, never the task's account or
+  a refusal's failure names (`../client/forge/README.md`, 9). The new
+  arms leave kept tags and versions in place; a plan to a layout without
+  an arm refuses a value holding it (skein's `design/data/codec/layouts.md`,
+  2).
 - **A page refused reloads at most once:** when the link turns out of
   date, or one of temper's owners is not served, the browser's page
   reloads itself to load the engine's bundle only if it can read and

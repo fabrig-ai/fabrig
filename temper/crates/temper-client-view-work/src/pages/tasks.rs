@@ -1,6 +1,8 @@
 //! The live census, shared by the browser and text terminal (temper/docs/design/client/pages/tasks.md, 2).
 mod facts;
 mod sheet;
+#[cfg(test)]
+mod tests;
 
 use crate::{
     bindings::{self, Bindings},

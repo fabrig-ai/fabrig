@@ -3,7 +3,7 @@
 use crate::{Core, Limits, documents, reads::Row};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
-use jig_domain_contract::parts::{Descendant, EndedCounts, RelatedTask, TaskFacts, TaskHold};
+use jig_domain_contract::parts::{Descendant, EndedCounts, HoldDecision, RelatedTask, TaskFacts, TaskHold};
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Queue};
 
@@ -109,6 +109,23 @@ fn name(core: &Core, project: u32, requester: tasks::Party) -> Option<Box<[u8]>>
     }
 }
 
+fn hold_decision(core: &Core, row: &tasks::TaskRecord) -> Option<HoldDecision> {
+    match row.escalation {
+        tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(number), .. } => {
+            match core.tasks.task(number) {
+                Some(holder) if holder.project == row.project => Some(HoldDecision::Task(number)),
+                Some(_) | None => Some(HoldDecision::OutsideProject),
+            }
+        }
+        tasks::Escalation::Waiting {
+            holder: tasks::EscalationHolder::Person(_) | tasks::EscalationHolder::Role { .. },
+            ..
+        } => Some(HoldDecision::OutsideProject),
+        tasks::Escalation::Rejected { .. } => Some(HoldDecision::Rejected),
+        tasks::Escalation::Unheld { .. } | tasks::Escalation::Routing { .. } => None,
+    }
+}
+
 fn descendants(core: &Core, row: &tasks::TaskRecord, limits: &Limits) -> List<Descendant> {
     let mut facts = List::uncapped();
     let mut pending = Queue::uncapped();
@@ -121,7 +138,9 @@ fn descendants(core: &Core, row: &tasks::TaskRecord, limits: &Limits) -> List<De
         if child.project != row.project {
             continue;
         }
-        facts.push(Descendant { task, hold: hold(child) }).expect("bounded tree");
+        let hold = hold(child);
+        let decision = if hold.is_some() { hold_decision(core, child) } else { None };
+        facts.push(Descendant { task, hold, decision }).expect("bounded tree");
         for &child in &child.delegates {
             pending.push(child);
         }
