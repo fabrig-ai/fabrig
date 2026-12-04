@@ -721,14 +721,23 @@ mod tests {
 
     #[test]
     fn limit_settings_keep_ordered_small_figures_without_underived_carriers() {
+        // Use an output one byte below the startup floor so it differs from stock
+        // and must be omitted from the settings form, not just from the saved diff.
+        let output = temper_service_core::derived::OUTPUT_FLOOR - 1;
         let scratch = skein_scratch::Scratch::new("browser-limit-form");
-        super::write(scratch.path(), &scratch.path().join("bundle"));
+        let mut fixture = super::write(scratch.path(), &scratch.path().join("bundle"));
+        fixture.jig.io.output = output;
+        temper_box_kit::limit_settings::remember_figures(scratch.path(), &fixture);
         let figures: serde_json::Value =
             serde_json::from_slice(&std::fs::read(scratch.path().join("fixture-limits.json")).expect("figures"))
                 .expect("JSON");
         assert!(
-            figures["limits"].as_array().expect("jig figures").iter().any(|row| row["name"] == "io.output"),
-            "the fixture retains its composed output figure"
+            figures["limits"]
+                .as_array()
+                .expect("jig figures")
+                .iter()
+                .any(|row| row["name"] == "io.output" && row["value"] == output),
+            "the fixture retains its below-floor output figure"
         );
         for item in super::limit_items(&figures) {
             let overrides: Vec<_> = item["set"]
