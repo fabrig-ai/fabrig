@@ -2612,7 +2612,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3185;
+const PHRASES: u32 = 3190;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2646,9 +2646,9 @@ const PHRASES: u32 = 3185;
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
-const SEGMENTS: u32 = 5984;
+const SEGMENTS: u32 = 5989;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73727;
+const ENGLISH_BYTES: u32 = 73889;
 const ALL: [Word; 2426] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,

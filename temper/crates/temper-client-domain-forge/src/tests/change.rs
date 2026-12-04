@@ -103,6 +103,11 @@ fn holds_supply_each_reason() {
         (w::Hold::Closed, W::Closed),
         (w::Hold::Retargeted, W::Retargeted),
         (w::Hold::Failed, W::FailedHold),
+        (w::Hold::Runner, W::RunnerHold),
+        (w::Hold::RedStands, W::RedStandsHold),
+        (w::Hold::CloseRefused, W::CloseRefusedHold),
+        (w::Hold::Copy, W::CopyHold),
+        (w::Hold::GoalBase, W::GoalBaseHold),
         (w::Hold::Rejected, W::Rejected),
     ] {
         assert_eq!(change::hold(&hold), word);

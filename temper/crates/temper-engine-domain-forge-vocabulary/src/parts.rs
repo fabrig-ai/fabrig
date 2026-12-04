@@ -236,12 +236,12 @@ pub fn panel_hold(value: Option<change::Cause>) -> Option<w::Hold> {
         change::Cause::BranchMissing => w::Hold::Missing,
         change::Cause::PullClosed => w::Hold::Closed,
         change::Cause::Retargeted => w::Hold::Retargeted,
-        change::Cause::Copy { .. }
-        | change::Cause::Failed
-        | change::Cause::Runner
-        | change::Cause::RedStands
-        | change::Cause::CloseRefused
-        | change::Cause::GoalBase => w::Hold::Failed,
+        change::Cause::Failed => w::Hold::Failed,
+        change::Cause::Runner => w::Hold::Runner,
+        change::Cause::RedStands => w::Hold::RedStands,
+        change::Cause::CloseRefused => w::Hold::CloseRefused,
+        change::Cause::Copy { .. } => w::Hold::Copy,
+        change::Cause::GoalBase => w::Hold::GoalBase,
         change::Cause::Rejected => w::Hold::Rejected,
         change::Cause::Authority(cause) => {
             w::Hold::Authority(w::AuthorityHold { reason: change::authority_words(cause) })

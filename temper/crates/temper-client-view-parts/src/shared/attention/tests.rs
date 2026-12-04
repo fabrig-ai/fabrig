@@ -68,6 +68,11 @@ fn holds_word_the_short_span_and_the_existing_cause() {
             b"Held 3 h: Dependency task 41.",
         ),
         both(forge_held(w::Hold::Repairs), b"Held 40 min: its repairs are spent."),
+        both(forge_held(w::Hold::Runner), b"Held 40 min: CI's runner kept failing."),
+        both(forge_held(w::Hold::RedStands), b"Held 40 min: a red stands after a repair that changed nothing."),
+        both(forge_held(w::Hold::CloseRefused), b"Held 40 min: the close check refused the branch."),
+        both(forge_held(w::Hold::Copy), b"Held 40 min: its copy is responsible for the repair."),
+        both(forge_held(w::Hold::GoalBase), b"Held 40 min: the landing base gained .goal/."),
     ]);
 }
 

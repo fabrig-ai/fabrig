@@ -874,9 +874,14 @@ pub enum ChangeWord {
     FlakeHold,
     NoTestHold,
     OutboxRoom,
+    RunnerHold,
+    RedStandsHold,
+    CloseRefusedHold,
+    CopyHold,
+    GoalBaseHold,
 }
 pub type ChangeRow = (ChangeWord, &'static [&'static [u8]], &'static [HoleKind]);
-pub const CHANGES: [ChangeRow; 144] = [
+pub const CHANGES: [ChangeRow; 149] = [
     (ChangeWord::Tag, &[b"Change \xc2\xb7 Task ", b""], &[Number]),
     (ChangeWord::Pull, &[b"PR #", b" \xc2\xb7 "], &[Number]),
     (ChangeWord::NoPull, &[b"No pull request yet \xc2\xb7 "], &[]),
@@ -944,7 +949,7 @@ pub const CHANGES: [ChangeRow; 144] = [
     (ChangeWord::Missing, &[b"its branch is missing on the forge"], &[]),
     (ChangeWord::Closed, &[b"its pull request was closed on the forge"], &[]),
     (ChangeWord::Retargeted, &[b"its pull request was retargeted on the forge"], &[]),
-    (ChangeWord::FailedHold, &[b"a change stopped: its agent failed, or the forge refused a push"], &[]),
+    (ChangeWord::FailedHold, &[b"a change stopped: a delegate or forge effect failed"], &[]),
     (ChangeWord::Rejected, &[b"a person rejected a gate"], &[]),
     (ChangeWord::Gates, &[b"Gates at its head"], &[]),
     (ChangeWord::Ci, &[b"CI at its head"], &[]),
@@ -1025,6 +1030,11 @@ pub const CHANGES: [ChangeRow; 144] = [
     (ChangeWord::ProbingByTestAt, &[b"probing by test at ", b""], &[Name]),
     (ChangeWord::FlakeHold, &[b"its repair found only flakes"], &[]),
     (ChangeWord::NoTestHold, &[b"its repair found no failed test"], &[]),
+    (ChangeWord::RunnerHold, &[b"CI's runner kept failing"], &[]),
+    (ChangeWord::RedStandsHold, &[b"a red stands after a repair that changed nothing"], &[]),
+    (ChangeWord::CloseRefusedHold, &[b"the close check refused the branch"], &[]),
+    (ChangeWord::CopyHold, &[b"its copy is responsible for the repair"], &[]),
+    (ChangeWord::GoalBaseHold, &[b"the landing base gained .goal/"], &[]),
 ];
 impl ChangeWord {
     #[must_use]
@@ -1182,6 +1192,11 @@ pub fn change_name_bytes(word: ChangeWord, index: usize) -> u32 {
         | ChangeWord::Closed
         | ChangeWord::Retargeted
         | ChangeWord::FailedHold
+        | ChangeWord::RunnerHold
+        | ChangeWord::RedStandsHold
+        | ChangeWord::CloseRefusedHold
+        | ChangeWord::CopyHold
+        | ChangeWord::GoalBaseHold
         | ChangeWord::FlakeHold
         | ChangeWord::NoTestHold
         | ChangeWord::Rejected

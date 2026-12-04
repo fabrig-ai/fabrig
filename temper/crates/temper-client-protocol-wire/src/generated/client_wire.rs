@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x1c, 0x69, 0x80, 0x37, 0xb8, 0x13, 0xb3, 0x13, 0x44, 0x6a, 0x02, 0xf4, 0x66, 0x4d, 0x63, 0xc1, 0x4c, 0xbc, 0xa6,
-    0xa6, 0xd2, 0x23, 0x06, 0x93, 0x7f, 0x3d, 0x1b, 0x8f, 0xd6, 0x4c, 0x0d, 0x28,
+    0x18, 0x5e, 0x8b, 0x87, 0x62, 0xfa, 0xe1, 0x34, 0x4d, 0x56, 0x83, 0x31, 0x06, 0x5b, 0xbb, 0x81, 0x48, 0xe4, 0x13,
+    0x17, 0x7c, 0xb4, 0x4e, 0x57, 0x8d, 0xf2, 0xc3, 0x19, 0xf5, 0x33, 0x2e, 0x70,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -36300,6 +36300,11 @@ pub enum Hold {
     Questions,
     Flake,
     NoTest,
+    Runner,
+    RedStands,
+    CloseRefused,
+    Copy,
+    GoalBase,
 }
 
 // Record: Hold.
@@ -36319,7 +36324,12 @@ impl Hold {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -36363,6 +36373,11 @@ impl Record for Hold {
             Self::Questions => field::put(out, &[11], paths::HOLD_TAG),
             Self::Flake => field::put(out, &[12], paths::HOLD_TAG),
             Self::NoTest => field::put(out, &[13], paths::HOLD_TAG),
+            Self::Runner => field::put(out, &[14], paths::HOLD_TAG),
+            Self::RedStands => field::put(out, &[15], paths::HOLD_TAG),
+            Self::CloseRefused => field::put(out, &[16], paths::HOLD_TAG),
+            Self::Copy => field::put(out, &[17], paths::HOLD_TAG),
+            Self::GoalBase => field::put(out, &[18], paths::HOLD_TAG),
         }
     }
 
@@ -36383,7 +36398,12 @@ impl Record for Hold {
             11 => Ok(Self::Questions),
             12 => Ok(Self::Flake),
             13 => Ok(Self::NoTest),
-            14..=u8::MAX => Err(Problem { path: paths::HOLD_TAG, reason: skein_codec::Reason::Tag }),
+            14 => Ok(Self::Runner),
+            15 => Ok(Self::RedStands),
+            16 => Ok(Self::CloseRefused),
+            17 => Ok(Self::Copy),
+            18 => Ok(Self::GoalBase),
+            19..=u8::MAX => Err(Problem { path: paths::HOLD_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
