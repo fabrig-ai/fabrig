@@ -1296,6 +1296,7 @@ fn completed_follow_gate() -> (World, u64, Time, Time) {
     let change = super::forge_routes::follow_changes::change(&world, after);
     let producer = super::forge_routes::follow_changes::next_delegate(&mut world, change, 0);
     super::forge_routes::follow_changes::produce(&mut world, change, &producer);
+    super::forge_routes::follow_changes::pass_review(&mut world, change);
     for _ in 0..1000 {
         world.tick();
         let row = world.root.forge().change(change).expect("follow change");

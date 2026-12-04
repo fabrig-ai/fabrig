@@ -289,9 +289,10 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
         let filler = &mut batch[0];
         filler.executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
         filler.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
-        filler.flags.conversation = false;
+        filler.flags = people::Flags::PLAIN;
         filler.budget = people::Budget::Named;
-        filler.authority.spend = 32;
+        // A person's filler needs a live place, not a share of the work budget.
+        filler.authority.spend = 0;
         filler.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
         world.send(engine::Event::Party(engine::PartyInput::Act {
             act: Box::new({
@@ -315,9 +316,11 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
             kinds: Box::new([]),
         }));
         world.oracle_settle();
-        let task = world.store.header().tasks;
-        assert_eq!(live_task(world, task).executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
-        fillers.push(task);
+        let Some(people::Reply::Outcome(people::Outcome::Created { first, .. })) = world.web_replies.last() else {
+            panic!("person filler: {:?}", world.web_replies.last());
+        };
+        assert_eq!(live_task(world, *first).executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+        fillers.push(*first);
     }
     assert!(fillers.len() >= 2, "landing and prepare each need a returned place");
     assert_eq!(

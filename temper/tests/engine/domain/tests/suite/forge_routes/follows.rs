@@ -7,8 +7,8 @@ const PRODUCER_SPEND: u64 = 60; // One producer's run reserve in this world.
 const CHANNEL: Token = Token::new(7);
 const FOLLOWS: &[u8] = b"3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
-// Code builds the delegate; neither a model nor the change call supplies parameter 18.
-fn make(world: &mut World, requester: &engine::Assignment, template: u64, follows: bool) -> Option<u64> {
+// Only the forge may attach follow provenance. A model's batch must not invent it.
+fn make(world: &mut World, requester: &engine::Assignment, template: u64) -> Option<u64> {
     let source = live_task(world, template);
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(
         b"Port the source landing",
@@ -16,11 +16,9 @@ fn make(world: &mut World, requester: &engine::Assignment, template: u64, follow
     );
     delegate.executor = source.executor();
     delegate.spec.parameters.clone_from(&source.spec.parameters);
-    if follows {
-        let mut parameters = delegate.spec.parameters.into_vec();
-        parameters.push(tasks::Parameter::Bytes { name: 18, value: FOLLOWS.into() });
-        delegate.spec.parameters = parameters.into_boxed_slice();
-    }
+    let mut parameters = delegate.spec.parameters.into_vec();
+    parameters.push(tasks::Parameter::Bytes { name: 18, value: FOLLOWS.into() });
+    delegate.spec.parameters = parameters.into_boxed_slice();
     delegate.contract = tasks::Contract::Change {
         connector: 0,
         kind: 1,
@@ -83,7 +81,8 @@ fn ordinary_changes_still_start_early_without_a_follow_parameter() {
     let (mut world, requester, branch, base) = early_start::goal_world();
     let first = early_start::make(&mut world, &requester, b"Add prerequisite", &[]);
     let upstream = next_producer(&mut world, first);
-    let second = make(&mut world, &requester, first, false).unwrap();
+    let second = early_start::make(&mut world, &requester, b"Port the source landing", &[first]);
+    assert!(questions::row(&world, second).follows.is_none());
     let head = early_start::push(&mut world, &upstream, base, b"prerequisite");
     early_start::report_checked_push(&mut world, &upstream, head);
     let producer = next_producer(&mut world, second);
@@ -100,7 +99,7 @@ fn a_model_cannot_delegate_a_follow_change_for_an_absent_follow_queue() {
     let (mut world, requester) = questions::plan_world(None);
     let first = questions::make_change(&mut world, &requester, 109, engine::ChangeQuestions::None);
     next_producer(&mut world, first);
-    assert_eq!(make(&mut world, &requester, first, true), None);
+    assert_eq!(make(&mut world, &requester, first), None);
     let error = &world.call_errors.last().expect("follow refused").text;
     assert!(error.starts_with(b"follows: aaaaaaaaaaaa") && error.ends_with(b"the follow has no queue"));
     world.close();

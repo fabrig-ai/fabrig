@@ -156,7 +156,7 @@ pub fn goal_world() -> World {
 /// Red findings exercise project triager settings through the root's settings entrance.
 #[must_use]
 pub fn findings_world() -> World {
-    news_world_with(Tier::default(), true, BASE_MILESTONE)
+    findings_world_for_milestones(Tier::default())
 }
 
 #[must_use]
@@ -164,7 +164,13 @@ pub fn findings_world_with(tier: Tier) -> World {
     news_world_with(tier, true, &[])
 }
 
-// This finding story keeps milestone ancestry but judges the goal's changes on main.
+/// A finding world in which gathered goals land each change directly on main.
+#[must_use]
+pub fn findings_world_for_milestones(tier: Tier) -> World {
+    news_world_with(tier, true, BASE_MILESTONE)
+}
+
+// Keep milestone ancestry but judge the goal's changes on main.
 const BASE_MILESTONE: &[(&[u8], &[u8])] = &[
     (b".temper/ways.toml", b"offer = ['milestone']\n"),
     crate::starting::MAIN_GOAL[1],
