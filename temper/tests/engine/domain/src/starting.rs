@@ -92,6 +92,18 @@ pub fn method_world(mut world: World, files: &[(&[u8], &[u8])]) -> World {
     world
 }
 
+/// Install the method before adopting a repository whose checks are not a CI gate.
+pub fn method_world_without_ci(mut world: World, files: &[(&[u8], &[u8])]) -> World {
+    let tip = put_files(&mut world, files);
+    world.declare_settings_kinds();
+    world.adopt_with_checks(false, Box::new([1]));
+    wait_home(&mut world);
+    let revision = world.root.project_temper_revision(PROJECT).expect("adopted method");
+    assert_eq!(revision.commit, Some(translate::commit(tip)));
+    world.work_answers = Some(Vec::new());
+    world
+}
+
 pub fn publish(world: &mut World, files: &[(&[u8], &[u8])], refused: bool) -> forge_top::DotTemperRevision {
     let tip = put_files(world, files);
     let commit = translate::commit(tip);

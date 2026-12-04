@@ -100,18 +100,27 @@ fn check_outbox_wait(world: &World, task: u64) {
 #[expect(clippy::too_many_lines, reason = "one story keeps its filled bound, durable raise and resumed work together")]
 fn held_work(member: &[u8], figure: u32) {
     let owner = forge_top::user_key(1, 7_u64);
-    let mut configured = World::configured(true, true);
+    let mut configured = branch_owner_world();
     match member {
         b"forge.entries" => configured.env.limits.forge.entries = 1,
-        b"forge.holds" => configured.env.limits.forge.holds = 1,
+        b"forge.holds" => configured.env.limits.forge.holds = 2,
         b"forge.tasks" => configured.env.limits.forge.tasks = 1,
         _ => unreachable!("this world's three held-work cases"),
     }
-    let mut world = configured.with_settings_owner(&owner);
-    world.adopt();
+    let world = configured.with_settings_owner(&owner);
+    let mut world = if member == b"forge.entries" {
+        let bound = world.env.limits.tasks.result_bytes;
+        temper_engine_domain_world::forge_routes::change_method(
+            world,
+            temper_engine_domain_world::forge_routes::ChangeOwner::Untracked,
+            false,
+            bound,
+        )
+    } else {
+        adopted_method(world)
+    };
     world.send(protocol::hello_slots(CHANNEL, SLOTS, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let chat = super::owner(&mut world, 92);
     if member == b"forge.entries" {
         fill_outbox(&mut world, &chat);
     }
@@ -157,11 +166,12 @@ fn held_work(member: &[u8], figure: u32) {
             .iter()
             .find(|hold| hold.member.as_ref() == member)
             .unwrap_or_else(|| panic!("{member:?} must hold work: {waits:?}; task {:?}", live_task(&world, task)));
-        assert_eq!(hold.configured, 1);
-        assert_eq!(hold.needed, 2);
+        let bound = if member == b"forge.holds" { 2 } else { 1 };
+        assert_eq!(hold.configured, bound);
+        assert_eq!(hold.needed, bound + 1);
         hold.task
     };
-    raise(&mut world, member, figure);
+    raise(&mut world, member, figure + u32::from(member == b"forge.holds"));
     for _ in 0..STEPS {
         if world.store.change(task).is_some_and(|row| row.room.is_none())
             && !world.root.forge_limit_holds().iter().any(|hold| hold.task == waiting)

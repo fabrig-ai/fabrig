@@ -24,6 +24,9 @@ fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words:
         None,
         StoryLimits { slots: Some(3), kinds: true, ..StoryLimits::default() },
     );
+    if tracked {
+        return tracked_world(world, words);
+    }
     world.adopt();
     world.send(protocol::hello_slots(CHANNEL, 3, Box::new([])));
     let intent = world.chat(1, words);
@@ -33,7 +36,6 @@ fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words:
     else {
         panic!("chat template")
     };
-    batch[0].tracked = tracked.then_some(0);
     batch[0].flags.conversation = conversation;
     batch[0].flags.ended_by = ended_by;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
@@ -48,6 +50,16 @@ fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words:
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         ),
     );
+    world.until(Until::Ready);
+    (world, run)
+}
+
+fn tracked_world(world: World, words: &[u8]) -> (World, engine::Assignment) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Goal, false, bound);
+    host_change_owner(&mut world);
+    let run = start_change_owner(&mut world, 92, words, tasks::TemplateBudget::AsAllowed { cap: Some(400) });
     world.until(Until::Ready);
     (world, run)
 }
@@ -621,7 +633,7 @@ fn each_callers_person_and_reach_are_kept() {
 }
 
 fn asking_change_world(agent: bool) -> (World, engine::Assignment) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -630,27 +642,7 @@ fn asking_change_world(agent: bool) -> (World, engine::Assignment) {
         None,
         StoryLimits { slots: Some(3), ..StoryLimits::default() },
     );
-    world.adopt();
-    world.send(protocol::hello_slots(CHANNEL, 3, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat template")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let requester = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    world.until(Until::Ready);
-    (world, requester)
+    tracked_world(world, b"Make the agreed fix")
 }
 
 #[test]

@@ -59,6 +59,17 @@ fn copy(world: &World, task: u64) -> &forge_top::CopyRecord {
     copy
 }
 
+pub(in crate::forge_routes) fn offer_for_test(
+    world: &mut World,
+    run: &engine::Assignment,
+    way: &[u8],
+    words: &[u8],
+) -> u32 {
+    let number = copy(world, run.task).next_offer;
+    multiple::deliver_exit_with_body(world, run, way, b"The requested work", words);
+    number
+}
+
 fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
     for _ in 0..BOUND {
         if let Some(run) = world.assigned.iter().find(|run| run.task == task) {

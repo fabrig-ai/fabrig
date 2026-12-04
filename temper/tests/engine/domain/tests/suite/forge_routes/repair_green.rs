@@ -301,7 +301,7 @@ fn a_repair_held_for_its_brief_ends_on_a_green_head() {
     let (mut world, _, producer, branch) = setup(None);
     status(&mut world, 1, raw::Check::Passed);
     world.fail_brief_reads = Some((true, true, skein_forge::api::Error::InvalidAnswer));
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let head =
         fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"first", 1).expect("pushed");
     status(&mut world, head, raw::Check::Failed);
@@ -587,7 +587,7 @@ fn a_hold_short_of_authority_goes_on_when_ci_passes() {
             break;
         }
     }
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     let head =
         fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"first", 1).expect("pushed");
     status(&mut world, head, raw::Check::Failed);

@@ -107,24 +107,47 @@ fn delegate(world: &mut World, change: u64, charter: u32) -> engine::Assignment 
     );
 }
 
+fn make(world: &mut World, owner: &engine::Assignment, words: &[u8], key: u64, bound: u32) -> u64 {
+    let member = temper_engine_domain_world::forge_routes::scripted_change(world, owner, words, 40, bound);
+    let engine::CallAnswer::Delegated(made) =
+        world.scripted_call(owner, key, engine::Tool::Delegate { batch: Box::new([member]) })
+    else {
+        panic!("change delegated: {:?}", world.answers)
+    };
+    made[0].task
+}
+
 #[test]
 fn a_change_reads_the_forges_charters_when_made() {
-    let (mut world, chat, producer, branch) = change_world_in(world(1), Change::default());
-    let tasks::Party::Task(first) = live_task(&world, producer.task).requester else { panic!("producer's change") };
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
+    let configured = world(1);
+    let bound = configured.env.limits.tasks.result_bytes;
+    let mut world = change_method(configured, ChangeOwner::Untracked, false, bound);
+    host_change_owner(&mut world);
+    let chat = start_change_owner(&mut world, 92, b"Make the first fix", tasks::TemplateBudget::Amount(100));
+    let first = make(&mut world, &chat, b"Small fix", 93, bound);
+    let producer = delegate(&mut world, first, 1);
+    let branch = row(&world, first).branch.clone();
     assert_eq!(row(&world, first).review_charter, 4);
     let (item, value) = charter(2, 2);
     apply(&mut world, Box::new([item]), Box::new([value]));
+    assert_eq!(world.root.forge().charters().review, 2, "the selected review charter changes");
     reviews::produce(&mut world, &producer, &branch);
     let first_review = delegate(&mut world, first, 4);
     assert_eq!(first_review.charter, 4, "a live change keeps its review charter");
 
-    let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &chat, 94, None, b"Next fix") else {
-        panic!("next change delegated")
-    };
-    let second = made[0].task;
-    // The two worker places now belong to the two changes' agents.
     let event =
         world.protocol.answer(Token::new(7), chat.task, chat.attempt, 0, tasks::End::Parked, engine::Parts::none());
+    world.send(event);
+    let owner = temper_engine_domain_world::forge_routes::start_change_owner(
+        &mut world,
+        97,
+        b"Make the next fix",
+        tasks::TemplateBudget::Amount(100),
+    );
+    let second = make(&mut world, &owner, b"Next fix", 94, bound);
+    let event =
+        world.protocol.answer(Token::new(7), owner.task, owner.attempt, 0, tasks::End::Parked, engine::Parts::none());
     world.send(event);
     let producer = delegate(&mut world, second, 1);
     let branch = row(&world, second).branch.clone();

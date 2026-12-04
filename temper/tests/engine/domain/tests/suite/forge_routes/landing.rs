@@ -186,13 +186,14 @@ pub(super) fn turn_world(limits: &StoryLimits, held: bool) -> World {
     World::configured_limits(true, true, false, 1000, Gate::default(), None, limits.clone()).with_landing_held(held)
 }
 
-pub(super) fn produced_with_worker(mut world: World, hello: engine::Event) -> (World, u64) {
-    world.adopt();
+pub(super) fn produced_with_worker(world: World, hello: engine::Event) -> (World, u64) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
     world.send(hello);
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let owner = start_change_owner(&mut world, 92, b"Make a change", tasks::TemplateBudget::AsAllowed { cap: None });
     let engine::CallAnswer::Delegated(made) =
-        change_tool::change(&mut world, &chat, 93, None, b"Small fix. Keep the full detail.")
+        change_tool::change(&mut world, &owner, 93, None, b"Small fix. Keep the full detail.")
     else {
         panic!("change delegated")
     };
@@ -201,7 +202,7 @@ pub(super) fn produced_with_worker(mut world: World, hello: engine::Event) -> (W
     let producer = world.assigned[1].clone();
     let branch = producer.workspace.repositories[0].push.as_ref().expect("producer branch").clone();
     assert!(branch.starts_with(b"temper/"));
-    world.external(1, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(1, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
         .expect("producer pushes");
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"other", b"main moved", 2)
@@ -633,7 +634,7 @@ fn a_goal_is_kept_on_its_own_changes_landing_by_turn() {
     for _ in 0..30 {
         world.prepare_tick();
     }
-    world.external(1, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(1, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1)
         .expect("producer pushes");
     let event = world.protocol.answer(

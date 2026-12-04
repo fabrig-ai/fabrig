@@ -105,6 +105,33 @@ impl Snapshot {
         self.compare_inventory(rows, Some(delegation))
     }
 
+    pub(crate) fn compare_reobserved_method(
+        &self,
+        rows: &BTreeMap<Key, Record>,
+        delegation: RestartDelegation<'_>,
+        project: u32,
+    ) -> Result<(), String> {
+        let key = Key::Forge(temper_engine_domain_forge::Key::DotTemperRevision { project });
+        let (Some(Record::Forge { row: before }), Some(Record::Forge { row: after })) =
+            (self.rows.get(&key), rows.get(&key))
+        else {
+            return Err("re-observed method row is missing".into());
+        };
+        let (
+            temper_engine_domain_forge::Stored::DotTemperRevision(before),
+            temper_engine_domain_forge::Stored::DotTemperRevision(after),
+        ) = (before.as_ref(), after.as_ref())
+        else {
+            return Err("re-observed method row has the wrong type".into());
+        };
+        assert!(after.observed > before.observed, "restart stamps the new observation");
+        let mut rows = rows.clone();
+        let mut after = after.clone();
+        after.observed = before.observed;
+        rows.insert(key, Record::Forge { row: Box::new(temper_engine_domain_forge::Stored::DotTemperRevision(after)) });
+        self.compare_rows_after_restart(&rows, delegation)
+    }
+
     fn compare_inventory(
         &self,
         rows: &BTreeMap<Key, Record>,

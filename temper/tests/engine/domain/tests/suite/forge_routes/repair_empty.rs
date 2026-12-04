@@ -20,7 +20,7 @@ fn repair() -> (World, engine::Assignment, u64) {
     world.external(
         1,
         raw::Op::Write(raw::Write::Status {
-            commit: 1,
+            commit: world.main_tip(),
             context: b"build".as_slice().into(),
             state: raw::Check::Passed,
             description: Box::new([]),

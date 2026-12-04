@@ -96,7 +96,7 @@ fn a_change_cancelled_before_its_first_push_deletes_no_branch() {
 fn a_task_with_no_saved_work_deletes_no_saved_branch() {
     let (mut world, _, producer, branch) = change_world(false, 1000, None);
     let saved = producer.workspace.repositories[0].save.clone().expect("producer can save work");
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: world.main_tip() }));
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"fixed", 1).expect("producer head");
     finish_change(&mut world, &producer, b"pushed", engine::Parts::none());
     for _ in 0..TICKS {

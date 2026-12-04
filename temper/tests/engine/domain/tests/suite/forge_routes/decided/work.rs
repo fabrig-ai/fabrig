@@ -3,65 +3,35 @@ use super::*;
 use jig_domain_contract::ops::Parameter;
 use jig_domain_core::test_access;
 
-const WAY: &[u8] = b"testing";
+const WAY: &[u8] = b"coordinate";
 const WORK_DECIDES: &[u8] = b"[reaches]\ntests = \"decide\"\n";
 const WORK_ASKS: &[u8] = b"[reaches]\ntests = \"ask\"\n";
 
 fn restore_work(world: &mut World, task: u64, text: Option<&[u8]>) {
     world.drain_cut();
-    let revision = test_access::core(world.root.test_engine()).work(task).map_or(1, |work| work.revision + 1);
-    let mut row = live_task(world, task).clone();
-    let tasks::Executor::Agent { charter } = row.executor() else { panic!("work's agent") };
-    let recipe: Box<[u8]> = b"start".as_slice().into();
-    row.work = task;
-    row.recipe = Some(recipe.clone());
-    let parameters: Box<[Parameter]> = match text {
+    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Work(work)))) =
+        world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Work(task))))
+    else {
+        panic!("the started goal owns its work")
+    };
+    let mut work = work.clone();
+    work.recipes.revision += 1;
+    work.recipes.parameters = match text {
         Some(text) => Box::new([Parameter::Bytes { name: 1, value: text.into() }]),
         None => Box::new([]),
     };
-    let works = tasks::WorkRecord {
-        root: task,
-        project: row.project,
-        charters: 0,
-        start: recipe.clone(),
-        recipes: Box::new(tasks::Recipes {
-            name: WAY.into(),
-            shown: Box::new([]),
-            source: b"stock".as_slice().into(),
-            revision,
-            parameters,
-            recipes: Box::new([tasks::Recipe {
-                name: recipe,
-                delegates: Box::new([]),
-                gathers: None,
-                parameters: Box::new([]),
-                template: tasks::RecipeTemplate {
-                    executor: tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(charter)),
-                    contract: tasks::Contract::Report { words: 1 },
-                    shallower: 1,
-                    budget: tasks::TemplateBudget::Given,
-                    deadline: tasks::TemplateDeadline::Given,
-                    tracked: row.tracked,
-                    flags: row.flags,
-                    label: 2,
-                    grace: None,
-                    llm: None,
-                    resources: Box::new([]),
-                    wake: None,
-                },
-            }]),
-        }),
-    };
-    world.store.seed(
-        Box::new([
-            Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Work(Box::new(works)))),
-            Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(row)))),
-        ]),
-        Box::new([]),
-    );
+    world.store.seed(Box::new([Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Work(work)))]), Box::new([]));
     world.restart_same();
     world.until(Until::Ready);
     assert!(test_access::core(world.root.test_engine()).work(task).is_some(), "restored the caller's work");
+    // Restore also accounts for deployment notes; this is not a class decision.
+    discard_startup_facts(world);
+}
+
+fn discard_startup_facts(world: &mut World) {
+    while let Some(fact) = world.root.pop_fact() {
+        assert!(matches!(fact, engine::Fact::DrafterNotes { .. }), "{fact:?}");
+    }
 }
 
 fn project_asks(world: &mut World) {
@@ -96,8 +66,9 @@ fn a_way_supplies_the_kinds_but_always_ask_still_applies() {
             "your words say Asks: always",
         ),
     ] {
-        let (mut world, run) = start(true, words);
+        let (mut world, run) = start(way, words);
         project_asks(&mut world);
+        discard_startup_facts(&mut world);
         if way {
             restore_work(&mut world, run.task, Some(WORK_DECIDES));
         }
