@@ -27,6 +27,7 @@ temper-client-protocol-wire.workspace = true
 jig-protocol-config.workspace = true
 temper-test-env.workspace = true
 temper-fixtures.workspace = true
+temper-protocol-reaches.workspace = true
 jig-client-test-records.workspace = true
 skein-scratch.workspace = true
 skein-sim = { path = "../../../skein/crates/skein-sim" }

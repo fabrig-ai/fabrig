@@ -386,6 +386,7 @@ fn first_run_words(
 fn settings_ways(with_files: bool) -> Box<[u8]> {
     use skein_lib::List;
     use temper_client_protocol_wire::{self as wire, v1 as w};
+    use temper_protocol_reaches::{Class, Classes, Kind, Subject, classes_record};
     let card = w::Card {
         line: None,
         who: b"an agent".as_slice().into(),
@@ -415,6 +416,13 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(stops),
     };
+    let mut classes = Classes::stock();
+    // The project's .temper/ classes ask even while away about implementation.
+    for item in &mut classes.items {
+        if item.subject == Subject::Kind(Kind::Implementation) {
+            item.class = Class::MustAsk;
+        }
+    }
     wire::ways_panel(&w::WaysPanel {
         project: 1,
         own: path,
@@ -425,7 +433,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
         writing: None,
         own_ways: false,
         written_default: None,
-        classes: None,
+        classes: Some(classes_record(&classes).expect("project classes fit")),
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
     })
 }
