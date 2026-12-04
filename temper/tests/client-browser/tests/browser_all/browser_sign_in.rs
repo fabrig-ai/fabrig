@@ -25,8 +25,19 @@ fn signing_in_reloading_reconnecting_and_signing_out_keep_the_cookie_contract() 
     let press = |find| Step::Person(PersonStep::Press { find });
     let gone = |find| Step::Person(PersonStep::Gone { find, within: WITHIN });
     let mut steps = temper_client_browser_world::page_opens();
-    steps.extend(temper_client_browser_world::first_chat_steps(b"Hello"));
+    let composer = || Find::exactly_named(Role::TextArea, b"Ask temper, or tell it how you work");
     steps.extend([
+        see(Find::exactly_named(Role::Heading { level: 1 }, b"Connect a forge")),
+        Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(b"/chats") }),
+        see(tier.states().live),
+        temper_client_browser_world::connected(),
+        // Ask temper starts a chat without a repository; New change needs an adopted home.
+        Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(b"/projects/1/ask") }),
+        see(Find::exactly_named(Role::Heading { level: 1 }, b"Ask temper")),
+        see(composer()),
+        Step::Person(PersonStep::Type { find: composer(), words: b"Hello".as_slice().into() }),
+        press(Find::exactly_named(Role::Button, b"Send")),
+        see(first_chat(b"Hello")),
         Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(FIRST_CHAT_ADDRESS) }),
         see(first_chat(b"Hello")),
         see(tier.states().live),

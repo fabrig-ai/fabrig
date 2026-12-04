@@ -189,27 +189,6 @@ pub fn start_change() -> [Step; 2] {
     let find = Find::exactly_named(Role::Link, b"New change");
     [Step::Person(PersonStep::See { find: find.clone(), within: WITHIN }), Step::Person(PersonStep::Press { find })]
 }
-/// From the welcome's Forge step in a world with a usable model, navigate to `/chats`,
-/// open `NewChat` and start the first chat with `words`, one line, and see it titled by them.
-#[must_use]
-pub fn first_chat_steps(words: &[u8]) -> Vec<Step> {
-    let see = |find| Step::Person(PersonStep::See { find, within: WITHIN });
-    let composer = || Find::exactly_named(Role::TextArea, b"What do you want done?");
-    let mut steps = vec![
-        see(Find::exactly_named(Role::Heading { level: 1 }, b"Connect a forge")),
-        Step::Person(PersonStep::Go { address: crate::page_address(b"/chats".as_slice()) }),
-        see(live()),
-        connected(),
-    ];
-    steps.extend(start_change());
-    steps.extend([
-        see(composer()),
-        Step::Person(PersonStep::Type { find: composer(), words: Box::from(words) }),
-        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Send") }),
-        see(first_chat(words)),
-    ]);
-    steps
-}
 /// Choose the playground at the printed link's welcome and await its ready project.
 #[must_use]
 pub fn playground_ready() -> Vec<Step> {
