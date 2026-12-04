@@ -21,6 +21,13 @@ impl History {
         self.restore = None;
         Some(path.into())
     }
+    /// Checkpoint the visible position in the active entry instead of restoring it.
+    #[must_use]
+    pub fn keep(&mut self, visible: (f64, f64)) -> (f64, f64) {
+        self.restore = None;
+        visible
+    }
+
     pub fn take_scroll(&mut self) -> Option<(f64, f64)> {
         self.restore.take()
     }

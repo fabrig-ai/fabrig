@@ -35,6 +35,14 @@ pub enum TabAct {
     Close,
 }
 
+/// What a history move does to the viewport (client/web/addresses.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Viewport {
+    Top,
+    Restore,
+    Keep,
+}
+
 /// What the host asks after one report.
 #[derive(Debug, Default)]
 pub struct Duties {
@@ -49,6 +57,7 @@ pub struct Duties {
     pub replace: Option<Box<[u8]>>,
     pub reload: bool,
     pub show: Option<(Box<[u8]>, bool)>,
+    pub viewport: Option<Viewport>,
 }
 
 impl Duties {
@@ -82,6 +91,11 @@ pub struct Host {
     screen: Option<bool>,
     push: Vec<root::pages::told::Duty>,
 }
+fn tasks_at(address: &Address) -> Option<(u32, Option<u64>)> {
+    let Address::Tasks { project, task } = address else { return None };
+    Some((*project, *task))
+}
+
 impl Host {
     #[must_use]
     pub fn new(
@@ -200,6 +214,9 @@ impl Host {
         self.env.wall = wall;
     }
     pub fn report(&mut self, report: Report) -> Duties {
+        let before = tasks_at(&self.address);
+        let traversed = matches!(report, Report::Place { .. });
+        let returned = matches!(report, Report::Returned { .. });
         match report {
             Report::Push(report) => self.event(Event::Push(report)),
             Report::Screen(report) => match report {
@@ -231,6 +248,20 @@ impl Host {
             Report::Carried { reports, writes } => self.carried(reports, writes),
         }
         let (asked, writes, tab) = self.duties();
+        let show = self.show.take();
+        let viewport = (traversed || show.is_some()).then(|| {
+            if !returned
+                && matches!((before, tasks_at(&self.address)),
+                (Some((project, task)), Some((next_project, next_task)))
+                    if project == next_project && task != next_task)
+            {
+                Viewport::Keep
+            } else if show.as_ref().is_some_and(|(_, replace)| !replace) {
+                Viewport::Top
+            } else {
+                Viewport::Restore
+            }
+        });
         Duties {
             push: std::mem::take(&mut self.push),
             screen: self.screen.take(),
@@ -242,7 +273,8 @@ impl Host {
             navigate: self.navigate.take(),
             replace: self.replace.take(),
             reload: std::mem::take(&mut self.reload),
-            show: self.show.take(),
+            show,
+            viewport,
         }
     }
     /// A refused page reloads once; only a live, served link clears its marker (protocol/wires.md, 8).

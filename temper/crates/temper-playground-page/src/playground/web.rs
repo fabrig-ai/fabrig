@@ -226,7 +226,6 @@ impl Life {
             worker.visibility(document().hidden());
         }
         let mut now = self.shell.as_mut().map(Shell::begin);
-        let mut new_page = false;
         let mut carried = false;
         while let Some(report) = inbox.next() {
             match report {
@@ -236,7 +235,6 @@ impl Life {
                     }
                     self.control(control);
                     now = self.shell.as_mut().map(Shell::begin);
-                    new_page = false;
                 }
                 Report::World(Heard::Printed(printed)) => {
                     if !self.failed
@@ -276,9 +274,7 @@ impl Life {
                         && let Some(shell) = &mut self.shell
                     {
                         carried = true;
-                        if let Some(shown) = shell.report(inbox, report) {
-                            new_page = shown;
-                        }
+                        shell.report(inbox, report);
                     }
                 }
                 report @ (Report::Mark | Report::Save) => {
@@ -295,9 +291,9 @@ impl Life {
         {
             let now = now.unwrap_or_else(|| shell.begin());
             if shell.needs_draw() {
-                shell.draw(new_page, now);
+                shell.draw(now);
             } else if carried {
-                shell.finish_unchanged(new_page, now);
+                shell.finish_unchanged(now);
             } else {
                 shell.retime(now);
             }

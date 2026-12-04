@@ -17,6 +17,8 @@ mod hidden;
 mod reload;
 #[path = "host_tests_tab.rs"]
 mod tab;
+#[path = "host_tests_viewport.rs"]
+mod viewport;
 const KEY: &[u8] = b"private-host-key";
 const ADDRESS: &[u8] = b"http://127.0.0.1:9/authorize?state=test";
 fn fixture() -> Host {
