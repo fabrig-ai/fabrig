@@ -543,11 +543,27 @@ fn role_change(work: RoleWork) -> Tool {
     one_change(ChangeCall { work, ..change(None) })
 }
 
+const SHIP_FILE: &[u8] = b".temper/ways/ship.toml";
+const SHIP: &[u8] = br"headline = 'Ship after review'
+start = 'ship'
+takes = ['diff']
+[tasks.ship]
+executor = 'change'
+producer = 'handed'
+into = 'base'
+gates = ['review']
+[tasks.review]
+executor = { agent = 'reviewer' }
+contract = 'verdict'
+";
+const REVIEWER_FILE: &[u8] = b".temper/charters/reviewer.md";
+const REVIEWER_CHARTER: &[u8] = b"+++\nsettings = 'reviewer'\n+++\nReview the written change.\n";
+
 fn granted_world(default: &[u8]) -> World {
     let stock =
         temper_protocol_temper_dir::stock_ways().iter().find(|way| way.name == b"change").expect("stock change way");
     let offers = skein_lib::bytes::concat(&[
-        b"offer = ['change', 'fast', 'deliver', 'grind', 'gather', 'goal']\ndefault = '",
+        b"offer = ['change', 'land', 'ship', 'deliver', 'fast', 'grind', 'gather', 'goal']\ndefault = '",
         default,
         b"'\n",
     ]);
@@ -557,7 +573,9 @@ fn granted_world(default: &[u8]) -> World {
             (WAY_FILE, &offers),
             (CHARTER, CHARTER_WORDS),
             (b".temper/charters/implementer.md", CHARTER_WORDS),
-            (b".temper/charters/reviewer.md", b"+++\nsettings = 'reviewer'\n+++\nReview the written change.\n"),
+            (REVIEWER_FILE, REVIEWER_CHARTER),
+            (copies::EXIT_FILE, copies::LAND_AT_ONCE),
+            (SHIP_FILE, SHIP),
             (b".temper/ways/change.toml", stock.text),
             (b".temper/ways/fast.toml", GIVE),
             (b".temper/ways/deliver.toml", GOAL),
@@ -581,12 +599,16 @@ pub(in crate::forge_routes) fn assert_role_work(world: &World, role: u64, task: 
 #[test]
 fn a_role_starts_its_granted_change_goal_and_default() {
     let mut world = granted_world(b"grind");
-    let role = role_with(&mut world, 151, 190_000, b"Watch the project\n\nWays: absent, fast, gather, deliver\n");
+    let role =
+        role_with(&mut world, 151, 190_000, b"Watch the project\n\nWays: land, absent, ship, fast, gather, deliver\n");
+    let start_default =
+        Tool::Start { batch: Box::new([engine::StartCall { call: change(None), advisor: None, agree: None }]) };
     for (call, tool, name) in [
         (91, role_change(named_way(b"fast")), b"fast".as_slice()),
         (92, role_goal(named_way(b"deliver")), b"deliver"),
-        (93, one_change(change(None)), b"fast"),
-        (94, goal_tool(None, false), b"fast"),
+        (93, start_default, b"fast"),
+        (94, one_change(change(None)), b"fast"),
+        (95, goal_tool(None, false), b"fast"),
     ] {
         let task = delegated(&mut world, &role, call, tool);
         assert_role_work(&world, role.task, task, name);

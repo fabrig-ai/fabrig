@@ -89,18 +89,20 @@ fn a_roles_ways_follow_the_latest_revision_on_its_next_turn() {
     let mut world = method_world(
         unadopted(),
         &[
-            (WAY_FILE, b"offer = ['give', 'land', 'gather']\ndefault = 'give'"),
+            (WAY_FILE, b"offer = ['give', 'land', 'ship', 'gather']\ndefault = 'give'"),
             (CHARTER, CHARTER_WORDS),
             (b".temper/ways/give.toml", GIVE),
             (b".temper/ways/gather.toml", super::super::GATHER),
             (copies::EXIT_FILE, copies::LAND_AT_ONCE),
+            (SHIP_FILE, SHIP),
+            (REVIEWER_FILE, REVIEWER_CHARTER),
         ],
     );
     worker(&mut world);
-    let run = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: land, missing, gather, give\n");
+    let run = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: land, ship, missing, gather, give\n");
     assert_eq!(section(&run, b"Ways").as_deref(), Some(b"- `gather`, your default: Bring the pieces together. Starts with a gathering, which start proposes to your person; takes priority.\n- `give`: Give it. Starts with a change; takes repository, priority.".as_slice()));
     copies::reply(&mut world, &run, engine::Parts::none());
-    copies::observe_revision(&mut world, &[(WAY_FILE, b"offer = ['land', 'give']")]);
+    copies::observe_revision(&mut world, &[(WAY_FILE, b"offer = ['land', 'ship', 'give']")]);
     let next = copies::say(&mut world, run.task, 152);
     assert!(next.attempt > run.attempt);
     assert_eq!(

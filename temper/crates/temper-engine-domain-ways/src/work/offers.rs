@@ -469,7 +469,7 @@ impl<'a> DefaultWay<'a> {
     }
 
     fn take(&mut self, way: &Way) -> bool {
-        if self.chosen || is_landing(way) {
+        if self.chosen || takes_diff(way) {
             return false;
         }
         if let Some(name) = self.written
@@ -482,7 +482,7 @@ impl<'a> DefaultWay<'a> {
     }
 }
 
-/// The catalogue's named default, or its first non-landing way.
+/// The catalogue's named default, or the first offered way that does not take `diff`.
 pub fn default(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
     let mut choice = DefaultWay::new(catalog);
     if let Some(name) = choice.written {
@@ -509,7 +509,7 @@ pub fn granted(catalog: &Catalog<'_>, grant: &[method::Name]) -> Result<Option<W
     Ok(None)
 }
 
-/// One granted way, if offered and not a landing exit.
+/// One granted way, if offered and able to start without `diff`.
 pub fn granted_way(
     catalog: &Catalog<'_>,
     offered: &[method::Name],
@@ -519,7 +519,11 @@ pub fn granted_way(
         return Ok(None);
     }
     let way = read_way(catalog, name)?;
-    if is_landing(&way) { Ok(None) } else { Ok(Some(way)) }
+    if takes_diff(&way) { Ok(None) } else { Ok(Some(way)) }
+}
+
+fn takes_diff(way: &Way) -> bool {
+    way.takes.contains(&method::Take::Diff)
 }
 
 #[must_use]
@@ -704,7 +708,7 @@ mod tests {
     use temper_engine_domain_forge_vocabulary::{DotTemperFile, DotTemperRevision};
 
     #[test]
-    fn the_catalogue_chooses_one_default_and_skips_landing_exits() {
+    fn the_catalogue_defaults_only_to_ways_without_diff() {
         let person = b"headline = 'Fix'\nstart = 'fix'\n[tasks.fix]\nexecutor = 'person'\n";
         let row = DotTemperRevision {
             project: 1,
@@ -717,6 +721,10 @@ mod tests {
                     path: b".temper/ways/land.toml".as_slice().into(),
                     bytes: method::STOCK_LAND.text.into(),
                 },
+                DotTemperFile {
+                    path: b".temper/ways/ship.toml".as_slice().into(),
+                    bytes: method::STOCK_LAND.text.into(),
+                },
                 DotTemperFile { path: b".temper/ways/fix.toml".as_slice().into(), bytes: person.as_slice().into() },
                 DotTemperFile { path: b".temper/ways/build.toml".as_slice().into(), bytes: person.as_slice().into() },
             ]),
@@ -724,28 +732,24 @@ mod tests {
             refused: None,
         };
         for (text, expected) in [
-            (b"offer = ['land','fix','build']\ndefault = 'build'\n".as_slice(), Some(b"build".as_slice())),
-            (b"offer = ['land','fix','build']\n", Some(b"fix".as_slice())),
-            (b"offer = ['land']\n", None),
+            (b"offer = ['land','ship','fix','build']\ndefault = 'build'\n".as_slice(), Some(b"build".as_slice())),
+            (b"offer = ['land','ship','fix','build']\n", Some(b"fix".as_slice())),
+            (b"offer = ['land','ship','fix','build']\ndefault = 'ship'\n", None),
+            (b"offer = ['land','ship']\n", None),
         ] {
             let ways = Box::new(method::read_ways_toml(text).expect("valid catalogue"));
             let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
             let selected = default(&catalog).expect("valid ways");
-            if let Some(way) = selected {
-                assert_eq!(Some(way.name.as_ref()), expected);
-            } else {
-                assert_eq!(expected, None);
+            match selected {
+                Some(way) => assert_eq!(Some(way.name.as_ref()), expected, "{text:?}"),
+                None => assert_eq!(None, expected, "{text:?}"),
             }
         }
-        let mut expected = None;
-        for row in method::stock_ways() {
-            let way = method::read_way(row.name, row.text).expect("stock way reads");
-            if method::exit_kind(&way) != Some(method::ExitKind::Landing) {
-                expected = Some(row.name);
-                break;
-            }
-        }
+    }
+
+    #[test]
+    fn the_stock_default_is_change() {
         let selected = default(&Catalog::Stock).expect("stock catalogue reads").expect("stock offers a direct start");
-        assert_eq!(selected.name.as_ref(), expected.expect("first direct start"));
+        assert_eq!(selected.name.as_ref(), b"change");
     }
 }

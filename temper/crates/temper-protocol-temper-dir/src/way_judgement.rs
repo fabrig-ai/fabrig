@@ -1,8 +1,6 @@
 //! Links from way files into the tree (temper/docs/design/protocol/way-file.md, 9).
 use crate::reading::{Format, Held, Kept, Reading};
-use crate::{
-    AgentCharter, CHARTERS, DeploymentCharters, Executor, ExitKind, Name, Recipe, WAYS, WAYS_TOML, exit_kind, read_way,
-};
+use crate::{AgentCharter, CHARTERS, DeploymentCharters, Executor, Name, Recipe, Take, WAYS, WAYS_TOML, read_way};
 use jig_domain_core_vocabulary::people::settings::is_name;
 use skein_lib::bytes;
 use skein_toml::Table;
@@ -15,8 +13,6 @@ pub(crate) fn check_ways(tree: &Reading, body: &[u8], deployment: &DeploymentCha
             check_offer(&mut file, tree, &offered);
             let parsed = offers(&mut file, offered);
             check_default(&mut file, tree, parsed.default.as_deref());
-            file.faults_mut().next_phase();
-            check_landing_exits(&mut file, tree, &parsed.offer);
             file.faults_mut().next_phase();
             charters(&mut file, &parsed.tasks, Some(tree), deployment);
             if let Some(table) = file.table_at(file.root(), b"chat") {
@@ -94,33 +90,6 @@ fn check_offer(file: &mut File, tree: &Reading, offered: &[Name]) {
     }
 }
 
-fn check_landing_exits(file: &mut File, tree: &Reading, offered: &[Name]) {
-    if offered.len() < 2 {
-        return;
-    }
-    let mut first: Option<&[u8]> = None;
-    for name in offered {
-        if let Some(body) = way_body(tree, name)
-            && let Ok(parsed) = read_way(name, body)
-            && exit_kind(&parsed) == Some(ExitKind::Landing)
-        {
-            if let Some(first) = first {
-                let why = bytes::concat(&[
-                    b"`offer` names two landing exits, `",
-                    first,
-                    b"` and `",
-                    name,
-                    b"`; a project offers one",
-                ]);
-                let at = file.at(file.root(), b"offer");
-                file.faults_mut().add(at, why);
-                return;
-            }
-            first = Some(name);
-        }
-    }
-}
-
 fn share_links(file: &mut File, tree: &Reading, recipes: &[Recipe]) {
     let Some(tasks) = file.table_at(file.root(), b"tasks") else { return };
     for recipe in recipes {
@@ -162,11 +131,10 @@ fn check_default(file: &mut File, tree: &Reading, default: Option<&[u8]>) {
     if let Some(name) = default
         && let Some(body) = way_body(tree, name)
         && let Ok(parsed) = read_way(name, body)
-        && exit_kind(&parsed) == Some(ExitKind::Landing)
+        && parsed.takes.contains(&Take::Diff)
     {
         let at = file.at(file.root(), b"default");
-        file.faults_mut()
-            .add(at, bytes::concat(&[b"`default` names `", name, b"`, a landing exit, which only an accept starts"]));
+        file.faults_mut().add(at, bytes::concat(&[b"`default` names `", name, b"`, which needs code handed in"]));
     }
 }
 

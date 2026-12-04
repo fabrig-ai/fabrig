@@ -746,31 +746,40 @@ fn file_order_precedes_way_agreement_depth_and_charter_checks() {
     );
 }
 
-#[test]
-fn only_one_landing_exit_may_be_offered() {
-    const LAND: &str = ".temper/ways/land.toml";
-    const SHIP: &str = ".temper/ways/ship.toml";
-    let mut tree = tree(&[
-        At::Listing(WAYS),
-        At::File(LAND, STOCK_LAND.text),
-        At::File(SHIP, STOCK_LAND.text),
-        At::File(OFFERS, b"format = 1\noffer = ['land']\n"),
-    ]);
-    let (reading, _) = tree.read(FILE_BYTES);
-    judge_ways(&reading);
-    tree.replace_file(OFFERS, b"format = 1\noffer = ['land', 'ship']\n");
-    only_fault(&tree, (OFFERS, 2, "`offer` names two landing exits, `land` and `ship`; a project offers one"));
+fn handed_ways(offers: &[u8]) -> Tree {
+    const SHIP: &[u8] = br"headline = 'Ship after review'
+start = 'ship'
+takes = ['diff']
+[tasks.ship]
+executor = 'change'
+producer = 'handed'
+into = 'base'
+gates = ['review']
+[tasks.review]
+executor = { agent = 'reviewer' }
+contract = 'verdict'
+";
+    let mut tree = project(CHANGE.as_bytes());
+    tree.file(".temper/ways/land.toml", STOCK_LAND.text);
+    tree.file(".temper/ways/ship.toml", SHIP);
+    tree.file(OFFERS, offers);
+    tree
 }
 
 #[test]
-fn a_landing_exit_is_not_a_default() {
-    let mut tree = project(CHANGE.as_bytes());
-    tree.file(".temper/ways/land.toml", STOCK_LAND.text);
-    tree.file(OFFERS, b"offer = ['land', 'fast']\ndefault = 'fast'\n");
+fn a_project_can_offer_several_ways_that_take_diff() {
+    let tree = handed_ways(b"offer = ['land', 'ship', 'fast']\ndefault = 'fast'\n");
     let (reading, _) = tree.read(FILE_BYTES);
     judge_ways(&reading);
-    tree.replace_file(OFFERS, b"offer = ['land', 'fast']\ndefault = 'land'\n");
-    only_fault(&tree, (OFFERS, 2, "`default` names `land`, a landing exit, which only an accept starts"));
+}
+
+#[test]
+fn a_way_taking_diff_is_not_a_default() {
+    for name in ["land", "ship"] {
+        let source = format!("offer = ['land', 'ship', 'fast']\ndefault = '{name}'\n");
+        let why = format!("`default` names `{name}`, which needs code handed in");
+        only_fault(&handed_ways(source.as_bytes()), (OFFERS, 2, &why));
+    }
 }
 
 #[test]
