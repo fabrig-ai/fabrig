@@ -1,6 +1,8 @@
 # shared-behaviour: status
 
-2026-11-22. Where the tree's code lags or departs from [shared-behaviour.md](shared-behaviour.md).
+2026-12-04. Where the tree's code lags or departs from [shared-behaviour.md](shared-behaviour.md).
+
+- **Not yet:** 1, *Away*: the switch is shown by kind 8's classes [in flight: change 33378].
 
 - **Not yet:** 1, *A task's title on a line* and *A task's words after its
   title*: a goal's and a task's rows and the lineage bar draw titles

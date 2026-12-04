@@ -2,6 +2,8 @@
 
 2026-12-04. Where the tree's code lags or departs from [records.md](records.md).
 
+- **Not yet:** the subject `ways`: `WaysPanel` holds no `classes` [in flight: change 33378].
+
 - **Not yet:** 8: a client writes and reads `KeepAsking` [in flight: change 33364].
 
 
