@@ -17,6 +17,8 @@ use temper_playground::{fakes, machine::Machine, programs};
 const PLAN: u64 = 1;
 const CHANGE: u64 = 2;
 
+pub(crate) const README: &[u8] = b"# Recovery fixture\n";
+
 thread_local! {
     static MERGE_GRANTED: Cell<bool> = const { Cell::new(false) };
     static FORGE_IMAGE: RefCell<Option<Box<[u8]>>> = const { RefCell::new(None) };
@@ -42,7 +44,7 @@ pub(crate) fn person(after_crash: bool) -> Vec<Step<Address>> {
         vec![Step::Go { address: Address::Chat { task: PLAN } }, see(Find::text(PLAN_REQUEST))]
     } else {
         let mut steps = super::person();
-        steps.push(see(Find::exactly_named(Role::Link, b"Task 2")));
+        steps.push(see(Find::named(Role::Status, b"You accepted it: change T2")));
         steps
     };
     steps.extend([
@@ -55,6 +57,8 @@ pub(crate) fn person(after_crash: bool) -> Vec<Step<Address>> {
 }
 
 pub(crate) fn grant_merge(document: &mut temper_playground::documents::Configuration) {
+    // A landing and its preparation can coexist with the accepted change and its review.
+    document.jig_over_all([("tasks.tasks", 8), ("tasks.project_tasks", 8), ("people.inbox_tasks", 16)]);
     let grant = serde_json::json!({
         "connector": fixtures::FORGE_CONNECTOR, "kind": MERGE_PULL,
         "pattern": {"segments": ["forge", document.forge.to_string()], "last": "open", "value": "acme"}
@@ -62,6 +66,12 @@ pub(crate) fn grant_merge(document: &mut temper_playground::documents::Configura
     let policy = &mut document["world_settings"]["policies"][0]["policy"];
     policy["ceiling"]["grants"].as_array_mut().expect("policy grants").push(grant.clone());
     policy["roles"][0]["authority"]["grants"].as_array_mut().expect("owner grants").push(grant);
+    for path in ["/ceiling", "/roles/0/authority"] {
+        policy.pointer_mut(path).expect("landing authority")["delegation"]["kinds"]
+            .as_array_mut()
+            .expect("landing executors")
+            .extend([1, 3].map(|number| serde_json::json!({"kind":"job","number":number})));
+    }
 }
 
 pub(crate) fn spawn<R: skein_world::Referee<Proc>>(world: &mut World<Proc, R, Machine>) {

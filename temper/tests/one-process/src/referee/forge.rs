@@ -23,10 +23,14 @@ pub(crate) struct Forge {
 impl Forge {
     pub(crate) fn new(transport: temper_fake_git_hosted::Typed, story: Story) -> Self {
         let content: &[u8] = if matches!(story, Story::Merge) { b"topic\n" } else { b"base\n" };
+        let mut tree = BTreeMap::from([(b"conflict.txt".to_vec(), content.to_vec())]);
+        if crate::stories::recovery::merge_granted() {
+            tree.insert(b"README.md".to_vec(), crate::stories::recovery::README.to_vec());
+        }
         Self {
             transport,
             ledger: None,
-            tree: BTreeMap::from([(b"conflict.txt".to_vec(), content.to_vec())]),
+            tree,
             pushed: Vec::new(),
             merged: Vec::new(),
             story,

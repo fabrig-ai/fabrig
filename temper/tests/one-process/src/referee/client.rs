@@ -126,7 +126,7 @@ fn copy_started(record: &jig_client::Family, limits: &temper_client_protocol_wir
     let Ok(answer) = w::Answer::decode(limits, &mut reader) else { return false };
     assert!(reader.is_empty(), "complete forge answer");
     match answer.outcome {
-        w::Outcome::Started(_) | w::Outcome::OfferStarted(_) => true,
+        w::Outcome::Started(_) | w::Outcome::OfferStarted(_) | w::Outcome::OfferLanding(_) => true,
         w::Outcome::WorkRefused(_) | w::Outcome::LandRefused(_) => panic!("copy act refused: {answer:?}"),
         _ => false,
     }

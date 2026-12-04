@@ -127,6 +127,10 @@ pub(crate) fn person_steps() -> Box<[Step<Address>]> {
         }]));
     steps.push(Step::See { find: accept.clone(), within: Duration::from_secs(60) });
     steps.push(Step::Press { find: accept });
+    steps.push(Step::See {
+        find: Find::named(skein_ui::Role::Status, b"You accepted Change"),
+        within: Duration::from_secs(60),
+    });
     steps.into_boxed_slice()
 }
 pub(crate) fn llm_scripts() -> serde_json::Value {
@@ -335,8 +339,17 @@ impl skein_world::Referee<Proc> for Judge {
     fn overdue(&self, now: Time) -> Option<String> {
         (!self.stopped && now >= Time::from_nanos(60_000_000_000)).then(|| {
             format!(
-                "golden did not settle; tasks {:?}",
-                live(&self.store.borrow()).map(|t| (t.number, t.attempt, &t.phase)).collect::<Vec<_>>()
+                "golden did not settle; tasks {:?}; agents {:?}",
+                live(&self.store.borrow()).map(|t| (t.number, t.attempt, &t.phase)).collect::<Vec<_>>(),
+                self.store
+                    .borrow()
+                    .agent_records
+                    .iter()
+                    .filter_map(|row| match row {
+                        referee::AgentRecord::Start { task, attempt, .. } => Some((*task, *attempt)),
+                        referee::AgentRecord::Answer { .. } => None,
+                    })
+                    .collect::<Vec<_>>()
             )
         })
     }
@@ -346,6 +359,12 @@ impl skein_world::Referee<Proc> for Judge {
 }
 
 fn assert_history(store: &Store) -> Result<(), String> {
+    const FLOOR_COMMIT: [u8; 32] =
+        [29, 11, 20, 228, 219, 1, 143, 237, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    assert_history_for(store, 1, FLOOR_COMMIT)
+}
+
+fn assert_history_for(store: &Store, chat_charter: u32, commit: [u8; 32]) -> Result<(), String> {
     match (&(store.installation), &(Some([9; 16]))) {
         (left, right) if left != right => {
             let finding = String::from("floor installation id");
@@ -405,13 +424,15 @@ fn assert_history(store: &Store) -> Result<(), String> {
     let charter = rows
         .values()
         .find_map(|row| match row {
-            Row::Core(Record::Core(CoreRecord::Settings(s::Record::Charter { charter: 1, revision: 1, value }))) => {
+            Row::Core(Record::Core(CoreRecord::Settings(s::Record::Charter { charter, revision: 1, value })))
+                if *charter == chat_charter =>
+            {
                 value.charter.as_ref()
             }
             Row::Core(Record::Core(CoreRecord::Settings(s::Record::Default {
-                setting: s::Setting::Charter(1),
+                setting: s::Setting::Charter(number),
                 default,
-            }))) => match &default.value {
+            }))) if *number == chat_charter => match &default.value {
                 s::Value::Charter(charter) => Some(charter),
                 _ => None,
             },
@@ -420,7 +441,7 @@ fn assert_history(store: &Store) -> Result<(), String> {
         .ok_or_else(|| String::from("charter model"))?;
     match (&(charter.policy.model.cache_life_ms), &(0)) {
         (left, right) if left != right => {
-            let finding = String::from("model declares no cache life");
+            let finding = String::from("model cache life");
             return Err(format!("{finding}\n left: {left:?}\nright: {right:?}"));
         }
         _ => {}
@@ -438,8 +459,7 @@ fn assert_history(store: &Store) -> Result<(), String> {
     if !(rule.sets.is_empty()) {
         return Err(String::from("kept landing rule names no set"));
     }
-    let commit =
-        [29, 11, 20, 228, 219, 1, 143, 237, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
     if !(rows.values().any(|row| matches!(row, Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::Landed { task: 2, commit: kept } if *kept == commit)))) { return Err(String::from("landing marker")); }
     if !(rows.values().any(|row| matches!(row, Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::LandingLog(log) if log.landings.iter().any(|landing| landing.commit == commit && landing.branch.as_ref() == b"main" && landing.changes.iter().any(|change| change.task == 2 && change.pull == Some(1))))))) { return Err(String::from("landing recorded")); }
     if !(rows.values().any(|row| matches!(row, Row::Core(Record::Core(CoreRecord::Terminal(end))) if end.task == 7 && end.attempt == 6 && end.end == tasks::End::Recheck))) { return Err(String::from("stopped coding attempt crossed")); }
@@ -530,7 +550,7 @@ pub fn make(directory: &Path) {
         world.spawn_restartable(programs::service_roots(), programs::service::<Golden>);
         world.spawn_root(skein_sim::Handle::new(client.raw()), |root| {
             Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
-                Person::welcome(root, person_steps()).with_account_after(7),
+                Person::playground_welcome(root, person_steps()).with_account_after(7),
                 None,
             ))))
         });
@@ -541,7 +561,9 @@ pub fn make(directory: &Path) {
     let Proc::Service(service) = &outcome.procs[0] else { panic!("service first") };
     assert!(service.service.is_empty(), "settled service stop");
     assert!(store.borrow().pending.is_empty(), "no pending commits at stop");
-    assert_history(&store.borrow()).expect("golden history");
+    let main = start.fakes.forge.forge.borrow().domain.branch(b"playground/widget", b"main").expect("landed CSV");
+    let commit = skein_fake_forge_domain::commit_bytes(main);
+    assert_history_for(&store.borrow(), 17, commit).expect("golden history");
     files::export(&mut outcome.machine.0.borrow_mut(), directory, &start.deployment);
     world::lower_store(None);
 }

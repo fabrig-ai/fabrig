@@ -278,7 +278,7 @@ fn tree(disk: &mut Machine, root: Opened, prefix: &[u8], result: &mut Image) {
 }
 
 fn stopped_chat(sets: OwnerSets) -> Machine {
-    let scenario = world::Story::ChatReadThenWait { words: b"Hello" };
+    let scenario = world::Story::Chat { words: b"Hello" };
     let settings = fixtures::calm(fixtures::SEED);
     let (first, disk, _) = world::with_owner_sets(sets, || {
         world::run_phase(

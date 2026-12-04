@@ -74,7 +74,8 @@ pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
         ty(Role::TextField, b"Owner", b"acme"),
         Step::Type { find: Find::exactly_named(Role::TextField, b"Name"), words: b"app".as_slice().into() },
         ty(Role::TextField, b"Landing branch", b"main"),
-        press(Role::Check, b"Make it the project's home"),
+        // The first adoption defaults to home; pressing the checkbox would unset it.
+        see(Find::exactly_named(Role::Check, b"Make it the project's home")),
         see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
         press(Role::Button, b"Adopt acme/app"),
         see(Find::text(b"acme/app")),
@@ -88,6 +89,8 @@ pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
         .within(Box::new([skein_fake_person::Target::Role { role: Role::Region, name: b"Offers".as_slice().into() }]));
     steps.push(see(accept.clone()));
     steps.push(Step::Press { find: accept });
+    let receipt: &[u8] = if recovery::merge_granted() { b"You accepted it: change" } else { b"You accepted Change" };
+    steps.push(see(Find::named(Role::Status, receipt)));
     steps
 }
 pub(crate) fn adoption_person() -> Vec<Step<temper_client_domain::Address>> {
@@ -134,16 +137,28 @@ pub(crate) fn provider(story: Story) -> skein_fake_peers::llm::Peer {
             call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#),
             held_turn(),
         ]
+    } else if matches!(story, Story::HeldChange) {
+        let read = call(b"read", br#"{"path":"conflict.txt"}"#);
+        let mut turns = vec![read; usize::try_from(RUN_ALLOWANCE - 3).expect("run reserve")];
+        turns.extend([call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#), finish.clone()]);
+        turns
     } else if matches!(story, Story::Merge) {
         vec![finish.clone()]
     } else {
         vec![call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#), finish.clone()]
     };
+    let plan = if recovery::merge_granted() {
+        vec![
+            call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#),
+            call(b"deliver", br#"{"fields":{"way":"land","title":"@edit Fix","body":"Fix the adopted repository."}}"#),
+            call(b"wait", b"{}"),
+            call(b"wait", b"{}"),
+        ]
+    } else {
+        vec![offer, call(b"wait", b"{}"), call(b"wait", b"{}")]
+    };
     fixtures::scripted_provider(Box::new([
-        Script {
-            cue: b"@plan".as_slice().into(),
-            turns: Box::new([offer, call(b"wait", b"{}"), call(b"wait", b"{}")]),
-        },
+        Script { cue: b"@plan".as_slice().into(), turns: plan.into_boxed_slice() },
         Script { cue: b"@edit".as_slice().into(), turns: edits.into_boxed_slice() },
         Script {
             cue: b"Resolve the merge conflict".as_slice().into(),
@@ -158,6 +173,27 @@ pub(crate) fn forge(story: Story) -> temper_fake_git_hosted::Typed {
 
 pub(crate) fn forge_with_readme(story: Story, readme: Option<(&[u8], &[u8])>) -> temper_fake_git_hosted::Typed {
     forge_with_files(story, readme, &[])
+}
+
+fn fixture_workflows() -> Box<[skein_fake_forge_domain::api::Workflow]> {
+    if recovery::merge_granted() {
+        Box::new([skein_fake_forge_domain::api::Workflow {
+            fails: Box::new([]),
+            flaky: Box::new([]),
+            report: None,
+            select: None,
+            file: b"check.yml".as_slice().into(),
+            jobs: Box::new([b"check".as_slice().into()]),
+            requirements: Box::new([]),
+            latency_min: Duration::ZERO,
+            latency_max: Duration::ZERO,
+            silent: fixtures::CI_SILENT,
+            passes: fixtures::CI_PASSES,
+            cue: None,
+        }])
+    } else {
+        Box::new([])
+    }
 }
 
 pub(crate) fn forge_with_files(
@@ -188,6 +224,7 @@ pub(crate) fn forge_with_files(
     let config = skein_fake_forge_domain::Config {
         limits: skein_fake_forge_domain::Limits {
             statuses: fixtures::FORGE_STATUSES,
+            workflows: u32::from(recovery::merge_granted()),
             ..documents::hosted_git::config().limits
         },
         ..documents::hosted_git::config()
@@ -197,7 +234,7 @@ pub(crate) fn forge_with_files(
         &mut domain,
         &config,
         skein_fake_forge_domain::api::Setup {
-            workflows: Box::new([]),
+            workflows: fixture_workflows(),
             id: fixtures::REPOSITORY,
             name: b"acme/app".as_slice().into(),
             default: b"main".as_slice().into(),
@@ -256,6 +293,9 @@ pub(crate) fn forge_with_files(
     transport
 }
 pub(crate) fn prepare_merge_branch(transport: &temper_fake_git_hosted::Typed) {
+    prepare_merge_branch_named(transport, fixtures::MERGE_BRANCH);
+}
+pub(crate) fn prepare_merge_branch_named(transport: &temper_fake_git_hosted::Typed, branch: &[u8]) {
     let mut forge = transport.forge.borrow_mut();
     let env = skein_lib::Env { now: forge.now, wall: skein_lib::Wall::EPOCH, limits: forge.config.clone() };
     let token = forge.next_reply();
@@ -268,7 +308,7 @@ pub(crate) fn prepare_merge_branch(transport: &temper_fake_git_hosted::Typed) {
             user: fixtures::WORKER_USER,
             repository: b"acme/app".as_slice().into(),
             op: skein_fake_forge_domain::api::Op::Git(skein_fake_forge_domain::api::Git::Create {
-                branch: fixtures::MERGE_BRANCH.into(),
+                branch: branch.into(),
                 commit: fixtures::BRANCH_HEAD,
             }),
         },
@@ -329,11 +369,16 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
         authority["grants"] = serde_json::json!([1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17]
             .map(|kind| serde_json::json!({"connector":1,"kind":kind,"pattern":{"segments":["forge"],"last":"open","value":""}})));
     }
+    if STORY.with(|slot| matches!(slot.get(), Story::Adopt | Story::HeldChange | Story::CodingAtStop | Story::Merge)) {
+        // The composer reserves as allowed. Leave half of the period's pool for the accepted work.
+        for pointer in ["/ceiling", "/roles/0/authority"] {
+            policy.pointer_mut(pointer).expect("world authority")["budget"]["spend"] = 50.into();
+        }
+    }
     value.jig_over_all([
         ("authority.grants", 16),
         ("tasks.authority_grants", 16),
         ("tasks.authority_bytes", 1024),
-        ("people.amendment_bytes", 2048),
         ("tasks.parameters", 10),
         ("tasks.spec_bytes", 2048),
         ("authority.executors", temper_engine_service::stock::counts().1),
@@ -347,6 +392,9 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
         value.jig_over("tasks.spec_bytes", 1024);
     }
     if STORY.with(|slot| matches!(slot.get(), Story::HeldChange)) {
+        // Leave the producer its run reserve, which its two turns spend before review.
+        value["world_settings"]["policies"][0]["policy"]["period_spend"] = 58.into();
+        value["world_settings"]["policies"][0]["policy"]["roles"][0]["period_spend"] = 58.into();
         value["world_settings"]["landing"]["deployment"] = serde_json::json!([{
             "connector": 1, "kind": 4,
             "pattern": {"segments": ["forge", "127.0.0.1:3000"], "last": "open", "value": "acme"},
@@ -380,10 +428,6 @@ pub(crate) fn uses_stock() -> bool {
 
 // `merge pull request` (temper-engine-domain-forge-vocabulary's hold words).
 const MERGE_PULL: u16 = 4;
-pub(crate) fn grant_kinds() -> impl Iterator<Item = u16> {
-    fixtures::GRANT_KINDS.into_iter().chain(recovery::merge_granted().then_some(MERGE_PULL))
-}
-
 thread_local! { static FIRST_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 pub(crate) fn first_start() -> bool {
     FIRST_START.with(std::cell::Cell::get)
@@ -428,11 +472,6 @@ pub(crate) fn given(document: &temper_playground::documents::Configuration) -> t
     let read_wait =
         STORY.with(|slot| matches!(slot.get(), Story::ChatReadThenWait { .. })) || crate::lower::github::waiting();
     let mut given = documents::given_with(&document, uses_stock(), read_wait);
-    if read_wait && let temper_service::stock::Given::Own { jig, .. } = &mut given {
-        let charter = jig.charters.iter_mut().find(|c| c.number == 2).expect("implementer capabilities");
-        charter.policy.modify = false;
-        charter.policy.shell = false;
-    }
     if STORY.with(|slot| matches!(slot.get(), Story::HeldChange)) {
         let temper_service::stock::Given::Own { jig, .. } = &mut given else {
             unreachable!("playground supplies own defaults");
@@ -445,8 +484,28 @@ pub(crate) fn given(document: &temper_playground::documents::Configuration) -> t
         let temper_service::stock::Given::Own { jig, .. } = &mut given else { panic!("repository defaults") };
         jig.charters[0].policy.waiting = Duration::from_millis(u64::from(fixtures::CHAT_WAIT_MS));
     }
+    if recovery::merge_granted() {
+        full_forge_defaults(&document, &mut given);
+    }
     crate::push::given(&mut given);
     given
+}
+
+/// Keep the fixture's policy settings alongside the stock jobs the accepted way can use.
+pub(crate) fn full_forge_defaults(
+    document: &temper_playground::documents::Configuration,
+    given: &mut temper_service::stock::Given,
+) {
+    let temper_service::stock::Given::Own { forge, .. } = given else { unreachable!("repository defaults") };
+    let limits = temper_service::limits::engine(&document.jig, &document.limits).expect("repository limits");
+    let mut defaults = temper_service::stock::forge(&limits).into_vec();
+    defaults.retain(|stock| {
+        !forge
+            .iter()
+            .any(|fixture| (fixture.kind, fixture.scope, fixture.number) == (stock.kind, stock.scope, stock.number))
+    });
+    defaults.extend(forge.iter().cloned());
+    *forge = defaults.into_boxed_slice();
 }
 
 /// The provider releases this only after serve has ended the agent.

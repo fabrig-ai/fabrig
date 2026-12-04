@@ -246,6 +246,19 @@ impl Judge {
             // The agent accepted the report; the conversation parks instead of publishing it as a task result.
             let attempt = self.parked_attempt().expect("the finished chat remains live and idle");
             let task = self.task.parse().expect("chat task number");
+            let starts = self
+                .store
+                .borrow()
+                .agent_records
+                .iter()
+                .filter_map(|row| match row {
+                    crate::referee::AgentRecord::Start { task: started, attempt, .. } if *started == task => {
+                        Some(*attempt)
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(starts, [attempt], "one activation for the post-shell retry before the person closes the chat");
             let Some(RunFrame::Answer(smith_channel::RunResult::Accepted(accepted))) =
                 observer.wire.run_frames(task, attempt).and_then(<[_]>::last)
             else {
@@ -478,16 +491,16 @@ pub fn run(recover: bool) {
     };
     assert!(outcome.procs.iter().all(Host::is_empty), "the hold story drains every process");
     assert!(outcome.killed.is_empty(), "no agent was killed: {:?}", outcome.killed);
-    assert_eq!(
-        store
-            .borrow()
-            .agent_records
-            .iter()
-            .filter(|row| { matches!(row, crate::referee::AgentRecord::Start { task: 1, .. }) })
-            .count(),
-        1,
-        "the only worker hosted the chat once"
-    );
+    let starts = store
+        .borrow()
+        .agent_records
+        .iter()
+        .filter_map(|row| match row {
+            crate::referee::AgentRecord::Start { task: 1, attempt, .. } => Some(*attempt),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(starts.len(), 1, "the only worker hosted the chat once: {starts:?}");
     assert_eq!(
         outcome.procs.iter().filter(|proc| matches!(proc, Proc::Shell(_))).count(),
         1,

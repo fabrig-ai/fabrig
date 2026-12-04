@@ -5,7 +5,7 @@ use crate::world::Settings;
 use jig_channel_kit::fixtures as channel;
 use skein_lib::{Duration, Secret};
 pub(crate) use temper_playground::documents::{
-    CHAT_WAIT_MS, CLIENTS, FORGE, FORGE_CONNECTOR, GRANT_KINDS, PRODUCER_SPEND, REPOSITORY, WORKER_USER, agent_limits,
+    CHAT_WAIT_MS, CLIENTS, FORGE, FORGE_CONNECTOR, PRODUCER_SPEND, REPOSITORY, WORKER_USER, agent_limits,
 };
 pub use temper_playground::documents::{HOOK_SECRET, KEY as LLM_TOKEN};
 pub use temper_playground::fakes::{API_TOKEN, GIT_TOKEN};
@@ -92,6 +92,10 @@ pub(crate) fn world_document() -> documents::Configuration {
         ("clients_http.calls", 9),
         ("clients.exchanges", 9),
     ]);
+    if !crate::stories::uses_stock() && !crate::stories::playground() {
+        // A delegate offer's accepted member carries the resolved recipes and its documents pin.
+        value.jig_over("people.amendment_bytes", 4096);
+    }
     crate::push::configure(&mut value);
     crate::lower::configure(&mut value);
     crate::lower::github::configure(&mut value);
