@@ -6,7 +6,7 @@ pub enum PersonFact {
     ToBegin { project: u32 },
     /// The person started `goal` from `chat`'s document.
     GoalFrom { project: u32, chat: u64, goal: u64, at: u64 },
-    /// Keep asking for this project and subject, at the client's clock.
+    /// A legacy fact kept for stored rows and refused on new dismissals.
     KeepAsking { project: u32, subject: temper_protocol_reaches::Subject, at: u64 },
     /// Keep these with no edits on the project's ways.
     Ways { project: u32 },
@@ -16,6 +16,7 @@ pub enum PersonFact {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DismissAnswer {
     Dismissed,
+    Refused,
     TooLarge,
 }
 

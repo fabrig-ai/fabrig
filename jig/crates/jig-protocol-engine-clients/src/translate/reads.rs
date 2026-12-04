@@ -1,5 +1,5 @@
 //! Authenticated reads and their one durable answer (protocol/client/README.md, 4).
-use super::{cursor, objects, pages, w};
+use super::{cursor, objects, output, pages, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
@@ -50,6 +50,8 @@ pub(crate) fn read(value: w::Read) -> Option<reads::Read> {
         w::Read::Ended(value) => read_ended(value)?,
         w::Read::History(value) => read_history(value)?,
         w::Read::Activity(value) => read_activity(value)?,
+        w::Read::Processes(value) => reads::Read::Processes { task: value.task, after: decode_cursor(value.after)? },
+        w::Read::Output(value) => output::read(value)?,
         w::Read::Inbox(value) => read_inbox(value)?,
         w::Read::Spend(value) => {
             let parts = value;
@@ -135,6 +137,8 @@ pub(crate) fn answer(
             return Err(super::problem(skein_codec::Reason::Tag));
         }
         reads::Answer::None(why) => return Ok(none(*why)),
+        reads::Answer::Processes(value) => w::ReadValue::Processes(output::processes(value, limits)?),
+        reads::Answer::Output(value) => w::ReadValue::Output(output::page(value, limits)?),
         reads::Answer::Setting(value) => {
             w::ReadValue::Setting(super::settings::setting_document(value, models, limits)?)
         }

@@ -104,6 +104,11 @@ fn shown(
         task_link(b, number, words, bindings);
     }
     text(b, Role::Paragraph, &words.say(Word::Task, &[Hole::Number(task.chip.task)]));
+    if refused.is_none()
+        && let c::ChipExecutor::Job { .. } = task.chip.executor
+    {
+        text(b, Role::Paragraph, &crate::common::chat::task_row_title(&task.chip, words));
+    }
     b.close();
     let panel = temper_client_domain::forge::change::for_task(root.forge().panel(), task.chip.task);
     let change = super::change::shown(panel);
@@ -111,6 +116,9 @@ fn shown(
         refused_document(b, page, words, refused);
     } else {
         header(b, task, root.pages().me(root.client()), words, bindings, panel);
+        if let Some(output) = &page.output {
+            super::task_output::main(b, task, output, words, bindings);
+        }
     }
     if let Some(change) = change {
         // Word capacity prices the full pull address and label; Limits::of
@@ -378,7 +386,15 @@ pub fn header(
         b.close();
     }
     b.close();
-    text(b, Role::Heading { level: 1 }, task.chip.title.bytes());
+    match task.chip.executor {
+        c::ChipExecutor::Job { .. } => {
+            text(b, Role::Heading { level: 1 }, &crate::common::chat::task_row_title(&task.chip, words));
+        }
+        c::ChipExecutor::Agent { .. }
+        | c::ChipExecutor::Procedure { .. }
+        | c::ChipExecutor::Party { .. }
+        | c::ChipExecutor::Role { .. } => text(b, Role::Heading { level: 1 }, task.chip.title.bytes()),
+    }
     b.open(Role::Slot);
     b.style(look::META);
     state(b, task::header_state(task, me), words);
@@ -518,19 +534,19 @@ pub(crate) fn result(b: &mut Builder, task: &c::Task, words: &Words, style: skei
     }
     b.close();
 }
-fn chip(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings) {
+fn chip(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings, budgets: c::Budgets) {
     b.open(Role::TreeItem);
     b.name(&words.say(Word::Task, &[Hole::Number(chip.task)]));
     b.open(Role::Slot);
     b.style(look::PLAN_ROW);
     b.open(Role::Slot);
     task_link(b, chip.task, words, bindings);
-    let title = crate::common::chat::row_title(chip.title.bytes());
+    let title = crate::common::chat::task_row_title(chip, words);
     text(b, Role::Paragraph, &title);
     b.close();
     executor(b, &chip.executor, words);
     state(b, task::row_state(chip), words);
-    {
+    if budgets == c::Budgets::On {
         let c::ChipPhaseFacts { details, .. } = chip.details.as_ref();
         b.open(Role::Paragraph);
         b.style(look::PLAN_SPEND);
@@ -550,6 +566,15 @@ pub(crate) fn task_link(b: &mut Builder, task: u64, words: &Words, bindings: &mu
     b.text(Run::Plain, &name);
     b.close();
 }
+/// The last link on a held job's card (temper/docs/design/client/pages/task-output.md, 6).
+pub(super) fn held_output_link(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings) {
+    if chip.phase == c::Phase::Held
+        && let c::ChipExecutor::Job { .. } = chip.executor
+    {
+        super::ask::link(b, bindings, &words.say(Word::ItsOutput, &[]), Address::Task { task: chip.task });
+    }
+}
+
 fn parent(b: &mut Builder, stack: &mut List<u64>, parent: Option<u64>) {
     let mut keep = 0;
     for (index, number) in stack.as_slice().iter().enumerate() {
@@ -704,7 +729,7 @@ impl<'a> Plan<'a> {
     }
 }
 fn owner_plan_row(b: &mut Builder, row: &c::TreeRow, root: &Domain, words: &Words, bindings: &mut Bindings, rows: u32) {
-    chip(b, &row.chip, words, bindings);
+    chip(b, &row.chip, words, bindings, super::budgets(root.pages().me(root.client())));
     let facts = {
         let c::ChipPhaseFacts { details, .. } = row.chip.details.as_ref();
         details.dependencies.as_slice()
@@ -922,7 +947,7 @@ impl<'a> EndedRows<'a> {
             }
             self.next = index.checked_add(1).expect("page index fits");
             if !self.shown.as_slice().get(index).expect("page match index") {
-                chip(b, &line.chip, words, bindings);
+                chip(b, &line.chip, words, bindings, super::budgets(root.pages().me(root.client())));
                 b.style(look::PLAN_DONE);
                 controls(b, &line.chip, root, words, bindings, rows);
                 b.close();
@@ -1010,6 +1035,9 @@ pub(crate) fn controls(
                 b.open(Role::Item);
                 b.key(super::inbox::card_key(c::ObjectKey::Escalation(chip.task)));
                 crate::confirm::card(b, root, card, words, bindings, rows);
+                if chip.task != page.number {
+                    held_output_link(b, chip, words, bindings);
+                }
                 b.close();
                 b.close();
             }

@@ -2721,7 +2721,7 @@ fn path_patterns(d: &Domain, row: &LandingRow) -> (bool, Box<[Box<[u8]>]>) {
             && member.landed.is_none()
             && let Some(change) = d.changes.get(&member.change)
         {
-            needed |= d.path_patterns(change, &mut patterns);
+            needed |= Domain::path_patterns(change, &mut patterns);
         }
     }
     (needed, tree_reads::patterns(patterns))

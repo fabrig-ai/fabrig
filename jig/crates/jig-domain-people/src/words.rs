@@ -60,6 +60,7 @@ pub(crate) fn valid(op: &Op) -> bool {
         | Op::ChangeSettings { .. }
         | Op::PauseWorker { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::SetPool { .. }
         | Op::Withdraw { .. }
         | Op::AccountSignIn { .. }

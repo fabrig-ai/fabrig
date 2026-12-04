@@ -231,8 +231,12 @@ waits for CI and merges it. Finish with your change once it is done; only the ch
 
 #[test]
 fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
-    let (mut world, goal) =
-        owner_world(World::configured(true, true), ChangeOwner::Goal, b"Make a small fix on my branch", Some(40));
+    let (mut world, goal) = owner_world(
+        World::configured(true, true).with_budgets_on(),
+        ChangeOwner::Goal,
+        b"Make a small fix on my branch",
+        Some(40),
+    );
     assert_eq!(live(&world, goal.task).numbers.budget, 40);
     let answer = change(&mut world, &goal, 93, None, b"Small fix");
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change admitted: {answer:?}") };
@@ -243,6 +247,62 @@ fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
     assert_eq!(row.numbers.budget, 10, "half of the twenty left after the live run's reservation");
     assert_eq!(row.authority.budget.spend, 10);
     assert_eq!(live(&world, goal.task).numbers.reserved, 30);
+}
+
+pub(super) fn short_running_goal() -> (World, engine::Assignment) {
+    let (mut world, goal) = owner_world(
+        World::configured(true, true).with_budgets_on(),
+        ChangeOwner::GoalWithReport,
+        b"Make a small fix on my branch",
+        Some(40),
+    );
+    let numbers = live(&world, goal.task).numbers;
+    let left = numbers.budget - numbers.reserved - numbers.spent - numbers.spent_below;
+    reserve_with_report(&mut world, &goal, 90, left);
+    let parent = &live(&world, goal.task).numbers;
+    assert_eq!(parent.budget, parent.reserved + parent.spent + parent.spent_below, "nothing left to share");
+    (world, goal)
+}
+
+pub(super) fn reserve_with_report(world: &mut World, goal: &engine::Assignment, call: u64, spend: u64) {
+    let row = live(world, goal.task);
+    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Inspect the small fix", Box::new([]));
+    let recipes = jig_domain_core::test_access::core(world.root.test_engine()).work(goal.task).expect("goal recipes");
+    let recipe = recipes.named(b"report").expect("inspection recipe");
+    delegate.recipe = Some(recipe.name.clone());
+    delegate.charter = recipe.charter_ref(&recipes.name);
+    delegate.contract = recipe.template.contract.clone();
+    delegate.flags = recipe.template.flags;
+    delegate.label = recipe.template.label;
+    delegate.wake = recipe.template.wake;
+    delegate.authority.tools = row.authority.tools;
+    delegate.authority.budget.spend = spend;
+    let answer = world.scripted_call(goal, call, engine::Tool::Delegate { batch: Box::new([delegate]) });
+    assert!(matches!(answer, engine::CallAnswer::Delegated(ref rows) if rows.len() == 1), "{answer:?}");
+}
+
+#[test]
+fn a_running_goal_can_make_a_change_with_nothing_to_share_when_budgets_are_off() {
+    let (mut world, goal) = short_running_goal();
+    let answer = change(&mut world, &goal, 93, None, b"Small fix");
+    assert!(
+        matches!(answer, engine::CallAnswer::DelegationRefused(ref problem) if problem.why == tasks::Refusal::Funding),
+        "{answer:?}"
+    );
+
+    budgets_off(&mut world, 94);
+    let answer = change(&mut world, &goal, 95, None, b"Small fix");
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change admitted: {answer:?}") };
+    assert_eq!(made.len(), 1);
+    let row = live(&world, made[0].task);
+    assert_eq!(row.requester, tasks::Party::Task(goal.task));
+    assert_eq!(row.numbers.budget, 0);
+    assert_eq!(row.authority.budget.spend, 0);
+    let change = row.number;
+    world.until(Until::Ready);
+    let (producer, _) = world.store.change(change).expect("registered change").delegate.expect("producer made");
+    assert_eq!(live(&world, producer).requester, tasks::Party::Task(change));
+    world.close();
 }
 
 /// A coordinator whose project has two owned readable adoptions.

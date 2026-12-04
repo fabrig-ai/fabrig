@@ -68,6 +68,21 @@ pub fn dismiss_making(
     Some(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: record.encode(limits).ok()? })
 }
 
+/// Decode any forge outcome after checking its family and version.
+#[must_use]
+pub fn outcome(outcome: &jig_client::Outcome, limits: forge::Limits) -> Option<w::Outcome> {
+    let jig_client::Outcome::Answered(jig_client::Answered::Family(record)) = outcome else { return None };
+    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+        return None;
+    }
+    let mut reader = Reader::new(&record.bytes);
+    let answer = w::Answer::decode(&forge::wire_limits(&limits)?, &mut reader).ok()?;
+    if !reader.is_empty() {
+        return None;
+    }
+    Some(answer.outcome)
+}
+
 #[must_use]
 pub fn answer(record: &jig_client::Family, limits: &w::Limits, link: &link::Limits) -> Option<forge::Answer> {
     if record.family != wire::number(wire::Owner::Forge) {
@@ -106,7 +121,7 @@ pub fn answer(record: &jig_client::Family, limits: &w::Limits, link: &link::Limi
         | w::Outcome::DeviceAdded(_)
         | w::Outcome::DeviceRemoved
         | w::Outcome::DeviceRefused(_)
-        | w::Outcome::Away
+        | w::Outcome::Dial
         | w::Outcome::Tried
         | w::Outcome::Filed(_)
         | w::Outcome::Handed
@@ -205,7 +220,7 @@ pub fn set_up_answer(record: &jig_client::Family, limits: &w::Limits) -> Option<
         | w::Outcome::DeviceAdded(_)
         | w::Outcome::DeviceRemoved
         | w::Outcome::DeviceRefused(_)
-        | w::Outcome::Away
+        | w::Outcome::Dial
         | w::Outcome::Tried
         | w::Outcome::Filed(_)
         | w::Outcome::Handed

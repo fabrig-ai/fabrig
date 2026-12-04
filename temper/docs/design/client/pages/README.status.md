@@ -22,27 +22,23 @@
     `a_plans_project_has_its_brief_on_a_return_past_the_sitting`), past the sitting
     on the world's clock advanced by 31 minutes.
 
-The document (*Away*, *Decided for you*, *Home on any project*, and
-*Needs you*'s *Why it reached you*, *Stop asking* and *Keep asking*),
+The document (*Decided for you*, *Home on any project*, and
+*Needs you*'s *Why it reached you*),
 `../forge/records.md`, `goal.md`, 2, `settings.md`, 2 (*What the project shows* and *The card in a chat*'s
 kind 8) and `goal.md`, 3 have no known
 gap in the web client but those below: the whole story's milestone N1,
 by plan `ui-reaches`. `pages::decided` holds the open page's `decided`
 watches, at most four projects unfiltered, "+" past them; a row says
 what allowed it from its reach, and Overturn works from Home and Needs
-you; Away shows by the project's classes or an on row; each need's
+you; each need's
 reason line comes from its task's newest asked row, its card waiting
-for that document; Stop asking applies or proposes the kit's narrowed
-table; and Keep asking sends the person's
-fact, which holds Stop asking back for 7 days. The domain's and view's
-tables hold them (`shown_by_classes_or_an_on_row`,
-`why_matches_the_asking_task_and_time_and_waits_for_its_document`,
-`stop_asking_offers_closes_and_sends_the_narrowed_change_or_person_fact`,
+for that document. The domain's and view's
+tables hold them (`why_matches_the_asking_task_and_time_and_waits_for_its_document`,
+`a_needs_question_has_a_reason_without_acts`,
 `overturned_says_it_asks_again_under_needs_you`), and the joint world's
-`what_reaches_a_person_follows_the_classes_away_and_stop_asking` walks
-`../testing.md`'s story on a filtered Needs you, but not a `money` question
-with Away off, Overturn, the unfiltered page, Keep asking or a member's
-Propose, which the domain's tables hold alone. Its render check and walk
+story of what reaches a person walks
+`../testing.md`'s story on a filtered Needs you, including a `money`
+question at a hands-off dial. Its render check and walk
 follow landing (`../README.md`, section 5).
 
 - **Not yet:** *Needs you*, *Why it reached you*, in the TUI (`../tui/pages/launchpad.md`, 1): its need lines and a need walked by `n` say no reason, though
@@ -352,7 +348,7 @@ view's (`temper-client-view`'s `tests/all_home.rs`, `home.rs`,
 `home_cards.rs` and `needs.rs`), the fuzzy suite's
 `random_facts_and_settings_keep_each_part_and_card`, the joint world's
 five stories across two projects in `status.rs`, `inbox.rs` and
-`away.rs`, and the gallery's thirteen new states (`../web/gallery.status.md`,
+`dial.rs`, and the gallery's new states (`../web/gallery.status.md`,
 2) hold it. The render check, the walk and the journey of Home to a
 need, answered, remain `../README.md`, section 5's after-landing work (*Home and Needs
 you across projects after landing*); what the draft draws beyond them is

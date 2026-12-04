@@ -7,7 +7,7 @@ use jig_domain_core::engine::{self, Engine, application, host};
 use jig_domain_core::test_access;
 
 pub mod start;
-use jig_domain_link::{JobBound, JobKind};
+use jig_domain_link::JobKind;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -574,7 +574,7 @@ pub fn configure_resources(world: &mut crate::world::World) {
 /// A procedure with one declared job kind (jig/docs/design/domain/engine/executors.md, 5).
 #[must_use]
 pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
-    job_world_with_store(seed, ceiling, jig_protocol_store::OwnerSets::NONE)
+    job_world_with_store(seed, ceiling, jig_protocol_store::OwnerSets::NONE, None)
 }
 
 /// The same procedure, with its store's specified binary families.
@@ -583,8 +583,25 @@ pub fn job_world_with_store(
     seed: u64,
     ceiling: bool,
     owner_sets: jig_protocol_store::OwnerSets,
+    document_rows: Option<u32>,
 ) -> (crate::world::World, u64) {
-    let (mut configuration, mut limits) = crate::faults::plan_fixture(seed);
+    let mut world = crate::world::World::new(job_setup(seed, ceiling, owner_sets, document_rows));
+    let procedure = job_procedure(&mut world, ceiling);
+    (world, procedure)
+}
+
+/// The job fixture's deployment and store, before starting its caller.
+#[must_use]
+pub fn job_setup(
+    seed: u64,
+    ceiling: bool,
+    owner_sets: jig_protocol_store::OwnerSets,
+    document_rows: Option<u32>,
+) -> Setup {
+    let (mut configuration, mut limits) = match document_rows {
+        Some(rows) => crate::faults::plan_fixture_with_document_rows(seed, rows),
+        None => crate::faults::plan_fixture(seed),
+    };
     limits.engine.fleet.workers = 3;
     configuration.core.defaults.workers = [
         Box::<[u8]>::from(b"caller".as_slice()),
@@ -604,8 +621,7 @@ pub fn job_world_with_store(
     limits.engine.authority.executors = 3;
     limits.engine.tasks.executor_kinds = 3;
     limits.engine.documents.executors = 3;
-    configuration.core.jobs =
-        Box::new([JobBound { kind: JobKind(7), spec: 64, result: 32, deadline: skein_lib::Duration::from_secs(60) }]);
+    configuration.core.jobs = Box::new([crate::jobs::bound(7)]);
     let kinds: Box<[authority::Executor]> =
         Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(1), authority::Executor::Job(7)]);
     configuration.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
@@ -615,23 +631,27 @@ pub fn job_world_with_store(
         policy.roles[0].authority.delegation.kinds = kinds;
     }
     crate::peers::journal(&mut limits);
-    let mut world = crate::world::World::new(Setup {
+    Setup {
         seed,
         configuration: Some(configuration),
         limits,
         owner_sets,
+        store_page_rows: document_rows.filter(|rows| *rows > 2),
         ..Setup::default()
-    });
+    }
+}
+
+/// Delegate the procedure that can create a job and hold its steps for the script.
+pub fn job_procedure(world: &mut crate::world::World, ceiling: bool) -> u64 {
     world.hold_procedures = true;
     let run = world.assignments[0];
-    let mut procedure = member(&world, tasks::Executor::Procedure { connector: CONNECTOR, code: 1 }, b"procedure");
+    let mut procedure = member(world, tasks::Executor::Procedure { connector: CONNECTOR, code: 1 }, b"procedure");
     if ceiling {
         procedure.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Job(7)]);
     } else {
         procedure.authority.delegation.kinds = Box::new([]);
     }
-    let task = delegate(&mut world, run, 1, procedure);
-    (world, task)
+    delegate(world, run, 1, procedure)
 }
 
 /// Open the core without answering any connector's catching-up ask.

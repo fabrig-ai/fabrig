@@ -5,8 +5,7 @@ use crate::{
     pages::how::{self, Facts, Head, Line, Parts, Path, Reaches, Read},
 };
 use jig_client::{Down, Readable, Readout, Up, contract as c};
-use skein_lib::{List, Queue, Token, Writer};
-use temper_client_protocol_wire::v1::Record;
+use skein_lib::{List, Queue, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Subject};
 
@@ -48,20 +47,6 @@ fn opened(out: &Queue<Request>) -> Token {
     }
     panic!("project ways watch")
 }
-fn setting_read(out: &Queue<Request>, kind: u32) -> Token {
-    for request in out {
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
-        } = request
-            && let w::Read::Setting(setting) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
-            && setting.kind == kind
-        {
-            return *read;
-        }
-    }
-    panic!("kind {kind} read")
-}
 fn me(asking: bool, tracked: bool, several: bool) -> c::Me {
     let mut me = f::chats::me();
     let member = me.projects.get_mut(0).unwrap();
@@ -89,16 +74,6 @@ fn me(asking: bool, tracked: bool, several: bool) -> c::Me {
     }
     me
 }
-fn setting_answer(value: Option<Box<[u8]>>) -> Box<[u8]> {
-    wire::setting_answer(&w::SettingAnswer {
-        value,
-        revision: None,
-        files: List::with_capacity(0),
-        areas_from: None,
-        combine_from: None,
-    })
-}
-
 fn fixture(
     asking: bool,
     tracked: bool,
@@ -110,7 +85,7 @@ fn fixture(
     let mut root = crate::unlinked(&f::limits(), f::SEED);
     let me_watch = f::start(&mut root, List::with_capacity(0));
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
-    let out = up(
+    up(
         &mut root,
         Up::Watched {
             watch: me_watch,
@@ -119,33 +94,9 @@ fn fixture(
     );
     let classes = match classes {
         ClassesRead::Unread => None,
-        ClassesRead::Stock => Some(None),
-        ClassesRead::Given(table) => Some(Some(table)),
+        ClassesRead::Stock => Some(Classes::stock()),
+        ClassesRead::Given(table) => Some(table),
     };
-    if let Some(table) = classes {
-        let value = match table {
-            Some(table) => {
-                let record = temper_protocol_reaches::classes_record(&table).unwrap();
-                let mut writer = Writer::new(
-                    usize::try_from(
-                        record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-                    )
-                    .unwrap(),
-                );
-                record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-                Some(writer.finish())
-            }
-            None => None,
-        };
-        let answer = setting_answer(value);
-        up(
-            &mut root,
-            Up::ReadDone {
-                read: setting_read(&out, 8),
-                result: Readout::Family { family: wire::FORGE, record: Some(answer) },
-            },
-        );
-    }
     let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     if let Some(view) = roles {
         let mut read = None;
@@ -183,12 +134,12 @@ fn fixture(
             up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded });
         }
         Read::Shown => {
-            deliver_ways(&mut root, watch, List::with_capacity(0));
+            deliver_ways(&mut root, watch, List::with_capacity(0), classes.as_ref());
         }
     }
     root
 }
-fn deliver_ways(root: &mut Domain, watch: Token, rows: List<w::PathRule>) {
+fn deliver_ways(root: &mut Domain, watch: Token, rows: List<w::PathRule>, classes: Option<&Classes>) {
     let path = path();
     let panel = w::WaysPanel {
         rules: w::PathRules { rows, note: Box::default() },
@@ -201,6 +152,10 @@ fn deliver_ways(root: &mut Domain, watch: Token, rows: List<w::PathRule>) {
         writing: None,
         own_ways: false,
         written_default: None,
+        classes: match classes {
+            Some(table) => temper_protocol_reaches::classes_record(table),
+            None => None,
+        },
     };
     up(
         root,
@@ -450,10 +405,11 @@ fn parts_and_facts_follow_the_project_rules() {
             (ClassesRead::Stock, true),
         ] {
             let mut expected = expected.clone();
-            expected.classes = match &classes {
-                ClassesRead::Unread => false,
-                ClassesRead::Stock | ClassesRead::Given(_) => true,
-            };
+            expected.classes = read == Read::Shown
+                && match &classes {
+                    ClassesRead::Unread => false,
+                    ClassesRead::Stock | ClassesRead::Given(_) => true,
+                };
             expected.several = several;
             let mut root = fixture(asking, tracked, read, None, classes, several);
             assert_eq!(how::facts(&root, f::PROJECT), expected);
@@ -472,7 +428,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 }
             );
             event(&mut root, Event::Went { place: Place::Address(Address::Repositories { project: f::PROJECT }) });
-            assert_eq!(how::facts(&root, f::PROJECT).classes, expected.classes, "classes need no How page");
+            assert!(!how::facts(&root, f::PROJECT).classes, "classes are for How work runs only");
             assert_eq!(how::facts(&root, f::PROJECT).several, several, "project count needs no How page");
         }
     }
@@ -490,7 +446,7 @@ fn parts_and_facts_follow_the_project_rules() {
         Kind::Departure,
         Kind::Findings,
     ];
-    let ask_away: Box<[_]> = movable.map(|kind| kind_line(kind, 0, Class::AskAway)).into();
+    let must_ask: Box<[_]> = movable.map(|kind| kind_line(kind, 0, Class::MustAsk)).into();
     let all_decide = Classes {
         items: movable.map(|kind| item(Subject::Kind(kind), b"", Class::Decide)).into(),
         sets: Box::default(),
@@ -503,10 +459,10 @@ fn parts_and_facts_follow_the_project_rules() {
     let mixed = Classes {
         items: Box::new([
             item(Subject::Kind(Kind::Implementation), b"", Class::Ask),
-            item(Subject::Kind(Kind::Dependency), b"", Class::AskAway),
+            item(Subject::Kind(Kind::Dependency), b"", Class::MustAsk),
             item(Subject::Kind(Kind::Wording), b"within the spec", Class::Ask),
             item(Subject::Set(1), b"", Class::Ask),
-            item(Subject::Kind(Kind::Retry), b"one retry", Class::AskAway),
+            item(Subject::Kind(Kind::Retry), b"one retry", Class::MustAsk),
             item(Subject::Set(1), b"test fixes", Class::Decide),
         ]),
         // The bare set comes first here, but follows the table's items in settings order.
@@ -543,20 +499,20 @@ fn parts_and_facts_follow_the_project_rules() {
                 kind_line(Kind::Findings, 7, Class::Ask),
             ]),
         ),
-        ("You approve", Classes::default(), Box::default(), ask_away.clone()),
+        ("You approve", Classes::default(), Box::default(), must_ask.clone()),
         (
             "mixed",
             mixed,
             Box::new([set_line(1, 6, Class::Decide)]),
             Box::new([
-                kind_line(Kind::Wording, 0, Class::AskAway),
-                kind_line(Kind::Retry, 0, Class::AskAway),
-                kind_line(Kind::Tests, 0, Class::AskAway),
-                kind_line(Kind::Dependency, 2, Class::AskAway),
-                kind_line(Kind::Departure, 0, Class::AskAway),
-                kind_line(Kind::Findings, 0, Class::AskAway),
-                kind_line(Kind::Retry, 5, Class::AskAway),
-                set_line(2, 0, Class::AskAway),
+                kind_line(Kind::Wording, 0, Class::MustAsk),
+                kind_line(Kind::Retry, 0, Class::MustAsk),
+                kind_line(Kind::Tests, 0, Class::MustAsk),
+                kind_line(Kind::Dependency, 2, Class::MustAsk),
+                kind_line(Kind::Departure, 0, Class::MustAsk),
+                kind_line(Kind::Findings, 0, Class::MustAsk),
+                kind_line(Kind::Retry, 5, Class::MustAsk),
+                set_line(2, 0, Class::MustAsk),
                 kind_line(Kind::Implementation, 1, Class::Ask),
                 kind_line(Kind::Wording, 3, Class::Ask),
                 set_line(1, 4, Class::Ask),
@@ -568,24 +524,24 @@ fn parts_and_facts_follow_the_project_rules() {
             unchecked,
             Box::default(),
             Box::new([
-                kind_line(Kind::Wording, 0, Class::AskAway),
-                kind_line(Kind::Implementation, 0, Class::AskAway),
-                kind_line(Kind::Tests, 0, Class::AskAway),
-                kind_line(Kind::Dependency, 0, Class::AskAway),
-                kind_line(Kind::Departure, 0, Class::AskAway),
-                kind_line(Kind::Findings, 0, Class::AskAway),
+                kind_line(Kind::Wording, 0, Class::MustAsk),
+                kind_line(Kind::Implementation, 0, Class::MustAsk),
+                kind_line(Kind::Tests, 0, Class::MustAsk),
+                kind_line(Kind::Dependency, 0, Class::MustAsk),
+                kind_line(Kind::Departure, 0, Class::MustAsk),
+                kind_line(Kind::Findings, 0, Class::MustAsk),
             ]),
         ),
         (
             "item number does not fit",
             Classes { items: oversized_items.into_boxed(), sets: Box::default() },
             Box::default(),
-            ask_away,
+            must_ask,
         ),
     ];
     for (name, classes, decide, ask) in reaches_rows {
         assert_eq!(
-            how::reaches(&classes),
+            how::reaches(&classes, c::Budgets::On),
             Reaches {
                 decide,
                 ask,
@@ -661,7 +617,7 @@ fn rules_follow_the_shown_rows_and_ask_offering() {
                 })
                 .unwrap();
             }
-            deliver_ways(&mut root, watch, rows);
+            deliver_ways(&mut root, watch, rows, None);
             let facts = how::facts(&root, f::PROJECT);
             assert_eq!(facts.rules.len(), u32::try_from(reviews.len()).unwrap());
             let parts = how::parts(&facts);
@@ -933,5 +889,162 @@ fn task_follow_owner_uses_the_roles_title_else_its_number_never_you() {
     for (roles, expected) in [(roles.as_slice(), b"Prover".as_slice()), ([].as_slice(), b"task 52".as_slice())] {
         let landed = how::follows(Some(&panel), None, None, 52, roles);
         assert_eq!(landed.follows.first().unwrap().owner, how::Owner::Named(expected.into()));
+    }
+}
+
+fn dial_fixture() -> (Domain, Token) {
+    let mut root = crate::unlinked(&f::limits(), f::SEED);
+    let me_watch = f::start(&mut root, List::with_capacity(0));
+    up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
+    up(
+        &mut root,
+        Up::Watched {
+            watch: me_watch,
+            event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me(false, false, true)))),
+        },
+    );
+    let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    let watch = dial_opened(&out).expect("How work runs opens the dial watch");
+    up(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
+    (root, watch)
+}
+
+fn dial_opened(out: &Queue<Request>) -> Option<Token> {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: jig_client::Watchable::Family { scope, window, record }, .. },
+                },
+        } = request
+            && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
+            && watching.watch == w::Watch::Dial
+        {
+            assert_eq!(*scope, c::Scope::Own);
+            assert_eq!(*window, c::Window { rows: 0, after: None });
+            return Some(*watch);
+        }
+    }
+    None
+}
+
+fn deliver_dials(root: &mut Domain, watch: Token, document: &w::Dials, digest: u8) {
+    up(
+        root,
+        Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::dials(document),
+            },
+            digest: [digest; 32],
+        },
+    );
+}
+
+fn dial_row(project: u32, position: w::ReachDial) -> w::DialRow {
+    w::DialRow { project, position }
+}
+
+#[test]
+fn how_work_runs_holds_the_own_dial_and_reads_each_project() {
+    let (mut root, watch) = dial_fixture();
+    assert_eq!(how::dial_choice(&root, f::PROJECT), None);
+    let document = w::Dials {
+        rows: List::from_boxed(Box::new([
+            dial_row(f::PROJECT, w::ReachDial::HandsOn),
+            dial_row(OTHER, w::ReachDial::HandsOff),
+        ])),
+    };
+    deliver_dials(&mut root, watch, &document, 3);
+    assert_eq!(how::dial(&document, f::PROJECT), w::ReachDial::HandsOn);
+    assert_eq!(how::dial(&document, OTHER), w::ReachDial::HandsOff);
+    assert_eq!(how::dial(&document, 3), w::ReachDial::AsSet);
+    assert_eq!(
+        how::dial_choice(&root, f::PROJECT),
+        Some(how::DialChoice { position: w::ReachDial::HandsOn, sending: false })
+    );
+    let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    assert!(dial_opened(&out).is_none());
+    let out = event(&mut root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
+    assert!(dial_opened(&out).is_none());
+    let mut closed = false;
+    for request in &out {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch: number } } } =
+            request
+            && *number == watch
+        {
+            closed = true;
+        }
+    }
+    assert!(closed, "leaving How work runs closes the dial watch");
+    assert_eq!(how::dial_choice(&root, f::PROJECT), None);
+}
+
+fn set_dial(root: &mut Domain, project: u32, position: w::ReachDial) -> Queue<Request> {
+    event(root, Event::Act { action: crate::Action::Pages(crate::pages::Act::SetDial { project, position }) })
+}
+
+#[test]
+fn set_dial_writes_once_and_falls_back_to_the_watched_row_on_failure() {
+    use crate::pages::needs::Toasted;
+    for (outcome, saved) in [
+        (w::Outcome::Dial, true),
+        (w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::TooLarge }), false),
+        (w::Outcome::Unknown, false),
+    ] {
+        let (mut root, watch) = dial_fixture();
+        assert!(set_dial(&mut root, f::PROJECT, w::ReachDial::HandsOff).is_empty());
+        deliver_dials(&mut root, watch, &w::Dials { rows: List::with_capacity(0) }, 1);
+        assert!(set_dial(&mut root, OTHER, w::ReachDial::HandsOff).is_empty());
+        let out = set_dial(&mut root, f::PROJECT, w::ReachDial::HandsOff);
+        let mut sends = List::with_capacity(1);
+        for request in &out {
+            if let Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: Down::Send { attempt, request, .. } },
+            } = request
+            {
+                sends.push((*attempt, request)).expect("only one dial request");
+            }
+        }
+        let [(attempt, jig_client::Ask::Family { scope, record })] = sends.as_slice() else {
+            panic!("one family send: {sends:?}")
+        };
+        assert_eq!(*scope, c::Scope::Project(f::PROJECT));
+        assert_eq!(
+            wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request,
+            w::Request::SetDial(w::SetDial { project: f::PROJECT, position: w::ReachDial::HandsOff })
+        );
+        assert_eq!(
+            how::dial_choice(&root, f::PROJECT),
+            Some(how::DialChoice { position: w::ReachDial::HandsOff, sending: true })
+        );
+        assert!(set_dial(&mut root, f::PROJECT, w::ReachDial::HandsOn).is_empty());
+        if saved {
+            let document =
+                w::Dials { rows: List::from_boxed(Box::new([dial_row(f::PROJECT, w::ReachDial::HandsOff)])) };
+            deliver_dials(&mut root, watch, &document, 2);
+        }
+        up(
+            &mut root,
+            Up::Answer {
+                attempt: *attempt,
+                envelope: skein_lib::RequestEnvelope::Final,
+                answer: Some(jig_client::Answered::Family(jig_client::Family {
+                    family: wire::FORGE,
+                    version: wire::CLIENT_VERSION,
+                    bytes: wire::answer(&w::Answer { outcome }),
+                })),
+                why: None,
+            },
+        );
+        let (toast, position) = if saved {
+            (Toasted::DialSaved { project: f::PROJECT, position: w::ReachDial::HandsOff }, w::ReachDial::HandsOff)
+        } else {
+            (Toasted::DialUnchanged, w::ReachDial::AsSet)
+        };
+        assert_eq!(root.pages().needs().toast(), Some(&toast));
+        assert_eq!(how::dial_choice(&root, f::PROJECT), Some(how::DialChoice { position, sending: false }));
     }
 }

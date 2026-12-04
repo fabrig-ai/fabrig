@@ -187,6 +187,7 @@ fn document(number: u64) -> contract::Task {
         wait_count: 0,
         received: List::with_capacity(0),
         received_count: 0,
+        output: None,
         chip: document_chip(number),
         goal: None,
         priority: None,
@@ -304,6 +305,7 @@ pub(crate) fn me(party: u64, retention: Duration) -> Up {
             redirect_bytes: 4096,
             words_bytes: 8192,
             sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+            budgets: contract::Budgets::On,
             party: contract::MeParty {
                 number: party,
                 kind: contract::PartyKind::Person,

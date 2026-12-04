@@ -164,7 +164,7 @@ fn a_pull_seen_merged_is_logged() {
         read: None,
     };
     // A fresh read of a merged pull reaches the same step for external and forge-queue merges.
-    decide_step(&mut d, &env(), pending, &mut out);
+    decide_step(&mut d, &env(), pending, Budgets::On, &mut out);
     assert_eq!(d.change(CHANGE).unwrap().change.state, change::State::Landed { merge: FIRST, since: env().wall });
     assert_eq!(saved(&out).len(), 1);
     let row = d.landing_log(REPO).unwrap();

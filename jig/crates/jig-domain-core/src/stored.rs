@@ -122,6 +122,7 @@ impl Core {
             }
             CoreRecord::Deployment(deployment) => {
                 self.counters = Counters::new(deployment);
+                self.tell_budgets();
                 self.watches.restart_ended_groups(deployment.commits);
                 Restored::Deployment { commits: deployment.commits }
             }

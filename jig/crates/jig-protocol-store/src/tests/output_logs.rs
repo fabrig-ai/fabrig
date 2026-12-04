@@ -156,9 +156,16 @@ fn committed(events: &[Event], expected: u64) {
     assert_eq!(*number, expected);
 }
 
-fn records(answer: OutputAnswer) -> (Box<[OutputRecord]>, Option<u64>) {
-    let OutputAnswer::Records { records, next } = answer else { panic!("output records: {answer:?}") };
-    (records, next)
+struct RecordPage {
+    records: Box<[OutputRecord]>,
+    next: Option<u64>,
+    span: (u64, u64),
+    process: OutputProcess,
+}
+
+fn records(answer: OutputAnswer) -> RecordPage {
+    let OutputAnswer::Records { records, next, span, process } = answer else { panic!("output records: {answer:?}") };
+    RecordPage { records, next, span, process }
 }
 
 fn processes(answer: OutputAnswer) -> (Box<[OutputProcess]>, Option<(u64, u32)>, bool) {
@@ -236,7 +243,7 @@ fn appends_keep_order_and_put_each_place_once() {
     );
     let other = place(&mut store, 1, 2);
     assert_eq!((other.first, other.end), (sizes[0] + sizes[1], sizes[0] + sizes[1] + sizes[2]));
-    let (found, next) = records(read(&mut store, page(LIVE, 1, 1, false, None), 8, 4096));
+    let RecordPage { records: found, next, .. } = records(read(&mut store, page(LIVE, 1, 1, false, None), 8, 4096));
     assert_eq!(found.as_ref(), &[expected[0].clone(), expected[1].clone(), expected[3].clone(), expected[4].clone()]);
     assert_eq!(next, None);
     let last = end(LENGTH, GAP);
@@ -284,7 +291,7 @@ fn output_places_include_records_queued_behind_a_files_sync() {
     }
     let place = place(&mut store, 1, 1);
     assert_eq!((place.first, place.end, place.length), (0, extent, 11));
-    let (found, next) = records(read(&mut store, page(LIVE, 1, 1, false, None), 2, 4096));
+    let RecordPage { records: found, next, .. } = records(read(&mut store, page(LIVE, 1, 1, false, None), 2, 4096));
     assert_eq!(found.as_ref(), &[first, second]);
     assert_eq!(next, None);
 }
@@ -411,32 +418,75 @@ fn output_pages_continue_in_both_directions_and_charge_other_processes() {
     let after_other = before_other + sizes[2];
     // The following wanted record would fit without the intervening begin.
     let budget = after_other + sizes[3] - 1;
-    let (found, next) = records(read(&mut store, page(LIVE, 1, 1, false, None), 4, budget));
-    assert_eq!(found.as_ref(), &[first.clone(), head.clone()]);
-    assert_eq!(next, Some(after_other));
-    let (found, next) = records(read(&mut store, page(LIVE, 1, 1, false, next), 2, 4096));
-    assert_eq!(found.as_ref(), &[gap.clone(), tail.clone()]);
-    assert_eq!(next, None);
+    let end = sizes.iter().sum::<u64>();
+    let process = OutputProcess {
+        attempt: 1,
+        process: 1,
+        label: "pre".into(),
+        started: STARTED,
+        length: LENGTH,
+        gaps: GAP,
+        end: None,
+    };
+    let found = records(read(&mut store, page(LIVE, 1, 1, false, None), 4, budget));
+    assert_eq!(found.records.as_ref(), &[first.clone(), head.clone()]);
+    assert_eq!(found.next, Some(after_other));
+    assert_eq!(found.span, (0, after_other), "the span includes the intervening begin");
+    assert_eq!(found.process, process);
+    let found = records(read(&mut store, page(LIVE, 1, 1, false, found.next), 2, 4096));
+    assert_eq!(found.records.as_ref(), &[gap.clone(), tail.clone()]);
+    assert_eq!(found.next, None);
+    assert_eq!(found.span, (after_other, end));
+    assert_eq!(found.process, process);
     let budget = sizes[4] + sizes[3] + sizes[2] + sizes[1] - 1;
-    let (found, next) = records(read(&mut store, page(LIVE, 1, 1, true, None), 4, budget));
-    assert_eq!(found.as_ref(), &[tail.clone(), gap]);
-    assert_eq!(next, Some(before_other));
-    let (found, next) = records(read(&mut store, page(LIVE, 1, 1, true, next), 2, 4096));
-    assert_eq!(found.as_ref(), &[head.clone(), first.clone()]);
-    assert_eq!(next, None);
+    let found = records(read(&mut store, page(LIVE, 1, 1, true, None), 4, budget));
+    assert_eq!(found.records.as_ref(), &[tail.clone(), gap]);
+    assert_eq!(found.next, Some(before_other));
+    assert_eq!(found.span, (before_other, end));
+    assert_eq!(found.process, process);
+    let found = records(read(&mut store, page(LIVE, 1, 1, true, found.next), 2, 4096));
+    assert_eq!(found.records.as_ref(), &[head.clone(), first.clone()]);
+    assert_eq!(found.next, None);
+    assert_eq!(found.span, (0, before_other));
+    assert_eq!(found.process, process);
     for (backwards, first) in [(false, first), (true, tail)] {
-        let (found, next) = records(read(&mut store, page(LIVE, 1, 1, backwards, None), 4, 1));
-        assert_eq!(found.as_ref(), &[first]);
-        assert!(next.is_some());
+        let found = records(read(&mut store, page(LIVE, 1, 1, backwards, None), 4, 1));
+        assert_eq!(found.records.as_ref(), &[first]);
+        assert!(found.next.is_some());
     }
     // A row-limited page can stop just before an interleaved record.
-    let (found, next) = records(read(&mut store, page(LIVE, 1, 1, false, Some(sizes[0])), 1, 4096));
-    assert_eq!(found.as_ref(), &[head]);
-    assert_eq!(next, Some(before_other));
-    let (found, next) = records(read(&mut store, page(LIVE, 1, 1, false, next), 1, 1));
-    assert_eq!(found.first().unwrap().at, 11);
-    assert!(next.is_some());
-    assert_eq!(records(read(&mut store, page(LIVE, 1, 2, false, None), 4, 4096)).0.as_ref(), &[other]);
+    let found = records(read(&mut store, page(LIVE, 1, 1, false, Some(sizes[0])), 1, 4096));
+    assert_eq!(found.records.as_ref(), &[head]);
+    assert_eq!(found.next, Some(before_other));
+    let found = records(read(&mut store, page(LIVE, 1, 1, false, found.next), 1, 1));
+    assert_eq!(found.records.first().unwrap().at, 11);
+    assert!(found.next.is_some());
+    assert_eq!(records(read(&mut store, page(LIVE, 1, 2, false, None), 4, 4096)).records.as_ref(), &[other]);
+}
+
+#[test]
+fn a_running_output_page_spans_its_end_and_reads_on_after_an_append() {
+    let mut store = opened();
+    let begin = begin(1, 1, b"pre");
+    let end = frame_bytes(&store, &begin);
+    fixtures::committed(&mut store, Box::new([write(begin)]));
+    let from_end = page(LIVE, 1, 1, false, Some(end));
+    let empty = records(read(&mut store, from_end, 2, 4096));
+    assert!(empty.records.is_empty());
+    assert_eq!(empty.span, (end, end));
+    assert_eq!(empty.next, None);
+    assert_eq!(
+        empty.process,
+        OutputProcess { attempt: 1, process: 1, label: "pre".into(), started: STARTED, length: 0, gaps: 0, end: None }
+    );
+    let chunk = chunk(0, TAIL, &[4]);
+    let after = end + frame_bytes(&store, &chunk);
+    fixtures::committed(&mut store, Box::new([write(chunk.clone())]));
+    let added = records(read(&mut store, from_end, 2, 4096));
+    assert_eq!(added.records.as_ref(), &[chunk]);
+    assert_eq!(added.span, (end, after));
+    assert_eq!(added.next, None);
+    assert_eq!(added.process, OutputProcess { length: 4, ..empty.process });
 }
 
 #[test]
@@ -485,8 +535,8 @@ fn output_pages_convert_a_kept_older_layout_without_writing() {
     );
     let last = store.stores.store.last();
     let found = records(read(&mut store, page(LIVE, 1, 2, false, None), 1, 4096));
-    assert_eq!(found.0.as_ref(), &[super::output::begin(0, label)]);
-    assert_eq!(found.1, None);
+    assert_eq!(found.records.as_ref(), &[super::output::begin(0, label)]);
+    assert_eq!(found.next, None);
     assert_eq!(store.stores.store.last(), last);
 }
 
@@ -510,13 +560,14 @@ fn an_output_read_holds_its_cut_ahead_of_the_next_commit() {
     disk.drive(&mut below, |io, below| crate::up(&mut store, &env, io, &mut above, below));
     let events = fixtures::events(&mut above);
     let [
-        Event::Output { owner: OWNER, answer: OutputAnswer::Records { records, next: None } },
+        Event::Output { owner: OWNER, answer: OutputAnswer::Records { records, next: None, process, .. } },
         Event::Committed { number: 3, .. },
     ] = events.as_ref()
     else {
         panic!("read then commit: {events:?}")
     };
     assert_eq!(records.as_ref(), &[first]);
+    assert_eq!(process.end, None, "a page does not include the later commit's place");
 }
 
 fn seeded() -> Store {

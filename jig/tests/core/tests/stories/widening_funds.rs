@@ -139,6 +139,27 @@ fn an_owners_widening_refunds_the_old_pool_and_commits_the_new_funder_alone_or_c
 }
 
 #[test]
+fn budgets_off_widens_beyond_the_givers_role_and_pool() {
+    let (mut world, task) = spent_task(675);
+    let budgets = core::settings::Budgets::Off;
+    ask(
+        &mut world,
+        47,
+        people::PartyIntent::one(people::ApplicationScope::Deployment, ops::Op::SetBudgets { budgets }),
+    );
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::BudgetsSet { budgets })));
+    owner(&mut world, true);
+    let before = ledger(&world, ORIGINAL);
+    let widened = 600;
+    amend(&mut world, task, 12, edit(widened), false);
+    let row = live_row(&world, task);
+    assert_eq!((row.funder, row.numbers.budget, row.numbers.spent), (GIVER, widened - 30, 0));
+    assert_eq!(ledger(&world, GIVER).reserved, widened - 30);
+    assert_eq!(ledger(&world, ORIGINAL).reserved, before.reserved - 100);
+    assert_eq!(ledger(&world, ORIGINAL).spent_below, before.spent_below + 30);
+}
+
+#[test]
 fn an_owners_budgeted_widening_opens_their_pool_and_refunds_the_old_funder() {
     let (mut world, task) = spent_task(675);
     owner(&mut world, false);

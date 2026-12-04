@@ -66,6 +66,7 @@ fn released(change: &Change, now: Wall) -> Change {
 
 pub(super) fn facts() -> Facts {
     Facts {
+        budgets: jig_domain_contract::settings::Budgets::On,
         copy_holder: None,
         settled_prefix: None,
         failed_checks: 0,
@@ -2039,6 +2040,30 @@ fn every_delegate_checks_authority_before_becoming_pending() {
             State::Held { was: Box::new(c.state), hold: crate::Hold::new(Cause::Authority(cause), at(1)) }
         );
         assert_eq!((next.change.repairs, next.change.resolutions), (0, 0));
+    }
+}
+
+#[test]
+fn a_change_step_ignores_only_spend_shortages_when_budgets_are_off() {
+    use crate::{AuthorityHold, AuthorityLack, AuthorityRecovery, DelegateSpend};
+    use jig_domain_contract::settings::Budgets;
+    let c = change(State::Producing { requested: false });
+    let mut f = facts();
+    f.branch = None;
+    let recovery = AuthorityRecovery { task: c.task, spec: 0, hold: 1, tasks: 2 };
+    let short = AuthorityHold { recovery, lack: AuthorityLack::Spend, had: 2, released: false };
+    let mut h = heard();
+    h.spend = Some(DelegateSpend { recovery, left: short.had, coding: short.had + 1, review: 0 });
+    assert_eq!(decide(&c, &f, &h).decision, Decision::Hold(Cause::Authority(short)));
+
+    f.budgets = Budgets::Off;
+    assert_eq!(decide(&c, &f, &h).decision, Decision::Delegate(Delegate::Produce));
+    h.lacking = Some(short);
+    assert_eq!(decide(&c, &f, &h).decision, Decision::Delegate(Delegate::Produce));
+    for (lack, had) in [(AuthorityLack::Tasks, 1), (AuthorityLack::Depth, 0)] {
+        let cause = AuthorityHold { lack, had, ..short };
+        h.lacking = Some(cause);
+        assert_eq!(decide(&c, &f, &h).decision, Decision::Hold(Cause::Authority(cause)));
     }
 }
 

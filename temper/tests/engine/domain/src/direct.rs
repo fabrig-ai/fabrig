@@ -138,6 +138,14 @@ impl Driver {
         Self::cold(store, config, limits)
     }
 
+    /// A kept deployment with budgets on, before its root opens the store.
+    #[must_use]
+    pub fn with_budgets_on(mut self) -> Self {
+        assert_eq!(self.iteration, 0, "seed budgets before the first step");
+        self.store.seed_budgets_on();
+        self
+    }
+
     /// A cold root with a story's byte budget, shared by its construction and environment.
     #[must_use]
     pub fn with_budget(
@@ -310,7 +318,7 @@ impl Driver {
                         other => other,
                     };
                     match &range {
-                        engine_store::Range::Read(_) => {}
+                        engine_store::Range::Read(_) | engine_store::Range::Output { .. } => {}
                         engine_store::Range::Notes(range) => self.note_loads.push((load, range.clone())),
                         engine_store::Range::Start { .. } => {
                             unreachable!("start requests use the bounded page and switch adapter")

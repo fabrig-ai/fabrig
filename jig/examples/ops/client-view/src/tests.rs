@@ -67,6 +67,7 @@ fn ready() -> Domain {
         redirect_bytes: 4096,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: Budgets::On,
         party: MeParty {
             number: 7,
             kind: PartyKind::Person,
@@ -380,6 +381,7 @@ fn task() -> Task {
         wait_count: 0,
         received: List::with_capacity(0),
         received_count: 0,
+        output: None,
         chip: Chip {
             name: None,
             task: 9,

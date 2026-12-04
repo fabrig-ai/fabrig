@@ -140,7 +140,7 @@ pub(crate) fn document(
                                 | Document::Offers(_)
                                 | Document::Chats(_)
                                 | Document::Follows(_)
-                                | Document::Aways(_)
+                                | Document::Dials(_)
                                 | Document::Decisions(_)
                                 | Document::Findings(_)
                                 | Document::Status(_)

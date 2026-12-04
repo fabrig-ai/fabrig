@@ -42,7 +42,7 @@ fn work_task(answer: &ApplicationAnswer, after: Option<u64>) -> u64 {
 
 #[test]
 fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
-    let mut world = world();
+    let mut world = adopted(unadopted().with_budgets_on());
     let (chat, first) = chat(&mut world);
     deliver_exit(&mut world, &first, LAND, b"Standalone patch");
     let second = say(&mut world, chat, 181);
@@ -433,7 +433,7 @@ pub(super) fn refuse_finish(world: &mut World) {
 
 #[test]
 fn a_pool_tightened_after_delivery_refuses_the_whole_handover() {
-    let mut world = world();
+    let mut world = adopted(unadopted().with_budgets_on());
     let (chat, run) = chat(&mut world);
     deliver_exit(&mut world, &run, HAND, b"Proposed change");
     let (_, pool) = jig_domain_core::test_access::core(world.root.test_engine()).person_pool(PROJECT, 1);
@@ -851,7 +851,7 @@ fn a_refused_move_leaves_the_chat_and_its_work_open() {
 }
 
 use super::super::super::decided;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Reason, Subject};
+use temper_protocol_reaches::{Class, Kind, Reason};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Always {
@@ -892,26 +892,23 @@ pub(super) fn asking_handover(
     let method =
         [b"takes = ['words']\n".as_slice(), GIVE, format!("\n[reaches]\nimplementation = '{way_class}'\n").as_bytes()]
             .concat();
+    let project_class = match project_class {
+        Class::Decide => "decide",
+        Class::Ask => "ask",
+        Class::MustAsk => "must-ask",
+        Class::Wait => unreachable!("no wait in a written table"),
+    };
+    let defaults = format!(
+        "offer = ['change']\n[defaults]\nquestions = 'up'\n[defaults.reaches]\nimplementation = '{project_class}'\n"
+    );
     let mut world = method_world(
         world,
         &[
-            (WAY_FILE, b"offer = ['change']\n[defaults]\nquestions = 'up'"),
+            (WAY_FILE, defaults.as_bytes()),
             (b".temper/charters/chat.md", CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
             (CHANGE_PATH, &method),
         ],
-    );
-    decided::classes(
-        &mut world,
-        Classes {
-            items: Box::new([Item {
-                subject: Subject::Kind(Kind::Implementation),
-                words: Box::new([]),
-                class: project_class,
-                act: None,
-            }]),
-            sets: Box::new([]),
-        },
     );
     host_stock(&mut world);
     let mut request = chat_request();
@@ -1047,7 +1044,7 @@ pub(super) fn person_answers(world: &mut World, chat: u64, question: u64) {
 fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
     const CALL: u64 = 201;
     let AskingHandover { mut world, chat, change, question, head, .. } =
-        asking_handover("decide", Class::AskAway, Always::Neither, true, 8);
+        asking_handover("decide", Class::MustAsk, Always::Neither, true, 8);
     let asked = world.scripted_call(
         &chat,
         202,
@@ -1160,7 +1157,7 @@ fn a_copy_read_counts_the_two_questions_the_chat_answered() {
 #[test]
 fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() {
     let AskingHandover { mut world, chat, change, question, .. } =
-        asking_handover("ask-away", Class::Decide, Always::Neither, false, 8);
+        asking_handover("must-ask", Class::Decide, Always::Neither, false, 8);
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question + 1));
     decided::assert_feedback(&answer, &format!("answers: question {} is not open in your inbox", question + 1), true);
     assert_eq!(decided::rows(&world), []);
@@ -1169,7 +1166,7 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
     decided::assert_feedback(
         &answer,
         &format!(
-            "Ask: implementation asks your person, even when away. Your suggestion Small waits beside question {question} for your person."
+            "Ask: implementation asks your person, whatever their dial. Your suggestion Small waits beside question {question} for your person."
         ),
         false,
     );
@@ -1296,7 +1293,7 @@ fn a_question_without_a_started_offer_is_not_of_the_chats_work() {
 #[test]
 fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
     let AskingHandover { mut world, chat, change, producer, question, .. } =
-        asking_handover("decide", Class::AskAway, Always::Neither, false, 1);
+        asking_handover("decide", Class::MustAsk, Always::Neither, false, 1);
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
     assert!(matches!(
         answer,

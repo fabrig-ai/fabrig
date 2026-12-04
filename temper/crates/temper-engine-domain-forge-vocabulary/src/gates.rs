@@ -73,21 +73,9 @@ impl Touched {
 }
 
 #[must_use]
-pub fn touched(classes: &temper_protocol_reaches::Classes, paths: &[Box<[u8]>], whole: bool) -> Touched {
-    if !whole {
-        return Touched::UNKNOWN;
-    }
-    let mut sets = 0;
-    for number in 1_u8..=6 {
-        let matched = match classes.set(number) {
-            Some(set) => set.matched(paths) != 0,
-            None => true,
-        };
-        if matched {
-            sets |= set_bit(number);
-        }
-    }
-    Touched { sets, way_rules: 0, whole }
+pub fn touched(whole: bool) -> Touched {
+    // No set is held for a setting's rule: every number counts as touched.
+    if whole { Touched { whole, way_rules: 0, ..Touched::UNKNOWN } } else { Touched::UNKNOWN }
 }
 
 pub fn set_bit(number: u8) -> u8 {

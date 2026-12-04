@@ -148,7 +148,7 @@ fn amendment_front() -> (temper_client_world::front::Joint, u64) {
         ]);
         config
     });
-    let mut front = Joint::with_engine(
+    let mut front = Joint::with_engine_budgets_on(
         fixtures::SEED,
         &fixtures::domain_limits(),
         Store::with_limits(&bounds),

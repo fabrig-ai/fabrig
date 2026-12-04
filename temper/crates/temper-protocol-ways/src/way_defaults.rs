@@ -2,7 +2,7 @@
 use crate::way_checks::find;
 use crate::way_landing::{combine_method, landing, landing_fields, patterns, questions};
 use crate::way_names::Place;
-use crate::way_reaches::reaches;
+use crate::way_reaches::{class, reaches};
 use crate::way_recipe::gate_names;
 use crate::way_toml::{File, line, member};
 use crate::{Combine, DefaultRule, DefaultSet, Defaults, Landing, Name, ProjectCombine, Recipe};
@@ -125,7 +125,11 @@ fn read_set(file: &mut File, raw: Value, seen: &mut Set<Name>) -> Option<Default
     if let Some(raw) = file.required(table, b"patterns", at) {
         found = patterns(file, raw, 6, b"an array of 1 to 6 path patterns");
     }
-    Some(DefaultSet { name: name?, patterns: found? })
+    let reaches = match file.value(table, b"reaches") {
+        Some(raw) => class(file, raw, b"reaches"),
+        None => None,
+    };
+    Some(DefaultSet { name: name?, patterns: found?, reaches })
 }
 
 fn read_rules(

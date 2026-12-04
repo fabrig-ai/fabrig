@@ -57,7 +57,7 @@ pub(crate) fn pool_route(
         pool_refused(&mut routed.work, request, people::Refusal::Unknown);
         return;
     };
-    if budget > allowed.period_spend {
+    if core.budgets_on() && budget > allowed.period_spend {
         pool_refused(
             &mut routed.work,
             request,
@@ -72,7 +72,7 @@ pub(crate) fn pool_route(
         pool_refused(&mut routed.work, request, people::Refusal::Unknown);
         return;
     };
-    if core.period_budget(project) > policy.period_spend {
+    if core.budgets_on() && core.period_budget(project) > policy.period_spend {
         pool_refused(
             &mut routed.work,
             request,
@@ -91,7 +91,7 @@ pub(crate) fn pool_route(
         crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::Busy);
         return;
     }
-    if core.tasks.funding(period).is_none() && budget > core.period_budget(project) {
+    if core.budgets_on() && core.tasks.funding(period).is_none() && budget > core.period_budget(project) {
         pool_refused(
             &mut routed.work,
             request,

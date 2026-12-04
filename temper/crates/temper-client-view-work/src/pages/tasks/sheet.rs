@@ -134,8 +134,8 @@ impl Sheet<'_> {
             fact(b, w, Word::TasksAskedBy, &by, false);
         }
         match task.chip.executor {
-            c::ChipExecutor::Job { kind } => {
-                fact(b, w, Word::TasksJob, &facts::job(kind, w), false);
+            c::ChipExecutor::Job { .. } => {
+                fact(b, w, Word::TasksJob, &crate::common::chat::task_row_title(&task.chip, w), false);
                 fact(b, w, Word::TasksDeadline, &w.say(Word::TasksNotAvailable, &[]), false);
             }
             c::ChipExecutor::Agent { .. } => {
@@ -151,7 +151,9 @@ impl Sheet<'_> {
             }
             c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {}
         }
-        fact(b, w, Word::TasksSpent, Decimal::of(task.budget.numbers.spent).as_bytes(), false);
+        if super::super::budgets(self.view.me) == c::Budgets::On {
+            fact(b, w, Word::TasksSpent, Decimal::of(task.budget.numbers.spent).as_bytes(), false);
+        }
         if self.state == Read::Live
             && let Some(Phase::Queued | Phase::Waiting | Phase::Paused | Phase::Stuck) = phase
         {

@@ -57,6 +57,7 @@ pub(crate) fn frame_fields(value: &w::Me, limits: &Limits) -> Result<c::Me, w::P
         charters.push(client::me_charter_to_domain(item.clone())).expect("supplied charters");
     }
     Ok(c::Me {
+        budgets: client::budgets_to_domain(value.budgets.clone()),
         charters,
         providers: super::catalogue::offers(&value.providers, limits, &mut super::document_room(limits))?,
         providers_cut: value.providers_cut,

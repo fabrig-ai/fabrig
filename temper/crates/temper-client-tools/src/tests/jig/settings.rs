@@ -2309,8 +2309,6 @@ fn forge_value(kind: u32) -> Box<[u8]> {
         br#"{"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":4,"temper_dir_sign_off":false}}]}"#.as_slice()
     } else if kind == 5 {
         br#"{"items":[{"setting":{"kind":"project-gates","project":1},"set":{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}}]}"#.as_slice()
-    } else if kind == 8 {
-        br#"{"items":[{"setting":{"kind":"project-classes","project":7},"set":{"items":[{"kind":"wording","class":"decide"},{"kind":"implementation","words":"keep the format","class":"ask"},{"set":2,"class":"ask-away"}],"sets":[{"number":2,"name":"protocol","patterns":["src/protocol.*","docs/protocol/**"]}]}}]}"#.as_slice()
     } else if kind == 6 {
         br#"{"items":[{"setting":{"kind":"project-questions","project":7},"set":"up"}]}"#.as_slice()
     } else if kind == 9 {
@@ -2661,9 +2659,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             false,
         ),
         (vec!["settings", "show", "project-questions", "7"], 6, 7, "project-questions 7", false),
-        (vec!["settings", "show", "project-classes", "7"], 8, 7, "project-classes 7", false),
-        (vec!["settings", "show", "project-classes", "shop"], 8, fixtures::PROJECT, "project-classes", false),
-        (vec!["settings", "show", "project-classes", "7", "--revision", "5"], 8, 7, "project-classes 7", false),
     ] {
         for json in [false, true] {
             let setting = c::Setting::Application { kind, scope, number: 1 };
@@ -2709,7 +2704,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
                     4 => "\"value\":{\"by\":\"turn\",\"batch\":4",
                     5 => "\"value\":{\"repositories\":[{\"forge\":1,\"repository\":7",
                     6 => "\"value\":\"up\"",
-                    8 => "\"class\":\"ask-away\"",
                     9 => "\"value\":\"reviews every change\"",
                     11 => "\"design\":true,\"close_out\":true",
                     12 => "\"workflow\":\"tests.yml\"",
@@ -2743,19 +2737,7 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
                 let canonical = core::str::from_utf8(&canonical).unwrap();
                 let (_, value) = canonical.split_once("\"value\":").unwrap();
                 let value = value.trim_end().strip_suffix('}').unwrap();
-                if kind == 8 {
-                    for line in [
-                        "wording: agents decide, then tell you",
-                        "implementation: asks you — keep the format",
-                        "path set 2 (protocol): asks you, even when away",
-                        "  path set 2 (protocol):\n    src/protocol.*\n    docs/protocol/**",
-                        "Always waits: money, irreversible, rules, other.",
-                    ] {
-                        assert!(text.contains(line), "{text}");
-                    }
-                } else {
-                    assert!(text.contains(value), "inline value differs from the shared settings form: {text}");
-                }
+                assert!(text.contains(value), "inline value differs from the shared settings form: {text}");
                 assert!(text.starts_with(label), "{text}");
                 assert!(
                     text.contains(if historical {
@@ -2789,13 +2771,6 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
                 4 => "\"by\":\"turn\",\"batch\":4",
                 5 => "\"repositories\":[{\"forge\":1,\"repository\":7",
                 6 => "\"up\"",
-                8 => {
-                    if json {
-                        "\"class\":\"ask-away\""
-                    } else {
-                        "path set 2 (protocol): asks you, even when away"
-                    }
-                }
                 9 => "reviews every change",
                 11 => "\"design\":true,\"close_out\":true",
                 12 => "\"workflow\":\"tests.yml\"",
@@ -2815,7 +2790,6 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
             for (kind, scope, number, argv) in [
                 (3, 0, 2, vec!["settings", "show", "forge-charter", "2"]),
                 (11, 0, 2, vec!["settings", "show", "template-goal", "2"]),
-                (8, 2, 1, vec!["settings", "show", "project-classes", "2"]),
                 (9, 0, 1, vec!["settings", "show", "charter-words", "1"]),
                 (4, 1, 1, vec!["settings", "show", "project-landing", "1"]),
                 (5, 1, 1, vec!["settings", "show", "project-gates", "1"]),
@@ -2848,32 +2822,6 @@ fn forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals()
                         }),
                         "{text}"
                     );
-                } else if json {
-                    let decoded = settings_file::decode(&file_from_setting(&answer.stdout), &fixtures::limits())
-                        .expect("stock JSON applies");
-                    let c::SettingEdit::Set(c::SettingSet { value: c::SettingValue::Application(bytes) }) =
-                        &decoded.as_slice()[0].edit
-                    else {
-                        panic!("stock value")
-                    };
-                    if kind == 8 {
-                        let mut reader = skein_lib::Reader::new(bytes);
-                        let record = temper_client_protocol_wire::v1::ProjectClasses::decode(
-                            &temper_client_protocol_wire::v1::CEILINGS,
-                            &mut reader,
-                        )
-                        .unwrap();
-                        assert_eq!(
-                            temper_protocol_reaches::classes_from(&record),
-                            temper_protocol_reaches::Classes::stock()
-                        );
-                    }
-                } else {
-                    assert!(text.contains("the stock"), "{text}");
-                    if kind == 8 {
-                        assert!(text.contains("tests: agents decide, then tell you"), "{text}");
-                        assert!(text.contains("dependency: asks you"), "{text}");
-                    }
                 }
             }
         }
@@ -3113,8 +3061,8 @@ fn forge_setting_commands_refuse_selectors_outside_their_forms() {
         vec!["settings", "show", "forge-charter", "0"],
         vec!["settings", "show", "forge-charter", "3"],
         vec!["settings", "show", "forge-charter", "1", "--project", "1"],
-        vec!["settings", "show", "project-classes"],
-        vec!["settings", "show", "project-classes", "7", "1"],
+        vec!["settings", "show", "project-ways", "7"],
+        vec!["settings", "show", "project-classes", "7"],
         vec!["settings", "show", "template-goal", "0"],
         vec!["settings", "show", "template-goal", "4", "--project", "1"],
     ] {

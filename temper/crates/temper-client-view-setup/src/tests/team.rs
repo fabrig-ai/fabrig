@@ -8,12 +8,24 @@
 mod areas;
 mod hand;
 use super::fixtures as f;
-use crate::{look, pages::team::draw};
+use crate::look;
 use f::team::person;
-use jig_client::contract::HeldRole;
+use jig_client::contract::{Budgets, HeldRole};
 use skein_lib::List;
 use skein_ui::{Builder, Role, Run};
 use temper_client_domain::pages::team::{Facts, Person, Refusals, Shown, Waits};
+
+pub(super) fn draw(
+    b: &mut Builder,
+    w: &crate::words::Words,
+    name: &[u8],
+    shown: &Shown,
+    project: u32,
+    bindings: &mut crate::bindings::Bindings,
+    times: &mut crate::words::Times,
+) {
+    crate::pages::team::draw(b, w, name, shown, project, Budgets::On, bindings, times);
+}
 
 type BoxWords = (&'static str, &'static str, Option<&'static str>);
 struct Row {

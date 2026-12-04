@@ -31,6 +31,7 @@ pub mod ended;
 pub mod forget;
 pub(crate) mod indexes;
 mod models;
+mod output;
 pub(crate) mod parts;
 pub(crate) mod party;
 pub(crate) mod person;
@@ -95,6 +96,7 @@ fn known_party(core: &Core, party: u64) -> bool {
 #[derive(Hash, Debug)]
 enum Destination {
     Read(ReadTo),
+    Output { reply: ReadTo, read: engine_store::OutputRead, project: Option<u32> },
     Person { to: ReplyTo, key: CallKey, project: u32, owner_read: Option<Box<Read>> },
     RevisionMetadata { reply: ReadTo, project: u32 },
     ProjectProposal { reply: ReadTo, project: u32 },
@@ -110,8 +112,9 @@ enum Destination {
 impl Destination {
     fn application_read(&self) -> bool {
         match self {
-            Self::Read(ReadTo::Application(_)) => true,
+            Self::Read(ReadTo::Application(_)) | Self::Output { reply: ReadTo::Application(_), .. } => true,
             Self::Read(ReadTo::Party(_))
+            | Self::Output { reply: ReadTo::Party(_), .. }
             | Self::Person { .. }
             | Self::RevisionMetadata { .. }
             | Self::ProjectProposal { .. }
@@ -127,6 +130,23 @@ impl Destination {
 }
 
 impl Pending {
+    pub(crate) fn reading_output(&self) -> bool {
+        match self.destination {
+            Destination::Output { .. } => true,
+            Destination::Read(_)
+            | Destination::Person { .. }
+            | Destination::RevisionMetadata { .. }
+            | Destination::ProjectProposal { .. }
+            | Destination::Watch(_)
+            | Destination::Erase
+            | Destination::Restore
+            | Destination::Settings { .. }
+            | Destination::Proposal { .. }
+            | Destination::RunTask { .. }
+            | Destination::Done => false,
+        }
+    }
+
     pub(crate) fn awaiting_store(&self) -> bool {
         if let Destination::Done = self.destination {
             return false;
@@ -144,6 +164,7 @@ impl Pending {
     fn take_reply(&mut self) -> ReadTo {
         match core::mem::replace(&mut self.destination, Destination::Done) {
             Destination::Read(reply)
+            | Destination::Output { reply, .. }
             | Destination::RevisionMetadata { reply, .. }
             | Destination::ProjectProposal { reply, .. } => reply,
             Destination::Restore
@@ -209,6 +230,8 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
         | Read::Recall { .. }
         | Read::Frame
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Project { .. }
         | Read::Settings
         | Read::Setting { .. }
@@ -233,6 +256,8 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         Read::Activity { before, .. } => before.as_ref(),
         Read::ActivityBeside { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Frame
         | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
@@ -281,6 +306,8 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Setting { .. }
         | Read::Revision { .. }
         | Read::RevisionMetadata { .. }
@@ -368,6 +395,8 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
         | Read::Inbox { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Notes { .. }
         | Read::ScopedNotes { .. }
         | Read::Spend { .. }
@@ -386,6 +415,7 @@ fn application_reply(destination: Destination) -> ReplyTo {
     match destination {
         Destination::Read(ReadTo::Party(reply)) | Destination::Person { to: reply, .. } => reply,
         Destination::Read(ReadTo::Application(_))
+        | Destination::Output { .. }
         | Destination::RevisionMetadata { .. }
         | Destination::ProjectProposal { .. }
         | Destination::Watch(_)
@@ -432,7 +462,7 @@ fn answer(destination: Destination, value: Answer) -> Queue<Output> {
 
 fn answer_with(destination: Destination, value: Answer, facts: Option<ApplicationFacts>) -> Queue<Output> {
     match destination {
-        Destination::Read(reply) => terminal_with(reply, value, facts),
+        Destination::Read(reply) | Destination::Output { reply, .. } => terminal_with(reply, value, facts),
         Destination::Person { to, key, .. } => person::answer(to, key, value),
         Destination::RevisionMetadata { .. }
         | Destination::ProjectProposal { .. }
@@ -514,6 +544,8 @@ fn start_run(
             }
             Read::Tasks { .. }
             | Read::Waits { .. }
+            | Read::Processes { .. }
+            | Read::Output { .. }
             | Read::Application { .. }
             | Read::Frame
             | Read::RunText { .. }
@@ -645,6 +677,16 @@ fn start_for_party(
         }
         Read::Revision { number } => settings::revision(core, env, reply, sign_in, party, number, admission),
         Read::Revisions { before } => settings::revisions(core, env, reply, sign_in, party, before, admission),
+        Read::Processes { task, after } => {
+            let read = output::processes(task, after.as_ref());
+            let original = Read::Processes { task, after };
+            output::start(core, env, reply, sign_in, party, output::Ask { original, read }, admission)
+        }
+        Read::Output { task, attempt, process, from } => {
+            let read = output::page(task, attempt, process, &from);
+            let original = Read::Output { task, attempt, process, from };
+            output::start(core, env, reply, sign_in, party, output::Ask { original, read }, admission)
+        }
         read @ (Read::Settings
         | Read::Tasks { .. }
         | Read::Waits { .. }
@@ -703,6 +745,8 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
         | Read::Inbox { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Project { .. }
         | Read::Notes { .. }
         | Read::Spend { .. }
@@ -727,7 +771,9 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
     if let Read::Tasks { ended: Some(cursor), .. } = read {
         match cursor {
             Cursor::Store { .. } => {}
-            Cursor::Live { .. } | Cursor::Waits { .. } => return None,
+            Cursor::Live { .. } | Cursor::Waits { .. } | Cursor::Processes { .. } | Cursor::Output { .. } => {
+                return None;
+            }
         }
     }
     let target = scope(read);
@@ -760,6 +806,8 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
         | Read::Inbox { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Project { .. }
         | Read::Notes { .. }
         | Read::ScopedNotes { .. }
@@ -797,7 +845,7 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
             }
             after_store.clone_from(after);
         }
-        Some(Cursor::Waits { .. }) => return None,
+        Some(Cursor::Waits { .. } | Cursor::Processes { .. } | Cursor::Output { .. }) => return None,
         None => {}
     }
     Some(ReadStart { after_live, after_store, stored })
@@ -931,6 +979,8 @@ fn start_jig(
             | Read::Inbox { .. }
             | Read::Tasks { .. }
             | Read::Waits { .. }
+            | Read::Processes { .. }
+            | Read::Output { .. }
             | Read::Project { .. }
             | Read::Notes { .. }
             | Read::ScopedNotes { .. }
@@ -967,6 +1017,16 @@ pub(crate) fn loaded(
     }
     match &pending.destination {
         Destination::Watch(watcher) => return watch_loaded(core, env, name, *watcher, result),
+        Destination::Output { reply, read, project } => {
+            return output::loaded(
+                core,
+                name,
+                *read,
+                *project,
+                reply.refusal(core, env, pending.sign_in, pending.party),
+                result,
+            );
+        }
         Destination::Proposal { .. } => return settings::proposal_loaded(core, env, name, result),
         Destination::Settings { .. } => return settings::run_loaded(core, env, name, result),
         Destination::RevisionMetadata { .. } => return settings::metadata_loaded(core, env, name, result),
@@ -1026,6 +1086,7 @@ pub(crate) fn loaded(
                 | engine_store::Rows::Start { .. },
             )
             | engine_store::Answer::Cut { .. }
+            | engine_store::Answer::Output(_)
             | engine_store::Answer::Failed(
                 engine_store::Failure::Busy | engine_store::Failure::Failed | engine_store::Failure::Unread,
             ) => Answer::None(Why::Busy),

@@ -180,8 +180,12 @@ charter, template, policy or model numbered
   reads it at its next start (`../../protocol/limits.md`, limits as
   settings).
 - **What is not a setting:** the hosts but the workers (`workers.md`), the connectors, the
-  clients and the first owners, the document's; and each project's own
-  policy, which its owners change (../people/acts.md, 2).
+  clients and the first owners, the document's; each project's own
+  policy, which its owners change (../people/acts.md, 2); and whether
+  the deployment's budgets are on, a member of the deployment's row
+  that an owner's `SetBudgets` alone changes, its fresh value the
+  application's (../authority-budgets.md, section 2): no document,
+  change, proposal, history or restore names it.
 
 ## 2. A change
 

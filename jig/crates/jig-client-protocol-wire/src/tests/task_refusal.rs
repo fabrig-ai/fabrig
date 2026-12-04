@@ -26,8 +26,8 @@ fn refused_task_documents_reject_truncated_or_unknown_nested_tags() {
     assert_eq!(w::Task::decode(&limits, &mut reader), Ok(record));
     assert_eq!(reader.remaining(), 0);
     // After the wait: two empty list counts, zero work, two absent recipe options,
-    // an empty received list, and a zero received count.
-    let tail = [0; 4 + 4 + 8 + 1 + 1 + 4 + 4];
+    // an empty received list, a zero received count, and an absent output option.
+    let tail = [0; 4 + 4 + 8 + 1 + 1 + 4 + 4 + 1];
     let offset = bytes.len() - wait_bytes.len() - tail.len();
     let wait_end = offset + wait_bytes.len();
     assert_eq!(&bytes[offset..wait_end], wait_bytes);

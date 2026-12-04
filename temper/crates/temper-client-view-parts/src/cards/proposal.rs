@@ -25,6 +25,8 @@ fn batch(page: &c::ReadValue) -> Option<&skein_lib::List<c::ProposedTask>> {
         | c::ReadValue::Revisions(_)
         | c::ReadValue::Tasks(_)
         | c::ReadValue::Waits(_)
+        | c::ReadValue::Processes(_)
+        | c::ReadValue::Output(_)
         | c::ReadValue::Project(_)
         | c::ReadValue::Ended(_)
         | c::ReadValue::Me(_)
@@ -84,6 +86,8 @@ fn why(b: &mut Builder, page: &c::ReadValue) {
         | c::ReadValue::Revisions(_)
         | c::ReadValue::Tasks(_)
         | c::ReadValue::Waits(_)
+        | c::ReadValue::Processes(_)
+        | c::ReadValue::Output(_)
         | c::ReadValue::Project(_)
         | c::ReadValue::Ended(_)
         | c::ReadValue::Me(_)
@@ -102,10 +106,17 @@ fn why(b: &mut Builder, page: &c::ReadValue) {
         | c::ReadValue::Deployment(_) => {}
     }
 }
-pub(super) fn facts(b: &mut Builder, page: &c::ReadValue, words: &Words, rows: u32, place: super::Place) {
+pub(super) fn facts(
+    b: &mut Builder,
+    page: &c::ReadValue,
+    words: &Words,
+    rows: u32,
+    place: super::Place,
+    budgets: c::Budgets,
+) {
     if let Some(tasks) = batch(page) {
         headings(b, tasks, words, place);
-        batch_facts(b, page, tasks, words, rows);
+        batch_facts(b, page, tasks, words, rows, budgets);
         return;
     }
     match page {
@@ -115,27 +126,27 @@ pub(super) fn facts(b: &mut Builder, page: &c::ReadValue, words: &Words, rows: u
             c::ProposalAction::Effect { part, authority: value, .. }
             | c::ProposalAction::ProcedureEffect { part, authority: value, .. } => {
                 crate::forge::owner_part(b, part, words);
-                authority(b, value, words, rows);
+                authority_facts(b, value, words, rows, false, budgets);
             }
             c::ProposalAction::Amend { task, before, after, .. } => {
                 phrase(b, words, P::ProposalAmend, &[Hole::Number(task.number())]);
                 specification(b, &after.spec, words);
-                authority_change(b, &before.authority, &after.authority, words, rows);
+                authority_change(b, &before.authority, &after.authority, words, rows, budgets);
             }
             c::ProposalAction::Widen { task, before, after } => {
                 phrase(b, words, P::ProposalTask, &[Hole::Number(task.number())]);
-                authority_change(b, before, after, words, rows);
+                authority_change(b, before, after, words, rows, budgets);
             }
             c::ProposalAction::Release { task, hold } => {
                 phrase(b, words, P::ProposalTask, &[Hole::Number(task.number())]);
                 if let Some(hold) = hold {
-                    held(b, task.number(), hold, words, rows);
+                    held(b, task.number(), hold, words, budgets);
                 }
             }
         },
 
-        c::ReadValue::Task(task) => task_hold(b, task, words, rows),
-        c::ReadValue::Escalation(escalation) => task_hold(b, &escalation.task, words, rows),
+        c::ReadValue::Task(task) => task_hold(b, task, words, budgets),
+        c::ReadValue::Escalation(escalation) => task_hold(b, &escalation.task, words, budgets),
 
         c::ReadValue::Settings(_)
         | c::ReadValue::Setting(_)
@@ -144,6 +155,8 @@ pub(super) fn facts(b: &mut Builder, page: &c::ReadValue, words: &Words, rows: u
         | c::ReadValue::Revisions(_)
         | c::ReadValue::Tasks(_)
         | c::ReadValue::Waits(_)
+        | c::ReadValue::Processes(_)
+        | c::ReadValue::Output(_)
         | c::ReadValue::Project(_)
         | c::ReadValue::Ended(_)
         | c::ReadValue::Me(_)
@@ -167,6 +180,7 @@ fn batch_facts(
     tasks: &skein_lib::List<c::ProposedTask>,
     words: &Words,
     rows: u32,
+    budgets: c::Budgets,
 ) {
     b.open(Role::Slot);
     b.style(crate::look::PROPOSAL_FACTS);
@@ -181,7 +195,17 @@ fn batch_facts(
     b.text(skein_ui::Run::Plain, "”".as_bytes());
     b.close();
     b.close();
-    proposed(b, tasks, words, rows, owns(page));
+    proposed(b, tasks, words, rows, budgets == c::Budgets::On && owns(page));
+    if budgets == c::Budgets::On {
+        batch_budget(b, page, words);
+    }
+    b.close();
+    if budgets == c::Budgets::Off {
+        super::decision(b, words, Some(page), c::ActKind::Accept, budgets);
+    }
+}
+
+fn batch_budget(b: &mut Builder, page: &c::ReadValue, words: &Words) {
     text(b, Role::Term, &words.say(Word::ProposalBudget, &[]));
     b.open(Role::Description);
     b.open(Role::Paragraph);
@@ -194,7 +218,6 @@ fn batch_facts(
         b.text(skein_ui::Run::Plain, fact);
         first = false;
     }
-    b.close();
     b.close();
     b.close();
 }
@@ -270,22 +293,24 @@ fn held_name(chip: Option<&c::Chip>, number: u64, words: &Words) -> Box<[u8]> {
     }
     words.say(Word::PublicTask, &[Hole::Name(skein_lib::Decimal::of(number).as_bytes().into())])
 }
-fn task_hold(b: &mut Builder, task: &c::Task, words: &Words, rows: u32) {
+fn task_hold(b: &mut Builder, task: &c::Task, words: &Words, budgets: c::Budgets) {
     if let Some(question) = dependency_question(task, words) {
         text(b, Role::Paragraph, &question);
         if let Some(hold) = &task.hold {
-            hold_details(b, hold, words);
+            hold_details(b, hold, words, budgets);
         }
     } else if let Some(hold) = &task.hold {
-        held(b, task.chip.task, hold, words, rows);
+        held(b, task.chip.task, hold, words, budgets);
     }
 }
-fn held(b: &mut Builder, task: u64, hold: &c::ChipHold, words: &Words, _rows: u32) {
-    super::hold(b, task, &hold.reason, words);
-    hold_details(b, hold, words);
+fn held(b: &mut Builder, task: u64, hold: &c::ChipHold, words: &Words, budgets: c::Budgets) {
+    super::hold(b, task, &hold.reason, words, budgets);
+    hold_details(b, hold, words, budgets);
 }
-fn hold_details(b: &mut Builder, hold: &c::ChipHold, words: &Words) {
-    if let Some(account) = &hold.words {
+fn hold_details(b: &mut Builder, hold: &c::ChipHold, words: &Words, budgets: c::Budgets) {
+    if !super::hides_hold_reason(&hold.reason, budgets)
+        && let Some(account) = &hold.words
+    {
         text(b, Role::Paragraph, account.bytes());
         if account.cut {
             phrase(b, words, P::Cut, &[]);
@@ -361,18 +386,25 @@ fn authority_change(
     after: &c::AuthorityDocument,
     words: &Words,
     rows: u32,
+    budgets: c::Budgets,
 ) {
     phrase(b, words, P::AuthorityBefore, &[]);
-    authority(b, before, words, rows);
+    authority_facts(b, before, words, rows, false, budgets);
     phrase(b, words, P::AuthorityAfter, &[]);
-    authority(b, after, words, rows);
+    authority_facts(b, after, words, rows, false, budgets);
 }
-fn authority(b: &mut Builder, document: &c::AuthorityDocument, words: &Words, rows: u32) {
-    authority_facts(b, document, words, rows, false);
-}
-fn authority_facts(b: &mut Builder, document: &c::AuthorityDocument, words: &Words, rows: u32, inline: bool) {
+fn authority_facts(
+    b: &mut Builder,
+    document: &c::AuthorityDocument,
+    words: &Words,
+    rows: u32,
+    inline: bool,
+    budgets: c::Budgets,
+) {
     let value = &document.authority;
-    fact(b, words, P::Spend, &[Hole::Number(value.spend)], inline);
+    if budgets == c::Budgets::On {
+        fact(b, words, P::Spend, &[Hole::Number(value.spend)], inline);
+    }
     fact(b, words, P::Tools, &[Hole::Number(value.tools)], inline);
     fact(b, words, P::NoteBits, &[Hole::Number(u64::from(value.notes))], inline);
     fact(
@@ -839,7 +871,7 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
                     Proposed::Classes { project, classes }
                         if item.setting == (c::Setting::Application { kind: 8, scope: *project, number: 1 }) =>
                     {
-                        proposed_classes(b, classes, words);
+                        proposed_classes(b, classes, words, crate::shared::budgets(root));
                         rendered = true;
                     }
                     Proposed::Questions { .. } | Proposed::Classes { .. } => {}
@@ -958,6 +990,7 @@ pub(crate) fn class_objects(
     words: &Words,
     classes: &temper_protocol_reaches::Classes,
     class: temper_protocol_reaches::Class,
+    budgets: c::Budgets,
 ) -> Box<[u8]> {
     use temper_protocol_reaches::{Kind, Subject};
     let mut objects = skein_lib::List::uncapped();
@@ -966,8 +999,10 @@ pub(crate) fn class_objects(
             continue;
         }
         let subject = Subject::Kind(kind);
-        if classes.class_of(subject) == class {
-            objects.push(crate::shared::object(words, subject, 0, Some(classes))).expect("bounded subjects");
+        if classes.class_of(subject) == class
+            && let Some(object) = crate::shared::object(words, subject, 0, classes, budgets)
+        {
+            objects.push(object).expect("bounded subjects");
         }
     }
     for (index, item) in classes.items.iter().enumerate() {
@@ -977,7 +1012,9 @@ pub(crate) fn class_objects(
         };
         if !own_kind && item.class == class {
             let under = u8::try_from(index).expect("bounded classes").checked_add(1).expect("bounded classes");
-            objects.push(crate::shared::object(words, item.subject, under, Some(classes))).expect("bounded subjects");
+            if let Some(object) = crate::shared::object(words, item.subject, under, classes, budgets) {
+                objects.push(object).expect("bounded subjects");
+            }
         }
     }
     for set in &classes.sets {
@@ -989,8 +1026,11 @@ pub(crate) fn class_objects(
                 break;
             }
         }
-        if !own && classes.class_of(subject) == class {
-            objects.push(crate::shared::object(words, subject, 0, Some(classes))).expect("bounded subjects");
+        if !own
+            && classes.class_of(subject) == class
+            && let Some(object) = crate::shared::object(words, subject, 0, classes, budgets)
+        {
+            objects.push(object).expect("bounded subjects");
         }
     }
     comma_join(objects.as_slice())
@@ -1013,13 +1053,13 @@ pub fn comma_join(objects: &[Box<[u8]>]) -> Box<[u8]> {
     }
     writer.finish()
 }
-fn proposed_classes(b: &mut Builder, classes: &temper_protocol_reaches::Classes, words: &Words) {
+fn proposed_classes(b: &mut Builder, classes: &temper_protocol_reaches::Classes, words: &Words, budgets: c::Budgets) {
     use temper_protocol_reaches::Class;
     setting_line(b, &words.say(Word::ClassesTitle, &[]));
     for (class, word) in
-        [(Class::Decide, Word::ClassesDecide), (Class::Ask, Word::ClassesAsk), (Class::AskAway, Word::ClassesAskAway)]
+        [(Class::Decide, Word::ClassesDecide), (Class::Ask, Word::ClassesAsk), (Class::MustAsk, Word::ClassesAskAway)]
     {
-        let objects = class_objects(words, classes, class);
+        let objects = class_objects(words, classes, class, budgets);
         if !objects.is_empty() {
             setting_line(b, &words.say(word, &[Hole::Name(objects)]));
         }
@@ -1155,7 +1195,7 @@ pub(crate) fn terminal(
     b.close();
     crate::common::terminal::details(b, words);
     reason(b, page);
-    crate::confirm::facts(b, page, words, rows);
+    crate::confirm::facts(b, page, words, rows, crate::shared::budgets(root));
     b.close();
 }
 

@@ -16,8 +16,8 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   table gives any subject, in the classes' order, each its subjects as
   Settings' checks name them, lowercased and joined by ", ": "Agents decide,
   then tell you: wording choices, retries and splits, test-only changes",
-  "Asks you; Away may decide: implementation choices", "Asks you, even when
-  away: changes to vsr’s protocol core", then a line a set, "NAME:
+  "Asks you; a hands-off dial decides: implementation choices", "Asks you,
+  whatever your dial: changes to vsr’s protocol core", then a line a set, "NAME:
   PATTERNS"; a template by its name, or "template 2"
   where the person's `me` names none; any other as "charter 2", "landing rule 1".
   A proposal's heads name jig's own settings alone, so a live card takes its

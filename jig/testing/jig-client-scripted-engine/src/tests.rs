@@ -32,6 +32,7 @@ fn frame(number: u64) -> Me {
         redirect_bytes: 4096,
         words_bytes: 8192,
         sign_in_expires: skein_lib::Wall::from_nanos(86_400_000_000_000),
+        budgets: jig_client_domain::contract::Budgets::On,
         party: MeParty {
             number,
             kind: PartyKind::Person,
@@ -272,6 +273,7 @@ fn task() -> Task {
         wait_count: 0,
         received: List::with_capacity(0),
         received_count: 0,
+        output: None,
         chip: Chip {
             name: None,
             task: 8,

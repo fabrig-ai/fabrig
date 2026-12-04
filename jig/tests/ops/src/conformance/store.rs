@@ -143,6 +143,13 @@ impl Durable for Store {
                 let result = match range {
                     engine::Range::Start { ranges, after } => start_rows(&self.rows, &ranges, after.as_ref()),
                     engine::Range::Window { task, from } => window(self, task, from),
+                    // This store does not keep output writes, so there are no places or log.
+                    engine::Range::Output { read, .. } => engine::Answer::Output(Box::new(match read {
+                        engine::OutputRead::Processes { .. } => {
+                            engine::OutputAnswer::Processes { processes: Box::new([]), next: None, gone: false }
+                        }
+                        engine::OutputRead::Page { .. } => engine::OutputAnswer::Gone,
+                    })),
                     engine::Range::Notes(_) => {
                         engine::Answer::Rows(engine::Rows::Records { records: Box::new([]), more: false })
                     }

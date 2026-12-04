@@ -48,14 +48,9 @@ pub fn home_headline(w: &Words, name: &[u8], facts: &Facts, now: Wall) -> (Box<[
     let headline = if facts.to_begin() {
         w.say(crate::words::Word::HomeProjectReady, &[skein_ui::phrases::Hole::Name(name.into())])
     } else {
-        match crate::common::home::away_intro(w, facts, &mut times) {
-            Some(away) => away.headline,
-            None => crate::common::home::landed_sentence(w, facts, &mut times),
-        }
+        crate::common::home::landed_sentence(w, facts, &mut times)
     };
-    if facts.spell.is_none() {
-        let _line = crate::common::home::top_line(w, facts, &mut times, facts.mode);
-    }
+    let _line = crate::common::home::top_line(w, facts, &mut times, facts.mode);
     (headline, times.next)
 }
 /// All projects' headline and its next tick (temper/docs/design/client/tui/pages/launchpad.md, 2).
@@ -94,8 +89,8 @@ pub struct NeedLine {
 }
 /// Home's need sentence (temper/docs/design/client/pages/README.md, Home, Needs you).
 #[must_use]
-pub fn need_line(need: &Need<'_>, w: &Words) -> NeedLine {
-    let (title, short, kind) = crate::common::home::need_words(need, w);
+pub fn need_line(need: &Need<'_>, w: &Words, budgets: c::Budgets) -> NeedLine {
+    let (title, short, kind) = crate::common::home::need_words(need, w, budgets);
     NeedLine { kind, words: crate::common::home::need_sentence(&title, &short, w) }
 }
 /// A run's line (temper/docs/design/client/pages/README.md, its calls).
@@ -186,8 +181,8 @@ pub fn after_title(words: &c::DocumentText) -> &[u8] {
 }
 /// Why a task is held, as one sentence (client/pages/needs-you.md, 1).
 #[must_use]
-pub fn hold_sentence(task: Option<&c::Task>, w: &Words) -> Box<[u8]> {
-    crate::common::ask::hold_sentence(task, w)
+pub fn hold_sentence(task: Option<&c::Task>, w: &Words, budgets: c::Budgets) -> Box<[u8]> {
+    crate::common::ask::hold_sentence(task, w, budgets)
 }
 /// A command's words (temper/docs/design/client/pages/README.md, Commands).
 #[must_use]

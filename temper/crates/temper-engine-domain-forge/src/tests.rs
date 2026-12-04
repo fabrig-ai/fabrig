@@ -8,7 +8,6 @@ use temper_engine_domain_forge_issues as issues;
 mod admission;
 mod adoption;
 mod applications;
-mod away;
 mod binding;
 mod brief_document;
 mod catching_up_changes;
@@ -28,6 +27,7 @@ mod closer;
 mod completed_reads;
 mod connect;
 mod devices;
+mod dial;
 mod dismissed;
 mod documents;
 mod drift;
@@ -387,11 +387,13 @@ pub(crate) fn active_domain() -> Domain {
     active_domain_with_limits(&LIMITS)
 }
 
-fn accept_landings(d: &mut Domain, environment: &Env<Limits>, out: &mut Queue<Request>) {
+pub(crate) fn judge_ready(d: &mut Domain, environment: &Env<Limits>, out: &mut Queue<Request>) {
     let mut pending = core::mem::replace(out, Queue::uncapped());
     while let Some(request) = pending.pop() {
         if let Request::LandingReady { task } = request {
             d.decide_landing(environment, task, true, &mut pending);
+        } else if let Request::JudgeChange { task } = request {
+            d.judge_change(environment, task, jig_domain_contract::settings::Budgets::On, &mut pending);
         } else {
             out.push(request);
         }
@@ -399,11 +401,11 @@ fn accept_landings(d: &mut Domain, environment: &Env<Limits>, out: &mut Queue<Re
 }
 fn step(d: &mut Domain, environment: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     crate::step(d, environment, event, out);
-    accept_landings(d, environment, out);
+    judge_ready(d, environment, out);
 }
 fn resume(d: &mut Domain, environment: &Env<Limits>, out: &mut Queue<Request>) {
     crate::resume(d, environment, out);
-    accept_landings(d, environment, out);
+    judge_ready(d, environment, out);
 }
 pub(crate) fn project_released(project: u32) -> Request {
     Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Released { project }))
@@ -721,6 +723,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
+        | Request::JudgeChange { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
         | Request::ChangeRelayStalled { .. }
@@ -849,6 +852,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
+        | Request::JudgeChange { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
         | Request::ChangeRelayStalled { .. }
@@ -970,6 +974,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::WorkLanded { .. }
         | Request::AskDropped { .. }
         | Request::LandingReady { .. }
+        | Request::JudgeChange { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
         | Request::ChangeRelayStalled { .. }

@@ -1,5 +1,7 @@
 //! adversarial task-page behaviour from design and public events.
 #[cfg(test)]
+pub(super) use tests::domain_limits;
+#[cfg(test)]
 #[expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
@@ -14,7 +16,7 @@ mod tests {
     const TASK: u64 = 9;
     const FORGE: u16 = wire::FORGE;
     #[expect(clippy::arithmetic_side_effects, reason = "the request count is the nonzero constant declared here")]
-    fn domain_limits() -> Limits {
+    pub(crate) fn domain_limits() -> Limits {
         {
             let requests = RequestLimits {
                 requests: 4,
@@ -100,6 +102,7 @@ mod tests {
             redirect_bytes: 256,
             words_bytes: 8192,
             sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+            budgets: contract::Budgets::On,
             party: MeParty {
                 number: 73,
                 kind: PartyKind::Person,

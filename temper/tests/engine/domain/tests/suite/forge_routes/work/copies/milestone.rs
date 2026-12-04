@@ -286,7 +286,7 @@ pub(super) fn act(world: &mut World, key: u8, op: Op) {
 
 #[test]
 fn a_refused_milestone_goal_cancels_the_tree_and_leaves_the_offer_standing() {
-    let Offered { mut world, call, .. } = offered(false);
+    let Offered { mut world, call, .. } = offer_in(adopted(unadopted_milestone().with_budgets_on()), false);
     send(&mut world, call);
     let made = checkpoint(&mut world, call, 1);
     let role =

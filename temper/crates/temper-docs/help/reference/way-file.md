@@ -529,50 +529,50 @@ If omitted: The train's `combine`.
 
 Classify wording choices.
 
-Form: `decide`, `ask` or `ask-away`.
-If omitted: `ask-away` in a written table.
+Form: `decide`, `ask` or `must-ask`.
+If omitted: `must-ask` in a written table.
 
 ### `retry`
 
 Classify retries.
 
-Form: `decide`, `ask` or `ask-away`.
-If omitted: `ask-away` in a written table.
+Form: `decide`, `ask` or `must-ask`.
+If omitted: `must-ask` in a written table.
 
 ### `implementation`
 
 Classify implementation choices.
 
-Form: `decide`, `ask` or `ask-away`.
-If omitted: `ask-away` in a written table.
+Form: `decide`, `ask` or `must-ask`.
+If omitted: `must-ask` in a written table.
 
 ### `tests`
 
 Classify changes to tests.
 
-Form: `decide`, `ask` or `ask-away`.
-If omitted: `ask-away` in a written table.
+Form: `decide`, `ask` or `must-ask`.
+If omitted: `must-ask` in a written table.
 
 ### `dependency`
 
 Classify dependency choices.
 
-Form: `decide`, `ask` or `ask-away`.
-If omitted: `ask-away` in a written table.
+Form: `decide`, `ask` or `must-ask`.
+If omitted: `must-ask` in a written table.
 
 ### `departure`
 
 Classify departures from the agreed plan.
 
-Form: `decide`, `ask` or `ask-away`.
-If omitted: `ask-away` in a written table.
+Form: `decide`, `ask` or `must-ask`.
+If omitted: `must-ask` in a written table.
 
 ### `findings`
 
 Classify findings to act on.
 
-Form: `decide`, `ask` or `ask-away`.
-If omitted: `ask-away` in a written table.
+Form: `decide`, `ask` or `must-ask`.
+If omitted: `must-ask` in a written table.
 
 ### `narrow`
 
@@ -601,7 +601,7 @@ If omitted: Required.
 
 Choose what reaches the requester for this case.
 
-Form: `decide`, `ask` or `ask-away`.
+Form: `decide`, `ask` or `must-ask`.
 If omitted: Required.
 
 ## The project's `ways.toml`
@@ -762,6 +762,13 @@ Include paths matching any pattern in the set.
 
 Form: 1 to 6 path patterns, each 1 to 80 bytes.
 If omitted: Required.
+
+### `reaches`
+
+Set the minimum class for a choice touching this path set.
+
+Form: `decide`, `ask` or `must-ask`.
+If omitted: No class; the set can still serve landing rules.
 
 ## A `defaults.rules` entry
 

@@ -581,6 +581,30 @@ fn move_to_newest_translates_the_revision_and_both_counts() {
 }
 
 #[test]
+fn the_engine_wire_keeps_each_budgets_ask_answer_and_me_value() {
+    let limits = f::wire();
+    for (budgets, wire) in [(s::Budgets::On, w::Budgets::On), (s::Budgets::Off, w::Budgets::Off)] {
+        assert_eq!(
+            translate::asks::ask(w::Ask::SetBudgets(w::SetBudgets { budgets: wire.clone() }), &[], &limits),
+            Ok(p::PartyIntent::one(p::ApplicationScope::Deployment, p::operations::Op::SetBudgets { budgets }))
+        );
+        let answer = translate::answers::answer(&p::Reply::Outcome(p::Outcome::BudgetsSet { budgets }), &[], &limits)
+            .expect("budget answer");
+        let w::KeyedAnswer::FinalAnswer(answer) = answer else { panic!("final answer") };
+        assert_eq!(
+            w::Final::decode(&limits, &mut skein_lib::Reader::new(&answer.record)),
+            Ok(w::Final::Done(w::Done {
+                outcome: w::Outcome::BudgetsSet(w::OutcomeBudgetsSet { budgets: wire.clone() }),
+            }))
+        );
+        let mut frame = f::frame_two_projects();
+        frame.budgets = budgets;
+        let record = translate::owner::frame(&frame, skein_lib::Wall::from_nanos(1), &f::models(), &limits).unwrap();
+        assert_eq!(record.budgets, wire);
+    }
+}
+
+#[test]
 fn public_settings_items_share_model_resolution_and_name_invalid_fields() {
     let limits = f::wire();
     let w::Ask::ChangeSettings(request) = ask() else { panic!("settings fixture") };

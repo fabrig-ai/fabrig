@@ -53,10 +53,11 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     assert_eq!(ways.defaults.gates_held.as_deref(), Some([].as_slice()));
     assert_eq!(ways.defaults.gates_base.unwrap().as_ref(), [Box::from(b"review".as_slice())]);
     assert_eq!(ways.defaults.questions, Some(Questions::Up));
-    assert_eq!(ways.defaults.reaches.unwrap().class_of(Subject::Kind(Kind::Tests)), Class::AskAway);
+    assert_eq!(ways.defaults.reaches.unwrap().class_of(Subject::Kind(Kind::Tests)), Class::MustAsk);
     let set = &ways.defaults.sets[0];
     assert_eq!(set.name.as_ref(), b"public");
     assert_eq!(set.patterns.as_ref(), [Box::from(b"src/public/**".as_slice())]);
+    assert_eq!(set.reaches, None);
     let rule = &ways.defaults.rules[0];
     assert_eq!(rule.sets.as_ref(), core::slice::from_ref(&set.name));
     assert_eq!((rule.ci, rule.up_to_date, &rule.approvals), (Some(true), None, &None));
@@ -87,6 +88,98 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     }
     let (built, _) = tree.read(FILE_BYTES);
     judge_ways(&built);
+}
+
+#[test]
+fn path_sets_read_their_optional_class_and_still_serve_landing_rules() {
+    let source = br#"offer = ["fast"]
+
+[[defaults.sets]]
+name = "public"
+patterns = ["src/public/**"]
+reaches = "must-ask"
+
+[[defaults.sets]]
+name = "core"
+patterns = ["src/core/**"]
+reaches = "ask"
+
+[[defaults.sets]]
+name = "docs"
+patterns = ["docs/**"]
+reaches = "decide"
+
+[[defaults.sets]]
+name = "checks"
+patterns = ["tests/**"]
+
+[[defaults.rules]]
+sets = ["public", "core", "docs", "checks"]
+ci = true
+"#;
+    let mut tree = project(BASE.as_bytes());
+    tree.file(OFFERS, source);
+    let (reading, _) = tree.read(FILE_BYTES);
+    judge_ways(&reading);
+    let ways = read_ways_toml(source).expect("the project defaults read");
+    let sets = ways.defaults.sets.iter().map(|set| (set.name.as_ref(), set.reaches)).collect::<Vec<_>>();
+    assert_eq!(
+        sets,
+        [
+            (b"public".as_slice(), Some(Class::MustAsk)),
+            (b"core", Some(Class::Ask)),
+            (b"docs", Some(Class::Decide)),
+            (b"checks", None),
+        ]
+    );
+    let [rule] = ways.defaults.rules.as_ref() else { panic!("one landing rule") };
+    assert!(rule.sets.iter().map(AsRef::as_ref).eq(sets.iter().map(|(name, _)| *name)));
+    assert_eq!(rule.ci, Some(true));
+}
+
+#[test]
+fn the_former_class_word_reads_silently_and_work_records_write_must_ask() {
+    use temper_protocol_ways::{read_classes, write_classes};
+
+    let offers = br#"offer = ["fast"]
+[[defaults.sets]]
+name = "public"
+patterns = ["src/public/**"]
+reaches = "ask-away"
+"#;
+    let source = format!(
+        "{BASE}{}",
+        r#"[reaches]
+findings = "ask-away"
+[[reaches.narrow]]
+kind = "findings"
+words = "routine repairs"
+class = "ask-away"
+"#
+    );
+    let mut tree = project(source.as_bytes());
+    tree.file(OFFERS, offers);
+    let (reading, _) = tree.read(FILE_BYTES);
+    assert_eq!(
+        reading.judge(Home::Here, &stock_deployment(), None),
+        Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
+    );
+    let ways = read_ways_toml(offers).expect("the former word reads on a path set");
+    assert_eq!(ways.defaults.sets[0].reaches, Some(Class::MustAsk));
+    let way = read_way(b"fast", source.as_bytes()).expect("the former word reads in a way");
+    let classes = way.reaches.expect("the way's classes");
+    let subject = Subject::Kind(Kind::Findings);
+    assert_eq!(classes.class_of(subject), Class::MustAsk);
+    let narrow = classes.items.iter().find(|item| !item.words.is_empty()).unwrap();
+    assert_eq!((narrow.subject, narrow.class), (subject, Class::MustAsk));
+
+    let text = write_classes(&classes);
+    let written = core::str::from_utf8(&text).unwrap();
+    assert!(written.lines().any(|line| line == r#"findings = "must-ask""#), "{written}");
+    assert!(written.lines().any(|line| line == r#"class = "must-ask""#), "{written}");
+    assert!(!written.contains("ask-away"), "{written}");
+    assert_eq!(read_classes(&text).unwrap(), classes);
+    assert_eq!(read_classes(written.replace("must-ask", "ask-away").as_bytes()).unwrap(), classes);
 }
 
 #[test]

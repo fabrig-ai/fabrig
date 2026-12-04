@@ -35,30 +35,15 @@ impl Title {
 }
 
 pub(super) fn title(chip: &c::Chip, w: &Words) -> Title {
-    if let c::ChipExecutor::Job { kind } = chip.executor {
-        return Title { words: job(kind, w), untitled: false };
+    let words = crate::common::chat::task_row_title(chip, w);
+    if let c::ChipExecutor::Job { .. } = chip.executor {
+        return Title { words, untitled: false };
     }
-    let words = crate::common::chat::row_title(chip.title.bytes());
     if words.is_empty() {
         Title { words: w.say(Word::TasksUntitled, &[Hole::Number(chip.task)]), untitled: true }
     } else {
         Title { words, untitled: false }
     }
-}
-
-// The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
-pub(super) fn job(kind: u32, w: &Words) -> Box<[u8]> {
-    let word = match kind {
-        1 => Word::TasksJobPrepare,
-        2 => Word::TasksJobKey,
-        3 => Word::TasksJobMerge,
-        4 => Word::TasksJobClose,
-        5 => Word::TasksJobFinish,
-        6 => Word::TasksJobHead,
-        7 => Word::TasksJobWrite,
-        0 | 8..=u32::MAX => return w.say(Word::TasksJobNumber, &[Hole::Number(u64::from(kind))]),
-    };
-    w.say(word, &[])
 }
 
 pub(super) fn age(w: &Words, elapsed: Duration) -> Box<[u8]> {
@@ -220,6 +205,10 @@ fn dependency(view: &Census<'_>, task: u64) -> Box<[u8]> {
 
 fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]> {
     let w = view.words;
+    let budgets = match view.me {
+        Some(me) => me.budgets,
+        None => c::Budgets::Off,
+    };
     if let Some(hold) = &chip.details.details.hold
         && &hold.reason == cause
     {
@@ -233,14 +222,16 @@ fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]>
             };
             return w.say(Word::TasksPausedBy, &[Hole::Name(by), Hole::Name(w.turn_clock(placed.placed_at))]);
         }
-        if let Some(words) = &hold.words {
+        if !crate::cards::hides_hold_reason(cause, budgets)
+            && let Some(words) = &hold.words
+        {
             let line = one_line(words.bytes());
             if !line.is_empty() {
                 return line;
             }
         }
     }
-    let why = crate::cards::hold_phrase(chip.task, cause, w);
+    let why = crate::cards::hold_phrase(chip.task, cause, w, budgets);
     if let c::HoldCategory::Dependency { task } = cause
         && let Some(known) = view.tasks.related_task(*task)
     {

@@ -80,15 +80,8 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
         }
         return Ok(c::Setting::Application { kind: 21, scope: 0, number: 1 });
     }
-    if [
-        b"project-questions".as_slice(),
-        b"project-classes",
-        b"project-landing",
-        b"project-gates",
-        b"project-areas",
-        b"project-triager",
-    ]
-    .contains(&kind)
+    if [b"project-questions".as_slice(), b"project-landing", b"project-gates", b"project-areas", b"project-triager"]
+        .contains(&kind)
     {
         if optional(fields, b"number").is_some() {
             return Err(error(b"number", b"project setting has no number"));
@@ -100,7 +93,6 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
         return Ok(c::Setting::Application {
             kind: match kind {
                 b"project-questions" => 6,
-                b"project-classes" => 8,
                 b"project-landing" => 4,
                 b"project-gates" => 5,
                 b"project-areas" => 14,
@@ -207,17 +199,6 @@ pub(super) fn value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Er
         let record = match follow::read(d, at) {
             Ok(value) => value,
             Err(why) => return Err(why.at(b"follow")),
-        };
-        let mut out = Writer::new(
-            usize::try_from(record.measure(&d.kinds).expect("checked wire value")).expect("record length fits"),
-        );
-        record.write(&d.kinds, &mut out).expect("measured record");
-        return Ok(out.finish());
-    }
-    if kind == 8 {
-        let record = match crate::classes::read(d, at) {
-            Ok(record) => record,
-            Err(why) => return Err(why.at(b"project-classes")),
         };
         let mut out = Writer::new(
             usize::try_from(record.measure(&d.kinds).expect("checked wire value")).expect("record length fits"),
@@ -610,13 +591,6 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
                 w::QuestionsRoute::None => b"none",
                 w::QuestionsRoute::Up => b"up",
             });
-        }
-        8 => {
-            let Ok(value) = w::ProjectClasses::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            return crate::classes::render(&value, out);
         }
         9 => {
             let Ok(value) = w::CharterWords::decode(&w::CEILINGS, &mut reader) else { return false };

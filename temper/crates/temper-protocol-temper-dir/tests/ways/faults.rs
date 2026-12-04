@@ -591,7 +591,7 @@ fn way_landing_and_reaches_faults_pin_bounds_and_types() {
     }
     for (text, line, why) in [
         ("[reaches]\nother = 'decide'\n".to_owned(), 6, "unknown key `other`"),
-        ("[reaches]\nfindings = 'wait'\n".to_owned(), 6, "`findings`: `decide`, `ask` or `ask-away`"),
+        ("[reaches]\nfindings = 'wait'\n".to_owned(), 6, "`findings`: `decide`, `ask` or `must-ask`"),
         (
             "[reaches]\n[[reaches.narrow]]\nkind = 'money'\nwords = 'something'\nclass = 'ask'\n".to_owned(),
             7,
@@ -599,7 +599,7 @@ fn way_landing_and_reaches_faults_pin_bounds_and_types() {
         ),
         (
             format!(
-                "[reaches]\n[[reaches.narrow]]\nkind = 'wording'\nwords = '{}'\nclass = 'ask-away'\n",
+                "[reaches]\n[[reaches.narrow]]\nkind = 'wording'\nwords = '{}'\nclass = 'must-ask'\n",
                 "x".repeat(121)
             ),
             8,
@@ -608,7 +608,7 @@ fn way_landing_and_reaches_faults_pin_bounds_and_types() {
         (
             "[reaches]\n[[reaches.narrow]]\nkind = 'wording'\nwords = 'one'\nclass = 'wait'\n".to_owned(),
             9,
-            "`class`: `decide`, `ask` or `ask-away`",
+            "`class`: `decide`, `ask` or `must-ask`",
         ),
         (
             format!("[reaches]\n{}", "[[reaches.narrow]]\nkind = 'findings'\nwords = 'a'\nclass = 'ask'\n".repeat(14)),
@@ -623,6 +623,15 @@ fn way_landing_and_reaches_faults_pin_bounds_and_types() {
 
 const OFFER: &str = "offer = ['fast']\n";
 const SET: &str = "[[defaults.sets]]\nname = 'docs'\npatterns = ['docs/**']\n";
+
+#[test]
+fn a_sets_class_fault_names_its_member_and_allowed_words() {
+    for value in ["\"wait\"", "3"] {
+        let mut tree = project(BASE.as_bytes());
+        tree.file(OFFERS, format!("{OFFER}{SET}reaches = {value}\n").as_bytes());
+        only_fault(&tree, (OFFERS, 5, "`reaches`: `decide`, `ask` or `must-ask`"));
+    }
+}
 
 #[test]
 fn project_defaults_faults_pin_the_member_or_reference() {

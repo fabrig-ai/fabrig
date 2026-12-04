@@ -135,7 +135,7 @@ fn a_copy_chat_hears_its_handover_land_with_a_fitted_title() {
     let mut world = adopted(small_messages());
     let title = "界".repeat(58);
     let (chat, change) = handover(&mut world, title.as_bytes());
-    deliver_change(&mut world, change, b"Small fix");
+    deliver_change(&mut world, change, title.as_bytes());
     for _ in 0..BOUND {
         if review_is_live(&world, change) {
             break;
@@ -290,7 +290,7 @@ fn a_copy_chat_reads_a_handover_landing_then_its_goals_red() {
     let change = accept_work_at(&mut world, chat, 2, 183);
     let before = world.assigned.len();
     // The goal is still live, so the successful hand-over is not the last delegate result.
-    deliver_change(&mut world, change, b"Small fix");
+    deliver_change(&mut world, change, DELIVERY_TITLE);
     let merge = landed(&mut world, change);
     red(
         &mut world,

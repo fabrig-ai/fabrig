@@ -1,7 +1,6 @@
 use super::*;
 use jig_client::contract as c;
-use skein_lib::{Env, Queue, Time, Token, Wall, Writer};
-use temper_client_protocol_wire::v1::Record;
+use skein_lib::{Env, Queue, Time, Token, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 #[must_use]
@@ -124,7 +123,7 @@ pub fn root_at_with_dismissals(
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
 ) -> (temper_client_domain::Domain, Token, Option<Token>, Option<Token>, Option<Token>, Option<Token>) {
-    let (root, me, page, tree, accounts, forges, _, _, _) =
+    let (root, me, page, tree, accounts, forges, _, _) =
         root_at_with_values(address, limits, project_name, playground, activity, forge_rows, dismissed, true);
     (root, me, page, tree, accounts, forges)
 }
@@ -140,7 +139,7 @@ pub fn root_at_with_dismissals_and_needs(
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
 ) -> (temper_client_domain::Domain, Token, Option<Token>, Option<Token>, Option<Token>, Option<Token>, Option<Token>) {
-    let (root, me, page, tree, accounts, forges, _, needs, _) =
+    let (root, me, page, tree, accounts, forges, _, needs) =
         root_at_with_values(address, limits, project_name, playground, activity, forge_rows, dismissed, true);
     (root, me, page, tree, accounts, forges, needs)
 }
@@ -155,8 +154,8 @@ pub fn home_root(
     limits: &Limits,
     rows: List<w::ForgeRow>,
     dismissed: Option<&[u32]>,
-) -> (temper_client_domain::Domain, Token, Token, Token, Token, Token) {
-    let (root, me, _, _, accounts, _, settings, needs, away) = root_at_with_values(
+) -> (temper_client_domain::Domain, Token, Token, Token, Token) {
+    let (root, me, _, _, accounts, _, settings, needs) = root_at_with_values(
         temper_client_domain::Address::Models { project: PROJECT },
         limits,
         b"Shop",
@@ -172,7 +171,6 @@ pub fn home_root(
         accounts.expect("accounts watch"),
         settings.expect("session settings watch"),
         needs.expect("standing needs watch"),
-        away.expect("away watch"),
     )
 }
 
@@ -197,9 +195,8 @@ pub fn root_at_with_values(
     Option<Token>,
     Option<Token>,
     Option<Token>,
-    Option<Token>,
 ) {
-    root_at_with_classes_from(
+    root_at_with_documents(
         None,
         address,
         limits,
@@ -209,7 +206,7 @@ pub fn root_at_with_values(
         forge_rows,
         dismissed,
         settings_delivered,
-        ClassesRead::Stock,
+        None,
     )
 }
 #[expect(clippy::type_complexity, reason = "the fixture returns the session and page watch tokens to their callers")]
@@ -234,9 +231,8 @@ pub fn root_at_with_classes(
     Option<Token>,
     Option<Token>,
     Option<Token>,
-    Option<Token>,
 ) {
-    root_at_with_classes_from(
+    root_at_with_documents(
         None,
         address,
         limits,
@@ -246,10 +242,7 @@ pub fn root_at_with_classes(
         forge_rows,
         dismissed,
         settings_delivered,
-        match classes {
-            Some(value) => ClassesRead::Given(value),
-            None => ClassesRead::Unread,
-        },
+        classes,
     )
 }
 /// Deliver the next page's documents into the same signed-in root.
@@ -258,31 +251,13 @@ pub fn next_page(
     root: temper_client_domain::Domain,
     address: temper_client_domain::Address,
 ) -> temper_client_domain::Domain {
-    root_at_with_classes_from(
-        Some(root),
-        address,
-        &domain_limits(),
-        b"Shop",
-        None,
-        None,
-        None,
-        Some(&[]),
-        true,
-        ClassesRead::Stock,
-    )
-    .0
+    root_at_with_documents(Some(root), address, &domain_limits(), b"Shop", None, None, None, Some(&[]), true, None).0
 }
-enum ClassesRead<'a> {
-    Unread,
-    Stock,
-    Given(&'a temper_protocol_reaches::Classes),
-}
-
 #[expect(clippy::type_complexity, reason = "the fixture returns the session and page watch tokens to their callers")]
 #[expect(clippy::too_many_arguments, reason = "the fixture carries independent session answers")]
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the page's documents and the session's reads together")]
 #[must_use]
-fn root_at_with_classes_from(
+fn root_at_with_documents(
     previous: Option<temper_client_domain::Domain>,
     address: temper_client_domain::Address,
     limits: &Limits,
@@ -292,11 +267,10 @@ fn root_at_with_classes_from(
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
     settings_delivered: bool,
-    classes: ClassesRead<'_>,
+    classes: Option<&temper_protocol_reaches::Classes>,
 ) -> (
     temper_client_domain::Domain,
     Token,
-    Option<Token>,
     Option<Token>,
     Option<Token>,
     Option<Token>,
@@ -310,6 +284,11 @@ fn root_at_with_classes_from(
     let asking_page = if let temper_client_domain::Address::Ask { project } = address { Some(project) } else { None };
     let env = Env { now: Time::ZERO, wall: NOW, limits: *limits };
     let mut out = Queue::uncapped();
+    let classes_project =
+        if let temper_client_domain::Address::Settings { project } = &address { Some(*project) } else { None };
+    let ways_subject =
+        classes_project.and_then(|project| temper_client_domain::pages::project_ways::watch(project, &limits.forge));
+    let mut ways_watch = None;
     let fresh = previous.is_none();
     let mut root = match previous {
         Some(root) => root,
@@ -389,22 +368,17 @@ fn root_at_with_classes_from(
     let mut account_watch = None;
     let mut activity_read = None;
     let mut dismissed_watch = None;
-    let mut away_watch = None;
     for _ in 0..out.len() {
         let request = out.pop();
+        if let Some(watch) = ways_open(request.as_ref(), ways_subject.as_ref()) {
+            ways_watch = Some(watch);
+        }
         if let Some(Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         }) = request.as_ref()
             && Some(subject.clone()) == forge::dismissed::watch(&limits.forge)
         {
             dismissed_watch = Some(*watch);
-        }
-        if let Some(Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
-        }) = request.as_ref()
-            && Some(subject.clone()) == forge::away::watch(&limits.forge)
-        {
-            away_watch = Some(*watch);
         }
         if let Some(read) = activity_token(request.as_ref()) {
             activity_read = Some(read);
@@ -491,13 +465,6 @@ fn root_at_with_classes_from(
         {
             dismissed_watch = Some(*watch);
         }
-        if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
-        } = &request
-            && Some(subject.clone()) == forge::away::watch(&limits.forge)
-        {
-            away_watch = Some(*watch);
-        }
         out.push(request);
     }
     if let (Some(watch), Some(projects)) = (dismissed_watch, dismissed) {
@@ -554,6 +521,9 @@ fn root_at_with_classes_from(
     let mut read = None;
     let mut settings_watch = None;
     while let Some(request) = out.pop() {
+        if let Some(watch) = ways_open(Some(&request), ways_subject.as_ref()) {
+            ways_watch = Some(watch);
+        }
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
@@ -594,22 +564,13 @@ fn root_at_with_classes_from(
                 w::Read::Deployment => deliver_deployment(&mut root, token, true, true),
                 w::Read::Playground => read = Some(token),
                 w::Read::Setting(setting) => {
-                    if setting.kind == 8 && matches!(classes, ClassesRead::Unread) {
-                        continue;
-                    }
-                    let value = match setting.kind {
-                        8 => match classes {
-                            ClassesRead::Given(classes) => Some(classes_bytes(classes)),
-                            ClassesRead::Stock | ClassesRead::Unread => None,
-                        },
-                        _ => None,
-                    };
+                    assert_ne!(setting.kind, 8, "the client must not read classes as a setting");
                     let answer = w::SettingAnswer {
                         areas_from: None,
                         combine_from: None,
                         files: skein_lib::List::with_capacity(0),
                         revision: None,
-                        value,
+                        value: None,
                     };
                     temper_client_domain::step(
                         &mut root,
@@ -668,7 +629,10 @@ fn root_at_with_classes_from(
             empty_session(&mut root, read.expect("playground read"), account_watch.expect("accounts watch"));
         }
     }
-    (root, watch, inbox_watch, tree_watch, account_watch, forges, settings_watch, needs_watch, away_watch)
+    if let (Some(classes), Some(project)) = (classes, classes_project) {
+        deliver_classes(&mut root, &env, ways_watch.expect("settings watches ways"), project, classes, &mut out);
+    }
+    (root, watch, inbox_watch, tree_watch, account_watch, forges, settings_watch, needs_watch)
 }
 pub fn empty_session(root: &mut temper_client_domain::Domain, read: Token, watch: Token) {
     deliver_no_playground(root, read);
@@ -754,6 +718,23 @@ pub fn adoption_page(project: u32, name: &[u8]) -> temper_client_domain::Domain 
 pub fn root_event(root: &mut temper_client_domain::Domain, event: temper_client_domain::Event) {
     let limits = domain_limits();
     temper_client_domain::step(root, &Env { now: Time::ZERO, wall: NOW, limits }, event, &mut Queue::uncapped());
+}
+
+/// Change the signed-in fixture's deployment switch on its first watch (`me`).
+pub fn set_fixture_budgets(root: &mut temper_client_domain::Domain, budgets: c::Budgets) {
+    let mut me = root.pages().me(root.client()).expect("signed-in fixture").clone();
+    me.budgets = budgets;
+    root_event(
+        root,
+        temper_client_domain::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: Token::new(0),
+                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
+                },
+            },
+        },
+    );
 }
 
 /// A family delivery whose outer record exceeds the client's receiving bound.
@@ -1124,6 +1105,7 @@ pub fn fixture_me(project_name: &[u8]) -> c::Me {
         redirect_bytes: 256,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: jig_client::contract::Budgets::On,
         party: MeParty {
             number: 73,
             kind: PartyKind::Person,
@@ -1746,6 +1728,14 @@ pub fn deliver_me(root: &mut temper_client_domain::Domain, watch: Token, me: c::
     );
 }
 
+/// Deliver the same identity with another budgets setting on the open `me` watch.
+pub fn set_budgets(root: &mut temper_client_domain::Domain, watch: Token, budgets: c::Budgets) {
+    let mut me = root.pages().me(root.client()).expect("identity delivered").clone();
+    me.budgets = budgets;
+    deliver_me(root, watch, me);
+    assert_eq!(root.pages().me(root.client()).expect("identity retained").budgets, budgets);
+}
+
 /// Template 5's charter deliberately differs from its number and its name is editable.
 #[must_use]
 pub fn asking_me(mut me: c::Me) -> c::Me {
@@ -1771,102 +1761,70 @@ pub fn asking_me(mut me: c::Me) -> c::Me {
     me
 }
 
-#[must_use]
-pub fn root_with_classes(
-    address: temper_client_domain::Address,
-    classes: &temper_protocol_reaches::Classes,
-) -> temper_client_domain::Domain {
-    root_at_with_classes(address, &domain_limits(), b"Shop", None, None, None, Some(&[]), true, Some(classes)).0
-}
-#[must_use]
-pub fn classes_bytes(classes: &temper_protocol_reaches::Classes) -> Box<[u8]> {
-    let record = temper_protocol_reaches::classes_record(classes).unwrap();
-    let mut writer = Writer::new(usize::try_from(record.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
-    record.write(&w::CEILINGS, &mut writer).unwrap();
-    writer.finish()
-}
-/// The party's Away watch and project frame, without an optimistic row.
-#[must_use]
-pub fn away_root(until: Option<Wall>, off: Option<Wall>) -> temper_client_domain::Domain {
-    away_frame(until, off).0
-}
-#[must_use]
-pub fn away_frame(until: Option<Wall>, off: Option<Wall>) -> (temper_client_domain::Domain, Token) {
-    let (mut root, me, _, _, _, _, _, _, watch) = root_at_with_values(
-        temper_client_domain::Address::Home { project: PROJECT },
-        &domain_limits(),
-        b"Shop",
-        None,
-        None,
-        None,
-        Some(&[]),
-        true,
-    );
-    let row = w::AwayRow {
-        project: PROJECT,
-        since: 0,
-        until: match until {
-            Some(wall) => Some(wall.as_nanos()),
-            None => None,
-        },
-
-        landed: 0,
-        main: 0,
-        off: match off {
-            Some(wall) => Some(wall.as_nanos()),
-            None => None,
-        },
-    };
-    root_event(
-        &mut root,
-        temper_client_domain::Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::FamilyDelivered {
-                    watch: watch.expect("Away watch"),
-                    record: jig_client::Family {
-                        family: wire::FORGE,
-                        version: wire::CLIENT_VERSION,
-                        bytes: wire::aways(&w::Aways { rows: List::from_boxed(Box::new([row])) }),
-                    },
-                    digest: [0; 32],
-                },
-            },
-        },
-    );
-    (root, me)
-}
-/// Send the switch's act through the domain and return its transport attempt.
-pub fn away_toggle(root: &mut temper_client_domain::Domain) -> Token {
-    root_event(
-        root,
-        temper_client_domain::Event::Client {
-            event: jig_client::Event::Up { up: jig_client::Up::FamilyServed { family: wire::FORGE, served: true } },
-        },
-    );
-    let mut out = Queue::uncapped();
-    temper_client_domain::step(
-        root,
-        &Env { now: Time::ZERO, wall: NOW, limits: domain_limits() },
-        temper_client_domain::Event::Act {
-            action: temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Away(
-                temper_client_domain::pages::away::Act::Toggle { project: PROJECT },
-            )),
-        },
-        &mut out,
-    );
-    while let Some(request) = out.pop() {
-        if let temper_client_domain::Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Send { attempt, request: jig_client::Ask::Family { record, .. }, .. },
-                },
-        } = request
-            && let w::Request::SetAway(_) = &wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request
-        {
-            return attempt;
-        }
+fn ways_open(request: Option<&temper_client_domain::Request>, wanted: Option<&jig_client::Watchable>) -> Option<Token> {
+    if let Some(temper_client_domain::Request::Unlinked {
+        request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
+    }) = request
+        && Some(subject) == wanted
+    {
+        return Some(*watch);
     }
-    panic!("Away request sent")
+    None
+}
+
+fn deliver_classes(
+    root: &mut temper_client_domain::Domain,
+    env: &Env<Limits>,
+    watch: Token,
+    project: u32,
+    classes: &temper_protocol_reaches::Classes,
+    out: &mut Queue<temper_client_domain::Request>,
+) {
+    let panel = w::WaysPanel {
+        project,
+        own: w::BranchPath {
+            repository: None,
+            branch: b"main".as_slice().into(),
+            stops: List::from_boxed(Box::new([w::Stop {
+                actor: w::Actor::Person,
+                step: w::PathStep::Ask,
+                words: b"you ask".as_slice().into(),
+                needed: false,
+                over: Box::default(),
+                opens: w::Opens::Nothing,
+                card: w::Card { who: Box::default(), name: Box::default(), facts: List::with_capacity(0), line: None },
+            }])),
+            gathered: None,
+        },
+        rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
+        may_change: false,
+        files: List::with_capacity(0),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
+        writing: None,
+        own_ways: false,
+        written_default: None,
+        classes: Some(temper_protocol_reaches::classes_record(classes).unwrap()),
+    };
+    for up in [
+        jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },
+        jig_client::Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(&panel),
+            },
+            digest: [0; 32],
+        },
+    ] {
+        temper_client_domain::step(
+            root,
+            env,
+            temper_client_domain::Event::Client { event: jig_client::Event::Up { up } },
+            out,
+        );
+    }
 }
 /// A page whose watches open but whose list reads remain under the test's control.
 pub struct ReadPage {

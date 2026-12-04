@@ -1,7 +1,7 @@
 //! One held, rerunnable read over map rows and fetched history (protocol/store/logs.md, 4).
 mod fetch;
 mod rows;
-use crate::{Below, Cursor, Event, Get, Limits, Load, OutputAnswer, Phase, Restore, Store, Write, output};
+use crate::{Below, Cursor, Event, Get, Limits, Load, OutputRead, Phase, Restore, Store, Write, output};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
 use jig_domain_core_vocabulary::reads;
@@ -15,7 +15,7 @@ pub(crate) enum Ask {
     Get { owner: Token, key: Get },
     Load { owner: Token, range: Load, after: Option<Cursor>, rows: u32, bytes: u64 },
     Restore { owner: Token, range: Restore, after: Option<Cursor>, rows: u32, bytes: u64 },
-    Output { owner: Token, page: output::read::Page, rows: u32, bytes: u64 },
+    Output { owner: Token, read: OutputRead, rows: u32, bytes: u64 },
 }
 impl Ask {
     fn owner(&self) -> Token {
@@ -135,7 +135,7 @@ pub(crate) fn ask(store: &mut Store, ask: Ask, above: &mut Queue<Event>) {
             above.push(Event::Read { owner, result: engine_store::Answer::Failed(engine_store::Failure::Busy) });
         }
         Ask::Output { owner, .. } if count(store) >= store.limits.reads => {
-            above.push(Event::Output { owner, answer: OutputAnswer::Unread });
+            above.push(Event::Read { owner, result: engine_store::Answer::Failed(engine_store::Failure::Busy) });
         }
         Ask::Read { .. } | Ask::Get { .. } | Ask::Load { .. } | Ask::Restore { .. } | Ask::Output { .. } => {
             store.view.queue.push(Work::Read(ask));
@@ -348,10 +348,7 @@ fn run(store: &mut Store, env: &Env<Limits>, ask: Ask, above: &mut Queue<Event>,
     match ask {
         Ask::Read { owner, range } => crate::reads::read(store, owner, range, above, below),
         Ask::Get { owner, key } => crate::gets::get(store, owner, key, above),
-        Ask::Output { owner, page, rows, bytes } => {
-            let bytes = bytes.min(u64::from(store.limits.store.page.bytes));
-            store.view.output = Some(output::read::Read::new(owner, page, rows, bytes));
-        }
+        Ask::Output { owner, read, rows, bytes } => output::read::start(store, owner, read, rows, bytes, above),
         Ask::Load { owner, range, after, rows, bytes } => {
             crate::loads::load(store, owner, range, after, rows, bytes, above);
         }

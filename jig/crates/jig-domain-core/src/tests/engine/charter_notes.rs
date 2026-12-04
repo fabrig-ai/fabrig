@@ -112,6 +112,7 @@ impl World {
             | store::Range::Window { .. }
             | store::Range::Notes(_)
             | store::Range::Read(_)
+            | store::Range::Output { .. }
             | store::Range::Start { .. }) => panic!("unexpected store range: {range:?}"),
         }
     }

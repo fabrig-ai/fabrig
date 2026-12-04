@@ -35,6 +35,9 @@ pub(super) fn note_call(tool: &[u8], outcome: &[u8], failed: bool) -> c::Block {
 
 const ROLE_CHOICES: &[u8] = "That's a rule for every port. Add it to my rules?\n\n1. Yes, add it — it applies from my next run\n2. Just for this port\n3. Tell it something else".as_bytes();
 pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
+    talk_root_with_budgets(case, calls, c::Budgets::On)
+}
+pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c::Budgets) -> Domain {
     use conversation::{ATTEMPT, Input, line, root, task, text, turn, words};
     let mut role = task();
     role.chip.title = c::DocumentText::complete(text(b"Porter"));
@@ -47,12 +50,13 @@ pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
     }
     let mut rows = List::uncapped();
     rows.push(words(c::Requester::Person(73), b"Earlier activity is private to an earlier talk")).unwrap();
+    rows.push(line(2, c::Activity::RunEnded { attempt: ATTEMPT, spent: 0, end: c::RunEnd::Parked })).unwrap();
     if case != "unknown cost" {
-        rows.push(line(2, c::Activity::TalkOpened { party: 73 })).unwrap();
+        rows.push(line(3, c::Activity::TalkOpened { party: 73 })).unwrap();
     }
     let mut said =
         words(c::Requester::Person(73), b"Fine. From now on, port likely() and unlikely() as plain conditions.");
-    said.source.position = 3;
+    said.source.position = 4;
     rows.push(said).unwrap();
     let working = case == "working before a reply";
     if !working {
@@ -63,11 +67,12 @@ pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
         }
         reply_blocks.push(c::Block::Text(text(ROLE_CHOICES))).unwrap();
         let mut reply = turn(reply_blocks.as_slice());
-        reply.source.position = 4;
+        reply.source.position = 5;
         rows.push(reply).unwrap();
-        for (position, spent) in [(5, 30), (6, 12)] {
-            rows.push(line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked }))
-                .unwrap();
+        for (position, spent, seconds) in [(6, 30, 18), (7, 12, 24)] {
+            let mut end = line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked });
+            end.source.at = Wall::from_nanos(Duration::from_secs(seconds).as_nanos());
+            rows.push(end).unwrap();
         }
     }
     root(&Input {
@@ -76,6 +81,7 @@ pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
         working,
         now: case != "no Now",
         weekly: case != "period",
+        budgets,
         task: Some(Box::new(role)),
         rows: rows.into_boxed(),
         ..Input::empty()
@@ -279,6 +285,7 @@ pub fn me(names: &[&[u8]]) -> c::Me {
         redirect_bytes: 256,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: jig_client::contract::Budgets::On,
         party: MeParty {
             number: 73,
             kind: PartyKind::Person,
@@ -353,26 +360,6 @@ pub fn build(view: &mut crate::View, tui: &crate::Tui, root: &Domain) -> Queue<s
     let mut out = Queue::with_capacity(crate::limits(&limits(), &skein_ui::Limits::EMPTY, 512).unwrap().patches);
     crate::build(view, tui, root, NOW, &mut out);
     out
-}
-
-pub fn classes_setting() -> Box<[u8]> {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    wire::setting_answer(&w::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: None,
-        value: None,
-    })
-}
-
-pub fn classes_read(record: &[u8]) -> bool {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    if let w::Read::Setting(setting) = &wire::decode_reading(record, &w::CEILINGS).unwrap().read {
-        setting.kind == 8
-    } else {
-        false
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -522,7 +509,7 @@ impl GoalCase {
                         | w::Watch::Landings(_)
                         | w::Watch::Changes(_)
                         | w::Watch::Status(_)
-                        | w::Watch::Away
+                        | w::Watch::Dial
                         | w::Watch::Decided(_)
                         | w::Watch::Trials
                         | w::Watch::Approvals
@@ -537,12 +524,6 @@ impl GoalCase {
                         watch,
                         record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
                         digest: [0; 32],
-                    }
-                }
-                Down::Read { read, what: Readable::Family { record, .. } } if classes_read(&record.bytes) => {
-                    Up::ReadDone {
-                        read,
-                        result: jig_client::Readout::Family { family: wire::FORGE, record: Some(classes_setting()) },
                     }
                 }
                 Down::Read { read, what: Readable::Jig(c::Read::Notes { scope, .. }) } => {

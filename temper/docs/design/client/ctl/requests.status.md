@@ -4,13 +4,6 @@
 
 - **Not yet:** 1: the spent-pool refusal's figures in ctl's amount, and its `reserved:` line [in flight: change 7671].
 
-`tools-reads.md`, section 1, and `tools-acts.md`, section 1 have no known gap in a project's classes, by plan
-`ui-reaches`: `temper ctl settings show project-classes` and a settings
-file's `project-classes`, `decide`, `ask` and `ask-away`, refused as
-`Classes::check` refuses; a settings file's project ways take no `away`,
-refused as an unknown member (`temper-settings-form`'s
-`settings_file_tests.rs`), and the help pages name kind 8.
-
 `tools-acts.md`, section 1's Ask temper start uses `chat start --template 5`, under
 charter 11, in the help and chat-template fixtures. The joined world
 starts it through ctl, reads with `see` and accepts its settings

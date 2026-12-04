@@ -22,6 +22,7 @@ fn addresses_parse_in_the_chats_project() {
         ("settings project-triager", Address::Setting(Setting::Application { kind: 15, scope: 7, number: 1 })),
         ("settings template-goal 4", Address::Setting(Setting::Application { kind: 11, scope: 0, number: 4 })),
         ("settings project-ways", Address::Unknown),
+        ("settings project-classes", Address::Unknown),
         ("settings project-words", Address::Unknown),
         ("settings project-questions", Address::Setting(Setting::Application { kind: 6, scope: 7, number: 1 })),
         ("settings landing", Address::Landing),

@@ -74,6 +74,12 @@ pub fn anthropic_tools_fixture(seed: u64) -> (Joint, Root) {
 pub fn goal_choice_fixture(seed: u64) -> (Joint, Root) {
     fixture_root(seed, Tools::GoalChoice, 2, None, false, WelcomeForge::None, false)
 }
+/// The goal-choice fixture for scenarios whose milestone funding must be judged.
+#[must_use]
+pub fn goal_choice_fixture_with_budgets_on(seed: u64) -> (Joint, Root) {
+    fixture_root(seed, Tools::GoalChoiceFunded, 2, None, false, WelcomeForge::None, false)
+}
+
 /// A party request made as the fixture's ctl client, through the same engine pump.
 pub fn party_ask(front: &mut Joint, key: u8, ask: jig_domain_people::PartyIntent) -> jig_domain_people::Outcome {
     use skein_lib::{ReplyTo, Token};
@@ -125,6 +131,7 @@ enum Tools {
     Amend,
     Anthropic,
     GoalChoice,
+    GoalChoiceFunded,
     Spend(u64),
     Trial,
     TrialSelection,
@@ -465,6 +472,7 @@ fn fixture_root(
         | Tools::Amend
         | Tools::Anthropic
         | Tools::GoalChoice
+        | Tools::GoalChoiceFunded
         | Tools::Trial
         | Tools::TrialSelection
         | Tools::TwoSignIns
@@ -475,10 +483,14 @@ fn fixture_root(
     let lending_story = tools == Tools::Lending;
     let selection_story = tools == Tools::TrialSelection;
     let trial_story = matches!(tools, Tools::Trial | Tools::TrialSelection);
-    let goal_choice = tools == Tools::GoalChoice;
+    let goal_choice = matches!(tools, Tools::GoalChoice | Tools::GoalChoiceFunded);
+    let budgets_on = matches!(tools, Tools::Spend(_) | Tools::GoalChoiceFunded);
     let amendments = tools == Tools::Amend;
     let anthropic = tools == Tools::Anthropic;
-    let tools = matches!(tools, Tools::On | Tools::Amend | Tools::Anthropic | Tools::GoalChoice | Tools::Spend(_));
+    let tools = matches!(
+        tools,
+        Tools::On | Tools::Amend | Tools::Anthropic | Tools::GoalChoice | Tools::GoalChoiceFunded | Tools::Spend(_)
+    );
     let welcome = forge != WelcomeForge::None;
     let forge_setup = matches!(forge, WelcomeForge::Owned | WelcomeForge::Playground { .. });
     let mut limits = if tools { temper_client_tools::limits::client() } else { fixtures::domain_limits() };
@@ -715,8 +727,8 @@ fn fixture_root(
     });
     let printed_config = lending_story.then(|| temper_engine_domain_world::oracle::config::copy(&config));
     let restart_config = trial_story.then(|| temper_engine_domain_world::oracle::config::copy(&config));
-    let mut front =
-        Joint::with_engine(seed, &limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 1);
+    let make = if budgets_on { Joint::with_engine_budgets_on } else { Joint::with_engine };
+    let mut front = make(seed, &limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 1);
     if goal_choice {
         fixtures::adopt_work_ways(&mut front, true);
     }

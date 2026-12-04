@@ -7,6 +7,7 @@ mod catalogue;
 mod charters;
 mod projects;
 pub mod rules;
+pub use rules::Budgets;
 
 pub use catalogue::{CatalogueModel, EFFORT_BYTES, EFFORTS, Model, ModelSource, Speed};
 pub use charters::{Charter, CharterPart, HostKinds, Overlay, RunPolicy, parts_owned_bytes};

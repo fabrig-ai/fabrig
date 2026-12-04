@@ -173,6 +173,7 @@ impl Joint {
                     | temper_worker_domain::Event::ListRead { .. }
                     | temper_worker_domain::Event::AssignJob { .. }
                     | temper_worker_domain::Event::Job { .. }
+                    | temper_worker_domain::Event::JobOutput { .. }
                     | temper_worker_domain::Event::PreMerge { .. }
                     | temper_worker_domain::Event::Link(_)
                     | temper_worker_domain::Event::Ready

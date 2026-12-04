@@ -141,6 +141,7 @@ pub fn client_sent(request: &ClientRequest) -> Option<Sent> {
                 | w::Ask::ChangeSettings(_)
                 | w::Ask::PauseWorker(_)
                 | w::Ask::MoveToNewest(_)
+                | w::Ask::SetBudgets(_)
                 | w::Ask::Restore(_)
                 | w::Ask::MakeProject(_)
                 | w::Ask::Conclude(_)

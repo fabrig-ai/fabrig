@@ -80,6 +80,8 @@ impl Check {
                 ReadValue::Me(_)
                 | ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Ended(_)
                 | ReadValue::Proposal(_)
                 | ReadValue::Words(_)
@@ -232,6 +234,7 @@ pub fn named(ask: &Ask) -> Vec<(Object, Revision)> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::SetPool { .. } => Vec::new(),

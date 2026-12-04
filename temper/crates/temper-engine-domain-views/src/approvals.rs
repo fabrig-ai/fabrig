@@ -84,12 +84,7 @@ fn branch<'a>(named: &'a [u8], landing: &'a [u8]) -> &'a [u8] {
 
 /// One wait as `party` sees it, or none (domain/forge/change/questions.md, 2).
 #[must_use]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the approval row names its eligibility, counted signatures and path sets together"
-)]
 pub fn row(
-    forge: &forge::Domain,
     wait: &forge::ApprovalWait,
     party: u64,
     members: &[Member],
@@ -167,22 +162,6 @@ pub fn row(
     } else {
         YourReview::Counts
     };
-    let mut sets = List::with_capacity(6);
-    let classes = forge.project_classes(wait.project);
-    for number in 1_u8..=6 {
-        let bit = 1_u8.checked_shl(u32::from(number.saturating_sub(1))).expect("six path sets");
-        if approval.sets & bit == 0 {
-            continue;
-        }
-        let mut name: Box<[u8]> = Box::default();
-        for set in &classes.sets {
-            if set.number == number {
-                name.clone_from(&set.name);
-                break;
-            }
-        }
-        sets.push(ApprovalSet { number, name }).expect("six path sets");
-    }
     Some(ApprovalRow {
         task: wait.task,
         project: wait.project,
@@ -198,7 +177,7 @@ pub fn row(
         role: approval.role,
         required: approval.required,
         counted: u32::try_from(approval.counted.len()).expect("bounded counted people"),
-        sets: sets.into_boxed(),
+        sets: approval_sets(approval.sets),
         whole: wait.whole,
         yours,
         signed: signed.into_boxed(),
@@ -232,6 +211,18 @@ fn person(members: &[Member], person: u64) -> ApprovalPerson {
         }
     }
     ApprovalPerson { person, name: Box::default() }
+}
+
+fn approval_sets(mask: u8) -> Box<[ApprovalSet]> {
+    let mut sets = List::with_capacity(6);
+    for number in 1_u8..=6 {
+        let bit = 1_u8.checked_shl(u32::from(number.saturating_sub(1))).expect("six path sets");
+        if mask & bit == 0 {
+            continue;
+        }
+        sets.push(ApprovalSet { number, name: Box::default() }).expect("six path sets");
+    }
+    sets.into_boxed()
 }
 
 fn narrow(size: Option<skein_forge::api::Size>) -> Option<ApprovalSize> {

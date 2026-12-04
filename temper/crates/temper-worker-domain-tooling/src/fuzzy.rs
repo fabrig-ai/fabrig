@@ -1,6 +1,8 @@
 use crate::{CONFIG_BYTES, Times, times};
 use skein_lib::{Decimal, Rng};
 
+mod output;
+
 const SEEDS: u64 = 1024;
 
 #[test]

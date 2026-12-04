@@ -425,6 +425,11 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
 
 /// The host abandons the prepare of its run `owner`.
 pub(crate) fn abort(domain: &mut Domain, env: &Env<Limits>, owner: Token) {
+    if crate::jobs::output::prepare_waiting(domain, owner) {
+        // The checkout already settled. The hub's cancellation takes precedence
+        // when it gets that terminal, after the last output record is told.
+        return;
+    }
     let id = *domain.preparing.get(&owner).expect("an abort is of a prepare in flight");
     let record = domain.workspaces.get_mut(id).expect("a workspace lives until it is released");
     let mut then = Then::NOTHING;
@@ -857,7 +862,11 @@ fn follow(domain: &mut Domain, env: &Env<Limits>, id: Id<Workspace>, then: Then)
         route::checkout_step(domain, env, event);
     }
     if let Some(event) = host {
-        route::host_step(domain, env, event);
+        if let event @ (host::Event::Prepared { owner, .. } | host::Event::Unprepared { owner, .. }) = event {
+            crate::jobs::output::prepared(domain, env, owner, event);
+        } else {
+            route::host_step(domain, env, event);
+        }
     }
 }
 

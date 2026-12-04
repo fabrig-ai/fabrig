@@ -727,43 +727,25 @@ fn the_chat_log_follows_its_end_until_the_person_scrolls_away() {
 }
 
 #[test]
-fn home_away_deliveries_draw_the_headline_and_off_span_without_decision_rows() {
+fn project_home_draws_the_everyday_intro_without_decision_rows() {
     use temper_client_view::look;
-    for (name, headline, expected_kicker) in [
-        ("home-decided", "57 pieces of work landed since your last sitting.", "Tuesday, 08:04"),
-        (
-            "home-away",
-            "57 pieces of work landed. Four things were decided for you.",
-            "While you were away · Mon 23:10 to now",
-        ),
-        (
-            "home-away-one",
-            "57 pieces of work landed. One thing was decided for you.",
-            "While you were away · Mon 23:10 to 08:03",
-        ),
-        (
-            "home-away-overturned",
-            "57 pieces of work landed. Four things were decided for you.",
-            "While you were away · Mon 23:10 to now",
-        ),
-    ] {
-        let sample = samples::samples().into_iter().find(|s| s.name == name).expect("Home away sample");
-        let view = view(&sample);
-        let nodes = view.tree().nodes();
-        assert!(
-            nodes
-                .iter()
-                .any(|n| n.role == (Role::Heading { level: 1 }) && n.name.as_deref() == Some(headline.as_bytes())),
-            "{name}"
-        );
-        assert!(
-            nodes.iter().any(|n| n.styles.as_slice().contains(&look::HOME_KICKER)
-                && n.name.as_deref() == Some(expected_kicker.as_bytes())),
-            "{name}"
-        );
-        assert!(!nodes.iter().any(|n| n.styles.as_slice().contains(&look::HOME_DECIDED)), "{name}");
-        assert!(!nodes.iter().any(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Overturn")), "{name}");
-    }
+    let name = "home-decided";
+    let headline = "57 pieces of work landed since your last sitting.";
+    let expected_kicker = "Tuesday, 08:04";
+    let sample = samples::samples().into_iter().find(|s| s.name == name).expect("Decided sample");
+    let view = view(&sample);
+    let nodes = view.tree().nodes();
+    assert!(
+        nodes.iter().any(|n| n.role == (Role::Heading { level: 1 }) && n.name.as_deref() == Some(headline.as_bytes())),
+        "{name}"
+    );
+    assert!(
+        nodes.iter().any(|n| n.styles.as_slice().contains(&look::HOME_KICKER)
+            && n.name.as_deref() == Some(expected_kicker.as_bytes())),
+        "{name}"
+    );
+    assert!(!nodes.iter().any(|n| n.styles.as_slice().contains(&look::HOME_DECIDED)), "{name}");
+    assert!(!nodes.iter().any(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Overturn")), "{name}");
 }
 
 #[test]

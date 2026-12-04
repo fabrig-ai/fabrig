@@ -1,7 +1,7 @@
 //! A project's first page (temper/docs/design/client/pages/README.md).
 //! A stopped try (temper/docs/design/domain/trial.md, 6.3).
-use crate::common::home::{AwayIntro, TopLine, away_intro, landed_sentence, top_line};
 pub(crate) use crate::common::home::{kicker, need_words, needs_count, needs_sentence, number_word};
+use crate::common::home::{landed_sentence, top_line};
 mod latest;
 mod progress;
 mod tiles;
@@ -61,17 +61,16 @@ pub fn main(
     b.style(look::HOME);
     if parts.frame {
         b.style(look::HOME_COMPACT);
-        let away = away_intro(w, &facts, times);
-        top(b, w, bindings, &facts, times, away.as_ref());
+        top(b, w, bindings, &facts, times);
         b.open(Role::Slot);
         b.style(look::HOME_AREA);
         if open_mode(b, w, &facts, HomeMode::Brief) {
-            brief(b, w, bindings, &facts, times, away, parts.brief);
+            brief(b, w, bindings, &facts, times, parts.brief);
             b.close();
         }
         if open_mode(b, w, &facts, HomeMode::Dashboard) {
             let counts = temper_client_domain::pages::home::dashboard::facts(root, project, &facts.status, times.now);
-            tiles::draw(b, w, bindings, project, &facts.status, counts, times);
+            tiles::draw(b, w, bindings, project, &facts.status, counts, times, crate::shared::budgets(root));
             b.close();
         }
         b.close();
@@ -141,24 +140,14 @@ fn open_mode(b: &mut Builder, w: &Words, facts: &Facts, mode: HomeMode) -> bool 
     true
 }
 
-fn top(
-    b: &mut Builder,
-    w: &Words,
-    bindings: &mut Bindings,
-    facts: &Facts,
-    times: &mut Times,
-    away: Option<&AwayIntro>,
-) {
+fn top(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, times: &mut Times) {
     b.open(Role::Slot);
     b.style(look::HOME_TOP_LINE);
     b.open(Role::Slot);
     b.style(look::HOME_TOP_STATES);
     for mode in [HomeMode::Brief, HomeMode::Dashboard] {
         if open_mode(b, w, facts, mode) {
-            let line = match (mode, away) {
-                (HomeMode::Brief, Some(away)) => TopLine { words: away.top.clone(), refresh: false },
-                (HomeMode::Brief, None) | (HomeMode::Dashboard, Some(_) | None) => top_line(w, facts, times, mode),
-            };
+            let line = top_line(w, facts, times, mode);
             b.open(Role::Paragraph);
             b.style(look::HOME_KICKER);
             b.name(&line.words);
@@ -198,15 +187,7 @@ fn switch(b: &mut Builder, w: &Words, bindings: &mut Bindings, shown: HomeMode) 
     b.close();
 }
 
-fn brief(
-    b: &mut Builder,
-    w: &Words,
-    bindings: &mut Bindings,
-    facts: &Facts,
-    times: &mut Times,
-    away: Option<AwayIntro>,
-    show_brief: bool,
-) {
+fn brief(b: &mut Builder, w: &Words, bindings: &mut Bindings, facts: &Facts, times: &mut Times, show_brief: bool) {
     b.open(Role::Slot);
     b.style(look::HOME_BRIEF);
     if let Status::TooLarge(refused) = facts.status {
@@ -214,10 +195,7 @@ fn brief(
         b.close();
         return;
     }
-    let headline = match away {
-        Some(away) => away.headline,
-        None => landed_sentence(w, facts, times),
-    };
+    let headline = landed_sentence(w, facts, times);
     if !headline.is_empty() {
         text(b, Role::Heading { level: 1 }, &headline, None);
     }

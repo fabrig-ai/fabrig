@@ -13,8 +13,6 @@ mod root;
 pub use root::{Parts, Root, Routing};
 pub mod accounts;
 mod activity;
-pub mod away;
-pub mod away_all;
 pub mod builders;
 pub mod calls;
 pub mod changes;
@@ -64,9 +62,9 @@ pub mod project_ways;
 pub mod rail;
 pub mod report;
 mod signing;
-pub mod stop_asking;
 pub mod switcher;
 pub mod task;
+pub mod task_output;
 pub mod task_sheet;
 pub mod tasks;
 pub mod team;
@@ -102,15 +100,12 @@ pub struct Pages {
     listing: Option<terminal::Listing>,
     notes: skein_lib::List<terminal::Note>,
     needs: needs::Session,
-    stop_asking: Option<stop_asking::Open>,
     limit_settings: Box<limit_settings::State>,
     hand_area: Option<team::hand::Open>,
-    keep_asking: skein_lib::List<stop_asking::Keeping>,
     decided: decided::Store,
-    away: Option<away::Pending>,
-    away_all: Option<away_all::Pending>,
-    overturns: away::Overturns,
-    away_focus: u64,
+    overturns: decided::Overturns,
+    dial_writes: how::DialWrites,
+    limits_focus: u64,
     address: Address,
     root_pending: bool,
     project: Option<u32>,
@@ -240,10 +235,13 @@ pub enum Act {
         words: Box<[u8]>,
         about: Option<tell::About>,
     },
-    StopAsking(stop_asking::Act),
     LimitSettings(limit_settings::Act),
     HandArea(team::hand::Act),
-    Away(away::Act),
+    Decided(decided::Act),
+    SetDial {
+        project: u32,
+        position: how::ReachDial,
+    },
     Models(models::Act),
     Builders(builders::Act),
     Remembered(remembered::Act),
@@ -333,6 +331,11 @@ pub enum Act {
     Older,
     Newer,
     Latest,
+    /// Choose a job's process (temper/docs/design/client/pages/task-output.md, 3).
+    ShowProcess {
+        attempt: u64,
+        process: u32,
+    },
     ClosedChats,
     MoreGoals,
     MoreWaits,
@@ -430,14 +433,11 @@ impl Pages {
             listing: None,
             notes: skein_lib::List::with_capacity(8),
             needs: needs::Session::default(),
-            stop_asking: None,
             limit_settings: Box::new(limit_settings::State::new()),
             hand_area: None,
-            keep_asking: skein_lib::List::uncapped(),
-            away: None,
-            away_all: None,
-            overturns: away::Overturns::new(),
-            away_focus: 0,
+            overturns: decided::Overturns::new(),
+            dial_writes: how::DialWrites::new(),
+            limits_focus: 0,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
             root_pending: false,
             project: None,
@@ -837,7 +837,8 @@ fn step_with_approvals(
         | Event::Link { .. } => false,
     };
     match event {
-        Event::Act { act: Act::Away(_) } => {}
+        Event::Act { act: Act::Decided(_) } => {}
+        Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
         Event::Root => {
@@ -896,7 +897,7 @@ fn step_with_approvals(
                 page.act(client, &pages.address, chosen, pages.playground_provider, act, &mut pages.serial, out);
             }
         }
-        Event::Act { act: Act::StopAsking(_) | Act::HandArea(_) } => {
+        Event::Act { act: Act::HandArea(_) } => {
             unreachable!("these sheet acts resolve at the root")
         }
         Event::Act { act: Act::Terminal(_) } => unreachable!("terminal acts resolved before page dispatch"),
@@ -1142,6 +1143,11 @@ fn step_with_approvals(
         Event::Act { act: act @ (Act::ShowSection { .. } | Act::AddDraft) } => {
             if let Some(chat) = &mut pages.chat {
                 chat.act(env, client, act, &mut pages.serial, out);
+            }
+        }
+        Event::Act { act: act @ Act::ShowProcess { .. } } => {
+            if let Some(task) = &mut pages.task {
+                task.act(env, client, act, &mut pages.serial, out);
             }
         }
         Event::Act { act: Act::Newer } if pages.task_sheet.is_some() => {
@@ -1778,7 +1784,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if pages.decided.told(&told, client, env.limits.forge, out) {
         return true;
     }
-    if away::told(pages, env, client, &told, out) {
+    if how::dial_told(pages, client, &told, env) || decided::overturn_told(pages, env, client, &told, out) {
         return true;
     }
     if let Some(members) = &mut pages.members
@@ -2293,9 +2299,6 @@ fn went(
     }
     if changing {
         pages.forges_opened = None;
-    }
-    if changing {
-        pages.stop_asking = None;
     }
     pages.needs.went(&pages.address, &address, returned);
     pages.switcher.went(&address);
@@ -2990,13 +2993,8 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
                 chat.restarting = false;
             }
         }
-        act @ Act::Decide { object, .. } => {
+        act @ Act::Decide { .. } => {
             pages.deleting = None;
-            if let Some(open) = &pages.stop_asking
-                && open.object() == object
-            {
-                pages.stop_asking = None;
-            }
             crate::acts::step(pages, env, act, out);
         }
         act @ (Act::CardWords { .. } | Act::Again { .. } | Act::Confirm) => {
@@ -3015,14 +3013,14 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AmendAgain
         | Act::Switcher(_)
         | Act::ChatName(_)
-        | Act::Away(_)
+        | Act::Decided(_)
+        | Act::SetDial { .. }
         | Act::Terminal(_)
         | Act::Told(_)
         | Act::Remembered(_)
         | Act::Builders(_)
         | Act::Models(_)
         | Act::HandArea(_)
-        | Act::StopAsking(_)
         | Act::LimitSettings(_)
         | Act::Needs(_)
         | Act::Finding(_)
@@ -3068,6 +3066,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::Older
         | Act::Newer
         | Act::Latest
+        | Act::ShowProcess { .. }
         | Act::GoalsFilter { .. }
         | Act::MoreGoals
         | Act::MoreWaits
@@ -3340,10 +3339,9 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.tell_words = Box::default();
             pages.tell = tell::Store::new();
             pages.tell_said = 0;
-            pages.stop_asking = None;
             team::hand::leave(pages, out);
-            pages.keep_asking.clear();
-            pages.overturns = away::Overturns::new();
+            pages.overturns = decided::Overturns::new();
+            pages.dial_writes = how::DialWrites::new();
             pages.choice = choice::Draft::default();
             pages.switcher = switcher::Switcher::default();
             pages.chat_name = None;

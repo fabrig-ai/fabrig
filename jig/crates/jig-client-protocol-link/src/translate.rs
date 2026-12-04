@@ -8,6 +8,7 @@ pub mod live;
 mod llm;
 mod model_sets;
 mod operations;
+mod output;
 pub(crate) mod programs;
 mod task_wait;
 mod waits;

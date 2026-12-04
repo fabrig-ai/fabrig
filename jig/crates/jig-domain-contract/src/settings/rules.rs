@@ -3,6 +3,13 @@ use crate::effects::Judge;
 use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
+/// Whether decisions judge spend against their budgets (domain/authority-budgets.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Budgets {
+    On,
+    Off,
+}
+
 /// Root-owned deployment configuration admitted by `Domain::new`; hard ceilings apply to every
 /// later check. (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

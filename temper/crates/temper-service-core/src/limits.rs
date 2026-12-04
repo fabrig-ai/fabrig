@@ -36,6 +36,13 @@ pub struct Checkout {
     /// and counted.
     pub facts: u32,
 }
+/// A job's output bounds (temper/docs/design/domain/worker/output.md, 7).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Output {
+    pub head_bytes: u32,
+    pub tail_bytes: u32,
+    pub flush_ms: u32,
+}
 /// The git component's configured bounds (protocol/configuration/limits.md).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct GitComponent {
@@ -148,6 +155,7 @@ pub struct Peer {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Shared {
     pub checkout: Checkout,
+    pub output: Output,
     pub git_component: GitComponent,
     pub peer: Peer,
 }
@@ -162,6 +170,7 @@ pub const FORGE_TOKEN_BYTES: u32 = 512;
 pub const fn stock() -> Shared {
     Shared {
         checkout: CHECKOUT,
+        output: Output { head_bytes: 8_388_608, tail_bytes: 1_048_576, flush_ms: 1_000 },
         git_component: GIT,
         peer: Peer { forges: 3, installations: FORGE_INSTALLATIONS, token_bytes: FORGE_TOKEN_BYTES },
     }
@@ -317,6 +326,9 @@ pub const NAMES: &[&str] = &[
     "checkout.reds_read_ms",
     "checkout.rerun_processes",
     "checkout.facts",
+    "output.head_bytes",
+    "output.tail_bytes",
+    "output.flush_ms",
     "git_component.operations",
     "git_component.stdout_bytes",
     "git_component.stderr_bytes",
@@ -395,6 +407,9 @@ pub const SHARED_NAMES: &[&str] = &[
     "checkout.reds_read_ms",
     "checkout.rerun_processes",
     "checkout.facts",
+    "output.head_bytes",
+    "output.tail_bytes",
+    "output.flush_ms",
     "git_component.operations",
     "git_component.stdout_bytes",
     "git_component.stderr_bytes",
@@ -429,6 +444,9 @@ pub fn list(limits: &Shared) -> skein_lib::List<(&'static str, u64)> {
             "checkout.reds_read_ms" => u64::from(limits.checkout.reds_read_ms),
             "checkout.rerun_processes" => u64::from(limits.checkout.rerun_processes),
             "checkout.facts" => u64::from(limits.checkout.facts),
+            "output.head_bytes" => u64::from(limits.output.head_bytes),
+            "output.tail_bytes" => u64::from(limits.output.tail_bytes),
+            "output.flush_ms" => u64::from(limits.output.flush_ms),
             "git_component.operations" => u64::from(limits.git_component.operations),
             "git_component.stdout_bytes" => u64::from(limits.git_component.stdout_bytes),
             "git_component.stderr_bytes" => u64::from(limits.git_component.stderr_bytes),
@@ -472,6 +490,24 @@ pub fn apply(limits: &mut Shared, name: &[u8], value: u64) -> Result<(), Refused
         }
         b"checkout.local_timeout_ms" => limits.checkout.local_timeout = duration(value)?,
         b"checkout.facts" => limits.checkout.facts = u32::try_from(value).or(Err(Refused::Range))?,
+        b"output.head_bytes" => {
+            if value > 1_073_741_824 {
+                return Err(Refused::Range);
+            }
+            limits.output.head_bytes = u32::try_from(value).or(Err(Refused::Range))?;
+        }
+        b"output.tail_bytes" => {
+            if value > 67_108_864 {
+                return Err(Refused::Range);
+            }
+            limits.output.tail_bytes = u32::try_from(value).or(Err(Refused::Range))?;
+        }
+        b"output.flush_ms" => {
+            if !(100..=60_000).contains(&value) {
+                return Err(Refused::Range);
+            }
+            limits.output.flush_ms = u32::try_from(value).or(Err(Refused::Range))?;
+        }
         b"git_component.operations" => {
             limits.git_component.operations = u32::try_from(value).or(Err(Refused::Range))?;
         }

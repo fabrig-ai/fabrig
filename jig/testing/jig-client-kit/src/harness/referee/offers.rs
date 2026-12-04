@@ -58,6 +58,8 @@ impl Offers {
             ReadValue::Proposal(proposal) => self.owner_recipient(proposal.key, proposal.waiting.holder, judge),
             ReadValue::Tasks(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::EndedPage(_)
             | ReadValue::Task(_)
             | ReadValue::Escalation(_)
@@ -173,6 +175,7 @@ impl Offers {
             | Ask::ChangeSettings(_)
             | Ask::PauseWorker { .. }
             | Ask::MoveToNewest(_)
+            | Ask::SetBudgets(_)
             | Ask::Restore { .. }
             | Ask::MakeProject { .. }
             | Ask::SetPool { .. } => return None,

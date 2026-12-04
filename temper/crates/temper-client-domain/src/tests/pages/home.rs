@@ -59,7 +59,6 @@ struct Fixture {
     status: Token,
     decided: Token,
     changes: Token,
-    away: Token,
     summary: Token,
 }
 fn open_home_watches(f: &mut Fixture) {
@@ -83,7 +82,6 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
     let dismissed = opened(&out, &forge::dismissed::watch(&f::limits().forge).unwrap()).unwrap();
     let forges = opened(&out, &forge::forges::watch(&f::limits().forge).unwrap()).unwrap();
     let settings = opened(&out, &Watchable::Jig(c::Subject::Settings)).unwrap();
-    let away = opened(&out, &forge::away::watch(&f::limits().forge).unwrap()).unwrap();
     let standing = opened(
         &out,
         &Watchable::Jig(c::Subject::Inbox {
@@ -138,7 +136,6 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
             status,
             decided,
             changes,
-            away,
             summary: opened(&out, &Watchable::Jig(c::Subject::Summary { project: f::PROJECT })).unwrap(),
         },
         out,
@@ -270,7 +267,6 @@ fn the_two_steps_count_only_what_is_left() {
             Facts {
                 decided: None,
                 latest: home::LatestEvents::empty(),
-                spell: None,
                 configured,
                 repository,
                 mode: home::Mode::Brief,
@@ -302,6 +298,7 @@ fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> 
         writing,
         own_ways,
         written_default: None,
+        classes: None,
     }))
 }
 
@@ -2267,34 +2264,10 @@ fn latest_filters_to_showing_starts_before_taking_rows() {
     assert_eq!(home::facts(&f.root, f::PROJECT, Wall::from_nanos(AT_EXPIRY)).latest, home::LatestEvents::empty());
 }
 
-fn away_form(f: &Fixture, wall: u64) -> Option<pages::decided::Shown> {
+fn decided_form(f: &Fixture, wall: u64) -> Option<pages::decided::Shown> {
     home::facts(&f.root, f::PROJECT, Wall::from_nanos(wall)).decided
 }
 use super::all_home::task_reads;
-fn spell(f: &mut Fixture, off: Option<u64>, until: Option<u64>, landed: u64) {
-    let mut rows = List::with_capacity(1);
-    rows.push(w::AwayRow {
-        project: f::PROJECT,
-        since: 10,
-        until,
-        off,
-        landed: landed.saturating_add(2),
-        main: landed,
-    })
-    .unwrap();
-    up(
-        &mut f.root,
-        Up::FamilyDelivered {
-            watch: f.away,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::aways(&w::Aways { rows }),
-            },
-            digest: [0; 32],
-        },
-    );
-}
 #[test]
 fn home_watches_decided_while_open() {
     use crate::address::Filter;
@@ -2391,12 +2364,12 @@ fn home_watches_decided_while_open() {
 fn rows_show_for_twenty_four_hours() {
     let mut f = fixture();
     decisions(&mut f, &[decision(1, 100)]);
-    assert!(away_form(&f, 99).is_some(), "a clock behind still shows it");
-    assert!(away_form(&f, 100).is_some());
-    assert!(away_form(&f, DAY + 99).is_some());
-    assert!(away_form(&f, DAY + 100).is_none());
+    assert!(decided_form(&f, 99).is_some(), "a clock behind still shows it");
+    assert!(decided_form(&f, 100).is_some());
+    assert!(decided_form(&f, DAY + 99).is_some());
+    assert!(decided_form(&f, DAY + 100).is_none());
     decisions(&mut f, &[decision(2, u64::MAX)]);
-    assert!(away_form(&f, u64::MAX).is_some(), "expiry arithmetic cannot wrap");
+    assert!(decided_form(&f, u64::MAX).is_some(), "expiry arithmetic cannot wrap");
 }
 #[test]
 #[expect(clippy::too_many_lines, reason = "one ordering test covers project merges and the rows' decoded reaches")]
@@ -2414,7 +2387,7 @@ fn the_seven_newest_are_kept_oldest_first() {
         decision(5, 50),
     ];
     decisions(&mut f, &values);
-    let form = away_form(&f, 100).unwrap();
+    let form = decided_form(&f, 100).unwrap();
     assert_eq!(decision_numbers(&form.rows).as_ref(), [3, 4, 5, 6, 7, 8, 9]);
     let row = &form.rows[0];
     assert_eq!(row.task, 3);
@@ -2426,15 +2399,17 @@ fn the_seven_newest_are_kept_oldest_first() {
     let mut parts = decision(10, 100);
     parts.overturned = true;
     decisions(&mut f, &[parts]);
-    assert!(away_form(&f, 100).unwrap().rows[0].overturned);
-    for (reason, expected) in [(w::ReachReason::Kind, true), (w::ReachReason::Set(w::ReachSet { number: 0 }), false)] {
+    assert!(decided_form(&f, 100).unwrap().rows[0].overturned);
+    for (reason, expected) in
+        [(w::ReachReason::Kind, true), (w::ReachReason::Set(w::ReachSet { number: 0, name: Box::default() }), false)]
+    {
         let mut parts = decision(1, 100);
         let mut reach = parts.reach.clone();
         reach.reason = reason;
         parts.reach = reach;
         decisions(&mut f, &[parts.clone()]);
         assert_eq!(
-            away_form(&f, 100).unwrap().rows[0].reach,
+            decided_form(&f, 100).unwrap().rows[0].reach,
             if expected {
                 Some(temper_protocol_reaches::Reach {
                     kind: temper_protocol_reaches::Kind::Wording,
@@ -2443,13 +2418,14 @@ fn the_seven_newest_are_kept_oldest_first() {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: temper_protocol_reaches::Dial::AsSet,
+                    words: None,
                 })
             } else {
                 None
             }
         );
-        assert_eq!(away_form(&f, 100).unwrap().rows[0].reach.is_some(), expected);
+        assert_eq!(decided_form(&f, 100).unwrap().rows[0].reach.is_some(), expected);
     }
     let mut me = f::chats::me();
     let mut other = me.projects.get(0).unwrap().clone();
@@ -2522,115 +2498,27 @@ fn showing_counts_past_seven() {
     let mut f = fixture();
     let values = nine_decisions();
     decisions(&mut f, &values);
-    assert_eq!(away_form(&f, 100).unwrap().showing, 9);
-    assert_eq!(away_form(&f, DAY + 1).unwrap().showing, 8);
+    assert_eq!(decided_form(&f, 100).unwrap().showing, 9);
+    assert_eq!(decided_form(&f, DAY + 1).unwrap().showing, 8);
 }
 #[test]
 fn expires_is_when_the_oldest_stops_showing() {
     let mut f = fixture();
     let values = nine_decisions();
     decisions(&mut f, &values);
-    assert_eq!(away_form(&f, 100).unwrap().expires, Wall::from_nanos(DAY + 1));
-    assert_eq!(away_form(&f, DAY + 1).unwrap().expires, Wall::from_nanos(DAY + 2));
+    assert_eq!(decided_form(&f, 100).unwrap().expires, Wall::from_nanos(DAY + 1));
+    assert_eq!(decided_form(&f, DAY + 1).unwrap().expires, Wall::from_nanos(DAY + 2));
 }
 #[test]
 fn no_form_while_to_begin_shows() {
     let mut f = fixture();
     ready(&mut f);
-    spell(&mut f, None, None, 0);
     let out = decisions(&mut f, &[decision(1, 100)]);
-    assert!(away_form(&f, 100).is_none());
-    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::from_nanos(100)).spell, None);
+    assert!(decided_form(&f, 100).is_none());
     assert!(task_reads(&out).is_empty());
     let (_, out) = skip(&mut f);
-    assert!(away_form(&f, 100).is_some());
+    assert!(decided_form(&f, 100).is_some());
     assert!(task_reads(&out).is_empty());
-}
-#[test]
-fn spell_does_not_require_a_showing_decision() {
-    for (off, until, wall, end, recent) in [
-        (None, None, 100, None, true),
-        (Some(150), None, 150 + DAY - 1, Some(150), true),
-        (Some(150), None, 150 + DAY, Some(150), false),
-        (None, Some(200), 200 + DAY - 1, Some(200), true),
-        (None, Some(200), 200 + DAY, Some(200), false),
-    ] {
-        let mut f = fixture();
-        status_document(&mut f, &crate::tests::fixtures::status::document(9, 2, None));
-        spell(&mut f, off, until, 3);
-        let facts = home::facts(&f.root, f::PROJECT, Wall::from_nanos(wall));
-        assert!(facts.decided.is_none());
-        assert_eq!(
-            facts.spell,
-            if recent {
-                Some(home::Spell {
-                    since: Wall::from_nanos(10),
-                    end: match end {
-                        Some(end) => Some(Wall::from_nanos(end)),
-                        None => None,
-                    },
-                    landed: Some(6),
-                })
-            } else {
-                None
-            }
-        );
-    }
-}
-#[test]
-fn span_is_since_and_its_end() {
-    const HOUR: u64 = 3_600_000_000_000;
-    for (delivered, off, until, wall, expected) in [
-        (false, None, None, 100, None),
-        (true, None, None, 100, Some(None)),
-        (true, None, Some(200), 199, Some(None)),
-        (true, None, Some(200), 200, Some(Some(200))),
-        (true, Some(150), Some(200), 201, Some(Some(150))),
-        (true, Some(150), None, 150 + 23 * HOUR, Some(Some(150))),
-        (true, Some(150), None, 150 + 25 * HOUR, None),
-    ] {
-        let mut f = fixture();
-        decisions(&mut f, &[decision(1, wall)]);
-        if delivered {
-            spell(&mut f, off, until, 0);
-        }
-        let facts = home::facts(&f.root, f::PROJECT, Wall::from_nanos(wall));
-        assert!(facts.decided.is_some());
-        assert_eq!(
-            match facts.spell {
-                Some(spell) => Some((spell.since, spell.end)),
-                None => None,
-            },
-            match expected {
-                Some(end) => Some((
-                    Wall::from_nanos(10),
-                    match end {
-                        Some(at) => Some(Wall::from_nanos(at)),
-                        None => None,
-                    }
-                )),
-                None => None,
-            },
-            "{delivered} {off:?} {until:?} {wall}"
-        );
-    }
-}
-fn spell_landed(f: &Fixture) -> Option<u64> {
-    home::facts(&f.root, f::PROJECT, Wall::from_nanos(100)).spell?.landed
-}
-#[test]
-fn landed_is_since_the_rows_count() {
-    let mut f = fixture();
-    decisions(&mut f, &[decision(1, 100)]);
-    assert_eq!(spell_landed(&f), None);
-    status_document(&mut f, &crate::tests::fixtures::status::document(9, 2, None));
-    assert_eq!(spell_landed(&f), None);
-    spell(&mut f, None, None, 3);
-    assert_eq!(spell_landed(&f), Some(6), "uses status even before looked");
-    spell(&mut f, None, None, 10);
-    assert_eq!(spell_landed(&f), Some(0));
-    up(&mut f.root, Up::WatchEnded { watch: f.status, end: c::WatchEnd::NotAllowed });
-    assert_eq!(spell_landed(&f), None);
 }
 #[test]
 fn a_decision_row_uses_its_milestone_fact() {
@@ -2640,7 +2528,7 @@ fn a_decision_row_uses_its_milestone_fact() {
     value.facts.as_mut().unwrap().milestone =
         Some(w::ChangeFrom { task: MILESTONE, title: b"Store shape".as_slice().into() });
     decisions(&mut f, &[value]);
-    assert_eq!(away_form(&f, 100).unwrap().rows[0].milestone.as_deref(), Some(b"Store shape".as_slice()));
+    assert_eq!(decided_form(&f, 100).unwrap().rows[0].milestone.as_deref(), Some(b"Store shape".as_slice()));
 }
 
 #[test]
@@ -2675,7 +2563,7 @@ fn showing_or_replacing_decisions_sends_no_task_reads() {
     for rows in [many.as_ref(), &many[1..3], &many[..1]] {
         let out = decisions(&mut f, rows);
         assert!(task_reads(&out).is_empty(), "rows come complete in the document");
-        for row in &away_form(&f, 100).unwrap().rows {
+        for row in &decided_form(&f, 100).unwrap().rows {
             assert_eq!(row.title.as_deref(), Some(b"A useful task title".as_slice()));
             assert_eq!(row.state, pages::decided::DecisionTask::Live);
         }
@@ -2695,7 +2583,7 @@ fn a_new_decision_document_gives_the_row_its_ending() {
         decisions(&mut f, &[row.clone()]);
         row.facts.as_mut().unwrap().ended = Some(w::DecidedEnd { at: ENDED_AT, done });
         decisions(&mut f, &[row]);
-        assert_eq!(away_form(&f, 100).unwrap().rows[0].state, state);
+        assert_eq!(decided_form(&f, 100).unwrap().rows[0].state, state);
     }
 }
 
@@ -2705,7 +2593,7 @@ fn a_decision_without_facts_has_no_title_or_ending() {
     let mut row = decision(1, 10);
     row.facts = None;
     let out = decisions(&mut f, &[row]);
-    let form = away_form(&f, 100).unwrap();
+    let form = decided_form(&f, 100).unwrap();
     assert_eq!(form.rows[0].state, pages::decided::DecisionTask::Unknown);
     assert_eq!(form.rows[0].title, None);
     assert_eq!(form.rows[0].milestone, None);
@@ -2758,7 +2646,9 @@ fn overturn_act(f: &mut Fixture, number: u32) -> (jig_client::Key, Queue<Request
     crate::step(
         &mut f.root,
         &f::env(&overturn_limits()),
-        Event::Act { action: Action::Pages(Act::Away(pages::away::Act::Overturn { project: f::PROJECT, number })) },
+        Event::Act {
+            action: Action::Pages(Act::Decided(pages::decided::Act::Overturn { project: f::PROJECT, number })),
+        },
         &mut out,
     );
     (key, out)
@@ -2909,7 +2799,7 @@ fn a_refused_message_leaves_the_row_and_toasts() {
     let (key, _) = overturn_act(&mut f, 1);
     let (message, _) = overturn_message(&mut f, key);
     overturn_answer(&mut f, message, jig_client::Outcome::NotKept);
-    assert!(away_form(&f, 0).unwrap().rows[0].overturned);
+    assert!(decided_form(&f, 0).unwrap().rows[0].overturned);
     assert_eq!(f.root.pages().needs().toast(), Some(&pages::needs::Toasted::OverturnEnded));
     assert!(sent(&overturn_act(&mut f, 1).1).is_empty());
 }

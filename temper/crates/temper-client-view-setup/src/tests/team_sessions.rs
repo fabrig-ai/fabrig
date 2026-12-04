@@ -4,9 +4,9 @@
     clippy::disallowed_methods,
     reason = "ordinary tests inspect the semantic subtrees from both shells"
 )]
-use super::fixtures as f;
 pub(super) use super::fixtures::team_sessions::facts;
-use crate::{bindings::Bindings, look, pages::team::draw, words::Times};
+use super::{fixtures as f, team::draw};
+use crate::{bindings::Bindings, look, words::Times};
 use skein_lib::Wall;
 use skein_ui::{Builder, Role};
 use temper_client_domain::pages::team::Shown;
@@ -73,5 +73,30 @@ fn team_draws_sessions_and_their_closing_line_only_with_rows() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn team_sessions_keep_time_and_words_without_cost() {
+    use jig_client::contract::Budgets;
+    for w in [f::browser_words(), f::words()] {
+        let mut b = Builder::new(&f::tree_limits());
+        crate::pages::team::draw(
+            &mut b,
+            &w,
+            b"shop",
+            &Shown::Read(Box::new(facts())),
+            f::PROJECT,
+            Budgets::Off,
+            &mut Bindings::new(f::tree_limits().bindings),
+            &mut Times::new(f::NOW),
+        );
+        let tree = b.finish();
+        let sessions = super::how::styled(&tree, look::TEAM_SESSIONS);
+        assert!(sessions.iter().any(|n| n.styles.as_slice().contains(&look::TEAM_SESSION_TIME)));
+        assert!(sessions.iter().any(|n| n.name.as_deref() == Some(b"Triaged three findings; routed two.")));
+        assert!(sessions.iter().any(|n| n.styles.as_slice().contains(&look::TEAM_SESSION_CLOSING)));
+        assert!(!sessions.iter().any(|n| n.styles.as_slice().contains(&look::TEAM_SESSION_COST)));
+        assert!(!sessions.iter().any(|n| n.name.as_deref() == Some(b"17") || n.name.as_deref() == Some(b"0")));
     }
 }

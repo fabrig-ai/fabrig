@@ -260,8 +260,14 @@ fn front(client: &temper_client_domain::Limits, tasks: u32, project_tasks: u32, 
     let mut config = configuration(&mut limits);
     config.core.defaults.workers[0].places = slots;
     let restart = temper_engine_domain_world::oracle::config::copy(&config);
-    let mut front =
-        Joint::with_engine(fixtures::SEED, client, Store::with_limits(&limits), [config, restart], &limits, slots);
+    let mut front = Joint::with_engine_budgets_on(
+        fixtures::SEED,
+        client,
+        Store::with_limits(&limits),
+        [config, restart],
+        &limits,
+        slots,
+    );
     front.engine.sign_in();
     front.engine.settle();
     front

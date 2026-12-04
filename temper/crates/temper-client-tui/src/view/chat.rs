@@ -18,7 +18,7 @@ use temper_client_view_parts::{
     cards::{CardWords as _, P},
     shared::{self, RunCall, RunLine, TerminalWord},
 };
-use temper_client_view_words::words::Word as Shared;
+use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(crate) mod read;
 
@@ -43,6 +43,7 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Worked { .. }
                 | Entry::Call(_)
                 | Entry::Delegation { .. }
                 | Entry::Proposal(_)
@@ -69,6 +70,7 @@ impl Chat {
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Worked { .. }
                 | Entry::Delegation { .. }
                 | Entry::Proposal(_)
                 | Entry::LiveRefusal(_) => false,
@@ -90,6 +92,7 @@ pub(crate) enum Entry {
     Viewed(Box<[Piece]>),
     Run(RunLine),
     Call(RunCall),
+    Worked { since: Wall, at: Wall },
     Delegation { title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
     LiveRefusal(jig_client::TooLarge),
@@ -282,8 +285,11 @@ fn open_agent_blocks(b: &mut Builder) {
     b.style(look::BULLETS);
     b.style(look::SPACED);
 }
-fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
-    b.open(Role::Item);
+/// Draw an entry and say whether its last block has the growing end mark.
+fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
+    let mut growing_end = false;
+    // A paragraph shares the list's spacing without taking an item's mark.
+    b.open(if let Entry::Worked { .. } = entry { Role::Paragraph } else { Role::Item });
     match entry {
         Entry::Said(bytes) => {
             b.style(look::SAID);
@@ -298,7 +304,15 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
         Entry::Agent { words: bytes, growing } => {
             open_agent_blocks(b);
             if *growing {
-                skein_ui::markdown::read_growing(bytes, 2, |b| text(b, Role::Text, b" ", Some(look::END)), b);
+                skein_ui::markdown::read_growing(
+                    bytes,
+                    2,
+                    |b| {
+                        text(b, Role::Text, b" ", Some(look::END));
+                        growing_end = true;
+                    },
+                    b,
+                );
             } else {
                 skein_ui::markdown::read(bytes, 2, b);
             }
@@ -316,6 +330,14 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
         }
         Entry::Run(line) => run_line(b, line, words, wall),
         Entry::Call(call) => shown_call(b, call, words, wall),
+        Entry::Worked { since, at } => {
+            let elapsed = working::time(working::seconds(*since, *at), words);
+            let worked = words.say(Word::WorkedFor, &[Hole::Name(elapsed)]);
+            let (clock, _) = words.view().time(TimeForm::Clock, *at, *at);
+            let line = join(&[&worked, &words.say(Word::Separator, &[]), &clock]);
+            b.style(look::HINT);
+            b.text(TextRun::Plain, &line);
+        }
         Entry::Delegation { title, state } => {
             b.style(look::AGENT);
             let separator = words.say(Word::Separator, &[]);
@@ -336,14 +358,24 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
         }
     }
     b.close();
+    growing_end
 }
-pub(super) fn draw(b: &mut Builder, part: &Chat, words: &Words) {
+pub(super) fn draw(
+    b: &mut Builder,
+    part: &Chat,
+    row: &working::Row,
+    columns: u16,
+    can_pause: bool,
+    words: &Words,
+) -> Option<Wall> {
+    let columns = if columns == 0 { 80 } else { u32::from(columns) };
     if let Some(head) = &part.head {
         super::talk::draw(b, head, words);
     }
     if let Some(pane) = part.draft() {
         pane::draw(b, pane, words);
-        return;
+        working::draw(b, row, columns, can_pause, true, words);
+        return row.tick();
     }
     b.open(Role::Log);
     b.end_request(part.to_end);
@@ -356,8 +388,9 @@ pub(super) fn draw(b: &mut Builder, part: &Chat, words: &Words) {
     }
     b.open(Role::List);
     b.style(look::SPACED);
+    let mut growing_end = false;
     for item in &part.entries {
-        entry(b, item, words, part.wall);
+        growing_end = entry(b, item, words, part.wall);
     }
     b.close();
     for line in &part.accepted {
@@ -365,9 +398,16 @@ pub(super) fn draw(b: &mut Builder, part: &Chat, words: &Words) {
     }
     b.close();
     foot::draw_notes(b, &part.notes, words);
-    if let Some(pane) = &part.pane
+    let columns = if let Some(pane) = &part.pane
         && pane.mode == Mode::Split
     {
         pane::draw(b, pane, words);
-    }
+        pane::conversation_columns(columns)
+    } else {
+        columns
+    };
+    // The growing end block is the sign of life until another entry follows it.
+    let row = if growing_end && let working::Row::Active { .. } = row { &working::Row::Empty } else { row };
+    working::draw(b, row, columns, can_pause, false, words);
+    row.tick()
 }

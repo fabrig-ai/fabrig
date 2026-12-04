@@ -10,8 +10,14 @@ const DELEGATES: u32 = 5;
 
 #[must_use]
 pub fn world(seed: u64) -> World<Temper, Joint> {
-    let front =
-        Joint::with_delegate_kinds(seed, &domain_limits(), DELEGATES, ROWS, &[Executor::Charter(1), Executor::Role(0)]);
+    let front = Joint::with_delegate_kinds(
+        seed,
+        &domain_limits(),
+        DELEGATES,
+        ROWS,
+        &[Executor::Charter(1), Executor::Role(0)],
+        false,
+    );
     let mut world = world_with(seed, front);
     let front = world.front();
     let goal = make_goal(front);

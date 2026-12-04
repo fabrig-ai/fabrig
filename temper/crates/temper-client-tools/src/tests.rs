@@ -1,6 +1,7 @@
 pub use temper_fixtures::client_documents as documents;
 mod attention;
 mod decided;
+mod dial;
 mod drift;
 pub(crate) mod fixtures;
 mod help;
@@ -22,6 +23,7 @@ mod forge_link;
 mod repositories;
 
 mod accept_offer;
+mod budgets;
 mod change;
 mod checkpoint;
 

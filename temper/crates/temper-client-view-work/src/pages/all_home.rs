@@ -204,12 +204,7 @@ fn intro(b: &mut Builder, facts: &all_home::Facts, brief: bool, w: &Words, times
         Some(at) => Some(at.as_nanos()),
         None => None,
     };
-    let mut kicker = home::kicker(w, previous, times);
-    if let Some(away) = intro.away {
-        let since = w.turn_clock(away.since);
-        let off = w.turn_clock(away.off);
-        kicker = w.say(Word::AllHomeAway, &[Hole::Name(kicker), Hole::Name(since), Hole::Name(off)]);
-    }
+    let kicker = home::kicker(w, previous, times);
     let landed = landed(w, &intro.landed, times);
     let needs = home::needs_sentence(w, intro.needs, b"");
     let (headline, tick) = crate::shared::all_home_headline(w, facts, times.now);
@@ -351,6 +346,10 @@ fn decided(
         Some(root) => root.pages().overturn_busy(),
         None => false,
     };
+    let budgets = match root {
+        Some(root) => crate::shared::budgets(root),
+        None => jig_client::contract::Budgets::Off,
+    };
     for row in facts.decided.iter().take(7) {
         let mut name = None;
         for project in &facts.projects {
@@ -359,7 +358,7 @@ fn decided(
                 break;
             }
         }
-        super::decided::decision(b, root, w, bindings, &row.line, times, name, busy);
+        super::decided::decision(b, w, bindings, &row.line, times, name, busy, budgets);
         let expires = skein_lib::Wall::from_nanos(row.line.at.as_nanos().saturating_add(86_400_000_000_000));
         if expires > times.now {
             times.next = [times.next, Some(expires)].into_iter().flatten().min();

@@ -229,7 +229,7 @@ impl World {
                     PreMergeAnswer::Found { seconds: Some(HOOK_SECONDS) }
                 }
             }
-            PreMerge::Run { at, kind, head, base, seconds, budget } => {
+            PreMerge::Run { at, kind, head, base, seconds, budget, .. } => {
                 assert_eq!(kind, HookKind::Merge);
                 assert_eq!(seconds, Some(HOOK_SECONDS));
                 assert!(

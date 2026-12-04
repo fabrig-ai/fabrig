@@ -31,6 +31,7 @@ struct Run {
     time: Duration,
     budget: Option<HookBudget>,
     kind: HookKind,
+    member: Option<u32>,
     width: usize,
     most: u32,
     stopped: bool,
@@ -66,8 +67,8 @@ impl Worker {
     pub(in crate::worker) fn pre_merge_request(&mut self, job: root::PreMergeJob, op: PreMerge) {
         match op {
             PreMerge::Check { at, kind, conflicted } => self.pre_merge_check(job, &at, kind, conflicted),
-            PreMerge::Run { at, kind, head, base, seconds, budget } => {
-                self.pre_merge_run(job, &at, kind, head, base, seconds, budget);
+            PreMerge::Run { at, kind, head, base, seconds, budget, member } => {
+                self.pre_merge_run(job, &at, kind, head, base, seconds, budget, member);
             }
             PreMerge::Stop => self.pre_merge_stop(job.hold),
         }
@@ -157,6 +158,7 @@ impl Worker {
         base: git::Commit,
         seconds: Option<u32>,
         budget: Option<HookBudget>,
+        member: Option<u32>,
     ) {
         let dir = job_dir(at);
         let program = joined(&[&dir, b"/", &at.repository, b"/", kind.path()]);
@@ -196,11 +198,18 @@ impl Worker {
             time,
             budget,
             kind,
+            member,
             stopped: self.aborted.is_some(),
             phase: Phase::Clearing,
         };
         self.jobs.pre_merges.insert(owner, Hook { job, state: State::Running(Box::new(run)) }).expect("job slots");
         self.pre_merge_remove(owner, dir, RESULT);
+    }
+
+    pub(super) fn pre_merge_output(&self, owner: Token) -> Option<(Token, Option<u32>)> {
+        let hook = self.jobs.pre_merges.get(&owner)?;
+        let State::Running(run) = &hook.state else { unreachable!("only a running hook has output") };
+        Some((hook.job.owner, run.member))
     }
 
     fn pre_merge_stop(&mut self, hold: Token) {
@@ -340,7 +349,6 @@ impl Worker {
             Event::Run { .. }
             | Event::Prepared { .. }
             | Event::Stop { .. }
-            | Event::OutputTaken { .. }
             | Event::TimeCut { .. }
             | Event::CheckExited { .. } => unreachable!("not a pre-merge terminal"),
         }

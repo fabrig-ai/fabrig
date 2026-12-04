@@ -14,6 +14,7 @@ refuses h::card_to_domain
 with context h::card_to_domain
 refuses h::charter_words_to_domain
 refuses h::basis_to_domain
+refuses h::output_label_to_domain
 refuses h::decision_to_domain
 with context h::decision_to_domain
 refuses h::charter_to_domain
@@ -611,6 +612,7 @@ record MeDefault = c::MeDefault
 record ProviderOffer by hand
 enum Readiness = c::Readiness
 record MeCharter = c::MeCharter
+enum Budgets = c::Budgets both ways
 record Me by hand
 record LiveDelegate = c::LiveDelegate
 record TaskContext by hand
@@ -627,6 +629,7 @@ record TaskSettings = c::TaskSettings
 record Talk = c::Talk { opened via s::wall, last via s::wall }
 record Session = c::Session { last via s::wall }
 record UnreadWords by hand
+record OutputFrontier = c::OutputFrontier
 record Task by hand
 record Tasks by hand
 enum EndedGroup by hand
@@ -930,12 +933,13 @@ enum RevisionAnswer = c::RevisionAnswer { revision tuple, forgotten tuple }
 record ReadRevisionAnswer = c::ReadRevisionAnswer
 record RevisionRow = c::RevisionRow
 record RevisionsPage = c::RevisionsPage
+record OutcomeBudgetsSet = c::OutcomeBudgetsSet
 record OutcomeMovedToNewest = c::OutcomeMovedToNewest
 record OutcomeRestored
 record AccountReading
 enum AccountAnswer = c::AccountAnswer
 record OutcomeAccount stands for answer
-enum Outcome = c::Outcome { document tuple, settings_changed tuple, moved_to_newest tuple, account tuple }
+enum Outcome = c::Outcome { document tuple, settings_changed tuple, moved_to_newest tuple, account tuple, budgets_set tuple }
 enum Malformed = c::Malformed { name tuple, settings tuple }
 enum Refusal by hand
 record Done stands for outcome
@@ -945,6 +949,23 @@ enum TaskTextField = c::TaskTextField both ways
 record ReadTaskText
 record TaskText by hand
 record ReadWaits
+record ReadProcesses
+enum OutputFrom = c::OutputFrom to record { after tuple, before tuple }
+record ReadOutput
+record OutputExited
+record OutputSignalled
+enum OutputEnding = c::OutputEnding
+record OutputEnd = c::OutputEnd { ended via s::wall }
+record OutputProcess = c::OutputProcess { label via h::output_label, started via s::wall }
+record ProcessPage by hand
+enum OutputPipe = c::OutputPipe
+record OutputRun = c::OutputRun
+record OutputBegin = c::OutputBegin { label via h::output_label, started via s::wall }
+record OutputChunk = c::OutputChunk
+record OutputGap = c::OutputGap
+enum OutputPart = c::OutputPart { begin tuple, chunk tuple, gap tuple, end tuple }
+record OutputRecord = c::OutputRecord
+record OutputPage by hand
 enum Read = c::Read to record { notes { description via h::client_text }, setting tuple, revision tuple, revisions tuple }
 record BeyondRefused stands for value
 enum Beyond = c::Beyond { refused tuple }
@@ -954,6 +975,7 @@ enum Admission = c::Admission { refused tuple }
 record Offered = c::Offered
 record CreatingBounds = c::Creating
 record MeProject by hand
+record SetBudgets = c::SetBudgets both ways
 record MoveToNewest = c::MoveToNewest both ways
 record Restore by hand
 enum Ask by hand

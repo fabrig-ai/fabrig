@@ -410,6 +410,8 @@ pub(crate) fn context_read(domain: &mut Ui, what: &jig_client::contract::Read) {
         },
         Read::Settings
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Setting(_)
         | Read::Revision(_)
         | Read::TaskText { .. }

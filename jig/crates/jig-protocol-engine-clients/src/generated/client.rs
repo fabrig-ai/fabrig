@@ -3100,6 +3100,22 @@ pub fn me_charter_to_record(value: &jig_domain_core_vocabulary::documents::Frame
     }
 }
 
+#[must_use]
+pub fn budgets_to_record(value: &jig_domain_core_vocabulary::settings::Budgets) -> jig_client_protocol_wire::v44::Budgets {
+    match value {
+        jig_domain_core_vocabulary::settings::Budgets::On => jig_client_protocol_wire::v44::Budgets::On,
+        jig_domain_core_vocabulary::settings::Budgets::Off => jig_client_protocol_wire::v44::Budgets::Off,
+    }
+}
+
+#[must_use]
+pub fn budgets_to_domain(record: jig_client_protocol_wire::v44::Budgets) -> jig_domain_core_vocabulary::settings::Budgets {
+    match record {
+        jig_client_protocol_wire::v44::Budgets::On => jig_domain_core_vocabulary::settings::Budgets::On,
+        jig_client_protocol_wire::v44::Budgets::Off => jig_domain_core_vocabulary::settings::Budgets::Off,
+    }
+}
+
 pub fn live_delegate_to_record(value: &jig_domain_core_vocabulary::documents::LiveDelegate, context: &(&[crate::Model] , &jig_client_protocol_wire::Limits)) -> Result<jig_client_protocol_wire::v44::LiveDelegate, jig_client_protocol_wire::v44::Problem> {
     let jig_domain_core_vocabulary::documents::LiveDelegate { chip: field_000000, takeover_budget: field_000001 } = value;
     Ok(jig_client_protocol_wire::v44::LiveDelegate {
@@ -3165,6 +3181,17 @@ pub fn talk_to_record(value: &jig_domain_core_vocabulary::tasks::Talk) -> jig_cl
         party: *field_000000,
         opened: skein_codec::convert::wall_to_record(field_000001),
         last: skein_codec::convert::wall_to_record(field_000002)
+    }
+}
+
+#[must_use]
+pub fn output_frontier_to_record(value: &jig_domain_core_vocabulary::documents::OutputFrontier) -> jig_client_protocol_wire::v44::OutputFrontier {
+    let jig_domain_core_vocabulary::documents::OutputFrontier { attempt: field_000000, process: field_000001, length: field_000002, ended: field_000003 } = value;
+    jig_client_protocol_wire::v44::OutputFrontier {
+        attempt: *field_000000,
+        process: *field_000001,
+        length: *field_000002,
+        ended: *field_000003
     }
 }
 
@@ -5591,6 +5618,91 @@ pub fn task_text_to_record(value: &jig_domain_core_vocabulary::reads::TaskText) 
         },
         words: field_000005.clone()
     }
+}
+
+#[must_use]
+pub fn output_ending_to_record(value: &jig_domain_link::OutputEnding) -> jig_client_protocol_wire::v44::OutputEnding {
+    match value {
+        jig_domain_link::OutputEnding::Exited { code: field_000000 } => jig_client_protocol_wire::v44::OutputEnding::Exited(jig_client_protocol_wire::v44::OutputExited {
+            code: *field_000000
+        }),
+        jig_domain_link::OutputEnding::Signalled { signal: field_000000 } => jig_client_protocol_wire::v44::OutputEnding::Signalled(jig_client_protocol_wire::v44::OutputSignalled {
+            signal: *field_000000
+        }),
+        jig_domain_link::OutputEnding::Deadline => jig_client_protocol_wire::v44::OutputEnding::Deadline,
+        jig_domain_link::OutputEnding::Cancelled => jig_client_protocol_wire::v44::OutputEnding::Cancelled,
+    }
+}
+
+#[must_use]
+pub fn output_end_to_record(value: &jig_domain_link::OutputEnd) -> jig_client_protocol_wire::v44::OutputEnd {
+    let jig_domain_link::OutputEnd { ending: field_000000, ended: field_000001, read: field_000002, dropped: field_000003 } = value;
+    jig_client_protocol_wire::v44::OutputEnd {
+        ending: output_ending_to_record(field_000000),
+        ended: skein_codec::convert::wall_to_record(field_000001),
+        read: *field_000002,
+        dropped: *field_000003
+    }
+}
+
+#[must_use]
+pub fn output_pipe_to_record(value: &jig_domain_link::OutputPipe) -> jig_client_protocol_wire::v44::OutputPipe {
+    match value {
+        jig_domain_link::OutputPipe::Stdout => jig_client_protocol_wire::v44::OutputPipe::Stdout,
+        jig_domain_link::OutputPipe::Stderr => jig_client_protocol_wire::v44::OutputPipe::Stderr,
+    }
+}
+
+#[must_use]
+pub fn output_run_to_record(value: &jig_domain_link::OutputRun) -> jig_client_protocol_wire::v44::OutputRun {
+    let jig_domain_link::OutputRun { pipe: field_000000, length: field_000001 } = value;
+    jig_client_protocol_wire::v44::OutputRun {
+        pipe: output_pipe_to_record(field_000000),
+        length: *field_000001
+    }
+}
+
+#[must_use]
+pub fn output_begin_to_record(value: &jig_domain_link::OutputBegin) -> jig_client_protocol_wire::v44::OutputBegin {
+    let jig_domain_link::OutputBegin { label: field_000000, started: field_000001 } = value;
+    jig_client_protocol_wire::v44::OutputBegin {
+        label: field_000000.clone(),
+        started: skein_codec::convert::wall_to_record(field_000001)
+    }
+}
+
+pub fn output_chunk_to_record(value: &jig_domain_link::OutputChunk) -> Result<jig_client_protocol_wire::v44::OutputChunk, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_link::OutputChunk { bytes: field_000000, runs: field_000001 } = value;
+    Ok(jig_client_protocol_wire::v44::OutputChunk {
+        bytes: field_000000.clone(),
+        runs: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(jig_client_protocol_wire::v44::paths::OUTPUT_CHUNK_RUNS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = output_run_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
+pub fn output_gap_to_record(value: &jig_domain_link::OutputGap) -> jig_client_protocol_wire::v44::OutputGap {
+    let jig_domain_link::OutputGap { bytes: field_000000 } = value;
+    jig_client_protocol_wire::v44::OutputGap {
+        bytes: *field_000000
+    }
+}
+
+pub fn output_part_to_record(value: &jig_domain_link::OutputPart) -> Result<jig_client_protocol_wire::v44::OutputPart, jig_client_protocol_wire::v44::Problem> {
+    Ok(match value {
+        jig_domain_link::OutputPart::Begin(held) => jig_client_protocol_wire::v44::OutputPart::Begin(output_begin_to_record(held)),
+        jig_domain_link::OutputPart::Chunk(held) => jig_client_protocol_wire::v44::OutputPart::Chunk(output_chunk_to_record(held)?),
+        jig_domain_link::OutputPart::Gap(held) => jig_client_protocol_wire::v44::OutputPart::Gap(output_gap_to_record(held)),
+        jig_domain_link::OutputPart::End(held) => jig_client_protocol_wire::v44::OutputPart::End(output_end_to_record(held)),
+    })
 }
 
 #[must_use]

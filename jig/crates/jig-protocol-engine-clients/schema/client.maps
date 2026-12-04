@@ -500,6 +500,7 @@ record MeDefault by hand
 record ProviderOffer = d::ProviderOffer
 enum Readiness = d::Readiness
 record MeCharter = d::FrameCharter
+enum Budgets = st::Budgets both ways
 record Me by hand
 record LiveDelegate = d::LiveDelegate
 enum TaskResult by hand
@@ -513,6 +514,7 @@ record TaskSettings = d::TaskSettings
 record Talk = t::Talk { opened via s::wall, last via s::wall }
 record Session by hand
 record UnreadWords by hand
+record OutputFrontier = d::OutputFrontier
 record Task by hand
 record Tasks by hand
 enum EndedGroup by hand
@@ -785,12 +787,30 @@ enum TaskTextField = r::TaskTextField both ways
 record ReadTaskText by hand
 record TaskText = r::TaskText { words = bytes }
 record ReadWaits by hand
+record ReadProcesses by hand
+enum OutputFrom by hand
+record ReadOutput by hand
+record OutputExited
+record OutputSignalled
+enum OutputEnding = link::OutputEnding
+record OutputEnd = link::OutputEnd { ended via s::wall }
+record OutputProcess by hand
+record ProcessPage by hand
+enum OutputPipe = link::OutputPipe
+record OutputRun = link::OutputRun
+record OutputBegin = link::OutputBegin { started via s::wall }
+record OutputChunk = link::OutputChunk { runs slice }
+record OutputGap = link::OutputGap
+enum OutputPart = link::OutputPart { begin tuple, chunk tuple, gap tuple, end tuple }
+record OutputRecord by hand
+record OutputPage by hand
 enum Read by hand
 enum Beyond by hand
 enum Admission by hand
 record Offered by hand
 record CreatingBounds by hand
 record MeProject by hand
+record SetBudgets by hand
 record MoveToNewest by hand
 record Lift by hand
 record Restore by hand

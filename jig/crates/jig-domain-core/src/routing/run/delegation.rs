@@ -965,7 +965,7 @@ pub(crate) fn route_period(
 ) -> Queue<Output> {
     let allowed = core.open_project(project)
         && match core.authority.policy(project) {
-            Some(policy) => budget <= policy.period_spend,
+            Some(policy) => !core.budgets_on() || budget <= policy.period_spend,
             None => false,
         };
     let current = core.period(project);

@@ -1206,6 +1206,55 @@ fn a_previous_hold_keeps_its_waiting_head_and_rereading_writer() {
 }
 
 #[test]
+fn a_decided_row_written_with_away_reads_as_set() {
+    use super::{dev_layouts::Dev, fixtures};
+    use skein_lib::{Name, Wall};
+    use temper_engine_domain_forge_vocabulary as d;
+    use temper_protocol_reaches::{Class, Dial, Kind, Reach, Reason};
+
+    const WORDS: &[u8] = b"choices that keep the wire format";
+    let binary = fixtures::layouts::BINARY;
+    let reach = binary.lines().find(|line| line.starts_with("record Reach {")).expect("the Reach record");
+    let before = binary.replace(
+        reach,
+        "record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool words: bytes 120 = 0x }",
+    );
+    let row = d::Stored::Decided(d::Decided {
+        project: 1,
+        number: 2,
+        party: 7,
+        task: 3,
+        at: Wall::from_nanos(123),
+        question: b"Which implementation?".as_slice().into(),
+        options: Box::new([b"Small".as_slice().into(), b"Broad".as_slice().into()]),
+        took: Some(0),
+        why: b"The smaller choice fits".as_slice().into(),
+        overturned: false,
+        reach: Reach {
+            kind: Kind::Implementation,
+            class: Class::Ask,
+            reason: Reason::Kind,
+            under: 1,
+            sets: 0,
+            matched: 0,
+            dial: Dial::AsSet,
+            words: Name::from_checked(WORDS),
+        },
+        goal: Some(5),
+        answered: None,
+        suggestion: None,
+    });
+    let mut previous = Dev::with_layout(&before);
+    let mut stored = previous.row(&row, "decided");
+    // In the old layout the Away bit comes before the length-prefixed words.
+    let words = stored.value.windows(WORDS.len()).position(|field| field == WORDS).expect("inline reach words");
+    let at = words - 1 - size_of::<u32>();
+    assert_eq!(&stored.value[at..words], &[0, 0, 0, 0, u8::try_from(WORDS.len()).unwrap()]);
+    stored.value[at] = 1;
+    assert_eq!(previous.read(&stored, "decided"), row);
+}
+
+#[test]
 fn rows_written_before_main_counts_default_them_to_zero() {
     use super::{dev_layouts::Dev, fixtures};
     use skein_lib::Wall;
@@ -1250,8 +1299,6 @@ fn rows_written_before_main_counts_default_them_to_zero() {
         running: Some(running.clone()),
         unpaid: None,
     };
-    let away = d::Away { party: 7, project: 1, since: at, until: None, landed: 9, off: None, main: 3 };
-
     for (variant, row, expected) in [
         (
             "project_facts",
@@ -1272,7 +1319,6 @@ fn rows_written_before_main_counts_default_them_to_zero() {
                 ..person
             }),
         ),
-        ("away", d::Stored::Away(away), d::Stored::Away(d::Away { main: 0, ..away })),
     ] {
         let stored = previous.row(&row, variant);
         assert_eq!(previous.read(&stored, variant), expected, "{variant}");

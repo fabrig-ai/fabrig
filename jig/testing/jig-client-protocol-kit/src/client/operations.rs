@@ -171,7 +171,7 @@ impl Story {
         story
     }
 
-    fn sign_in_ready(&mut self) {
+    pub(super) fn sign_in_ready(&mut self) {
         self.sign_in();
         assert!(
             self.run_until(|s| s.client.link().state == jig_client::Link::Live, RUNNING_WAIT),

@@ -51,6 +51,8 @@ impl SettingsAnswer {
             | Answer::TaskText(_)
             | Answer::Tasks(_)
             | Answer::Waits(_)
+            | Answer::Processes(_)
+            | Answer::Output(_)
             | Answer::Ended(_)
             | Answer::Page(_) => return None,
         })
@@ -91,6 +93,8 @@ impl ProposalRead {
             | Answer::Revisions(_)
             | Answer::Tasks(_)
             | Answer::Waits(_)
+            | Answer::Processes(_)
+            | Answer::Output(_)
             | Answer::Page(_) => return None,
         })
     }

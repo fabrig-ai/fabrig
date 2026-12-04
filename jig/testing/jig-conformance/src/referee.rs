@@ -322,6 +322,8 @@ pub struct PlacedHold {
 /// One atomic committed view, supplied by the store adapter.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Snapshot {
+    pub budgets_off: bool,
+    pub budget_holds: BTreeSet<u64>,
     /// The newest settings revision in the committed view.
     pub newest: u32,
     pub tasks: BTreeMap<u64, TaskSnapshot>,
@@ -540,6 +542,7 @@ pub struct Referee {
     pub policy: PolicySnapshot,
     last: Snapshot,
     ended_budgets: BTreeMap<u64, u64>,
+    budgets_were_off: bool,
     commit: u64,
     drained: Option<u64>,
     drained_receipts: Option<BTreeSet<Receipt>>,
@@ -578,6 +581,7 @@ impl Referee {
             policy: policy.into(),
             last: Snapshot::default(),
             ended_budgets: BTreeMap::new(),
+            budgets_were_off: false,
             commit: 0,
             drained: None,
             drained_receipts: None,
@@ -604,8 +608,8 @@ impl Referee {
         given == needed || self.policy.implications.contains(&(connector, given, needed))
     }
 
-    fn within(&self, a: &Scope, b: &Scope) -> bool {
-        a.budget <= b.budget
+    fn within(&self, a: &Scope, b: &Scope, budgets_off: bool) -> bool {
+        (budgets_off || a.budget <= b.budget)
             && a.tools & !b.tools == 0
             && a.notes & !b.notes == 0
             && a.descendants <= b.descendants
@@ -651,6 +655,7 @@ impl Referee {
         require(number == self.commit + 1, Promise::Commit, "commits apply whole in number order")?;
         self.deletions.retain_acceptances(&self.last, &mut snapshot);
         self.deletions.durable(&snapshot)?;
+        let allow_overdrafts = snapshot.budgets_off || self.budgets_were_off;
         for task in snapshot.tasks.values() {
             let before = self.last.tasks.get(&task.number);
             settings::task(before.map(Deref::deref), task, snapshot.newest)?;
@@ -709,12 +714,12 @@ impl Referee {
                         && task.scope.descendants == 0
                         && task.scope.depth == 0
                 } else {
-                    project.is_some_and(|scope| self.within(&task.scope, scope))
+                    project.is_some_and(|scope| self.within(&task.scope, scope, snapshot.budgets_off))
                 };
                 require(
                     project_authority
-                        && self.within(&task.scope, &self.policy.deployment)
-                        && source.is_some_and(|scope| self.within(&task.scope, scope)),
+                        && self.within(&task.scope, &self.policy.deployment, snapshot.budgets_off)
+                        && source.is_some_and(|scope| self.within(&task.scope, scope, snapshot.budgets_off)),
                     Promise::Authority,
                     format_args!("task {} exceeds policy or its authority source", task.number),
                 )?;
@@ -753,7 +758,15 @@ impl Referee {
             require(task.budget <= task.scope.budget, Promise::Authority, "allotment exceeds spend authority")?;
             let total = task.spent.checked_add(task.spent_below).and_then(|sum| sum.checked_add(task.reserved));
             require(
-                total.is_some_and(|total| total <= task.budget) && task.run_reserved <= task.reserved,
+                total.is_some_and(|total| {
+                    total <= task.budget
+                        || snapshot.budgets_off
+                        // A reserved run can still spend, and ended delegates can still post their spend.
+                        || allow_overdrafts && before.is_some_and(|row| {
+                            task.reserved <= row.reserved
+                                && task.spent.saturating_sub(row.spent) <= row.reserved - task.reserved
+                        })
+                }) && task.run_reserved <= task.reserved,
                 Promise::Spend,
                 format_args!("task {} overdraws its durable allotment", task.number),
             )?;
@@ -786,7 +799,7 @@ impl Referee {
                 spent
                     .checked_add(*below)
                     .and_then(|sum| sum.checked_add(*reserved))
-                    .is_some_and(|total| total <= *budget),
+                    .is_some_and(|total| allow_overdrafts || total <= *budget),
                 Promise::Spend,
                 "a funding period or person pool overdraws its allotment",
             )?;
@@ -876,6 +889,7 @@ impl Referee {
         self.deletions.retire_receipts(&self.last, &snapshot, &mut self.seen);
         positions::check(&self.last, &snapshot)?;
         self.commit = number;
+        self.budgets_were_off = allow_overdrafts;
         for compound in self.compounds.values_mut() {
             compound.durable(number, &snapshot);
         }
@@ -1186,16 +1200,22 @@ impl Referee {
                     Promise::Spend,
                     "claimed lost-turn credit has no independent worker evidence",
                 )?;
-                require(
-                    self.last
-                        .tasks
-                        .get(&task)
-                        .map(|row| row.budget)
-                        .or_else(|| self.ended_budgets.get(&task).copied())
-                        .is_some_and(|budget| budget.checked_add(lost_bound).is_some_and(|maximum| spent <= maximum)),
-                    Promise::Spend,
-                    "independent spend exceeds budget plus lost unacknowledged turns",
-                )?;
+                let budget =
+                    self.last.tasks.get(&task).map(|row| row.budget).or_else(|| self.ended_budgets.get(&task).copied());
+                // A task can outspend its allotment, but not the sum of its independently
+                // observed run reservations. Lost turns already count against those runs.
+                let fits = if self.budgets_were_off {
+                    let assigned: u128 = self
+                        .assigned
+                        .iter()
+                        .filter(|((number, _), _)| *number == task)
+                        .map(|(_, budget)| u128::from(*budget))
+                        .sum();
+                    budget.is_some() && u128::from(spent) <= assigned
+                } else {
+                    budget.is_some_and(|budget| budget.checked_add(lost_bound).is_some_and(|maximum| spent <= maximum))
+                };
+                require(fits, Promise::Spend, "independent spend exceeds its allotment or run reservations")?;
             }
             Observed::Read { resource, state, at } => {
                 self.reads.insert(resource, (state, at));

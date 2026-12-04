@@ -19,6 +19,30 @@ fn the_accept_confirmation_says_what_it_grants_costs_and_leaves_in_the_pool() {
     }
 }
 #[test]
+fn accept_confirmation_keeps_the_decision_without_budget_facts() {
+    let mut root = root(ActKind::Accept, Admission::Allowed);
+    open(&mut root, ActKind::Accept);
+    for (budgets, funds) in [(c::Budgets::On, true), (c::Budgets::Off, false)] {
+        fixtures::set_fixture_budgets(&mut root, budgets);
+        for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+            let tree = view.tree();
+            let dialog =
+                super::chat::named_position(tree.nodes(), Role::Dialog, Some(b"Accept this proposal?")).unwrap();
+            let sheet = super::inbox::subtree(tree, dialog);
+            let said = fixtures::nodes_text(sheet);
+            assert!(contains(&said, b"Make a goal"));
+            for fact in [b"Budget".as_slice(), b"Funding needed: 5", b"Funding left: 20", b"Funding after: 15", b"pool"]
+            {
+                assert_eq!(contains(&said, fact), funds, "{fact:?}");
+            }
+            for name in [b"Accept".as_slice(), b"Not yet"] {
+                assert!(super::chat::named_position(sheet, Role::Button, Some(name)).is_some());
+            }
+        }
+    }
+}
+
+#[test]
 fn rejecting_says_so_with_its_reason_before_it_is_sent() {
     let mut root = root(ActKind::Reject, Admission::Allowed);
     press(&mut root, Act::CardWords { object: ObjectKey::Proposal(PROPOSAL), words: Box::from(*b"Too costly") });

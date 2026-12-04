@@ -55,7 +55,7 @@ pub fn fixture_watched(
     filter: d::address::Filter,
     title: Option<&[u8]>,
 ) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
-    fixture_classes(words, cut, count, more, filter, title, None)
+    fixture_role(words, cut, count, more, filter, title, false, 2)
 }
 
 /// Read needs, with their inbox row bounds delivered on the standing watch.
@@ -90,40 +90,26 @@ pub fn bounded_needs(words: &str, title: &[u8], bounds: &[Option<c::waits::Bound
     root
 }
 
-#[must_use]
-pub fn fixture_classes(
-    words: &str,
-    cut: bool,
-    count: u32,
-    more: bool,
-    filter: d::address::Filter,
-    title: Option<&[u8]>,
-    classes: Option<&temper_protocol_reaches::Classes>,
-) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
-    fixture_classes_role(words, cut, count, more, filter, title, classes, false, 2)
-}
-
 #[expect(clippy::too_many_arguments, reason = "the card fixture carries independent document and role rows")]
 #[must_use]
-pub fn fixture_classes_role(
+pub fn fixture_role(
     words: &str,
     cut: bool,
     count: u32,
     more: bool,
     filter: d::address::Filter,
     title: Option<&[u8]>,
-    classes: Option<&temper_protocol_reaches::Classes>,
     owner: bool,
     projects: u32,
 ) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
-    fixture_with_task(words, cut, count, more, filter, title, classes, owner, projects, None, None)
+    fixture_with_task(words, cut, count, more, filter, title, owner, projects, None, None)
 }
 
 #[must_use]
 pub fn with_task(task: c::Task, filter: d::address::Filter) -> d::Domain {
     let title = task.chip.title.clone();
     let (mut root, _, decided) =
-        fixture_with_task(QUESTION, false, 1, false, filter, Some(title.bytes()), None, false, 2, Some(&task), None);
+        fixture_with_task(QUESTION, false, 1, false, filter, Some(title.bytes()), false, 2, Some(&task), None);
     deliver_asked(&mut root, decided, None);
     root
 }
@@ -138,7 +124,6 @@ pub fn from_home(count: u32, more: bool, message: u64) -> d::Domain {
         more,
         d::address::Filter::ALL,
         None,
-        None,
         false,
         2,
         None,
@@ -151,7 +136,7 @@ pub fn from_home(count: u32, more: bool, message: u64) -> d::Domain {
 #[expect(
     clippy::too_many_arguments,
     clippy::too_many_lines,
-    reason = "the fixture delivers independent question, task and class documents"
+    reason = "the fixture delivers independent question and task documents"
 )]
 fn fixture_with_task(
     words: &str,
@@ -160,13 +145,12 @@ fn fixture_with_task(
     more: bool,
     filter: d::address::Filter,
     title: Option<&[u8]>,
-    classes: Option<&temper_protocol_reaches::Classes>,
     owner: bool,
     projects: u32,
     document: Option<&c::Task>,
     from_home: Option<c::ObjectKey>,
 ) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
-    let (mut root, me_watch, _, _, _, _, _, standing, _) = f::root_at_with_classes(
+    let (mut root, me_watch, _, _, _, _, _, standing) = f::root_at_with_values(
         Address::Settings { project: f::PROJECT },
         &limits(),
         b"Shop",
@@ -175,7 +159,6 @@ fn fixture_with_task(
         None,
         Some(&[]),
         true,
-        classes,
     );
     if owner || projects == 1 {
         let mut me = root.pages().me(root.client()).unwrap().clone();
@@ -435,7 +418,8 @@ pub fn decisions_delivered(
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: w::ReachDial::AsSet,
+                words: Box::default(),
             },
             facts: Some(w::DecidedTask { title: b"Decided task".as_slice().into(), milestone: None, ended: None }),
             answered: None,
@@ -881,30 +865,15 @@ pub fn check_size(tree: &skein_ui::Tree, words: &str, files: &str) {
 }
 
 #[must_use]
-pub fn stop_root(owner: bool, set: bool) -> d::Domain {
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
-    let classes = if set {
-        Classes {
-            items: Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None }]),
-            sets: Box::new([PathSet {
-                number: 1,
-                name: b"protocol core".as_slice().into(),
-                patterns: Box::new([b"src/**".as_slice().into(), b"wire/**".as_slice().into()]),
-            }]),
-        }
-    } else {
-        Classes::stock()
-    };
-    let (mut root, _, watch) = fixture_classes_role(
+pub fn asked_root() -> d::Domain {
+    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
+    let (mut root, _, watch) = fixture_watched(
         QUESTION,
         false,
         1,
         false,
         d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
         None,
-        Some(&classes),
-        owner,
-        2,
     );
     deliver_asked(
         &mut root,
@@ -912,11 +881,12 @@ pub fn stop_root(owner: bool, set: bool) -> d::Domain {
         Some(Reach {
             kind: Kind::Implementation,
             class: Class::Ask,
-            reason: if set { Reason::Set(1) } else { Reason::Kind },
+            reason: Reason::Kind,
             under: 0,
-            sets: u8::from(set),
-            matched: u8::from(set),
-            away: false,
+            sets: 0,
+            matched: 0,
+            dial: temper_protocol_reaches::Dial::AsSet,
+            words: None,
         }),
     );
     root

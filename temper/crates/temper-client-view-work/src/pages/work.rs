@@ -297,7 +297,7 @@ pub(crate) fn card_view(
     let reason = match &card.attention {
         Some(attention) => {
             b.style(look::WORK_ATTENTION);
-            crate::shared::attention::reason(attention, words, times)
+            crate::shared::attention::reason(attention, words, times, crate::shared::budgets(root))
         }
         None => None,
     };
@@ -357,7 +357,7 @@ fn goal(
             parts.push(FromPart::Plain(way)).expect("way and budget");
         }
         let numbers = line.budget.numbers;
-        if numbers.budget > 0 {
+        if super::budgets(root.pages().me(root.client())) == c::Budgets::On && numbers.budget > 0 {
             parts
                 .push(FromPart::Plain(
                     words.say(Word::GoalSpent, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]),

@@ -307,11 +307,10 @@ settings, changed as any setting is.
   view's variant stays declared on the wire, sent by nothing, since a
   variant has no tombstone (skein's `docs/design/data/codec/README.md`,
   3).
-- **A project with no kind 8** still has Agents review's table, the
-  stock's kind 8 (`stock-settings.md`, 1;
-  `../../domain/forge/attention.md`, 6), no longer named for a preset. A
-  table no reader but a preset's needs goes with it, unless a stored or
-  wire form names it.
+- **A project whose `.temper/` names no classes** has Agents review's
+  table, the stock's (`../../domain/forge/attention.md`, 6), no longer
+  named for a preset. A table no reader but a preset's needs goes with
+  it, unless a stored or wire form names it.
 - **The pages:** How work runs draws what it drew for a project that
   runs no stock way (`../../client/pages/settings-workflow.md`, 1, *With
   no stock way*); Ask temper's page and How work runs' menu draw no

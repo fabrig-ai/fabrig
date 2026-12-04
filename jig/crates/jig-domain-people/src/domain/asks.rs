@@ -82,6 +82,7 @@ fn valid_scope(scope: ApplicationScope, op: &Op) -> bool {
         | Op::Restore { .. }
         | Op::ChangeSettings { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::MakeProject { .. }
         | Op::ReissueService { .. } => scope == ApplicationScope::Deployment,
         Op::Seen { .. }
@@ -250,6 +251,7 @@ fn valid_op(limits: &Limits, scope: ApplicationScope, op: &Op) -> bool {
         | Op::ChangeSettings { .. }
         | Op::PauseWorker { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Application { .. }
         | Op::AccountSignIn { .. }
         | Op::AccountSignOut { .. }
@@ -399,6 +401,7 @@ fn invalid_op(limits: &Limits, op: &Op) -> Refusal {
         | Op::ChangeSettings { .. }
         | Op::PauseWorker { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::AccountChange { .. }
         | Op::Propose { proposed: Proposed::Amend { .. } | Proposed::Settings { .. }, .. } => LimitKind::Words,
         Op::Talk { task, words, .. }

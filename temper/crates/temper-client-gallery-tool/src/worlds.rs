@@ -1020,17 +1020,8 @@ fn world_in_layout(
                             family_page(&mut root, read, wire::limit_holds_answer(&answer), &mut out);
                         }
                         v1::Read::Setting(setting) => {
-                            let bytes = settings.and_then(|name| {
-                                if setting.kind == 8
-                                    && !matches!(
-                                        name,
-                                        "how-approve" | "how-reaches" | "how-rules" | "how-rules-card" | "how-team"
-                                    )
-                                {
-                                    return None;
-                                }
-                                Some(settings_bytes(name, setting.kind))
-                            });
+                            assert_ne!(setting.kind, 8, "the client must not read classes as a setting");
+                            let bytes = settings.map(|name| settings_bytes(name, setting.kind));
                             let value = v1::SettingAnswer {
                                 areas_from: None,
                                 combine_from: None,
@@ -1111,6 +1102,26 @@ fn world_in_layout(
                     )
                     .expect("gallery forge watch");
                     let subject = match &watching.watch {
+                        w::Watch::Dial => {
+                            step(
+                                &mut root,
+                                Event::Client {
+                                    event: jig_client::Event::Up {
+                                        up: jig_client::Up::FamilyDelivered {
+                                            watch,
+                                            record: jig_client::Family {
+                                                family: wire::FORGE,
+                                                version: wire::CLIENT_VERSION,
+                                                bytes: wire::dials(&w::Dials { rows: List::with_capacity(0) }),
+                                            },
+                                            digest: [0; 32],
+                                        },
+                                    },
+                                },
+                                &mut out,
+                            );
+                            continue;
+                        }
                         w::Watch::Devices => {
                             told_devices(&mut root, watch, &mut out);
                             continue;
@@ -1214,8 +1225,7 @@ fn world_in_layout(
                             continue;
                         }
                         w::Watch::Change(subject) => subject,
-                        w::Watch::Away
-                        | w::Watch::Landing(_)
+                        w::Watch::Landing(_)
                         | w::Watch::Landings(_)
                         | w::Watch::Follows(_)
                         | w::Watch::Decided(_)
@@ -2055,6 +2065,8 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
         | c::Read::Spend { .. }
         | c::Read::Project { .. }
         | c::Read::Waits { .. }
+        | c::Read::Processes { .. }
+        | c::Read::Output { .. }
         | c::Read::Deployment => None,
     }
 }
@@ -4309,6 +4321,7 @@ fn base_frame(person: &str, project: &str) -> c::Me {
         redirect_bytes: 4096,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: jig_client::contract::Budgets::On,
     }
 }
 #[expect(clippy::too_many_lines, reason = "the gallery's base task spells out every specification field")]
@@ -4381,6 +4394,7 @@ fn base_task(number: u64, title: &str) -> c::Task {
         wait_count: 0,
         received: List::with_capacity(0),
         received_count: 0,
+        output: None,
         goal: None,
         priority: None,
         lineage_chips: List::with_capacity(0),
@@ -5010,15 +5024,9 @@ pub(super) fn sample_now(world: World, name: &str) -> Wall {
         name if name.starts_with("chat-work-") || name == "agent-work" || name == "role-talk" => {
             Wall::from_nanos(chat_work::AT + 60_000_000_000)
         }
-        "home-morning"
-        | "home-decided"
-        | "needs-decided"
-        | "needs-decided-project"
-        | "home-away"
-        | "home-away-one"
-        | "home-away-overturned"
-        | "home-away-quiet" => Wall::from_nanos(1_792_483_440_000_000_000),
-        "rail-away-on" | "rail-away-off" => Wall::from_nanos(1_792_479_840_000_000_000),
+        "home-morning" | "home-decided" | "needs-decided" | "needs-decided-project" => {
+            Wall::from_nanos(1_792_483_440_000_000_000)
+        }
         name if name.starts_with("goal-") => goal_wall(world, 0),
         "changes" | "changes-one" | "changes-empty" => offset(Reference, -173),
         "changes-landed-only" => offset(Reference, 2),
@@ -5080,14 +5088,11 @@ pub(super) fn changes_world(name: &str) -> Domain {
                     &mut out,
                 );
             }
-            Down::Read { read, what: Readable::Family { record, .. } } => {
+            Down::Read { what: Readable::Family { record, .. }, .. } => {
                 if let v::Read::Setting(setting) =
-                    &wire::decode_reading(&record.bytes, &v::CEILINGS).expect("gallery setting read").read
+                    wire::decode_reading(&record.bytes, &v::CEILINGS).expect("gallery read").read
                 {
-                    match setting.kind {
-                        8 => project_classes(&mut root, read, &mut out),
-                        _ => panic!("gallery setting read"),
-                    }
+                    panic!("unexpected gallery setting read: {}", setting.kind);
                 }
             }
             Down::Read { .. }
@@ -5102,29 +5107,6 @@ pub(super) fn changes_world(name: &str) -> Domain {
     assert!(out.is_empty(), "changes sample settled");
     root
 }
-pub(super) fn project_classes(root: &mut Domain, read: Token, out: &mut Queue<Request>) {
-    use temper_client_protocol_wire::{self as wire, v1 as v};
-    let value = v::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: None,
-        value: None,
-    };
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family { family: FORGE, record: Some(wire::setting_answer(&value)) },
-                },
-            },
-        },
-        out,
-    );
-}
-
 fn changes_origin(
     task: u64,
 ) -> (Option<temper_client_protocol_wire::v1::ChangeFrom>, Option<temper_client_protocol_wire::v1::ChangeFrom>) {
@@ -5278,33 +5260,12 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
     })
 }
 
-/// Settings' delivered kinds 6, 7 and 8 (temper/docs/design/client/web/gallery.md, 2).
+/// Settings' live question route (temper/docs/design/client/web/gallery.md, 2).
 fn settings_bytes(name: &str, kind: u32) -> Box<[u8]> {
     use temper_client_protocol_wire::v1 as v;
-    if kind == 8 {
-        use temper_protocol_reaches::{Classes, classes_record};
-        if matches!(name, "how-reaches" | "how-rules" | "how-rules-card") {
-            return ways::reaches_setting(name);
-        }
-        let classes = classes_record(&if name == "how-team" { Classes::stock() } else { Classes::default() })
-            .expect("project classes");
-        let mut writer = skein_lib::Writer::new(
-            usize::try_from(classes.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                .expect("classes bytes"),
-        );
-        classes.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
-        writer.finish()
-    } else {
-        assert_eq!(kind, 6);
-        let route = if name == "settings-all-hidden" { v::QuestionsRoute::None } else { v::QuestionsRoute::Up };
-        let questions = v::ProjectQuestions { route };
-        let mut writer = skein_lib::Writer::new(
-            usize::try_from(questions.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                .expect("questions bytes"),
-        );
-        questions.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured questions");
-        writer.finish()
-    }
+    assert_eq!(kind, 6);
+    let route = if name == "settings-all-hidden" { v::QuestionsRoute::None } else { v::QuestionsRoute::Up };
+    v::ProjectQuestions { route }.encode(&v::CEILINGS).expect("questions fit")
 }
 pub(super) fn settings_world(name: &str) -> Domain {
     let (root, _) = world_in_layout(
@@ -5660,80 +5621,9 @@ fn chat_activity() -> c::ActivityPage {
     c::ActivityPage { rows, before: None, after: None, cut: false }
 }
 
-/// Away's watch supplies the row, while the request's answer supplies its toast (client/web/gallery.md, 2).
-pub(super) fn away_record(on: bool) -> Box<[u8]> {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    let wall = sample_now(FirstRun { step: 7 }, "rail-away-on");
-    let until = temper_client_domain::forge::away::next_eight(wall, 0);
-    let row = w::AwayRow {
-        project: PROJECT,
-        since: wall.as_nanos(),
-        until: Some(until.as_nanos()),
-        landed: 0,
-        main: 0,
-        off: if on { None } else { Some(wall.as_nanos()) },
-    };
-    wire::aways(&w::Aways { rows: List::from_boxed(Box::new([row])) })
-}
-pub(super) fn rail_away_toggle(root: &mut Domain, watch: Token, on: bool) {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    let mut out = Queue::uncapped();
-    temper_client_domain::step(
-        root,
-        &skein_lib::Env {
-            now: skein_lib::Time::ZERO,
-            wall: sample_now(FirstRun { step: 7 }, "rail-away-on"),
-            limits: limits(),
-        },
-        Event::Act {
-            action: temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Away(
-                temper_client_domain::pages::away::Act::Toggle { project: PROJECT },
-            )),
-        },
-        &mut out,
-    );
-    let attempt = sample_attempt(root, &mut out);
-    sample_forge_answer(root, attempt, w::Outcome::Away, &mut out);
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::FamilyDelivered {
-                    watch,
-                    record: jig_client::Family {
-                        family: wire::FORGE,
-                        version: wire::CLIENT_VERSION,
-                        bytes: away_record(on),
-                    },
-                    digest: [0; 32],
-                },
-            },
-        },
-        &mut out,
-    );
-}
-
-/// Away's hand-made Home deliveries (client/web/gallery.md, 2).
-pub(super) fn home_away_record(name: &str) -> Box<[u8]> {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
-    let now = sample_now(FirstRun { step: 7 }, name).as_nanos();
-    let minute = 60_000_000_000;
-    let row = w::AwayRow {
-        project: PROJECT,
-        since: now - 534 * minute,
-        until: None,
-        landed: 0,
-        main: 0,
-        off: if name == "home-away-one" { Some(now - minute) } else { None },
-    };
-    if matches!(name, "home-decided" | "needs-decided" | "needs-decided-project") {
-        return wire::aways(&w::Aways { rows: List::with_capacity(0) });
-    }
-    wire::aways(&w::Aways { rows: List::from_boxed(Box::new([row])) })
-}
-pub(super) fn home_away_status() -> temper_client_protocol_wire::v1::ProjectStatus {
+pub(super) fn decided_status() -> temper_client_protocol_wire::v1::ProjectStatus {
     use temper_client_protocol_wire::v1 as w;
-    let now = sample_now(FirstRun { step: 7 }, "home-away").as_nanos();
+    let now = sample_now(FirstRun { step: 7 }, "home-decided").as_nanos();
     let lede = "first-run-projects stopped at 05:50 for funds, which always wait for you. welcome-stall landed its fix in temper serve.";
     w::ProjectStatus {
         project: PROJECT,
@@ -5764,7 +5654,7 @@ pub(super) fn home_away_status() -> temper_client_protocol_wire::v1::ProjectStat
         }),
     }
 }
-pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
+pub(super) fn decided_decisions(name: &str, project: u32) -> Box<[u8]> {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let now = sample_now(FirstRun { step: 7 }, name).as_nanos();
     let mut rows = List::with_capacity(4);
@@ -5802,16 +5692,10 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
             "A wording choice inside the task’s spec.",
         ),
     ] {
-        if name == "home-away-quiet" {
-            continue;
-        }
         if matches!(name, "home-decided" | "needs-decided-project") && number != 1 && number != 4 {
             continue;
         }
         if name == "needs-decided" && ((project == 1 && number != 1) || (project == 2 && number != 4)) {
-            continue;
-        }
-        if name == "home-away-one" && number != 1 {
             continue;
         }
         rows.push(w::Decision {
@@ -5823,7 +5707,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
             question: question.as_bytes().into(),
             took: took.as_bytes().into(),
             why: why.as_bytes().into(),
-            overturned: name == "home-away-overturned" && number == 2,
+            overturned: false,
             reach: w::Reach {
                 kind: match number {
                     3 => w::ReachKind::Retry,
@@ -5835,7 +5719,8 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: number != 4,
+                dial: if number == 4 { w::ReachDial::AsSet } else { w::ReachDial::HandsOff },
+                words: Box::default(),
             },
             facts: Some(w::DecidedTask {
                 title: match task {
@@ -5845,11 +5730,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                 }
                 .into(),
                 milestone: None,
-                ended: if name == "home-away-one" || (name == "home-away-overturned" && task == 103) {
-                    Some(w::DecidedEnd { at: now - 292 * 60_000_000_000, done: true })
-                } else {
-                    None
-                },
+                ended: None,
             }),
             answered: None,
         })
@@ -5858,7 +5739,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
     wire::decisions(&w::Decisions { project, rows, asked: List::with_capacity(0), cut: false })
 }
 
-fn home_away_step(root: &mut Domain, name: &str, event: Event, out: &mut Queue<Request>) {
+fn decided_step(root: &mut Domain, name: &str, event: Event, out: &mut Queue<Request>) {
     temper_client_domain::step(
         root,
         &skein_lib::Env { now: skein_lib::Time::ZERO, wall: sample_now(FirstRun { step: 7 }, name), limits: limits() },
@@ -5867,10 +5748,10 @@ fn home_away_step(root: &mut Domain, name: &str, event: Event, out: &mut Queue<R
     );
 }
 /// Show decision facts at the sample's wall.
-pub(super) fn home_away_deliveries(root: &mut Domain, watch: Token, name: &str, project: u32) {
+pub(super) fn decided_deliveries(root: &mut Domain, watch: Token, name: &str, project: u32) {
     use jig_client::Up;
     let mut out = Queue::uncapped();
-    home_away_step(
+    decided_step(
         root,
         name,
         Event::Client {
@@ -5880,7 +5761,7 @@ pub(super) fn home_away_deliveries(root: &mut Domain, watch: Token, name: &str, 
                     record: jig_client::Family {
                         family: FORGE,
                         version: temper_client_protocol_wire::CLIENT_VERSION,
-                        bytes: home_away_decisions(name, project),
+                        bytes: decided_decisions(name, project),
                     },
                     digest: [0; 32],
                 },

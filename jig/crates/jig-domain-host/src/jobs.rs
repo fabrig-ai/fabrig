@@ -168,17 +168,21 @@ pub(crate) fn reported(domain: &mut Hub, env: &Env<Limits>, event: FromJob, out:
     let id = Id::from_token(owner);
     let Some(entry) = domain.hosted.get_mut(id) else { return };
     let Some(job) = &mut entry.job else { return };
+    if let FromJob::Output { process, at, part, .. } = event {
+        match job.state {
+            State::Preparing { .. } | State::Cancelling { .. } | State::Running { gone: false, .. } => {
+                let names = Names { owner, run: entry.run, attempt: entry.attempt };
+                job.output.told(process, at, part, domain.output_room_bytes, names, out);
+            }
+            State::Running { gone: true, .. } | State::AwaitingOutput(_) | State::Closed => {}
+        }
+        return;
+    }
     match &mut job.state {
         State::Running { workspace, started, ending, gone, delivering } => {
             match event {
                 FromJob::Started { .. } => *started = true,
-                FromJob::Output { process, at, part, .. } => {
-                    if !*gone {
-                        let names = Names { owner, run: entry.run, attempt: entry.attempt };
-                        job.output.told(process, at, part, domain.output_room_bytes, names, out);
-                    }
-                    return;
-                }
+                FromJob::Output { .. } => unreachable!("output can report during preparation"),
                 FromJob::StartRefused { why, .. } => {
                     if ending.is_none() {
                         *ending = Some(Ending::Refused { why: tail(why, &env.limits) });

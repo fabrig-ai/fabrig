@@ -35,7 +35,6 @@ fn rail_facts(rng: &mut Rng) -> rail::Facts {
         members: maybe_count(rng),
         standing_roles: maybe_count(rng),
         asking: rng.chance(500),
-        away: rng.chance(500),
         beginning: rng.chance(500),
     }
 }
@@ -51,7 +50,6 @@ fn rail_oracle(facts: &rail::Facts) -> rail::Parts {
         team: facts.members.is_some_and(|count| count > 1) || facts.standing_roles.is_some_and(|count| count > 0),
         ask: facts.asking,
         how: true,
-        away: facts.away,
         new: rail::New::Change,
     };
     if facts.beginning {
@@ -372,7 +370,7 @@ fn check_shown(filters: &work::Filters, seed: u64) {
 
 fn sweep(seed: u64) {
     let mut rng = Rng::new(seed);
-    let mut rail = rail_facts(&mut rng);
+    let rail = rail_facts(&mut rng);
     check_rail(&rail, seed);
     let now = wall(&mut rng);
     let facts = work_facts(&mut rng, now);
@@ -380,28 +378,13 @@ fn sweep(seed: u64) {
     let oracle = Oracle::new(&facts);
     let before = work::place(&facts, now);
     oracle.check(&before, now, seed);
-    // Away is shown by the classes or an on Away row, independently of Work filters.
-    let classes_ask = rng.chance(500);
-    let away_on = rng.chance(500);
-    let mut revisions = Vec::new();
     check_shown(&before.filters, seed);
-    for away in [rail.away, classes_ask || away_on] {
-        rail.away = away;
-        revisions.push(check_rail(&rail, seed));
-    }
-    let [old, new] = revisions.as_slice() else { panic!("two settings revisions") };
-    assert_eq!(
-        (old.needs_you, old.work, old.how, old.ask, old.all_projects, old.team),
-        (new.needs_you, new.work, new.how, new.ask, new.all_projects, new.team),
-        "seed {seed}: a settings move preserves the rail's independent entries"
-    );
-    assert_eq!(rail::tabs(old), rail::tabs(new), "seed {seed}: a settings move preserves the phone's tabs");
     assert_eq!(work::place(&facts, now), before, "seed {seed}: settings never hide a live item under All");
     assert_eq!(facts, saved, "seed {seed}: placement preserves its facts");
 }
 
 #[test]
-fn parts_and_live_work_survive_random_settings_moves() {
+fn parts_and_live_work_follow_their_facts() {
     for seed in 1..=SEEDS {
         // sweep has no input but this seed; replay a failure with sweep(seed) alone.
         eprintln!("seed {seed}: rail and Work sweep");

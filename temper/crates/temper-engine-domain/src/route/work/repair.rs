@@ -190,17 +190,18 @@ fn narrow_change(
 pub(in crate::route) fn funded(
     delegate: jig_domain_core::Delegate,
     context: &tasks::DelegationContext,
+    budgets: jig_domain_contract::settings::Budgets,
 ) -> Result<jig_domain_core::Delegate, Box<[u8]>> {
     if delegate.budget == super::people::Budget::Named {
         return Ok(delegate);
     }
     let spend = match delegate.executor {
-        tasks::Executor::Agent { .. } => match super::super::goal::goal_spend(context) {
+        tasks::Executor::Agent { .. } => match super::super::goal::goal_spend(context, budgets) {
             Ok(spend) => spend,
             Err(why) => return Err(why.words()),
         },
         tasks::Executor::Procedure { .. } => {
-            match temper_engine_domain_procedures::change::change_batch_spend(context, 1) {
+            match temper_engine_domain_procedures::change::change_batch_spend(context, 1, budgets) {
                 Ok(spend) => spend,
                 Err(why) => return Err(role_words(why)),
             }

@@ -19,7 +19,7 @@ fn unclaimed_review() -> (World, u64) {
 }
 
 fn spent_review() -> (World, u64, u64) {
-    let (mut world, reviewer, _) = review_world();
+    let (mut world, reviewer, _) = review_in(review_fixture().with_budgets_on());
     let spent = live_task(&world, reviewer.task).numbers.budget;
     world.send(protocol::turn(CHANNEL, reviewer.task, reviewer.attempt, 1, spent, None, b"review budget consumed"));
     let event = world.protocol.answer(

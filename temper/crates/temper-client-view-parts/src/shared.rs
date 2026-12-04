@@ -1,5 +1,7 @@
 //! Words and data shared by the browser and TUI (temper/docs/design/client/tui/pages/README.md, Its words).
+//! Budget visibility follows temper/docs/design/client/pages/shared-behaviour.md, 1.
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 pub mod attention;
 mod cards;
 mod findings;
@@ -11,7 +13,7 @@ mod needs;
 mod question;
 mod reach;
 mod refusal;
-pub use reach::{allowed, object, offer, rule, why, why_words};
+pub use reach::{allowed, object, why, why_words};
 mod words;
 pub use cards::{DelegationLine, delegation_line, proposal_line, proposal_title};
 pub use lists::{Choice, Confirmation, chats, confirmation, efforts, list_head, models, speeds};
@@ -25,6 +27,15 @@ pub use words::{
     chat_heading_parts, chat_row_title, chat_state, closed_line, description, heading, hold_sentence, home_headline,
     joined_brief, need_line, note, offered, only_title, row_title, running, say, too_large_details,
 };
+
+/// Read the live switch; a reader without `me` sees no budget facts.
+#[must_use]
+pub fn budgets(root: &temper_client_domain::Domain) -> Budgets {
+    match root.pages().me(root.client()) {
+        Some(me) => me.budgets,
+        None => Budgets::Off,
+    }
+}
 
 /// Ready's first usable ACCOUNT and whether its source is a program
 /// (temper/docs/design/client/tui/box.md, Model's detail).

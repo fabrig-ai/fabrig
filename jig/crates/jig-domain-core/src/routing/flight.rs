@@ -503,6 +503,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::MetNotice { .. }
         | tasks::Event::Restore { .. }
         | tasks::Event::Check
+        | tasks::Event::ReleaseBudgetHolds
         | tasks::Event::Restored => None,
     }
 }

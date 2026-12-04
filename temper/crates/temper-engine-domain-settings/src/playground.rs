@@ -146,7 +146,7 @@ pub fn adopted(calls: &mut Calls, work: &mut Queue<Work>, token: Token, outcome:
             | forge::Answered::Make(_)
             | forge::Answered::SetUp(_)
             | forge::Answered::Device(_)
-            | forge::Answered::SetAway(_)
+            | forge::Answered::SetDial(_)
             | forge::Answered::Overturn(_)
             | forge::Answered::FileFinding(_)
             | forge::Answered::HandFinding(_)
@@ -240,6 +240,7 @@ pub fn acted(
         | people::Outcome::AccountRemoved { .. }
         | people::Outcome::SettingsChanged { .. }
         | people::Outcome::MovedToNewest { .. }
+        | people::Outcome::BudgetsSet { .. }
         | people::Outcome::Renamed { .. }
         | people::Outcome::ProjectMade { .. }
         | people::Outcome::ProjectRemoved { .. }

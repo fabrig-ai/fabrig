@@ -377,11 +377,11 @@ fn entry(
             );
         }
         if let Some(page) = &card.page
-            && let Some(title) = task_title(page)
+            && let Some(title) = entry_title(page, words)
         {
             b.open(Role::Text);
             b.run(Run::Plain, b" ");
-            b.run(Run::Plain, &crate::common::chat::row_title(title));
+            b.run(Run::Plain, &title);
             b.close();
         }
         b.close();
@@ -397,20 +397,21 @@ fn entry(
             return;
         }
         if crate::cards::proposal::settings(b, root, card, words, bindings, false) {
-            super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+            super::needs::why_line(b, root, words, needs::Need::Card(card));
             b.close();
             return;
         }
-        body(b, page, words);
+        let budgets = crate::shared::budgets(root);
+        body(b, page, words, budgets);
         crate::cards::proposal_reason(b, page);
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
-        if has_facts(page) {
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
+        if has_facts(page, budgets) {
             let proposal = crate::cards::proposal_has_rows(page);
             if !proposal {
                 b.open(Role::Slot);
                 b.style(look::DETAILS);
             }
-            crate::confirm::facts_at(b, page, words, rows, crate::cards::Place::Inbox);
+            crate::confirm::facts_at(b, page, words, rows, crate::cards::Place::Inbox, budgets);
             if !proposal {
                 b.close();
             }
@@ -425,7 +426,7 @@ fn entry(
         }
     } else if !update {
         crate::confirm::card_controls(b, root, card, words, bindings);
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
     } else if update && let Some(task) = source_task(card.object) {
         b.open(Role::Heading { level: 3 });
         b.style(look::TITLE);
@@ -437,7 +438,14 @@ fn entry(
     if !update && let Some(outcome) = root.pages().needs().refused(card.object) {
         crate::confirm::answer_refusal(b, words, outcome);
     }
+    super::ask::held_output(b, card, words, bindings);
     b.close();
+}
+fn entry_title(page: &ReadValue, words: &Words) -> Option<Box<[u8]>> {
+    if let ReadValue::Escalation(held) = page {
+        return Some(crate::common::chat::task_row_title(&held.task.chip, words));
+    }
+    Some(crate::common::chat::row_title(task_title(page)?))
 }
 fn group_kind(group: InboxGroup) -> (Word, skein_ui::Style) {
     match group {
@@ -452,14 +460,16 @@ fn group_kind(group: InboxGroup) -> (Word, skein_ui::Style) {
 }
 /// The owner's title alone in the browser, TN plus TITLE in the terminal.
 pub(crate) fn row_title(row: &InboxEntry, words: &Words) -> Box<[u8]> {
-    match row_task_title(row) {
-        Some(title) if words.shell == crate::words::Shell::Browser => crate::common::chat::row_title(title),
-        Some(title) => skein_lib::bytes::concat(&[
-            &words.say(Word::TaskWho, &[Hole::Number(row.task_number())]),
-            b" ",
-            &crate::common::chat::row_title(title),
-        ]),
-        None => words.say(Word::TaskWho, &[Hole::Number(row.task_number())]),
+    match &row.task {
+        TaskLink::Live(chip) | TaskLink::Retained { chip, .. } => {
+            let title = crate::common::chat::task_row_title(chip, words);
+            if words.shell == crate::words::Shell::Browser {
+                title
+            } else {
+                skein_lib::bytes::concat(&[&words.say(Word::TaskWho, &[Hole::Number(row.task_number())]), b" ", &title])
+            }
+        }
+        TaskLink::Stored { .. } => words.say(Word::TaskWho, &[Hole::Number(row.task_number())]),
     }
 }
 fn row_task_title(row: &InboxEntry) -> Option<&[u8]> {
@@ -526,7 +536,7 @@ fn row_entry(
     }
     b.close();
     if let Some(card) = card {
-        super::needs::why_line(b, root, words, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+        super::needs::why_line(b, root, words, needs::Need::Card(card));
     }
     control(
         b,
@@ -572,7 +582,7 @@ pub(crate) fn card_name(root: &Domain, object: ObjectKey, kind: Word, words: &Wo
         None => kind,
     }
 }
-fn has_facts(page: &ReadValue) -> bool {
+fn has_facts(page: &ReadValue, budgets: jig_client::contract::Budgets) -> bool {
     let proposal = match page {
         ReadValue::Proposal(_) => true,
         ReadValue::Task(task) => task.hold.is_some(),
@@ -588,6 +598,8 @@ fn has_facts(page: &ReadValue) -> bool {
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Ended(_)
         | ReadValue::Me(_)
@@ -600,7 +612,7 @@ fn has_facts(page: &ReadValue) -> bool {
         | ReadValue::Notes(_)
         | ReadValue::Deployment(_) => false,
     };
-    let decision = jig_client::facts::decision(Some(page), jig_client::contract::ActKind::Accept);
+    let decision = crate::cards::decision_facts(Some(page), jig_client::contract::ActKind::Accept, budgets);
     proposal || decision.dangerous || decision.effect.is_some() || !decision.funding.is_empty()
 }
 fn title(b: &mut Builder, value: &[u8]) {
@@ -611,7 +623,7 @@ fn title(b: &mut Builder, value: &[u8]) {
     b.text(Run::Plain, &value);
     b.close();
 }
-fn body(b: &mut Builder, page: &ReadValue, words: &Words) {
+fn body(b: &mut Builder, page: &ReadValue, words: &Words, budgets: jig_client::contract::Budgets) {
     match page {
         ReadValue::Words(message) => {
             text(b, Role::Paragraph, message.words.bytes());
@@ -627,20 +639,17 @@ fn body(b: &mut Builder, page: &ReadValue, words: &Words) {
         }
 
         ReadValue::Escalation(held) => {
-            title(b, held.task.chip.title.bytes());
-            if let Some(hold) = &held.task.hold
-                && hold.reason == jig_client::contract::HoldCategory::Budget
-            {
-                let numbers = held.task.budget.numbers;
+            title(b, &crate::common::chat::task_row_title(&held.task.chip, words));
+            if let Some(numbers) = crate::common::ask::funds(&held.task, budgets) {
                 text(
                     b,
                     Role::Paragraph,
                     &words.say(Word::NeedsFundsUsed, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]),
                 );
                 crate::cards::specification_words(b, &held.task.spec, words, false);
-                crate::cards::hold(b, held.task.chip.task, &hold.reason, words);
+                crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, words, budgets);
             } else {
-                text(b, Role::Paragraph, &crate::shared::hold_sentence(Some(&held.task), words));
+                text(b, Role::Paragraph, &crate::shared::hold_sentence(Some(&held.task), words, budgets));
                 crate::cards::specification_words(b, &held.task.spec, words, false);
             }
         }
@@ -663,6 +672,8 @@ fn body(b: &mut Builder, page: &ReadValue, words: &Words) {
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Me(_)
         | ReadValue::EndedPage(_)
@@ -794,6 +805,8 @@ fn arrival(page: &ReadValue, reply: bool) -> Option<skein_lib::Wall> {
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Me(_)
         | ReadValue::Turn(_)
@@ -843,6 +856,8 @@ fn update_body(b: &mut Builder, card: &Card, page: &ReadValue, words: &Words, bi
         | ReadValue::Revisions(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Project(_)
         | ReadValue::Me(_)
         | ReadValue::Turn(_)

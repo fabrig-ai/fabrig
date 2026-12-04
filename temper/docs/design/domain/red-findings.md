@@ -216,8 +216,9 @@ What waits is section 12.
     escalation E`, where an answered one holds it (`escalations.md`,
     section 5); else, for a task, the class, judged for its person as
     the act judges it, in Decided for you's words, `agents decide, then
-    tell you` where decided, `asks you, unless you're away` where `Ask`
-    asks, `asks you, even when away` otherwise, then the item that gave
+    tell you` where decided, `asks you, unless your dial is hands-off`
+    where `Ask` asks, `asks you, as your dial is hands-on` where the dial
+    moved a `Decide`, `asks you, whatever your dial` otherwise, then the item that gave
     it, `(routine repairs)`, `(work on findings)` or `(Asks: always)`;
     for a party, `you decide`.
   - `Attempts: A of R`, A its repair's attempts and R `repair_attempts`,

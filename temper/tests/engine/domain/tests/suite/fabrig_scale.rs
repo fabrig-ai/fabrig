@@ -47,7 +47,7 @@ fn stock_world() -> (World, core::settings::Defaults) {
     };
     let limits = box_limits();
     let stock = temper_engine_service_stock::stock::with_models(llm.models.clone(), limits.tasks.result_bytes);
-    let mut world = World::configured_stock_limits(&stock, &llm.models[0].model, &limits);
+    let mut world = World::configured_stock_limits(&stock, &llm.models[0].model, &limits).with_budgets_on();
     world.sign_in();
     (world, stock)
 }

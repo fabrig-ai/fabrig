@@ -453,6 +453,8 @@ impl Checks {
             ReadValue::Me(_)
             | ReadValue::Tasks(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::EndedPage(_)
             | ReadValue::Words(_)
             | ReadValue::Question(_)
@@ -574,6 +576,7 @@ fn decisions(ask: &Ask) -> Vec<(ObjectKey, ActKind)> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::Conclude { .. }

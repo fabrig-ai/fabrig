@@ -1,7 +1,7 @@
 //! Whole job stories with the real root, hub, capability and checkout, and
 //! the fake disk and forge (temper/docs/design/domain/worker/jobs.md).
 
-use jig_domain_link::{JobBound, JobKind};
+use jig_domain_link::{JobBound, JobKind, Output, OutputEnding, OutputPipe};
 use std::collections::VecDeque;
 
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
@@ -10,7 +10,7 @@ use temper_fake_checkout::{
     git::{Remote, Tree},
 };
 use temper_worker_checkout_world::{forge::Forge, translate};
-use temper_worker_domain::{Domain, Event, Request, checkout::git, host, tooling, wire};
+use temper_worker_domain::{Domain, Event, ProcessOutput, Request, checkout::git, host, tooling, wire};
 
 const RUN: Token = Token::new(81);
 const ATTEMPT: Token = Token::new(13);
@@ -32,6 +32,7 @@ pub enum Case {
 pub struct Report {
     pub kinds: Box<[JobBound]>,
     pub answer: Option<host::JobEnding>,
+    pub output: Vec<Output>,
     pub tree: Tree,
     pub pushes: u32,
     pub kills: u32,
@@ -71,6 +72,8 @@ pub(super) struct World {
     pub(super) message_reads: Vec<git::Commit>,
     pub(super) cut_message: bool,
     pub(super) pre_merge_trees: Option<git::Trees>,
+    pub(super) pre_merge_fails: bool,
+    pub(super) take_output: bool,
     pub(super) prepare_hooks: Option<PrepareHooks>,
     pub(super) workspace: Option<Token>,
     pub(super) write_link: Option<Box<[u8]>>,
@@ -122,6 +125,8 @@ impl World {
             message_reads: Vec::new(),
             cut_message: false,
             pre_merge_trees: None,
+            pre_merge_fails: false,
+            take_output: true,
             prepare_hooks: None,
             workspace: None,
             write_link: None,
@@ -134,6 +139,7 @@ impl World {
             report: Report {
                 kinds: Box::new([]),
                 answer: None,
+                output: Vec::new(),
                 tree: Tree::new(),
                 pushes: 0,
                 kills: 0,
@@ -144,6 +150,23 @@ impl World {
 
     pub(super) fn event(&mut self, event: Event) -> Result<(), String> {
         self.owed.push_back(event);
+        self.drive()
+    }
+
+    pub(super) fn clock(&mut self, now: Time) -> Result<(), String> {
+        self.env.now = now;
+        if self.domain.is_due(now) {
+            temper_worker_domain::fire(&mut self.domain, &self.env, &mut self.out);
+        }
+        self.drive()
+    }
+
+    pub(super) fn take_last_output(&mut self) -> Result<(), String> {
+        let output = self.report.output.last().expect("a record waiting for the engine").number;
+        self.event(Event::Link(host::LinkDown::OutputKept { run: RUN, attempt: ATTEMPT, output }))
+    }
+
+    fn drive(&mut self) -> Result<(), String> {
         for _ in 0..128 {
             while let Some(request) = self.out.pop() {
                 self.report.trace.push(format!("<- {request:?}"));
@@ -208,9 +231,22 @@ impl World {
             }
             PreMerge::Run { at, kind, head, base, .. } => {
                 let Some(hooks) = &mut self.prepare_hooks else {
+                    if self.pre_merge_fails {
+                        return PreMergeAnswer::Ran {
+                            trees: None,
+                            note: PreMergeNote::Said {
+                                text: b"hook `.temper/hooks/pre-merge`: exit 2".as_slice().into(),
+                                stderr: b"pre-merge failed".as_slice().into(),
+                            },
+                        };
+                    }
                     return PreMergeAnswer::Ran {
-                        trees: Some(self.pre_merge_trees.expect("a fake hook has three staged trees")),
-                        note: note(b"replayed the split"),
+                        trees: self.pre_merge_trees,
+                        note: note(if self.pre_merge_trees.is_some() {
+                            b"replayed the split"
+                        } else {
+                            b"pre-merge ran"
+                        }),
                     };
                 };
                 hooks.runs.push(kind);
@@ -260,6 +296,15 @@ impl World {
     fn take(&mut self, request: Request) {
         match request {
             Request::Hello(hello) => self.report.kinds = hello.jobs,
+            Request::Link(host::LinkUp::Output { run, attempt, output }) => {
+                assert_eq!((run, attempt), (RUN, ATTEMPT));
+                assert!(self.report.answer.is_none(), "output must go before the answer");
+                let number = output.number;
+                self.report.output.push(output);
+                if self.take_output {
+                    self.owed.push_back(Event::Link(host::LinkDown::OutputKept { run, attempt, output: number }));
+                }
+            }
             Request::JobAnswer { run, attempt, answer, publication, .. } => {
                 self.publication = publication;
                 assert_eq!((run, attempt), (RUN, ATTEMPT));
@@ -333,7 +378,14 @@ impl World {
                 } else {
                     None
                 };
-                let done = verify.unwrap_or_else(|| translate::perform(&mut self.forge, &mut self.disk, op));
+                let done = if self.pre_merge_fails && matches!(op, git::Op::Merge { .. }) {
+                    git::Done::FailedWithOutput {
+                        fault: git::Fault::Broken,
+                        diagnostic: git::PushDiagnostic::new(b"plain merge failed", 0),
+                    }
+                } else {
+                    verify.unwrap_or_else(|| translate::perform(&mut self.forge, &mut self.disk, op))
+                };
                 if let Some(at) = write_at
                     && let git::Done::Committed { commit } = done
                 {
@@ -363,6 +415,25 @@ impl World {
                 self.owed.push_back(Event::AdmitAnswer { client, cookie, answer: self.publication_answer.take() });
             }
             Request::PreMerge { job, op } => {
+                if let temper_worker_domain::checkout::PreMerge::Run { kind, member, .. } = &op {
+                    let label = if let Some(member) = member {
+                        format!("hook `{}`, member {member}", std::str::from_utf8(kind.path()).expect("hook path"))
+                    } else {
+                        "hook `.temper/hooks/pre-merge`".into()
+                    };
+                    let (code, text) = if self.pre_merge_fails {
+                        (2, b"pre-merge failed".as_slice())
+                    } else {
+                        (0, b"prep".as_slice())
+                    };
+                    let owner = job.owner;
+                    self.owed.push_back(Event::JobOutput { owner, event: ProcessOutput::Began { label: label.into_bytes().into(), wall: self.env.wall } });
+                    self.owed.push_back(Event::JobOutput {
+                        owner,
+                        event: ProcessOutput::Read { pipe: OutputPipe::Stderr, bytes: text.into(), at: self.env.now },
+                    });
+                    self.owed.push_back(Event::JobOutput { owner, event: ProcessOutput::Ended { ending: OutputEnding::Exited { code }, wall: self.env.wall } });
+                }
                 let answer = self.pre_merge_answer(op);
                 self.owed.push_back(Event::PreMerge { hold: job.hold, answer });
             }
@@ -518,11 +589,36 @@ impl World {
     }
 
     pub(super) fn start(&mut self, command: &[u8]) -> Result<Token, String> {
+        self.spawn(command, None)
+    }
+
+    pub(super) fn start_output(&mut self, command: &[u8], label: &[u8]) -> Result<Token, String> {
+        self.spawn(command, Some(label))
+    }
+
+    fn spawn(&mut self, command: &[u8], label: Option<&[u8]>) -> Result<Token, String> {
         let owner = self.spawning(command)?;
         let workspace = self.workspace.expect("checkout prepared");
         assert!(self.disk.exists(&[translate::dir(workspace).as_slice(), b"/", command].concat()));
+        if let Some(label) = label {
+            self.event(Event::JobOutput {
+                owner,
+                event: ProcessOutput::Began { label: label.into(), wall: self.env.wall },
+            })?;
+        }
         self.event(Event::Job { owner, event: tooling::Event::Spawned { owner } })?;
         Ok(owner)
+    }
+
+    pub(super) fn pipe(&mut self, owner: Token, pipe: OutputPipe, bytes: &[u8]) -> Result<(), String> {
+        self.event(Event::JobOutput {
+            owner,
+            event: ProcessOutput::Read { pipe, bytes: bytes.into(), at: self.env.now },
+        })
+    }
+
+    pub(super) fn end_output(&mut self, owner: Token, ending: OutputEnding) -> Result<(), String> {
+        self.event(Event::JobOutput { owner, event: ProcessOutput::Ended { ending, wall: self.env.wall } })
     }
 
     pub(super) fn absent(&mut self, command: &[u8], deliver: bool) -> Result<(), String> {
@@ -596,13 +692,18 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     if case != Case::Hello {
         world.assign(case != Case::Undecodable, delivers)?;
         if case != Case::Undecodable {
-            let owner = world.start(b"home/tools/check")?;
+            let owner = if case == Case::Cancelled {
+                world.start_output(b"home/tools/check", b"command `check`")?
+            } else {
+                world.start(b"home/tools/check")?
+            };
             if case == Case::Cancelled {
                 world.event(Event::Link(host::LinkDown::Cancel { run: RUN, attempt: ATTEMPT }))?;
                 let (kill_owner, op) = world.operations.pop_front().expect("kill on cancel");
                 assert_eq!(kill_owner, owner);
                 assert_eq!(op, tooling::Request::Kill { owner });
                 world.report.kills += 1;
+                world.end_output(owner, OutputEnding::Cancelled)?;
                 world.event(Event::Job {
                     owner,
                     event: tooling::Event::Exited { owner, exit: tooling::Exit::Signal, tail: Box::new([]) },

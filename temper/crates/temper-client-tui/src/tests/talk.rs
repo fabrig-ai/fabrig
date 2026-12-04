@@ -114,10 +114,51 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
     assert!(shown.contains("talking with role T7"), "{shown}");
 }
 #[test]
-fn open_and_unopened_talks_reserve_the_row_without_a_stop_hint() {
+fn a_talk_keeps_only_its_own_run_times() {
+    let root = chat::talk_root("open");
+    let view = build(&root, &Tui::new(f::ADDRESS));
+    let shown = text(&view);
+    let (reply, after) = shown.split_once("Worked for 18 s · 00:00").unwrap();
+    assert!(reply.contains("That's a rule for every port."), "{shown}");
+    assert!(!reply.contains("Worked for") && !after.contains("Worked for"), "{shown}");
+}
+
+#[test]
+fn talk_budget_figures_leave_no_separator_when_hidden() {
+    // Wide enough for the period wording and triager without elision.
+    const COLUMNS: u16 = 120;
+    for (case, budgets, heading, session) in [
+        (
+            "open",
+            c::Budgets::On,
+            "Porter · a standing role · owns vsr-rs · this week 49 of 60",
+            "this session 9 min · 42",
+        ),
+        ("open", c::Budgets::Off, "Porter · a standing role · owns vsr-rs", "this session 9 min"),
+        (
+            "period",
+            c::Budgets::On,
+            "Porter · a standing role · owns vsr-rs · Hello's triager · this period 49 of 60",
+            "this session 9 min · 42",
+        ),
+        ("period", c::Budgets::Off, "Porter · a standing role · owns vsr-rs · Hello's triager", "this session 9 min"),
+    ] {
+        let root = f::talk_root_with_budgets(case, &[], budgets);
+        let mut tui = Tui::new(f::ADDRESS);
+        tui.step(Told::Size { columns: COLUMNS });
+        tui.step(Told::ReplyAside { turn: chat::REPLY_TURN });
+        let view = build(&root, &tui);
+        assert!(text(&view).lines().any(|line| line == heading), "{case}, {budgets:?}: {heading}");
+        let (_, right) = f::bottom_halves(view.tree());
+        assert_eq!(f::text(view.tree(), right).as_ref(), session.as_bytes());
+    }
+}
+
+#[test]
+fn open_and_unopened_talks_end_with_the_working_rows_blank_without_a_stop_hint() {
     use f::conversation::{Input, root, task};
     let tui = Tui::new(f::ADDRESS);
-    for (open, expected) in [(true, b"Working \xc2\xb7 0 s".as_slice()), (false, b"".as_slice())] {
+    for (open, expected) in [(true, "✦ Working · 0 s"), (false, "")] {
         let mut role = task();
         role.talk = open.then_some(c::Talk { party: 73, opened: f::NOW, last: f::NOW });
         role.acts = List::from_boxed(Box::new([c::Offered {
@@ -128,8 +169,15 @@ fn open_and_unopened_talks_reserve_the_row_without_a_stop_hint() {
         let root = root(&Input { talk: true, working: true, task: Some(Box::new(role)), ..Input::empty() });
         let view = build(&root, &tui);
         let tree = view.tree();
-        let row = tree.nodes().iter().find(|node| node.region == Some(crate::look::WORKING)).unwrap();
-        assert_eq!(f::text(tree, row).as_ref(), expected);
+        assert!(!tree.nodes().iter().any(|node| node.region == Some(crate::look::WORKING)));
+        let main = tree.nodes().iter().find(|node| node.role == Role::Main).unwrap();
+        let start = f::index(tree, main.id);
+        let body = &tree.nodes()[start..start + usize::try_from(main.size).unwrap()];
+        let mut rows = body.iter().rev().filter(|node| node.role == Role::Paragraph);
+        assert_eq!(f::text(tree, rows.next().unwrap()).as_ref(), expected.as_bytes());
+        if open {
+            assert!(f::text(tree, rows.next().unwrap()).is_empty());
+        }
         assert_eq!(crate::escape(&view), None);
     }
 }

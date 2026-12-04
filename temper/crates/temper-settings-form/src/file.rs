@@ -308,7 +308,6 @@ fn setting(d: &Decoder<'_>, at: u32) -> Result<c::Setting, Error> {
         b"follow",
         b"dependency",
         b"project-questions",
-        b"project-classes",
         b"charter-words",
         b"project-landing",
         b"project-gates",

@@ -43,6 +43,7 @@ fn existing(
     own_reason: bool,
     first: bool,
 ) {
+    let budgets = crate::shared::budgets(root);
     for need in needs {
         if !needs::ready(root, *need) {
             continue;
@@ -63,8 +64,8 @@ fn existing(
             from(b, root, *need, across, w, bindings, times);
         }
         let question = match need {
-            needs::Need::Card(card) => ask::question(&ask::read(card, w), w),
-            needs::Need::Approval(_) | needs::Need::Follow { .. } => Some(super::home::need_words(need, w).1),
+            needs::Need::Card(card) => ask::question(&ask::read(card, w, budgets), w, budgets),
+            needs::Need::Approval(_) | needs::Need::Follow { .. } => Some(super::home::need_words(need, w, budgets).1),
         };
         if let Some(question) = question {
             ask::text(b, Role::Paragraph, &question, look::ASK_QUESTION);
@@ -77,7 +78,7 @@ fn existing(
         if let Some(group) = &group {
             super::findings::group_rows(b, group, w, bindings, times);
             if let needs::Need::Card(card) = need {
-                super::findings::group_context(b, &ask::read(card, w));
+                super::findings::group_context(b, &ask::read(card, w, budgets));
             }
         }
         if group.is_none() {
@@ -86,7 +87,7 @@ fn existing(
         match need {
             needs::Need::Card(card) => {
                 if own_reason {
-                    super::needs::why_line(b, root, w, bindings, needs::Need::Card(card), super::needs::WhyForm::Short);
+                    super::needs::why_line(b, root, w, needs::Need::Card(card));
                 }
             }
             needs::Need::Approval(row) => super::approval::size(b, row, w),
@@ -114,6 +115,9 @@ fn existing(
                 look::NEED_MORE,
             );
         }
+        if let needs::Need::Card(card) = need {
+            ask::held_output(b, card, w, bindings);
+        }
         b.close();
     }
 }
@@ -128,7 +132,7 @@ fn existing_acts(
 ) {
     match &need {
         needs::Need::Card(card) => {
-            let mut asked = ask::read(card, w);
+            let mut asked = ask::read(card, w, crate::shared::budgets(root));
             ask::primary_first(&mut asked);
             if card.key.is_some() || card.outcome.is_some() {
                 crate::confirm::card_controls(b, root, card, w, bindings);
@@ -218,8 +222,9 @@ fn from(
 ) {
     let (title, source, project, when) = match need {
         needs::Need::Card(card) => {
-            let asked = ask::read(card, w);
-            (asked.title, asked.source, card.project, ask::need_when(card, w, times))
+            let budgets = crate::shared::budgets(root);
+            let asked = ask::read(card, w, budgets);
+            (asked.title, asked.source, card.project, ask::need_when(card, w, times, budgets))
         }
         needs::Need::Approval(row) => {
             (row.title.clone(), Some(row.task), Some(row.project), super::approval::when(row, w, times))
@@ -318,15 +323,8 @@ pub(crate) fn all(
     more(b, root, open, across, w, bindings, times);
     if let Some(why) = shared
         && let Some(line) = crate::shared::why_words(root, w, &why, true)
-        && let Some(first) = drawn.get(0)
     {
-        match first {
-            findings::Need::Existing(need) => {
-                super::needs::reason_line(b, root, w, bindings, *need, super::needs::WhyForm::Short, &line);
-            }
-            findings::Need::Finding(_) => ask::text(b, Role::Paragraph, &line, look::WHY),
-            findings::Need::Row(_) => {}
-        }
+        ask::text(b, Role::Paragraph, &line, look::WHY);
     }
 }
 fn more(
@@ -361,11 +359,12 @@ fn more(
                     b.close();
                     return;
                 }
-                let (_, short, _) = super::home::need_words(need, w);
+                let budgets = crate::shared::budgets(root);
+                let (_, short, _) = super::home::need_words(need, w, budgets);
                 b.text(Run::Plain, &short);
                 b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
                 let when = match need {
-                    needs::Need::Card(card) => ask::need_when(card, w, times),
+                    needs::Need::Card(card) => ask::need_when(card, w, times, budgets),
                     needs::Need::Approval(row) => super::approval::when(row, w, times),
                     needs::Need::Follow { row, .. } => follow_need::when(row, w, times),
                 };

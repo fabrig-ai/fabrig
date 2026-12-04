@@ -115,6 +115,7 @@ impl Operation {
         }
     }
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "the audit words enumerate the whole client request vocabulary")]
     pub fn of(ask: &Ask) -> Self {
         let (word, task): (&[u8], Option<u64>) = match ask {
             Ask::Family { .. } => (b"adopt", None),
@@ -122,6 +123,7 @@ impl Operation {
                 c::Ask::PauseWorker { .. } => (b"pause-worker", None),
                 c::Ask::Restore { .. } => (b"restore", None),
                 c::Ask::Propose { action: c::ProposeAction::Settings(_), .. } => (b"propose_settings", None),
+                c::Ask::SetBudgets(_) => (b"set-budgets", None),
                 c::Ask::MoveToNewest(_) => (b"move-to-newest", None),
                 c::Ask::ReadLists { .. } => (b"read-lists", None),
                 c::Ask::ChangeModel(_) => (b"change-model", None),
@@ -452,6 +454,7 @@ fn text(
             restored_text(operation, *proposal, *to, left_out, out);
         }
         c::Answer::Done(c::Outcome::MovedToNewest(value)) => moved_text(operation, value, out),
+        c::Answer::Done(c::Outcome::BudgetsSet(value)) => super::budgets_text(value.budgets, out),
         c::Answer::Done(c::Outcome::SettingsChanged(changed)) => {
             if let Some(worker) = &operation.worker {
                 out.put(b"worker ");
@@ -558,6 +561,7 @@ fn done_text(done: &c::Outcome, operation: &Operation, out: &mut Text) {
         c::Outcome::Made { what: c::Made::Tasks { tasks } } => tasks.get(0).copied(),
         c::Outcome::Document(c::DocumentOutcome::Created { first, .. }) => Some(*first),
         c::Outcome::Document(c::DocumentOutcome::Said { task, .. }) => Some(*task),
+        c::Outcome::BudgetsSet(_) => unreachable!("budgets answer handled above"),
         c::Outcome::WorkerPauseAsked { .. } => None,
         c::Outcome::Account(_) | c::Outcome::Document(_) | c::Outcome::Made { .. } => operation.task,
     };
@@ -687,6 +691,10 @@ fn encode(
     me: Option<&c::Me>,
     limits: &Limits,
 ) {
+    if !kept && let Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::BudgetsSet(value)))) = outcome {
+        super::budgets_json(value.budgets, out);
+        return;
+    }
     if !kept && let Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::MovedToNewest(value)))) = outcome {
         moved_json(value, out);
         return;
@@ -1028,6 +1036,7 @@ pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
         rows::WORKER_RESUME_AT => &rows::WORKER_RESUME,
         rows::PROPOSE_SETTINGS_AT => &rows::PROPOSE_SETTINGS,
         rows::MOVE_TO_NEWEST_AT => &rows::MOVE_TO_NEWEST,
+        rows::SET_BUDGETS_AT => &rows::SET_BUDGETS,
         rows::RESTORE_AT => &rows::RESTORE,
         rows::PROJECT_MAKE_AT => &rows::PROJECT_MAKE,
         rows::PARTY_MAKE_AT => &rows::PARTY_MAKE,
@@ -1544,6 +1553,7 @@ fn proposal_project(ask: &Ask) -> Option<u32> {
             c::Ask::Restore { .. }
             | c::Ask::PauseWorker { .. }
             | c::Ask::MoveToNewest(_)
+            | c::Ask::SetBudgets(_)
             | c::Ask::ReadLists { .. }
             | c::Ask::ChangeModel(_)
             | c::Ask::ChangeSettings(_)

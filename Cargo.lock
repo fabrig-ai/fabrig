@@ -1645,6 +1645,7 @@ dependencies = [
  "jig-domain-accounts",
  "jig-domain-contract",
  "jig-domain-core",
+ "jig-domain-core-vocabulary",
  "jig-domain-people",
  "jig-domain-tasks",
  "jig-engine-clients-kit",
@@ -6506,6 +6507,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-client-view",
  "temper-fixtures",
+ "temper-protocol-reaches",
  "temper-test-env",
 ]
 
@@ -6601,7 +6603,6 @@ dependencies = [
  "temper-docs",
  "temper-engine-step-kit",
  "temper-fixtures",
- "temper-protocol-reaches",
  "temper-protocol-ways",
  "temper-settings-form",
  "temper-test-env",
@@ -7222,6 +7223,7 @@ dependencies = [
 name = "temper-engine-domain-forge-change"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-contract",
  "skein-lib",
 ]
 
@@ -9089,7 +9091,6 @@ dependencies = [
  "skein-scratch",
  "temper-charter-set",
  "temper-client-protocol-wire",
- "temper-protocol-reaches",
  "temper-test-env",
 ]
 

@@ -1,6 +1,6 @@
 # limits: status
 
-2026-11-30. Where the tree's code lags or departs from [limits.md](limits.md).
+2026-12-04. Where the tree's code lags or departs from [limits.md](limits.md).
 
 
 
@@ -22,3 +22,4 @@
 - **Not yet:** "A limit's refusal names it", a change's registration: past `forge.changes` or `forge.name_bytes` it is refused with the bare `Refused`, held as "forge resource request refused; check resource access and configured bounds", naming no limit.
 
 - **Not yet:** "A limit's refusal names it", every other step of the forge's: past its holds, entries, subscriptions, paths, names, gates, steps, watches or landing keys it refuses with the bare `Refused`, naming no limit.
+

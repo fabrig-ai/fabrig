@@ -27,7 +27,7 @@ fn a_landing_starts_a_quiet_work_line_that_settles_at_the_next_fence() {
     let change = accept_work_at(&mut world, chat, 2, 183);
     let claims = world.assigned.len();
     // The still-live goal makes this landing independent of the last-result wake.
-    deliver_change(&mut world, change, b"Small fix");
+    deliver_change(&mut world, change, title.as_bytes());
     let merge = landed(&mut world, change);
     world.until(Until::Ready);
     assert_idle(&world, chat, claims);

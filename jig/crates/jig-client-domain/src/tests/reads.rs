@@ -12,14 +12,19 @@ const INDEPENDENT_READS: u32 = 64;
 
 #[test]
 fn a_read_is_told_its_one_page_by_its_handle() {
-    for what in [project(PROJECT), Readable::Jig(contract::Read::Turn { task: 7, attempt: 44, turn: 3 })] {
+    for what in [
+        project(PROJECT),
+        Readable::Jig(contract::Read::Turn { task: 7, attempt: 44, turn: 3 }),
+        Readable::Jig(contract::Read::Processes { task: 7, after: None }),
+        Readable::Jig(contract::Read::Output { task: 7, attempt: 44, process: 2, from: contract::OutputFrom::End }),
+    ] {
         let mut c = Client::started();
         c.step(Event::Read { handle: PAGE, read: what.clone() });
         let downs = c.downs();
-        let [Down::Read { read, what }] = downs.as_ref() else {
+        let [Down::Read { read, what: sent }] = downs.as_ref() else {
             panic!("one read");
         };
-        assert_eq!(*what, what.clone());
+        assert_eq!(sent, &what);
         let page = Readout::Jig(contract::ReadResult::None(contract::ReadNone::Unknown));
         c.step(Event::Up { up: Up::ReadDone { read: *read, result: page.clone() } });
         assert_eq!(c.told().as_ref(), &[Told::Page { handle: PAGE, page: page.clone() }]);

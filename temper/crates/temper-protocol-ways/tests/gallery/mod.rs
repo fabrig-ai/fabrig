@@ -11,7 +11,7 @@ use temper_protocol_ways::{
 
 #[test]
 fn gallery_has_ordered_unique_names_and_complete_entries() {
-    use GalleryKind::{Defaults, Floor, Grant, Way};
+    use GalleryKind::{Defaults, Grant, Way};
     // The public order, availability and paths (way-gallery.md, 2).
     type Entry = (&'static str, GalleryKind, Option<&'static str>, &'static [&'static str]);
     const EXPECTED: &[Entry] = &[
@@ -26,7 +26,12 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
             None,
             &[".temper/ways.toml", ".temper/ways/change.toml", ".temper/ways/milestone.toml", "settings.json"],
         ),
-        ("sensitive-paths", Floor, None, &["settings.json"]),
+        (
+            "sensitive-paths",
+            Defaults,
+            None,
+            &[".temper/ways.toml", ".temper/ways/change.toml", ".temper/ways/milestone.toml"],
+        ),
         (
             "second-opinion",
             Way,
@@ -121,4 +126,20 @@ fn gallery_settings_files_decode_as_settings_apply_files() {
             }
         }
     }
+}
+
+#[test]
+fn sensitive_paths_asks_when_away_and_requires_two_owners() {
+    let entry = gallery().iter().find(|entry| entry.name == b"sensitive-paths").expect("gallery example");
+    let file = entry.files.iter().find(|file| file.path == b".temper/ways.toml").expect("defaults file");
+    let defaults = read_ways_toml(file.text).expect("sensitive paths defaults read").defaults;
+    let [set] = defaults.sets.as_ref() else { panic!("one path set") };
+    assert_eq!(set.name.as_ref(), b"auth");
+    assert!(set.patterns.iter().map(AsRef::as_ref).eq([b"auth/**".as_slice(), b".temper/hooks/**"]));
+    assert_eq!(set.reaches, Some(temper_protocol_reaches::Class::MustAsk));
+    let [rule] = defaults.rules.as_ref() else { panic!("one path rule") };
+    assert_eq!(rule.sets.len(), 1);
+    assert_eq!(rule.sets[0], set.name);
+    let [approval] = rule.approvals.as_deref().expect("approval required") else { panic!("one approval role") };
+    assert_eq!((approval.role, approval.people), (0, 2));
 }

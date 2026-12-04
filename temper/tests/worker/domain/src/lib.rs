@@ -47,6 +47,12 @@ pub fn limits() -> Limits {
     let (encoded, owned) = turn_bytes();
     Limits {
         tooling: temper_worker_domain::tooling::Limits {
+            output: temper_worker_domain::tooling::OutputBounds {
+                head_bytes: 256,
+                tail_bytes: 32,
+                chunk_bytes: 64,
+                flush: Duration::from_secs(1),
+            },
             file_bytes: 4096,
             tail_bytes: 65_536,
             path_bytes: 4096,

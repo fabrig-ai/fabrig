@@ -580,12 +580,12 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
             room(K::Device, Rows(K::Device), held, crate::DEVICES, replacing)?;
             room(K::Device, Rows(K::Device), total, l.devices(), replacing)
         }
-        Stored::Away(row) => room(
-            K::Away,
-            Rows(K::Away),
-            d.aways.len(),
-            d.aways.capacity(),
-            d.aways.contains_key(&(row.party, row.project)),
+        Stored::Dial(row) => room(
+            K::Dial,
+            Rows(K::Dial),
+            d.dials.len(),
+            d.dials.capacity(),
+            d.dials.contains_key(&(row.party, row.project)),
         ),
         Stored::Red(row) => {
             let replacing = d.reds.contains_key(&(row.goal, row.key.clone()));

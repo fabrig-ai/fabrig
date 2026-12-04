@@ -1,4 +1,6 @@
 //! Policy ceilings before the open period's room (jig/docs/design/domain/authority.md, 6).
+use jig_domain_contract::settings::Budgets;
+
 use crate::{Authority, Implies, Policy, Rules};
 
 /// The holder of a ceiling a policy edit passes (jig/docs/design/domain/authority.md, 6).
@@ -34,8 +36,8 @@ pub struct Ceiling {
 
 /// Check the rules, then the roles; a cut below a role names that role's floor.
 #[must_use]
-pub fn policy_ceiling(rules: &Rules, before: &Policy, policy: &Policy) -> Option<Ceiling> {
-    if policy.period_spend > rules.period_spend {
+pub fn policy_ceiling(rules: &Rules, before: &Policy, policy: &Policy, budgets: Budgets) -> Option<Ceiling> {
+    if budgets == Budgets::On && policy.period_spend > rules.period_spend {
         return Some(Ceiling {
             holder: CeilingHolder::Rules,
             dimension: CeilingDimension::PeriodSpend,
@@ -43,7 +45,9 @@ pub fn policy_ceiling(rules: &Rules, before: &Policy, policy: &Policy) -> Option
             asked: Some(policy.period_spend),
         });
     }
-    if let Some(ceiling) = authority_ceiling(&policy.ceiling, &rules.ceiling, &rules.implies, CeilingHolder::Rules) {
+    if let Some(ceiling) =
+        authority_ceiling(&policy.ceiling, &rules.ceiling, &rules.implies, CeilingHolder::Rules, budgets)
+    {
         return Some(ceiling);
     }
     for grant in &policy.projections {
@@ -71,7 +75,7 @@ pub fn policy_ceiling(rules: &Rules, before: &Policy, policy: &Policy) -> Option
             });
         }
         if let Some(ceiling) =
-            authority_ceiling(&role.authority, &policy.ceiling, &rules.implies, CeilingHolder::Policy)
+            authority_ceiling(&role.authority, &policy.ceiling, &rules.implies, CeilingHolder::Policy, budgets)
         {
             return Some(ceiling);
         }
@@ -79,8 +83,21 @@ pub fn policy_ceiling(rules: &Rules, before: &Policy, policy: &Policy) -> Option
     None
 }
 
-fn authority_ceiling(a: &Authority, b: &Authority, implies: &Implies, holder: CeilingHolder) -> Option<Ceiling> {
-    let lacks = crate::order::differences(a, b, b.delegation.tasks, b.delegation.depth, b.budget.spend, implies);
+fn authority_ceiling(
+    a: &Authority,
+    b: &Authority,
+    implies: &Implies,
+    holder: CeilingHolder,
+    budgets: Budgets,
+) -> Option<Ceiling> {
+    let lacks = crate::order::differences(
+        a,
+        b,
+        b.delegation.tasks,
+        b.delegation.depth,
+        crate::numbers::spend_limit(budgets, b.budget.spend),
+        implies,
+    );
     let (dimension, value, asked) = if lacks.spend {
         (CeilingDimension::Spend, Some(b.budget.spend), Some(a.budget.spend))
     } else if lacks.tools {
@@ -164,7 +181,7 @@ mod tests {
         ] {
             let rules = tests_fixtures::rules(ceiling);
             assert_eq!(
-                policy_ceiling(&rules, &policy, &policy),
+                policy_ceiling(&rules, &policy, &policy, Budgets::On),
                 Some(Ceiling { holder: CeilingHolder::Rules, dimension, value, asked })
             );
         }

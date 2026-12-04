@@ -107,7 +107,10 @@ fn home_cards_and_shared_need_lines_cut_titles_before_their_prefixes() {
         assert_eq!(links.len(), 3);
         assert!(links.iter().all(|n| n.name.as_deref() == Some(cut.as_bytes())));
         assert_eq!(text(styled_nodes(&tree, look::ASK_QUESTION)), "The Ready page waits for this decision.");
-        assert_eq!(crate::shared::need_line(&need, &w).words.as_ref(), format!("{cut}: {cut}").as_bytes());
+        assert_eq!(
+            crate::shared::need_line(&need, &w, c::Budgets::On).words.as_ref(),
+            format!("{cut}: {cut}").as_bytes()
+        );
         let open = [d::pages::findings::Need::Existing(need); 4];
         let (tree, _) = draw_all(&root, &open, &w);
         assert!(text(styled_nodes(&tree, look::HOME_MORE)).contains(&cut));
@@ -165,7 +168,11 @@ fn home_held_cards_say_why_and_person_cards_name_the_title_only_in_from() {
         for (need, title) in needs.iter().zip(["Release the runner", "Review the plan"]) {
             let (more, _) = draw_all(&root, &[d::pages::findings::Need::Existing(*need); 4], &w);
             assert!(text(styled_nodes(&more, look::HOME_MORE)).contains(title));
-            assert!(core::str::from_utf8(&crate::shared::need_line(need, &w).words).unwrap().contains(title));
+            assert!(
+                core::str::from_utf8(&crate::shared::need_line(need, &w, c::Budgets::On).words)
+                    .unwrap()
+                    .contains(title)
+            );
         }
     }
 }
@@ -195,18 +202,68 @@ fn decided_rows_cut_task_and_milestone_titles_not_the_question() {
         let mut bindings = Bindings::new(256);
         crate::pages::decided::decision(
             &mut builder,
-            None,
             &w,
             &mut bindings,
             &row,
             &mut Times::new(f::NOW),
             None,
             false,
+            c::Budgets::On,
         );
         let tree = builder.finish();
         let drawn = text(tree.nodes());
         assert!(drawn.starts_with(&format!("{cut} › {cut} · ")));
         assert!(drawn.contains(&long));
+    }
+}
+
+#[test]
+fn a_decided_set_names_the_set_as_judged() {
+    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
+    let w = f::browser_words();
+    for (name, allowed) in [
+        (skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen), "Allowed: changes to budgets."),
+        (None, "Allowed: a path set."),
+    ] {
+        let row = d::pages::decided::DecisionLine {
+            goal: None,
+            goal_title: None,
+            project: f::PROJECT,
+            number: 1,
+            task: 9,
+            title: None,
+            milestone: None,
+            at: f::NOW,
+            question: b"Change it?".as_slice().into(),
+            took: b"Yes".as_slice().into(),
+            why: Box::default(),
+            overturned: false,
+            state: d::pages::decided::DecisionTask::Unknown,
+            reach: Some(Reach {
+                kind: Kind::Tests,
+                class: Class::Decide,
+                reason: Reason::Set { number: 1, name },
+                under: 0,
+                sets: 1,
+                matched: 1,
+                dial: temper_protocol_reaches::Dial::AsSet,
+                words: None,
+            }),
+        };
+        let mut builder = Builder::new(&f::tree_limits());
+        let mut bindings = Bindings::new(256);
+        crate::pages::decided::decision(
+            &mut builder,
+            &w,
+            &mut bindings,
+            &row,
+            &mut Times::new(f::NOW),
+            None,
+            false,
+            c::Budgets::On,
+        );
+        let drawn = text(builder.finish().nodes());
+        assert!(drawn.contains(allowed), "{drawn:?}");
     }
 }
 
@@ -528,6 +585,34 @@ fn proposals_held_tasks_and_approvals_keep_their_acts() {
 }
 
 #[test]
+fn home_shows_a_hold_in_place_of_its_funds_card() {
+    let held = f::needs::held(Some(c::HoldCategory::Budget));
+    let task = held.task.chip.task;
+    let mut root = f::needs::kinds(&[(
+        c::ObjectKey::Escalation(task),
+        c::Read::Escalation { task },
+        c::ReadValue::Escalation(Box::new(held)),
+    )]);
+    for (budgets, question, funds) in
+        [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is held.", false)]
+    {
+        f::set_fixture_budgets(&mut root, budgets);
+        let card = root.pages().inbox().unwrap().cards.iter().find(|c| c.group == c::InboxGroup::Escalations).unwrap();
+        for w in [f::words(), f::browser_words()] {
+            let (tree, _) = draw(&root, &[Need::Card(card)], true, &w);
+            let said = f::text(&tree);
+            assert!(f::find(&tree, Role::Paragraph, question).is_some());
+            for fact in [b"31 of 40 used.".as_slice(), b"money past a budget always waits for you.", b"funds"] {
+                assert_eq!(skein_lib::bytes::find(&said, fact).is_some(), funds, "{fact:?}");
+            }
+            for act in [b"Release".as_slice(), b"Leave held"] {
+                assert!(f::find(&tree, Role::Button, act).is_some());
+            }
+        }
+    }
+}
+
+#[test]
 fn approval_size_follows_the_question_before_acts_or_draws_nothing() {
     let root = super::needs::fixture("A question?", false, 1, false, d::address::Filter::ALL);
     for (size, words, files) in super::needs::size_cases() {
@@ -555,44 +640,28 @@ fn approval_size_follows_the_question_before_acts_or_draws_nothing() {
 }
 
 #[test]
-fn reason_line_stays_under_the_question_and_keeps_asking_under_its_offers() {
-    use d::pages::{self, stop_asking::Act as Stop};
-    for owner in [true, false] {
-        let mut root = super::needs::stop_root(owner, true);
-        let object = c::ObjectKey::Question { task: f::INBOX_TASK, message: 1 };
-        for opened in [false, true] {
-            if opened {
-                f::root_event(
-                    &mut root,
-                    d::Event::Act { action: d::Action::Pages(pages::Act::StopAsking(Stop::Open { object })) },
-                );
-            }
-            let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
-            for w in [f::browser_words(), f::words()] {
-                let (tree, bindings) = draw(&root, &[Need::Card(card)], false, &w);
-                assert_eq!(
-                    control(&tree, &bindings, "Stop asking"),
-                    d::Action::Pages(pages::Act::StopAsking(Stop::Open { object }))
-                );
-                let position = |style| tree.nodes().iter().position(|n| n.styles.as_slice().contains(&style)).unwrap();
-                assert!(position(look::ASK_QUESTION) < position(look::WHY));
-                assert!(position(look::WHY) < position(look::NEED_ACTS));
-                assert!(!tree.nodes().iter().any(|n| n.name.as_deref()
-                    == Some(b"Stop asking: let agents decide some changes to protocol core".as_slice())));
-                let keep = f::find(&tree, Role::Button, b"Keep asking");
-                assert_eq!(keep.is_some(), opened);
-                if opened {
-                    assert_eq!(
-                        control(&tree, &bindings, "Keep asking"),
-                        d::Action::Pages(pages::Act::StopAsking(Stop::Keep { object }))
-                    );
-                    let offers = super::inbox::subtree(&tree, position(look::WHY_OFFERS));
-                    let buttons: Vec<_> = offers.iter().filter(|n| n.role == Role::Button).collect();
-                    assert_eq!(buttons.last().unwrap().name.as_deref(), Some(b"Keep asking".as_slice()));
-                    assert!(buttons.last().unwrap().styles.as_slice().contains(&look::ASK_QUIET));
-                }
-            }
-        }
+fn a_home_question_has_a_reason_without_acts() {
+    let root = f::needs::asked_root();
+    let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
+    for w in [f::browser_words(), f::words()] {
+        let (tree, _) = draw(&root, &[Need::Card(card)], false, &w);
+        let position = |style| tree.nodes().iter().position(|n| n.styles.as_slice().contains(&style)).unwrap();
+        let why = position(look::WHY);
+        assert!(position(look::ASK_QUESTION) < why && why < position(look::NEED_ACTS));
+        let line = &tree.nodes()[why];
+        assert_eq!(
+            line.name.as_deref(),
+            Some(
+                "Reached you because it is an implementation choice, which asks you unless your dial is hands-off."
+                    .as_bytes()
+            )
+        );
+        assert_eq!(line.role, Role::Paragraph);
+        assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
+        assert!(line.binding.is_none());
+        assert!(tree.nodes().iter().all(|node| {
+            node.name.as_deref().is_none_or(|name| !name.starts_with(b"Stop asking") && name != b"Keep asking")
+        }));
     }
 }
 
@@ -820,28 +889,18 @@ fn finding_row_kind_and_shell_choose_the_compact_words() {
 #[test]
 #[expect(
     clippy::too_many_lines,
-    reason = "shared offers and distinct projects exercise the same reason placement rule"
+    reason = "shared reasons and distinct projects exercise the same reason placement rule"
 )]
-fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects() {
-    use d::pages::{self, stop_asking::Act as Stop};
-    use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
-    let classes = Classes {
-        items: Box::new([Item {
-            subject: Subject::Kind(Kind::Findings),
-            words: Box::default(),
-            class: Class::Ask,
-            act: None,
-        }]),
-        sets: Box::default(),
-    };
-    let (mut root, _, watch) = f::needs::fixture_classes_role(
+fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
+    use d::pages;
+    use temper_protocol_reaches::{Class, Kind, Reach, Reason};
+    let (mut root, _, watch) = f::needs::fixture_role(
         "Start goals?",
         false,
         2,
         false,
         d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
         None,
-        Some(&classes),
         true,
         1,
     );
@@ -855,54 +914,31 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
             under: 0,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: temper_protocol_reaches::Dial::AsSet,
+            words: None,
         }),
     );
-    let object = root.pages().inbox().unwrap().cards.get(0).unwrap().object;
-    for opened in [false, true] {
-        if opened {
-            f::root_event(
-                &mut root,
-                d::Event::Act { action: d::Action::Pages(pages::Act::StopAsking(Stop::Open { object })) },
-            );
-        }
-        let cards = &root.pages().inbox().unwrap().cards;
-        let (tree, bindings) = draw(
-            &root,
-            &[Need::Card(cards.get(0).unwrap()), Need::Card(cards.get(1).unwrap())],
-            false,
-            &f::browser_words(),
-        );
-        let whys: Vec<_> = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).collect();
-        assert_eq!(
-            whys.iter()
-                .filter(|n| n.name.as_deref()
-                    == Some(
-                        "These reached you because they start work on findings, which asks you unless you’re away."
-                            .as_bytes()
-                    ))
-                .count(),
-            1
-        );
-        assert!(!tree.nodes().iter().any(|n| n.name.as_deref()
-            == Some("Reached you because it starts work on findings, which asks you unless you’re away.".as_bytes())));
-        assert_eq!(
-            control(&tree, &bindings, "Stop asking"),
-            d::Action::Pages(pages::Act::StopAsking(Stop::Open { object }))
-        );
-        assert_eq!(f::find(&tree, Role::Button, b"Keep asking").is_some(), opened);
-    }
-    let (mut cross, _, watch) = f::needs::fixture_classes_role(
-        "Start goals?",
+    let cards = &root.pages().inbox().unwrap().cards;
+    let (tree, _) = draw(
+        &root,
+        &[Need::Card(cards.get(0).unwrap()), Need::Card(cards.get(1).unwrap())],
         false,
-        2,
-        false,
-        d::address::Filter::ALL,
-        None,
-        Some(&classes),
-        true,
-        2,
+        &f::browser_words(),
     );
+    let lines: Vec<_> = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).collect();
+    let [line] = lines.as_slice() else { panic!("one shared reason") };
+    assert_eq!(
+        line.name.as_deref(),
+        Some(
+            "These reached you because they start work on findings, which asks you unless your dial is hands-off."
+                .as_bytes()
+        )
+    );
+    assert_eq!(line.role, Role::Paragraph);
+    assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
+    assert!(line.binding.is_none());
+    let (mut cross, _, watch) =
+        f::needs::fixture_role("Start goals?", false, 2, false, d::address::Filter::ALL, None, true, 2);
     let reach = Reach {
         kind: Kind::Findings,
         class: Class::Ask,
@@ -910,7 +946,8 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
         under: 0,
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
+        words: None,
     };
     f::needs::deliver_asked(&mut cross, watch, Some(reach));
     let question_cards = cross.pages().inbox().unwrap().cards.as_slice().to_vec();
@@ -956,7 +993,9 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
     let lines: Vec<_> = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).collect();
     assert_eq!(lines.len(), 2);
     assert!(lines.iter().all(|n| n.name.as_deref()
-        == Some("Reached you because it starts work on findings, which asks you unless you’re away.".as_bytes())));
+        == Some(
+            "Reached you because it starts work on findings, which asks you unless your dial is hands-off.".as_bytes()
+        )));
     let root = finding_root(2);
     let cards = root.pages().needs().findings().cards();
     let first = cards[0];
@@ -984,27 +1023,13 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
 fn plural_reason_words_cover_the_domains_reasons() {
     use d::pages::needs::{Holds, Why};
     use temper_protocol_reaches::{Class, Kind, Reach, Reason};
-    let classes = temper_protocol_reaches::Classes {
-        items: Box::new([temper_protocol_reaches::Item {
-            subject: temper_protocol_reaches::Subject::Kind(Kind::Tests),
-            words: b"small repairs".as_slice().into(),
-            class: Class::Ask,
-            act: None,
-        }]),
-        sets: Box::new([temper_protocol_reaches::PathSet {
-            number: 1,
-            name: b"protocol core".as_slice().into(),
-            patterns: Box::new([b"src/**".as_slice().into()]),
-        }]),
-    };
-    let (root, _, _) = f::needs::fixture_classes_role(
+    let (root, _, _) = f::needs::fixture_role(
         "Which tests?",
         false,
         1,
         false,
         d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
         None,
-        Some(&classes),
         true,
         1,
     );
@@ -1015,7 +1040,8 @@ fn plural_reason_words_cover_the_domains_reasons() {
         under: 0,
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
+        words: None,
     };
     let mut cases = Vec::new();
     for (kind, clause) in [
@@ -1031,8 +1057,8 @@ fn plural_reason_words_cover_the_domains_reasons() {
         (Kind::Other, "no kind of decision names them"),
     ] {
         for (class, words) in [
-            (Class::Ask, "asks you unless you’re away"),
-            (Class::AskAway, "asks you, even when away"),
+            (Class::Ask, "asks you unless your dial is hands-off"),
+            (Class::MustAsk, "asks you, whatever your dial"),
             (Class::Wait, "always waits for you"),
         ] {
             cases.push((
@@ -1042,8 +1068,8 @@ fn plural_reason_words_cover_the_domains_reasons() {
         }
     }
     cases.extend([
-        (Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } }, "These reached you because they change only tests under “small repairs”, which asks you unless you’re away.".into()),
-        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set(1), ..base } }, "These reached you because they change protocol core, which asks you unless you’re away.".into()),
+        (Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } }, "These reached you because they change only tests, which asks you unless your dial is hands-off.".into()),
+        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set { number: 1, name: skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen) }, ..base } }, "These reached you because they change budgets, which asks you unless your dial is hands-off.".into()),
         (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Always, ..base } }, "These reached you because their goals always ask you.".into()),
         (Why::Direct, "These reached you because they were asked of you directly.".into()),
         (Why::Proposal, "These reached you because proposals always wait for whoever may accept them.".into()),

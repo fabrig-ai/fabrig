@@ -1,7 +1,6 @@
 //! A task's named decision is live and durable (temper/docs/design/domain/forge/attention.md, 5).
 use super::*;
-use skein_lib::Wall;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, PathSet, Reach, Reason, Subject};
+use temper_protocol_reaches::{Class, Kind, Reach, Reason};
 
 #[path = "decided/work.rs"]
 mod work;
@@ -23,7 +22,7 @@ fn start_with_classes(
     conversation: bool,
     ended_by: people::EndedBy,
     words: &[u8],
-    classes_before_work: Option<Classes>,
+    classes_before_work: Option<&[u8]>,
 ) -> (World, engine::Assignment) {
     let mut world = World::configured_limits(
         true,
@@ -81,33 +80,27 @@ fn tracked_world(world: World, words: &[u8]) -> (World, engine::Assignment) {
 fn tracked_world_with_classes(
     world: World,
     words: &[u8],
-    classes_before_work: Option<Classes>,
+    classes_before_work: Option<&[u8]>,
 ) -> (World, engine::Assignment) {
     use temper_engine_domain_world::forge_routes::{
         ChangeOwner, change_method_with, host_change_owner, start_change_owner,
     };
-    const CLASS_DEFAULTS: &[(&[u8], &[u8])] =
-        &[(b".temper/ways.toml", b"offer = ['coordinate']\n[defaults.reaches]\nimplementation = 'decide'\n")];
-    let files = if classes_before_work.is_some() { CLASS_DEFAULTS } else { &[] };
+    let custom = classes_before_work.map(|body| (b".temper/ways.toml".as_slice(), body));
     let bound = world.env.limits.tasks.result_bytes;
-    let mut world = change_method_with(world, ChangeOwner::GoalWithReport, false, bound, files);
-    if let Some(value) = classes_before_work {
-        classes(&mut world, value);
-    }
+    let mut world = change_method_with(world, ChangeOwner::GoalWithReport, false, bound, custom.as_slice());
     host_change_owner(&mut world);
     let run = start_change_owner(&mut world, 92, words, tasks::TemplateBudget::AsAllowed { cap: Some(400) });
     world.until(Until::Ready);
     (world, run)
 }
 
-pub(super) fn away(world: &mut World, on: bool, until: Option<Wall>) {
-    world.send(engine::Event::Forge(Box::new(forge_top::Event::SetAway {
+pub(super) fn set_dial(world: &mut World, position: forge_top::DialPosition) {
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::SetDial {
         request: Token::new(301),
         token: Token::new(302),
         party: 1,
         project: 1,
-        on,
-        until,
+        position,
     })));
     world.until(Until::Ready);
 }
@@ -175,7 +168,8 @@ pub(super) fn reach(
         under: 0,
         sets: 0,
         matched: 0,
-        away,
+        dial: if away { temper_protocol_reaches::Dial::HandsOff } else { temper_protocol_reaches::Dial::AsSet },
+        words: None,
     }
 }
 
@@ -192,7 +186,7 @@ enum Caller {
 #[derive(Clone, Copy)]
 enum After {
     Nothing,
-    Narrow,
+    ChangeClasses,
     Overturn,
 }
 
@@ -203,7 +197,6 @@ struct Case {
     away: bool,
     words: &'static [u8],
     custom: bool,
-    expired: bool,
     paths: &'static [&'static [u8]],
     under: u8,
     reach: Option<Reach>,
@@ -219,7 +212,6 @@ fn case(name: &'static str, caller: Caller, kind: Kind, class: Class, away: bool
         away,
         words: b"Make a small fix",
         custom: false,
-        expired: false,
         paths: &[],
         under: 0,
         reach: Some(reach(kind, class, away)),
@@ -231,7 +223,7 @@ fn case(name: &'static str, caller: Caller, kind: Kind, class: Class, away: bool
 fn caller(case: &Case) -> (World, engine::Assignment) {
     let (mut world, parent) = match case.caller {
         Caller::Goal | Caller::GoalsChild => {
-            start_with_classes(true, false, people::EndedBy::Result, case.words, case.custom.then(custom_classes))
+            start_with_classes(true, false, people::EndedBy::Result, case.words, case.custom.then_some(CUSTOM_CLASSES))
         }
         Caller::Chat => start(false, case.words),
         Caller::ServedGoal => {
@@ -264,74 +256,78 @@ fn caller(case: &Case) -> (World, engine::Assignment) {
     (world, run)
 }
 
-pub(super) fn classes(world: &mut World, classes: Classes) {
-    use forge_top::settings;
-    use jig_domain_core::settings as s;
-    classes.check().expect("valid classes");
-    let value = settings::Value::Classes(classes);
-    let bytes = temper_engine_smith::kinds::encode(&value);
-    let size = u32::try_from(bytes.len()).expect("classes bytes fit u32");
-    let against = temper_engine_domain_world::kinds::revision(&world.store.rows);
-    world.send(engine::Event::Party({
-        let change = Box::new(s::Change {
-            against,
-            items: Box::new([s::Item {
-                setting: s::Setting::Application { kind: 8, scope: 1, number: 1 },
-                edit: s::Edit::Set(s::Value::Application(bytes)),
-            }]),
-            running: s::Running::Stays,
-        });
-        engine::PartyInput::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(300)),
-                    sign_in: world.signed_in.expect("owner"),
-                    key: [30; 16],
-                },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::ChangeSettings {
-                    against: change.against,
-                    digest: [30; 32],
-                    projects: jig_domain_core::settings::application::projects(&change.items),
-                },
-            )),
-            carrying: Some(jig_domain_core::Carrying::Settings(change)),
-            models: Box::new([]),
-            kinds: Box::new([engine::KindValue {
-                kind: 8,
-                scope: 1,
-                number: 1,
-                value: settings::SizedValue { size, value },
-            }]),
+const CUSTOM_CLASSES: &[u8] = br"offer = ['coordinate']
+[defaults.reaches]
+implementation = 'decide'
+[[defaults.reaches.narrow]]
+kind = 'implementation'
+words = 'Fixes that keep the wire format'
+class = 'decide'
+[[defaults.sets]]
+name = 'core'
+patterns = ['src/core/**']
+reaches = 'must-ask'
+";
+
+pub(super) fn set_project_reaches(world: &mut World, project: u32, text: &[u8], repair_ways: bool) {
+    const WAYS: &[u8] = b".temper/ways.toml";
+    let home = super::ways::until(world, "the home revision", |world| {
+        world.root.project_temper_revision(project).filter(|row| row.number > 0).cloned()
+    });
+    let previous = home.files.iter().find(|file| file.path.as_ref() == WAYS).map(|file| file.bytes.as_ref());
+    let tip = translate::commit(write_project_reaches(world, previous, text, repair_ways));
+    // Reopen the home through the real reader; the edited file is not a setting.
+    world.drain_cut();
+    world.restart_same();
+    for _ in 0..STEPS {
+        if world.root.project_temper_revision(project).is_some_and(|row| row.commit == Some(tip)) {
+            return;
         }
-    }));
-    world.until(Until::Ready);
-    assert_eq!(
-        temper_engine_domain_world::kinds::revision(&world.store.rows),
-        against + 1,
-        "owner applies classes: {:?}",
-        world.web_replies
-    );
+        world.tick();
+    }
+    panic!("the edited home was not read: {:?}", world.root.project_temper_revision(project));
 }
 
-fn custom_classes() -> Classes {
-    Classes {
-        items: Box::new([
-            Item { subject: Subject::Kind(Kind::Implementation), words: Box::new([]), class: Class::Decide, act: None },
-            Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway, act: None },
-            Item {
-                subject: Subject::Set(1),
-                words: b"Fixes that keep the wire format".as_slice().into(),
-                class: Class::Decide,
-                act: None,
-            },
-        ]),
-        sets: Box::new([PathSet {
-            number: 1,
-            name: b"Core".as_slice().into(),
-            patterns: Box::new([b"src/core/**".as_slice().into()]),
-        }]),
+pub(super) fn write_project_reaches(world: &mut World, previous: Option<&[u8]>, text: &[u8], repair_ways: bool) -> u64 {
+    const WAYS: &[u8] = b".temper/ways.toml";
+    let offer = if repair_ways { b"offer = ['goal', 'change']\n".as_slice() } else { b"offer = ['classes-test']\n" };
+    let old = core::str::from_utf8(previous.unwrap_or(offer)).expect("fixture way text");
+    let (old, _) = old.split_once("\n[defaults.reaches]\n").unwrap_or((old, ""));
+    let edited = [old.as_bytes(), b"\n", text].concat();
+    let mut edits = vec![(WAYS.to_vec(), edited.as_slice())];
+    if previous.is_none() && repair_ways {
+        // Turning the stock catalogue into a written one must still offer the repair ways.
+        for stock in temper_protocol_temper_dir::stock_ways() {
+            if [b"goal".as_slice(), b"change"].contains(&stock.name) {
+                edits.push(([b".temper/ways/", stock.name, b".toml"].concat(), stock.text));
+            }
+        }
+        for (path, body) in [
+            (b".temper/charters/goal.md".as_slice(), b"+++\nsettings = 'goal'\n+++\nBuild the goal.\n".as_slice()),
+            (
+                b".temper/charters/implementer.md".as_slice(),
+                b"+++\nsettings = 'implementer'\n+++\nBuild the change.\n".as_slice(),
+            ),
+            (
+                b".temper/charters/reviewer.md".as_slice(),
+                b"+++\nsettings = 'reviewer'\n+++\nReview the change.\n".as_slice(),
+            ),
+        ] {
+            edits.push((path.to_vec(), body));
+        }
     }
+    if previous.is_none() && !repair_ways {
+        edits.push((
+            b".temper/ways/classes-test.toml".to_vec(),
+            b"headline = 'A test way'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n",
+        ));
+    }
+    world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(16);
+    let largest = edits.iter().map(|(_, text)| text.len()).max().expect("ways file");
+    world.fake_env.limits.limits.content_bytes =
+        world.fake_env.limits.limits.content_bytes.max(u32::try_from(largest).expect("bounded fixture file"));
+    let at_tip: Vec<_> = edits.iter().map(|(path, text)| (path.as_slice(), *text)).collect();
+    temper_engine_domain_world::starting::put_files(world, &at_tip)
 }
 
 fn last_how(world: &World) -> engine::AskHow {
@@ -395,14 +391,8 @@ fn assert_row(world: &World, run: &engine::Assignment, expected: Option<Reach>) 
     assert!(!row.overturned);
 }
 
-fn narrow(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswer, completion: u32) {
-    let engine::CallAnswer::Decided { reach: Some(reach), .. } = first else { panic!("asked reach") };
-    let stock = Classes::stock();
-    classes(
-        world,
-        temper_protocol_reaches::narrowed(&stock, reach, Offer::Decide(Subject::Kind(Kind::Implementation)), b"")
-            .expect("narrowed kind"),
-    );
+fn change_classes(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswer, completion: u32) {
+    set_project_reaches(world, 1, b"[defaults.reaches]\nimplementation = 'decide'\n", false);
     let event = world.protocol.call(
         CHANNEL,
         run.task,
@@ -429,7 +419,7 @@ fn narrow(world: &mut World, run: &engine::Assignment, first: &engine::CallAnswe
     );
     world.send(event);
     world.until(Until::Ready);
-    assert_eq!(world.answers.last(), Some(first), "Stop asking changes only later calls");
+    assert_eq!(world.answers.last(), Some(first), "the new classes change only later calls");
     assert_eq!(rows(world), before, "replay writes no row");
 }
 
@@ -504,12 +494,48 @@ fn overturn(world: &mut World, run: &engine::Assignment) {
 }
 
 #[test]
+fn decided_reads_the_dial_with_the_stock_table() {
+    use forge_top::DialPosition;
+    for (dial, implementation, wording) in [
+        (DialPosition::AsSet, false, true),
+        (DialPosition::HandsOn, false, false),
+        (DialPosition::HandsOff, true, true),
+    ] {
+        let (mut world, run) = start(true, b"Make a small fix");
+        if dial != DialPosition::AsSet {
+            set_dial(&mut world, dial);
+        }
+        for (number, kind, class, decides) in [
+            (CALL, Kind::Implementation, Class::Ask, implementation),
+            (CALL + 1, Kind::Wording, Class::Decide, wording),
+            (CALL + 2, Kind::Money, Class::Wait, false),
+        ] {
+            let answer = world.scripted_call(&run, number, tool(kind));
+            let engine::CallAnswer::Decided { took, reach: Some(reach), feedback: None } = answer else {
+                panic!("{dial:?} on {kind:?}: {answer:?}");
+            };
+            assert_eq!(reach, Reach { dial, ..self::reach(kind, class, false) });
+            assert_eq!(took.as_deref(), decides.then_some(b"Small".as_slice()), "{dial:?} on {kind:?}");
+        }
+        world.close();
+    }
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "one table holds each caller and reach story without another world test")]
 fn each_callers_person_and_reach_are_kept() {
-    let set_reach =
-        Reach { reason: Reason::Set(1), sets: 1, matched: 1, ..reach(Kind::Implementation, Class::AskAway, true) };
-    let worded = Reach { under: 3, sets: 1, ..reach(Kind::Implementation, Class::Decide, true) };
-    let always = Some(Reach { reason: Reason::Always, ..reach(Kind::Wording, Class::AskAway, true) });
+    let set_reach = Reach {
+        reason: Reason::Set { number: 1, name: set_name(b"core") },
+        sets: 1,
+        matched: 1,
+        ..reach(Kind::Implementation, Class::MustAsk, true)
+    };
+    let worded = Reach {
+        under: 8,
+        words: skein_lib::Name::from_checked(b"Fixes that keep the wire format"),
+        ..reach(Kind::Implementation, Class::Decide, true)
+    };
+    let always = Some(Reach { reason: Reason::Always, ..reach(Kind::Wording, Class::MustAsk, true) });
     for case in [
         case(
             "goal here",
@@ -517,27 +543,15 @@ fn each_callers_person_and_reach_are_kept() {
             Kind::Implementation,
             Class::Ask,
             false,
-            "implementation asks your person while they are here",
+            "implementation asks your person unless their dial is hands-off",
         ),
-        Case {
-            away: true,
-            expired: true,
-            ..case(
-                "past until",
-                Caller::Goal,
-                Kind::Implementation,
-                Class::Ask,
-                false,
-                "implementation asks your person while they are here",
-            )
-        },
         case(
             "findings here",
             Caller::Goal,
             Kind::Findings,
             Class::Ask,
             false,
-            "findings asks your person while they are here",
+            "findings asks your person unless their dial is hands-off",
         ),
         case("findings away", Caller::Goal, Kind::Findings, Class::Ask, true, ""),
         Case {
@@ -546,9 +560,9 @@ fn each_callers_person_and_reach_are_kept() {
                 "old classes without findings",
                 Caller::Goal,
                 Kind::Findings,
-                Class::AskAway,
+                Class::MustAsk,
                 true,
-                "findings asks your person, even when away",
+                "findings asks your person, whatever their dial",
             )
         },
         case("goal away", Caller::Goal, Kind::Implementation, Class::Ask, true, ""),
@@ -570,22 +584,22 @@ fn each_callers_person_and_reach_are_kept() {
         Case {
             words: b"Asks: always",
             reach: always,
-            ..case("always whole", Caller::Goal, Kind::Wording, Class::AskAway, true, "your words say Asks: always")
+            ..case("always whole", Caller::Goal, Kind::Wording, Class::MustAsk, true, "your words say Asks: always")
         },
         Case {
             words: b"Asks: always\nMake a small fix",
             reach: always,
-            ..case("always first", Caller::Goal, Kind::Wording, Class::AskAway, true, "your words say Asks: always")
+            ..case("always first", Caller::Goal, Kind::Wording, Class::MustAsk, true, "your words say Asks: always")
         },
         Case {
             words: b"Make a small fix\nAsks: always",
             reach: always,
-            ..case("always last", Caller::Goal, Kind::Wording, Class::AskAway, true, "your words say Asks: always")
+            ..case("always last", Caller::Goal, Kind::Wording, Class::MustAsk, true, "your words say Asks: always")
         },
         Case {
             words: b"Make a small fix\nAsks: always\nKeep it small",
             reach: always,
-            ..case("always middle", Caller::Goal, Kind::Wording, Class::AskAway, true, "your words say Asks: always")
+            ..case("always middle", Caller::Goal, Kind::Wording, Class::MustAsk, true, "your words say Asks: always")
         },
         case("money", Caller::Goal, Kind::Money, Class::Wait, true, "money always waits for your person"),
         case("other", Caller::Goal, Kind::Other, Class::Wait, true, "other always waits for your person"),
@@ -602,15 +616,15 @@ fn each_callers_person_and_reach_are_kept() {
                 "custom path",
                 Caller::Goal,
                 Kind::Implementation,
-                Class::AskAway,
+                Class::MustAsk,
                 true,
-                "changes to path set 1 ask your person, even when away",
+                "changes to core ask your person, whatever their dial",
             )
         },
         Case {
             custom: true,
-            paths: &[b"src/core/a.rs"],
-            under: 3,
+            paths: &[b"src/lib.rs"],
+            under: 8,
             reach: Some(worded),
             ..case("custom worded item", Caller::Goal, Kind::Implementation, Class::Decide, true, "")
         },
@@ -620,20 +634,20 @@ fn each_callers_person_and_reach_are_kept() {
                 "missing kind",
                 Caller::Goal,
                 Kind::Dependency,
-                Class::AskAway,
+                Class::MustAsk,
                 true,
-                "dependency asks your person, even when away",
+                "dependency asks your person, whatever their dial",
             )
         },
         Case {
-            after: After::Narrow,
+            after: After::ChangeClasses,
             ..case(
-                "Stop asking in a chat without recipes",
+                "new classes in a chat without recipes",
                 Caller::Chat,
                 Kind::Implementation,
                 Class::Ask,
                 false,
-                "implementation asks your person while they are here",
+                "implementation asks your person unless their dial is hands-off",
             )
         },
         Case { after: After::Overturn, ..case("overturn chat", Caller::Chat, Kind::Wording, Class::Decide, false, "") },
@@ -647,8 +661,9 @@ fn each_callers_person_and_reach_are_kept() {
         },
     ] {
         let (mut world, run) = caller(&case);
-        let until = case.expired.then_some(world.env.wall);
-        away(&mut world, case.away, until);
+        if case.away {
+            set_dial(&mut world, forge_top::DialPosition::HandsOff);
+        }
         let engine::Tool::Decided(mut call) = tool(case.kind) else { panic!("decided") };
         call.paths = case.paths.iter().map(|path| Box::from(*path)).collect();
         call.under = case.under;
@@ -665,11 +680,87 @@ fn each_callers_person_and_reach_are_kept() {
         assert_row(&world, &run, case.reach);
         match case.after {
             After::Nothing => {}
-            After::Narrow => narrow(&mut world, &run, &answer, completion),
+            After::ChangeClasses => change_classes(&mut world, &run, &answer, completion),
             After::Overturn => overturn(&mut world, &run),
         }
         world.close();
     }
+}
+
+fn set_name(name: &[u8]) -> Option<skein_lib::Name<32>> {
+    skein_lib::Name::new(name, skein_lib::Grammar::LowercaseDigitsHyphen)
+}
+
+#[test]
+fn a_dot_temper_path_set_beats_its_ways_decide() {
+    use temper_client_protocol_wire::v1 as w;
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method_with, host_change_owner};
+    const DEFAULTS: &[u8] = br"offer = ['coordinate']
+[defaults.reaches]
+tests = 'ask'
+[[defaults.sets]]
+name = 'budgets'
+patterns = ['tools/tiers/budgets.toml']
+reaches = 'must-ask'
+";
+    const WAY: &[u8] = br"headline = 'Build a fix'
+start = 'change'
+[reaches]
+tests = 'decide'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+landing = { ci = false, up_to_date = false }
+[tasks.build]
+executor = { agent = 'fixture-build' }
+contract = 'change'
+";
+    let world = World::configured_limits(
+        true,
+        true,
+        false,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits { slots: Some(3), ..StoryLimits::default() },
+    );
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method_with(
+        world,
+        ChangeOwner::GoalWithReport,
+        false,
+        bound,
+        &[(b".temper/ways.toml", DEFAULTS), (b".temper/ways/coordinate.toml", WAY)],
+    );
+    host_change_owner(&mut world);
+    let mut request = super::ways::start_request(400, b"Update the tests");
+    request.way = Some(b"coordinate".as_slice().into());
+    let outcome = super::ways::application(&mut world, 105, w::Request::StartWork(request));
+    let forge_top::WorkOutcome::Started { task, .. } = outcome else { panic!("start: {outcome:?}") };
+    assert_eq!(live_task(&world, task).requester, tasks::Party::Person(1));
+    let builder = super::questions::next_producer(&mut world, task);
+    for (number, path, expected, reason) in [
+        (
+            CALL,
+            b"tools/tiers/budgets.toml".as_slice(),
+            Reach {
+                reason: Reason::Set { number: 1, name: set_name(b"budgets") },
+                sets: 1,
+                matched: 1,
+                ..reach(Kind::Tests, Class::MustAsk, false)
+            },
+            "changes to budgets ask your person, whatever their dial",
+        ),
+        (CALL + 1, b"src/lib.rs".as_slice(), reach(Kind::Tests, Class::Decide, false), ""),
+    ] {
+        let engine::Tool::Decided(mut call) = tool(Kind::Tests) else { unreachable!("decided call") };
+        call.paths = Box::new([path.into()]);
+        let answer = world.scripted_call(&builder, number, engine::Tool::Decided(call));
+        assert_answer(&world, &answer, Some(expected), reason);
+    }
+    world.close();
 }
 
 fn asking_change_world(agent: bool) -> (World, engine::Assignment) {
@@ -797,10 +888,10 @@ fn unrendered_decision(
 }
 
 #[test]
-fn a_replay_answers_the_same_after_the_switch_moved() {
+fn a_replay_answers_the_same_after_the_dial_moved() {
     for first in [false, true] {
         let (mut world, run) = start(true, b"Make a small fix");
-        away(&mut world, first, None);
+        set_dial(&mut world, if first { forge_top::DialPosition::HandsOff } else { forge_top::DialPosition::AsSet });
         let call =
             engine::Call { completion: 1, position: 1, tool: tool(temper_protocol_reaches::Kind::Implementation) };
         let event = world.protocol.call(CHANNEL, run.task, run.attempt, CALL, call.clone());
@@ -808,7 +899,7 @@ fn a_replay_answers_the_same_after_the_switch_moved() {
         world.until(Until::Ready);
         let original = world.answers.last().unwrap().clone();
         let before = rows(&world);
-        away(&mut world, !first, None);
+        set_dial(&mut world, if first { forge_top::DialPosition::AsSet } else { forge_top::DialPosition::HandsOff });
         let answers = world.answers.len();
         let event = world.protocol.call(CHANNEL, run.task, run.attempt, CALL + 1, call);
         world.send(event);
@@ -841,13 +932,15 @@ fn a_milestones_goal_judges_for_its_maker_or_no_person() {
         );
         world.restart_same();
         world.until(Until::Ready);
-        away(&mut world, away_on, None);
+        if away_on {
+            set_dial(&mut world, forge_top::DialPosition::HandsOff);
+        }
         let answer = world.scripted_call(&run, CALL, tool(kind));
         assert_eq!(last_how(&world), engine::AskHow::Message);
         let reason = if expected.is_none() {
             "no person is asked through you"
         } else {
-            "implementation asks your person while they are here"
+            "implementation asks your person unless their dial is hands-off"
         };
         assert_answer(&world, &answer, expected, reason);
         assert_row(&world, &run, expected);
@@ -873,7 +966,7 @@ fn an_advisor_is_beyond_authority() {
     };
     world.until(Until::SecondAssignment);
     let run = world.assigned.iter().find(|run| run.task == made[0].task).expect("child assignment").clone();
-    away(&mut world, true, None);
+    set_dial(&mut world, forge_top::DialPosition::HandsOff);
     let answer = world.scripted_call(&run, CALL, tool(temper_protocol_reaches::Kind::Implementation));
     assert!(matches!(answer, engine::CallAnswer::ToolDenied { .. }), "{answer:?}");
     let rendered =
@@ -886,7 +979,7 @@ fn an_advisor_is_beyond_authority() {
 #[test]
 fn decided_answers_in_its_decision() {
     let (mut world, run) = start(true, b"Make a small fix");
-    away(&mut world, true, None);
+    set_dial(&mut world, forge_top::DialPosition::HandsOff);
     world.scripted_read_inbox(&run);
     world.until(Until::Ready);
     let event = world.protocol.call(

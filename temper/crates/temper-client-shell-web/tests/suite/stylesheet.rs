@@ -2,10 +2,12 @@ use std::collections::BTreeSet;
 use temper_client_view_words::look::NAMES;
 
 const CSS: &str = include_str!("../../temper.css");
+const TASK_PAGES_CSS: &str = include_str!("../../task-pages.css");
 
 #[test]
 fn every_class_the_stylesheet_selects_is_a_look_name() {
-    let mut source = CSS;
+    let stylesheets = [CSS, TASK_PAGES_CSS].join("\n");
+    let mut source = stylesheets.as_str();
     let mut css = String::new();
     while let Some((before, comment)) = source.split_once("/*") {
         css.push_str(before);
@@ -39,13 +41,6 @@ fn decision_landed_draws_its_tick() {
     assert!(CSS.contains(
         "#app > :is(.temper-home, .temper-needs) .temper-decision-landed::before { content: '✓'; margin-right: 5px; color: var(--gf-good); }"
     ));
-}
-
-#[test]
-fn needs_reason_acts_are_inline_without_a_button_height() {
-    let acts = "#app > .temper-needs .temper-why > button";
-    assert_eq!(property_values(acts, "display"), ["inline"]);
-    assert_eq!(property_values(acts, "min-height"), ["0"]);
 }
 
 #[test]
@@ -214,7 +209,6 @@ fn each_phone_target_stands_44_pixels() {
     }
     for target in [
         "#app > .temper-rail .temper-projects > summary",
-        "#app > .temper-rail > .temper-away-chip::after",
         "#app > .temper-rail > .temper-night-switch::after",
         "#app > .temper-top > .temper-night-switch::after",
         "#app > .temper-tabbar > a",

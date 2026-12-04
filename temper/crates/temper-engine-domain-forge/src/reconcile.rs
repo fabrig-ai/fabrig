@@ -253,7 +253,7 @@ impl Reconciliation {
             | Stored::DotTemperRevision(_)
             | Stored::Device(_)
             | Stored::LandedDraft(_)
-            | Stored::Away(_)
+            | Stored::Dial(_)
             | Stored::Decided(_)
             | Stored::Finding(_)
             | Stored::Escalation(_)

@@ -23,7 +23,7 @@ use temper_engine_domain_boundary::WaysBatchRead;
 use temper_engine_domain_forge_change::{State, Status};
 use temper_engine_domain_reporting::way_pages::batch::Composed;
 use temper_engine_service_vocabulary::{family, forges::Forges};
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
+use temper_protocol_reaches::Kind;
 use temper_protocol_temper_dir::{read_change, stock_ways};
 
 const PROJECT: u32 = 1;
@@ -755,18 +755,7 @@ fn a_goal_in_a_way_milestone_waits_for_both_siblings() {
 
 fn milestone(world: &mut World) {
     // The project asks about tests; the milestone's classes allow the goal to decide.
-    super::decided::classes(
-        world,
-        Classes {
-            items: Box::new([Item {
-                subject: Subject::Kind(Kind::Tests),
-                words: Box::new([]),
-                class: Class::Ask,
-                act: None,
-            }]),
-            sets: Box::new([]),
-        },
-    );
+    super::decided::set_project_reaches(world, PROJECT, b"[defaults.reaches]\ntests = 'ask'\n", false);
     let mut request = start_request(200_000, b"Polish the examples");
     request.way = Some(MILESTONE.into());
     request.approvals =

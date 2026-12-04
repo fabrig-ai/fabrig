@@ -323,7 +323,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
     let under = schema.required(b"properties").unwrap().required(b"under").unwrap().required(b"description").unwrap();
     assert_eq!(
         under.text(b"description").unwrap().as_ref(),
-        b"Project item for paths, work item for kind (project if no way); a matching path item wins."
+        b"Item with words for this kind, in the work classes (project classes if no way)."
     );
     let read = read.expect("task read declared");
     assert_eq!(

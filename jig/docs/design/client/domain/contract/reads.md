@@ -20,6 +20,8 @@ party reads is therefore never lost by a crash.
 | `activity{n}`: a task's activity, a page, from its end | the store: words, run boundaries, turns, what it heard |
 | `activity_beside{n, position, side}`: the page of a task's activity next to its line at `position`, earlier or later, that line left out | the store, as `activity{n}` |
 | `turn{n, attempt, turn}`: one committed turn of a task's activity | the store: the task's transcript (`../../../protocol/store/transcripts.md`, 3) |
+| `processes{n, after}`: the processes a task's jobs ran, a page, by attempt then process (`output.md`, 3) | the store: the output log's places (`../../../protocol/store/output.md`, 4) |
+| `output{n, attempt, process, from}`: a page of one process's output, forwards or backwards (`output.md`, 4) | the store: the task's output log, as `processes{n}` |
 | `inbox`: a group of it, a page, filtered by project, kind or root | needs: live state, every page; updates: live state, then the store past the engine's limit |
 | `tasks{query}`: a task query's page (1.1) | live state, then the store's indexes of ended tasks |
 | `waits{project, kind, party, due}`: a project's live waits, a page (1.2) | live state |

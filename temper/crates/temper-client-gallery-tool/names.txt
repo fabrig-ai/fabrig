@@ -19,8 +19,6 @@ accounts-usage-limited
 accounts-usage-model-week
 agent-work
 all-home
-all-home-away
-all-home-away-on
 all-home-nothing-new
 all-home-one-project
 approve-approved
@@ -199,10 +197,6 @@ home-adopting
 home-after-skip
 home-answered
 home-at-work
-home-away
-home-away-one
-home-away-overturned
-home-away-quiet
 home-begin-ask-left
 home-begin-both-left
 home-begin-settings-left
@@ -289,8 +283,6 @@ needs-reply-open
 needs-saw-open
 needs-second-answered
 needs-sign-off-part
-needs-stop-asking
-needs-stop-asking-set
 needs-tell
 needs-why
 night-all-home
@@ -324,8 +316,6 @@ proposal-accepting
 proposal-rejecting
 rail-across
 rail-all-projects
-rail-away-off
-rail-away-on
 rail-new-change
 rail-person-menu
 remembered-changing

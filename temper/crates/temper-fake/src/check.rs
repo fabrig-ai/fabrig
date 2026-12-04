@@ -195,7 +195,7 @@ pub fn evidence(forge: u16, rows: &[(Box<[u8]>, Box<[u8]>)], limits: &d::Limits)
             | d::Stored::RedNumber { .. }
             | d::Stored::Device(_)
             | d::Stored::LandedDraft(_)
-            | d::Stored::Away(_)
+            | d::Stored::Dial(_)
             | d::Stored::Decided(_)
             | d::Stored::Finding(_)
             | d::Stored::Looked(_)

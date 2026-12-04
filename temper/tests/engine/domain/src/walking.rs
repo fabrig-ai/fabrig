@@ -340,6 +340,7 @@ pub fn config(seed: u64) -> engine::Config {
             charter_capabilities: None,
             charter_room: None,
             charter_admission: None,
+            budgets: jig_domain_core::settings::Budgets::On,
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,
@@ -1007,6 +1008,7 @@ impl World {
                         range @ (engine_store::Range::Read(_)
                         | engine_store::Range::Record(_)
                         | engine_store::Range::Proposal { .. }
+                        | engine_store::Range::Output { .. }
                         | engine_store::Range::Notes(_)),
                 })) => {
                     let result = self.store.load(range);

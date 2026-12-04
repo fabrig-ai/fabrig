@@ -19,6 +19,7 @@ pub fn deployment() -> core::Deployment {
         projects: 20,
         restart_wait_ms: None,
         wait_floors: None,
+        budgets: jig_domain_core_vocabulary::settings::Budgets::On,
         applications: 18,
         commits: 19,
     }

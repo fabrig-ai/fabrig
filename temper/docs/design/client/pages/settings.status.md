@@ -29,8 +29,8 @@ domain's and the view's tables, the joint world's
 `settings.txt` golden hold it. The page's render check and walk remain
 `../README.md`, section 5's after-landing work.
 
-Sections 2, *What reaches you*, *Its parts* and *Its rows*, and `README.md`,
-*Away*'s *On How work runs*, have no known gap, by plan
+Sections 2, *What reaches you*, *Its parts* and *Its rows*, have no known
+gap but those `settings-workflow.status.md` lists, by plan
 `ui-p3b-reaches`, the whole story's milestone P3b. `pages::how::facts`
 gathers kind 8 read and `me`'s second project, and
 `pages::how::reaches` lays the project's table in its three columns, in
@@ -38,19 +38,17 @@ the proposal card's settings order, each subject once. The view draws the sectio
 after the path: its heading, which "Limits" focuses, "on PROJECT" or
 "on PROJECT; each project has its own" at its right, a box a column
 with a line, its chip in who acts' mark, its lines in `how.html`'s
-words and its small line, "Asks you"'s saying what Away changes; then
-the question route and "Away until". The checks owners ticked are gone,
+words and its small line, "Asks you"'s saying what a hands-off dial
+changes; then the question route and the dial. The checks owners ticked are gone,
 `forge::classes` and `WaysRow::Classes` with them: the page has no
-control of kind 8, which changes by a proposal or Stop asking's Apply.
+control of kind 8.
 The domain's
 `parts_and_facts_follow_the_project_rules`, the view's
 `reaches_columns_follow_the_project_table` and
 `limits_focuses_the_section`, the fuzzy suite's
 `what_reaches_you_places_each_subject_once` and
 `parts_and_drawing_follow_only_the_current_facts`, the joint world's
-`what_reaches_a_person_follows_the_classes_away_and_stop_asking`,
-reading the columns before and after Stop asking's Apply, the text
-shell's `settings.txt` golden and the gallery's `how`, `how-approve`,
+story of what reaches a person, the text shell's `settings.txt` golden and the gallery's `how`, `how-approve`,
 `how-reaches` and `night-how-reaches` hold it. Its render check and
 walk follow landing (`../README.md`, section 5, *What reaches you after landing*).
 

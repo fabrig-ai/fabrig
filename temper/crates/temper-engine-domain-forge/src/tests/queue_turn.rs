@@ -165,7 +165,7 @@ fn a_drift_hold_carries_the_branch_read_that_decided_it() {
         .unwrap();
     let verdict = change_reads::branch(&mut d, &env, &read, &mut out);
     assert!(change_reads::keep(&mut d, &env, &mut read, verdict, &mut out));
-    decide_step(&mut d, &env, read, &mut out);
+    decide_step(&mut d, &env, read, Budgets::On, &mut out);
     let mut carried = None;
     while let Some(request) = out.pop() {
         if let Request::ChangeDecision {
@@ -231,7 +231,7 @@ fn a_withheld_merge_observation_follows_the_last_decision_and_the_rows_end() {
     d.hold_landings(true);
     assert!(!d.inspection_merge_withheld(OWNER));
     let mut out = Queue::uncapped();
-    decide_step(&mut d, &env(), pending(OWNER), &mut out);
+    decide_step(&mut d, &env(), pending(OWNER), Budgets::On, &mut out);
     assert!(d.inspection_merge_withheld(OWNER));
     assert_eq!(d.change(OWNER).unwrap().change.state, first());
     let mut waits_for_restart = false;
@@ -245,11 +245,11 @@ fn a_withheld_merge_observation_follows_the_last_decision_and_the_rows_end() {
 
     let mut unknown = pending(OWNER);
     unknown.contains_base = change::Status::Unknown;
-    decide_step(&mut d, &env(), unknown, &mut Queue::uncapped());
+    decide_step(&mut d, &env(), unknown, Budgets::On, &mut Queue::uncapped());
     assert!(!d.inspection_merge_withheld(OWNER), "a forge wait is not withheld by the operator");
     assert_eq!(d.change(OWNER).unwrap().change.state, first());
 
-    decide_step(&mut d, &env(), pending(OWNER), &mut Queue::uncapped());
+    decide_step(&mut d, &env(), pending(OWNER), Budgets::On, &mut Queue::uncapped());
     assert!(d.inspection_merge_withheld(OWNER));
     end_change(&mut d, &env(), OWNER, &mut Queue::uncapped());
     assert!(d.change(OWNER).unwrap().terminal());
@@ -257,7 +257,7 @@ fn a_withheld_merge_observation_follows_the_last_decision_and_the_rows_end() {
 
     let mut d = changes_setup(first(), SINCE);
     d.hold_landings(true);
-    decide_step(&mut d, &env(), pending(OWNER), &mut Queue::uncapped());
+    decide_step(&mut d, &env(), pending(OWNER), Budgets::On, &mut Queue::uncapped());
     assert!(d.inspection_merge_withheld(OWNER));
     room::drop_released(&mut d, OWNER, false, &mut Queue::uncapped());
     assert!(d.change(OWNER).is_none());
@@ -273,7 +273,7 @@ fn a_merge_withheld_by_the_operator_reports_no_bound() {
     fixtures::connect(&mut d);
     d.hold_landings(true);
     let mut out = Queue::uncapped();
-    decide_step(&mut d, &env(), pending(OWNER), &mut out);
+    decide_step(&mut d, &env(), pending(OWNER), Budgets::On, &mut out);
     crate::waits::report(&mut d, &env(), OWNER, &mut out);
     let mut report = None;
     for request in &out {
@@ -301,7 +301,7 @@ fn a_turn_is_exclusive_through_update_checks_gates_and_merge() {
     ] {
         let mut d = changes_setup(state.clone(), second_since);
         assert!(!follower_facts(&d).first, "{state:?}, follower since {second_since:?}");
-        decide_step(&mut d, &env(), pending(SECOND), &mut Queue::uncapped());
+        decide_step(&mut d, &env(), pending(SECOND), Budgets::On, &mut Queue::uncapped());
         let follower = d.changes.get(&SECOND).unwrap();
         assert_eq!(follower.change.state, change::State::Queued { head: HEAD, ready_since: second_since });
         assert!(!follower.change.owns_turn);
@@ -346,7 +346,7 @@ fn entering_checking_arms_the_first_execution_reading() {
     let mut read = pending(OWNER);
     read.ci = change::Status::Pending;
     let mut out = Queue::uncapped();
-    decide_step(&mut d, &e, read, &mut out);
+    decide_step(&mut d, &e, read, Budgets::On, &mut out);
     assert_eq!(d.change(OWNER).unwrap().change.state, change::State::Checking { head: HEAD });
     assert_eq!(d.change(OWNER).unwrap().change.clock, None, "the gather began at opening");
     let until = e.wall;
@@ -390,7 +390,7 @@ fn waiting_for_a_runner_keeps_the_turn_until_running_reaches_the_stall() {
         p.ci = change::Status::Pending;
         p.execution = Some(gather);
         p.stall = Some(crate::stall::Report::checks(&[]));
-        decide_step(&mut d, &e, p, &mut Queue::uncapped());
+        decide_step(&mut d, &e, p, Budgets::On, &mut Queue::uncapped());
         let owner = d.changes.get(&OWNER).unwrap();
         assert_eq!(owner.change.owns_turn, !held, "{state:?} at {:?}", e.wall);
         assert_eq!(follower_facts(&d).first, held);
@@ -477,7 +477,7 @@ fn leave(d: &mut Domain, how: Leave) -> Queue<Request> {
         Leave::Veto | Leave::ReviewVeto => {
             let prior = d.changes.get(&OWNER).unwrap().change.clone();
             let entry = p.entry;
-            decide_step(d, &env(), p, &mut out);
+            decide_step(d, &env(), p, Budgets::On, &mut out);
             out = fixtures::ordinary_method_probes(d, &env(), out);
             assert!(d.entries.contains_key(&entry), "there must be a merge to veto");
             veto_change(d, &env(), OWNER, entry, prior, matches!(how, Leave::Veto), &mut out);
@@ -534,7 +534,7 @@ fn leave(d: &mut Domain, how: Leave) -> Queue<Request> {
             d.changes.get_mut(&OWNER).unwrap().change.gates = Box::new([gate()]);
         }
     }
-    decide_step(d, &env(), p, &mut out);
+    decide_step(d, &env(), p, Budgets::On, &mut out);
     if matches!(how, Leave::Conflict(true)) {
         // The merge job finds its hook in its checkout, without a forge read.
         assert!(step_owner(d, OWNER).is_none(), "no pending merge hooks read");
@@ -628,7 +628,7 @@ fn changes_document_keeps_the_first_while_it_updates() {
     owner.change.ready_since = None;
     owner.change.since = Wall::from_nanos(99_000_000_000);
     assert!(!follower_facts(&d).first);
-    decide_step(&mut d, &env(), pending(SECOND), &mut Queue::uncapped());
+    decide_step(&mut d, &env(), pending(SECOND), Budgets::On, &mut Queue::uncapped());
     assert!(matches!(d.changes.get(&SECOND).unwrap().change.state, change::State::Queued { .. }));
     let got = d.changes_view(5, env().wall, &env().limits).unwrap();
     let queue = &got.queues[0];

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 2;
 pub const LAYOUT: [u8; 32] = [
-    0xab, 0x62, 0x06, 0x95, 0x7a, 0xf0, 0x16, 0x76, 0x5e, 0xf5, 0xcf, 0x33, 0x95, 0xf8, 0x63, 0x3d, 0x16, 0x53, 0xfb,
-    0xab, 0xff, 0xa7, 0x0b, 0x15, 0xc4, 0x1c, 0xb3, 0x59, 0x75, 0x36, 0x0c, 0x75,
+    0x72, 0x93, 0x76, 0x9c, 0xbc, 0xe0, 0xd8, 0x0b, 0x3c, 0x53, 0x2e, 0xdc, 0xa4, 0xd8, 0x1b, 0x5b, 0x9a, 0x5f, 0x80,
+    0xaa, 0x8c, 0xc0, 0xac, 0xa9, 0x0f, 0x74, 0x88, 0x26, 0x75, 0x27, 0x48, 0xf0,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -204,6 +204,15 @@ pub mod paths {
     pub const WAIT_CURSOR_NOW: Path = Path::new("WaitCursor.now");
     pub const WAIT_CURSOR_AFTER: Path = Path::new("WaitCursor.after");
     pub const WAIT_CURSOR_TAIL: Path = Path::new("WaitCursor (tail)");
+    pub const PROCESSES_CURSOR_TASK: Path = Path::new("ProcessesCursor.task");
+    pub const PROCESSES_CURSOR_ATTEMPT: Path = Path::new("ProcessesCursor.attempt");
+    pub const PROCESSES_CURSOR_PROCESS: Path = Path::new("ProcessesCursor.process");
+    pub const PROCESSES_CURSOR_TAIL: Path = Path::new("ProcessesCursor (tail)");
+    pub const OUTPUT_CURSOR_TASK: Path = Path::new("OutputCursor.task");
+    pub const OUTPUT_CURSOR_ATTEMPT: Path = Path::new("OutputCursor.attempt");
+    pub const OUTPUT_CURSOR_PROCESS: Path = Path::new("OutputCursor.process");
+    pub const OUTPUT_CURSOR_AT: Path = Path::new("OutputCursor.at");
+    pub const OUTPUT_CURSOR_TAIL: Path = Path::new("OutputCursor (tail)");
     pub const CURSOR_TAG: Path = Path::new("Cursor (tag)");
     pub const TREE_TASK: Path = Path::new("Tree.task");
     pub const TREE_WINDOW: Path = Path::new("Tree.window");
@@ -2486,12 +2495,134 @@ impl Record for WaitCursor {
     }
 }
 
+// Type: ProcessesCursor.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProcessesCursor {
+    pub task: u64,
+    pub attempt: u64,
+    pub process: u32,
+}
+
+// Record: ProcessesCursor.
+impl ProcessesCursor {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for ProcessesCursor {
+    type Limits = Limits;
+    const TAIL: Path = paths::PROCESSES_CURSOR_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProcessesCursor")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ProcessesCursor")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::PROCESSES_CURSOR_TASK)?;
+        field::write(field::U64, &self.attempt, limits, out, paths::PROCESSES_CURSOR_ATTEMPT)?;
+        field::write(field::U32, &self.process, limits, out, paths::PROCESSES_CURSOR_PROCESS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::PROCESSES_CURSOR_TASK)?,
+            attempt: field::read(field::U64, limits, reader, paths::PROCESSES_CURSOR_ATTEMPT)?,
+            process: field::read(field::U32, limits, reader, paths::PROCESSES_CURSOR_PROCESS)?,
+        })
+    }
+}
+
+// Type: OutputCursor.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputCursor {
+    pub task: u64,
+    pub attempt: u64,
+    pub process: u32,
+    pub at: u64,
+}
+
+// Record: OutputCursor.
+impl OutputCursor {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 28;
+}
+
+impl Record for OutputCursor {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_CURSOR_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputCursor")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputCursor")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::OUTPUT_CURSOR_TASK)?;
+        field::write(field::U64, &self.attempt, limits, out, paths::OUTPUT_CURSOR_ATTEMPT)?;
+        field::write(field::U32, &self.process, limits, out, paths::OUTPUT_CURSOR_PROCESS)?;
+        field::write(field::U64, &self.at, limits, out, paths::OUTPUT_CURSOR_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::OUTPUT_CURSOR_TASK)?,
+            attempt: field::read(field::U64, limits, reader, paths::OUTPUT_CURSOR_ATTEMPT)?,
+            process: field::read(field::U32, limits, reader, paths::OUTPUT_CURSOR_PROCESS)?,
+            at: field::read(field::U64, limits, reader, paths::OUTPUT_CURSOR_AT)?,
+        })
+    }
+}
+
 // Type: Cursor.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Cursor {
     Live(LiveCursor),
     Store(StoreCursor),
     Waits(WaitCursor),
+    Processes(ProcessesCursor),
+    Output(OutputCursor),
 }
 
 // Record: Cursor.
@@ -2500,7 +2631,9 @@ impl Cursor {
         skein_codec::bounds::Node::Named("LiveCursor"),
         skein_codec::bounds::Node::Named("StoreCursor"),
         skein_codec::bounds::Node::Named("WaitCursor"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("ProcessesCursor"),
+        skein_codec::bounds::Node::Named("OutputCursor"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -2533,6 +2666,8 @@ impl Record for Cursor {
             Self::Live(value) => { field::put(out, &[0], paths::CURSOR_TAG)?; value.write(limits, out) },
             Self::Store(value) => { field::put(out, &[1], paths::CURSOR_TAG)?; value.write(limits, out) },
             Self::Waits(value) => { field::put(out, &[2], paths::CURSOR_TAG)?; value.write(limits, out) },
+            Self::Processes(value) => { field::put(out, &[3], paths::CURSOR_TAG)?; value.write(limits, out) },
+            Self::Output(value) => { field::put(out, &[4], paths::CURSOR_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -2542,7 +2677,9 @@ impl Record for Cursor {
             0 => Ok(Self::Live(LiveCursor::read(limits, reader)?)),
             1 => Ok(Self::Store(StoreCursor::read(limits, reader)?)),
             2 => Ok(Self::Waits(WaitCursor::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::CURSOR_TAG, reason: skein_codec::Reason::Tag }),
+            3 => Ok(Self::Processes(ProcessesCursor::read(limits, reader)?)),
+            4 => Ok(Self::Output(OutputCursor::read(limits, reader)?)),
+            5..=u8::MAX => Err(Problem { path: paths::CURSOR_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -2842,11 +2979,13 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "NoteScope", nodes: NoteScope::SHAPE },
     skein_codec::bounds::Declaration { name: "NoteScopeParty", nodes: NoteScopeParty::SHAPE },
     skein_codec::bounds::Declaration { name: "Number", nodes: Number::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputCursor", nodes: OutputCursor::SHAPE },
     skein_codec::bounds::Declaration { name: "Owner", nodes: Owner::SHAPE },
     skein_codec::bounds::Declaration { name: "OwnerKey", nodes: OwnerKey::SHAPE },
     skein_codec::bounds::Declaration { name: "PartAsk", nodes: PartAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "Pattern", nodes: Pattern::SHAPE },
     skein_codec::bounds::Declaration { name: "Position", nodes: Position::SHAPE },
+    skein_codec::bounds::Declaration { name: "ProcessesCursor", nodes: ProcessesCursor::SHAPE },
     skein_codec::bounds::Declaration { name: "Project", nodes: Project::SHAPE },
     skein_codec::bounds::Declaration { name: "Proposal", nodes: Proposal::SHAPE },
     skein_codec::bounds::Declaration { name: "Proposer", nodes: Proposer::SHAPE },

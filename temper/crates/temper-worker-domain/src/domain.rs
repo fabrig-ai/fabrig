@@ -159,6 +159,12 @@ impl Domain {
         for (owner, _) in &self.jobs {
             owners.insert(*owner).expect("one owner per hosted slot");
         }
+        // Output can still hold an attempt after its workspace or process settles.
+        for (_, spec) in &self.job_specs {
+            if let Some(owner) = spec.output_owner() {
+                owners.insert(owner).expect("one owner per hosted slot");
+            }
+        }
         for pending in &self.pending {
             owners.insert(pending.owner()).expect("one owner per hosted slot");
         }
@@ -342,12 +348,13 @@ impl Domain {
         self.host.turns_abandoned().saturating_add(self.answers_abandoned)
     }
 
-    /// When the earliest agent, source-check or root stop alarm falls due.
+    /// When the earliest agent, source-check, output or root stop alarm falls due.
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {
         [
             self.agent.next_deadline(),
             self.host.next_deadline(),
+            crate::jobs::output::deadline(self),
             crate::stopping::next(self),
             crate::reds::next(self),
             self.push_admits.next(),
@@ -362,6 +369,7 @@ impl Domain {
     pub fn is_due(&self, now: Time) -> bool {
         self.agent.is_due(now)
             || host::sources_due(&self.host, now)
+            || crate::jobs::output::due(self, now)
             || crate::stopping::due(self, now)
             || crate::reds::due(self, now)
             || crate::push_admission::is_due(self, now)
@@ -472,7 +480,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
     settle(domain, env, out);
 }
 
-/// Fires agent and source-check alarms due at `env.now`, completing their
+/// Fires alarms due at `env.now`, completing their
 /// hand-offs before returning. A stage fires its alarms after its input events, so
 /// progress that arrived in the same iteration wins over a deadline that
 /// passed while the loop waited.
@@ -481,6 +489,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         agent::fire(&mut domain.agent, &route::agent_env(env), &mut domain.agent_out);
     }
     crate::reds::fire(domain, env);
+    crate::jobs::output::fire(domain, env);
     crate::push_admission::fire(domain, env, out);
     host::fire_sources(&mut domain.host, &route::host_env(env), &mut domain.host_out);
     settle(domain, env, out);

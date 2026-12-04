@@ -44,14 +44,28 @@ pub(crate) fn route_people(
             let request = match core.flights.land_kind(request, crate::routing::flight::Kind::Party) {
                 Some(crate::routing::flight::Flight::Party { request }) => request,
                 Some(crate::routing::flight::Flight::PartyPart { application, original, connector }) => {
-                    let (_, flight) = core.flights.application_mut(application).expect("application part owner");
-                    let closed = flight.part.take().expect("one part was routed");
-                    people::application_part_done(&mut core.people, original);
-                    return crate::routing::application_routes::answer(connector, application, outcome, closed);
+                    return answer_part(core, application, original, connector, outcome);
                 }
                 Some(_) | None => return Queue::uncapped(),
             };
             people::Event::Decided { request, outcome }
+        }
+        people::Event::BudgetsUnchanged { request, budgets } => {
+            match core.flights.land_kind(request, crate::routing::flight::Kind::Party) {
+                Some(crate::routing::flight::Flight::Party { request }) => {
+                    people::Event::BudgetsUnchanged { request, budgets }
+                }
+                Some(crate::routing::flight::Flight::PartyPart { application, original, connector }) => {
+                    return answer_part(
+                        core,
+                        application,
+                        original,
+                        connector,
+                        people::Outcome::BudgetsSet { budgets },
+                    );
+                }
+                Some(_) | None => return Queue::uncapped(),
+            }
         }
         people::Event::ConversationSeen { request, project, last_reply } => {
             let Some(crate::routing::flight::Flight::Party { request }) =
@@ -98,6 +112,19 @@ pub(crate) fn route_people(
         restore_out.push(tagged.pop().expect("tagged people output"));
     }
     restore_out
+}
+
+fn answer_part(
+    core: &mut Core,
+    application: skein_lib::Token,
+    original: skein_lib::Token,
+    connector: u16,
+    outcome: people::Outcome,
+) -> Queue<Output> {
+    let (_, flight) = core.flights.application_mut(application).expect("application part owner");
+    let closed = flight.part.take().expect("one part was routed");
+    people::application_part_done(&mut core.people, original);
+    crate::routing::application_routes::answer(connector, application, outcome, closed)
 }
 
 pub(crate) fn sign_in(
@@ -270,6 +297,7 @@ pub(crate) fn tag_people_part(
                     | people::Outcome::VisibilitySet { .. }
                     | people::Outcome::SettingsChanged { .. }
                     | people::Outcome::MovedToNewest { .. }
+                    | people::Outcome::BudgetsSet { .. }
                     | people::Outcome::PoolSet { .. }
                     | people::Outcome::EscalationDecided { .. }
                     | people::Outcome::AccountSignInStarted { .. }
@@ -475,6 +503,9 @@ pub(crate) fn tag_people_part(
                             Some(_) | None => people::Outcome::refused(people::Refusal::Unlinked { worker }),
                         };
                         routed.work.push(Work::People(people::Event::Decided { request, outcome }));
+                    }
+                    Op::SetBudgets { budgets } => {
+                        set_budgets(core, &mut routed.work, request, budgets);
                     }
                     Op::MoveToNewest { revision } => {
                         let outcome = match crate::routing::settings::dispatch::move_to_newest(
@@ -783,4 +814,25 @@ fn seen_words(core: &Core, work: &mut Queue<Work>, request: skein_lib::Token, pe
         people::Outcome::refused(people::Refusal::Unknown)
     };
     work.push(Work::People(people::Event::Decided { request, outcome }));
+}
+
+fn set_budgets(
+    core: &mut Core,
+    work: &mut Queue<Work>,
+    request: skein_lib::Token,
+    budgets: jig_domain_contract::settings::Budgets,
+) {
+    if core.counters.deployment.budgets == budgets {
+        work.push(Work::People(people::Event::BudgetsUnchanged { request, budgets }));
+        return;
+    }
+    core.counters.deployment.budgets = budgets;
+    core.counters.header = crate::numbers::Header::Dirty;
+    core.tell_budgets();
+    core.touch_frames();
+    if !core.budgets_on() {
+        work.push(Work::Tasks(jig_domain_tasks::Event::ReleaseBudgetHolds));
+        work.push(Work::RecheckBudgetsOff);
+    }
+    work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::BudgetsSet { budgets } }));
 }

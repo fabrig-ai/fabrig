@@ -44,7 +44,7 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (35, "temper.making"),
         (36, "temper.project-facts"),
         (37, "temper.looked"),
-        (38, "temper.away"),
+        (38, "temper.dial"),
         (39, "temper.decided"),
         (40, "temper.closers"),
         (41, "temper.landed-drafts"),
@@ -102,8 +102,8 @@ pub const DISMISSED: u8 = 34;
 pub const PROJECT_FACTS: u8 = 36;
 /// A party's sittings (temper/docs/design/protocol/store.md, 2).
 pub const LOOKED: u8 = 37;
-/// Away switches (temper/docs/design/protocol/store.md, 2).
-pub const AWAY: u8 = 38;
+/// Dials (temper/docs/design/protocol/store.md, 2).
+pub const DIAL: u8 = 38;
 /// Decisions for a person (temper/docs/design/protocol/store.md, 2).
 pub const DECIDED: u8 = 39;
 /// A goal closer (temper/docs/design/domain/forge/branches-closer.md, 1).
@@ -438,8 +438,8 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         forge::Key::LandedDraft { repository, path } => {
             writer.tag(LANDED_DRAFT).u64(u64::from(repository.forge)).u64(u64::from(repository.repository)).bytes(path);
         }
-        forge::Key::Away { party, project } => {
-            writer.tag(AWAY).u64(*party).u64(u64::from(*project));
+        forge::Key::Dial { party, project } => {
+            writer.tag(DIAL).u64(*party).u64(u64::from(*project));
         }
         forge::Key::Finding { project, number } => {
             writer.tag(FINDING).u64(u64::from(*project)).u64(u64::from(*number));
@@ -650,7 +650,7 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
             forge::Key::RedPass { change, key }
         }
         RED_NUMBER => forge::Key::RedNumber,
-        AWAY => forge::Key::Away { party: reader.u64()?, project: u32::try_from(reader.u64()?).ok()? },
+        DIAL => forge::Key::Dial { party: reader.u64()?, project: u32::try_from(reader.u64()?).ok()? },
         FINDING => forge::Key::Finding {
             project: u32::try_from(reader.u64()?).ok()?,
             number: u32::try_from(reader.u64()?).ok()?,

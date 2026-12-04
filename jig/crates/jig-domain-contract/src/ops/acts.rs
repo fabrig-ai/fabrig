@@ -108,6 +108,9 @@ pub enum Op {
         task: u64,
         reason: Box<[u8]>,
     },
+    SetBudgets {
+        budgets: crate::settings::Budgets,
+    },
     MoveToNewest {
         revision: u32,
     },

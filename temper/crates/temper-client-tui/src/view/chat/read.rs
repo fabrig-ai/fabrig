@@ -27,6 +27,8 @@ struct Reading<'a> {
     entries: List<Entry>,
     whole: bool,
     words: &'a Words,
+    started: Option<Wall>,
+    began: Option<(u64, Wall)>,
 }
 impl Reading<'_> {
     fn push(&mut self, entry: Entry) {
@@ -45,6 +47,41 @@ impl Reading<'_> {
     }
     fn end_run(&mut self) {
         self.flush(None, false);
+    }
+    fn activity(&mut self, root: &Domain, chat: &Chat, line: &c::ActivityLine) {
+        if let c::Activity::RunEnded { attempt, .. } = line.line {
+            self.end_run();
+            // Every end fences the words and beginning of the run before it.
+            let began = self.began.take();
+            let start = if let Some(start) = self.started.take() {
+                Some(start)
+            } else if let Some((began_attempt, at)) = began
+                && began_attempt == attempt
+            {
+                Some(at)
+            } else {
+                None
+            };
+            if let Some(since) = start {
+                self.push(Entry::Worked { since, at: line.at });
+            }
+            return;
+        }
+        if let c::Activity::RunBegan { attempt, .. } = line.line {
+            self.began = Some((attempt, line.at));
+        } else if let c::Activity::Words { by: c::Requester::Person(_) | c::Requester::Deployment { .. }, .. } =
+            line.line
+        {
+            self.started = Some(line.at);
+        }
+        if let Some(entry) = owner(root, chat, &line.line, self.words) {
+            self.end_run();
+            self.push(entry);
+        } else if let Some(task) = delegation::heard(&line.line)
+            && chat.delegation(root.client(), task).is_some()
+        {
+            self.end_run();
+        }
     }
 }
 fn at(line: &Line<'_>) -> Option<Wall> {
@@ -413,13 +450,21 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
         entries: List::uncapped(),
         whole,
         words,
+        started: None,
+        began: None,
     };
-    if chat.thread.lines.edges.after == Edge::End
-        && chat.task_refusal(root.client()).is_none()
-        && let Some((request, _whole)) = chat.request(root.client())
-        && !request.is_empty()
-    {
-        reading.push(Entry::Said(request.into()));
+    if chat.thread.lines.edges.after == Edge::End {
+        if chat.talk().is_none()
+            && let Some(task) = chat.task(root.client())
+        {
+            reading.started = Some(task.made);
+        }
+        if chat.task_refusal(root.client()).is_none()
+            && let Some((request, _whole)) = chat.request(root.client())
+            && !request.is_empty()
+        {
+            reading.push(Entry::Said(request.into()));
+        }
     }
     let lines = talk_lines(chat);
     let mut before = None;
@@ -440,16 +485,7 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
                     reading.push(Entry::Agent { words: text.into(), growing: true });
                 }
             }
-            Line::Activity { line } => {
-                if let Some(entry) = owner(root, chat, &line.source.line, words) {
-                    reading.end_run();
-                    reading.push(entry);
-                } else if let Some(task) = delegation::heard(&line.source.line)
-                    && chat.delegation(root.client(), task).is_some()
-                {
-                    reading.end_run();
-                }
-            }
+            Line::Activity { line } => reading.activity(root, chat, &line.source),
             Line::Undecoded { .. } => {
                 reading.end_run();
                 reading.push(Entry::Agent { words: words.view().say(Word::UnreadTurn, &[]), growing: false });
@@ -461,9 +497,10 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
     {
         return reading.entries.into_boxed();
     }
-    let working = shared::working(root, words.view());
-    let current = if working { chat.current_call() } else { None };
-    let running = working && (!reading.run.is_empty() || current.is_some());
+    // Provisional words close the run before them, not a current call that follows them.
+    let active = shared::active(root, words.view());
+    let current = if active { chat.current_call() } else { None };
+    let running = active && (!reading.run.is_empty() || current.is_some());
     reading.flush(current, running);
     if let Some(refused) = chat.run_refusal(root.client()) {
         reading.push(Entry::LiveRefusal(refused));

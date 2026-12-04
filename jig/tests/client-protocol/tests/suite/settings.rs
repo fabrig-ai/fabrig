@@ -169,3 +169,49 @@ fn settings_reads_and_watch_reach_the_core() {
     ));
     assert!(peer.take_party().is_none());
 }
+
+#[test]
+fn a_budget_switch_reaches_the_watched_me_and_its_asker() {
+    use jig_client::{Answered, Ask, Asker, Handle, Key, Latest, Outcome, Watchable, contract as c};
+    use jig_client_protocol_world::{client::Story, fixtures::SEED};
+    use skein_lib::Duration;
+
+    const WAIT: Duration = Duration::from_secs(1);
+    let mut story = Story::live_deployment(SEED);
+    let me = Handle { asker: Asker::JIG, number: 1 };
+    let key = Key { asker: Asker::JIG, number: 2 };
+    story.watch(me, Watchable::Jig(c::Subject::Me));
+    let has_budgets = |story: &Story, budgets| {
+        matches!(story.client.document(me).and_then(|d| d.latest),
+            Some(Latest::Jig(c::Delivery::Me(value))) if value.budgets == budgets)
+    };
+    assert!(story.run_until(|s| has_budgets(s, c::Budgets::On), WAIT));
+    story.send(key, Ask::Jig(Box::new(c::Ask::SetBudgets(c::SetBudgets { budgets: c::Budgets::Off }))));
+    assert!(story.run_until(|s| !s.answered(key).is_empty() && has_budgets(s, c::Budgets::Off), WAIT));
+    assert_eq!(
+        story.answered(key),
+        [Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::BudgetsSet(c::OutcomeBudgetsSet {
+            budgets: c::Budgets::Off
+        }))))]
+    );
+}
+
+#[test]
+fn a_non_owner_hears_role_when_asking_to_set_budgets() {
+    use jig_client::{Answered, Ask, Asker, Key, Outcome, contract as c};
+    use jig_client_protocol_world::{
+        client::Story,
+        fixtures::{SEED, identity},
+    };
+    use skein_lib::Duration;
+
+    let mut story = Story::live(SEED);
+    story.add_second_client_as(identity(2));
+    let key = Key { asker: Asker::JIG, number: 1 };
+    story.send_second(key, Ask::Jig(Box::new(c::Ask::SetBudgets(c::SetBudgets { budgets: c::Budgets::Off }))));
+    assert!(story.run_until(|s| !s.second().answered(key).is_empty(), Duration::from_secs(1)));
+    assert_eq!(
+        story.second().answered(key),
+        [Outcome::Answered(Answered::Jig(c::Answer::Refused { at: None, refusal: c::Refusal::Role { held: None } }))]
+    );
+}

@@ -104,6 +104,7 @@ impl<A: crate::Application> Engine<A> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. } = ask
         {
             let held = self.truth.frames.get(&party).and_then(|me| me.deployment_role);
@@ -187,6 +188,8 @@ impl<A: crate::Application> Engine<A> {
                     (
                         ReadValue::Tasks(_)
                         | ReadValue::Waits(_)
+                        | ReadValue::Processes(_)
+                        | ReadValue::Output(_)
                         | ReadValue::Me(_)
                         | ReadValue::Task(_)
                         | ReadValue::Ended(_)
@@ -230,6 +233,8 @@ impl<A: crate::Application> Engine<A> {
 
                                     ReadValue::Tasks(_)
                                     | ReadValue::Waits(_)
+                                    | ReadValue::Processes(_)
+                                    | ReadValue::Output(_)
                                     | ReadValue::Me(_)
                                     | ReadValue::Ended(_)
                                     | ReadValue::Proposal(_)
@@ -310,6 +315,8 @@ impl<A: crate::Application> Engine<A> {
                 | ReadValue::Revisions(_)
                 | ReadValue::Tasks(_)
                 | ReadValue::Waits(_)
+                | ReadValue::Processes(_)
+                | ReadValue::Output(_)
                 | ReadValue::Project(_)
                 | ReadValue::Ended(_)
                 | ReadValue::Me(_)
@@ -378,6 +385,7 @@ impl<A: crate::Application> Engine<A> {
             | Ask::ChangeSettings(_)
             | Ask::PauseWorker { .. }
             | Ask::MoveToNewest(_)
+            | Ask::SetBudgets(_)
             | Ask::Restore { .. }
             | Ask::MakeProject { .. }
             | Ask::SetPool { .. } => None,
@@ -449,6 +457,7 @@ impl<A: crate::Application> Engine<A> {
                 | Ask::ChangeSettings(_)
                 | Ask::PauseWorker { .. }
                 | Ask::MoveToNewest(_)
+                | Ask::SetBudgets(_)
                 | Ask::Restore { .. }
                 | Ask::MakeProject { .. }
                 | Ask::SetPool { .. } => Admission::Refused(Refusal::NotOffered),
@@ -550,6 +559,7 @@ impl<A: crate::Application> Engine<A> {
             | Ask::ChangeSettings(_)
             | Ask::PauseWorker { .. }
             | Ask::MoveToNewest(_)
+            | Ask::SetBudgets(_)
             | Ask::Restore { .. }
             | Ask::MakeProject { .. }
             | Ask::SetPool { .. } => None,
@@ -624,6 +634,8 @@ fn offers(value: &ReadValue) -> Option<&List<Offered>> {
         | ReadValue::Ended(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Me(_)
         | ReadValue::History(_)
         | ReadValue::Activity(_)
@@ -662,6 +674,8 @@ fn ending(value: &ReadValue) -> Option<Ending> {
         | ReadValue::Escalation(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Me(_)
         | ReadValue::History(_)
         | ReadValue::Activity(_)
@@ -698,6 +712,7 @@ fn target(ask: &Ask) -> Option<Target> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::SignIn { .. }

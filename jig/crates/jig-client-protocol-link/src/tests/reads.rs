@@ -616,3 +616,5 @@ fn a_family_read_past_the_envelope_bound_is_refused() {
     assert_eq!(h.read_answered(), Some(&Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable))));
     assert_eq!(h.exchanges(), 0);
 }
+
+mod output;

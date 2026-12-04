@@ -5,9 +5,17 @@ use super::{
 };
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, Wall};
+/// Whether the deployment judges spend against its budgets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Budgets {
+    On,
+    Off,
+}
+
 /// Who is signed in and what the engine offers.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Me {
+    pub budgets: Budgets,
     pub party: MeParty,
     pub projects: List<MeProject>,
     /// Offered charters with names, in number order.

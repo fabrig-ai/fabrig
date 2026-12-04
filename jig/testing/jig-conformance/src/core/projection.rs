@@ -25,6 +25,8 @@ struct Row {
 /// every other kind of fact in a whole committed snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Fact {
+    BudgetsOff,
+    BudgetHold(u64),
     Newest(u32),
     Task(u64, r::TaskSnapshot),
     PartyWork(u64, u64),
@@ -42,6 +44,10 @@ enum Fact {
 impl Fact {
     fn append(&self, snapshot: &mut r::Snapshot) {
         match self {
+            Self::BudgetsOff => snapshot.budgets_off = true,
+            Self::BudgetHold(task) => {
+                snapshot.budget_holds.insert(*task);
+            }
             Self::Newest(value) => snapshot.newest = snapshot.newest.max(*value),
             Self::Task(key, value) => {
                 snapshot.tasks.insert(*key, value.clone());
@@ -77,9 +83,13 @@ impl Row {
         // The keyed join supplies role evidence after all rows are projected.
         let snapshot = super::snapshot::project(std::iter::once((key, record)), |_| None);
         let mut facts = Vec::new();
+        if snapshot.budgets_off {
+            facts.push(Fact::BudgetsOff);
+        }
         if snapshot.newest != 0 {
             facts.push(Fact::Newest(snapshot.newest));
         }
+        facts.extend(snapshot.budget_holds.into_iter().map(Fact::BudgetHold));
         facts.extend(snapshot.tasks.into_iter().map(|(key, value)| Fact::Task(key, value)));
         facts.extend(snapshot.party_work.into_iter().map(|(task, person)| Fact::PartyWork(task, person)));
         facts.extend(snapshot.placed_holds.into_iter().map(|(key, value)| Fact::PlacedHold(key, value)));

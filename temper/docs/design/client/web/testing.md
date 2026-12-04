@@ -80,7 +80,8 @@ proves.
 ## 2. Later pages
 
 A page gets a story here only for what of its own a browser alone
-shows. The inbox, a task's page and the adoption form have none: a
+shows. The inbox, a task's page but for a job's output followed (6,
+19) and the adoption form have none: a
 first load at any address is the shell's one start (`shell.md`, 1), which 6's
 tests 1 and 2 hold on a chat's address and a filter's. A procedure's
 plan, its agent, the lineage bar and a fresh client at an agent's
@@ -367,7 +368,7 @@ across desktop and phone widths. A story's state is made before its page
 opens, through ctl and the tier's scripted model (3), and its page goes to the
 address the story is about: what a story would walk through on its way is held
 below, in the list after the stories, and never asserted again on the way. A
-`See` a later browser observation waits on stays, as that wait. The twelve test
+`See` a later browser observation waits on stays, as that wait. The thirteen test
 functions in `tests/client-browser/tests/browser_all` are:
 
 | Stories below | Module | Test |
@@ -384,6 +385,7 @@ functions in `tests/client-browser/tests/browser_all` are:
 | 14 | `browser_pages` | `a_chat_opens_at_its_end_and_reads_back_keeping_its_place` |
 | 16 | `browser_connect_flows` | `scrolling_the_sheet_reads_more_then_search_picks_and_adopts` |
 | 17 and 18 | `browser_journeys` | `a_browser_journey_looks_and_a_tui_journey_is_approved_in_chromium` |
+| 19 | `browser_output` | `a_jobs_page_follows_its_hook_to_its_end` |
 
 1. **Signing in** (1, 1): the printed link signs in, a reload on a
    chat signs in by the cookie, and the link spent shows the
@@ -472,6 +474,16 @@ functions in `tests/client-browser/tests/browser_all` are:
     it stays in the tier (`temper/docs/design/draft/slow-tests-down.status.md`,
     Design departs); the rules its walk follows are the drive's focused
     tests' (below).
+19. **A job's output followed** (`../pages/task-output.md`, 4): a job's
+    page opened while its hook prints a numbered line every 200 ms for
+    four seconds, some to stderr; its last line stays in view as lines
+    come, the stderr ones marked apart; scrolled up, the line read stays
+    put and "Latest" shows; pressed, the log is at its end again; at the
+    hook's exit 0 its end's line and its row say "exit 0". Its state:
+    a scripted goal on the tier's box parks and its closer's job runs
+    `.temper/hooks/close` from a loopback fake Forgejo's main. A test git
+    wrapper restores the hook's execute bit after the fake checkout;
+    the hook starts its timed lines when the page shows its running row.
 
 The cap includes all browser tests, whatever their names.
 

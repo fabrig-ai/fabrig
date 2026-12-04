@@ -251,7 +251,7 @@ impl Judge {
                             self.evidence.borrow_mut().processes = processes;
                             self.read(service, 1, None);
                         }
-                        OutputAnswer::Records { records, next } if page == 1 || page == 2 => {
+                        OutputAnswer::Records { records, next, .. } if page == 1 || page == 2 => {
                             self.evidence.borrow_mut().records[(page - 1) as usize].extend(records);
                             if next.is_some() {
                                 self.read(service, page, next);

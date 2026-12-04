@@ -83,6 +83,7 @@ pub(super) fn absent(words: &Words, owner: Option<&w::AreaOwner>, project: &[u8]
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "the table draws its facts with the current deployment budgets switch")]
 pub(super) fn draw(
     b: &mut Builder,
     words: &Words,
@@ -90,6 +91,7 @@ pub(super) fn draw(
     project_name: &[u8],
     facts: &team::Facts,
     parts: &team::Parts,
+    budgets: jig_client::contract::Budgets,
     bindings: &mut Bindings,
 ) {
     if !parts.areas && facts.too_large.areas.is_none() {
@@ -119,8 +121,11 @@ pub(super) fn draw(
         b.open(Role::Table);
         b.style(look::HOW_TABLE);
         b.open(Role::Row);
-        for word in [Word::TeamArea, Word::TeamCovers, Word::TeamOwner, Word::TeamTheirNow, Word::TeamThisWeek] {
+        for word in [Word::TeamArea, Word::TeamCovers, Word::TeamOwner, Word::TeamTheirNow] {
             text(b, Role::ColumnHeader, &words.say(word, &[]));
+        }
+        if budgets == jig_client::contract::Budgets::On {
+            text(b, Role::ColumnHeader, &words.say(Word::TeamThisWeek, &[]));
         }
         b.close();
         for row in &parts.area_rows {
@@ -161,7 +166,9 @@ pub(super) fn draw(
             }
             b.close();
             now(b, words, facts, row);
-            spend(b, words, facts, row);
+            if budgets == jig_client::contract::Budgets::On {
+                spend(b, words, facts, row);
+            }
             b.close();
         }
         b.close();

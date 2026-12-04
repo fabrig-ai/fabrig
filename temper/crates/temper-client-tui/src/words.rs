@@ -1166,6 +1166,11 @@ pub struct Words {
 impl Words {
     /// The TUI's English phrases under its owner, with domain-bounded holes.
     pub fn english(view: temper_client_view_words::words::Words, domain: &Limits) -> Result<Words, Invalid> {
+        let (shapes, language, limits) = Self::english_language(domain)?;
+        let book = Phrasebook::load(shapes.into_boxed(), Box::new([language]), &limits)?;
+        Ok(Words { book, view, notice_bytes: domain.client.domain.text })
+    }
+    fn english_language(domain: &Limits) -> Result<(List<PhraseShape>, Language, PhraseLimits), Invalid> {
         let count = u32::try_from(ALL.len()).expect("the word count fits");
         let mut shapes = List::with_capacity(count);
         let mut phrases = List::with_capacity(count);
@@ -1237,8 +1242,7 @@ impl Words {
             text_bytes: literal_bytes,
             hole_bytes: domain.client.domain.text.max(98).max(Slot::LogLine.bytes(domain)),
         };
-        let book = Phrasebook::load(shapes.into_boxed(), Box::new([language]), &limits)?;
-        Ok(Words { book, view, notice_bytes: domain.client.domain.text })
+        Ok((shapes, language, limits))
     }
     #[must_use]
     pub fn tell_lost(&self) -> Box<[u8]> {
@@ -1358,5 +1362,26 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         | crate::Own::Close
         | crate::Own::Web
         | crate::Own::Theme => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Segment, Words};
+
+    #[test]
+    fn no_tui_phrase_names_a_budgets_help_page() {
+        let (_, language, _) = Words::english_language(&crate::tests::fixtures::limits()).expect("bounded English");
+        for phrase in &language.phrases {
+            for form in &phrase.forms {
+                for segment in &form.segments {
+                    if let Segment::Text(text) = segment {
+                        for command in [b"temper help budget".as_slice(), b"temper help weekly-budget"] {
+                            assert!(skein_lib::bytes::find(text, command).is_none(), "{:?}", phrase.id);
+                        }
+                    }
+                }
+            }
+        }
     }
 }

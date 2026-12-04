@@ -105,10 +105,7 @@ pub(crate) fn claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claimin
             let Some(numbers) = crate::closer::claim_numbers(domain, number) else {
                 return refused(to, Some(number), Refusal::Funding, out);
             };
-            match crate::funders::available(numbers) {
-                Some(left) => budget != 0 && budget <= left,
-                None => false,
-            }
+            budget != 0 && crate::funders::can_add(domain, numbers, budget)
         }
         crate::Executor::Procedure { .. } | crate::Executor::Person(_) => {
             return refused(to, Some(number), Refusal::Executor, out);

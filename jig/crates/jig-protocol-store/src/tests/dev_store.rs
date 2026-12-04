@@ -315,6 +315,11 @@ fn restore(disk: &mut Disk, store: &mut Store, range: Restore) -> Vec<Record> {
 }
 fn read_back(disk: &mut Disk, store: &mut Store, calls: &[Record], activities: &[Record]) {
     let live = restore(disk, store, Restore::Jig(Box::new(RestoreRange::LIVE)));
+    let header = live
+        .iter()
+        .find_map(|row| if let Record::Core(core::CoreRecord::Deployment(header)) = row { Some(header) } else { None })
+        .expect("deployment at dev's layout");
+    assert_eq!(header.budgets, core::settings::Budgets::On);
     for call in calls {
         assert!(live.contains(call), "refused delegation restored at the binary layout");
     }

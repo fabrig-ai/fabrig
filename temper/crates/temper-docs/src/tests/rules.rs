@@ -538,11 +538,11 @@ fn public_reading_says_what_may_show_and_what_the_pages_hold() {
     let command = walk.find("--visibility public --key KEY").expect("make public command");
     assert!(warning < command, "say what may show before making the project public");
     for requirement in [
-        "126 spent",
-        "2 hours ago",
+        "\"running · for 14 minutes\"",
+        "\"landed · 2 hours ago\"",
         "No landings to show yet.",
         "Work that ended before this project went public, or before temper last restarted, isn't shown.",
-        "no budget",
+        "No row shows spend or a budget.",
         "first seven digits",
         "never links",
     ] {

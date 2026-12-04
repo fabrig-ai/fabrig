@@ -85,8 +85,8 @@ pub use crate::{
     stored::{
         CallKey, CallPart, CallRecord, CallReplay, CoreKey, CoreRecord, CurrentWindow, EscalationDecisionRecord, Key,
         Made, MessagePass, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe,
-        OutputProof, OutputRecord, OutputRun, PartKey, PartRecord, ProposalDecisionRecord, Record, RunProof,
-        TerminalRecord, TurnProof, TurnRecord,
+        OutputProcess, OutputProof, OutputRecord, OutputRun, PartKey, PartRecord, ProposalDecisionRecord, Record,
+        RunProof, TerminalRecord, TurnProof, TurnRecord,
     },
     translate::{authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority},
     vocabulary::{
@@ -127,6 +127,8 @@ pub struct Config {
     pub build: Box<str>,
     /// Identity committed with the first decision.
     pub deployment: [u8; 16],
+    /// A fresh deployment starts with this switch; a restored row keeps its own.
+    pub budgets: jig_domain_contract::settings::Budgets,
     /// Deterministic task scheduling seed.
     pub seed: u64,
     /// Workers share this engine's process and cannot outlive it.

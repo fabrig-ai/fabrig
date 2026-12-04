@@ -12,6 +12,7 @@ mod jobs;
 mod merge;
 mod offers;
 mod orders;
+mod output;
 mod prepare;
 mod restarts;
 mod runtime;

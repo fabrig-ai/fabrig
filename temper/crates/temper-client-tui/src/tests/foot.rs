@@ -263,31 +263,6 @@ fn root_state_with_name(
             }
         }
     }
-    if !chat {
-        while let Some(request) = out.pop() {
-            if let d::Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } },
-                    },
-            } = request
-                && f::classes_read(&record.bytes)
-            {
-                f::client(
-                    &mut root,
-                    jig_client::Event::Up {
-                        up: jig_client::Up::ReadDone {
-                            read,
-                            result: jig_client::Readout::Family {
-                                family: temper_client_protocol_wire::FORGE,
-                                record: Some(f::classes_setting()),
-                            },
-                        },
-                    },
-                );
-            }
-        }
-    }
     if state == TaskState::SessionOffline {
         f::client(
             &mut root,
@@ -719,7 +694,7 @@ fn read_states() {
         assert_eq!(part.paused, paused, "{name}");
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
-        assert!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), "{name}");
+        assert!(!view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), "{name}");
         assert_eq!(
             view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::RUNNING)),
             running,
@@ -1488,11 +1463,7 @@ fn calls_key_is_available_on_the_built_conversation() {
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
         assert_eq!(crate::calls_key(&view), expected, "{name}");
-        assert_eq!(
-            view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)),
-            expected.is_some(),
-            "{name}"
-        );
+        assert_eq!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), draft, "{name}");
         if draft {
             assert_eq!(view.pane_mode(), Some(mode));
         }
@@ -2492,17 +2463,6 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     })),
                 }
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
-                if f::classes_read(&record.bytes) =>
-            {
-                Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family {
-                        family: temper_client_protocol_wire::FORGE,
-                        record: Some(f::classes_setting()),
-                    },
-                }
-            }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, message }) } => {
                 let mut chip = walk_task().chip;
                 chip.task = task;
@@ -2575,7 +2535,8 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: temper_protocol_reaches::Dial::AsSet,
+                    words: None,
                 };
                 let asked = w::Asked {
                     number: 1,
@@ -2982,7 +2943,8 @@ fn a_walks_reason_stands_between_the_head_and_choices_but_not_on_a_sign_off() {
                 None
             } else {
                 Some(
-                    "Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes(),
+                    "Reached you because it is an implementation choice, which asks you unless your dial is hands-off."
+                        .as_bytes(),
                 )
             }
         );
