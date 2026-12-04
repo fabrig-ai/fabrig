@@ -242,3 +242,17 @@ fn labels_stop_at_the_last_character_within_the_bound() {
         assert_eq!(take(&mut output, T), begin(1, expected));
     }
 }
+
+#[test]
+fn a_missing_exit_suppresses_later_process_records() {
+    let mut output = started(FOUR);
+    output.read(Stderr, b"last", T);
+    output.end_unobserved();
+    output.begin(b"later process", W2);
+    output.read(Stdout, b"not reported", T);
+    output.end(EXITED, W2);
+    assert_eq!(output.tell(T), Some(chunk(1, 0, b"last", &[(Stderr, 4)])));
+    assert!(output.told_all(), "the last chunk need not be taken to settle");
+    output.taken();
+    assert_eq!(output.tell(T), None);
+}

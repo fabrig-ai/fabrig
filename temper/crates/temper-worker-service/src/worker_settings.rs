@@ -102,13 +102,14 @@ pub fn prepare(worker: &settings::Worker, agent: &Agent, own: &Limits) -> Result
 
 #[must_use]
 pub fn root_limits(worker: &settings::Worker, agent: &Agent, own: &Limits) -> root::Limits {
-    let mut host = worker.jig.limits.as_ref().expect("checked worker limits").hub;
+    let jig = worker.jig.limits.as_ref().expect("checked worker limits");
+    let mut host = jig.hub;
     host.slots = worker.jig.slots;
     let largest = payload::largest(&v1::CEILINGS).expect("schema ceilings fit the channel");
     host.application_ask_bytes = largest.ask;
     host.application_answer_bytes = largest.answer;
     root::Limits {
-        tooling: tooling(worker.jig.slots),
+        tooling: tooling(worker.jig.slots, own.output, jig.link.output_chunk_bytes),
         host,
         checkout: checkout(own.checkout),
         agent: smith_host_domain::Limits { agents: worker.jig.slots, ..agent.host_limits },
@@ -204,10 +205,16 @@ pub fn credential(
     }
 }
 
-fn tooling(slots: u32) -> temper_worker_domain::tooling::Limits {
+fn tooling(slots: u32, output: limits::Output, chunk_bytes: u32) -> temper_worker_domain::tooling::Limits {
     temper_worker_domain::tooling::Limits {
         file_bytes: limits::TOOLING_FILE_BYTES,
         tail_bytes: limits::TOOLING_LOG_BYTES,
+        output: temper_worker_domain::tooling::OutputBounds {
+            head_bytes: output.head_bytes,
+            tail_bytes: output.tail_bytes,
+            chunk_bytes,
+            flush: skein_lib::Duration::from_millis(u64::from(output.flush_ms)),
+        },
         path_bytes: limits::TOOLING_PATH_BYTES,
         jobs: slots,
         path: limits::TOOLING_PATH.into(),

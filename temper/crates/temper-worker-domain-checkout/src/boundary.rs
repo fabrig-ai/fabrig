@@ -33,8 +33,20 @@ use crate::git::{Commit, Done, Missing, Op, Place, Trees};
 /// Hook exchange during checkout preparation (temper/docs/design/protocol/tooling.md, 4.1 and 4.3).
 #[derive(PartialEq, Eq, Debug)]
 pub enum PreMerge {
-    Check { at: Place, kind: HookKind, conflicted: bool },
-    Run { at: Place, kind: HookKind, head: Commit, base: Commit, seconds: Option<u32>, budget: Option<HookBudget> },
+    Check {
+        at: Place,
+        kind: HookKind,
+        conflicted: bool,
+    },
+    Run {
+        at: Place,
+        kind: HookKind,
+        head: Commit,
+        base: Commit,
+        seconds: Option<u32>,
+        budget: Option<HookBudget>,
+        member: Option<u32>,
+    },
     Stop,
 }
 

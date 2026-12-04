@@ -56,6 +56,10 @@ fn request(holding: &Holding, repository: u32) -> &CandidateSpec {
     let Start::Prepare { request } = &nth(holding, repository).start else { unreachable!("a prepare stack") };
     request
 }
+pub(super) fn hook_member(holding: &Holding) -> Option<u32> {
+    let stack = holding.candidate.as_deref()?;
+    Some(super::after(stack.outcomes.len()))
+}
 fn member(holding: &Holding, repository: u32) -> &CandidateMember {
     request(holding, repository)
         .members

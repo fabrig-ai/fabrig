@@ -19,6 +19,12 @@ pub const ACCOUNT_RESET: Duration = Duration::from_millis(5);
 pub fn limits() -> Limits {
     Limits {
         tooling: crate::tooling::Limits {
+            output: crate::tooling::OutputBounds {
+                head_bytes: 256,
+                tail_bytes: 32,
+                chunk_bytes: 64,
+                flush: Duration::from_secs(1),
+            },
             file_bytes: 4096,
             tail_bytes: 65_536,
             path_bytes: 4096,

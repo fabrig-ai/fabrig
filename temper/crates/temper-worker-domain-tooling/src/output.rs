@@ -30,6 +30,7 @@ pub struct JobOutput {
     bounds: OutputBounds,
     last: u32,
     awaiting: bool,
+    unobserved: bool,
     running: Option<Process>,
     draining: Option<Process>,
     waiting: Queue<Process>,
@@ -42,18 +43,29 @@ impl JobOutput {
     pub fn new(mut bounds: OutputBounds) -> Self {
         assert!(bounds.chunk_bytes > 0, "the link admits a nonzero output chunk bound");
         bounds.chunk_bytes = bounds.chunk_bytes.min(CHUNK_BYTES);
-        Self { bounds, last: 0, awaiting: false, running: None, draining: None, waiting: Queue::uncapped() }
+        Self {
+            bounds,
+            last: 0,
+            awaiting: false,
+            unobserved: false,
+            running: None,
+            draining: None,
+            waiting: Queue::uncapped(),
+        }
     }
 
-    /// Queues a process's begin and returns its number, from one in spawn order.
+    /// Returns the process number, from one in spawn order, and queues its
+    /// begin unless an earlier process has no end record.
     ///
     /// # Panics
     /// A process was already running or the attempt exhausted its process numbers.
     pub fn begin(&mut self, label: &[u8], wall: Wall) -> u32 {
         assert!(self.running.is_none(), "the previous process ended before this spawn");
         self.last = self.last.checked_add(1).expect("an attempt's process number fits u32");
-        let begin = OutputBegin { label: begin_label(label), started: wall };
-        self.running = Some(Process::new(self.last, begin, self.bounds));
+        if !self.unobserved {
+            let begin = OutputBegin { label: begin_label(label), started: wall };
+            self.running = Some(Process::new(self.last, begin, self.bounds));
+        }
         self.last
     }
 
@@ -70,8 +82,24 @@ impl JobOutput {
 
     /// Finishes the running process, making its remaining records available to tell.
     pub fn end(&mut self, ending: OutputEnding, wall: Wall) {
+        self.finish(Ended::Known { ending, wall });
+    }
+
+    /// The pipes drained but the wait failed. Tell what remains without an end
+    /// record; the link cannot take another begin after an unterminated process.
+    pub fn end_unobserved(&mut self) {
+        if self.running.is_some() {
+            self.unobserved = true;
+            self.finish(Ended::Unobserved);
+        }
+    }
+
+    fn finish(&mut self, ended: Ended) {
         let Some(mut process) = self.running.take() else { return };
-        process.ended = Some(Ended { ending, wall });
+        process.ended = Some(ended);
+        if process.unobserved_and_told() {
+            return;
+        }
         if self.draining.is_some() {
             self.waiting.push(process);
         } else {
@@ -95,9 +123,12 @@ impl JobOutput {
         };
         let (at, part) = process.tell(self.bounds, now)?;
         let number = process.number;
-        match &part {
-            OutputPart::End(_) => self.draining = self.waiting.pop(),
-            OutputPart::Begin(_) | OutputPart::Chunk(_) | OutputPart::Gap(_) => {}
+        let last = match &part {
+            OutputPart::End(_) => true,
+            OutputPart::Begin(_) | OutputPart::Chunk(_) | OutputPart::Gap(_) => process.unobserved_and_told(),
+        };
+        if last {
+            self.draining = self.waiting.pop();
         }
         self.awaiting = true;
         Some((number, at, part))
@@ -114,7 +145,13 @@ impl JobOutput {
         Some(gathering.due)
     }
 
-    /// An end already told belongs to the hub, even if it is not yet taken.
+    /// Whether a record is with the hub. A flush cannot tell while this holds.
+    #[must_use]
+    pub const fn awaiting_take(&self) -> bool {
+        self.awaiting
+    }
+
+    /// The last record told belongs to the hub, even if it is not yet taken.
     #[must_use]
     pub const fn told_all(&self) -> bool {
         self.running.is_none() && self.draining.is_none()
@@ -154,9 +191,9 @@ struct Gathering {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Ended {
-    ending: OutputEnding,
-    wall: Wall,
+enum Ended {
+    Known { ending: OutputEnding, wall: Wall },
+    Unobserved,
 }
 
 impl Process {
@@ -171,6 +208,13 @@ impl Process {
             read: 0,
             through: 0,
             dropped: 0,
+        }
+    }
+
+    fn unobserved_and_told(&self) -> bool {
+        match self.ended {
+            Some(Ended::Unobserved) => self.begin.is_none() && self.through == self.read,
+            Some(Ended::Known { .. }) | None => false,
         }
     }
 
@@ -254,7 +298,7 @@ impl Process {
             return None;
         }
         if let Some(ended) = self.ended {
-            return Some(self.tell_end(bounds.chunk_bytes, ended));
+            return self.tell_end(bounds.chunk_bytes, ended);
         }
         // A new head chunk will separate this gap from any later loss. Past the
         // head, keep the gap open until the position of the final tail is known.
@@ -281,19 +325,24 @@ impl Process {
         (at, OutputPart::Chunk(chunk.finish()))
     }
 
-    fn tell_end(&mut self, chunk_bytes: u32, ended: Ended) -> (u64, OutputPart) {
+    fn tell_end(&mut self, chunk_bytes: u32, ended: Ended) -> Option<(u64, OutputPart)> {
         let tail_at = self.read.checked_sub(u64::from(self.tail.bytes.len())).expect("tail within the stream");
         if self.through < tail_at {
-            return self.gap(tail_at).expect("the tail starts after the gap");
+            return self.gap(tail_at);
         }
         if self.through < self.read {
             let index = self.through.checked_sub(tail_at).expect("the gap before the tail was told");
             let index = u32::try_from(index).expect("offset within the tail's bound");
             let chunk = self.tail.chunk(index, chunk_bytes);
-            return self.chunk(chunk);
+            return Some(self.chunk(chunk));
         }
-        let end = OutputEnd { ending: ended.ending, ended: ended.wall, read: self.read, dropped: self.dropped };
-        (self.read, OutputPart::End(end))
+        match ended {
+            Ended::Known { ending, wall } => {
+                let end = OutputEnd { ending, ended: wall, read: self.read, dropped: self.dropped };
+                Some((self.read, OutputPart::End(end)))
+            }
+            Ended::Unobserved => None,
+        }
     }
 }
 

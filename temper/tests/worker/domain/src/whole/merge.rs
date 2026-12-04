@@ -1,6 +1,6 @@
 //! Merge jobs in the whole worker world (temper/docs/design/domain/worker/jobs.md).
 
-use jig_domain_link::{JobBound, JobKind};
+use jig_domain_link::{JobBound, JobKind, OutputEnding, Phase};
 use skein_lib::{Duration, Token};
 use temper_fake_checkout::git::Remote;
 use temper_worker_checkout_world::translate;
@@ -131,6 +131,68 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     assert_eq!(world.domain.agent().agents(), 0);
     world.event(Event::Link(host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }))?;
     assert_eq!(world.domain.kept_answers(), 0);
+    world.event(Event::Shutdown { drain: true })?;
+    assert_eq!(world.stops, 1);
+    Ok(world.report)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PreparationOutput {
+    Ready,
+    Failed,
+    Cancelled,
+}
+
+/// The preparation is complete locally while the hub still holds its credit.
+pub fn output(seed: u64, case: PreparationOutput) -> Result<Report, String> {
+    let mut limits = crate::limits();
+    limits.checkout.conflicts = 1;
+    limits.checkout.path_bytes = 64;
+    // Any two records cost more than this room. Until the engine keeps the
+    // Begin, the chunk is still waiting for OutputTaken, so End cannot be told.
+    limits.host.output_room_bytes = 100;
+    if case == PreparationOutput::Failed {
+        // Observe the bounded tail of the checkout failure, as before.
+        limits.host.detail_bytes = u32::try_from(b"plain merge failed".len()).expect("fixed failure tail");
+    }
+    let mut world = World::new(seed, kind(), limits);
+    world.repository = b"fabrig".as_slice().into();
+    world.pre_merge_fails = case == PreparationOutput::Failed;
+    world.take_output = false;
+    world.forge.advance(REMOTE, b"topic", b".temper/hooks/pre-merge", b"command\n");
+    world.forge.advance(REMOTE, b"topic", HOOK_PATH, b"command\n");
+    let head = world.forge.advance(REMOTE, b"topic", b"code", b"head\n");
+    let base = world.forge.advance(REMOTE, b"main", b"code", b"base\n");
+    world.event(Event::Ready)?;
+    assign(&mut world, head, base, HOOK_COMMAND)?;
+    assert!(world.operations.is_empty(), "the merge command cannot start before pre-merge's end is told");
+    assert_eq!(
+        world
+            .domain
+            .hosting()
+            .as_slice()
+            .first()
+            .unwrap_or_else(|| panic!("job still hosted: {:?}", world.report.answer))
+            .phase,
+        Phase::Preparing
+    );
+    assert_eq!(world.report.output.len(), 1, "only the Begin has room");
+    if case == PreparationOutput::Cancelled {
+        world.event(Event::Link(host::LinkDown::Cancel { run: RUN, attempt: ATTEMPT }))?;
+    }
+    world.take_last_output()?;
+    assert_eq!(world.report.output.len(), 2, "End has been told but still has no room");
+    assert_eq!(world.operations.is_empty(), case != PreparationOutput::Ready);
+    world.take_last_output()?;
+    world.take_last_output()?;
+    if case == PreparationOutput::Ready {
+        world.take_output = true;
+        let owner = world.start_output(HOOK_COMMAND, b"hook `.temper/hooks/merge`")?;
+        world.end_output(owner, OutputEnding::Exited { code: 0 })?;
+        command(&mut world, owner, head, base, Case::Settled)?;
+    }
+    assert!(world.report.answer.is_some());
+    world.event(Event::Link(host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }))?;
     world.event(Event::Shutdown { drain: true })?;
     assert_eq!(world.stops, 1);
     Ok(world.report)

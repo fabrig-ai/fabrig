@@ -169,7 +169,7 @@ impl Service {
     ) -> Result<(), crate::program_sources::Resources> {
         self.worker.configure_program_sources(resources)
     }
-    fn route_events(&mut self, now: Time) {
+    fn route_events(&mut self, now: Time, wall: Wall) {
         for _ in 0..self.process.told_count() {
             let event = self.process.told().pop().expect("io event count");
             if let io::Event::Shutdown { .. } = event {
@@ -183,7 +183,7 @@ impl Service {
                 continue;
             }
             if self.worker.accepts(&event) {
-                self.worker.up(now, event);
+                self.worker.up_at(now, wall, event);
             }
         }
     }
@@ -241,7 +241,7 @@ pub fn iterate_stage(service: &mut Service, stage: Stage, now: Time, wall: Wall)
                 service.process.fire();
             }
         }
-        Stage::Route => service.route_events(now),
+        Stage::Route => service.route_events(now, wall),
         Stage::Engine => {}
         Stage::Worker => {
             service.worker.iterate(now, wall);

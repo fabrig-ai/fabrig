@@ -53,6 +53,35 @@ fn the_workers_start_takes_the_engines_tail_bound() {
 }
 
 #[test]
+fn the_job_capability_takes_the_deployments_output_bounds() {
+    const HEAD_BYTES: u32 = 710;
+    const TAIL_BYTES: u32 = 220;
+    const CHUNK_BYTES: u32 = 1_024;
+    const FLUSH_MS: u32 = 350;
+    let mut part = fixtures::part(&fixtures::worker_alone_document());
+    let figures = record(
+        part.worker.jig.slots,
+        &[
+            ("output.head_bytes", u64::from(HEAD_BYTES)),
+            ("output.tail_bytes", u64::from(TAIL_BYTES)),
+            ("output.chunk_bytes", u64::from(CHUNK_BYTES)),
+            ("output.flush_ms", u64::from(FLUSH_MS)),
+        ],
+    );
+    assert!(figures::apply(&mut part, figures).unwrap().is_empty());
+    let root = crate::worker_settings::root_limits(&part.worker, &fixtures::startup_agent(), &part.limits);
+    assert_eq!(
+        root.tooling.output,
+        temper_worker_domain::tooling::OutputBounds {
+            head_bytes: HEAD_BYTES,
+            tail_bytes: TAIL_BYTES,
+            chunk_bytes: CHUNK_BYTES,
+            flush: Duration::from_millis(u64::from(FLUSH_MS)),
+        }
+    );
+}
+
+#[test]
 fn figures_places_replace_document_slots_and_size_worker_capacity() {
     for (slots, places) in [(1_u32, 6), (12, 3)] {
         let input =

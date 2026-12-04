@@ -36,7 +36,7 @@ pub use limits::{Invalid, Limits, valid};
 pub use output::{JobOutput, OutputBounds};
 pub use temper_protocol_hooks as hooks;
 pub use temper_protocol_hooks::{
-    CONFIG, CONFIG_BYTES, Fault, Times, cut_text, hook_failure, hook_path, tail_after_line, times,
+    CONFIG, CONFIG_BYTES, Fault, Times, cut_text, hook_failure, hook_label, hook_path, tail_after_line, times,
 };
 
 /// The finish check's job kind and repository-relative path (temper/docs/design/domain/copies/offers.md, 4).

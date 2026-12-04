@@ -1,5 +1,5 @@
 //! The checkout decides whether a job can run its hook (temper/docs/design/protocol/hooks.md, 4.3).
-use super::{CHILD, DEADLINE, JOB, STDERR, Worker, demand, eof, event, fixtures, released, spawned};
+use super::{CHILD, DEADLINE, JOB, STDERR, Worker, demand, eof, event, fixtures, released};
 use crate::testing::{jobs_deadline, request_command, request_with_hooks, take_spawn};
 use jig_domain_link::JobKind;
 use skein_io as io;
@@ -364,7 +364,13 @@ fn timed_close(worker: &mut Worker, deadline: Time) -> skein_lib::Token {
     checked_close(worker, deadline, 3600, true);
     config_file(worker, Some(HALF_HOUR), Time::ZERO);
     let (owner, _) = take_spawn(worker);
-    spawned(worker, owner);
+    assert_eq!(
+        super::spawned_output(worker, owner),
+        temper_worker_domain::ProcessOutput::Began {
+            label: b"hook `.temper/hooks/close`".as_slice().into(),
+            wall: skein_lib::Wall::EPOCH,
+        }
+    );
     owner
 }
 
@@ -394,7 +400,22 @@ fn a_hook_over_its_time_kills_its_group_and_keeps_stderr() {
     worker.up(until, io::Event::Exited { owner, exit: kernel::Exit::Signal(9) });
     worker.up(until, io::Event::Stream { owner: STDERR, up: stream::Up::Bytes(b"close stderr".as_slice().into()) });
     assert_eq!(worker.io().pop(), Some(demand(STDERR)));
+    assert_eq!(
+        super::output(worker),
+        temper_worker_domain::ProcessOutput::Read {
+            pipe: jig_domain_link::OutputPipe::Stderr,
+            bytes: b"close stderr".as_slice().into(),
+            at: until,
+        }
+    );
     eof(worker);
+    assert_eq!(
+        super::output(worker),
+        temper_worker_domain::ProcessOutput::Ended {
+            ending: jig_domain_link::OutputEnding::Deadline,
+            wall: skein_lib::Wall::EPOCH
+        }
+    );
     let tail = b"hook `.temper/hooks/close`: ran past its 1800 s\nclose stderr".as_slice().into();
     assert_eq!(event(worker), Event::Exited { owner: JOB, exit: Exit::Time, tail });
     released(worker, owner);
@@ -481,7 +502,13 @@ fn finish_uses_its_check_time_and_the_job_deadline() {
             ]
         );
         assert_eq!(jobs_deadline(worker), Some(expires));
-        spawned(worker, owner);
+        assert_eq!(
+            super::spawned_output(worker, owner),
+            temper_worker_domain::ProcessOutput::Began {
+                label: b"hook `.temper/hooks/finish`".as_slice().into(),
+                wall: skein_lib::Wall::EPOCH
+            }
+        );
         let output = b"last line\n".as_slice();
         worker.up(Time::ZERO, io::Event::Stream { owner: super::STDOUT, up: stream::Up::Bytes(output.into()) });
         assert_eq!(worker.io().pop(), Some(demand(super::STDOUT)));
