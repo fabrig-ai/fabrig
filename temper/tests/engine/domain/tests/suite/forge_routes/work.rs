@@ -856,34 +856,47 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     }
     started(start(&mut world, 157, call(None)), default.expect("stock default"));
 
-    let ask = adoption_chat(&world);
+    let raw_goal = goal_closes::legacy_goal_ask(&mut world, 2, b"Make a raw goal");
+    let (ask, _) = crate::root_routes::open_chat::client_request_with_models(&raw_goal, Box::new([]));
+    let allocated = world.root.deployment().tasks;
+    let replies = world.web_replies.len();
     world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(158)),
-                    sign_in: world.signed_in.unwrap(),
-                    key: [158; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(159)),
+                sign_in: world.signed_in.expect("owner"),
+                key: [159; 16],
+            },
+            scope: ask.scope,
+            ops: ask.ops,
+            compound: ask.compound,
         }),
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),
     }));
-    let plain = (0..BOUND)
-        .find_map(|_| {
-            world.tick();
-            world.web_replies.iter().find_map(|reply| match reply {
-                people::Reply::Outcome(people::Outcome::Created { first, .. }) => Some(*first),
-                _ => None,
-            })
-        })
-        .expect("plain jig creation");
+    world.until(Until::Ready);
+    assert_eq!(
+        &world.web_replies[replies..],
+        &[people::Reply::Refused(people::Refusal::Recipe {
+            words: b"task 1 would be a root of work, which starts in a way; Project 1 offers change, goal, milestone"
+                .as_slice()
+                .into(),
+        })]
+    );
+    assert_eq!(world.root.deployment().tasks, allocated);
+
+    // Ask temper is still made by jig's Create, not by a way.
+    let mut ask = adoption_chat(&world);
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("report batch")
+    };
+    batch[0].executor = people::TaskExecutor::Agent { charter: 11 };
+    let people::Outcome::Created { first: plain, .. } = milestones::ask(&mut world, 158, ask) else {
+        panic!("plain jig creation")
+    };
     assert_eq!(test_access::core(world.root.test_engine()).work(plain), None);
     let row = live_task(&world, plain);
     let tasks::Party::Person(person) = row.requester else { panic!("plain creation by a person") };

@@ -1900,8 +1900,9 @@ fn batch_fixture_custom(
 }
 
 fn report_batch_fixture(slots: u32, depth: u32) -> (Driver, engine::Assignment) {
-    let (configuration, bounds) = batch_settings(slots, depth, 500, false, false, false);
-    batch_root(configuration, &bounds, slots, create_report)
+    let (driver, director) = work_batch_fixture(slots, depth);
+    assert!(director.in_work, "the report director keeps its way's recipes");
+    (driver, director)
 }
 
 fn batch_driver(

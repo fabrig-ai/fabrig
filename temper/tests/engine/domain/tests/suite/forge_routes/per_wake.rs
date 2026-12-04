@@ -3,9 +3,9 @@
 use super::*;
 use jig_domain_core::settings;
 use jig_domain_link::EndpointBound;
+use temper_engine_domain_world::starting;
 
 const CHARTER: u32 = 5;
-const TEMPLATE: u32 = 4;
 const SETTINGS_REQUEST: u8 = 90;
 const GOAL_REQUEST: u8 = 92;
 const DELEGATE_CALL: u64 = 93;
@@ -44,69 +44,18 @@ fn defaults(model: &engine::Model, words: u32) -> settings::Defaults {
     defaults
 }
 
-fn reference_items(model: &engine::Model, words: u32) -> Box<[settings::Item]> {
-    use jig_client::contract as c;
-    let limits = temper_client_tools::limits::tools();
-    let decoded = temper_client_tools::jig::settings_file::decode(temper_docs::reference::SETTINGS.as_bytes(), &limits)
-        .expect("shipped reference settings");
-    let mut items = skein_lib::List::with_capacity(2); // Charter 5's overlay and template 4.
-    for item in decoded.into_boxed() {
-        if item.setting == c::Setting::Charter(c::SettingNumber { number: CHARTER })
-            || item.setting == c::Setting::Template(c::SettingNumber { number: TEMPLATE })
-        {
-            items.push(item).expect("two reference settings");
-        }
-    }
-    let ask = c::Ask::ChangeSettings(c::ChangeSettings { against: 1, items, running: c::Running::Stays });
-    let jig_client_protocol_wire::Ask::ChangeSettings(change) =
-        jig_client_protocol_link::translate::asks::ask(&ask, &limits.settings).expect("ctl settings wire")
-    else {
-        panic!("settings change")
+fn reference_items(model: &engine::Model) -> Box<[settings::Item]> {
+    let mut item = temper_reference_settings::items()
+        .into_iter()
+        .find(|item| item.setting == settings::Setting::Charter(CHARTER))
+        .expect("reference goal charter");
+    let settings::Edit::Set(settings::Value::Overlay(overlay)) = &mut item.edit else {
+        panic!("reference charter overlay")
     };
-    let catalogue = jig_protocol_engine_clients::Model {
-        new_until: None,
-        number: 1,
-        source: settings::ModelSource::Stock,
-        estimated: false,
-        name: model.name.clone(),
-        provider: Some(model.provider),
-        window: model.window,
-        output: model.output,
-        efforts: model.efforts.clone(),
-        effort: model.effort.clone(),
-        prices: jig_protocol_engine_clients::Prices {
-            input: model.input_price,
-            cached: model.cached_price,
-            cache_write: model.cache_write_price,
-            output: model.output_price,
-            unit: model.price_unit,
-        },
-        description: None,
-        shown: None,
-        picker: true,
-        speeds: Box::default(),
-        speed: None,
-    };
-    let mut items = jig_protocol_engine_clients::translate::settings::items(
-        change.items.as_ref().into(),
-        &[catalogue],
-        &limits.settings,
-    )
-    .expect("reference settings reach the core with catalogue models");
-    for item in &mut items {
-        match &mut item.edit {
-            settings::Edit::Set(settings::Value::Overlay(overlay)) => {
-                overlay.model = Some(model.clone());
-                overlay.alternatives = Some(Box::new([]));
-                overlay.documents = Some(Box::new([]));
-            }
-            settings::Edit::Set(settings::Value::Template(template)) => {
-                template.contract = tasks::Contract::Report { words };
-            }
-            _ => panic!("only the reference charter and template"),
-        }
-    }
-    items
+    overlay.model = Some(model.clone());
+    overlay.alternatives = Some(Box::new([]));
+    overlay.documents = Some(Box::new([]));
+    Box::new([item])
 }
 
 pub(super) fn apply(world: &mut World, items: Box<[settings::Item]>) {
@@ -145,65 +94,47 @@ pub(super) fn apply(world: &mut World, items: Box<[settings::Item]>) {
     );
 }
 
-fn request(world: &World, template: &jig_domain_core::Template) -> jig_domain_people::PartyIntent {
-    let intent = world.chat(1, b"Cut the reference goal");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal batch")
-    };
-    let people::TemplateExecutor::Charter(charter) = template.executor else { panic!("goal charter") };
-    let tasks::Contract::Report { words } = template.contract else { panic!("goal report") };
-    let member = &mut batch[0];
-    member.executor = people::TaskExecutor::Agent { charter };
-    member.contract = people::Contract::Report { words };
-    member.budget = people::Budget::Named;
-    member.authority.spend = BUDGET;
-    // The reference goal-branch fixture's 2026-11-04T13:00Z deadline.
-    member.authority.deadline = Some(skein_lib::Wall::from_nanos(1_793_797_200_000_000_000));
-    member.deadline = people::Deadline::Named;
-    member.tracked = template.tracked;
-    member.label = template.label;
-    member.flags = people::Flags {
-        conversation: template.flags.conversation,
-        listed: template.flags.listed,
-        retention: people::Retention::Kept,
-        ended_by: match template.flags.ended_by {
-            tasks::EndedBy::Result => people::EndedBy::Result,
-            tasks::EndedBy::Requester => people::EndedBy::Requester,
-            tasks::EndedBy::Standing => people::EndedBy::Standing,
-            tasks::EndedBy::Closer(closer) => {
-                people::EndedBy::Closer(people::Closer { connector: closer.connector, code: closer.code })
-            }
-        },
-    };
-    member.llm = template.llm.as_ref().map(|choice| people::LlmChoice {
-        account: None,
-        main: people::ModelEffort { model: choice.main.model, effort: choice.main.effort, speed: None },
-        subagents: choice
-            .subagents
-            .iter()
-            .map(|model| people::ModelEffort { model: model.model, effort: model.effort, speed: None })
-            .collect(),
-        later: choice.later.as_ref().map(|later| people::LlmLater {
-            main: people::ModelEffort { model: later.main.model, effort: later.main.effort, speed: None },
-            subagents: later
-                .subagents
-                .iter()
-                .map(|model| people::ModelEffort { model: model.model, effort: model.effort, speed: None })
-                .collect(),
-        }),
-    });
-    member.symbols = template
-        .resources
+fn start_stock_goal(world: &mut World, choice: Option<tasks::LlmChoice>) -> engine::Assignment {
+    let mut call = goal_branch::stock_request();
+    call.words = b"Cut the reference goal".as_slice().into();
+    call.values.budget = Some(tasks::TemplateBudget::Amount(BUDGET));
+    call.values.llm = choice;
+    walking::goal_from(world, GOAL_REQUEST, call)
+}
+
+/// The message stories add one report edge to the stock goal, keeping all its other recipes and charters.
+fn offer_report_recipe(world: &mut World) {
+    let composed = ways::compose(world, &[b"goal"], Some(b"goal"), &[]);
+    let way = core::str::from_utf8(ways::stock_way(b"goal")).expect("stock goal TOML");
+    let way = way.replace("delegates = { change = {} }", "delegates = { change = {}, report = {} }")
+        + "\n[tasks.report]\nexecutor = { agent = 'goal' }\n";
+    let written = composed.written();
+    let files: Vec<_> = written
         .iter()
-        .map(|symbol| people::Symbol { connector: symbol.connector, symbol: symbol.symbol })
+        .map(|file| {
+            let text = if file.path.as_ref() == b".temper/ways/goal.toml" { way.as_bytes() } else { &file.bytes };
+            (file.path.as_ref(), text)
+        })
         .collect();
-    jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-    )
+    let limits = &mut world.fake_env.limits.limits;
+    limits.files += u32::try_from(files.len()).expect("bounded files");
+    for &(_, text) in &files {
+        limits.content_bytes = limits.content_bytes.max(u32::try_from(text.len()).expect("bounded file"));
+    }
+    let revision = starting::publish(world, &files, false);
+    assert!(revision.method, "the goal with a report edge is offered: {revision:?}");
+}
+
+fn reference_choice() -> tasks::LlmChoice {
+    // The fixture catalogue gives model 0 xhigh (0) and high (1).
+    let xhigh = tasks::ModelEffort { model: 0, effort: Some(0), speed: None };
+    let high = tasks::ModelEffort { model: 0, effort: Some(1), speed: None };
+    tasks::LlmChoice {
+        account: None,
+        main: xhigh,
+        subagents: Box::new([high]),
+        later: Some(tasks::LlmLater { main: high, subagents: Box::new([high]) }),
+    }
 }
 
 #[path = "stock_per_wake.rs"]
@@ -216,13 +147,13 @@ fn instructions(shared: &[u8], part: &[u8]) -> Vec<u8> {
 struct ReferenceGoal {
     world: World,
     first: engine::Assignment,
-    template: jig_domain_core::Template,
+    choice: tasks::LlmChoice,
     cut: Vec<u8>,
     questions: Vec<u8>,
     results: Vec<u8>,
 }
 
-fn reference_goal() -> ReferenceGoal {
+fn reference_goal(report: bool) -> ReferenceGoal {
     let mut model = stock::box_model();
     model.name = MODEL.into();
     // The scripted catalogue uses the reference's token prices, within charter 5's spend.
@@ -236,7 +167,7 @@ fn reference_goal() -> ReferenceGoal {
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.documents.lines = 8; // The reference goal-branch fixture's document room.
     let defaults = defaults(&model, limits.tasks.result_bytes);
-    let items = reference_items(&model, limits.tasks.result_bytes);
+    let items = reference_items(&model);
     let charter = items
         .iter()
         .find_map(|item| match &item.edit {
@@ -247,13 +178,6 @@ fn reference_goal() -> ReferenceGoal {
             _ => None,
         })
         .expect("decoded charter 5");
-    let template = items
-        .iter()
-        .find_map(|item| match &item.edit {
-            settings::Edit::Set(settings::Value::Template(template)) => Some(template.clone()),
-            _ => None,
-        })
-        .expect("decoded template 4");
     let cut = [
         charter.policy.instructions.as_ref(),
         b"\n\n",
@@ -266,8 +190,10 @@ fn reference_goal() -> ReferenceGoal {
     .concat();
     let results = instructions(&charter.policy.instructions, &charter.parts[2].instructions);
     let questions = instructions(&charter.policy.instructions, &charter.parts[1].instructions);
-    let mut world = World::configured_stock_limits(&defaults, &model, &limits);
-    world.adopt();
+    let mut world = starting::adopted(World::configured_stock_limits(&defaults, &model, &limits));
+    if report {
+        offer_report_recipe(&mut world);
+    }
     apply(&mut world, items);
     let mut event = protocol::hello_slots(CHANNEL, 3, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
@@ -279,14 +205,14 @@ fn reference_goal() -> ReferenceGoal {
     hello.bounds.endpoints =
         Box::new([EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output }]);
     world.send(event);
-    let ask = request(&world, &template);
-    let first = assigned_chat(&mut world, GOAL_REQUEST, ask);
-    ReferenceGoal { world, first, template: *template, cut, questions, results }
+    let choice = reference_choice();
+    let first = start_stock_goal(&mut world, Some(choice.clone()));
+    ReferenceGoal { world, first, choice, cut, questions, results }
 }
 
 #[test]
 fn the_reference_goal_reads_its_cut_then_its_questions_part() {
-    let ReferenceGoal { mut world, first, template, cut, questions, .. } = reference_goal();
+    let ReferenceGoal { mut world, first, choice, cut, questions, .. } = reference_goal(true);
     assert_eq!(first.run.policy.model.name.as_ref(), MODEL, "row 1: model");
     assert_eq!(first.run.policy.model.effort.as_deref(), Some(b"xhigh".as_slice()), "row 1: effort");
     assert!(live_task(&world, first.task).run().expect("hosted fixture").reasons.contains(tasks::Reasons::FIRST));
@@ -330,7 +256,7 @@ fn the_reference_goal_reads_its_cut_then_its_questions_part() {
     assert_eq!(next.run.policy.model.effort.as_deref(), Some(b"high".as_slice()), "row 3: later effort");
     assert!(next.messages.contains(&question), "row 3: start carries the question");
     let stored = live_task(&world, first.task);
-    assert_eq!(stored.llm(), template.llm.as_ref(), "row 3: original choice retained");
+    assert_eq!(stored.llm(), Some(&choice), "row 3: original choice retained");
     assert_eq!(stored.revisions.spec, 0, "row 3: no amendment");
     world.close();
 }
@@ -338,7 +264,7 @@ fn the_reference_goal_reads_its_cut_then_its_questions_part() {
 /// The cut hears a real change's cancel, then its last live change's landing, without waiting.
 #[test]
 fn the_reference_goals_running_cut_hears_a_cancelled_change_and_its_last_landing() {
-    let ReferenceGoal { mut world, first, cut, .. } = reference_goal();
+    let ReferenceGoal { mut world, first, cut, .. } = reference_goal(false);
     let row = live_task(&world, first.task);
     assert!(matches!(row.flags.ended_by, tasks::EndedBy::Closer(_)));
     assert_eq!(row.wake.results, tasks::ResultsWake::LastOrFailure);
@@ -348,8 +274,8 @@ fn the_reference_goals_running_cut_hears_a_cancelled_change_and_its_last_landing
         &mut world,
         &first,
         100,
-        b"change",
-        br#"{"changes":[{"words":"Try the unavailable change","landing":"goal"},{"words":"Land the remaining change","landing":"goal"}]}"#,
+        b"start",
+        br#"{"batch":[{"recipe":"change","words":"Try the unavailable change"},{"recipe":"change","words":"Land the remaining change"}]}"#,
     );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("two live changes: {answer:?}") };
     assert_eq!(made.len(), 2);
@@ -427,23 +353,18 @@ fn read_change_result(world: &mut World, run: &engine::Assignment, change: u64, 
 }
 
 fn delegate(world: &mut World, first: &engine::Assignment) -> engine::Assignment {
-    let mut delegate =
-        temper_engine_domain_world::fixtures::report_delegate(b"Ask the goal about its cut", Box::new([]));
-    delegate.authority = live_task(world, first.task).authority.clone();
-    delegate.authority.budget.spend = 10_000; // Covers the scripted delegate's reserved completion.
-    delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    let answer = world.scripted_call(first, DELEGATE_CALL, engine::Tool::Delegate { batch: Box::new([delegate]) });
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("delegate admitted: {answer:?}") };
-    let child = made[0].task;
-    world.until(Until::SecondAssignment);
-    world.assigned.iter().find(|run| run.task == child).expect("delegate assigned").clone()
+    let mut call = engine::ChangeCall::words(b"Ask the goal about its cut".as_slice().into(), None);
+    call.recipe = Some(b"report".as_slice().into());
+    let tool = engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let task = work::use_tools::delegated(world, first, DELEGATE_CALL, tool);
+    starting::assigned(world, task)
 }
 
 #[test]
 fn a_tasks_words_to_a_coordinator_are_offered_to_the_run_they_wake() {
     const M1_REPORT: &[u8] = b"M1 ended.\nDesign followed.\nChanges landed.\nCI green.\nReviews passed.\nSTATUS updated.\nNo blocker.\nM2 may start.\nQA follows.\nA1 stays live.";
     for words in [QUESTION, M1_REPORT] {
-        let ReferenceGoal { mut world, first, results, .. } = reference_goal();
+        let ReferenceGoal { mut world, first, results, .. } = reference_goal(true);
         let delegate = delegate(&mut world, &first);
         let turns = live_task(&world, first.task).turn();
         park_after_turn(&mut world, &first, None, turns);

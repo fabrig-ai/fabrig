@@ -5,25 +5,9 @@ use temper_engine_domain_world::ends::{Bound, Expect};
 const BOUND: Bound = Bound { minutes: 10, steps: 4000 };
 
 fn goal(world: &mut World, key: u8) -> engine::Assignment {
-    let intent = adoption_chat(world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal batch")
-    };
-    batch[0].flags = people::Flags { listed: true, ..people::Flags::PLAIN };
-    batch[0].label = 2;
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    batch[0].contract = people::Contract::Report { words: 128 };
-    assigned_chat(
-        world,
-        key,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    )
+    let mut request = goal_branch::goal_request(b"Land a change in one repository");
+    request.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(250) });
+    walking::goal_from(world, key, request)
 }
 
 #[test]
@@ -35,7 +19,14 @@ fn a_goal_in_another_repository_ends_untouched_by_a_permanent_refusal() {
         1000,
         Gate::default(),
         None,
-        StoryLimits { turn: true, across: true, slots: Some(4), ..StoryLimits::default() },
+        StoryLimits {
+            turn: true,
+            across: true,
+            scripted_ways: true,
+            goal_files: temper_engine_domain_world::starting::MAIN_GOAL,
+            slots: Some(4),
+            ..StoryLimits::default()
+        },
     );
     world.adopt();
     adopt_library(&mut world);

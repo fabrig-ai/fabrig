@@ -127,6 +127,11 @@ fn start(driver: &mut Driver, session: u64, key: u8, ended_by: people::EndedBy, 
     };
     batch[0].flags.ended_by = ended_by;
     batch[0].flags.conversation = ended_by == people::EndedBy::Requester;
+    if ended_by == people::EndedBy::Result {
+        // The budget blocker is an untracked leaf; it need not direct any work.
+        batch[0].authority.delegation.tasks = 0;
+        batch[0].authority.delegation.depth = 0;
+    }
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = spend;
     ask(

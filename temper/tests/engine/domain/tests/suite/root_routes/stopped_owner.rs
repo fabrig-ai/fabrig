@@ -86,15 +86,17 @@ fn an_unstopped_sibling_finishes_without_a_hold_or_decision() {
 }
 
 #[test]
-fn a_report_reaches_its_owner_and_the_owners_chat() {
+fn a_report_reaches_its_owner_and_the_works_director() {
     let (mut driver, director) = report_batch_fixture(3, 2);
     let mut owner = report_delegate(b"B", Box::new([]));
     owner.authority.budget.spend = 40;
     owner.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
+    let owner = driver.recipe_member(director.task, b"subowner", owner);
     let b = call_batch(&mut driver, &director, 950, Box::new([owner]))[0];
     let b = assigned_task(&driver, b);
-    let implementer = call_batch(&mut driver, &b, 951, Box::new([report_delegate(b"implementer", Box::new([]))]))[0];
+    let member = driver.recipe_member(b.task, b"report", report_delegate(b"implementer", Box::new([])));
+    let implementer = call_batch(&mut driver, &b, 951, Box::new([member]))[0];
     let implementer = assigned_task(&driver, implementer);
     report(&mut driver, &implementer, b"implementation finished");
     assert_eq!(ended(&driver, implementer.task).requester, tasks::Party::Task(b.task));
@@ -116,7 +118,7 @@ fn a_report_reaches_its_owner_and_the_owners_chat() {
             .any(|word| word.from == tasks::Party::Task(b.task)
                 && word.words.as_ref() == b"B received the implementation")
     );
-    report(&mut driver, &director, b"B reported to the chat");
+    report(&mut driver, &director, b"B reported to the director");
     assert_eq!(
         ended(&driver, b.task).phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
@@ -126,7 +128,7 @@ fn a_report_reaches_its_owner_and_the_owners_chat() {
     assert_eq!(
         ended(&driver, director.task).phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
-            words: b"B reported to the chat".as_slice().into()
+            words: b"B reported to the director".as_slice().into()
         }))
     );
 }

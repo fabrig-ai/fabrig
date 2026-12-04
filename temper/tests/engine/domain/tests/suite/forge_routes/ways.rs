@@ -5,10 +5,11 @@ mod triager;
 
 use super::approval_identity::{post_approval_read, settle};
 use super::goal_closer::{wait_ended, wait_landing};
-use super::goal_closes::{hello_goal_worker, legacy_goal_ask};
+use super::goal_closes::hello_goal_worker;
 use super::goal_landing::{finish_run, status};
 use super::light_rules::change_row;
 use super::reviews::{next_assignment, producer_for};
+use super::work::use_tools::assert_role_work;
 use super::*;
 use engine::Tool;
 use jig_domain_core::{
@@ -38,8 +39,7 @@ const WATCH: Token = Token::new(900);
 const HAND_PATH: &[u8] = b".temper/ways/change.toml";
 const SECOND_OPINION_PATH: &[u8] = b".temper/ways/second-opinion.toml";
 const SECOND_OPINION_DEFAULTS: &[u8] = br#"offer = ["second-opinion"]
-[default]
-change = "second-opinion"
+default = "second-opinion"
 [[defaults.sets]]
 name = "docs"
 patterns = ["docs/**"]
@@ -63,7 +63,7 @@ producer = "build"
 executor = { agent = "implementer" }
 contract = "change"
 "#;
-const OFFER: &[u8] = b"offer = ['change', 'milestone']\n[default]\nchange = 'change'\nmilestone = 'milestone'\n";
+const OFFER: &[u8] = b"offer = ['change', 'milestone']\ndefault = 'change'\n";
 const BUILD_WORDS: &[u8] = b"Build the examples as described in this project.";
 const REVIEW_WORDS: &[u8] = b"Review the examples against this project's requirements.";
 const SAFETY_WORDS: &[u8] = b"Review changes to how this project handles data.";
@@ -74,7 +74,7 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
     let mut world = world();
     let before = revision(&world);
     assert!(!before.method);
-    let legacy = legacy_goal(&mut world);
+    let editor = home_editor(&mut world);
 
     let hand = stock_way(HAND);
     let build = charter(b"implementer", BUILD_WORDS);
@@ -85,7 +85,7 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
         .replace("[tasks.goal]", "[tasks.goal]\npriority = 6\nshare = { alone = true, combine = 'squash' }");
     let installed = land_method(
         &mut world,
-        &legacy,
+        &editor,
         101,
         HAND_PATH,
         &[
@@ -99,12 +99,12 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
     );
     assert!(installed.method && installed.number > before.number);
     assert!(
-        test_access::core(world.root.test_engine()).work(legacy.task).is_none(),
-        "the legacy goal still has no way"
+        test_access::core(world.root.test_engine()).work(editor.task).is_none(),
+        "the standing role hasn't become work"
     );
 
-    hand_it_over(&mut world, &legacy, hand, installed.number);
-    goal_landing::finish_goal(&mut world, &legacy);
+    hand_it_over(&mut world, &editor, hand, installed.number);
+    park_chat(&mut world, &editor);
     milestone(&mut world);
     world.close();
 }
@@ -114,7 +114,7 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
     const CHAT: &[u8] =
         b"[chat]\nexecutor = { agent = 'goal' }\ncontract = 'report'\nholds = ['copy']\nconversation = true\n";
     let mut world = world();
-    let goal = legacy_goal(&mut world);
+    let goal = home_editor(&mut world);
     let build = charter(b"implementer", BUILD_WORDS);
     let review = charter(b"reviewer", REVIEW_WORDS);
     let plan = charter(b"goal", GOAL_WORDS);
@@ -132,7 +132,7 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
             (b".temper/charters/goal.md", &plan),
         ],
     );
-    goal_landing::finish_goal(&mut world, &goal);
+    park_chat(&mut world, &goal);
     world.oracle_settle();
     let initial = watch_ways(&mut world);
     let [milestone, hand] = initial.offered.as_ref() else { panic!("two ways, not a row for chat") };
@@ -231,12 +231,12 @@ pub(super) fn watch_ways(world: &mut World) -> engine::ways::WaysDocument {
 #[test]
 fn a_way_adds_an_advisory_second_opinion_unless_only_docs_change() {
     let mut world = world();
-    let legacy = legacy_goal(&mut world);
+    let editor = home_editor(&mut world);
     let build = charter(b"implementer", BUILD_WORDS);
     let safety = charter(b"reviewer", SAFETY_WORDS);
     land_method(
         &mut world,
-        &legacy,
+        &editor,
         101,
         SECOND_OPINION_PATH,
         &[
@@ -246,7 +246,7 @@ fn a_way_adds_an_advisory_second_opinion_unless_only_docs_change() {
             (b".temper/charters/safety.md", &safety),
         ],
     );
-    goal_landing::finish_goal(&mut world, &legacy);
+    park_chat(&mut world, &editor);
 
     let floor = floor_words(&world);
     for (key, path, needs_safety) in [(102, b"src/example.rs".as_slice(), true), (103, b"docs/example.md", false)] {
@@ -403,14 +403,13 @@ fn home(mut world: World) -> World {
     world
 }
 
-fn legacy_goal(world: &mut World) -> engine::Assignment {
-    let ask = legacy_goal_ask(world, 2, b"Adopt the repository's ways");
-    let (ask, _) = crate::root_routes::open_chat::client_request_with_models(&ask, Box::new([]));
-    let goal = assigned_chat(world, 100, ask);
-    let row = live_task(world, goal.task);
+fn home_editor(world: &mut World) -> engine::Assignment {
+    let ask = world.standing(PROJECT, 14, 95_000, b"Adopt the repository's ways");
+    let editor = assigned_chat(world, 100, ask);
+    let row = live_task(world, editor.task);
     assert_eq!((row.work, &row.recipe), (0, &None));
-    assert!(test_access::core(world.root.test_engine()).work(goal.task).is_none());
-    goal
+    assert!(test_access::core(world.root.test_engine()).work(editor.task).is_none());
+    editor
 }
 
 pub(super) fn stock_way(name: &[u8]) -> &'static [u8] {
@@ -506,15 +505,10 @@ fn start(world: &mut World, key: u8, request: w::StartWork, expected: &[u8]) -> 
     task
 }
 
-fn delegate_change(world: &mut World, goal: &engine::Assignment, call: u64, words: &[u8]) -> u64 {
-    let answer = world.scripted_call(
-        goal,
-        call,
-        Tool::Change { changes: Box::new([engine::ChangeCall::words(words.into(), Some(REPO.into()))]) },
-    );
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("delegate change: {answer:?}") };
-    assert_eq!(made.len(), 1);
-    made[0].task
+fn delegate_change(world: &mut World, run: &engine::Assignment, number: u64, words: &[u8]) -> u64 {
+    let call = engine::ChangeCall::words(words.into(), Some(REPO.into()));
+    let tool = Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    work::use_tools::delegated(world, run, number, tool)
 }
 
 pub(super) fn produce(
@@ -578,17 +572,14 @@ pub(super) fn landed(world: &mut World, task: u64) {
 
 fn land_method(
     world: &mut World,
-    goal: &engine::Assignment,
+    editor: &engine::Assignment,
     call: u64,
     way_path: &[u8],
     files: &[(&[u8], &[u8])],
 ) -> forge_top::DotTemperRevision {
-    let task = delegate_change(world, goal, call, b"Update the repository's ways");
-    let row = live_task(world, task);
-    assert_eq!((row.work, &row.recipe), (0, &None));
-    let revision = land_method_change(world, task, way_path, files, None);
-    assert!(change_row(world, task).way_policy.is_none());
-    revision
+    let task = delegate_change(world, editor, call, b"Update the repository's ways");
+    assert_role_work(world, editor.task, task, HAND);
+    land_method_change(world, task, way_path, files, None)
 }
 
 fn land_method_change(
@@ -650,7 +641,7 @@ fn change_parameter(world: &World, task: u64) -> &[u8] {
         .expect("way-change parameter 21")
 }
 
-fn hand_it_over(world: &mut World, legacy: &engine::Assignment, original: &[u8], installed: u64) {
+fn hand_it_over(world: &mut World, editor: &engine::Assignment, original: &[u8], installed: u64) {
     let request = start_request(95_000, b"Improve the first example");
     let task = start(world, 102, request.clone(), HAND);
     assert_recipe(world, task, task, b"change");
@@ -663,7 +654,9 @@ fn hand_it_over(world: &mut World, legacy: &engine::Assignment, original: &[u8],
 
     let edited =
         std::str::from_utf8(original).expect("stock way text").replace("up_to_date = true", "up_to_date = false");
-    let newest = land_method(world, legacy, 103, HAND_PATH, &[(HAND_PATH, edited.as_bytes())]);
+    let edit = delegate_change(world, editor, 103, b"Update the repository's ways");
+    assert_role_work(world, editor.task, edit, HAND);
+    let newest = land_method_change(world, edit, HAND_PATH, &[(HAND_PATH, edited.as_bytes())], Some(REVIEW_WORDS));
     assert_eq!(test_access::core(world.root.test_engine()).work(task), Some(&old));
     let next = start(world, 104, w::StartWork { after: List::from_boxed(Box::new([task])), ..request }, HAND);
     let new_record = test_access::core(world.root.test_engine()).work(next).expect("new work record").clone();
@@ -716,7 +709,7 @@ fn a_goal_in_a_way_milestone_waits_for_both_siblings() {
     let mut world = work::method_world(
         work::unadopted(),
         &[
-            (b".temper/ways.toml", b"offer = ['milestone']\n[default]\nmilestone = 'milestone'\n"),
+            (b".temper/ways.toml", b"offer = ['milestone']\ndefault = 'milestone'\n"),
             (b".temper/ways/milestone.toml", work::GATHER),
             (work::CHARTER, work::CHARTER_WORDS),
         ],
@@ -895,12 +888,15 @@ fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignmen
         engine::Call {
             completion,
             position: 1,
-            tool: Tool::Goal {
-                work: engine::RoleWork::default(),
-                recipe: Some(b"build".as_slice().into()),
-                words: b"Start a nested goal".as_slice().into(),
-                advisor: false,
-                agree: false,
+            tool: Tool::Start {
+                batch: Box::new([engine::StartCall {
+                    call: engine::ChangeCall {
+                        recipe: Some(b"build".as_slice().into()),
+                        ..engine::ChangeCall::words(b"Start an unreachable recipe".as_slice().into(), None)
+                    },
+                    advisor: None,
+                    agree: None,
+                }]),
             },
         },
     );
@@ -909,10 +905,7 @@ fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignmen
         world.call_errors.get(errors).map(|error| String::from_utf8(error.text.to_vec()).expect("refusal text"))
     });
     assert_eq!(world.root.deployment().tasks, allocated, "no delegation along the missing edge");
-    assert!(
-        refusal.contains("in way `milestone`") && refusal.contains("can start: none"),
-        "goal edge refusal: {refusal}"
-    );
+    assert_eq!(refusal, "in way `milestone`, name one of the recipes this task can start: change");
 }
 
 const HOTFIX: &[u8] = b"hotfix";
@@ -951,12 +944,12 @@ pub(super) fn batch_files() -> [(&'static [u8], Box<[u8]>); 6] {
 
 fn batch_home_with(extra: &[(&[u8], &[u8])]) -> World {
     let mut world = world();
-    let goal = legacy_goal(&mut world);
+    let goal = home_editor(&mut world);
     let held = batch_files();
     let mut files: Vec<_> = held.iter().map(|(path, text)| (*path, text.as_ref())).collect();
     files.extend_from_slice(extra);
     land_method(&mut world, &goal, 101, HAND_PATH, &files);
-    goal_landing::finish_goal(&mut world, &goal);
+    park_chat(&mut world, &goal);
     super::tiers::sign_in(&mut world);
     world.oracle_settle();
     world
