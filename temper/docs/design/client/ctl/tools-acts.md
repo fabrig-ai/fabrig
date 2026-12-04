@@ -72,10 +72,9 @@ agent must name.
   deployment's, `{"kind": "landing-rule", "project": P, "number": N}`
   for project P's, `{"kind": "forge-charter", "number": N}`, N 1
   the change's charter and 2 its reviews', `{"kind": "charter-words",
-  "number": N}`, N a charter's number, `{"kind": "project-ways",
-  "project": P}`, `{"kind": "project-questions", "project": P}`,
-  `{"kind": "project-classes", "project": P}`,
-  `{"kind": "project-words", "project": P}`, or `{"kind":
+  "number": N}`, N a charter's number,
+  `{"kind": "project-questions", "project": P}`,
+  `{"kind": "project-classes", "project": P}`, or `{"kind":
   "project-policy", "project": P}`, project P's own policy (jig's
   `domain/engine/settings.md`, 2), set alone and at most once in a file; VALUE is exactly the
   `value` member `settings show … --json` prints: for a landing rule, `README.md`, section 3

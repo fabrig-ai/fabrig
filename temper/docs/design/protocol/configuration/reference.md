@@ -37,28 +37,13 @@ place (jig's `domain/engine/overlays.md`).
     configures it, with no alternatives; the same run, reserve and
     spend; smith's shell family (`shell` and `job`: smith's
     `domain/tools.md`). No text: its runs read the stock's charter 2,
-    which says what a run does with a shell (`stock.md`);
-  - *template 4, the goal template that lands whole, whatever the goal
-    starts from:* charter 5; ended by
-    temper's goal closer, `ended_by` `{"closer": {"connector": 1,
-    "code": 6}}` (jig's `protocol/configuration-templates.md`, 2;
-    `../../domain/forge/branches-closer.md`, 1);
-    `../../draft/reference-code-production.md`, section 4's LLM choice,
-    Opus 5.5 at xhigh with sub-agents at Opus 5.5 and high, and a later
-    choice (`../../draft/per-wake.md`, section 5), Opus 5.5 at high with
-    the same sub-agents, which every run after the goal's first
-    activation takes, so that nobody amends the goal after its cut
-    (`../../draft/goal-as-designer.md`, section 8);
-    tracked at priority 1; a report; the creator's budget; *its own
-    goal branch* among its resources (jig's `protocol/configuration-templates.md`,
-    3; `../../client/ctl/tools-acts.md`, 1).
+    which says what a run does with a shell (`stock.md`).
 
-  It sets no template 4's work, kind 11: the stock's, no design and no
-  close-out (`stock.md`), holds, since the stock's charter 5 delivers
-  its design straight to its goal's branch with no designer's change
-  for the path to draw. The reference's own value, design and no
-  close-out, was its own charter 5's, which delivered the shared design
-  as a designer's change, and went with it.
+  The retained fixture's old goal template is not a start. A goal starts
+  in the project's `goal` way, not from a settings template.
+  The way declares the coordinator, the goal branch it holds and the
+  recipes it starts; its defaults can also set first and later models
+  (`../way-file.md`, 3; `../../domain/ways/README.md`, 2 and 4).
 
 ## 2. Policy, charters and landing rules
 
@@ -71,19 +56,13 @@ place (jig's `domain/engine/overlays.md`).
   goals close, run their merges and ask their person through a person
   task (jig's `domain/people/README.md`, section 7), and jig's control
   family to their tools and role 0's, so the goal's agent may name
-  `change`'s plan members (`../../domain/agent/tools-change.md`, 1), and jig's
+  the change recipe's plan members in `start` (`../../domain/agent/tools-start.md`, 2), and jig's
   notes family beside it, in the goal's and the project's scopes, so
   that it notes what it learns: in all, tools 1,983 with the decide,
   propose, subscribe and recall families its row names and no effect
   family, and notes 3, as the profile's `../README.md` gives them, then
-  applied whole. The widening takes the drafter's charter 12 out of
-  that delegation (`stock.md`), since the reference's work starts no
-  design session, so that the stock's other fifteen executors, the
-  goal's closer and the close kind among them, fill fifteen executor
-  places, the stock's delegation holding no foreman's charter 6
-  (`stock.md`): the profile's `authority.executors` and
-  `tasks.executor_kinds` are 18, which the box takes at its next start,
-  leaving room for further work.
+  applied whole. The reference keeps room for the executor kinds in
+  its authority (`temper/crates/temper-docs/reference/README.md`).
 - **The stock's words, not the reference's:** the reference keeps no
   text of its own. What its own editions of charters 5 and 2 said went
   with them, and so did its charters 7 and 8, the family designer and
@@ -191,14 +170,12 @@ place (jig's `domain/engine/overlays.md`).
   advertised bounds (jig's `domain/hosts/hub.md`): journal room
   alone does not make a worker eligible to run it.
 
-  The settings file sizes its overlays and template to the box: charters
-  5 and 2's overlays name the stock's run, 800 turns and 8 hours
-  (`stock.md`), so that a stock that changes it leaves the reference's;
-  template 4's report takes the reference's `tasks.result_bytes`, 63,738;
-  charter 5's overlay names two documents, `tasks.charter_documents`,
-  which jig's settings schema holds; template 4 names the forge's *its
-  own goal branch* (`../../client/ctl/tools-acts.md`, 1). Charter 5 makes its
-  changes in `change` calls each within one call's payload,
+  The settings file sizes its overlays to the box: charters 5 and 2
+  name the stock's run, 800 turns and 8 hours (`stock.md`), so that a
+  stock that changes it leaves the reference's. Charter 5 names two
+  documents, within `tasks.charter_documents`. It starts its change
+  recipes with `start` (`../../domain/agent/tools-start.md`, 4),
+  each call within one payload,
   which its model's output bounds (`settings-output.md`, 1), a later call naming an
   earlier one's changes in `after` by the task numbers its answer gave,
   and fewer changes to a call where a call is refused for its size.
@@ -272,7 +249,7 @@ place (jig's `domain/engine/overlays.md`).
   applied over the stock at the reference's room: the charters its
   overlays make within `tasks.charters`, their documents within
   `tasks.charter_documents`, their turns within the agent's
-  `max_turns`, template 4's report within `tasks.result_bytes`. The same
+  `max_turns`. The same
   test holds each charter its overlays make to what a host takes and a
   box stores (`../../draft/per-wake.md`, section 8): its turns and time,
   and the rules' run spend, within the bounds a stock worker advertises

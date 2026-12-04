@@ -62,7 +62,7 @@ require the reference agent's output allowance, also the stock's 48,000. No char
 
 Installing charters alone grants no task authority. The reference overlays the
 stock's charters 5 and 2 with its fields and no text; its runs read the stock's words. Widen the rules ceiling,
-policy 1's ceiling and the creator-role authority before starting a reference goal.
+policy 1's ceiling and the creator-role authority before starting a goal in the project's way.
 
 Required: delegate 1, message 2, control 4 (`amend`, `cancel`, `release`, `decided`),
 decide 8 (`decide`, `decide_escalation`), propose 16, subscribe 32
@@ -125,14 +125,14 @@ jq -s '{items: [.[].items[]]}' FILE reference-project-settings.json > reference-
 mv reference-settings.json FILE
 ```
 
-Once the case's project exists, `project.json` sets its project's ways and its
-rule 1, main's, in place of the stock's rule 1 over every branch, whose CI and
+Once the case's project exists, `project.json` sets its rule 1, main's,
+in place of the stock's rule 1 over every branch, whose CI and
 review would hold merges into its goal branches. Set its project number as for
 the `project-policy` above, then combine it with `FILE`:
 
 ```sh
-jq --argjson project PROJECT '.items[].setting.project = $project' project.json > reference-project-ways.json
-jq -s '{items: [.[].items[]]}' FILE reference-project-ways.json > reference-settings.json
+jq --argjson project PROJECT '.items[].setting.project = $project' project.json > reference-project-rule.json
+jq -s '{items: [.[].items[]]}' FILE reference-project-rule.json > reference-settings.json
 mv reference-settings.json FILE
 ```
 

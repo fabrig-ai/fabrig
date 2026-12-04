@@ -26,15 +26,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
   A charter a deployment adds has none, so Roles says it by its
   instructions' first sentence.
-- **A project's kinds 6, 7, 8 and 10 have no row in the stock:** a project made
-  later has its own number, and a stock default names one scope (jig's
-  `domain/engine/settings-application.md`, 1). So their stock is a constant of the code, the
-  value of a setting with none stored: the forge answers no value, and
-  who reads it, the root for kind 6, the client for kind 7, the forge's
-  `decided` and the client for kind 8, and for a run's `settings` read
-  (`../../domain/agent/agents.md`, 1) the root for all three, takes the stock.
-  Kind 10's stock is none: a project's words are its own, and with
-  none How work runs says its way's (`settings.md`, 8).
+- **A project's kinds 6 and 8 have no row in the stock:** a project
+  made later has its own number. Readers take the stock question route
+  and classes where the project has no value (`stock-settings.md`, 1).
 - **A project's rule 1 is given to the forge,** for the same reason, as
   every project's (`../../draft/archive/stock-ways.md`, 3.1): the stock module
   gives it at each start beside the forge's other defaults, an entry of
@@ -45,7 +39,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   rules a merge into one of the project's repositories meets (`settings.md`, 3), and
   answers it as that setting's value, to the client's read and to a
   run's `settings` read alike; the root takes it where jig knows no
-  setting of that number, as it takes kinds 6 and 7's.
+  setting of that number, as it takes kinds 6 and 8's.
 - **What the stock brings to every project:** charter 17, the chat's;
   job 5, the finish job (`../../domain/copies/offers.md`, 4); and job 6,
   the head job (`../../domain/worker/jobs.md`, 2), as jig's `Defaults`'
@@ -487,12 +481,6 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`derived.md`, section 2).
 
 ## 9. Open questions
-
-- **A landing branch with another name than `main`** (`settings.md`, 8;
-  `../../draft/archive/stock-ways.md`, section 2): Draft first's rule 1 names
-  `main`, so over a repository whose landing branch is named otherwise
-  its rules cover no landing branch, and its path shows none of their
-  stops there. Default: later, as the draft has it.
 
 - **Ask temper's real-model walk** (`stock.md`): the small chat's walk follows
   landing; the request bound covers

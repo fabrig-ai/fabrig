@@ -664,7 +664,7 @@ const DEFAULTS: &[Row] = &[
         b"Use the stock's gates",
         b"Choose default reviews for each target.",
     ),
-    Row { absent: b"The project's classes settings, or Agents review in the stock", ..REACHES_KEY },
+    Row { absent: b"The project's classes settings, or the stock classes table", ..REACHES_KEY },
     row(
         b"questions",
         b"`up` or `none`",

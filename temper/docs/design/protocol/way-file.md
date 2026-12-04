@@ -411,7 +411,7 @@ What reaches the work's requester, written out
   repository has none: `landing.base` CI and up to date, `landing.held`
   neither, no approval; `gates.base` the stock review, a recipe
   `{ executor = { agent = "reviewer" }, contract = "verdict" }` named
-  `review`, `gates.held` none; Agents review's classes
+  `review`, `gates.held` none; the stock classes
   (`../domain/forge/attention.md`, 6); `questions = "up"`; no sets and
   no rules (`../draft/ways.md`, 5.3).
 

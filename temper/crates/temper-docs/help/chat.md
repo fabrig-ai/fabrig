@@ -60,10 +60,9 @@ A chat is a conversation between a party and an agent in a project: an untracked
 
 ## Acting on it
 
-- **In the client:** Work in the project's rail holds its Goals and Changes
-  filters and the way to Chats. To start one, use **+ New draft or change**
-  on the rail and choose Draft or Change; with no drafts offered, use
-  **+ New change**.
+- **In the client:** start a chat in its own copy, then ask for a draft
+  or a change in your words. If it offers to start work in a way, accept
+  the offer in the chat or in Needs you.
 - **Read a run's brief:** `temper ctl DIR chat show TASK` prints the
   gathered brief, including charter document sections and their recorded
   commits. Follow `chat show TASK --before CURSOR` as printed to reach
@@ -101,10 +100,9 @@ A chat is a conversation between a party and an agent in a project: an untracked
 For the configuration members that need a restart, read `temper help configuration`.
 
 - `chat start --template` starts Ask temper alone, without a copy.
-  Any other offered template is refused before sending a start (exit 1),
-  naming the project's ways or pointing to `way list --project PROJECT`
-  if they couldn't be read. An unoffered template is refused with the
-  chat templates the project offers.
+  Any other template is refused before sending a start (exit 1), naming
+  the project's ways or pointing to `way list --project PROJECT` if they
+  couldn't be read.
 - temper does not promise a final summary before the close's grace
   ends.
 - A chat started from a template whose request goes past what the party

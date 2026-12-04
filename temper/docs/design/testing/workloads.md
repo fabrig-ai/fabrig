@@ -208,23 +208,11 @@ with its reason beside it (`scenarios.md`, 1.1); no other figure is set
 by hand.
 
 - **It runs `ENGINE`'s draw** as its stories run each element: a party
-  starting each goal. The chat's `goal` call
-  (`tests/suite/forge_routes/goal_tool.rs`) makes a goal beneath the chat
-  with no branch, grants or dependencies of its own, so it starts only a
-  goal that needs none; a goal with its own branch and closer is
-  delegated by its party through the people's route,
-  `people::Ask::Delegate` beneath the party's chat task, with the
-  branch's symbol and the closer, as the branch and closer stories make
-  it (`forge_routes/goal_closer.rs`, `goal_closes.rs`): an agent's
-  `Tool::Delegate` carries no branch symbol, its `symbolic_grants` being
-  ordinary grants. A milestone's goals are delegated by the same route
-  beneath a gathering milestone, each after the one before
-  (`forge_routes/milestones.rs`). The train goal, branchless (`workloads-kit.md`, 1.1), is
-  started by the chat's `goal` call where it is independent, and in a
-  milestone by the same delegate beneath the gathering milestone with
-  its dependency but no branch's symbol or closer. The product's `goal`
-  and delegation routes are left as they are. Each goal's changes by its
-  coordinator's `change` calls with their `after`; the train goal's
+  starts each independent goal in a way; a party adds each milestone's
+  goals beneath the gathering, each after the one before. The way's
+  recipe says whether a goal holds a branch and lands by its closer.
+  Each coordinator makes its changes with `start` along its recipe's
+  edges and names their dependencies with `after`; the train goal's
   changes landing together into main, gathered by a latch as section 5 gathers
   them (`forge_routes/landing_trains.rs`, and `forge_routes/landing.rs`'
   `a_train_forms_after_its_due_readiness_steps_settle`); each
@@ -333,11 +321,7 @@ system world (`tiers.md`, 1.1) running `COMPOSED`'s draw.
   (`checks.md`, 6.3); each goal on its party's account.
 - **One forge:** the fake forge serves the engine's API and the worker's
   git, with the project's repository and its main.
-- **Its goals at once:** every goal started as the workload says, by its
-  party as 4.1 starts it (a milestone's goals by the party's
-  authenticated delegate beneath a gathering milestone, each with its
-  dependency; a goal needing no branch of its own by the chat's `goal`
-  call), the
+- **Its goals at once:** each party starts its goals as 4.1 says, with the
   milestone's later goal after the earlier one's landing, the train goal's
   changes landing as one train into main (`workloads-kit.md`, 1.1), every other goal's
   closer landing its branch, and the tier following main. The train is the world's to gather, never

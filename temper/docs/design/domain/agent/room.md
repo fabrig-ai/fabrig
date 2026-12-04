@@ -14,10 +14,7 @@ check of a project's words share (4). The tools themselves are `tools.md`'s; thi
 
 smith refuses a run whose host part (its host tools, instructions, brief,
 and finish and deliver schemas) passes its bound, the room of the agent's
-smallest window (`charter.md`, 5), before any turn. The largest stock
-charter's non-brief host part is charter 1's with a Change contract and
-the control family's plan form of `change` (`tools-change.md`, 1); with the
-authorised brief, its task section a whole spec
+smallest window (`charter.md`, 5), before any turn. The stock charters fit with the authorised brief, its task section a whole spec
 (`../../protocol/configuration/limits.md`), and 1,472 bytes for 64 stock
 sections' titles and framing (16 title bytes and 7 framing bytes each), it
 leaves a margin at `temper-box init`'s models
@@ -391,7 +388,7 @@ pub struct HostPart {
 - **The rendered room:** `charter N on a W wake leaves its brief R bytes
   of its host part's B; it needs at least 2,048`, with thousands' commas
   in the figures and room zero when the non-brief part consumes the
-  bound: `charter 1 on a first wake leaves its brief 998 bytes of its
+  bound: `charter 5 on a first wake leaves its brief 998 bytes of its
   host part's 5,001; it needs at least 2,048`.
 - **The fixed part past its allowance:** `charter N on a W wake is F bytes
   M before its brief, past its allowance of A; trim its text, parts or

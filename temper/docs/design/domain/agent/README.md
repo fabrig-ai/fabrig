@@ -290,7 +290,7 @@ host:
 
 - Ask temper before M3b: `ask-temper.md`, section 5.
 
-- A real chat choosing `change`: `tools.md`, section 9.
+- A real chat offering the `change` way: `tools-change.md`, 2.
 
 - **Forge-read fallout with real agents** (`agents.md`): the existing
   ChatGPT and Claude Code owned-forge landing stories check that a real

@@ -107,7 +107,7 @@ pub static FORMS: [Form; 99] = [
         Word { word: b"none", line: b"No question route; the stock's value." },
         Word { word: b"up", line: b"change's questions go up to its parent." },
     ] }, line: b"route a project's change takes when its maker names none." },
-    Form { shape: Shape::ProjectClasses, name: b"project-classes", choice: Choice::Every, line: b"Classes by kind and path set; absent: Agents review's table." },
+    Form { shape: Shape::ProjectClasses, name: b"project-classes", choice: Choice::Every, line: b"Classes by kind and path set; absent: the stock classes table." },
     Form { shape: Shape::ClassItem, name: b"class-item", choice: Choice::Every, line: b"One wordless item per subject. Money, irreversible, rules and other always wait, with no item." },
     Form { shape: Shape::PathSet, name: b"path-set", choice: Choice::Every, line: b"Repository-relative path patterns, uniquely numbered 1 to 6." },
     Form { shape: Shape::CharterWords, name: b"charter-words", choice: Choice::Text, line: b"Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence." },

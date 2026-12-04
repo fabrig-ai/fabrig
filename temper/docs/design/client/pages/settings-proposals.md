@@ -10,8 +10,7 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   PROJECT", PROJECT its `projects`' names joined by ", " and " and ", or, with
   none, the deployment's, "How temper will run your projects"; the proposal's reason, in the person's words, its Markdown drawn as the Accept sheet draws it (`../root.md`, 1.6);
   then each item, small and faint in the card's type, in the words of `temper ctl` but
-  for temper's kinds of a project: kind 7 as "Drafts: on", "Goals: shown",
-  "Changes page: shown" and "Way: NAME", kind 6 as
+  for temper's kinds of a project: kind 6 as
   "Questions: answered by the goal", "Questions: asked of me too" or "Questions:
   not asked", kind 8 as "What reaches you:" and a line a class the proposed
   table gives any subject, in the classes' order, each its subjects as
@@ -19,7 +18,7 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   then tell you: wording choices, retries and splits, test-only changes",
   "Asks you; Away may decide: implementation choices", "Asks you, even when
   away: changes to vsr’s protocol core", then a line a set, "NAME:
-  PATTERNS"; a template by its name, as "Way: NAME" names one, or "template 4"
+  PATTERNS"; a template by its name, or "template 2"
   where the person's `me` names none; any other as "charter 2", "landing rule 1".
   A proposal's heads name jig's own settings alone, so a live card takes its
   application's items and project's policies from the proposal's review, and
@@ -29,10 +28,10 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   16 proposals' items reads; a new one past that room drops the oldest,
   even if its read is pending, and ignores its late answer. It reads the
   items afresh if that proposal still has a review and comes up for a read
-  among the page's last 16 cards. Until those values arrive, kinds 6, 7 and 8
+  among the page's last 16 cards. Until those values arrive, kinds 6 and 8
   are named as `temper ctl` names them. With no review, no application or
   project-policy rows can be recovered from the heads. A decided card has
-  no review: it uses any kind 6, 7 and 8 values still held, and otherwise
+  no review: it uses any kind 6 and 8 values still held, and otherwise
   draws its heads alone. Then
   "Accept", primary, jig's `Decide` with running work staying, and "Change
   something", quiet: it focuses the composer, brings it into view and sets its

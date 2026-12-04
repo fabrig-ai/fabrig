@@ -131,7 +131,7 @@ says nothing of a checkout (smith's `domain/run-start.md`, 1.3; through Claude
 Code, smith's `protocol/programs-claude-code.md`, 1.1). A run whose charter names none
 of `inspect`, `modify` and `shell` is given no repository either, whatever
 its project's repositories, since it could neither read, write nor run
-anything in one: the drafter's runs so (`agents.md`, 4), and keep their sub-agents.
+anything in one. This does not take away the charter's sub-agents.
 
 ## 3. Result contracts
 
@@ -270,13 +270,12 @@ guide and `.temper/hooks` as their hooks directory, and nothing else
     title line of at most 30 characters, whose sentence says it too:
     "plain words saying what it does, at most 30 characters, no
     Markdown, codes or internal names ("Cancel a landed change's runs")"
-    (`../../../../crates/temper-engine-service-stock/charters/goal.md`). `temper ctl goal
-    start`'s help says it of its words, with the example "Store shape:
+    (`../../../../crates/temper-engine-service-stock/charters/goal.md`). `temper ctl work start`'s help says it of its words, with the example "Store shape:
     history in task logs" (`../../client/ctl/areas.md`, area 2).
   - **A decision's words,** `decided`'s (`tools.md`): every charter that
     decides says, beside its call: "Write the question in one sentence,
     the situation as a person reads it, and each option in one line."
-    They are charter 1's Asking paragraph, the shared sections of
+    They are the shared sections of
     charters 13 to 16, the standing role's, the triager's, the prover's
     and the porter's, as the draft lists them, and charter 5's *Asking
     your requester* (`../../../../crates/temper-engine-service-stock/charters/goal.md`), whose line,
@@ -426,19 +425,16 @@ guide and `.temper/hooks` as their hooks directory, and nothing else
 - **Waiting and resuming:** the waiting time is the charter's; a
   coordinator's is zero. A chat resumes its transcript, and a
   coordinator starts fresh from its brief (jig's `domain/engine/executors.md`,
-  4). A goal under stock charter 1 also resumes. Its granted `wait` may
-  park in Finite wind-down, including the eighth completion after seven
-  ordinary completions. The pending plan question and its answer route remain
-  live while parked. The answer starts a fresh bounded activation with eight
-  turns and one reserved turn; its waking prompt supersedes prior exhaustion.
-  The task's monetary spending remains cumulative and each activation is
-  funded only from what remains.
+  4). A pending question and its answer route remain live while a run
+  parks. The answer wakes it with a fresh turn allowance; spending still
+  counts against the task's remaining budget.
 - **Its mode is its task's ending** (jig's `domain/tasks/lifecycle-endings.md`, 2;
   `jig/docs/design/domain/hosts/charters.md`, 4), the assignment's `ended_by`, whatever the
   charter: a task its result ends runs smith's `Finite` mode, and one
   its requester ends runs `Open`, granted the wait and neither `finish`
-  nor `deliver`. temper's chats are Open (`../../protocol/configuration/README.md`,
-  section 2): ordinary text listens for the person's next words. Idle or
+  nor `deliver`. Ask temper is Open; a chat in its own copy is Finite
+  in conversation (`../copies/README.md`, 3). Ordinary text listens for
+  the person's next words. Idle or
   wind-down parks the run, committing its reply with no result and no try
   spent. Close carries the grace's finish request live or in Start; its
   admission puts the Open run into wind-down, so its next text parks.

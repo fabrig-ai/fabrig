@@ -20,7 +20,7 @@ words, is `../client/pages/README.md`, *The try*.
 ## 2. The task
 
 - **Its charter:** charter 10, `TRIAL_CHARTER` (`../protocol/configuration/stock.md`): no tools, one working
-  turn, charter 1's models and hosts.
+  turn, using the stock's model offer.
 - **What it asks:** the words `Say one word.`, its contract a report of at most 64 bytes, no job, parameters or
   inputs.
 - **The first usable account's names no `llm`,** so that it selects as a new chat does (jig's `domain/accounts-uses.md`,

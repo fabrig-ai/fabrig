@@ -292,11 +292,9 @@ project its areas' names and words, kind 14 their owners by name.
   findings, and a group is no record. The client draws such a question
   as a group's card (`../client/pages/needs-you.md`, 1, *A group of
   findings*).
-- **A way names it** (`../protocol/configuration/settings.md`, 8):
-  Draft first's items set kind 15 to `charter 14`, the stock's triager
-  (`../protocol/configuration/stock.md`), and the way brings that
-  standing role, started with it by the way's act, with the stock's
-  weekly budget.
+- **A project names its triager** by kind 15; ways bring no standing
+  roles. Start the stock triager, charter 14, with `role start`
+  (`agent/standing.md`, 6).
 
 ## 7. Acts
 

@@ -527,20 +527,10 @@
   name a goal by its id where it has one, else by its title
   (`milestone.md`, 2).
 
-  **Ways** are one public function, `goals::ways`, of the view, the project's
-  templates with `tracked` set and not ended by their requester, in number
-  order, each with a name and a line: so a milestone's template 8, ended by
-  its requester, is never a way (`../../domain/milestones.md`, section 10), and
-  every part that picks a way, the forge's default way,
-  the engine's start of a goal and a row's way, takes the same rule.
-  A way's words go by its template's name, never its shown words, which a
-  deployment may set (`../../protocol/configuration/stock-settings.md`, 1,
-  *The stock's names*): template `goal`: "Task by task", "The same plan; each
-  task lands on its own once checked." Template `draft-goal`: "Plan, tasks,
-  land whole", "A plan, its tasks on a goal branch, landed as one change once
-  all are checked." Any other: its shown name, no line. The filter's and the page's
-  words are drawn in the terminal as a page of its own, heading, filters as
-  numbered buttons, a row a numbered link with its state and headline.
+  **Ways** are the project's offered ways. A work row's way comes from
+  the root's recorded way, never from a template number
+  (`../../domain/ways/README.md`, 6). Ended work with no recorded way
+  names none (`../../domain/ways/roots.md`, 4).
 
 ## 2. Open questions
 

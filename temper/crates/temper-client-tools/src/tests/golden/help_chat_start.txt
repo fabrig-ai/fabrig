@@ -30,11 +30,7 @@ Each model has one child effort; multiple children may use that choice.
 --speed needs --model; --sub-agent-speed needs a model from --sub-agent.
 Choose a speed from model list, or standard. Faster costs more.
 Omitted: the charter's speed or the model's default.
-Flag refusal names flag, value, bound; nothing made.
-Template starts past bounds can be proposed (exit 0). Otherwise:
-`chat not offered` or `chat exceeds offered bounds` (exit 1).
-Without --template, the chat has its own copy of the project repository.
-An unoffered --template fails (exit 1), naming offered chat templates.
-Other templates are refused (exit 1) before sending a start. The refusal
-names the project's ways: omit --template for a chat, or use work start --way NAME.
+Omit --template for a chat in its own copy. Only Ask temper takes it;
+other values are refused (exit 1), naming the project's ways.
+An Ask temper start beyond your authority can be proposed.
 Then task show TASK --until replied.

@@ -17,13 +17,8 @@ Ask temper's `see ways` and views (`../../agent/ask-temper.md`, 1;
     adds its gates, as advice, and nothing else;
   - the forge's charters (kind 3): the change's producer, its reviews'
     charter and the charters they name;
-  - the project's ways (kind 7): work starts as a goal when `goals` is
-    on and `way` names a template whose resources hold *its own goal
-    branch*, as template 4's do (`../../../protocol/configuration/stock.md`);
-    otherwise as a chat's change;
-  - that template's work (kind 11; `../../../protocol/configuration/settings-kinds.md`,
-    1): whether its coordinator designs first and whether it makes a
-    close-out, neither where it has none;
+  - the way's start and its edges, where deriving a path for a way
+    (2.1): whether the start holds a goal branch and what its recipes run;
   - the project's landing, by queue or by turn, whether it names a
     merge job (`repairs.md`, *The merge job*), and the repository's CI, its test
     gates and its tiers, each with the branch it follows (`../../landing-settings.md`,
@@ -381,32 +376,27 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   3): every agent the project's work runs, whether or not its path
   draws it (`../../../draft/surfaces.md`, section 7), a role a charter, each
   once, at its first place in this order:
-  1. "Chat", "For each chat": the chat template's charter (template 1);
+  1. "Chat", "For each chat": the project's chat recipe's charter
+     (`../../copies/README.md`, 4);
   2. "Ask temper", "When you ask": Ask temper's template's charter
      (template 5, the client's `ASKING_TEMPLATE`);
-  3. "Drafter", "When you start a draft": the design session's
-     template's charter (template 6, the client's `DRAFTING_TEMPLATE`),
-     as templates 1 and 5 are, whatever kind 7's `drafts` says: a person
-     starts a draft from Ask temper's chat and from the terminal either
-     way (`../../../draft/surfaces.md`, section 11.2);
-  4. "Coordinator", "For each goal": the charter the project's path
-     starts a goal with, while it starts one (step 1 above);
-  5. "Coding agent", "For each change": the producer, kind 3's number 1;
-  6. "Reviewer", "For each change": the reviews' charter, kind 3's
+  3. "Coordinator", "For each goal": the charter of a goal recipe
+     shown by the path for a way (2.1);
+  4. "Coding agent", "For each change": the producer, kind 3's number 1;
+  5. "Reviewer", "For each change": the reviews' charter, kind 3's
      number 2, while the project's path draws a "review";
-  7. "Status agent", "When you look at Home after landings or
+  6. "Status agent", "When you look at Home after landings or
      findings": the status agent's charter (the stock's 9), on its
      triggers (`../attention.md`, 3), its card's "who" with its kind-9
      words within `WHO`'s 128 bytes;
-  8. "Standing role", "For each standing role": the charter each of the
+  7. "Standing role", "For each standing role": the charter each of the
      project's live standing roles runs under, its tasks labelled 3
      (`../../agent/standing.md`, section 2), in charter number order.
   A follow's changes run their way's agents (`../follows.md`, section
   4), so no card is a follow's.
   Never the deployment's model trial; a charter the settings lack is
   left out. Each role is a card: `name` its name; `who` when it runs,
-  then ": " and what it does, "For each chat: talks with you and asks
-  for the changes"; and the facts an agent's stop's card has, "Model",
+  then ": " and what it does, "For each chat: works with you in its copy and offers ways"; and the facts an agent's stop's card has, "Model",
   the model and effort a run of it would take now for the reader, "Can"
   (*What an agent can*) and "Asked to", its instructions' first
   sentence. What it does is its charter's words as the settings hold

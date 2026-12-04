@@ -442,13 +442,12 @@ hands it its macOS tiers' runs. Linux's own tests are listed by name.
   plan; its held login and real execution
   belong to after-landing. Repair any live red there.
 
-- **The plain-change live outcome** (`live-tier.md`): run the existing owned-forge
-  landing story after landing to observe the real chat's choice with
-  `goal`'s declaration (`../domain/agent/tools-goal.md`, 1). Keep the requirement for the
-  chat's own successful `change`; a goal making a change does not satisfy
-  this story. The referee's executor and committed-call tables establish
-  its diagnostics, not a model's choice. If the live story still fails,
-  diagnose the named delegate and committed calls at that red, rather
+- **The plain-change live outcome** (`live-tier.md`): after landing,
+  observe a real chat in its own copy offering the stock `change` way.
+  The person accepts and the change lands. A goal making a change does
+  not satisfy this story. A script establishes the referee's diagnostics,
+  not the model's choice. If the story fails, diagnose its named offer
+  and committed calls rather
   than accepting the goal path.
 
 - **The box's approval story on GitHub** (`checks.md`, 4): extend the configuring

@@ -91,9 +91,10 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
     control family's five, the subscribe family's three, `note`, `recall`,
     the read family's four and `read_docs`, 24 tools; in a way's work,
     `start` in `goal`'s and `change`'s place, 23;
-  - the chat's, charter 1, as the goal's; the drafter's, charter 12, as
-    the chat's but the delegate family's; a standing role's, charters 13
-    to 16, as the chat's and the settings family's; Ask temper's, charter
+  - the chat's, charter 17, the read and message families like the
+    coder's, with delivery in its copy (`../copies/README.md`, 4);
+    a standing role's, charters 13 to 16, including `start` and the
+    settings family; Ask temper's, charter
     11, its own tools; the status agent's and a trial's, charters 9 and 10,
     which name no family, `read_docs` alone.
 - **A run in flight keeps what it was declared:** the offer is decided
@@ -226,16 +227,13 @@ declared its tools, where its task's authority held them:
 | recall | `recall` |
 | read | `read_task` and the forge's reads |
 
-- **The stock charters lose nothing their texts use.** Charters 1, 5, 12
-  and 13 to 16 name every family their texts call on. The coder's, 514,
+- **The stock charters lose nothing their texts use.** Charters 5 and 13 to 17 name every family their texts call on. The coder's, 514,
   loses the control, decide, propose, subscribe, effect, note and recall
   families' tools, and the reviewer's, 512, those and `message`, none of
   which their texts name. The goal's and the coordinator's texts name
   `decide_escalation`, of the decide family, which policy 1's authority
   never held, so its calls were refused before and are undeclared now.
-- **The stock texts name the forge's reads as `tools.md` does:** the
-  chat's, the drafter's and the goal's name `read_forge` and its `what`
-  where they named `read_branch` and `read_file`.
+- **The stock texts name the forge's reads as `tools.md` does:** a run reads branches and files with `read_forge` and its `what`.
 - **A deployment's own charters move by its inventory, not on trust.**
   Before the redeploy that brings this build, its keeper reads every
   charter, and every revision of one that a live task holds, and adds by a

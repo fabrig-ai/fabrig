@@ -93,7 +93,7 @@ the foot and the commands (`../box.md`).
 - `chat.md`: a chat's conversation and its question.
 - `copy.md`: a chat in its own copy: its start, first line, offers,
   attending and close.
-- `design-session.md`: the draft pane and reply choices.
+- `design-session.md`: Ask temper's document pane and reply choices; the design session is retired.
 - `talk.md`: talking with a standing role, its head, leaving and a
   proposal accepted in place.
 

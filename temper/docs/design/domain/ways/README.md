@@ -138,7 +138,7 @@ as well, every time.
 | CI, up to date, approvals | the covering rules (`../forge/change/gates.md`, 2) | `[defaults].landing` for `base` or `held`, else the stock's (`../../protocol/way-file.md`, 6) | a change's or branch's `landing` | a start's `--ci`, `--up-to-date` and `--approval`, for its landings into `base` |
 | gates | the covering rules' gates | `[defaults].gates` for `base` or `held` | a change's or branch's `gates` | — |
 | rules by path | the covering rules' sets | `[[defaults.rules]]`, which no layer lifts | — | — |
-| what reaches the requester | the path sets' classes, the fixed waits | `[defaults.reaches]`, else kind 8's classes, else Agents review's | `[reaches]` | Always ask, a goal's |
+| what reaches the requester | the path sets' classes, the fixed waits | `[defaults.reaches]`, else kind 8's classes, else the stock classes | `[reaches]` | Always ask, a goal's |
 | how questions travel | — | `[defaults].questions`, else kind 6's | a change's `questions` | the `change` tool's `questions` |
 | the charter an agent runs by | a floor's review: kind 3's reviewer | — | a recipe's `executor` | the `change` tool's `producer` |
 | models, efforts, speeds | the catalogue and the policy's models | the charter's | a recipe's executor (`../../protocol/way-file.md`, 3.1) | a start's `--model`, `--effort` and `--speed`; the `change` tool's `llm` |

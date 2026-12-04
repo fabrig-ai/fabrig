@@ -669,7 +669,7 @@ If omitted: Use the stock's gates.
 Choose what reaches the requester.
 
 Form: A reaches table, taken whole.
-If omitted: The project's classes settings, or Agents review in the stock.
+If omitted: The project's classes settings, or the stock classes table.
 
 ### `questions`
 

@@ -211,7 +211,7 @@ real key in that restored form.
   serve and three or four ctl processes: a process start costs most on
   the slowest machines the cap below names.
 - **A chat's history:** what a reading story reads is made through
-  `temper ctl` before a page opens on it: `playground start`, `chat start --template chat`
+  `temper ctl` before a page opens on it: `playground start`, `chat start` without `--template`
   and `task message`, each answer waited for with
   `task show --until replied`. A face of its own signs ctl in with the printed
   link and opens the spent link, so that the server prints the reader's. A page
@@ -565,9 +565,8 @@ lower test that holds it:
   - the playground started and its project chosen, and Home's To begin and
     Start: the client world's `suite::playground::try_run_and_leave_the_playground_through_its_banner`
     and the view's `tests::home::home_ready_headline_and_done_steps_hold_in_both_shells`;
-  - the ways' head, "Draft first"'s path and "Use this", and "Agents review"
-    chosen again: the view's `tests::ask::stock_menu_names_and_ticks_the_shown_way_with_current_described`
-    and the client world's `suite::ways::choosing_the_running_way_from_the_menu_shows_it_again`;
+  - the project's own landing path and its stop cards, without the
+    retired preset controls;
   - the playground's chats under their repository's heading, Live and never
     Behind across a fresh load: the view's `tests::chats::a_live_playground_chat_is_listed_under_your_chats`
     and the host's `host_tests.rs` `a_fresh_load_of_a_playgrounds_chats_stays_live`;

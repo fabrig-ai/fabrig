@@ -1,5 +1,10 @@
 # The gallery's project and settings states
 
+The rows showing retired workflow presets, settings switches, a design
+session or a start sheet describe earlier gallery states, not current
+pages. See `../pages/settings-workflow.md`, 1, and
+`../pages/goal.md`, 3, for what replaces them.
+
 The gallery's project and settings states are split from [the gallery](gallery.md).
 
 ## 1. Project pages and settings

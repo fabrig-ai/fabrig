@@ -76,8 +76,8 @@ This document holds across pages, split from [`README.md`](README.md).
     so the rail and Settings agree: the project's classes, kind 8 as `settings.md`, 2
     reads it, hold an item Away may decide (`Classes::away_may_decide`,
     `../../domain/forge/attention.md`, 6), or the party's row there is on, so that a
-    switch left on can be turned off. A project on You approve's table has no
-    switch, and one with no value of kind 8 has Agents review's table and so
+    switch left on can be turned off. A project with no class that Away may decide has no switch. One
+    with no value of kind 8 has the stock classes and so
     has one. Until kind 8 is read, or after a lasting refusal, only an on row
     shows it.
   - *The control,* in the rail's foot above Settings, a button, `State::Pressed` while on,

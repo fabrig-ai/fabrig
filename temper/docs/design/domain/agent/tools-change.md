@@ -293,11 +293,7 @@ delegate from what it knows:
   other job kind produces a change; a project whose tooling makes
   changes with no model would name its kind as a member of `change`.
 
-- **A real chat choosing `change`** (`tools.md`): the owned-forge
-  landing story requires the chat's own successful `change`, rather than
-  a goal's change. Observe whether `goal`'s declaration steers a plain
-  repository change there, and whether the branch-read guidance gives a
-  real run its next read. Default: declarations and bounded refusal
-  guidance, without a new admission restriction; the existing live story
-  runs after landing (`../../testing/live-tier.md`). A scripted call establishes
+- **A real chat offering the `change` way:** the owned-forge landing
+  story requires the chat's offer, the person's acceptance and the
+  change's landing (`../../testing/live-tier.md`). A scripted call establishes
   neither model choice nor recovery.

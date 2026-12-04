@@ -332,15 +332,14 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   It keeps running as a chat of the old record: its `finish` parks it
   too, and its offers land by the record's `offers` recipe
   (`offers.md`, 8).
-- **Charters:** charter 17 is renamed `chat`, and charter 1, the chat
-  of today's pages, `delegating-chat`; both keep their numbers and
-  settings (`../../protocol/configuration/stock.md`, 2).
+- **Charters:** the stock chat in its own copy uses charter 17,
+  `chat`. The old delegating charter is retired
+  (`../../protocol/configuration/stock-settings.md`, 1, *Retired*).
 - **Workers and agents:** a chat's assignment carries what an older
   worker's layout can't keep (its offer destination, smith's
   `conversation`, its delivery's optional `way`), so its conversion
   refuses it there and the run waits for a worker that has it
-  (`../../protocol/wires.md`, 5 and 8). A chat of today's pages and a
-  goal reach an older worker as today.
+  (`../../protocol/wires.md`, 5 and 8).
 - **Main stays redeployable:** a project with no chat of this kind runs
   as today; one starts only by `temper ctl chat start` naming no
   template, once its build is on the engine. dev.fabrig.ai needs no

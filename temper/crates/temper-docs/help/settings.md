@@ -7,24 +7,20 @@ How work runs in a deployment: its charters, templates, policies and rules, whic
 ## What it is
 
 Settings cover charters, templates, policies, rules, landing rules, forge
-charters, goal templates' work, charter words, providers, limits, and project ways, questions, classes and words. Name one
-by kind and number, or project for project settings; rules and limit kinds have no number: `charter 2`, `template 1`, `policy 1`, `rules`,
-`landing-rule 1`, `landing-rule 1 --project 2`, `forge-charter 1`, `template-goal 4`,
-`project-ways 2`, `project-questions 2`, `project-classes 2`, `charter-words 2`, `project-words 2`, `provider 1`.
+charters, charter words, providers, limits, and project questions and classes.
+Name one by kind and number, or project for project settings; rules and limit
+kinds have no number: `charter 2`, `template 2`, `policy 1`, `rules`,
+`landing-rule 1`, `landing-rule 1 --project 2`, `forge-charter 1`,
+`project-questions 2`, `project-classes 2`, `charter-words 2`, `provider 1`.
 
-- A project's ways say whether chats can write drafts, whether Work's Goals
-  and Changes filters show, and which offered template with
-  `tracked` set a goal starts by; 0 takes the first. The stock offers drafts, hides the
-  two filters and uses 0. Goals and Changes hide no rail entry;
-  work under a hidden filter stays under Work's All filter.
+- A project's ways are `.temper/` files in its home repository, not settings
+  items. `temper help way-file` explains what a way declares.
 - A project's questions give a change's question route when its maker
   names none: `none` or `up`. The stock uses `none`.
 - A project's classes say which questions agents decide and tell you about,
   ask you, or ask you even when away (`temper help project`).
 - A charter's words (`charter-words`) are the line How work runs says the
-  charter by. A project's words (`project-words`) are How work runs' headline
-  and lede when the project runs a way of its own. Ask temper writes both
-  with its proposals.
+  charter by. A way's headline and line come from its file.
 - A landing rule governs changes landing on matching branches, for the
   deployment or one project: `temper help landing-rule`.
 - The forge's charter 1 selects the change's charter, and 2 its reviews'.
@@ -79,12 +75,6 @@ remove withdraws it, default included; reset erases its change to follow the def
 
 The rules are set or reset, never removed.
 
-A project's way is checked against the templates the whole decision would
-leave. One change or accepted proposal can install a template and select
-it as the project's way. Removing it in that decision leaves it unavailable;
-a reset follows its binary default, or leaves it unavailable if it has none.
-A refusal names the item, the project's ways and the rejected way number.
-
 A change names the newest revision its maker read. It makes one revision
 (`temper help revision`), or is refused whole.
 The deployment's items need its owners; a project's policy needs that
@@ -134,13 +124,12 @@ stored changes still win.
   `settings show template-goal NUMBER` reads a goal template's work.
   Both take `--revision` for an earlier value and `--json` for a settings
   file's `set` form.
-  `settings show project-ways PROJECT` and `settings show project-questions
-  PROJECT` and `settings show project-classes PROJECT` read by project number or name, marking the stock when none is
+  `settings show project-questions PROJECT` and `settings show project-classes
+  PROJECT` read by project number or name, marking the stock when none is
   stored. `settings show charter-words NUMBER` reads a charter's words,
-  marking the stock's with no stored value, or saying none is kept.
-  `settings show project-words PROJECT` reads a project's headline and lede,
-  or says none is kept. All take `--revision` for an earlier value and print
-  state and value; `--json` gives the form a settings file's `set` takes.
+  marking the stock's with no stored value, or saying none is kept. All take
+  `--revision` for an earlier value and print state and value; `--json`
+  gives the form a settings file's `set` takes.
   `proposal show PROPOSAL` includes proposed values, removals and resets, and a project's current
   and proposed policy, each whole. Each verb's help gives its arguments:
   `temper ctl help settings apply`.
@@ -150,9 +139,9 @@ stored changes still win.
   and the asking form of `propose_settings`
   (`temper help charter`). It reads and proposes `charter`, `template`,
   `policy`, `rules`, `landing-rule`, `forge-charter`, `template-goal` and
-  `provider`, `project-policy`, `project-ways`, `project-questions`, `project-classes`, `charter-words` and
-  `project-words`, in the settings file's form. Ways, questions, classes and project
-  words require `project` and take no `number`; charter words take the charter's
+  `provider`, `project-policy`, `project-questions`, `project-classes` and
+  `charter-words`, in the settings file's form. Questions and classes
+  require `project` and take no `number`; charter words take the charter's
   `number` and no `project`. A landing rule names
   its project, or none for the deployment; a project's policy names its
   project and is set alone. The tool reads a named project's policy,

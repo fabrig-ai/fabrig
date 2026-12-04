@@ -90,7 +90,7 @@
   counts at (the head itself or, where it counts `clean`, a head the
   change's clean updates led through), the change does not hold: it
   repairs, as after a blocking gate's request, its repair's reason that
-  person's request at the head they reviewed (`repairs.md`). So You approve's loop
+  person's request at the head they reviewed (`repairs.md`). So the approval loop
   closes on the forge: the person reads the change there and approves it
   or asks for changes, and their words reach the agent that makes them.
   - *Where it is found:* where the approval is judged, at the merge

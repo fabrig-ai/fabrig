@@ -10,10 +10,9 @@
   never in an Open run (`charter.md`, 5). A run that cannot deliver cannot modify
   files: jig's charter translation grants `modify` only with `deliver`
   and the charter's permission (jig's `domain/hosts/charters.md`). A
-  chat's, an advisor's and a reviewer's runs inspect alone, whatever
-  their charter's `modify` (a rail, not an instruction). Stock charter 1
-  disables `modify`; repository edits, including small fixes, go through
-  `change` (`tools-change.md`, 1). The stock coder has read, write, edit and remove: a
+  reviewer's and an advisor's runs inspect alone. A chat in its own
+  copy can modify there; only an accepted offer starts work
+  (`../copies/README.md`, 4). The stock coder has read, write, edit and remove: a
   file the change drops is removed once read.
 - **`save`, for a change's producer** (smith's `domain/run-delivery.md`, 1.5; jig's
   `domain/hosts/charters.md`): granted with `deliver` to a finite run with
@@ -32,17 +31,16 @@
   likes, and the project's checks run at it (`README.md`, section 5; smith's
   `domain/run-delivery.md`, 1.1). A design delivery carries Markdown alone, takes
   the goal branch's moved tip first and is never stale (`README.md`, section 5); code
-  goes through `change`. Delivering isn't finishing: it has no change
+  goes through a change recipe named with `start` (`tools-start.md`, 4). Delivering isn't finishing: it has no change
   among its outcomes, its `finish` offers a report and a failure, and it
   goes on after a delivery. What it delivered is on its goal branch once
   the receipt says so: no change lands it.
 - **Each host tool below is declared by its family,** with the charter's
   call timeout (`declarations.md`, 1): to a charter that isn't asking,
   where its `tools` names the tool's family (jig's
-  `domain/engine/executors.md`, 1) and its run's authority holds it, so
-  that a charter that starts nothing, the drafter's (`agents.md`, 4), is
-  offered no `start`, `goal`, `change` or `delegate`, and only a charter of a
-  deployment's own that names the settings family is offered `settings`
+  `domain/engine/executors.md`, 1) and its run's authority holds it.
+  `start` has its own caller check (`tools-start.md`, 1). Only a charter
+  of a deployment's own that names the settings family is offered `settings`
   and the configuring form of `propose_settings`
   (`../../protocol/configuration/stock.md`); `read_docs` to every run but
   an asking one. Its task's authority still decides each call, as below.
@@ -293,8 +291,7 @@
   target's authority kept, as `amend` takes it, and what it needs is
   read from the target's authority; `authority shape` refuses only an
   authority it names that is malformed.
-- **`finding`,** of the delegate family, declared where `start`, or
-  `goal` and `change`, are, so that a chat, a goal's coordinator and a standing role
+- **`finding`,** of the delegate family, so that a goal's coordinator and a standing role
   file and triage findings in their task's project (`../findings.md`,
   sections 4 and 6; `../areas.md`, sections 5 and 7). The compact
   declaration shows `until` as an object, with its three alternatives

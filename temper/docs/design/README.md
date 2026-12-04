@@ -384,7 +384,7 @@ forge, temper adds:
   - `client/tui/pages/launchpad.md`: the launchpad and its needs walk.
   - `client/tui/pages/chat.md`: a chat's conversation and question.
   - `client/tui/pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
-  - `client/tui/pages/design-session.md`: the draft pane, reply choices and starting a goal.
+  - `client/tui/pages/design-session.md`: Ask temper’s document pane and reply choices; the old design session is retired.
 - **`cli/`:** temper's command lines: each binary's package, crate,
   table, help, exits and environment, and the test set its tests read
   (`cli/README.md`). The reference documents generated from the tables,

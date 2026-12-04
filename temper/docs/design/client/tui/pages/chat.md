@@ -241,7 +241,7 @@ Illustrative (the request's 03, with the look request
       Illustrative, a way:
 
       ```
-      You approve
+      Project settings
       An agent makes each change; nothing reaches main until you approve it.
 
       ○ you ask

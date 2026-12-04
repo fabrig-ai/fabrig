@@ -546,7 +546,7 @@ route a project's change takes when its maker names none.
 - `up`:change's questions go up to its parent.
 
 ## project-classes
-Classes by kind and path set; absent: Agents review's table.
+Classes by kind and path set; absent: the stock classes table.
 - items:[20] class-item;table's class items.
 - sets:[6] path-set;path sets its items may name.
 

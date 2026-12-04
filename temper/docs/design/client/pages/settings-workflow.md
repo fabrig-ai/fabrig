@@ -12,23 +12,10 @@ section 5.
 Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), and from this page's
 "Ask temper to change this".
 
-- **With no stock way** (`../../draft/ways-only.md`, 7; the stock ways
-  retired, `../../protocol/configuration/settings.md`, 8; kinds 7 and 10
-  retired, `../../protocol/configuration/settings-kinds.md`, 1): this
-  revision binds over every bullet below that draws a stock way or
-  either kind, which keep their words until the pages after the user's
-  UX pass rewrite them (`../../draft/ways.execution.md`, W14). Every
-  project draws as one that runs no stock way and has no project's
-  words did: the heading "A way of its own", the lede "PROJECT runs
-  settings of its own, drawn below." and the sentence after it; *The
-  path of a change*'s "the way: its own", its head's line "PROJECT runs
-  settings of its own.", its path the project's own, with no act, no
-  drop-down of ways and no "Stock ways:" line, and the terminal printing
-  none of them. *At its foot*'s *What the project shows* and *Ways of
-  working* are not drawn, nor any row of kind 7; *A way's acts* sends
-  nothing, there being no act; and *What the settings change* reads no
-  kind 7, the rail, the tab bar and Work drawing as their own rules
-  say. Each page draws without them, tweaked only as far as it must be.
+- **With no stock way:** the retired presets and switches go, but the
+  page still draws the project's landing path. There is no preset menu,
+  "Use this" or "Keep it". Ways are `.temper/` files, not these controls
+  (`../../protocol/configuration/settings.md`, 8).
 
 - **The page,** `Settings { project }` (`settings.md`, 1), is How work runs,
   the project's process (`../../draft/surfaces.md`, section 7), its look the
@@ -36,50 +23,20 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   (`../web/look.md`, *How work runs' look*). It draws what the engine
   holds (`../../draft/whole-story.execution.md`, section 2). Under the frame's kicker, in
   order, its sections 44 apart, each a section title and its rows:
-  - *Its heading and lede,* in the frame's place for them (`settings.md`, 1),
-    the words saved with the settings
-    (`../../draft/whole-story.execution.md`, P3e): the heading is the `ways`
-    read's `headline` of the way the project runs ("You approve every
-    change"); where it runs no stock way, the project's words' `headline`
-    the read carries (`../../protocol/configuration/settings-kinds.md`, 1, kind 10),
-    else "A way of its own". The project's words name the way and its
-    chief departure, as a rule by path makes one, "Draft first, with the
-    protocol core asking you": Ask temper writes them with the proposal
-    that leaves the project on no stock way (`../../domain/agent/ask-temper.md`,
-    2, *Words with the settings*), and the page derives none. The lede is "PROJECT runs the stock way
-    NAME." and that way's `line`; where it runs none, the project's words'
-    `lede`, else "PROJECT runs settings of its own, drawn below."; then
+  - *Its heading and lede,* once `ways` answers: "A way of its own" and
+    "PROJECT runs settings of its own, drawn below." Until the read answers,
+    and once its watch ends, "How work runs in PROJECT." and no lede but
     "Ask temper to change any of it, in words; an owner accepts its
-    proposal, and new work follows it." Until the read answers, and once
-    its watch has ended, the heading is "How work runs in PROJECT." and
-    the lede that last sentence alone. A way's words and the project's are
-    the read's, never written here.
+    proposal, and new work follows it."
   - *"Ask temper to change this,"* under the lede, a primary link to `Ask {
     project }`, while `me` lists Ask temper's template among the project's
     (`ask-temper.md`, 1, *Ask temper's page*); then the frame's tabs.
-  - *The path of a change,* a section: its title, and at its head's right,
-    small and muted, "the way: NAME", NAME the current way's, or "its own"
-    where it runs none. Under it, with no tabs, the head Ask temper's page
-    draws (`ask-temper.md`, 1, *the head*; the look request
-    `ways-current`'s default, which the person chose for this page on
-    2026-11-16; the look request `ways-shown`, 2026-11-19): the shown
-    way's line, a stock way's `line`, the project words' `lede` or
-    "PROJECT runs settings of its own.", the column to itself; its acts,
-    the shown way's act, "Use this" or "Keep it" (*A way's acts,* below),
-    and the drop-down naming the way shown, its button and menu as Ask
-    temper's (`ask-temper.md`, 1, *the head*), with no "Back", at the
-    right of the section's head row, after "the way: NAME", that row
-    leaving them room, so that switching ways moves nothing; on a phone
-    the head wraps as Ask temper's does, the line, then the acts; then its path, the drawing Ask temper's page draws
-    (`chat/conversation.md`, 3), its stops pressed, laid out by the box's width, the legend
-    under it as Ask temper's page has it, with no button beside it; while
-    a stop is open, its card, as Ask temper's page draws a stop's card,
-    its caret across; and a refusal under the legend. The page's own
-    heading, lede and "Ask temper to change this" stay as they are, and
-    Ask temper's last line is not drawn here. The terminal prints the
-    head's line, the path, the card, the legend and the act, then
-    "Stock ways:" and its names, as Ask temper's page does. The
-    shown way and the open stop are the page's state, as on Ask temper's page. Until the read
+  - *The path of a change,* a section with "the way: its own" at its
+    head and "PROJECT runs settings of its own." below. It draws the
+    project's landing path (`chat/conversation.md`, 3), with the legend
+    and a pressed stop's card as on Ask temper's page, but with no button
+    beside the legend. The terminal prints the same head, path, card and
+    legend. The open stop is the page's state. Until the read
     answers the section holds its title alone; once its watch has ended,
     "The ways can't be read now.", muted.
   - *What reaches you,* the project's classes, kind 8, in words
@@ -121,8 +78,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     table's items with words and every item of a set, in the table's
     order; then each set with no item of its own, which asks even when
     away. So each subject has one line, in one column, and a column with
-    no line isn't drawn: on You approve's table "Agents decide, then tell
-    you" isn't. Until kind 8 is read, and after a lasting refusal, the
+    no line isn't drawn; with no Decide class, there is no "Agents decide,
+    then tell you" column. Until kind 8 is read, and after a lasting refusal, the
     section holds its head and its rows alone. Then its rows (*Its rows,*
     below): "Questions a goal can answer from its plan", kind 6, and
     "Away until", while the switch is shown (`shared-behaviour.md`, 1, *Away*). The section has
@@ -252,19 +209,8 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
       budget has left (`left`); and at its right its budget, the amount it
       was made with or an amendment set (`numbers.budget`), a whole number
       as the Goals row says one;
-    - *"Goals,"* while kind 7 has Goals shown and its goal's template, the
-      one `way` names or else the first tracked one in `me`, gives an
-      amount or a cap (its `budget`): in small type "each given its own
-      when it starts", and at its right the amount, a whole number as a
-      chat's bar says a budget, or "up to N" for a cap. A budget a goal's
-      starter gives, or one only its policy bounds, has no figure, and so
-      no row.
-
     No unit follows a figure: the deployment's unit has no word yet (jig's
     `domain/authority.md`, section 12).
-  - *At its foot,* *What the project shows* and, while Goals is shown,
-    *Ways of working*, below: the switches stay as overrides of what each
-    page's own rule shows (`../../draft/surfaces.md`, section 12).
 
   A row is a label, small words and a control at its right, a phone
   stacking them. On a phone the path runs down the page, as on Ask
@@ -272,8 +218,7 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   mechanism not built has no row until it is.
 - **Its parts** are one pure function, `pages::how::parts`, of the facts
   `pages::how::facts` gathers (Ask temper's template in `me`, the `ways`
-  read's state, current way and rules by path, kind 7's Goals and its goal template's
-  budget, kind 8 read, `me` listing two projects or more, the project's
+  read's state and rules by path, kind 8 read, `me` listing two projects or more, the project's
   open period from its document, and its live standing roles), which the
   web and the terminal share (`../../draft/surfaces.md`, section 12): the
   heading's way, "Ask temper to change this", the path section's state,
@@ -286,23 +231,6 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   the reader: a box a follow, in the document's order, then the tiers'
   box, or none (*What follows a landing,* above).
 - **Its rows:**
-  - *What the project shows,* live, kind 7: a row each, the state's word then
-    a switch:
-
-    | Label | Small | Words | Member |
-    |---|---|---|---|
-    | Chats can write drafts | A chat keeps a document beside it, in docs/design/draft/, that a goal can start from. | On / Off | `drafts` |
-    | Goals | Bigger work, from a request or a draft: a plan, tasks, landing. | Shown / Hidden | `goals` |
-    | Changes | The landing queue, as Work's filter. | Shown / Hidden | `changes` |
-
-    The Away switch is no row of it: the classes show it (`shared-behaviour.md`, 1, *Away*).
-
-  - *Ways of working,* live, kind 7's `way`, only while Goals is shown: a row
-    per template of the project with `tracked` set, in number order, named and
-    worded as the Goals page words them, one table for both: its name; its line, then " Used by
-    N." or " Used by none yet." where a goal's template is recorded; a radio,
-    " The default". A stored `way` of 0, or of a template no longer offered,
-    reads as the first. A goal's start preselects it.
   - *What reaches you's rows,* under its columns, each a `.setting`:
     - "Questions a goal can answer from its plan", a select, live, kind 6:
       "Asked of me too" (`up`), "Not asked: each agent decides alone"
@@ -314,7 +242,7 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
       They work while off: the row keeps them. With no row it reads 08:00.
 - **What the client holds:** jig's `settings` watch, for the session, as the
   `dismissed` and `forges` watches are held, Home reading the same one. It reads
-  kinds 7 and 8 of the open project as the project opens, kind 8 also of the
+  kind 8 of the open project as the project opens, and also of the
   card *Needs you* shows where that card's project is another, and kind 6 on
   the tab, through the forge's reads in that project's scope (`../forge/served.md`
   ). Each read answers with the revision it read, none at the default
@@ -345,50 +273,20 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   item, running work staying, against the newest revision the person has, the
   one exception to the pages sending proposals alone, beside Stop asking's
   "Apply" (`needs-you.md`, 1), which sends kind 8, one table, the same way. The
-  control is disabled while it is out, and so are the others of its kind, since
-  kind 7 is one record; the value asked shows meanwhile. A refusal is said under its row in jig's
+  control is disabled while it is out; the value asked shows meanwhile. A refusal is said under its row in jig's
   words, `full` and a person who is no owner too, the control back at its
   value. A `stale` refusal is sent once more against the revision it names.
   Answered, the client takes the value at once and reads it again.
-- **A way's acts** (`../../draft/archive/stock-ways.md`, section 5;
-  `../../protocol/configuration/settings.md`, 8): Ask temper's page and How work
-  runs each watch the project's `ways` (`../forge/records.md`) while open, its state the
-  page's. *"Use this"* on a
-  way the project doesn't run sends at once jig's `ChangeSettings` of that
-  way's `items`, running work staying, against the newest revision the person
-  has, one decision, as a control on this tab does; where the way's
-  `delegation` holds, the project's policy joins the items, read whole and
-  set with charter 5, role 0 and the merge job added to its ceiling's and
-  role 0's delegation. *"Keep it"* does the same for the way the project
-  runs, while To begin's "Tell temper how you work" is left (`home-to-begin.md`,
-  1), so that its values become the project's own and that change
-  marks the step done; once the step is done the current way has no act.
-  A project that runs no stock way has a fourth, current, its path the
-  read's `own`, with no act, which the head's drop-down names
-  "PROJECT's own" (`ask-temper.md`, 1, *the head*). Neither act shows where `may_change`
-  is false. While one is out both are disabled; a `stale` refusal is sent
-  once more against the revision it names; a refusal is said in jig's
-  words with the forge's reason, as an approval too few people can give
-  names the forge, the role, how many it asks and how many can
-  (`../../protocol/configuration/settings-kinds.md`, 1); answered, a toast names the way
-  and the revision, "You approve is this project's way now, as revision
-  12." or, kept, "Agents review is now this project's own, as revision
-  12.", and the subject's next document shows the way current. The tab
-  shown and the stop whose card is open are the page's state, in no
-  address: the current way's tab as the page opens; kept by the way's
-  place across documents while it stands, else the current one again;
-  the card closed by another tab or a change of the shown path. Ask
-  temper's page draws them as `ask-temper.md`, 1, *Ask temper's page*, says, and How work
-  runs as *The page* does, above. Ask's row also holds "How does temper
-  work?" before the way's act, alone where the way has none; How work
-  runs never offers that button (`ask-temper.md`, 1).
+- **A way's acts:** the `ways` watch draws the project's own path, with no
+  preset to apply. Ask temper has "How does temper work?"; How work runs
+  offers no such button (`ask-temper.md`, 1).
 - **The terminal:** the switches as checks, the selects as selects, a disabled
   one marked so; What reaches you's columns one after another, each its chip's
   words, its lines and its small line; What follows a landing's boxes one
   after another, each its title, its words, its lines and its chips'
   words; it all prints.
-- **What the settings change:** the rail and the tab bar (`../view-navigation.md`, 1), `goals` hiding
-  the offer of Goals and not a goal the project holds; kind 8, the Away switch, a reason's set names, Stop
+- **What the settings change:** kind 8 changes the Away switch, a reason's
+  set names, Stop
   asking's offers (`shared-behaviour.md`, 1, *Away*; `needs-you.md`, 1) and What reaches you's columns;
   and nothing else;
   and these open the tab, `Address` having no anchors: Home's "Show goals",
@@ -435,8 +333,7 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   the settings' revisions (*Later: the fuller page*); the next step suggested
   when the facts earn it; and the project's repositories at the page's foot
   rather than its frame's second tab. Default: none of them is drawn until it
-  is built, the heading is the way's headline or the project's words,
-  and Repositories stays the second tab.
+  is built, and Repositories stays the second tab.
 - **How many goals take a way** (`settings.md`, 2): " Used by N." and " Used by none yet."
   need a goal's template, and jig's `TaskLine`, what a client is given of a goal,
   records none. Default: the sentence is left out.

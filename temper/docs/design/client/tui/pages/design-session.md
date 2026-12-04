@@ -1,5 +1,10 @@
 # A chat's pane
 
+**The design session is retired.** For a draft, start a chat in its own
+copy (`copy.md`, 1); it writes documents there and can offer a way to
+start work (`../../../draft/ways-only.md`, 7). The pane below still
+holds Ask temper's document.
+
 ## 1. The pane
 
 An Ask temper chat's document beside its conversation, in the terminal

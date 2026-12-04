@@ -10,7 +10,7 @@ A template is a setting, `template N`, numbered from 1. It is a recipe,
 never an executor: a client fills it, with what its creator gives, into
 a request for a new task, which temper checks as it checks any request.
 The project's chat recipe resolves to template 1, run by charter 17.
-A goal defaults to template 2.
+Stock agent work resolves to template 2 unless its recipe names another shape.
 Template 5 is Ask temper, run by charter 11; `chat start --template
 ask-temper` (or `--template 5`) starts it without a copy.
 Templates 4 (`draft-goal`) and 6 (`design-session`) are retired. The
@@ -86,9 +86,8 @@ policy's override naming it is refused.
 
 For the configuration members that need a restart, read `temper help configuration`.
 
-- `chat start --template` refuses other offered templates before sending
-  a start (exit 1), naming the project's ways. An unoffered template is
-  refused with the chat templates the project offers.
+- `chat start --template` refuses any template other than Ask temper
+  before sending a start (exit 1), naming the project's ways.
 - A template whose result is an approval is accepted, but an agent given
   one can only fail.
 - A template with `shallower` 0 is accepted, but no task can be made
