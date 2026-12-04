@@ -1,5 +1,6 @@
 //! A registry and job upgrade at the build's levels (temper/docs/design/draft/archive/store-floor.md, 4.4),
-//! including the kept job spec registration (jig/docs/design/protocol/store/job-specs.md, 5).
+//! including registration of job specs and output records (jig/docs/design/protocol/store/job-specs.md, 5;
+//! jig/docs/design/protocol/store/output.md, 7).
 pub mod check;
 pub(crate) mod maps;
 pub mod rehearsal;
@@ -246,6 +247,9 @@ fn suspension_layouts(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u
                 if name.as_ref() == "jig-store-core" || name.as_ref() == "jig-store-tasks" =>
             {
                 let family = families.iter().find(|family| family.name == name.as_ref()).expect("affected family");
+                if family.output.is_some_and(|output| output.number == number) {
+                    continue; // Checked separately as an unkeyed type.
+                }
                 let ty = family.types.iter().find(|ty| ty.number == number).expect("registered value type");
                 let schema = current_schema(family);
                 let root = schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).expect("registered root");
@@ -376,55 +380,69 @@ fn registry_upgrade(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u8>
         changed.insert(job_key.into_vec());
     }
     changed.extend(current_registry_layouts(before, after, new.text));
-    job_spec_registration(before, after, &mut changed);
-    changed.extend(registry_orders(before, after, &changed));
-    changed
-}
-
-/// Job specs have no map range. The first declaration registers the layout at the family's version.
-fn job_spec_registration(before: &maps::Maps, after: &maps::Maps, changed: &mut BTreeSet<Vec<u8>>) {
-    use jig_protocol_store::registry_v1 as wire;
-    use skein_lib::Reader;
-
-    let family = temper_protocol_store::OWNER_SET
+    let worker = temper_protocol_store::OWNER_SET
         .families
         .iter()
         .find(|family| family.name == temper_protocol_worker_wire::wire::FAMILY)
         .expect("worker spec family");
-    let spec = family.job_spec.expect("kept job spec root");
+    let spec = worker.job_spec.expect("kept job spec root");
+    changed.extend(unkeyed_registration(before, after, worker, spec.number, spec.root));
+    let core = jig_protocol_accounts::JIG_SET
+        .families
+        .iter()
+        .find(|family| family.name == "jig-store-core")
+        .expect("core family");
+    let output = core.output.expect("kept output root");
+    changed.extend(unkeyed_registration(before, after, core, output.number, output.root));
+    changed.extend(registry_orders(before, after, &changed));
+    changed
+}
+
+/// The first declaration of an unkeyed type registers its layout at the family's version.
+fn unkeyed_registration(
+    before: &maps::Maps,
+    after: &maps::Maps,
+    family: &jig_protocol_store::KeptFamily,
+    number: u16,
+    root_name: &str,
+) -> BTreeSet<Vec<u8>> {
+    use jig_protocol_store::registry_v1 as wire;
+    use skein_lib::Reader;
+
     let schema = current_schema(family);
-    let mut rows = type_layouts(after, family.name, spec.number);
-    let (key, value) = rows.next().expect("job spec layout registered");
-    assert!(rows.next().is_none(), "one job spec layout");
+    let mut rows = type_layouts(after, family.name, number);
+    let (key, value) = rows.next().unwrap_or_else(|| panic!("{root_name} layout registered"));
+    assert!(rows.next().is_none(), "one {root_name} layout");
     assert_eq!(
         keys::decode_own(key),
-        Some(keys::Own::Layout { family: family.name.into(), number: spec.number, id: schema.version() }),
-        "first job spec layout uses the family's version"
+        Some(keys::Own::Layout { family: family.name.into(), number, id: schema.version() }),
+        "first {root_name} layout uses the family's version"
     );
-    let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(value)).expect("job spec layout");
-    assert_eq!(layout.root.as_ref(), spec.root.as_bytes());
-    assert!(layout.variant.is_none() && layout.held.is_empty(), "job specs have no variant or held text");
-    let root = schema.root(spec.root.as_bytes(), None).expect("job spec root");
-    assert_eq!(layout.layout, schema.layout(root, &[]).expect("job spec fingerprint").digest());
+    let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(value)).expect("unkeyed layout");
+    assert_eq!(layout.root.as_ref(), root_name.as_bytes());
+    assert!(layout.variant.is_none() && layout.held.is_empty(), "{root_name} has no variant or held text");
+    let root = schema.root(root_name.as_bytes(), None).expect("unkeyed root");
+    assert_eq!(layout.layout, schema.layout(root, &[]).expect("unkeyed fingerprint").digest());
 
     let mut hash = skein_lib::sha256::Sha256::new();
     hash.update(schema.text());
-    assert_eq!(layout.text, hash.finish(), "job spec names the binary's text");
-    let text_key = keys::encode_own(&keys::Own::Text(layout.text), 1024).expect("job spec text key").into_vec();
-    let text =
-        wire::Text::decode(&wire::CEILINGS, &mut Reader::new(after.store.get(&text_key).expect("job spec text")))
-            .expect("registered job spec text");
+    assert_eq!(layout.text, hash.finish(), "{root_name} names the binary's text");
+    let text_key = keys::encode_own(&keys::Own::Text(layout.text), 1024).expect("unkeyed text key").into_vec();
+    let text = wire::Text::decode(&wire::CEILINGS, &mut Reader::new(after.store.get(&text_key).expect("unkeyed text")))
+        .expect("registered unkeyed text");
     assert_eq!(text.text.as_ref(), schema.text());
 
+    let mut changed = BTreeSet::new();
     match before.store.get(key) {
         None => {
             changed.insert(key.clone());
         }
-        Some(old) => assert_eq!(old, value, "an already registered job spec layout is unchanged"),
+        Some(old) => assert_eq!(old, value, "an already registered {root_name} layout is unchanged"),
     }
     if !before.store.contains_key(&text_key) {
         changed.insert(text_key);
     }
+    changed
 }
 
 /// A validated new layout may append its fingerprint, not change the remembered prefix.
@@ -457,7 +475,10 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
             assert!(
                 matches!(
                     (family.as_ref(), number),
-                    ("jig-store-settings", 7) | ("temper-store", 54 | 56..=59) | ("temper-worker-wire", 0)
+                    ("jig-store-core", 10)
+                        | ("jig-store-settings", 7)
+                        | ("temper-store", 54 | 56..=59)
+                        | ("temper-worker-wire", 0)
                 ),
                 "only a new type has no order: {family} {number}"
             );
