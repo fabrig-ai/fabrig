@@ -227,6 +227,25 @@ fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
 }
 
 #[test]
+fn tasks_detail_uses_work_width_and_document_transcript() {
+    let work = "#app > .temper-work-page";
+    let detail = "#app > .temper-tasks-detail";
+    assert_eq!(property_values(work, "max-width"), ["calc(var(--temper-column) + 96px)"]);
+    assert!(property_values(detail, "max-width").is_empty(), "the shared Work width applies");
+    let facts = ".temper-tasks-detail-facts";
+    assert_eq!(property_values(facts, "grid-template-columns"), ["repeat(2, minmax(0, 1fr))", "minmax(0, 1fr)"]);
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|body| body.contains(facts))
+        .expect("Tasks phone rules");
+    assert_eq!(property_values_in(phone, facts, "grid-template-columns"), ["minmax(0, 1fr)"]);
+    let head = ".temper-tasks-transcript-head";
+    assert_eq!(property_values(head, "position"), ["sticky"]);
+    assert_eq!(property_values(head, "background"), ["var(--gf-paper)"]);
+    assert_eq!(property_values(".temper-tasks-transcript", "overflow"), [] as [&str; 0]);
+}
+
+#[test]
 fn each_phone_target_stands_44_pixels() {
     let mut rules = Vec::new();
     for body in media_blocks("@media (max-width: 760px)") {

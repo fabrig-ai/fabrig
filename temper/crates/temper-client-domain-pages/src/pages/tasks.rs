@@ -280,8 +280,7 @@ impl Tasks {
     /// A readable task referenced by the census, live when present in the list.
     #[must_use]
     pub fn related_task(&self, task: u64) -> Option<&c::Chip> {
-        let census = self.census.as_ref()?;
-        Some(self.references.task(census, task)?.chip())
+        Some(self.references.task(self.census.as_ref(), task)?.chip())
     }
 
     /// The authorized words of this row's question, when supplied.
@@ -290,16 +289,22 @@ impl Tasks {
         self.references.question(task, message)
     }
 
-    /// The closest piece of work in the row's requester chain, excluding the row itself.
+    /// The closest piece of work in the row or selected document's requester chain, excluding the task itself.
     #[must_use]
     pub fn in_piece(&self, task: u64) -> Option<(Piece, &c::Chip)> {
-        self.references.in_piece(self.census.as_ref()?, task)
+        self.references.piece(self.census.as_ref(), task, false)
     }
 
     /// The job's nearest requester goal, or its nearest other piece of work.
     #[must_use]
     pub fn job_piece(&self, task: u64) -> Option<(Piece, &c::Chip)> {
-        self.references.job_piece(self.census.as_ref()?, task)
+        self.references.piece(self.census.as_ref(), task, true)
+    }
+
+    pub(super) fn select(&mut self, task: Option<&c::Task>, next: &mut u64, out: &mut Queue<Request>) {
+        if self.references.select(task) {
+            self.refresh_references(next, out);
+        }
     }
 
     pub(super) fn configure(&mut self, env: &Env<Limits>, client: &Client, next: &mut u64, out: &mut Queue<Request>) {
@@ -410,9 +415,9 @@ impl Tasks {
                 unwatch(*handle, out);
                 self.list_watch = None;
                 self.live.cancel(out);
-                self.references.leave(out);
                 self.window = None;
                 self.census = None;
+                self.refresh_references(next, out);
                 self.age_due = None;
                 self.unavailable = true;
             }
@@ -473,11 +478,7 @@ impl Tasks {
     }
 
     fn refresh_references(&mut self, next: &mut u64, out: &mut Queue<Request>) {
-        if let Some(census) = &self.census
-            && census.complete
-        {
-            self.references.refresh(census, self.online, next, out);
-        }
+        self.references.refresh(self.census.as_ref(), self.online, next, out);
     }
 }
 

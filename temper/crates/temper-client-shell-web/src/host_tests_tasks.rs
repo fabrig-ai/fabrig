@@ -1,9 +1,10 @@
-//! The native dialog cancel event and the addressed census at the shell's Page boundary.
+//! Tasks list, addressed detail, and native document scrolling at the shell's Page boundary.
 use super::*;
 use jig_client::{Down, UnlinkedRequest, Up, Watchable};
 use skein_ui_web::page::Event as Native;
 
 const PATH: &[u8] = b"/projects/7/tasks?kind=alpha&state=running&order=recent";
+const NEXT: &[u8] = b"/projects/7/tasks/20?kind=alpha&state=running&order=recent";
 const SELECTED: &[u8] = b"/projects/7/tasks/19?kind=alpha&state=running&order=recent";
 const STATE_ONLY: &[u8] = b"/projects/7/tasks?state=running&order=recent";
 const KIND_ORDER: &[u8] = b"/projects/7/tasks?state=running&order=kind";
@@ -64,9 +65,7 @@ fn census_handles(host: &Host) -> (Token, Token) {
     (list.expect("project census watch"), summary.expect("project summary watch"))
 }
 
-#[test]
-fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census() {
-    use skein_ui_web::page::Op;
+fn tasks_host() -> Host {
     let mut host = fixture();
     let link =
         jig_client_protocol_link::Limits::new(host.env.limits.client.domain, limits::EXCHANGES).expect("link bounds");
@@ -75,9 +74,10 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
             .unwrap();
     deliver(&mut host, Token::new(0), c::Delivery::Me(Box::new(me)));
     host.requests();
-    host.went(PATH);
-    let (list, summary) = census_handles(&host);
-    host.requests();
+    host
+}
+
+fn agent_line() -> c::TaskLine {
     let mut row = temper_client_view_kit::chats::line();
     row.project = PLAYGROUND_PROJECT;
     row.label = 0;
@@ -89,6 +89,32 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
     row.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 9 });
     row.chip.details.details.project = PLAYGROUND_PROJECT;
     row.chip.details.details.executor = c::Executor::Agent { charter: 1 };
+    row
+}
+
+fn click(host: &mut Host, page: &mut Page<'_>, node: NodeId) -> Duties {
+    let (node, act) = page.act(Native::Click { node, modifier: false }, &mut Vec::new()).expect("bound control");
+    host.report(Report::Act { node, act })
+}
+
+fn styled(host: &Host, style: skein_ui::Style) -> &skein_ui::Node {
+    host.tree().nodes().iter().find(|node| node.styles.as_slice().contains(&style)).expect("styled Tasks node")
+}
+
+fn detail_body(host: &Host) -> NodeId {
+    let detail = styled(host, temper_client_view::look::TASKS_DETAIL_BODY);
+    let key = detail.key.expect("detail body keyed by selection");
+    assert_eq!(key.a, u64::from(PLAYGROUND_PROJECT));
+    detail.id
+}
+
+#[test]
+fn tasks_native_row_opens_a_page_without_reopening_the_census() {
+    let mut host = tasks_host();
+    host.went(PATH);
+    let (list, summary) = census_handles(&host);
+    host.requests();
+    let mut row = agent_line();
     counts(&mut host, summary, 0);
     window(&mut host, list, row.clone());
 
@@ -97,30 +123,28 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
     page.apply(&build(&mut host), &mut ops);
     let row_id = node(&host, Role::Link, ROW);
     assert_eq!(host.href(row_id).as_deref(), Some(SELECTED));
-    let (node_id, act) = page.act(Native::Click { node: row_id, modifier: false }, &mut ops).expect("press real row");
-    let duty = host.report(Report::Act { node: node_id, act });
-    assert_eq!(duty.show.as_ref().map(|(path, replace)| (path.as_ref(), *replace)), Some((SELECTED, false)));
+    let duty = click(&mut host, &mut page, row_id);
+    assert_eq!(duty.show, Some((SELECTED.into(), false)));
+    assert_eq!(duty.viewport, Some(Viewport::Top));
     page.apply(&build(&mut host), &mut ops);
-    let dialog = node(&host, Role::Dialog, b"Task 19");
-    assert!(page.html().contains("closedby=\"any\""));
-    assert_eq!(node(&host, Role::Link, ROW), row_id);
+    let selected = detail_body(&host);
+    assert!(page.html().contains("temper-tasks-detail"));
+    assert!(!page.html().contains("<dialog"));
+    assert!(!page.html().contains("temper-tasks-row"));
     assert_eq!(print(host.root.pages().address()).as_ref(), SELECTED);
 
-    ops.clear();
-    let (node_id, act) =
-        page.act(Native::Cancel { dialog }, &mut ops).expect("native Escape cancel reaches the close button");
-    assert_eq!(node_id, node(&host, Role::Button, b"Close task sheet"));
-    assert!(!ops.iter().any(|op| matches!(op, Op::Remove { .. })));
-    let duty = host.report(Report::Act { node: node_id, act });
-    assert_eq!(duty.show.as_ref().map(|(path, replace)| (path.as_ref(), *replace)), Some((PATH, false)));
+    let duty = host.report(Report::Place { path: NEXT.into() });
+    assert_eq!(duty.viewport, Some(Viewport::Restore));
     page.apply(&build(&mut host), &mut ops);
-    assert!(!page.html().contains("<dialog"));
-    assert_eq!(node(&host, Role::Link, ROW), row_id);
+    assert_ne!(detail_body(&host), selected, "changing the selection replaces the keyed detail body");
+    let duty = host.report(Report::Place { path: PATH.into() });
+    assert_eq!(duty.viewport, Some(Viewport::Restore));
+    page.apply(&build(&mut host), &mut ops);
     assert_eq!(print(host.root.pages().address()).as_ref(), PATH);
+    let row_id = node(&host, Role::Link, ROW);
     for (name, path) in [(b"alpha 1".as_slice(), STATE_ONLY), (b"kind", KIND_ORDER)] {
         let control = node(&host, Role::Button, name);
-        let (node_id, act) = page.act(Native::Click { node: control, modifier: false }, &mut ops).expect("use chip");
-        let duty = host.report(Report::Act { node: node_id, act });
+        let duty = click(&mut host, &mut page, control);
         assert_eq!(duty.show, Some((path.into(), false)));
         assert_eq!(duty.viewport, Some(Viewport::Keep));
         assert_eq!(print(host.root.pages().address()).as_ref(), path);
@@ -142,4 +166,65 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
     assert_eq!(node(&host, Role::Link, ROW), row_id);
     assert!(page.html().contains("writing"));
     node(&host, Role::Heading { level: 1 }, b"1 running, 2 not running.");
+}
+
+#[test]
+fn tasks_transcript_leaves_page_keys_and_scrolling_native() {
+    use skein_ui_web::page::Op;
+    let mut host = tasks_host();
+    host.went(SELECTED);
+    let watch = host
+        .out
+        .iter()
+        .find_map(|request| {
+            if let Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 19 }), .. },
+                    },
+            } = request
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        })
+        .expect("selected document watch");
+    let line = agent_line();
+    let mut task = temper_client_view_kit::task::document();
+    task.project = line.project;
+    task.chip = line.chip;
+    task.requester = line.requester;
+    deliver(&mut host, watch, c::Delivery::Task(Box::new(task)));
+    let mut page = page(&host.bounds.tree, Primary::Control);
+    let mut ops = Vec::new();
+    page.apply(&build(&mut host), &mut ops);
+    let transcript = styled(&host, temper_client_view::look::TASKS_TRANSCRIPT);
+    assert!(page.html().contains("temper-tasks-transcript"));
+    let mut keys = Vec::new();
+    assert_eq!(
+        page.act(Native::Scrolled { node: transcript.id, top: 800, height: 1000, viewport: 200 }, &mut keys),
+        None
+    );
+    for key in [b"PageUp".as_slice(), b"PageDown", b"End", b"Home", b"ArrowUp", b"ArrowDown"] {
+        assert_eq!(
+            page.act(
+                Native::Key {
+                    key: key.into(),
+                    code: key.into(),
+                    control: false,
+                    meta: false,
+                    alt: false,
+                    shift: false,
+                    in_field: false,
+                    composing: false,
+                },
+                &mut keys
+            ),
+            None
+        );
+    }
+    assert!(keys.is_empty(), "the document handles these keys without inner scroll operations: {keys:?}");
+    assert!(!ops.iter().any(|op| matches!(op, Op::ScrollEnd { .. } | Op::ScrollScreen { .. } | Op::Measure { .. })));
+    assert_eq!(transcript.role, Role::Region);
 }

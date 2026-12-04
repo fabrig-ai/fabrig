@@ -5,6 +5,7 @@ use crate::{
     address::{TasksOrder, TasksView},
     pages::{
         Act,
+        task_detail::State as DetailState,
         tasks::{Phase, RowsState},
     },
 };
@@ -244,7 +245,7 @@ fn cut_tasks_census_follows_each_cursor_and_folds_updates_into_the_next_start() 
 }
 
 #[test]
-fn whole_tasks_window_keeps_phase_clock_and_watches_across_view_and_sheet_addresses() {
+fn whole_tasks_window_keeps_phase_clock_and_watches_across_view_and_detail_addresses() {
     let mut f = World::new();
     for address in [Address::Home { project: PROJECT }, Address::Work { project: PROJECT, filter: WorkFilter::All }] {
         let out = f.go(address);
@@ -297,6 +298,95 @@ fn whole_tasks_window_keeps_phase_clock_and_watches_across_view_and_sheet_addres
         }
         assert_rows(&f, 1..3);
     }
+}
+
+fn document_watch(out: &Queue<Request>, number: u64) -> Token {
+    for request in out {
+        if let Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task }), .. }) = down(request)
+            && *task == number
+        {
+            return *watch;
+        }
+    }
+    panic!("selected document watch");
+}
+
+fn selection_read(out: &Queue<Request>, wanted: &c::Read) -> Token {
+    for request in out {
+        if let Some(Down::Read { read, what: Readable::Jig(what) }) = down(request)
+            && what == wanted
+        {
+            return *read;
+        }
+    }
+    panic!("selected read in flight");
+}
+
+fn document(project: u32, number: u64) -> c::Task {
+    let mut task = fixtures::chat::task();
+    let row = line(project, number);
+    task.project = project;
+    task.chip = row.chip;
+    task.requester = c::Requester::Person(7);
+    task.result = None;
+    task
+}
+
+#[test]
+fn changing_tasks_detail_discards_the_old_selection_reads() {
+    const FIRST: u64 = 19;
+    const NEXT: u64 = 20;
+    const REQUESTER: u64 = 21;
+    let mut w = World::new();
+    let first = document_watch(&w.go(picked_task_address(Some(FIRST))), FIRST);
+    let mut task = document(PROJECT, FIRST);
+    task.requester = c::Requester::Task(REQUESTER);
+    let out = w.deliver(first, c::Delivery::Task(Box::new(task)));
+    let activity = selection_read(&out, &c::Read::Activity { task: FIRST, before: None });
+    let reference = selection_read(&out, &c::Read::Task { task: REQUESTER });
+    let address = picked_task_address(Some(NEXT));
+    let out = w.go(address.clone());
+    let next = document_watch(&out, NEXT);
+    assert_ne!(next, first);
+    let mut closed = false;
+    for request in &out {
+        if let Some(Down::Close { watch }) = down(request) {
+            closed |= *watch == first;
+        }
+    }
+    assert!(closed, "cancel the old document watch");
+    w.answer(
+        activity,
+        c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
+            rows: List::uncapped(),
+            before: None,
+            after: None,
+            cut: false,
+        }))),
+    );
+    w.answer(reference, c::ReadResult::Value(c::ReadValue::Task(Box::new(document(PROJECT, REQUESTER)))));
+    assert!(w.list().related_task(REQUESTER).is_none());
+    assert_eq!(w.root.pages().address(), &address);
+    let detail = w.root.pages().task_detail().unwrap();
+    assert_eq!(detail.state(), DetailState::Pending);
+    assert!(detail.thread().is_none());
+}
+
+#[test]
+fn tasks_detail_refuses_another_projects_document() {
+    const SELECTED: u64 = 19;
+    let mut w = World::new();
+    let watch = document_watch(&w.go(picked_task_address(Some(SELECTED))), SELECTED);
+    let out = w.deliver(watch, c::Delivery::Task(Box::new(document(OTHER, SELECTED))));
+    for request in &out {
+        if let Some(Down::Read { .. }) = down(request) {
+            panic!("a foreign document starts no reads");
+        }
+    }
+    let detail = w.root.pages().task_detail().unwrap();
+    assert_eq!(detail.state(), DetailState::Unavailable(crate::pages::task::ReadEnd::NotAllowed));
+    assert!(detail.task().is_none());
+    assert!(detail.thread().is_none());
 }
 
 #[test]

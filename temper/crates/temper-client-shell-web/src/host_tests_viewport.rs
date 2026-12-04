@@ -3,9 +3,9 @@ use crate::viewport::{self, Effect, Entry};
 use skein_ui_web::history::History;
 
 const LIST: &[u8] = b"/projects/3/tasks?kind=job&state=closing&order=kind";
-const SHEET: &[u8] = b"/projects/3/tasks/19?kind=job&state=closing&order=kind";
-const NEXT_SHEET: &[u8] = b"/projects/3/tasks/20?kind=job&state=closing&order=kind";
-const LEGACY_SHEET: &[u8] = b"/projects/3/tasks?task=19&order=kind&state=closing&x=1&kind=job";
+const DETAIL: &[u8] = b"/projects/3/tasks/19?kind=job&state=closing&order=kind";
+const NEXT_DETAIL: &[u8] = b"/projects/3/tasks/20?kind=job&state=closing&order=kind";
+const LEGACY_DETAIL: &[u8] = b"/projects/3/tasks?task=19&order=kind&state=closing&x=1&kind=job";
 const FULL: &[u8] = b"/tasks/19";
 const OTHER_PROJECT: &[u8] = b"/projects/4/tasks";
 const VISIBLE: (f64, f64) = (4.0, 320.0);
@@ -88,38 +88,38 @@ fn a_tasks_list_move_keeps_the_viewport_and_back_restores_the_list_entry() {
 }
 
 #[test]
-fn a_sheet_link_pushes_without_moving_the_list() {
-    // The second row starts directly at the sheet: there is no entry to go back to.
-    for (from, to) in [(LIST, SHEET), (SHEET, LIST), (SHEET, NEXT_SHEET)] {
+fn tasks_detail_links_start_distinct_entries_at_the_top() {
+    // The second row starts directly at the detail: there is no entry to go back to.
+    for (from, to) in [(LIST, DETAIL), (DETAIL, LIST), (DETAIL, NEXT_DETAIL)] {
         let mut world = World::at(from);
         let Draw { entry, checkpoint, scroll, effects } = world.go(to);
         assert_eq!(print(world.host.root.pages().address()).as_ref(), to);
-        assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: true }));
-        assert_eq!(checkpoint, Some(VISIBLE));
-        assert_eq!(scroll, None);
-        assert_eq!(effects, &[Effect::CancelHeading]);
+        assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: false }));
+        assert_eq!(checkpoint, None);
+        assert_eq!(scroll, Some((0.0, 0.0)));
+        assert!(effects.contains(&Effect::Heading { new_page: true }));
     }
 }
 
 #[test]
-fn back_and_forward_checkpoint_instead_of_restoring_the_sheet_entry() {
-    let mut world = World::at(SHEET);
-    for to in [LIST, SHEET] {
+fn tasks_detail_history_restores_the_list_and_detail_entries() {
+    let mut world = World::at(DETAIL);
+    for to in [LIST, DETAIL] {
         let Draw { entry, checkpoint, scroll, effects } = world.pop(to);
         assert_eq!(print(world.host.root.pages().address()).as_ref(), to);
-        assert_eq!(entry, Some(Entry::Checkpoint));
-        assert_eq!(checkpoint, Some(VISIBLE));
-        assert_eq!(scroll, None);
-        assert_eq!(effects, &[Effect::CancelHeading]);
+        assert_eq!(entry, None);
+        assert_eq!(checkpoint, None);
+        assert_eq!(scroll, Some(RECORDED));
+        assert!(effects.contains(&Effect::Restore));
     }
     assert_eq!(world.report(Report::Start).scroll, None, "no restore leaks to the next draw");
 }
 
 #[test]
-fn a_page_link_after_a_kept_pop_starts_at_the_top() {
+fn a_page_link_after_a_tasks_pop_starts_at_the_top() {
     for to in [FULL, OTHER_PROJECT] {
         let mut world = World::at(LIST);
-        world.pop(SHEET);
+        world.pop(DETAIL);
         let Draw { entry, checkpoint, scroll, effects } = world.go(to);
         assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: false }));
         assert_eq!(checkpoint, None);
@@ -132,7 +132,7 @@ fn a_page_link_after_a_kept_pop_starts_at_the_top() {
 fn a_page_traversal_outside_the_census_restores_its_entry() {
     for to in [FULL, OTHER_PROJECT] {
         let mut world = World::at(LIST);
-        world.go(SHEET);
+        world.go(DETAIL);
         let Draw { entry, checkpoint, scroll, .. } = world.pop(to);
         assert_eq!(entry, None);
         assert_eq!(checkpoint, None);
@@ -141,21 +141,21 @@ fn a_page_traversal_outside_the_census_restores_its_entry() {
 }
 
 #[test]
-fn a_kept_pop_replaces_a_legacy_tasks_address_in_place() {
+fn a_pop_canonicalizes_legacy_tasks_and_restores_its_entry() {
     let mut world = World::at(LIST);
-    let Draw { entry, checkpoint, scroll, effects } = world.pop(LEGACY_SHEET);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), SHEET);
-    assert_eq!(entry, Some(Entry::Show { path: SHEET.into(), replace: true, keep: true }));
-    assert_eq!((checkpoint, scroll), (Some(VISIBLE), None));
-    assert_eq!(effects, &[Effect::CancelHeading]);
+    let Draw { entry, checkpoint, scroll, effects } = world.pop(LEGACY_DETAIL);
+    assert_eq!(print(world.host.root.pages().address()).as_ref(), DETAIL);
+    assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
+    assert_eq!((checkpoint, scroll), (None, Some(RECORDED)));
+    assert!(effects.contains(&Effect::Restore));
 }
 
 #[test]
-fn a_page_return_is_not_a_kept_sheet_pop() {
+fn a_page_return_canonicalizes_the_legacy_detail_address() {
     let mut world = World::at(LIST);
-    let path = world.history.shown(LEGACY_SHEET, true).expect("kept page returns");
+    let path = world.history.shown(LEGACY_DETAIL, true).expect("kept page returns");
     let Draw { entry, checkpoint, scroll, effects } = world.report(Report::Returned { path });
-    assert_eq!(entry, Some(Entry::Show { path: SHEET.into(), replace: true, keep: false }));
+    assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
     assert_eq!((checkpoint, scroll), (None, None));
     assert_eq!(effects, &[Effect::Heading { new_page: false }, Effect::Restore]);
 }

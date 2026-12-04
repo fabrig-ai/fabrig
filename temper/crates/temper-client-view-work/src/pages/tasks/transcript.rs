@@ -77,7 +77,7 @@ fn entry(
     b.open(Role::Slot);
     b.style(look::TASKS_TURN_BODY);
     if let Some(words) = brief {
-        let by = facts::requester(view, task, task.requester).unwrap_or(w.say(Word::TasksBrief, &[]));
+        let by = facts::requester(view, task, task.requester, None).unwrap_or(w.say(Word::TasksBrief, &[]));
         input(b, w, &by, words);
     }
     if let Some((sender, words)) = incoming {
@@ -86,7 +86,7 @@ fn entry(
                 w.say(Word::TasksFromDeployment, &[Hole::Number(u64::from(project))])
             }
             c::Requester::Task(_) | c::Requester::Person(_) => {
-                facts::requester(view, task, sender).expect("supplied task or person sender")
+                facts::requester(view, task, sender, None).expect("supplied task or person sender")
             }
         };
         input(b, w, &by, words);

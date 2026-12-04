@@ -104,11 +104,9 @@ impl Census<'_> {
 
     fn head(&self, b: &mut Builder, bindings: &mut Bindings, kinds: &KindCounts<'_>, rows_phases: PhaseCounts) {
         let w = self.words;
-        let name = super::super::project_name(self.me, self.project)
-            .unwrap_or(w.say(Word::Project, &[Hole::Number(u64::from(self.project))]));
         b.open(Role::Slot);
         b.style(look::WORK_INTRO);
-        text(b, Role::Paragraph, look::WORK_KICKER, &w.say(Word::TasksKicker, &[Hole::Name(name)]));
+        text(b, Role::Paragraph, look::WORK_KICKER, &self.kicker());
         let summary = self.tasks.summary();
         let phases = if let Some(summary) = summary {
             let mut running = 0_u64;

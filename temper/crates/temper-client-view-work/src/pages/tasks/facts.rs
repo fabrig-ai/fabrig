@@ -1,4 +1,4 @@
-//! The same supplied row facts in the census and the task sheet (temper/docs/design/client/pages/tasks.md, 2–3).
+//! The same supplied row facts in the census and the task detail (temper/docs/design/client/pages/tasks.md, 2–3).
 use super::Census;
 use crate::{
     accounts::words::join,
@@ -292,7 +292,7 @@ fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]>
         {
             let by = match placed.owner {
                 c::HoldOwner::Party { person } => person_name(view, person),
-                c::HoldOwner::Task { task } => task_name(view, task, None),
+                c::HoldOwner::Task { task } => task_name(view, task, None, None),
             };
             return w.say(Word::TasksPausedBy, &[Hole::Name(by), Hole::Name(w.turn_clock(placed.placed_at))]);
         }
@@ -317,7 +317,12 @@ fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]>
     why
 }
 
-pub(super) fn requester(view: &Census<'_>, task: &c::Task, who: c::Requester) -> Option<Box<[u8]>> {
+pub(super) fn requester(
+    view: &Census<'_>,
+    task: &c::Task,
+    who: c::Requester,
+    heading: Option<&[u8]>,
+) -> Option<Box<[u8]>> {
     match who {
         c::Requester::Task(number) => {
             let mut from = None;
@@ -327,18 +332,18 @@ pub(super) fn requester(view: &Census<'_>, task: &c::Task, who: c::Requester) ->
                     break;
                 }
             }
-            Some(task_name(view, number, from))
+            Some(task_name(view, number, from, heading))
         }
         c::Requester::Person(number) => Some(person_name(view, number)),
         c::Requester::Deployment { .. } => None,
     }
 }
 
-fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>) -> Box<[u8]> {
+fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>, heading: Option<&[u8]>) -> Box<[u8]> {
     let name = view.words.say(Word::Task, &[Hole::Number(number)]);
     if let Some(found) = view.tasks.related_task(number).or(also) {
         let title = crate::common::chat::row_title(found.title.bytes());
-        if !title.is_empty() {
+        if !title.is_empty() && heading != Some(title.as_ref()) {
             return join(&[&name, &view.words.say(Word::ToolSeparator, &[]), &title]);
         }
     }

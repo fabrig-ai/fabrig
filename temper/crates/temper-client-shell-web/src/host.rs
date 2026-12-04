@@ -91,9 +91,9 @@ pub struct Host {
     screen: Option<bool>,
     push: Vec<root::pages::told::Duty>,
 }
-fn tasks_at(address: &Address) -> Option<(u32, Option<u64>)> {
-    let Address::Tasks { project, task, .. } = address else { return None };
-    Some((*project, *task))
+fn tasks_list_project(address: &Address) -> Option<u32> {
+    let Address::Tasks { project, task: None, .. } = address else { return None };
+    Some(*project)
 }
 
 impl Host {
@@ -214,7 +214,7 @@ impl Host {
         self.env.wall = wall;
     }
     pub fn report(&mut self, report: Report) -> Duties {
-        let before = tasks_at(&self.address);
+        let before = tasks_list_project(&self.address);
         let traversed = matches!(report, Report::Place { .. });
         let returned = matches!(report, Report::Returned { .. });
         match report {
@@ -250,15 +250,9 @@ impl Host {
         let (asked, writes, tab) = self.duties();
         let show = self.show.take();
         let pushed = show.as_ref().is_some_and(|(_, replace)| !replace);
-        let same_tasks = match (before, tasks_at(&self.address)) {
-            (Some((project, task)), Some((next_project, next_task))) if project == next_project => {
-                // Keep the transitional overlay's position on both pushes and pops.
-                task != next_task || (task.is_none() && !traversed && pushed)
-            }
-            _ => false,
-        };
+        let list_picks = !traversed && pushed && before.is_some() && before == tasks_list_project(&self.address);
         let viewport = (traversed || show.is_some()).then_some({
-            if !returned && same_tasks {
+            if !returned && list_picks {
                 Viewport::Keep
             } else if pushed {
                 Viewport::Top

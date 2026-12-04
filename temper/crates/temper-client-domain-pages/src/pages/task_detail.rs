@@ -40,7 +40,7 @@ struct Calls {
 }
 
 #[derive(Debug)]
-pub struct TaskSheet {
+pub struct TaskDetail {
     project: u32,
     number: u64,
     document: Option<Handle>,
@@ -52,7 +52,7 @@ pub struct TaskSheet {
     limits: jig_client::thread::Limits,
 }
 
-impl TaskSheet {
+impl TaskDetail {
     /// Both handles are fresh `Owner::Pages` handles allocated by the caller for this selection.
     /// Only the document watch is opened before the task has been checked.
     pub fn open(
@@ -162,7 +162,11 @@ impl TaskSheet {
     }
 
     pub(super) fn owns(&self, handle: Handle) -> bool {
-        Some(handle) == self.document || (self.calls.is_some() && self.activity == handle)
+        self.is_document(handle) || (self.calls.is_some() && self.activity == handle)
+    }
+
+    pub(super) fn is_document(&self, handle: Handle) -> bool {
+        Some(handle) == self.document
     }
 
     pub fn told(&mut self, now: Time, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {

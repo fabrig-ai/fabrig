@@ -1,4 +1,4 @@
-//! On-demand names and words for the census (temper/docs/design/client/pages/tasks.md, 2).
+//! On-demand names and words for the census and detail (temper/docs/design/client/pages/tasks.md, 2–3).
 use super::{Census, Request, read, unwatch};
 use alloc::boxed::Box;
 use jig_client::{Handle, Readout, contract as c, shapes};
@@ -139,6 +139,7 @@ enum Value {
 #[derive(Debug)]
 pub(super) struct References {
     labels: Labels,
+    selected: Option<Box<Related>>,
     pending: Map<Handle, Key>,
     kept: Map<Key, Value>,
 }
@@ -157,6 +158,7 @@ impl References {
     pub(super) fn new() -> Self {
         Self {
             labels: Labels { goal: None, chat: None, asking: None },
+            selected: None,
             pending: Map::with_capacity(IN_FLIGHT),
             kept: Map::uncapped(),
         }
@@ -182,17 +184,48 @@ impl References {
         *self = Self::new();
     }
 
-    pub(super) fn task<'a>(&'a self, census: &'a Census, task: u64) -> Option<TaskFact<'a>> {
-        if let Some(row) = census.row(task) {
-            return Some(TaskFact::Line(row));
+    // Only the detail reader can supply this authorized root of the requester chain.
+    pub(super) fn select(&mut self, task: Option<&c::Task>) -> bool {
+        if let (Some(task), Some(selected)) = (task, &self.selected)
+            && task.requester == selected.requester
+            && task.label == selected.label
+            && task.chip == selected.chip
+        {
+            return false;
         }
-        if let Some(facts) = census.other.get(&task) {
-            return Some(TaskFact::Related(facts));
+        if task.is_none() && self.selected.is_none() {
+            return false;
+        }
+        self.selected = match task {
+            Some(task) => {
+                Some(Box::new(Related { chip: task.chip.clone(), label: task.label, requester: task.requester }))
+            }
+            None => None,
+        };
+        true
+    }
+
+    pub(super) fn task<'a>(&'a self, census: Option<&'a Census>, task: u64) -> Option<TaskFact<'a>> {
+        if let Some(facts) = self.resident(census, task) {
+            return Some(facts);
         }
         if let Some(Value::Task(facts)) = self.kept.get(&Key::Task(task)) {
             return Some(TaskFact::Related(facts));
         }
         None
+    }
+
+    fn resident<'a>(&'a self, census: Option<&'a Census>, task: u64) -> Option<TaskFact<'a>> {
+        if let Some(selected) = &self.selected
+            && selected.chip.task == task
+        {
+            return Some(TaskFact::Related(selected));
+        }
+        let census = census?;
+        if let Some(row) = census.row(task) {
+            return Some(TaskFact::Line(row));
+        }
+        Some(TaskFact::Related(census.other.get(&task)?))
     }
 
     pub(super) fn question(&self, task: u64, message: u64) -> Option<&c::DocumentText> {
@@ -203,41 +236,41 @@ impl References {
         }
     }
 
-    pub(super) fn in_piece<'a>(&'a self, census: &'a Census, task: u64) -> Option<(Piece, &'a c::Chip)> {
-        let row = census.row(task)?;
-        self.chain(census, row, false, &mut Map::uncapped())
-    }
-
-    pub(super) fn job_piece<'a>(&'a self, census: &'a Census, task: u64) -> Option<(Piece, &'a c::Chip)> {
-        let row = census.row(task)?;
-        if !is_job(&row.chip) {
+    pub(super) fn piece<'a>(
+        &'a self,
+        census: Option<&'a Census>,
+        task: u64,
+        prefer_goal: bool,
+    ) -> Option<(Piece, &'a c::Chip)> {
+        let root = self.resident(census, task)?;
+        if prefer_goal && !is_job(root.chip()) {
             return None;
         }
-        self.chain(census, row, true, &mut Map::uncapped())
+        self.chain(census, root, prefer_goal, &mut Map::uncapped())
     }
 
     fn chain<'a>(
         &'a self,
-        census: &'a Census,
-        row: &'a c::TaskLine,
+        census: Option<&'a Census>,
+        root: TaskFact<'a>,
         prefer_goal: bool,
         visited: &mut Map<u64, ()>,
     ) -> Option<(Piece, &'a c::Chip)> {
-        if !prefer_goal && self.labels.piece(TaskFact::Line(row)).is_some() {
+        if !prefer_goal && self.labels.piece(root).is_some() {
             return None;
         }
         let mut nearest = None;
-        let mut requester = row.requester;
-        let known = u64::from(census.rows.len())
-            .saturating_add(u64::from(census.other.len()))
-            .saturating_add(u64::from(self.kept.len()));
+        let mut requester = root.requester();
+        let from_census = match census {
+            Some(census) => u64::from(census.rows.len()).saturating_add(u64::from(census.other.len())),
+            None => 0,
+        };
+        let known =
+            from_census.saturating_add(u64::from(self.kept.len())).saturating_add(u64::from(self.selected.is_some()));
         // Visit each readable requester at most once, plus the first missing one.
         for _ in 0..=known {
-            let task = match requester {
-                c::Requester::Task(task) => task,
-                c::Requester::Person(_) | c::Requester::Deployment { .. } => break,
-            };
-            if task == row.chip.task || visited.insert(task, ()).expect("requester chain fits").is_some() {
+            let c::Requester::Task(task) = requester else { break };
+            if task == root.chip().task || visited.insert(task, ()).expect("requester chain fits").is_some() {
                 break;
             }
             let Some(facts) = self.task(census, task) else { break };
@@ -254,30 +287,47 @@ impl References {
         nearest
     }
 
-    pub(super) fn refresh(&mut self, census: &Census, online: bool, next: &mut u64, out: &mut Queue<Request>) {
+    pub(super) fn refresh(&mut self, census: Option<&Census>, online: bool, next: &mut u64, out: &mut Queue<Request>) {
         let mut needed = Map::uncapped();
-        for row in &census.rows {
-            if let Some(task) = dependency(row)
-                && census.row(task).is_none()
-                && !census.other.contains_key(&task)
-            {
-                need(&mut needed, Key::Task(task));
-            }
-            if let Some(message) = question_number(row) {
-                need(&mut needed, Key::Question { task: row.chip.task, message });
-            }
-            let mut chain = Map::uncapped();
-            let _: Option<(Piece, &c::Chip)> = self.chain(census, row, is_job(&row.chip), &mut chain);
-            // Keep the readable intermediate requesters as well as the first missing one.
-            for (task, ()) in &chain {
-                if census.row(*task).is_none() && !census.other.contains_key(task) {
-                    need(&mut needed, Key::Task(*task));
+        if let Some(complete) = census
+            && complete.complete
+        {
+            for row in &complete.rows {
+                if let Some(task) = dependency(row) {
+                    self.need_task(census, task, &mut needed);
                 }
+                if let Some(message) = question_number(row) {
+                    need(&mut needed, Key::Question { task: row.chip.task, message });
+                }
+                self.need_chain(census, TaskFact::Line(row), &mut needed);
+            }
+        }
+        if let Some(selected) = &self.selected {
+            self.need_chain(census, TaskFact::Related(selected), &mut needed);
+            // Asked by still names the immediate requester when the selected task is itself a piece.
+            if let c::Requester::Task(requester) = selected.requester
+                && requester != selected.chip.task
+            {
+                self.need_task(census, requester, &mut needed);
             }
         }
         self.prune(&needed, out);
         if online {
             self.fill(&needed, next, out);
+        }
+    }
+
+    fn need_chain(&self, census: Option<&Census>, root: TaskFact<'_>, needed: &mut Map<Key, ()>) {
+        let mut chain = Map::uncapped();
+        let _: Option<(Piece, &c::Chip)> = self.chain(census, root, is_job(root.chip()), &mut chain);
+        for (task, ()) in &chain {
+            self.need_task(census, *task, needed);
+        }
+    }
+
+    fn need_task(&self, census: Option<&Census>, task: u64, needed: &mut Map<Key, ()>) {
+        if self.resident(census, task).is_none() {
+            need(needed, Key::Task(task));
         }
     }
 

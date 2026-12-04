@@ -1,4 +1,4 @@
-//! The live list and selected sheet consume independent peer deliveries.
+//! The live list and selected detail consume independent peer deliveries.
 use super::fixtures as f;
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Time, Token, Wall};
@@ -71,8 +71,12 @@ impl World {
         self.step(Event::Act { action })
     }
 
+    fn reply(&mut self, read: Token, result: c::ReadResult) -> Queue<Request> {
+        self.up(Up::ReadDone { read, result: Readout::Jig(result) })
+    }
+
     fn answer(&mut self, read: Token, result: c::ReadResult) {
-        self.up(Up::ReadDone { read, result: Readout::Jig(result) });
+        self.reply(read, result);
     }
 }
 
@@ -98,7 +102,7 @@ fn handles(out: &Queue<Request>) -> (Token, Token) {
     (list.expect("list watch"), counts.expect("counts watch"))
 }
 
-fn sheet_watch(out: &Queue<Request>) -> Token {
+fn detail_watch(out: &Queue<Request>) -> Token {
     for request in out {
         if let Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 19 }), .. }) = down(request) {
             return *watch;
@@ -114,7 +118,7 @@ fn take_read(out: &Queue<Request>, expected: &c::Read) -> Token {
             assert_eq!(what, expected);
             assert_eq!(token.replace(*read), None);
         } else if let Some(Down::Open { subject: Watchable::Jig(c::Subject::Run { .. }), .. }) = down(request) {
-            panic!("the sheet never watches run output");
+            panic!("the detail never watches run output");
         }
     }
     token.expect("selected read")
@@ -636,21 +640,17 @@ fn incoming(position: u64, message: u64, by: c::Requester, words: &[u8]) -> c::D
 }
 
 fn initial_activity(w: &mut World, task: c::Task) -> Token {
-    let watch = sheet_watch(&w.go(tasks_address(Some(19))));
+    let watch = detail_watch(&w.go(tasks_address(Some(19))));
     let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
     assert_eq!(out.len(), 1, "running task starts the committed reader, not a live run watch");
     take_read(&out, &c::Read::Activity { task: 19, before: None })
 }
 
 #[test]
-fn tasks_census_never_shows_spend_and_the_sheet_shows_it_with_budgets_on() {
+fn tasks_detail_shows_spend_only_with_budgets_on() {
     let (mut w, me) = World::with_me();
     let opened = w.go(tasks_address(Some(19)));
-    let (list, _) = handles(&opened);
-    let watch = sheet_watch(&opened);
-    let mut line = row(19, b"Check release", b"job", running());
-    line.budget.numbers.spent = 71;
-    w.window(list, &[line]);
+    let watch = detail_watch(&opened);
     let mut task = document(true);
     task.budget.numbers.spent = 932_847;
     w.deliver(watch, c::Delivery::Task(Box::new(task)));
@@ -658,14 +658,112 @@ fn tasks_census_never_shows_spend_and_the_sheet_shows_it_with_budgets_on() {
         f::set_budgets(&mut w.root, me, budgets);
         for view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
             let tree = view.tree();
-            assert!(f::find(tree, Role::Link, CLOSE).is_some());
+            assert!(f::find(tree, Role::Heading { level: 1 }, CLOSE).is_some());
             assert!(f::find(tree, Role::Link, b"Open task").is_some());
             let visible = budgets == c::Budgets::On;
-            assert!(!contains(tree, b"71 spent"));
             assert_eq!(contains(tree, b"Spent"), visible);
             assert_eq!(contains(tree, b"932847"), visible);
         }
     }
+}
+
+#[test]
+fn tasks_detail_links_to_its_list_and_full_task() {
+    const LIST: &[u8] = b"/projects/1/tasks?kind=alpha&state=running&order=recent";
+    const DETAIL: &[u8] = b"/projects/1/tasks/19?kind=alpha&state=running&order=recent";
+    let mut w = World::new();
+    let Place::Address(address) = address::parse(DETAIL) else { panic!("selected address") };
+    let watch = detail_watch(&w.go(address));
+    w.deliver(watch, c::Delivery::Task(Box::new(document(false))));
+    for mut view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
+        let tree = view.tree();
+        let mut mains = 0_u32;
+        let mut headings = 0_u32;
+        for node in tree.nodes() {
+            assert_ne!(node.role, Role::Dialog, "the addressed task is not a dialog");
+            if node.role == Role::Main {
+                mains += 1;
+                assert!(node.styles.as_slice().contains(&crate::look::WORK_PAGE));
+                assert!(node.styles.as_slice().contains(&crate::look::TASKS_DETAIL));
+            }
+            if node.role == (Role::Heading { level: 1 }) {
+                headings += 1;
+                assert_eq!(node.name.as_deref(), Some(b"Check release".as_slice()));
+            }
+        }
+        assert_eq!((mains, headings), (1, 1));
+        assert!(!has_style(tree, crate::look::TASKS_ROW));
+        assert!(!contains(tree, b"Close task sheet"));
+        let kickers = named_ids(tree, Role::Link, crate::look::WORK_KICKER);
+        let (kicker, back) = kickers.get(0).expect("list kicker");
+        assert!(kicker.ends_with(" · Tasks".as_bytes()));
+        let open = f::find(tree, Role::Link, b"Open task").expect("full task link");
+        assert_eq!(crate::href(&mut view, *back).as_deref(), Some(LIST));
+        assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/19".as_slice()));
+    }
+}
+
+#[test]
+fn tasks_detail_does_not_repeat_its_heading_in_facts() {
+    const HEADING: &[u8] = b"Check release";
+    const PIECE: u64 = 12;
+    let mut w = World::new();
+    let opened = w.go(tasks_address(Some(19)));
+    let (list, _) = handles(&opened);
+    w.window(list, &[change(PIECE, HEADING)]);
+    let mut task = document(false);
+    task.requester = c::Requester::Task(PIECE);
+    w.deliver(detail_watch(&opened), c::Delivery::Task(Box::new(task)));
+    let browser = f::browser_page_view(&w.root);
+    let tree = browser.tree();
+    assert!(f::find(tree, Role::Text, b"In").is_none());
+    assert_eq!(skein_lib::bytes::count(&f::text(tree), HEADING, 2), 1);
+    let terminal = terminal_text(&f::page_view(&w.root));
+    assert!(skein_lib::bytes::find(&terminal, "Asked by · Task 12".as_bytes()).is_some());
+    assert_eq!(skein_lib::bytes::count(&terminal, HEADING, 2), 1);
+}
+
+#[test]
+fn tasks_direct_ended_detail_resolves_its_requester_chain() {
+    const PIECE: u64 = 12;
+    const REQUESTER: u64 = 15;
+    const PIECE_TITLE: &[u8] = b"Ship the release";
+    const REQUESTER_TITLE: &[u8] = b"Plan the release";
+    let mut w = World::new();
+    let watch = detail_watch(&w.go(tasks_address(Some(19))));
+    let out = w.up(Up::WatchEnded { watch, end: c::WatchEnd::Unknown });
+    let retained = take_read(&out, &c::Read::Task { task: 19 });
+    let mut task = document(false);
+    task.chip.phase = c::Phase::Ended;
+    task.chip.details.phase = c::ChipPhase::Ended;
+    task.chip.details.details.ending = Some(c::ChipEnding::Done(c::ResultValue::Report(f::goal::text(b"Checked."))));
+    task.requester = c::Requester::Task(REQUESTER);
+    let out = w.reply(retained, c::ReadResult::Value(c::ReadValue::Task(Box::new(task))));
+    let mut immediate = None;
+    for request in &out {
+        if let Some(Down::Read { read, what: Readable::Jig(c::Read::Task { task: REQUESTER }) }) = down(request) {
+            assert_eq!(immediate.replace(*read), None);
+        }
+    }
+    let immediate = immediate.expect("keyed requester read independent of the census delivery");
+    let mut requester = document(false);
+    requester.chip = row(REQUESTER, REQUESTER_TITLE, b"alpha", running()).chip;
+    requester.requester = c::Requester::Task(PIECE);
+    let out = w.reply(immediate, c::ReadResult::Value(c::ReadValue::Task(Box::new(requester))));
+    let parent = take_read(&out, &c::Read::Task { task: PIECE });
+    let mut piece = document(false);
+    piece.chip = change(PIECE, PIECE_TITLE).chip;
+    w.answer(parent, c::ReadResult::Value(c::ReadValue::Task(Box::new(piece))));
+    let browser = f::browser_page_view(&w.root);
+    let tree = browser.tree();
+    assert!(contains(tree, PIECE_TITLE));
+    assert!(contains(tree, "Task 15 · Plan the release".as_bytes()));
+    let terminal = terminal_text(&f::page_view(&w.root));
+    for fact in ["In · Ship the release", "Asked by · Task 15 · Plan the release"] {
+        assert!(skein_lib::bytes::find(&terminal, fact.as_bytes()).is_some(), "terminal says {fact}");
+    }
+    w.go(tasks_address(None));
+    assert!(w.root.pages().tasks().unwrap().related_task(REQUESTER).is_none());
 }
 
 #[test]
@@ -741,9 +839,8 @@ fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
 
     let mut terminal = f::view();
     w.shown(&mut terminal);
-    let mut print = skein_ui_text::Print::new(&terminal.limits().tree).expect("terminal bounds");
-    skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
-    assert_eq!(skein_lib::bytes::count(print.text.as_slice(), b"Check the release.", 2), 1);
+    let print = terminal_text(&terminal);
+    assert_eq!(skein_lib::bytes::count(&print, b"Check the release.", 2), 1);
     for said in [
         "person 23 · Check the release.".as_bytes(),
         b"Use the pinned version.",
@@ -752,7 +849,7 @@ fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
         "read_file · guide.txt".as_bytes(),
         b"File not found.",
     ] {
-        assert!(skein_lib::bytes::find(print.text.as_slice(), said).is_some(), "terminal says {said:?}");
+        assert!(skein_lib::bytes::find(&print, said).is_some(), "terminal says {said:?}");
     }
 }
 
@@ -807,7 +904,7 @@ fn tasks_transcript_places_the_unchanged_brief_only_at_an_established_first_turn
 }
 
 #[test]
-fn tasks_sheet_joins_an_earlier_admission_without_displacing_the_retained_turn() {
+fn tasks_detail_joins_an_earlier_admission_without_displacing_the_retained_turn() {
     let mut w = World::new();
     let mut failure = run::call(2, b"read_file", b"guide.txt", Some(b"File not found."));
     if let c::Block::Call(call) = &mut failure {
@@ -844,10 +941,10 @@ fn tasks_sheet_joins_an_earlier_admission_without_displacing_the_retained_turn()
     let mut view = f::view_of(f::browser_words());
     let tree = w.shown(&mut view);
     let open = f::find(tree, Role::Link, b"Open task").expect("full task link");
-    let log = log_id(tree);
+    let transcript = transcript_id(tree);
     let turns = turn_ids(tree);
     assert_eq!(turns.len(), 2);
-    assert!(f::find(tree, Role::Heading { level: 3 }, b"Transcript, as each turn commits").is_some());
+    assert!(f::find(tree, Role::Heading { level: 2 }, b"Transcript, as each turn commits").is_some());
     assert!(!contains(tree, b"Release build settled."));
     said_in_order(tree, &[b"00:01:05", b"read_file", b"report", b"check"]);
     assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/19".as_slice()));
@@ -859,7 +956,7 @@ fn tasks_sheet_joins_an_earlier_admission_without_displacing_the_retained_turn()
     let more = c::Cursor::new(b"one more".as_slice().into(), 64).unwrap();
     w.answer(earlier, page(&[outgoing, admitted, lower, first], Some(more.clone())));
     let tree = w.shown(&mut view);
-    assert_eq!(log_id(tree), log);
+    assert_eq!(transcript_id(tree), transcript);
     assert_eq!(turn_ids(tree).as_slice().get(1..), Some(turns.as_slice()));
     assert!(contains(tree, b"Started."));
     let middle = node_at(tree, *turns.get(0).expect("retained turn"));
@@ -876,19 +973,17 @@ fn tasks_sheet_joins_an_earlier_admission_without_displacing_the_retained_turn()
     let tree = w.shown(&mut view);
     assert!(f::find(tree, Role::Button, b"Earlier turns").is_none());
     assert!(!contains(tree, b"Checked."), "the tail is outside the bounded window");
-    let log = log_id(tree);
-    assert!(crate::act(&mut view, log, Press::Near { edge: skein_ui::LogEdge::Head }).is_none());
-    let action =
-        crate::act(&mut view, log, Press::Near { edge: skein_ui::LogEdge::Foot }).expect("later edge rejoins tail");
+    assert!(!has_style(tree, crate::look::TASKS_TRANSCRIPT_TAIL));
     let newer = take_read(
-        &w.step(Event::Act { action }),
+        &w.press(&mut view, Role::Button, b"Later turns"),
         &c::Read::ActivityBeside { task: 19, position: 65, side: c::Side::Later },
     );
     w.answer(newer, page(&[last], None));
     let tree = w.shown(&mut view);
-    assert_eq!(log_id(tree), log);
+    assert_eq!(transcript_id(tree), transcript);
     assert!(contains(tree, b"Checked."));
     assert!(f::find(tree, Role::Button, b"Later turns").is_none());
+    assert!(has_style(tree, crate::look::TASKS_TRANSCRIPT_TAIL));
 }
 
 fn said_in_order(tree: &Tree, expected: &[&[u8]]) {
@@ -921,29 +1016,49 @@ fn turn_ids(tree: &Tree) -> List<NodeId> {
     turns
 }
 
-fn log_id(tree: &Tree) -> NodeId {
-    let mut log = None;
-    let mut slot = None;
+fn has_style(tree: &Tree, style: skein_ui::Style) -> bool {
     for node in tree.nodes() {
-        if node.role == Role::Log {
-            assert_eq!(log.replace(node.id), None);
-            assert_eq!(node.end_request, None, "activity doesn't command a page-wide log jump");
-        }
-        if node.styles.as_slice().contains(&crate::look::TASKS_LOG_SLOT) {
-            slot = node.key;
+        if node.styles.as_slice().contains(&style) {
+            return true;
         }
     }
-    assert!(slot.is_some(), "keyed transcript slot");
-    log.expect("transcript log")
+    false
+}
+
+fn transcript_id(tree: &Tree) -> NodeId {
+    let mut transcript = None;
+    for node in tree.nodes() {
+        assert_ne!(node.role, Role::Log, "the transcript is not an inner log");
+        if node.styles.as_slice().contains(&crate::look::TASKS_TRANSCRIPT) {
+            assert_eq!(node.role, Role::Region);
+            assert_eq!(node.end_request, None, "activity doesn't command a log jump");
+            assert_eq!(transcript.replace(node.id), None);
+        }
+    }
+    transcript.expect("transcript region")
+}
+
+fn terminal_text(view: &crate::View) -> Box<[u8]> {
+    let mut print = skein_ui_text::Print::new(&view.limits().tree).expect("terminal bounds");
+    skein_ui_text::render(view.tree(), b"temper", None, &mut print);
+    print.text.as_slice().into()
 }
 
 #[test]
-fn tasks_job_sheet_keeps_the_ending_when_its_row_leaves_and_never_guesses_a_result() {
-    for available in [true, false] {
+fn tasks_job_detail_keeps_its_facts_when_the_row_leaves() {
+    const FAILED: &[u8] = b"The close command refused the branch.";
+    const SUCCEEDED: &[u8] = b"Completed";
+    const UNAVAILABLE: &[u8] = b"result unavailable.";
+    let results = [
+        (Some(c::ChipEnding::Failed(f::goal::text(FAILED))), FAILED),
+        (Some(c::ChipEnding::Done(c::ResultValue::Report(f::goal::text(b"The change is ready.")))), SUCCEEDED),
+        (None, UNAVAILABLE),
+    ];
+    for (ending, expected) in results {
         let mut w = World::new();
         let (list, _) = handles(&w.go(tasks_address(None)));
         w.window(list, &[row(19, b"", b"job", running())]);
-        let watch = sheet_watch(&w.go(tasks_address(Some(19))));
+        let watch = detail_watch(&w.go(tasks_address(Some(19))));
         let mut task = document(true);
         task.budget.deadline = Some(Wall::from_nanos(900 * SECOND));
         let out = w.deliver(watch, c::Delivery::Task(Box::new(task.clone())));
@@ -957,22 +1072,26 @@ fn tasks_job_sheet_keeps_the_ending_when_its_row_leaves_and_never_guesses_a_resu
         let out = w.up(Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded });
         let read = take_read(&out, &c::Read::Task { task: 19 });
         let tree = w.shown(&mut view);
-        let dialog = f::find(tree, Role::Dialog, CLOSE).expect("last authorized job facts stay");
+        let heading = f::find(tree, Role::Heading { level: 1 }, CLOSE).expect("last authorized job facts stay");
         assert!(contains(tree, "Ended · reading result…".as_bytes()));
-        let result = if available {
+        let result = if let Some(ending) = ending {
             task.chip.phase = c::Phase::Ended;
             task.chip.details.phase = c::ChipPhase::Ended;
-            task.chip.details.details.ending =
-                Some(c::ChipEnding::Failed(f::goal::text(b"The close command refused the branch.")));
+            task.chip.details.details.ending = Some(ending);
             c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))
         } else {
             c::ReadResult::None(c::ReadNone::Gone)
         };
         w.answer(read, result);
         let tree = w.shown(&mut view);
-        assert_eq!(f::find(tree, Role::Dialog, CLOSE), Some(dialog));
+        assert_eq!(f::find(tree, Role::Heading { level: 1 }, CLOSE), Some(heading));
         assert!(!contains(tree, b"Once it ends"));
-        assert_eq!(contains(tree, b"The close command refused the branch."), available);
-        assert_eq!(contains(tree, b"result unavailable."), !available);
+        assert!(contains(tree, expected));
+        assert!(!has_style(tree, crate::look::TASKS_TRANSCRIPT));
+        assert!(w.root.pages().task_detail().unwrap().thread().is_none());
+        let printed = terminal_text(&f::page_view(&w.root));
+        for words in [CLOSE, expected] {
+            assert!(skein_lib::bytes::find(&printed, words).is_some(), "terminal says {words:?}");
+        }
     }
 }

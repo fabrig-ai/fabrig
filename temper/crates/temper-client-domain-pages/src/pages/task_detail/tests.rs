@@ -1,5 +1,5 @@
-//! Drive the sheet through a Jig client with a scripted transport.
-use super::{State, TaskSheet};
+//! Drive the detail through a Jig client with a scripted transport.
+use super::{State, TaskDetail};
 use crate::{
     owner::Owner,
     pages::{Request, task::ReadEnd},
@@ -28,7 +28,7 @@ const fn handle(number: u64) -> Handle {
 
 struct World {
     client: Client,
-    sheet: Option<TaskSheet>,
+    detail: Option<TaskDetail>,
     effects: Queue<Request>,
     transport: Queue<Down>,
     now: Time,
@@ -46,7 +46,7 @@ impl World {
             client.step_unlinked(Time::ZERO, Wall::EPOCH, event, &mut startup);
         }
         let mut world =
-            Self { client, sheet: None, effects: Queue::uncapped(), transport: Queue::uncapped(), now: Time::ZERO };
+            Self { client, detail: None, effects: Queue::uncapped(), transport: Queue::uncapped(), now: Time::ZERO };
         let watch = world.select(FIRST_DOCUMENT, FIRST_ACTIVITY);
         (world, watch)
     }
@@ -68,7 +68,7 @@ impl World {
     }
 
     fn select(&mut self, document: Handle, activity: Handle) -> Token {
-        self.sheet = Some(TaskSheet::open(PROJECT, TASK, document, activity, &fixtures::limits(), &mut self.effects));
+        self.detail = Some(TaskDetail::open(PROJECT, TASK, document, activity, &fixtures::limits(), &mut self.effects));
         self.drive();
         let Some(Down::Open { watch, subject, holds }) = self.transport.pop() else { panic!("expected a task watch") };
         assert_eq!(subject, Watchable::Jig(c::Subject::Task { task: TASK }));
@@ -78,37 +78,37 @@ impl World {
     }
 
     fn leave(&mut self) {
-        self.sheet.take().expect("selected sheet").leave(&mut self.effects);
+        self.detail.take().expect("selected detail").leave(&mut self.effects);
         self.drive();
     }
 
-    fn sheet(&self) -> &TaskSheet {
-        self.sheet.as_ref().expect("selected sheet")
+    fn detail(&self) -> &TaskDetail {
+        self.detail.as_ref().expect("selected detail")
     }
 
     fn earlier(&mut self) {
-        self.sheet.as_mut().expect("selected sheet").earlier(&mut self.effects);
+        self.detail.as_mut().expect("selected detail").earlier(&mut self.effects);
         self.drive();
     }
 
     fn fire(&mut self, now: Time) {
         self.now = now;
-        self.sheet.as_mut().expect("selected sheet").fire(now, &mut self.effects);
+        self.detail.as_mut().expect("selected detail").fire(now, &mut self.effects);
         self.drive();
     }
 
     fn tell(&mut self, told: Told) -> bool {
         let handled =
-            self.sheet.as_mut().expect("selected sheet").told(self.now, &self.client, told, &mut self.effects);
+            self.detail.as_mut().expect("selected detail").told(self.now, &self.client, told, &mut self.effects);
         self.drive();
         handled
     }
 
     fn drive(&mut self) {
         while let Some(effect) = self.effects.pop() {
-            let Request::Client(event) = effect else { panic!("sheet owns client effects only") };
+            let Request::Client(event) = effect else { panic!("detail owns client effects only") };
             if let Some(told) = self.step(event) {
-                assert!(self.sheet.as_mut().expect("selected sheet").told(
+                assert!(self.detail.as_mut().expect("selected detail").told(
                     self.now,
                     &self.client,
                     told,
@@ -245,8 +245,8 @@ fn text(bytes: &[u8]) -> c::Text {
     c::Text::new(bytes.into(), SHORT_TEXT_BYTES).expect("short fixture text")
 }
 
-fn call_numbers(sheet: &TaskSheet) -> Box<[u64]> {
-    let thread = sheet.thread().expect("agent thread");
+fn call_numbers(detail: &TaskDetail) -> Box<[u64]> {
+    let thread = detail.thread().expect("agent thread");
     let mut calls = List::uncapped();
     for row in &thread.lines.rows {
         let turn = row.decoded.as_ref().expect("committed turn").turn.decoded().expect("decoded turn");
@@ -267,8 +267,8 @@ fn agent_reads_tail_then_earlier_committed_calls() {
     world.earlier();
     let older = world.read(c::Read::Activity { task: TASK, before: Some(older_cursor()) });
     world.answer(older, activity(&[EARLIER], None));
-    assert_eq!(&*call_numbers(world.sheet()), &[TAIL, EARLIER]);
-    assert!(world.sheet().thread().unwrap().live.is_empty());
+    assert_eq!(&*call_numbers(world.detail()), &[TAIL, EARLIER]);
+    assert!(world.detail().thread().unwrap().live.is_empty());
     world.quiet();
 }
 
@@ -279,7 +279,7 @@ fn document_activity_advances_the_held_tail() {
     world.deliver(watch, agent(NEW_TAIL));
     let read = world.read(tail());
     world.answer(read, activity(&[NEW_TAIL, TAIL], None));
-    assert_eq!(&*call_numbers(world.sheet()), &[NEW_TAIL, TAIL]);
+    assert_eq!(&*call_numbers(world.detail()), &[NEW_TAIL, TAIL]);
     world.quiet();
 }
 
@@ -289,17 +289,17 @@ fn job_keeps_facts_without_opening_a_thread() {
     let job = job();
     world.deliver(watch, job.clone());
     world.earlier();
-    assert_eq!(world.sheet().state(), State::Live);
-    assert_eq!(world.sheet().task(), Some(&job));
-    assert!(world.sheet().thread().is_none());
+    assert_eq!(world.detail().state(), State::Live);
+    assert_eq!(world.detail().task(), Some(&job));
+    assert!(world.detail().thread().is_none());
     world.quiet();
 }
 
 #[test]
 fn subject_end_keeps_facts_until_joined_result_arrives() {
     let (mut world, read, live) = World::reading_job_ending();
-    assert_eq!(world.sheet().state(), State::ReadingEnd);
-    assert_eq!(world.sheet().task(), Some(&live));
+    assert_eq!(world.detail().state(), State::ReadingEnd);
+    assert_eq!(world.detail().task(), Some(&live));
 
     let mut ended = live;
     f::phase(&mut ended, c::ChipPhase::Ended);
@@ -320,8 +320,8 @@ fn subject_end_keeps_facts_until_joined_result_arrives() {
             by: None,
         }))),
     );
-    assert_eq!(world.sheet().state(), State::Ended);
-    assert_eq!(world.sheet().task().unwrap().result, Some(c::TaskResult::Document(result)));
+    assert_eq!(world.detail().state(), State::Ended);
+    assert_eq!(world.detail().task().unwrap().result, Some(c::TaskResult::Document(result)));
     world.quiet();
 }
 
@@ -329,8 +329,8 @@ fn subject_end_keeps_facts_until_joined_result_arrives() {
 fn no_retained_job_result_is_not_an_outcome() {
     let (mut world, read, live) = World::reading_job_ending();
     world.answer(read, no_value(c::ReadNone::Gone));
-    assert_eq!(world.sheet().state(), State::EndUnavailable);
-    assert_eq!(world.sheet().task(), Some(&live));
+    assert_eq!(world.detail().state(), State::EndUnavailable);
+    assert_eq!(world.detail().task(), Some(&live));
     world.quiet();
 }
 
@@ -338,9 +338,9 @@ fn no_retained_job_result_is_not_an_outcome() {
 fn watch_refusal_clears_previously_authorized_facts_and_calls() {
     let (mut world, watch, _) = World::reading_agent();
     world.end(watch, c::WatchEnd::NotAllowed);
-    assert_eq!(world.sheet().state(), State::Unavailable(ReadEnd::NotAllowed));
-    assert!(world.sheet().task().is_none());
-    assert!(world.sheet().thread().is_none());
+    assert_eq!(world.detail().state(), State::Unavailable(ReadEnd::NotAllowed));
+    assert!(world.detail().task().is_none());
+    assert!(world.detail().thread().is_none());
     world.quiet();
 }
 
@@ -357,9 +357,9 @@ fn watched_document_must_match_selection_and_census() {
     for rejected in [wrong_project, wrong_task, person] {
         let (mut world, watch) = World::open();
         world.deliver(watch, rejected);
-        assert_eq!(world.sheet().state(), State::Unavailable(ReadEnd::NotAllowed));
-        assert!(world.sheet().task().is_none());
-        assert!(world.sheet().thread().is_none());
+        assert_eq!(world.detail().state(), State::Unavailable(ReadEnd::NotAllowed));
+        assert!(world.detail().task().is_none());
+        assert!(world.detail().thread().is_none());
         assert_eq!(world.transport.pop(), Some(Down::Close { watch }));
         world.quiet();
     }
@@ -374,13 +374,13 @@ fn retained_read_cannot_authorize_another_project() {
     other.project = OTHER_PROJECT;
     other.chip.details.details.project = OTHER_PROJECT;
     world.answer(read, value(c::ReadValue::Task(Box::new(other))));
-    assert_eq!(world.sheet().state(), State::Unavailable(ReadEnd::NotAllowed));
-    assert!(world.sheet().task().is_none());
+    assert_eq!(world.detail().state(), State::Unavailable(ReadEnd::NotAllowed));
+    assert!(world.detail().task().is_none());
     world.quiet();
 }
 
 #[test]
-fn queued_page_for_retired_handle_cannot_fill_reopened_sheet() {
+fn queued_page_for_retired_handle_cannot_fill_reopened_detail() {
     let (mut world, watch, read) = World::reading_agent();
     let queued = world.step(Event::Up { up: Up::ReadDone { read, result: activity(&[TAIL], None) } }).unwrap();
     world.leave();
@@ -389,7 +389,7 @@ fn queued_page_for_retired_handle_cannot_fill_reopened_sheet() {
     world.deliver(watch, agent(TAIL));
     world.read(tail());
     assert!(!world.tell(queued));
-    assert!(world.sheet().thread().unwrap().lines.rows.is_empty());
+    assert!(world.detail().thread().unwrap().lines.rows.is_empty());
     world.quiet();
 }
 
@@ -399,11 +399,11 @@ fn busy_end_read_retries_without_another_delivery() {
     let request = c::Read::Task { task: TASK };
     world.answer(first, no_value(c::ReadNone::Busy));
     let at = Time::ZERO.saturating_add(Duration::from_secs(1));
-    assert_eq!(world.sheet().next_deadline(), Some(at));
+    assert_eq!(world.detail().next_deadline(), Some(at));
     world.fire(at);
     let retry = world.read(request);
     world.answer(retry, no_value(c::ReadNone::Gone));
-    assert_eq!(world.sheet().next_deadline(), None);
+    assert_eq!(world.detail().next_deadline(), None);
 }
 
 #[test]
@@ -414,8 +414,8 @@ fn ended_watch_keeps_the_outcome_it_already_supplied() {
     ended.chip.details.details.ending = Some(c::ChipEnding::Failed(f::document_text(b"worker failed")));
     world.deliver(watch, ended.clone());
     world.end(watch, c::WatchEnd::SubjectEnded);
-    assert_eq!(world.sheet().state(), State::Ended);
-    assert_eq!(world.sheet().task(), Some(&ended));
+    assert_eq!(world.detail().state(), State::Ended);
+    assert_eq!(world.detail().task(), Some(&ended));
     world.quiet();
 }
 

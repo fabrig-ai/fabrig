@@ -1218,8 +1218,6 @@ pub enum Word {
     TasksUnavailable,
     TasksSummaryUnavailable,
     TasksOpenTask,
-    TasksCloseSheet,
-    TasksCross,
     TasksKind,
     TasksOrder,
     TasksOrderState,
@@ -2650,7 +2648,7 @@ const PHRASES: u32 = 3187;
 const SEGMENTS: u32 = 5968;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
 const ENGLISH_BYTES: u32 = 73517;
-const ALL: [Word; 2423] = [
+const ALL: [Word; 2421] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3803,8 +3801,6 @@ const ALL: [Word; 2423] = [
     Word::TasksUnavailable,
     Word::TasksSummaryUnavailable,
     Word::TasksOpenTask,
-    Word::TasksCloseSheet,
-    Word::TasksCross,
     Word::TasksKind,
     Word::TasksOrder,
     Word::TasksOrderState,
@@ -6280,8 +6276,6 @@ impl Word {
             Self::TasksUnavailable => 11058,
             Self::TasksSummaryUnavailable => 11059,
             Self::TasksOpenTask => 11062,
-            Self::TasksCloseSheet => 11063,
-            Self::TasksCross => 11064,
             Self::TasksKind => 11090,
             Self::TasksOrder => 11091,
             Self::TasksOrderState => 11092,
@@ -9239,8 +9233,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksUnavailable => (&[b"Tasks are unavailable."], &[]),
         Word::TasksSummaryUnavailable => (&[b"The task counts are unavailable."], &[]),
         Word::TasksOpenTask => (&[b"Open task"], &[]),
-        Word::TasksCloseSheet => (&[b"Close task sheet"], &[]),
-        Word::TasksCross => (&[b"\xe2\x9c\x95"], &[]),
         Word::TasksKind => (&[b"Kind"], &[]),
         Word::TasksOrder => (&[b"Order"], &[]),
         Word::TasksOrderState => (&[b"state"], &[]),

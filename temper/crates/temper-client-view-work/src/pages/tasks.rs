@@ -1,7 +1,7 @@
-//! The live census, shared by the browser and text terminal (temper/docs/design/client/pages/tasks.md, 2).
+//! The census and task detail, shared by the browser and terminal (temper/docs/design/client/pages/tasks.md, 2–3).
+mod detail;
 mod facts;
 mod list;
-mod sheet;
 #[cfg(test)]
 mod tests;
 mod transcript;
@@ -13,7 +13,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_client::contract as c;
-use skein_ui::{Builder, Key, Role, Run, State, Style};
+use skein_ui::{Builder, Key, Role, Run, State, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     address::TasksView,
@@ -24,9 +24,10 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     let Some(census) = root.pages().tasks() else { return };
     let Address::Tasks { task, view: addressed, .. } = root.pages().address() else { return };
     let view = Census { tasks: census, words, me: root.pages().me(root.client()), project, addressed };
-    view.list(b, bindings);
     if let Some(number) = task {
-        sheet::draw(b, &view, root.pages().task_sheet(), *number, bindings, times);
+        detail::draw(b, &view, root.pages().task_detail(), *number, bindings, times);
+    } else {
+        view.list(b, bindings);
     }
 }
 
@@ -41,6 +42,12 @@ struct Census<'a> {
 impl Census<'_> {
     fn address(&self, task: Option<u64>) -> Address {
         Address::Tasks { project: self.project, task, view: self.addressed.clone() }
+    }
+
+    fn kicker(&self) -> Box<[u8]> {
+        let name = super::project_name(self.me, self.project)
+            .unwrap_or(self.words.say(Word::Project, &[Hole::Number(u64::from(self.project))]));
+        self.words.say(Word::TasksKicker, &[Hole::Name(name)])
     }
 
     fn piece_title(&self, task: u64) -> Option<Box<[u8]>> {

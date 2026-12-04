@@ -12,12 +12,12 @@ use jig_client::{
     thread::{Thread, window::End},
 };
 use skein_lib::{Decimal, Duration, Wall};
-use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
+use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address,
     pages::{
         Act,
-        task_sheet::{State as Read, TaskSheet},
+        task_detail::{State as Read, TaskDetail},
         tasks::{self, Phase},
     },
 };
@@ -25,39 +25,34 @@ use temper_client_domain::{
 pub(super) fn draw(
     b: &mut Builder,
     view: &Census<'_>,
-    sheet: Option<&TaskSheet>,
+    detail: Option<&TaskDetail>,
     number: u64,
     bindings: &mut Bindings,
     times: &Times,
 ) {
-    let (state, task, thread) = match sheet {
-        Some(sheet) => (sheet.state(), sheet.task(), sheet.thread()),
+    let (state, task, thread) = match detail {
+        Some(detail) => (detail.state(), detail.task(), detail.thread()),
         None => (Read::Pending, None, None),
     };
     let w = view.words;
     let task_name = w.say(Word::Task, &[Hole::Number(number)]);
-    let title = match task {
-        Some(task) => Some(facts::title(view, &task.chip)),
-        None => None,
-    };
+    b.open(Role::Main);
+    b.style(look::MAIN);
+    b.style(look::WORK_PAGE);
+    b.style(look::TASKS_DETAIL);
     b.open(Role::Slot);
     b.key(key(124, u64::from(view.project), number));
-    b.open(Role::Dialog);
-    b.style(look::TASKS_SHEET);
-    if let Some(task) = task
-        && let c::ChipExecutor::Agent { .. } = task.chip.executor
-    {
-        b.style(look::TASKS_AGENT);
-    }
-    b.state(State::FoldsAway);
-    b.name(match &title {
-        Some(title) => &title.words,
-        None => &task_name,
-    });
+    b.style(look::TASKS_DETAIL_BODY);
+    let kicker = view.kicker();
+    bindings::link(b, &kicker, bindings.insert(Act::Go { address: view.address(None) }));
+    b.style(look::WORK_KICKER);
+    b.text(Run::Plain, &kicker);
+    b.close();
     head(b, view, task, number, &task_name, bindings);
-    if let (Some(task), Some(title)) = (task, title) {
-        b.open(Role::Heading { level: 2 });
-        b.style(look::TASKS_SHEET_TITLE);
+    if let Some(task) = task {
+        let title = facts::title(view, &task.chip);
+        b.open(Role::Heading { level: 1 });
+        b.style(look::TASKS_DETAIL_TITLE);
         b.style(title.style());
         b.name(&title.words);
         b.text(Run::Plain, &title.words);
@@ -66,8 +61,8 @@ pub(super) fn draw(
             Some(clock) => clock.wall_at(view.tasks.now()),
             None => times.now,
         };
-        let facts = Sheet { view, task, state, wall };
-        facts.facts(b);
+        let facts = Detail { view, task, state, wall };
+        facts.facts(b, &title.words);
         if let c::ChipExecutor::Agent { .. } = task.chip.executor {
             facts.transcript(b, bindings, thread);
         }
@@ -89,7 +84,7 @@ pub(super) fn draw(
 fn head(b: &mut Builder, view: &Census<'_>, task: Option<&c::Task>, number: u64, name: &[u8], bindings: &mut Bindings) {
     let w = view.words;
     b.open(Role::Slot);
-    b.style(look::TASKS_SHEET_HEAD);
+    b.style(look::TASKS_DETAIL_HEAD);
     if let Some(task) = task {
         if let Some(kind) = tasks::kind(&task.chip, view.me) {
             let label = join(&[kind, &w.say(Word::ToolSeparator, &[]), name]);
@@ -102,37 +97,24 @@ fn head(b: &mut Builder, view: &Census<'_>, task: Option<&c::Task>, number: u64,
     } else {
         text(b, Role::Text, look::TASKS_KIND, name);
     }
-    let close = w.say(Word::TasksCloseSheet, &[]);
-    button(b, bindings, &close, Act::Go { address: view.address(None) });
-    b.shortcut(Shortcut::ESCAPE);
-    if w.shell == Shell::Browser {
-        w.text(b, Word::TasksCross, &[]);
-    }
-    b.close();
     b.close();
 }
 
-struct Sheet<'a> {
+struct Detail<'a> {
     view: &'a Census<'a>,
     task: &'a c::Task,
     state: Read,
     wall: Wall,
 }
 
-impl Sheet<'_> {
-    fn facts(&self, b: &mut Builder) {
+impl Detail<'_> {
+    fn facts(&self, b: &mut Builder, title: &[u8]) {
         let w = self.view.words;
         let task = self.task;
         let phase = tasks::phase(&task.chip);
         b.open(Role::Group);
-        b.style(look::TASKS_SHEET_FACTS);
+        b.style(look::TASKS_DETAIL_FACTS);
         fact(b, w, Word::TasksState, &self.state_words(phase), phase == Some(Phase::Stuck) && self.state == Read::Live);
-        if let Some(piece) = self.view.piece_title(task.chip.task) {
-            fact(b, w, Word::TasksInLabel, &piece, false);
-        }
-        if let Some(by) = facts::requester(self.view, task, task.requester) {
-            fact(b, w, Word::TasksAskedBy, &by, false);
-        }
         match task.chip.executor {
             c::ChipExecutor::Job { kind } => {
                 fact(b, w, Word::TasksJob, &facts::job(kind, w), false);
@@ -151,9 +133,18 @@ impl Sheet<'_> {
             }
             c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {}
         }
+        if let Some(piece) = self.view.piece_title(task.chip.task)
+            && piece.as_ref() != title
+        {
+            fact(b, w, Word::TasksInLabel, &piece, false);
+        }
+        if let Some(by) = facts::requester(self.view, task, task.requester, Some(title)) {
+            fact(b, w, Word::TasksAskedBy, &by, false);
+        }
         if super::super::budgets(self.view.me) == c::Budgets::On {
             fact(b, w, Word::TasksSpent, Decimal::of(task.budget.numbers.spent).as_bytes(), false);
         }
+        b.close();
         if self.state == Read::Live
             && let Some(Phase::Queued | Phase::Waiting | Phase::Paused | Phase::Stuck) = phase
         {
@@ -168,7 +159,6 @@ impl Sheet<'_> {
                 );
             }
         }
-        b.close();
     }
 
     fn state_words(&self, phase: Option<Phase>) -> Box<[u8]> {
@@ -194,9 +184,17 @@ impl Sheet<'_> {
     fn transcript(&self, b: &mut Builder, bindings: &mut Bindings, thread: Option<&Thread>) {
         let w = self.view.words;
         let label = w.say(Word::TasksTranscript, &[]);
+        b.open(Role::Region);
+        b.style(look::TASKS_TRANSCRIPT);
+        b.name(&label);
+        if let Some(thread) = thread
+            && thread.reading.is_some()
+        {
+            b.state(State::Busy);
+        }
         b.open(Role::Slot);
-        b.style(look::TASKS_CALL_ACTS);
-        text(b, Role::Heading { level: 3 }, look::WORK_BYLINE, &label);
+        b.style(look::TASKS_TRANSCRIPT_HEAD);
+        text(b, Role::Heading { level: 2 }, look::WORK_BYLINE, &label);
         if let Some(thread) = thread {
             if !thread.lines.edges.reaches(End::After) {
                 button(b, bindings, &w.say(Word::TasksEarlierTurns, &[]), Act::TasksEarlier);
@@ -216,28 +214,18 @@ impl Sheet<'_> {
         b.close();
         b.open(Role::Slot);
         b.key(key(125, u64::from(self.view.project), self.task.chip.task));
-        b.style(look::TASKS_LOG_SLOT);
-        b.open(Role::Log);
-        b.style(look::TASKS_CALLS);
-        if w.shell == Shell::Browser {
-            b.name(&label);
-        }
         if let Some(thread) = thread {
-            if !thread.lines.edges.reaches(End::Before) {
-                b.state(State::Continues);
-                if w.shell == Shell::Browser {
-                    b.bind(bindings.reading_later());
-                }
-            }
-            if thread.reading.is_some() {
-                b.state(State::Busy);
-            }
             if thread.read_failed.is_some() {
                 text(b, Role::Status, look::TASKS_SIGNAL, &w.say(Word::TasksTranscriptUnavailable, &[]));
             }
             transcript::draw(b, self.view, self.task, thread);
-            if thread.lines.edges.reaches(End::Before) && self.state == Read::Live {
-                self.now_line(b);
+            if thread.lines.edges.reaches(End::Before) {
+                if self.state == Read::Live {
+                    self.now_line(b);
+                }
+                b.open(Role::Slot);
+                b.style(look::TASKS_TRANSCRIPT_TAIL);
+                b.close();
             }
         }
         b.close();
@@ -279,9 +267,11 @@ impl Sheet<'_> {
             Read::Pending | Read::Unavailable(_) | Read::Live if job => Word::TasksResultPending,
             Read::Pending | Read::Unavailable(_) | Read::Live => return,
         };
+        let label = w.say(Word::GoalResult, &[]);
         b.open(Role::Region);
         b.style(look::TASKS_RESULT);
-        b.name(&w.say(Word::GoalResult, &[]));
+        b.name(&label);
+        text(b, Role::Heading { level: 2 }, look::WORK_BYLINE, &label);
         w.text(b, word, &[]);
         b.close();
     }
