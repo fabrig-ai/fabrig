@@ -188,7 +188,10 @@ pub fn read_output(bytes: &[u8], limits: &View) -> Result<domain::OutputRecord, 
 }
 
 // Output records count wall milliseconds (protocol/store/output.md, 2).
-#[expect(clippy::trivially_copy_pass_by_ref, reason = "the generated map passes record-side converters a borrow")]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(clippy::trivially_copy_pass_by_ref, reason = "the generated map borrows Wall even on 64-bit targets")
+)]
 pub(crate) fn output_wall_to_record(wall: &Wall) -> u64 {
     wall.as_nanos().div_euclid(1_000_000)
 }
