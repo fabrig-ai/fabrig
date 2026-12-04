@@ -257,6 +257,7 @@ fn kept(request: &Ask) -> bool {
             | contract::Ask::ChangeSettings(_)
             | contract::Ask::PauseWorker { .. }
             | contract::Ask::MoveToNewest(_)
+            | contract::Ask::SetBudgets(_)
             | contract::Ask::Restore { .. }
             | contract::Ask::Create { .. }
             | contract::Ask::Delegate { .. }

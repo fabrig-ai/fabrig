@@ -340,6 +340,7 @@ pub fn config(seed: u64) -> engine::Config {
             charter_capabilities: None,
             charter_room: None,
             charter_admission: None,
+            budgets: jig_domain_core::settings::Budgets::On,
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,

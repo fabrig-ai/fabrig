@@ -282,6 +282,7 @@ fn people_gate(event: people::Event) -> Result<people::Event, Queue<Output>> {
         | people::Event::ApplyRoles { .. }
         | people::Event::SignedIn { .. }
         | people::Event::Roles { .. }
+        | people::Event::BudgetsUnchanged { .. }
         | people::Event::Decided { .. }
         | people::Event::Restore { .. }) => Ok(event),
     }

@@ -43,7 +43,7 @@ fn start(config: engine::Config, sign_in: SignIn) -> (Domain, Env<Limits>) {
     use jig_domain_core::{self as core, CoreRecord, Record};
     let mut store = StartStore::new();
     if let SignIn::Held(role) = sign_in {
-        let mut deployment = core::Counters::bootstrap(config.core.deployment).deployment();
+        let mut deployment = core::Counters::bootstrap(config.core.deployment, config.core.budgets).deployment();
         deployment.people = 1;
         deployment.sign_ins = SIGN_IN;
         for project in &config.core.seed_projects {

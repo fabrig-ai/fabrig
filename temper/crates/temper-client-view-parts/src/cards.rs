@@ -130,6 +130,7 @@ pub fn outcome(b: &mut Builder, words: &Words, value: &c::Outcome) {
         | c::Outcome::Account(_)
         | c::Outcome::SettingsChanged(_)
         | c::Outcome::MovedToNewest(_)
+        | c::Outcome::BudgetsSet(_)
         | c::Outcome::Made { .. } => P::Applied,
     };
     status(b, words, phrase, &[]);

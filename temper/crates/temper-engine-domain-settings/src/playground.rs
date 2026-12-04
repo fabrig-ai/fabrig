@@ -240,6 +240,7 @@ pub fn acted(
         | people::Outcome::AccountRemoved { .. }
         | people::Outcome::SettingsChanged { .. }
         | people::Outcome::MovedToNewest { .. }
+        | people::Outcome::BudgetsSet { .. }
         | people::Outcome::Renamed { .. }
         | people::Outcome::ProjectMade { .. }
         | people::Outcome::ProjectRemoved { .. }

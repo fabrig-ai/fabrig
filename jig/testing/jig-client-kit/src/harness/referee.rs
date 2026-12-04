@@ -574,6 +574,7 @@ fn decisions(ask: &Ask) -> Vec<(ObjectKey, ActKind)> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::Conclude { .. }

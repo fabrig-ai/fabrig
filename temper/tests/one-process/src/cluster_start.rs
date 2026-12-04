@@ -321,7 +321,8 @@ fn seed_workers(disk: &mut Disk, settings: &temper_service::settings::Engine, se
         assert!(matches!(disk.event(&mut store), Event::Switched { .. }));
     }
     assert_eq!(last, 0, "new deployment");
-    let mut header = jig_domain_core::Counters::bootstrap(seeds.deployment).deployment();
+    let mut header =
+        jig_domain_core::Counters::bootstrap(seeds.deployment, jig_domain_core::settings::Budgets::On).deployment();
     let mut writes = Vec::new();
     for (position, name) in WORKERS {
         let number = position + 1;

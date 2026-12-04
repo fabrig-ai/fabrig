@@ -146,7 +146,7 @@ fn deployments_written_without_wait_floors_read_with_none() {
     )
     .unwrap();
     let limits = fixtures::codec_limits();
-    let mut deployment = Counters::bootstrap([1; 16]).deployment();
+    let mut deployment = Counters::bootstrap([1; 16], jig_domain_core_vocabulary::settings::Budgets::On).deployment();
     deployment.commits = 9;
     deployment.restart_wait_ms = Some(100);
     let record = CoreRecord::Deployment(deployment);
@@ -163,7 +163,7 @@ fn deployments_written_without_wait_floors_read_with_none() {
 #[test]
 fn deployment_keeps_distinct_wait_floors() {
     let limits = fixtures::codec_limits();
-    let mut deployment = Counters::bootstrap([1; 16]).deployment();
+    let mut deployment = Counters::bootstrap([1; 16], jig_domain_core_vocabulary::settings::Budgets::On).deployment();
     assert!(deployment.set_wait_floor(WaitKind::Party, Wall::EPOCH));
     assert!(deployment.set_wait_floor(WaitKind::Question, Wall::from_nanos(17)));
     assert!(deployment.set_wait_floor(WaitKind::SignOff, Wall::from_nanos(u64::MAX)));

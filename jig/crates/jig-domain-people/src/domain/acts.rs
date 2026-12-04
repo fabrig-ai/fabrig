@@ -102,6 +102,7 @@ fn valid(limits: &Limits, scope: ApplicationScope, op: &Op) -> Result<(ActKind, 
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::MarkRead { .. }
         | Op::Seen { .. }

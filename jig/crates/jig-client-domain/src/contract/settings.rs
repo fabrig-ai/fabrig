@@ -493,6 +493,14 @@ pub struct RetainedActionSettings {
 pub struct MoveToNewest {
     pub revision: u32,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SetBudgets {
+    pub budgets: super::Budgets,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct OutcomeBudgetsSet {
+    pub budgets: super::Budgets,
+}
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct OutcomeMovedToNewest {
     pub newest: u32,

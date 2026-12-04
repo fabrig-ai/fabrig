@@ -112,6 +112,7 @@ pub(crate) fn frame_named(
         charters.push(mapped::me_charter_to_record(item)).expect("supplied charters");
     }
     Ok(w::Me {
+        budgets: mapped::budgets_to_record(&value.budgets),
         charters,
         providers: super::catalogue::offers(&value.providers, limits.me_providers, limits)?,
         providers_cut: value.providers_cut,

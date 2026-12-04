@@ -46,6 +46,7 @@ pub(in crate::codec) fn wire_create_procedure(value: &c::CreateProcedure) -> w::
 
 pub(in crate::codec) fn wire_me(value: &c::Me, limits: &w::Limits) -> Result<w::Me, w::Problem> {
     Ok(w::Me {
+        budgets: wire_budgets(value.budgets),
         charters: list(value.charters.iter().map(|item| w::MeCharter { number: item.number, name: item.name.clone() })),
         party: wire_me_party(&value.party),
         projects: try_pieces(value.projects.iter().map(|item| wire_me_project(item, limits)), limits)?,
@@ -103,4 +104,11 @@ pub(in crate::codec) fn wire_creating_bounds(
         within: wire_bounds_create(&value.within, limits)?,
         beyond: wire_beyond(&value.beyond, limits)?,
     })
+}
+
+pub(super) fn wire_budgets(value: c::Budgets) -> w::Budgets {
+    match value {
+        c::Budgets::On => w::Budgets::On,
+        c::Budgets::Off => w::Budgets::Off,
+    }
 }

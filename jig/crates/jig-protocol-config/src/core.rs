@@ -52,6 +52,7 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
         llm_providers.push(value).expect("one per configured provider");
     }
     domain::Config {
+        budgets: jig_domain_core_vocabulary::settings::Budgets::On,
         parts: Box::new([]),
         jobs: Box::new([]),
         charter_capabilities: None,

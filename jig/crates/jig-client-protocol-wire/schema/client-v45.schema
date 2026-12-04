@@ -765,7 +765,8 @@ record MeDefault { template: u32 choice: LlmChoice }
 record ProviderOffer { provider: u32 name: DocumentText sign_in: bool key: bool programs: list 32 text 32 programs_cut: bool none: bool signed_in_plan: bool manage_usage: option bytes 2048 key_bytes: u32 }
 enum Readiness { usable, unavailable, unknown }
 record MeCharter { number: u32 name: text 32 }
-record Me { party: MeParty projects: bytes 16777216 needs: Needs needs_total: u32 updates: Count results_seen: u64 cut: bool retention: duration deployment_role: option HeldRole providers: bytes 16777216 providers_cut: bool key_bytes: u32 redirect_bytes: u32 words_bytes: u32 sign_in_expires: u64 charters: list 64 MeCharter = [] }
+enum Budgets { on off }
+record Me { party: MeParty projects: bytes 16777216 needs: Needs needs_total: u32 updates: Count results_seen: u64 cut: bool retention: duration deployment_role: option HeldRole providers: bytes 16777216 providers_cut: bool key_bytes: u32 redirect_bytes: u32 words_bytes: u32 sign_in_expires: u64 charters: list 64 MeCharter = [] budgets: Budgets = on }
 record LiveDelegate { chip: Chip takeover_budget: u64 }
 record TaskContext { parts: bytes 16777216 closing: option Closing spend: list 32 SpendLine runtime: Runtime impact: Impact writer_slots: bytes 16777216 }
 record TaskResultDocument { value: ResultDocument }
@@ -1141,12 +1142,13 @@ enum RevisionAnswer { revision: RevisionDocument, forgotten: RevisionForgotten, 
 record ReadRevisionAnswer { value: RevisionAnswer }
 record RevisionRow { head: RevisionHead items: list 32 RevisionItemHead more: u32 }
 record RevisionsPage { rows: list 32 RevisionRow next: option u32 forgotten: bool }
+record OutcomeBudgetsSet { budgets: Budgets }
 record OutcomeMovedToNewest { newest: u32 moved: u32 stayed: u32 }
 record OutcomeRestored { proposal: u64 to: u32 left_out: list 256 Setting }
 record AccountReading { count: u32 }
 enum AccountAnswer { reading: AccountReading }
 record OutcomeAccount { answer: AccountAnswer }
-enum Outcome { document: OutcomeDocument, made: OutcomeMade, settings_changed: OutcomeSettingsChanged, moved_to_newest: OutcomeMovedToNewest, restored: OutcomeRestored, account: OutcomeAccount, worker_pause_asked: OutcomeWorkerPauseAsked }
+enum Outcome { document: OutcomeDocument, made: OutcomeMade, settings_changed: OutcomeSettingsChanged, moved_to_newest: OutcomeMovedToNewest, restored: OutcomeRestored, account: OutcomeAccount, worker_pause_asked: OutcomeWorkerPauseAsked, budgets_set: OutcomeBudgetsSet }
 enum Malformed { project_mismatch, two_as_allowed, conversation_not_agent, cycle, proposed_as_allowed, ended_by, name: MalformedName, settings: MalformedSettings, settings_unchanged, running }
 record RefusalRecipe { words: text 256 }
 record RefusalJudged { at: u32 setting: Setting why: text 65536 }
@@ -1175,12 +1177,13 @@ record Offered { act: ActKind admission: Admission effect: option Effect }
 record CreatingBounds { within: BoundsCreate beyond: Beyond }
 record MeProject { left_out: u32 project: u32 name: DocumentText role: HeldRole pool: option PoolLedger templates: bytes 16777216 creating: option CreatingBounds models: list 64 MeModel defaults: list 64 MeDefault public: option u64 members: u64 = 0 }
 record EntranceRefusal { refusal: Refusal }
+record SetBudgets { budgets: Budgets }
 record MoveToNewest { revision: u32 }
 record Lift { hold: u64 revision: u64 with_tasks: bool }
 record Restore { revision: u32 reason: text 65536 }
 record ReadLists { provider: u32 }
 record ReissueService { party: u64 }
-enum Ask { message: Message, answer: Answer, take: Take, hand_back: HandBack, decide: Decide, release: Release, amend: boxed Amend, stop: Stop, cancel: Cancel, move_task: Move, seen: Seen, edit_note: EditNote, delete_note: DeleteNote, change_policy: ChangePolicy, set_roles: SetRoles, make_service: MakeService, set_pool: SetPool, compound: Compound, create: Create, propose: Propose, withdraw: Withdraw, sign_in: AskSignIn, sign_out: AskSignOut, account_change: AskAccountChange, rename: Rename, make_project: MakeProject, change_settings: ChangeSettings, move_to_newest: MoveToNewest, lift: Lift, remove_project: RemoveProject, restore: Restore, set_visibility: SetVisibility, change_model: ChangeModel, read_lists: ReadLists, talk: Message, leave: Leave, conclude: Conclude, delegate: Delegate, pause_worker: PauseWorker, reissue_service: ReissueService, measure: Measure }
+enum Ask { message: Message, answer: Answer, take: Take, hand_back: HandBack, decide: Decide, release: Release, amend: boxed Amend, stop: Stop, cancel: Cancel, move_task: Move, seen: Seen, edit_note: EditNote, delete_note: DeleteNote, change_policy: ChangePolicy, set_roles: SetRoles, make_service: MakeService, set_pool: SetPool, compound: Compound, create: Create, propose: Propose, withdraw: Withdraw, sign_in: AskSignIn, sign_out: AskSignOut, account_change: AskAccountChange, rename: Rename, make_project: MakeProject, change_settings: ChangeSettings, move_to_newest: MoveToNewest, lift: Lift, remove_project: RemoveProject, restore: Restore, set_visibility: SetVisibility, change_model: ChangeModel, read_lists: ReadLists, talk: Message, leave: Leave, conclude: Conclude, delegate: Delegate, pause_worker: PauseWorker, reissue_service: ReissueService, measure: Measure, set_budgets: SetBudgets }
 enum ReadValue { tasks: TaskPage, project: Project, ended: boxed Ended, me: Me, task: Task, proposal: Proposal, escalation: Escalation, question: Question, person_task: PersonTask, result: ResultDocument, ended_page: EndedPage, history: HistoryPage, activity: ActivityPage, inbox: InboxPage, spend: SpendPage, notes: NotePage, deployment: Deployment, turn: ArchivedTurn, settings: SettingsDocument, setting: SettingDocument, revision: ReadRevisionAnswer, revisions: RevisionsPage, task_text: TaskText, waits: WaitPage, words: Words }
 record SummaryName { name: bytes 32 count: u32 mark: u8 = 0 }
 record SummaryWhom { value: Whom }

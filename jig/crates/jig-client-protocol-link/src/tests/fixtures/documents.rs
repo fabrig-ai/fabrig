@@ -39,6 +39,7 @@ pub fn frame() -> c::Me {
         redirect_bytes: 4096,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: c::Budgets::On,
         party: c::MeParty {
             number: 7,
             kind: c::PartyKind::Person,

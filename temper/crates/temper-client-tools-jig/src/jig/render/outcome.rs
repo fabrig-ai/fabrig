@@ -115,6 +115,7 @@ impl Operation {
         }
     }
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "the audit words enumerate the whole client request vocabulary")]
     pub fn of(ask: &Ask) -> Self {
         let (word, task): (&[u8], Option<u64>) = match ask {
             Ask::Family { .. } => (b"adopt", None),
@@ -122,6 +123,7 @@ impl Operation {
                 c::Ask::PauseWorker { .. } => (b"pause-worker", None),
                 c::Ask::Restore { .. } => (b"restore", None),
                 c::Ask::Propose { action: c::ProposeAction::Settings(_), .. } => (b"propose_settings", None),
+                c::Ask::SetBudgets(_) => (b"set-budgets", None),
                 c::Ask::MoveToNewest(_) => (b"move-to-newest", None),
                 c::Ask::ReadLists { .. } => (b"read-lists", None),
                 c::Ask::ChangeModel(_) => (b"change-model", None),
@@ -558,7 +560,7 @@ fn done_text(done: &c::Outcome, operation: &Operation, out: &mut Text) {
         c::Outcome::Made { what: c::Made::Tasks { tasks } } => tasks.get(0).copied(),
         c::Outcome::Document(c::DocumentOutcome::Created { first, .. }) => Some(*first),
         c::Outcome::Document(c::DocumentOutcome::Said { task, .. }) => Some(*task),
-        c::Outcome::WorkerPauseAsked { .. } => None,
+        c::Outcome::WorkerPauseAsked { .. } | c::Outcome::BudgetsSet(_) => None,
         c::Outcome::Account(_) | c::Outcome::Document(_) | c::Outcome::Made { .. } => operation.task,
     };
     if let Some(task) = task {
@@ -1544,6 +1546,7 @@ fn proposal_project(ask: &Ask) -> Option<u32> {
             c::Ask::Restore { .. }
             | c::Ask::PauseWorker { .. }
             | c::Ask::MoveToNewest(_)
+            | c::Ask::SetBudgets(_)
             | c::Ask::ReadLists { .. }
             | c::Ask::ChangeModel(_)
             | c::Ask::ChangeSettings(_)

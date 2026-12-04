@@ -195,6 +195,10 @@ pub(super) fn encode_outcome(value: &jig_client::contract::Outcome, out: &mut En
             out.object_end();
             out.object_end();
         }
+        jig_client::contract::Outcome::BudgetsSet(_) => {
+            out.object_start();
+            out.object_end();
+        }
         jig_client::contract::Outcome::MovedToNewest(value) => {
             out.object_start();
             out.key(b"moved_to_newest");

@@ -415,6 +415,7 @@ fn people_new_work(event: &people::Event) -> bool {
         | people::Event::ReissueService { .. }
         | people::Event::Waiting { .. }
         | people::Event::ApplyRoles { .. }
+        | people::Event::BudgetsUnchanged { .. }
         | people::Event::Decided { .. }
         | people::Event::Restore { .. } => false,
     }

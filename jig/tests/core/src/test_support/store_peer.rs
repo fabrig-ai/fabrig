@@ -32,6 +32,7 @@ const HEADER: core::Deployment = core::Deployment {
     projects: 0,
     restart_wait_ms: None,
     wait_floors: None,
+    budgets: jig_domain_core::settings::Budgets::On,
     applications: 0,
     commits: 0,
 };

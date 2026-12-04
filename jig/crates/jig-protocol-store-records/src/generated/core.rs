@@ -1624,8 +1624,24 @@ pub fn wait_kind_to_domain(record: crate::core_v6::WaitKind) -> jig_domain_core_
 }
 
 #[must_use]
+pub fn budgets_to_record(value: &jig_domain_core_vocabulary::settings::Budgets) -> crate::core_v6::Budgets {
+    match value {
+        jig_domain_core_vocabulary::settings::Budgets::On => crate::core_v6::Budgets::On,
+        jig_domain_core_vocabulary::settings::Budgets::Off => crate::core_v6::Budgets::Off,
+    }
+}
+
+#[must_use]
+pub fn budgets_to_domain(record: crate::core_v6::Budgets) -> jig_domain_core_vocabulary::settings::Budgets {
+    match record {
+        crate::core_v6::Budgets::On => jig_domain_core_vocabulary::settings::Budgets::On,
+        crate::core_v6::Budgets::Off => jig_domain_core_vocabulary::settings::Budgets::Off,
+    }
+}
+
+#[must_use]
 pub fn deployment_to_record(value: &jig_domain_core_vocabulary::Deployment) -> crate::core_v6::Deployment {
-    let jig_domain_core_vocabulary::Deployment { id: field_000000, tasks: field_000001, people: field_000002, sign_ins: field_000003, messages: field_000004, runs: field_000005, calls: field_000006, connector_rows: field_000007, applications: field_000008, commits: field_000009, projects: field_000010, restart_wait_ms: field_000011, wait_floors: field_000012 } = value;
+    let jig_domain_core_vocabulary::Deployment { id: field_000000, tasks: field_000001, people: field_000002, sign_ins: field_000003, messages: field_000004, runs: field_000005, calls: field_000006, connector_rows: field_000007, applications: field_000008, commits: field_000009, projects: field_000010, restart_wait_ms: field_000011, wait_floors: field_000012, budgets: field_000013 } = value;
     crate::core_v6::Deployment {
         id: *field_000000,
         tasks: *field_000001,
@@ -1651,12 +1667,13 @@ pub fn deployment_to_record(value: &jig_domain_core_vocabulary::Deployment) -> c
                 Some(converted)
             }
             None => None,
-        }
+        },
+        budgets: budgets_to_record(field_000013)
     }
 }
 
 pub fn deployment_to_domain(record: crate::core_v6::Deployment) -> Result<jig_domain_core_vocabulary::Deployment, crate::core_v6::Problem> {
-    let crate::core_v6::Deployment { id: field_000000, tasks: field_000001, people: field_000002, sign_ins: field_000003, messages: field_000004, runs: field_000005, calls: field_000006, connector_rows: field_000007, applications: field_000008, commits: field_000009, projects: field_000010, restart_wait_ms: field_000011, wait_floors: field_000012 } = record;
+    let crate::core_v6::Deployment { id: field_000000, tasks: field_000001, people: field_000002, sign_ins: field_000003, messages: field_000004, runs: field_000005, calls: field_000006, connector_rows: field_000007, applications: field_000008, commits: field_000009, projects: field_000010, restart_wait_ms: field_000011, wait_floors: field_000012, budgets: field_000013 } = record;
     Ok(jig_domain_core_vocabulary::Deployment {
         id: field_000000,
         tasks: field_000001,
@@ -1682,7 +1699,8 @@ pub fn deployment_to_domain(record: crate::core_v6::Deployment) -> Result<jig_do
                 Some(converted)
             }
             None => None,
-        }
+        },
+        budgets: budgets_to_domain(field_000013)
     })
 }
 

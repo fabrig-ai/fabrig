@@ -421,3 +421,79 @@ fn a_restart_keeps_a_rename() {
     world.restart_with(config);
     assert_eq!(frame(&mut world, signed).projects.as_slice()[0].name.bytes.as_ref(), b"Tally");
 }
+
+fn set_budgets(budgets: core::settings::Budgets) -> people::PartyIntent {
+    people::PartyIntent::one(people::ApplicationScope::Deployment, jig_domain_contract::ops::Op::SetBudgets { budgets })
+}
+
+#[test]
+fn the_deployment_owner_sets_budgets_in_the_header_and_me() {
+    use core::settings::Budgets;
+    let (mut world, signed) = setup();
+    for (key, budgets) in [(KEY, Budgets::Off), (KEY + 1, Budgets::On)] {
+        let before = world.store.applied;
+        assert_eq!(
+            request(&mut world, signed, key, set_budgets(budgets)),
+            people::Reply::Outcome(people::Outcome::BudgetsSet { budgets })
+        );
+        let header = world
+            .store
+            .rows
+            .values()
+            .find_map(|row| match row {
+                root::Record::Core(core::Record::Core(core::CoreRecord::Deployment(header))) => Some(*header),
+                _ => None,
+            })
+            .expect("deployment row");
+        assert_eq!((header.commits, header.budgets), (before + 1, budgets));
+        assert_eq!(frame(&mut world, signed).budgets, budgets);
+    }
+}
+
+#[test]
+fn setting_current_budgets_replies_without_a_write() {
+    use core::settings::Budgets;
+    let (mut world, signed) = setup();
+    let before = world.store.applied;
+    assert_eq!(
+        request(&mut world, signed, KEY, set_budgets(Budgets::On)),
+        people::Reply::Outcome(people::Outcome::BudgetsSet { budgets: Budgets::On })
+    );
+    assert_eq!(world.store.applied, before);
+}
+
+#[test]
+fn a_deployment_member_or_project_owner_cannot_set_budgets() {
+    use core::settings::Budgets;
+    for held in [None, Some(people::Role::Member)] {
+        let (mut world, owner) = setup();
+        let (person, signed) = sign_in(&mut world, OTHER_SUBJECT);
+        for (project, role) in [(SEED, Some(people::Role::Owner)), (people::DEPLOYMENT, held)] {
+            if let Some(role) = role {
+                world.send(root::test_support::drive(root::test_support::people_input(people::Event::Roles {
+                    project,
+                    holdings: Box::new([people::Holding { person, role }]),
+                })));
+            }
+        }
+        assert_eq!(
+            request(&mut world, signed, KEY, set_budgets(Budgets::Off)),
+            refused(people::Refusal::Role { held })
+        );
+        assert_eq!(frame(&mut world, owner).budgets, Budgets::On);
+    }
+}
+
+#[test]
+fn a_compound_request_cannot_set_budgets() {
+    use core::settings::Budgets;
+    let (mut world, signed) = setup();
+    let mut ask = set_budgets(Budgets::Off);
+    ask.scope = people::ApplicationScope::Project(SEED);
+    ask.compound = true;
+    assert_eq!(
+        request(&mut world, signed, KEY, ask),
+        people::Reply::Refused(people::Refusal::Limit { which: people::LimitKind::Operations })
+    );
+    assert_eq!(frame(&mut world, signed).budgets, Budgets::On);
+}
