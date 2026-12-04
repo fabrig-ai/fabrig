@@ -1,10 +1,9 @@
+use temper_engine_domain_world::stock;
 use temper_reference_settings as reference_settings;
 
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
-#[path = "../fixtures/stock.rs"]
-mod stock;
 mod store_check;
 
 mod accounts;

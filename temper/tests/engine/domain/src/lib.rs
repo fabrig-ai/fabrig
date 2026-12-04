@@ -34,6 +34,8 @@ pub mod forge_routes;
 pub mod forge_stand;
 pub mod kinds;
 pub mod oracle;
+pub mod starting;
+pub mod stock;
 pub mod tier_runs;
 pub mod tier_task_show;
 

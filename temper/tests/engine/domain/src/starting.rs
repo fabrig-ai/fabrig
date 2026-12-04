@@ -1,0 +1,208 @@
+//! Shared forge-world starts in a way (temper/docs/design/domain/ways/roots.md, 1).
+use crate::forge_routes::{World, box_limits};
+use crate::stock;
+use jig_domain_core as core;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
+use skein_fake_forge_domain as fake;
+use skein_lib::{ReplyTo, Token};
+use temper_engine_domain as engine;
+use temper_engine_domain::ways::WorkValues;
+use temper_engine_domain::{Application, ApplicationAnswer, StartChat, StartWork};
+use temper_engine_domain_forge::{self as forge_top, WorkOutcome};
+use temper_engine_forge_world::translate;
+
+const PROJECT: u32 = 1;
+const BOUND: u64 = 256;
+
+/// Stock settings with the scripted worker's model as the only catalogue entry.
+pub fn stock_defaults() -> jig_domain_core::settings::Defaults {
+    static DEFAULTS: std::sync::OnceLock<jig_domain_core::settings::Defaults> = std::sync::OnceLock::new();
+    crate::oracle::config::copy_defaults(DEFAULTS.get_or_init(build_stock_defaults))
+}
+
+fn build_stock_defaults() -> jig_domain_core::settings::Defaults {
+    let catalogue = jig_domain_core::settings::CatalogueModel {
+        first_read: None,
+        number: 1,
+        model: stock::box_model(),
+        shown: None,
+        description: None,
+        picker: true,
+        withdrawn: false,
+        source: jig_domain_core::settings::ModelSource::Stock,
+        estimated: false,
+    };
+    temper_engine_service_stock::stock::with_models(Box::new([catalogue]), box_limits().tasks.result_bytes)
+}
+
+#[must_use]
+pub fn unadopted() -> World {
+    unadopted_with(&stock_defaults())
+}
+
+#[must_use]
+pub fn unadopted_with(defaults: &core::settings::Defaults) -> World {
+    let limits = box_limits();
+    let mut world = World::configured_stock_limits(defaults, &stock::box_model(), &limits);
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    world
+}
+
+#[must_use]
+pub fn world() -> World {
+    adopted(unadopted())
+}
+
+pub fn adopted(mut world: World) -> World {
+    world.declare_settings_kinds();
+    world.adopt();
+    wait_home(&mut world);
+    world.work_answers = Some(Vec::new());
+    world
+}
+
+fn wait_home(world: &mut World) {
+    for _ in 0..BOUND {
+        if world.root.project_temper_revision(PROJECT).is_some_and(|row| row.number > 0) {
+            return;
+        }
+        world.tick();
+    }
+    panic!("home wasn't read: {:?}", world.root.project_temper_revision(PROJECT));
+}
+
+pub fn put_files(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
+    let mut tip = world.fake.branch(b"org/repo", b"main").expect("home main");
+    for (path, bytes) in files {
+        tip = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, bytes, 7)
+            .expect("publish a method file");
+    }
+    tip
+}
+
+pub fn method_world(mut world: World, files: &[(&[u8], &[u8])]) -> World {
+    // These stories start with an existing method. Read it through real
+    // adoption, without booting once against an empty home just for setup.
+    let tip = put_files(&mut world, files);
+    let world = adopted(world);
+    let revision = world.root.project_temper_revision(PROJECT).expect("adopted method");
+    assert_eq!(revision.commit, Some(translate::commit(tip)));
+    world
+}
+
+pub fn publish(world: &mut World, files: &[(&[u8], &[u8])], refused: bool) -> forge_top::DotTemperRevision {
+    let tip = put_files(world, files);
+    let commit = translate::commit(tip);
+    // A restart reads the home even when no branch watch has seen its previous tip.
+    world.crash_restart(tip);
+    world.sign_in();
+    for _ in 0..BOUND {
+        if let Some(row) = world.root.project_temper_revision(PROJECT) {
+            let observed = if refused { row.refused.as_ref().and_then(|last| last.commit) } else { row.commit };
+            if observed == Some(commit) {
+                return row.clone();
+            }
+        }
+        world.tick();
+    }
+    panic!("revision wasn't read at {tip}: {:?}", world.root.project_temper_revision(PROJECT));
+}
+
+pub fn call(way: Option<&[u8]>) -> StartWork {
+    StartWork {
+        project: PROJECT,
+        way: way.map(Box::from),
+        words: b"Fix a typo in the docs".as_slice().into(),
+        repository: None,
+        into: None,
+        after: Box::new([]),
+        llm: None,
+        values: WorkValues { budget: Some(tasks::TemplateBudget::Amount(100)), ..WorkValues::EMPTY },
+    }
+}
+
+pub fn send_application(world: &mut World, key: u8, reply: u64, request: Application) {
+    let digest = if let Application::AcceptOffer(call) = &request {
+        use temper_client_protocol_wire::{requesting, v1 as w};
+        let budget = match call.budget {
+            forge_top::OpenBudget::Amount(amount) => w::OpenBudget::Amount(w::OpenAmount { amount }),
+            forge_top::OpenBudget::AsAllowed => w::OpenBudget::AsAllowed,
+        };
+        let offer = w::AcceptOffer { project: call.project, task: call.task, offer: call.offer, budget };
+        skein_lib::sha256::digest(&requesting(&w::Requesting { request: w::Request::AcceptOffer(offer) }))
+    } else {
+        [key; 32]
+    };
+    world.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: people::ApplicationScope::Project(PROJECT),
+        reply_to: ReplyTo::new(Token::new(reply)),
+        sign_in: world.signed_in.expect("signed-in owner"),
+        key: [key; 16],
+        digest,
+        carried: None,
+        request,
+    }));
+}
+
+pub fn application(world: &mut World, key: u8, reply: u64, request: Application) -> ApplicationAnswer {
+    send_application(world, key, reply, request);
+    for _ in 0..BOUND {
+        if let Some((_, answer)) =
+            world.work_answers.as_ref().expect("recording work answers").iter().rev().find(|(to, _)| to.raw() == reply)
+        {
+            return answer.clone();
+        }
+        world.tick();
+    }
+    panic!("work application {key} didn't answer: {:?}", world.web_replies);
+}
+
+pub fn start(world: &mut World, key: u8, call: StartWork) -> ApplicationAnswer {
+    application(world, key, u64::from(key), Application::StartWork(Box::new(call)))
+}
+
+/// The started task, the source of its way, and any ignored settings.
+pub type Started = (u64, Box<[u8]>, Box<[Box<[u8]>]>);
+
+pub fn begin_chat(world: &mut World, key: u8, call: StartChat) -> ApplicationAnswer {
+    application(world, key, u64::from(key), Application::StartChat(Box::new(call)))
+}
+
+#[expect(clippy::must_use_candidate, reason = "Callers may only need the assertion that work started in this way.")]
+pub fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
+    let ApplicationAnswer::Work(WorkOutcome::Started { task, way, source, ignored }) = answer else {
+        panic!("start refused: {answer:?}");
+    };
+    assert_eq!(way.as_ref(), expected_way);
+    (task, source, ignored)
+}
+
+pub fn refused(answer: ApplicationAnswer, text: &str) {
+    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("expected {text}: {answer:?}") };
+    let words = std::str::from_utf8(&words).expect("refusal is text");
+    assert!(words.contains(text), "{words:?} should name {text:?}");
+}
+
+pub fn exact_refusal(answer: ApplicationAnswer, text: &str) {
+    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
+    assert_eq!(words.as_ref(), text.as_bytes());
+}
+
+pub fn ways(world: &mut World) -> engine::WorkWays {
+    let before = world.ways_reads.len();
+    world.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+        reply: ReplyTo::new(Token::new(249)),
+        sign_in: world.signed_in.expect("owner signed in"),
+        scope: people::ApplicationScope::Project(PROJECT),
+        query: engine::ForgeRead::Ways { project: PROJECT },
+    }));
+    for _ in 0..BOUND {
+        if let Some(ways) = world.ways_reads.get(before) {
+            return ways.clone();
+        }
+        world.tick();
+    }
+    panic!("ways didn't answer: {:?}", world.reads);
+}

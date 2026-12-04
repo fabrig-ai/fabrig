@@ -3,6 +3,7 @@
 //! jig/docs/design/domain/tasks/holds.md, 1–3).
 use super::*;
 use jig_domain_link::EndpointBound;
+pub(crate) use temper_engine_domain_world::starting::stock_defaults;
 
 #[path = "goal_branch/room.rs"]
 mod room;
@@ -24,29 +25,6 @@ const STOCK_GOAL_BUDGET: u64 = 148_632;
 
 pub(super) const GOAL_PLAN_LINE: &str = "The goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
                                         delivered as design, left out of what lands and kept on the goal's record.";
-
-pub(crate) fn stock_defaults() -> jig_domain_core::settings::Defaults {
-    static DEFAULTS: std::sync::OnceLock<jig_domain_core::settings::Defaults> = std::sync::OnceLock::new();
-    temper_engine_domain_world::oracle::config::copy_defaults(DEFAULTS.get_or_init(build_stock_defaults))
-}
-
-fn build_stock_defaults() -> jig_domain_core::settings::Defaults {
-    let catalogue = jig_domain_core::settings::CatalogueModel {
-        first_read: None,
-        number: 1,
-        model: stock::box_model(),
-        shown: None,
-        description: None,
-        picker: true,
-        withdrawn: false,
-        source: jig_domain_core::settings::ModelSource::Stock,
-        estimated: false,
-    };
-    temper_engine_service_stock::stock::with_models(
-        Box::new([catalogue]),
-        temper_engine_domain_world::forge_routes::box_limits().tasks.result_bytes,
-    )
-}
 
 pub(super) fn stock_request(world: &World, template: &jig_domain_core::Template) -> jig_domain_people::PartyIntent {
     let intent = world.chat(1, b"TEXT");
