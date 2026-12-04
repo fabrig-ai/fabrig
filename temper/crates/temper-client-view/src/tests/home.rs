@@ -3578,6 +3578,7 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
         let drawn: Box<[_]> = nodes
             .iter()
             .filter(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_LINE))
+            .filter(|node| !node.text.is_empty() || !node.styles.as_slice().contains(&crate::look::HOME_TILE_CAPTION))
             .map(|node| core::str::from_utf8(&node.text.get(0).unwrap().text).unwrap())
             .collect();
         assert_eq!(drawn.as_ref(), lines, "{label}");
@@ -3651,14 +3652,14 @@ fn work_tile_goal(
 
 #[expect(clippy::disallowed_methods, reason = "the fixture checks each Work line's exact title and styles")]
 fn check_work_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], accent: bool) {
-    use crate::look::{HOME_TILE_FOOT, HOME_TILE_LINE, HOME_TILE_NUMBER, HOME_TILE_WORK_ACCENT};
+    use crate::look::{HOME_TILE_LINE, HOME_TILE_NUMBER, HOME_TILE_WORK_ACCENT, HOME_TILE_WORK_LINES};
     let tree = view.tree();
     let tile = subtree(tree, dashboard_tile(tree, b"Work"));
     assert_eq!(tile[0].styles.as_slice().contains(&HOME_TILE_WORK_ACCENT), accent);
     let direct = children(tile);
     let [_, number, states] = direct.as_ref() else { panic!("Work has a label, number and state list") };
     assert!(number.styles.as_slice().contains(&HOME_TILE_NUMBER));
-    assert!(!states.styles.as_slice().contains(&HOME_TILE_FOOT), "Work's list is not bottom-pinned");
+    assert_eq!(states.styles.as_slice(), &[HOME_TILE_WORK_LINES], "Work's list starts under the number");
     let lines = children(subtree(tree, states.id));
     assert_eq!(lines.len(), rows.len());
     for (node, (title, styles)) in lines.iter().zip(rows) {
@@ -3691,57 +3692,61 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
     use w::GoalClosing::{Landing, None as NotLanding};
 
     const FIRST: u64 = 10;
+    const WIDE_LINES: usize = 6;
+    const MAX_GOALS: u32 = 20; // Largest sum of the case counts below.
     let active = c::ChipPhase::Active(c::RunStage::Idle);
     let waiting = c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: true };
     let paused = c::ChipPhase::Held { reason: c::HoldCategory::Placed { hold: FIRST }, revision: 1 };
     let hold = w::Attention::ForgeHeld(w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Repairs });
     let cases = [
-        (1_u32, &active, NotLanding, None), // The reader's need names the first card.
-        (1, &active, NotLanding, Some(hold)),
-        (2, &active, NotLanding, Some(w::Attention::Failed(w::AttentionFailed { at: Some(STATUS_NOW) }))),
-        (1, &active, NotLanding, Some(w::Attention::Reds(w::AttentionReds { owed: 1 }))),
-        (3, &active, NotLanding, Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }))),
-        (5, &active, Landing, None),
-        (3, &active, NotLanding, None),
-        (1, &waiting, NotLanding, None),
-        (3, &paused, NotLanding, None),
+        (&active, NotLanding, None), // The reader's need names the first card.
+        (&active, NotLanding, Some(hold)),
+        (&active, NotLanding, Some(w::Attention::Failed(w::AttentionFailed { at: Some(STATUS_NOW) }))),
+        (&active, NotLanding, Some(w::Attention::Reds(w::AttentionReds { owed: 1 }))),
+        (&active, NotLanding, Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }))),
+        (&active, Landing, None),
+        (&active, NotLanding, None),
+        (&waiting, NotLanding, None),
+        (&paused, NotLanding, None),
     ];
-    let mut goals = List::with_capacity(20);
-    for (count, phase, closing, attention) in cases {
-        for _ in 0..count {
-            let task = FIRST + u64::from(goals.len());
-            goals.push(work_tile_goal(task, phase.clone(), closing.clone(), attention.clone())).unwrap();
-        }
-    }
-    let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
-    let mut view = status_view(&root, true);
-    let lines =
-        ["needs you 1", "stuck 1", "failed 2", "red on main 1", "repairing 3", "landing 5", "other 7", "other 18"];
-    check_tile(&mut view, "Work", "20", &lines, WORK_ADDRESS, true);
-    check_work_styles(
-        &view,
-        &[
-            ("a question, an approval or funds that only you can give.", &[STATE, SIGNAL]),
-            (WORK_STUCK_TITLE, &[STATE, SIGNAL]),
-            (
-                "one of its goals gave up and ended failed; someone decides whether to retry, drop or change it.",
-                &[STATE, SIGNAL, WIDE],
-            ),
-            (
-                "tests went red on main after it landed, and were blamed on it; a repair is owed.",
-                &[STATE, SIGNAL, WIDE],
-            ),
-            (
-                "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.",
-                &[STATE, REPAIR, WIDE],
-            ),
-            ("all its work is built, and it is going into main.", &[STATE, LANDING, WIDE]),
-            ("", &[WIDE]),
-            ("", &[NARROW]),
-        ],
-        true,
+    let signals: [(&str, &[skein_ui::Style]); 4] = [
+        ("a question, an approval or funds that only you can give.", &[STATE, SIGNAL]),
+        (WORK_STUCK_TITLE, &[STATE, SIGNAL]),
+        (
+            "one of its goals gave up and ended failed; someone decides whether to retry, drop or change it.",
+            &[STATE, SIGNAL, WIDE],
+        ),
+        ("tests went red on main after it landed, and were blamed on it; a repair is owed.", &[STATE, SIGNAL, WIDE]),
+    ];
+    let repairing: (&str, &[skein_ui::Style]) = (
+        "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.",
+        &[STATE, REPAIR, WIDE],
     );
-    check_work_terminal(&root, "20", &lines[..7]);
+    let landing: (&str, &[skein_ui::Style]) =
+        ("all its work is built, and it is going into main.", &[STATE, LANDING, WIDE]);
+    for (counts, count, last_lines, tail_styles) in [
+        // Exactly six states, then overflow with a largest count and with a tie.
+        ([1_u32, 1, 2, 1, 3, 5, 0, 0, 0], "13", ["repairing 3", "landing 5", "other 11"], [repairing, landing]),
+        ([1, 1, 2, 1, 3, 5, 3, 1, 3], "20", ["landing 5", "other 10", "other 18"], [landing, ("", &[WIDE])]),
+        ([1, 1, 2, 1, 3, 3, 3, 1, 3], "18", ["repairing 3", "other 10", "other 16"], [repairing, ("", &[WIDE])]),
+    ] {
+        let mut goals = List::with_capacity(MAX_GOALS);
+        for ((phase, closing, attention), size) in cases.iter().zip(counts) {
+            for _ in 0..size {
+                let task = FIRST + u64::from(goals.len());
+                goals.push(work_tile_goal(task, (*phase).clone(), closing.clone(), attention.clone())).unwrap();
+            }
+        }
+        let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
+        let mut view = status_view(&root, true);
+        let [fifth, sixth, narrow_other] = last_lines;
+        let lines = ["needs you 1", "stuck 1", "failed 2", "red on main 1", fifth, sixth, narrow_other];
+        check_tile(&mut view, "Work", count, &lines, WORK_ADDRESS, true);
+        let [needs, stuck, failed, red] = signals;
+        let [fifth, sixth] = tail_styles;
+        check_work_styles(&view, &[needs, stuck, failed, red, fifth, sixth, ("", &[NARROW])], true);
+        check_work_terminal(&root, count, &lines[..WIDE_LINES]);
+    }
 }
 
 #[test]
@@ -3891,18 +3896,18 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
         (b"review", 2, 3),
         (b"triager", 1, 4),
     ];
-    tile_summary(&mut page, &names[..5], [0; 6]);
+    tile_summary(&mut page, &names[..4], [0; 6]);
     let mut browser = status_view(&page.root, true);
     check_tile(
         &mut browser,
         "Tasks",
-        "19",
-        &["agent 2", "goal 3", "implementer 5", "review 2", "job 7", "other 7"],
+        "17",
+        &["agent 2", "goal 3", "implementer 5", "job 7", "other 5"],
         TASKS_ADDRESS,
         true,
     );
     check_tasks_details(&browser, true, &[], None);
-    check_tasks_terminal(&page.root, "19 running", &["agent 2", "goal 3", "implementer 5", "review 2", "job 7"]);
+    check_tasks_terminal(&page.root, "17 running", &["agent 2", "goal 3", "implementer 5", "job 7"]);
 
     tile_summary(&mut page, &names, [2, 0, 3, 4, 0, 1]);
     let mut browser = status_view(&page.root, true);
@@ -3911,11 +3916,10 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
         "Tasks",
         "20",
         &[
-            "agent 2",
             "goal 3",
             "implementer 5",
             "job 7",
-            "other 3",
+            "other 5",
             "other 8",
             "queued 2",
             "waiting 3",
@@ -3929,11 +3933,10 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
     check_running_styles(
         &browser,
         &[
-            ("agent 2", &[KIND, MARKS[1], WIDE]),
             ("goal 3", &[KIND, MARKS[4], WIDE]),
             ("implementer 5", &[KIND, MARKS[0]]),
             ("job 7", &[KIND]),
-            ("other 3", &[WIDE]),
+            ("other 5", &[WIDE]),
             ("other 8", &[NARROW]),
         ],
     );
@@ -3951,7 +3954,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
     check_tasks_terminal(
         &page.root,
         "20 running",
-        &["agent 2", "goal 3", "implementer 5", "job 7", "other 3", "queued 2", "waiting 3 · closing 4", "stuck 1"],
+        &["goal 3", "implementer 5", "job 7", "other 5", "queued 2", "waiting 3 · closing 4", "stuck 1"],
     );
 }
 
@@ -4400,8 +4403,10 @@ fn landing_queue_checks_and_move_redraw_at_the_first_minute() {
 }
 
 #[test]
-#[expect(clippy::disallowed_methods, reason = "the fixture finds only the lines with branch clipping")]
-fn landing_queue_clips_only_long_branch_lines_in_the_browser() {
+#[expect(clippy::disallowed_methods, reason = "the fixture finds the branch line independently of the train")]
+fn landing_queue_styles_the_branch_and_clips_only_long_names() {
+    use crate::look::{HOME_TILE_BRANCH, HOME_TILE_BRANCH_CLIP};
+
     const SINCE: u64 = STATUS_NOW + 1;
     for (branch, last_main, red, line, clip) in [
         ("main", Some(SINCE), false, "main moved just now", false),
@@ -4422,13 +4427,15 @@ fn landing_queue_clips_only_long_branch_lines_in_the_browser() {
             check_tile(&mut view, QUEUE_LABEL, "0", &["nothing queued", line], QUEUE_ADDRESS, browser);
             let tree = view.tree();
             let tile = subtree(tree, main_find(tree, Role::Link, QUEUE_LABEL.as_bytes()));
-            let clipped: Box<[_]> = tile
-                .iter()
-                .filter(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_BRANCH_CLIP))
-                .map(|node| node.text.get(0).unwrap().text.as_ref())
-                .collect();
-            let expected = [line.as_bytes()];
-            assert_eq!(clipped.as_ref(), if browser && clip { &expected[..] } else { &[][..] });
+            for (style, show) in [(HOME_TILE_BRANCH, browser), (HOME_TILE_BRANCH_CLIP, browser && clip)] {
+                let styled: Box<[_]> = tile
+                    .iter()
+                    .filter(|node| node.styles.as_slice().contains(&style))
+                    .map(|node| node.text.get(0).unwrap().text.as_ref())
+                    .collect();
+                let expected = [line.as_bytes()];
+                assert_eq!(styled.as_ref(), if show { &expected[..] } else { &[][..] });
+            }
         }
     }
 }
@@ -4465,6 +4472,14 @@ fn dashboard_draws_the_local_days_bars_since_a_same_day_read() {
                 let number = styled(tree, crate::look::HOME_TILE_LANDED_NUMBER);
                 assert!(tile.contains(number), "Landed today's number has the good look");
                 assert!(number.styles.as_slice().contains(&crate::look::HOME_TILE_NUMBER));
+                let direct = children(tile);
+                let [_, _, foot] = direct.as_ref() else { panic!("Landed today has a label, count and foot") };
+                assert_eq!(foot.styles.as_slice(), &[crate::look::HOME_TILE_FOOT]);
+                let parts = children(subtree(tree, foot.id));
+                let [hours, caption] = parts.as_ref() else { panic!("the chart always reserves a caption row") };
+                assert_eq!(hours.styles.as_slice(), &[crate::look::HOME_TILE_HOURS]);
+                assert_eq!(caption.styles.as_slice(), &[crate::look::HOME_TILE_LINE, crate::look::HOME_TILE_CAPTION]);
+                assert_eq!(caption.text.is_empty(), lines.is_empty());
                 assert_eq!(bars.len(), COUNTS.len());
                 for (hour, (bar, count)) in bars.into_iter().zip(COUNTS).enumerate() {
                     assert_eq!(bar.fraction, Some(skein_ui::Fraction { done: count, total: PEAK }));

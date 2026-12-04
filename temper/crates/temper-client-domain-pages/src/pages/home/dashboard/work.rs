@@ -18,7 +18,7 @@ const STATES: [WorkState; 9] = [
     WorkState::Waiting,
     WorkState::Paused,
 ];
-const WIDE: u32 = 7;
+const WIDE: u32 = 6;
 const NARROW: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
