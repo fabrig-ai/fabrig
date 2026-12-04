@@ -22,9 +22,10 @@ no "drafter", as the web reads it.
   half, the conversation in the body and the draft in the side region
   `tui-pane` beside it (`../theme.md`; skein's `ui/screen.md`, 5.2, *A side
   region*); `Mode::Draft`, all, the draft in the body in the
-  conversation's place, the conversation not drawn. The foot (the
-  working row, the box, a list or the quiet line, `chat.md`, section 1,
-  *The working row*) stands under each.
+  conversation's place, the conversation not drawn. The foot (the box,
+  a list or the quiet line) stands under each, and the working row
+  under the conversation, or above the box at all (`chat.md`, section
+  1, *The working row*).
   The pane can show while the chat has a document or writes one
   (`Chat::draft`, `Chat::writing`); with neither, every mode draws as
   folded.
