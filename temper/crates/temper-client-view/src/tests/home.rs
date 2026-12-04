@@ -2583,7 +2583,7 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
         for name in [b"Needs you".as_slice(), b"Decided for you", b"Where things stand"] {
             assert!(f::find(tree, Role::Region, name).is_none());
         }
-        assert_action(&mut view, Role::Link, b"Tasks", PageAct::Go { address: TASKS_ADDRESS });
+        assert_action(&mut view, Role::Link, b"Tasks", PageAct::Go { address: tasks_address() });
         let terminal = home_view_at(&root, false, wall);
         let printed = printed(&terminal);
         contains(&printed, "Brief");
@@ -3614,7 +3614,9 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
 }
 
 const WORK_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
-const TASKS_ADDRESS: Address = Address::Tasks { project: f::PROJECT, task: None };
+fn tasks_address() -> Address {
+    Address::Tasks { project: f::PROJECT, task: None, view: d::address::TasksView::all() }
+}
 
 fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain {
     let fixture = StatusFixture {
@@ -3939,7 +3941,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
         "Tasks",
         "17",
         &["agent 2", "goal 3", "implementer 5", "job 7", "other 5"],
-        TASKS_ADDRESS,
+        tasks_address(),
         true,
     );
     check_tasks_details(&browser, true, &[], None);
@@ -3963,7 +3965,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
             "stuck 1",
             "not running 10",
         ],
-        TASKS_ADDRESS,
+        tasks_address(),
         true,
     );
     check_running_styles(
@@ -3996,7 +3998,7 @@ fn dashboard_draws_independent_name_and_phase_cuts() {
 
 fn check_tasks_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     let mut terminal = status_view(root, false);
-    check_tile(&mut terminal, "Tasks", count, lines, TASKS_ADDRESS, false);
+    check_tile(&mut terminal, "Tasks", count, lines, tasks_address(), false);
     let tree = terminal.tree();
     for node in subtree(tree, main_find(tree, Role::Link, b"Tasks")) {
         assert!(node.styles.is_empty());
@@ -4023,7 +4025,7 @@ fn dashboard_fades_a_retained_name_without_changing_its_mark() {
         "Tasks",
         "7",
         &["review 0", "job 7", "idle 3", "queued 1", "not running 4"],
-        TASKS_ADDRESS,
+        tasks_address(),
         true,
     );
     check_running_styles(&browser, &[("review 0", &[KIND, MARKS[2], FADED]), ("job 7", &[KIND])]);
@@ -4099,7 +4101,7 @@ fn dashboard_fades_only_the_falling_phase_and_omits_a_zero_narrow_sum() {
 
     d::fire(&mut page.root, &env, &mut Queue::uncapped());
     let mut browser = status_view(&page.root, true);
-    check_tile(&mut browser, "Tasks", "0", &[], TASKS_ADDRESS, true);
+    check_tile(&mut browser, "Tasks", "0", &[], tasks_address(), true);
     check_tasks_details(&browser, true, &[], None);
     check_tasks_terminal(&page.root, "0 running", &[]);
 }
@@ -4125,7 +4127,7 @@ fn dashboard_tasks_stuck_title_leaves_out_a_spent_budget() {
 fn dashboard_pending_tasks_has_no_running_or_phase_facts() {
     let page = tasks_dashboard();
     let mut browser = status_view(&page.root, true);
-    check_tile(&mut browser, "Tasks", "", &[], TASKS_ADDRESS, true);
+    check_tile(&mut browser, "Tasks", "", &[], tasks_address(), true);
     check_tasks_details(&browser, false, &[], None);
     check_tasks_terminal(&page.root, "", &[]);
 }
@@ -4601,7 +4603,7 @@ fn dashboard_summary_refusal_leaves_the_other_tiles_drawn_and_linked() {
         absent(&words, " running");
         absent(&words, "queued 2");
         absent(&words, "stuck 1");
-        assert_action(&mut view, Role::Link, b"Tasks", d::pages::Act::Go { address: TASKS_ADDRESS });
+        assert_action(&mut view, Role::Link, b"Tasks", d::pages::Act::Go { address: tasks_address() });
         check_tile(&mut view, QUEUE_LABEL, "4", &["4 waiting", "main moved 1 h ago"], QUEUE_ADDRESS, browser);
         check_tile(&mut view, "Landed today", "0", &[], QUEUE_ADDRESS, browser);
     }
@@ -4636,7 +4638,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());
     let foot = home_foot(view.tree());
     assert_eq!(f::nodes_text(subtree(view.tree(), foot.id)), landing);
-    check_tile(&mut view, "Tasks", "1", &["job 1"], TASKS_ADDRESS, true);
+    check_tile(&mut view, "Tasks", "1", &["job 1"], tasks_address(), true);
 
     watch_event(
         &mut page.root,

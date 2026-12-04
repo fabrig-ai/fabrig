@@ -92,7 +92,7 @@ pub struct Host {
     push: Vec<root::pages::told::Duty>,
 }
 fn tasks_at(address: &Address) -> Option<(u32, Option<u64>)> {
-    let Address::Tasks { project, task } = address else { return None };
+    let Address::Tasks { project, task, .. } = address else { return None };
     Some((*project, *task))
 }
 

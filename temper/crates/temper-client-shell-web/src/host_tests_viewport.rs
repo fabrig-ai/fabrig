@@ -2,10 +2,10 @@ use super::*;
 use crate::viewport::{self, Effect, Entry};
 use skein_ui_web::history::History;
 
-const LIST: &[u8] = b"/projects/3/tasks";
-const SHEET: &[u8] = b"/projects/3/tasks?task=19";
-const NEXT_SHEET: &[u8] = b"/projects/3/tasks?task=20";
-const UNCLEAN_SHEET: &[u8] = b"/projects/3/tasks?task=19&x=1";
+const LIST: &[u8] = b"/projects/3/tasks?kind=job&state=closing&order=kind";
+const SHEET: &[u8] = b"/projects/3/tasks/19?kind=job&state=closing&order=kind";
+const NEXT_SHEET: &[u8] = b"/projects/3/tasks/20?kind=job&state=closing&order=kind";
+const LEGACY_SHEET: &[u8] = b"/projects/3/tasks?task=19&order=kind&state=closing&x=1&kind=job";
 const FULL: &[u8] = b"/tasks/19";
 const OTHER_PROJECT: &[u8] = b"/projects/4/tasks";
 const VISIBLE: (f64, f64) = (4.0, 320.0);
@@ -125,9 +125,10 @@ fn a_page_traversal_outside_the_census_restores_its_entry() {
 }
 
 #[test]
-fn a_kept_pop_still_canonicalizes_the_destination_in_place() {
+fn a_kept_pop_replaces_a_legacy_tasks_address_in_place() {
     let mut world = World::at(LIST);
-    let Draw { entry, checkpoint, scroll, effects } = world.pop(UNCLEAN_SHEET);
+    let Draw { entry, checkpoint, scroll, effects } = world.pop(LEGACY_SHEET);
+    assert_eq!(print(world.host.root.pages().address()).as_ref(), SHEET);
     assert_eq!(entry, Some(Entry::Show { path: SHEET.into(), replace: true, keep: true }));
     assert_eq!((checkpoint, scroll), (Some(VISIBLE), None));
     assert_eq!(effects, &[Effect::CancelHeading]);
@@ -136,7 +137,7 @@ fn a_kept_pop_still_canonicalizes_the_destination_in_place() {
 #[test]
 fn a_page_return_is_not_a_kept_sheet_pop() {
     let mut world = World::at(LIST);
-    let path = world.history.shown(UNCLEAN_SHEET, true).expect("kept page returns");
+    let path = world.history.shown(LEGACY_SHEET, true).expect("kept page returns");
     let Draw { entry, checkpoint, scroll, effects } = world.report(Report::Returned { path });
     assert_eq!(entry, Some(Entry::Show { path: SHEET.into(), replace: true, keep: false }));
     assert_eq!((checkpoint, scroll), (None, None));

@@ -3,8 +3,8 @@ use super::*;
 use jig_client::{Down, UnlinkedRequest, Up, Watchable};
 use skein_ui_web::page::Event as Native;
 
-const PATH: &[u8] = b"/projects/7/tasks";
-const SELECTED: &[u8] = b"/projects/7/tasks?task=19";
+const PATH: &[u8] = b"/projects/7/tasks?kind=alpha&state=running&order=recent";
+const SELECTED: &[u8] = b"/projects/7/tasks/19?kind=alpha&state=running&order=recent";
 const ROW: &[u8] = b"Task 19, untitled";
 
 fn deliver(host: &mut Host, watch: Token, value: c::Delivery) {
@@ -101,7 +101,7 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
     assert_eq!(host.href(row_id).as_deref(), Some(SELECTED));
     let (node_id, act) = page.act(Native::Click { node: row_id, modifier: false }, &mut ops).expect("press real row");
     let duty = host.report(Report::Act { node: node_id, act });
-    assert_eq!(duty.show.as_ref().map(|(path, _)| path.as_ref()), Some(SELECTED));
+    assert_eq!(duty.show.as_ref().map(|(path, replace)| (path.as_ref(), *replace)), Some((SELECTED, false)));
     page.apply(&build(&mut host), &mut ops);
     let dialog = node(&host, Role::Dialog, b"Task 19");
     assert!(page.html().contains("closedby=\"any\""));
@@ -114,7 +114,7 @@ fn tasks_native_cancel_recloses_the_addressed_sheet_without_reopening_the_census
     assert_eq!(node_id, node(&host, Role::Button, b"Close task sheet"));
     assert!(!ops.iter().any(|op| matches!(op, Op::Remove { .. })));
     let duty = host.report(Report::Act { node: node_id, act });
-    assert_eq!(duty.show.as_ref().map(|(path, _)| path.as_ref()), Some(PATH));
+    assert_eq!(duty.show.as_ref().map(|(path, replace)| (path.as_ref(), *replace)), Some((PATH, false)));
     page.apply(&build(&mut host), &mut ops);
     assert!(!page.html().contains("<dialog"));
     assert_eq!(node(&host, Role::Link, ROW), row_id);

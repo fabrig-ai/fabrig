@@ -1327,9 +1327,13 @@ fn step_with_approvals(
                 Address::Waits { filter, .. } => {
                     out.push(Request::Show { address: Address::Waits { project, filter: *filter } });
                 }
-                Address::Tasks { project: current, task } => {
-                    let task = if *current == project { *task } else { None };
-                    out.push(Request::Show { address: Address::Tasks { project, task } });
+                Address::Tasks { project: current, .. } => {
+                    let address = if *current == project {
+                        pages.address.clone()
+                    } else {
+                        Address::Tasks { project, task: None, view: crate::address::TasksView::all() }
+                    };
+                    out.push(Request::Show { address });
                 }
                 Address::Goals { .. } => {
                     out.push(Request::Show { address: Address::Goals { project, filter: crate::GoalsFilter::All } });
@@ -1504,7 +1508,7 @@ fn step_with_approvals(
     }
     if link == Link::Live
         && pages.task_sheet.is_none()
-        && let Address::Tasks { project, task: Some(number) } = pages.address
+        && let Address::Tasks { project, task: Some(number), .. } = pages.address
     {
         select_task(pages, env, project, number, out);
     }

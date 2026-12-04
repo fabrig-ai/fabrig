@@ -59,7 +59,9 @@ impl World {
     }
 
     fn go(&mut self, project: u32, task: Option<u64>) -> Queue<Request> {
-        self.event(Event::Went { place: Place::Address(Address::Tasks { project, task }) })
+        self.event(Event::Went {
+            place: Place::Address(Address::Tasks { project, task, view: d::address::TasksView::all() }),
+        })
     }
 
     fn open(&mut self, project: u32, released: Option<Watches>) -> Watches {

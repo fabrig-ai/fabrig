@@ -103,7 +103,7 @@ fn head(b: &mut Builder, view: &Census<'_>, task: Option<&c::Task>, number: u64,
         text(b, Role::Text, look::TASKS_KIND, name);
     }
     let close = w.say(Word::TasksCloseSheet, &[]);
-    button(b, bindings, &close, Act::Go { address: Address::Tasks { project: view.project, task: None } });
+    button(b, bindings, &close, Act::Go { address: view.address(None) });
     b.shortcut(Shortcut::ESCAPE);
     if w.shell == Shell::Browser {
         w.text(b, Word::TasksCross, &[]);

@@ -15,6 +15,7 @@ use skein_lib::{Map, bytes::copy_of};
 use skein_ui::{Builder, Key, Role, Run, State, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
+    address::TasksView,
     pages::{
         Act,
         tasks::{self, Phase, RowsState, Tasks},
@@ -26,9 +27,10 @@ const PHASES: [Phase; 7] =
 
 pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &Times) {
     let Some(census) = root.pages().tasks() else { return };
-    let view = Census { tasks: census, words, me: root.pages().me(root.client()), project };
+    let Address::Tasks { task, view: addressed, .. } = root.pages().address() else { return };
+    let view = Census { tasks: census, words, me: root.pages().me(root.client()), project, addressed };
     view.list(b, bindings);
-    if let Address::Tasks { task: Some(number), .. } = root.pages().address() {
+    if let Some(number) = task {
         sheet::draw(b, &view, root.pages().task_sheet(), *number, bindings, times);
     }
 }
@@ -38,9 +40,14 @@ struct Census<'a> {
     words: &'a Words,
     me: Option<&'a c::Me>,
     project: u32,
+    addressed: &'a TasksView,
 }
 
 impl Census<'_> {
+    fn address(&self, task: Option<u64>) -> Address {
+        Address::Tasks { project: self.project, task, view: self.addressed.clone() }
+    }
+
     fn list(&self, b: &mut Builder, bindings: &mut Bindings) {
         b.open(Role::Main);
         b.style(look::MAIN);
@@ -211,7 +218,7 @@ impl Census<'_> {
         let title = facts::title(self, &row.chip);
         b.open(Role::Item);
         b.key(key(123, u64::from(self.project), task));
-        let to = bindings.insert(Act::Go { address: Address::Tasks { project: self.project, task: Some(task) } });
+        let to = bindings.insert(Act::Go { address: self.address(Some(task)) });
         bindings::link(b, &title.words, to);
         b.style(look::TASKS_ROW);
         b.open(Role::Slot);

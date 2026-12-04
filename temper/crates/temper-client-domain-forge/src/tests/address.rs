@@ -1,6 +1,8 @@
 use crate::address::{
-    Address, ChatsFilter, Filter, GoalsFilter, Kind, ModelWay, Place, Step, WayKind, WorkFilter, parse, print,
+    Address, ChatsFilter, Filter, GoalsFilter, Kind, ModelWay, Place, Step, TasksOrder, TasksView, WayKind, WorkFilter,
+    parse, print, tasks_kind_cmp,
 };
+use jig_domain_contract::summary::Phase;
 
 #[test]
 fn each_page_round_trips_through_its_path() {
@@ -650,16 +652,64 @@ fn waits_drops_bad_query_fields_without_dropping_valid_ones() {
 }
 
 #[test]
-fn tasks_address_prints_only_its_first_valid_task() {
+fn tasks_address_alias_takes_the_first_valid_task_and_the_path_wins() {
     for (input, task, canonical) in [
         (b"/projects/2/tasks".as_slice(), None, b"/projects/2/tasks".as_slice()),
-        (b"/projects/2/tasks?task=19", Some(19), b"/projects/2/tasks?task=19"),
-        (b"/projects/2/tasks?kind=job&task=019&task=18446744073709551616", None, b"/projects/2/tasks"),
-        (b"/projects/2/tasks?task=no&other=1&task=19&task=20", Some(19), b"/projects/2/tasks?task=19"),
+        (b"/projects/2/tasks?task=19", Some(19), b"/projects/2/tasks/19"),
+        (b"/projects/2/tasks?task=019&task=18446744073709551616", None, b"/projects/2/tasks"),
+        (b"/projects/2/tasks?task=no&other=1&task=19&task=20", Some(19), b"/projects/2/tasks/19"),
+        (b"/projects/2/tasks/19?task=20", Some(19), b"/projects/2/tasks/19"),
+        (b"/projects/2/tasks/18446744073709551615/", Some(u64::MAX), b"/projects/2/tasks/18446744073709551615"),
     ] {
-        let address = Address::Tasks { project: 2, task };
+        let address = Address::Tasks { project: 2, task, view: TasksView::all() };
         assert_eq!(parse(input), Place::Address(address.clone()));
         assert_eq!(print(&address).as_ref(), canonical);
         assert_eq!(parse(canonical), Place::Address(address));
     }
+    for path in [
+        b"/projects/2/tasks/019?task=19".as_slice(),
+        b"/projects/2/tasks/18446744073709551616",
+        b"/projects/2/tasks/19/20",
+        b"/projects/4294967296/tasks/19",
+    ] {
+        assert_eq!(parse(path), Place::Missing, "{path:?}");
+    }
+}
+
+#[test]
+fn tasks_view_round_trips_picks_in_kind_and_state_order() {
+    let input =
+        b"/projects/2/tasks/41?kind=job&order=recent&state=running&kind=review%2fqa%20%26%2b%3d%25&state=stuck&kind=z";
+    let canonical =
+        b"/projects/2/tasks/41?kind=review%2Fqa%20%26%2B%3D%25&kind=z&kind=job&state=stuck&state=running&order=recent";
+    let view = TasksView {
+        kinds: Box::new([b"review/qa &+=%".as_slice().into(), b"z".as_slice().into(), b"job".as_slice().into()]),
+        states: Box::new([Phase::Stuck, Phase::Running]),
+        order: TasksOrder::Recent,
+    };
+    assert!(tasks_kind_cmp(b"review/qa &+=%", b"z").is_lt());
+    assert!(tasks_kind_cmp(b"z", b"job").is_lt());
+    let address = Address::Tasks { project: 2, task: Some(41), view };
+    assert_eq!(parse(input), Place::Address(address.clone()));
+    assert_eq!(print(&address).as_ref(), canonical);
+    assert_eq!(parse(canonical), Place::Address(address));
+}
+
+#[test]
+fn tasks_view_drops_unreadable_fields_and_takes_each_pick_once() {
+    let view = TasksView {
+        kinds: Box::new([b"alpha".as_slice().into()]),
+        states: Box::new([Phase::Waiting]),
+        order: TasksOrder::Kind,
+    };
+    let address = Address::Tasks { project: 2, task: None, view };
+    assert_eq!(
+        parse(b"/projects/2/tasks?kind=&kind=%&kind=%2&kind=%XZ&unknown=1&state=waiting&kind=alpha&order=no&state=live&kind=%61lpha&state=waiting&order=kind&order=recent"),
+        Place::Address(address.clone())
+    );
+    assert_eq!(print(&address).as_ref(), b"/projects/2/tasks?kind=alpha&state=waiting&order=kind");
+    assert_eq!(
+        parse(b"/projects/2/tasks?kind=&kind=%&state=live&order=state&extra=1"),
+        Place::Address(Address::Tasks { project: 2, task: None, view: TasksView::all() })
+    );
 }

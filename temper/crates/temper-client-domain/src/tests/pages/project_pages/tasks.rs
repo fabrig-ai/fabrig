@@ -2,7 +2,11 @@
 use super::{OTHER, fixtures, two_projects};
 use crate::{
     Action, Address, Domain, Event, Place, Request, WorkFilter,
-    pages::{Act, tasks::RowsState},
+    address::{TasksOrder, TasksView},
+    pages::{
+        Act,
+        tasks::{Phase, RowsState},
+    },
 };
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Duration, List, Queue, Time, Token, Wall};
@@ -11,6 +15,15 @@ const PROJECT: u32 = fixtures::PROJECT;
 const PACE: u64 = 2_000_000_000;
 // The watch can be cut earlier by the peer than this receiving bound.
 const ROWS: u32 = 16;
+
+fn picked_task_address(task: Option<u64>) -> Address {
+    let view = TasksView {
+        kinds: Box::new([b"job".as_slice().into()]),
+        states: Box::new([Phase::Queued, Phase::Closing]),
+        order: TasksOrder::Recent,
+    };
+    Address::Tasks { project: PROJECT, task, view }
+}
 
 struct World {
     root: Domain,
@@ -60,7 +73,12 @@ impl World {
     }
 
     fn open(&mut self, project: u32) -> (Token, Token) {
-        let out = self.go(Address::Tasks { project, task: None });
+        self.open_at(project, Address::Tasks { project, task: None, view: TasksView::all() })
+    }
+
+    fn open_at(&mut self, project: u32, address: Address) -> (Token, Token) {
+        let out = self.go(address.clone());
+        assert_eq!(self.root.pages().address(), &address);
         let mut summary = None;
         let mut list = None;
         for request in &out {
@@ -233,7 +251,7 @@ fn whole_tasks_window_keeps_phase_clock_filter_and_watches_across_sheet_addresse
         assert!(reads(&out).is_empty(), "Home and Work have no live-phase census reads");
         assert!(f.root.pages().tasks().is_none());
     }
-    let (counts, watch) = f.open(PROJECT);
+    let (counts, watch) = f.open_at(PROJECT, picked_task_address(None));
     let mut all = rows(PROJECT, 1..3);
     let mut procedure = line(PROJECT, 3);
     procedure.chip.executor = c::ChipExecutor::Procedure { connector: 1, kind: 2 };
@@ -251,15 +269,21 @@ fn whole_tasks_window_keeps_phase_clock_filter_and_watches_across_sheet_addresse
     );
     let kind = Some(b"job".as_slice().into());
     f.step(Event::Act { action: Action::Pages(Act::TasksKind { kind }) });
-    for event in [
-        Event::Went { place: Place::Address(Address::Tasks { project: PROJECT, task: Some(19) }) },
-        Event::Returned { place: Place::Address(Address::Tasks { project: PROJECT, task: None }) },
+    for (address, returned) in [
+        (Address::Tasks { project: PROJECT, task: None, view: TasksView::all() }, false),
+        (picked_task_address(Some(19)), false),
+        (picked_task_address(None), true),
     ] {
-        let out = f.step(event);
+        let place = Place::Address(address.clone());
+        let out = f.step(if returned { Event::Returned { place } } else { Event::Went { place } });
+        assert_eq!(f.root.pages().address(), &address);
         assert!(reads(&out).is_empty());
         for request in &out {
-            if let Some(Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }) = down(request) {
-                assert!(query.label.is_some(), "do not reopen the census watch on the same page");
+            if let Some(Down::Open { subject: Watchable::Jig(subject), .. }) = down(request) {
+                assert_ne!(subject, &c::Subject::Summary { project: PROJECT }, "do not reopen the summary watch");
+                if let c::Subject::Tasks { query, .. } = subject {
+                    assert!(query.label.is_some(), "do not reopen the census watch on the same page");
+                }
             }
             if let Some(Down::Close { watch: closed }) = down(request) {
                 assert!(*closed != watch && *closed != counts, "the same page keeps its watches");
@@ -295,7 +319,7 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
     let (counts, watch) = f.open(PROJECT);
     f.deliver(counts, summary(2));
     let old = one_read(&f.window(watch, rows(PROJECT, 1..3), true), PROJECT, c::PhaseClass::Working, None);
-    f.go(Address::Tasks { project: PROJECT, task: Some(19) });
+    f.go(picked_task_address(Some(19)));
     f.step(Event::Act { action: Action::Pages(Act::TasksKind { kind: Some(b"job".as_slice().into()) }) });
     let out = f.step(Event::Act { action: Action::Pages(Act::Project { project: OTHER }) });
     let mut shown = None;
@@ -304,8 +328,9 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
             shown = Some(address);
         }
     }
-    assert_eq!(shown, Some(&Address::Tasks { project: OTHER, task: None }));
-    let out = f.go(Address::Tasks { project: OTHER, task: None });
+    let address = Address::Tasks { project: OTHER, task: None, view: TasksView::all() };
+    assert_eq!(shown, Some(&address));
+    let out = f.go(address);
     let mut released = 0_u32;
     let mut next = None;
     for request in &out {

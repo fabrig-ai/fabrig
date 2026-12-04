@@ -6,8 +6,9 @@ use skein_ui::{Act as Press, NodeId, Role, Tree};
 use temper_client_domain::{self as d, Address, Event, Place, Request};
 use temper_fixtures::first_run as run;
 
-const LIST: Address = Address::Tasks { project: f::PROJECT, task: None };
-const SELECTED: Address = Address::Tasks { project: f::PROJECT, task: Some(19) };
+fn tasks_address(task: Option<u64>) -> Address {
+    Address::Tasks { project: f::PROJECT, task, view: d::address::TasksView::all() }
+}
 const CLOSE: &[u8] = b"Close: settle the branch before it lands";
 const UNTITLED: &[u8] = b"Task 19, untitled";
 const STUCK: &[u8] = b"Two are stuck.";
@@ -259,7 +260,7 @@ fn tasks_close_job_uses_its_goal_through_the_change_requester() {
 #[test]
 fn tasks_draws_a_keyed_job_last_census_and_reveals_stuck_through_a_filter() {
     let mut w = World::new();
-    let (list, counts) = handles(&w.go(LIST));
+    let (list, counts) = handles(&w.go(tasks_address(None)));
     let mut alpha = row(8, b"First agent", b"alpha", running());
     let zebra = row(6, b"Other agent", b"zebra", running());
     let job = row(4, b"", b"job", running());
@@ -375,7 +376,7 @@ fn page(rows: &[c::DecodedActivityLine], before: Option<c::Cursor>) -> c::ReadRe
 #[test]
 fn tasks_census_never_shows_spend_and_the_sheet_shows_it_with_budgets_on() {
     let (mut w, me) = World::with_me();
-    let opened = w.go(SELECTED);
+    let opened = w.go(tasks_address(Some(19)));
     let (list, _) = handles(&opened);
     let watch = sheet_watch(&opened);
     let mut line = row(19, b"Check release", b"job", running());
@@ -419,7 +420,7 @@ fn tasks_sheet_draws_only_committed_calls_in_order_and_keeps_its_log_on_earlier(
     let oldest = activity(15, b"", &[run::call(5, b"plan", b"release", Some(b"Planned."))]);
     // These three calls can coexist; paging one further turn drops the newer edge.
     w.env.limits.window_bytes = Some(last.weight().saturating_add(middle.weight()).saturating_add(first.weight()));
-    let watch = sheet_watch(&w.go(SELECTED));
+    let watch = sheet_watch(&w.go(tasks_address(Some(19))));
     let read = take_read(
         &w.deliver(watch, c::Delivery::Task(Box::new(document(false)))),
         &c::Read::Activity { task: 19, before: None },
@@ -521,9 +522,9 @@ fn log_id(tree: &Tree) -> NodeId {
 fn tasks_job_sheet_keeps_the_ending_when_its_row_leaves_and_never_guesses_a_result() {
     for available in [true, false] {
         let mut w = World::new();
-        let (list, _) = handles(&w.go(LIST));
+        let (list, _) = handles(&w.go(tasks_address(None)));
         w.window(list, &[row(19, b"", b"job", running())]);
-        let watch = sheet_watch(&w.go(SELECTED));
+        let watch = sheet_watch(&w.go(tasks_address(Some(19))));
         let mut task = document(true);
         task.budget.deadline = Some(Wall::from_nanos(900 * SECOND));
         let out = w.deliver(watch, c::Delivery::Task(Box::new(task.clone())));

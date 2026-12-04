@@ -1,6 +1,6 @@
 //! The census shortens the same account that the task's held card reads
 //! (temper/docs/design/domain/forge/change/repairs-releases.md, 2).
-use super::{Bindings, Census, Phase};
+use super::{Bindings, Census, Phase, TasksView};
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
 use skein_ui::Builder;
@@ -25,7 +25,7 @@ fn a_forge_hold_account_keeps_its_cause_in_short_reads_and_its_details_on_the_ta
             "the close check refused the goal's branch at 030303030303; every failure its result names, in the check's order: test private::close_failure.…",
         ),
     ];
-    let root = f::root_for(Address::Tasks { project: f::PROJECT, task: None });
+    let root = f::root_for(Address::Tasks { project: f::PROJECT, task: None, view: TasksView::all() });
     let tasks = root.pages().tasks().expect("Tasks census");
     let limits = f::tree_limits();
     for (account, short, row_words) in rows {
@@ -45,7 +45,8 @@ fn a_forge_hold_account_keeps_its_cause_in_short_reads_and_its_details_on_the_ta
             crate::cards::proposal(&mut b, &page, &words, f::domain_limits().client.domain.rows, c::Budgets::On);
             assert!(f::has_text_run(&b.finish(), account), "full diagnostic and recovery account");
 
-            let census = Census { tasks, words: &words, me: None, project: f::PROJECT };
+            let addressed = TasksView::all();
+            let census = Census { tasks, words: &words, me: None, project: f::PROJECT, addressed: &addressed };
             let mut b = Builder::new(&limits);
             let mut bindings = Bindings::new(limits.bindings);
             census.row(&mut b, &mut bindings, b"agent", &row, Phase::Stuck);

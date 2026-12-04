@@ -2,6 +2,9 @@
 use alloc::boxed::Box;
 use jig_client::contract::WaitKind;
 use skein_lib::{Decimal, Writer, bytes::concat};
+
+mod tasks;
+pub use tasks::{TASKS_STATES, TasksOrder, TasksView, tasks_kind_cmp, tasks_state_name};
 /// Jig's raw authorization query ceiling, shared with its wire codec.
 pub const QUERY_BYTES: u32 = jig_client_protocol_wire::CEILINGS.authorize_query;
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,7 +20,7 @@ pub enum Address {
     Chat { task: u64 },
     Talk { project: u32, task: u64 },
     Task { task: u64 },
-    Tasks { project: u32, task: Option<u64> },
+    Tasks { project: u32, task: Option<u64>, view: TasksView },
     Home { project: u32 },
     AllHome,
     Goals { project: u32, filter: GoalsFilter },
@@ -187,17 +190,7 @@ pub fn print(address: &Address) -> Box<[u8]> {
         Address::Task { task } => (b"tasks".as_slice(), Some(*task), b"".as_slice()),
         Address::Home { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"".as_slice()),
         Address::Work { project, .. } => (b"projects".as_slice(), Some(u64::from(*project)), b"work".as_slice()),
-        Address::Tasks { project, task: Some(task) } => {
-            return concat(&[
-                b"/projects/",
-                Decimal::of(u64::from(*project)).as_bytes(),
-                b"/tasks?task=",
-                Decimal::of(*task).as_bytes(),
-            ]);
-        }
-        Address::Tasks { project, task: None } => {
-            (b"projects".as_slice(), Some(u64::from(*project)), b"tasks".as_slice())
-        }
+        Address::Tasks { project, task, view } => return tasks::print(*project, *task, view),
         Address::Goals { project, .. } => (b"projects".as_slice(), Some(u64::from(*project)), b"goals".as_slice()),
         Address::Team { project, role: Some(role) } => {
             return concat(&[
@@ -345,7 +338,14 @@ pub fn parse(path: &[u8]) -> Place {
         }
         (b"projects", _, b"tasks") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Tasks { project, task: number_field(fields, b"task=") }
+            Address::Tasks { project, task: number_field(fields, b"task="), view: tasks::parse(fields) }
+        }
+        (b"projects", _, tail) if tail.starts_with(b"tasks/") => {
+            let Some(project) = project_decimal(number) else { return Place::Missing };
+            let Some(task) = decimal(tail.strip_prefix(b"tasks/").expect("tasks prefix")) else {
+                return Place::Missing;
+            };
+            Address::Tasks { project, task: Some(task), view: tasks::parse(fields) }
         }
         (b"projects", _, b"goals") => {
             let Some(project) = project_decimal(number) else { return Place::Missing };
