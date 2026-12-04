@@ -302,7 +302,7 @@ fn limits_take_each_bound_from_its_source_field() {
     let reach = v1::Reach {
         kind: v1::ReachKind::Implementation,
         class: v1::ReachClass::MustAsk,
-        reason: v1::ReachReason::Set(v1::ReachSet { number: SETS }),
+        reason: v1::ReachReason::Set(v1::ReachSet { number: SETS, name: Box::default() }),
         under: u8::try_from(ITEMS).expect("item number"),
         sets: 0b11_1111,
         matched: 0b10_0101,
@@ -2091,7 +2091,7 @@ fn dismiss_and_dismissals_round_trip() {
     for what in [
         v1::PersonFact::KeepAsking(v1::KeepAsking {
             project: u32::MAX,
-            subject: v1::ClassSubject::Set(v1::ReachSet { number: u8::MAX }),
+            subject: v1::ClassSubject::Set(v1::ReachSet { number: u8::MAX, name: Box::default() }),
             at: u64::MAX,
         }),
         v1::PersonFact::ToBegin(v1::ToBegin { project: u32::MAX }),

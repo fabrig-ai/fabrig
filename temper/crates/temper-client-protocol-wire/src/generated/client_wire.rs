@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x1c, 0x69, 0x80, 0x37, 0xb8, 0x13, 0xb3, 0x13, 0x44, 0x6a, 0x02, 0xf4, 0x66, 0x4d, 0x63, 0xc1, 0x4c, 0xbc, 0xa6,
-    0xa6, 0xd2, 0x23, 0x06, 0x93, 0x7f, 0x3d, 0x1b, 0x8f, 0xd6, 0x4c, 0x0d, 0x28,
+    0x3d, 0x50, 0x18, 0xbb, 0x81, 0x35, 0x4f, 0xdc, 0x2e, 0x15, 0xc4, 0x72, 0x72, 0xb0, 0xca, 0xeb, 0xba, 0xaa, 0x11,
+    0x30, 0xa5, 0xda, 0xdb, 0x07, 0xd9, 0xac, 0x6d, 0x5f, 0x6d, 0xa7, 0xaf, 0xe6,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -53,6 +53,7 @@ pub struct Limits {
     pub follow_need_words: u32,
     pub approvals_rows: u32,
     pub approvals_follows: u32,
+    pub reach_set_name: u32,
     pub dismissals_dismissed: u32,
     pub aways_rows: u32,
     pub change_from_title: u32,
@@ -530,6 +531,7 @@ pub const CEILINGS: Limits = Limits {
     follow_need_words: 512,
     approvals_rows: 32,
     approvals_follows: 8,
+    reach_set_name: 32,
     dismissals_dismissed: 8_192,
     aways_rows: 1_024,
     change_from_title: 256,
@@ -1007,6 +1009,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "follow_need_words",
     "approvals_rows",
     "approvals_follows",
+    "reach_set_name",
     "dismissals_dismissed",
     "aways_rows",
     "change_from_title",
@@ -1488,6 +1491,7 @@ impl Limits {
             self.follow_need_words,
             self.approvals_rows,
             self.approvals_follows,
+            self.reach_set_name,
             self.dismissals_dismissed,
             self.aways_rows,
             self.change_from_title,
@@ -1970,6 +1974,7 @@ impl Limits {
             follow_need_words: self.follow_need_words.min(most),
             approvals_rows: self.approvals_rows.min(most),
             approvals_follows: self.approvals_follows.min(most),
+            reach_set_name: self.reach_set_name.min(most),
             dismissals_dismissed: self.dismissals_dismissed.min(most),
             aways_rows: self.aways_rows.min(most),
             change_from_title: self.change_from_title.min(most),
@@ -2460,6 +2465,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FOLLOW_NEED_WORDS,
     paths::APPROVALS_ROWS,
     paths::APPROVALS_FOLLOWS,
+    paths::REACH_SET_NAME,
     paths::DISMISSALS_DISMISSED,
     paths::AWAYS_ROWS,
     paths::CHANGE_FROM_TITLE,
@@ -3068,6 +3074,7 @@ pub mod paths {
     pub const REACH_KIND_TAG: Path = Path::new("ReachKind (tag)");
     pub const REACH_CLASS_TAG: Path = Path::new("ReachClass (tag)");
     pub const REACH_SET_NUMBER: Path = Path::new("ReachSet.number");
+    pub const REACH_SET_NAME: Path = Path::new("ReachSet.name");
     pub const REACH_SET_TAIL: Path = Path::new("ReachSet (tail)");
     pub const REACH_KIND_OF_KIND: Path = Path::new("ReachKindOf.kind");
     pub const REACH_KIND_OF_TAIL: Path = Path::new("ReachKindOf (tail)");
@@ -7927,17 +7934,19 @@ impl Record for ReachClass {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReachSet {
     pub number: u8,
+    pub name: Box<[u8]>,
 }
 
 // Record: ReachSet.
 impl ReachSet {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, reach_set_name) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 5;
 }
 
 impl Record for ReachSet {
@@ -7963,12 +7972,14 @@ impl Record for ReachSet {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U8, &self.number, limits, out, paths::REACH_SET_NUMBER)?;
+        field::write(field::Bytes { limit: limits.reach_set_name.min(CEILINGS.reach_set_name) }, &self.name, limits, out, paths::REACH_SET_NAME)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             number: field::read(field::U8, limits, reader, paths::REACH_SET_NUMBER)?,
+            name: field::read(field::Bytes { limit: limits.reach_set_name.min(CEILINGS.reach_set_name) }, limits, reader, paths::REACH_SET_NAME)?,
         })
     }
 }
@@ -8039,7 +8050,7 @@ impl ClassSubject {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for ClassSubject {
@@ -8210,7 +8221,7 @@ impl KeepAsking {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 14;
+    pub const ENCODED_AT_ZERO: u64 = 18;
 }
 
 impl Record for KeepAsking {
@@ -8486,7 +8497,7 @@ impl ReachReason {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for ReachReason {
@@ -8555,7 +8566,7 @@ impl Reach {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
+    pub const ENCODED_AT_ZERO: u64 = 12;
 }
 
 impl Record for Reach {
@@ -9167,7 +9178,7 @@ impl Decision {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 105;
+    pub const ENCODED_AT_ZERO: u64 = 109;
 }
 
 impl Record for Decision {
@@ -9251,7 +9262,7 @@ impl Asked {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 60;
+    pub const ENCODED_AT_ZERO: u64 = 64;
 }
 
 impl Record for Asked {
@@ -42187,7 +42198,7 @@ impl ClassItem {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 13;
 }
 
 impl Record for ClassItem {
@@ -45400,6 +45411,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.follow_need_words,
     CEILINGS.approvals_rows,
     CEILINGS.approvals_follows,
+    CEILINGS.reach_set_name,
     CEILINGS.dismissals_dismissed,
     CEILINGS.aways_rows,
     CEILINGS.change_from_title,

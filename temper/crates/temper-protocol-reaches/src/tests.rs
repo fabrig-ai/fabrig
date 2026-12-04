@@ -3,6 +3,7 @@
 #![expect(clippy::disallowed_types, reason = "ordinary table fixtures collect named rows")]
 #![expect(clippy::disallowed_macros, reason = "ordinary table fixtures use bounded vectors")]
 mod drift;
+use super::record::set_name;
 use super::*;
 use alloc::{vec, vec::Vec};
 use temper_client_protocol_wire::v1::Record;
@@ -172,11 +173,11 @@ fn stocks_and_away_follow_the_way() {
     }
     for (reason, good) in [
         (Reason::Kind, true),
-        (Reason::Set(1), true),
-        (Reason::Set(6), true),
+        (Reason::Set { number: 1, name: None }, true),
+        (Reason::Set { number: 6, name: None }, true),
         (Reason::Always, true),
-        (Reason::Set(0), false),
-        (Reason::Set(7), false),
+        (Reason::Set { number: 0, name: None }, false),
+        (Reason::Set { number: 7, name: None }, false),
     ] {
         let reach =
             Reach { kind: Kind::Findings, class: Class::MustAsk, reason, under: 20, sets: 63, matched: 33, away: true };
@@ -278,6 +279,34 @@ fn check_names_wrong_subject_and_duplicate_act() {
 }
 
 #[test]
+fn a_reach_round_trips_its_set_name_or_defaults_to_none() {
+    use temper_client_protocol_wire::v1;
+    for (spelling, name) in [
+        (b"schemas".as_slice(), skein_lib::Name::new(b"schemas", skein_lib::Grammar::LowercaseDigitsHyphen)),
+        (b"".as_slice(), None),
+        (b"9-schemas".as_slice(), None),
+        (b"Bad name".as_slice(), None),
+    ] {
+        let reach = Reach {
+            kind: Kind::Tests,
+            class: Class::MustAsk,
+            reason: Reason::Set { number: 2, name },
+            under: 0,
+            sets: 2,
+            matched: 1,
+            away: true,
+        };
+        let mut record = reach_record(&reach);
+        assert_eq!(reach_from(&record), Some(reach));
+        record.reason = v1::ReachReason::Set(v1::ReachSet { number: 2, name: spelling.into() });
+        let mut writer = skein_lib::Writer::new(usize::try_from(record.measure(&v1::CEILINGS).unwrap()).unwrap());
+        record.write(&v1::CEILINGS, &mut writer).unwrap();
+        let decoded = v1::Reach::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&writer.finish())).unwrap();
+        assert_eq!(reach_from(&decoded), Some(reach), "{spelling:?}");
+    }
+}
+
+#[test]
 fn judgement_uses_the_strictest_subject() {
     let paths: Box<[Box<[u8]>]> = [Box::from(b"src/a".as_slice())].into();
     let base = ask(&paths);
@@ -315,20 +344,30 @@ fn judgement_uses_the_strictest_subject() {
     }
     rows.extend([
         ("missing kind", Classes::default(), base, (Class::MustAsk, Reason::Kind, 0, 0, 0, false)),
-        ("set stricter", table(&kinds.items, &sets[..1]), base, (Class::MustAsk, Reason::Set(4), 0, 8, 1, false)),
+        (
+            "set stricter",
+            table(&kinds.items, &sets[..1]),
+            base,
+            (Class::MustAsk, Reason::Set { number: 4, name: set_name(b"core") }, 0, 8, 1, false),
+        ),
         (
             "several matched patterns",
             table(&kinds.items, &[set(4, &[b"other/**", b"src/**", b"src/*"])]),
             base,
-            (Class::MustAsk, Reason::Set(4), 0, 8, 6, false),
+            (Class::MustAsk, Reason::Set { number: 4, name: set_name(b"core") }, 0, 8, 6, false),
         ),
         (
             "worded set asks",
             table(&[own(Kind::Wording, Class::Decide), item(Subject::Set(4), b"safe", Class::Ask)], &sets[..1]),
             Ask { under: 2, ..base },
-            (Class::Ask, Reason::Set(4), 2, 8, 1, false),
+            (Class::Ask, Reason::Set { number: 4, name: set_name(b"core") }, 2, 8, 1, false),
         ),
-        ("set tie lowest number", table(&kinds.items, &sets), base, (Class::MustAsk, Reason::Set(2), 0, 10, 1, false)),
+        (
+            "set tie lowest number",
+            table(&kinds.items, &sets),
+            base,
+            (Class::MustAsk, Reason::Set { number: 2, name: set_name(b"core") }, 0, 10, 1, false),
+        ),
         ("kind wins tie", table(&[], &sets), base, (Class::MustAsk, Reason::Kind, 0, 10, 0, false)),
         (
             "set less strict",
@@ -395,7 +434,7 @@ fn judgement_uses_the_strictest_subject() {
             "always existing set",
             table(&kinds.items, &sets[..1]),
             Ask { always: true, ..base },
-            (Class::MustAsk, Reason::Set(4), 0, 8, 1, false),
+            (Class::MustAsk, Reason::Set { number: 4, name: set_name(b"core") }, 0, 8, 1, false),
         ),
         (
             "first own item on unchecked table",

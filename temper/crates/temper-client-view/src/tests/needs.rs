@@ -415,8 +415,8 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         }
     }
     cases.extend([
-        (Reach { reason: Reason::Set(1), ..base }, true, "Reached you because it changes the protocol core, which asks you unless you’re away.".into()),
-        (Reach { reason: Reason::Set(1), ..base }, false, "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into()),
+        (Reach { reason: Reason::Set { number: 1, name: None }, ..base }, true, "Reached you because it changes the protocol core, which asks you unless you’re away.".into()),
+        (Reach { reason: Reason::Set { number: 1, name: None }, ..base }, false, "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into()),
         (Reach { under: 1, ..base }, true, "Reached you because it is an implementation choice under “small repairs”, which asks you unless you’re away.".into()),
         (Reach { reason: Reason::Always, ..base }, true, "Reached you because its goal always asks you.".into()),
     ]);

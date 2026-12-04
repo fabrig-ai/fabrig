@@ -35,12 +35,12 @@ pub fn judge(classes: &Classes, ask: &Ask<'_>) -> Reach {
             reach.under = under;
         }
         let lower = match reach.reason {
-            Reason::Set(number) => set.number < number,
+            Reason::Set { number, .. } => set.number < number,
             Reason::Kind | Reason::Always => false,
         };
         if class.strictness() > reach.class.strictness() || (class == reach.class && lower) {
             reach.class = class;
-            reach.reason = Reason::Set(set.number);
+            reach.reason = Reason::Set { number: set.number, name: crate::record::set_name(&set.name) };
             reach.matched = matched;
         }
     }

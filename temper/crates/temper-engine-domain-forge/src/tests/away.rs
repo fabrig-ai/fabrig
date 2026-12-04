@@ -3,7 +3,6 @@ use super::*;
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;
 use skein_lib::ReplyTo;
-use temper_client_protocol_wire::v1::Record;
 use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject};
 
 const PARTY: u64 = 7;
@@ -223,6 +222,122 @@ fn asked(mut row: Decided) -> Decided {
     row.why = Box::new([]);
     row
 }
+const PATH_CLASSES: &[u8] = b"offer = ['build']
+[defaults.reaches]
+wording = 'decide'
+dependency = 'must-ask'
+
+[[defaults.sets]]
+name = 'core'
+patterns = ['src/**']
+reaches = 'must-ask'
+";
+
+fn held_home(d: &mut Domain, files: Option<&[u8]>, read: bool) {
+    outputs(d, Event::Restore { record: Stored::Repository(Repository { project: PROJECT, ..adopted() }) });
+    if read {
+        let files = match files {
+            Some(text) => Box::from(
+                [DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: text.into() }].as_slice(),
+            ),
+            None => Box::default(),
+        };
+        outputs(
+            d,
+            Event::Restore {
+                record: Stored::DotTemperRevision(DotTemperRevision {
+                    project: PROJECT,
+                    number: 1,
+                    home: REPO,
+                    commit: Some([1; 32]),
+                    method: true,
+                    files,
+                    observed: 1,
+                    refused: None,
+                }),
+            },
+        );
+    }
+}
+
+fn core_set() -> Reason {
+    Reason::Set { number: 1, name: skein_lib::Name::new(b"core", skein_lib::Grammar::LowercaseDigitsHyphen) }
+}
+
+#[test]
+fn project_classes_follow_the_last_good_home() {
+    const DEFAULTS: &[u8] = b"offer = ['build']
+[defaults.reaches]
+tests = 'ask'
+
+[[defaults.sets]]
+name = 'floor'
+patterns = ['tools/**']
+
+[[defaults.sets]]
+name = 'schemas'
+patterns = ['schema/**']
+reaches = 'must-ask'
+
+[[defaults.sets]]
+name = 'docs'
+patterns = ['docs/**']
+reaches = 'decide'
+";
+    for (name, home, read, text) in [
+        ("no home", false, false, None),
+        ("no ways file", true, true, None),
+        ("unread home", true, false, None),
+        ("unread file", true, true, Some(b"not toml".as_slice())),
+        ("written defaults", true, true, Some(DEFAULTS)),
+    ] {
+        let mut d = domain();
+        if home {
+            held_home(&mut d, text, read);
+        }
+        let actual = d.project_classes(PROJECT);
+        match name {
+            "no home" | "no ways file" => assert_eq!(actual, Classes::stock(), "{name}"),
+            "unread home" | "unread file" => {
+                assert_eq!(actual, Classes::default(), "{name}");
+                let expected = reach(Kind::Implementation, Class::MustAsk, false, Reason::Kind);
+                assert_eq!(
+                    decide(&mut d, NOW, call(Kind::Implementation)).last(),
+                    Some(&reply(None, Some(expected))),
+                    "{name}"
+                );
+            }
+            "written defaults" => {
+                assert_eq!(actual.class_of(Subject::Kind(Kind::Tests)), Class::Ask);
+                assert_eq!(actual.class_of(Subject::Kind(Kind::Wording)), Class::MustAsk);
+                assert_eq!(
+                    actual.sets.as_ref(),
+                    [
+                        PathSet {
+                            number: 2,
+                            name: b"schemas".as_slice().into(),
+                            patterns: Box::new([b"schema/**".as_slice().into()])
+                        },
+                        PathSet {
+                            number: 3,
+                            name: b"docs".as_slice().into(),
+                            patterns: Box::new([b"docs/**".as_slice().into()])
+                        },
+                    ]
+                );
+                assert_eq!(
+                    actual.items[7..],
+                    [
+                        Item { subject: Subject::Set(2), words: Box::default(), class: Class::MustAsk, act: None },
+                        Item { subject: Subject::Set(3), words: Box::default(), class: Class::Decide, act: None },
+                    ]
+                );
+            }
+            _ => unreachable!("table case"),
+        }
+    }
+}
+
 #[test]
 fn classes_judge_every_call_and_keep_its_reach() {
     for (kind, on, custom, class, reason) in [
@@ -232,60 +347,18 @@ fn classes_judge_every_call_and_keep_its_reach() {
         (Kind::Money, true, false, Class::Wait, Reason::Kind),
         (Kind::Other, true, false, Class::Wait, Reason::Kind),
         (Kind::Dependency, true, true, Class::MustAsk, Reason::Kind),
-        (Kind::Wording, true, true, Class::MustAsk, Reason::Set(1)),
+        (Kind::Wording, true, true, Class::MustAsk, core_set()),
     ] {
         let mut d = domain();
         if on {
             outputs(&mut d, Event::Restore { record: Stored::Away(away()) });
         }
         if custom {
-            let classes = Classes {
-                items: Box::new([
-                    Item {
-                        subject: Subject::Kind(Kind::Dependency),
-                        words: Box::new([]),
-                        class: Class::MustAsk,
-                        act: None,
-                    },
-                    Item {
-                        subject: Subject::Kind(Kind::Wording),
-                        words: Box::new([]),
-                        class: Class::Decide,
-                        act: None,
-                    },
-                    Item { subject: Subject::Set(1), words: Box::new([]), class: Class::MustAsk, act: None },
-                ]),
-                sets: Box::new([PathSet {
-                    number: 1,
-                    name: Box::from(b"Core".as_slice()),
-                    patterns: Box::new([Box::from(b"src/**".as_slice())]),
-                }]),
-            };
-            let size = temper_protocol_reaches::classes_record(&classes)
-                .unwrap()
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("within ceilings");
-            outputs(
-                &mut d,
-                Event::Restore {
-                    record: Stored::Setting(crate::settings::SettingRow {
-                        key: crate::settings::SettingKey {
-                            kind: 8,
-                            scope: PROJECT,
-                            number: 1,
-                            slot: crate::settings::SettingSlot::Change,
-                        },
-                        edit: crate::settings::Edit::Set(crate::settings::SizedValue {
-                            value: crate::settings::Value::Classes(classes),
-                            size,
-                        }),
-                    }),
-                },
-            );
+            held_home(&mut d, Some(PATH_CLASSES), true);
         }
         let mut call = call(kind);
         let mut reach = reach(kind, class, on, reason);
-        if reason == Reason::Set(1) {
+        if reason == core_set() {
             call.paths = Box::new([Box::from(b"src/lib.rs".as_slice())]);
             reach.sets = 1;
             reach.matched = 1;
@@ -305,38 +378,7 @@ fn classes_judge_every_call_and_keep_its_reach() {
         assert_eq!(d.decisions.get(&(PROJECT, 1)), Some(&row));
     }
 }
-fn classes_for_work_decisions(d: &mut Domain, set_class: Class) -> Classes {
-    // Seed the held classes directly: the settings validator does not admit Wait items.
-    let project = Classes {
-        items: Box::new([
-            Item { subject: Subject::Set(1), words: Box::new([]), class: set_class, act: None },
-            Item {
-                subject: Subject::Set(1),
-                words: b"read-only fixtures".as_slice().into(),
-                class: Class::Decide,
-                act: None,
-            },
-        ]),
-        sets: Box::new([PathSet {
-            number: 1,
-            name: b"Core".as_slice().into(),
-            patterns: Box::new([b"src/**".as_slice().into()]),
-        }]),
-    };
-    d.setting_rows
-        .insert(
-            crate::settings::SettingKey {
-                kind: 8,
-                scope: PROJECT,
-                number: 1,
-                slot: crate::settings::SettingSlot::Change,
-            },
-            crate::settings::Edit::Set(crate::settings::SizedValue {
-                value: crate::settings::Value::Classes(project),
-                size: 0,
-            }),
-        )
-        .expect("room for the project's classes");
+fn classes_for_work_decisions() -> Classes {
     let subject = Subject::Kind(Kind::Tests);
     Classes {
         items: Box::new([
@@ -348,8 +390,9 @@ fn classes_for_work_decisions(d: &mut Domain, set_class: Class) -> Classes {
     }
 }
 
-fn assert_work_decision(d: &mut Domain, set_class: Class, kind: Kind, paths_match: bool, under: u8, expected: Reach) {
-    let work = classes_for_work_decisions(d, set_class);
+fn assert_work_decision(d: &mut Domain, kind: Kind, paths_match: bool, under: u8, expected: Reach) {
+    held_home(d, Some(PATH_CLASSES), true);
+    let work = classes_for_work_decisions();
     let mut call = call(kind);
     call.under = under;
     if paths_match {
@@ -365,24 +408,24 @@ fn assert_work_decision(d: &mut Domain, set_class: Class, kind: Kind, paths_matc
 
 #[test]
 fn a_work_cannot_bypass_project_path_or_fixed_waits() {
-    let set = Reach { sets: 1, matched: 1, ..reach(Kind::Tests, Class::Wait, true, Reason::Set(1)) };
+    let set = Reach { sets: 1, matched: 1, ..reach(Kind::Tests, Class::MustAsk, true, core_set()) };
     for (kind, paths_match, expected) in
         [(Kind::Tests, true, set), (Kind::Money, false, reach(Kind::Money, Class::Wait, true, Reason::Kind))]
     {
         let mut d = with(&[Stored::Away(away())]);
-        assert_work_decision(&mut d, Class::Wait, kind, paths_match, 0, expected);
+        assert_work_decision(&mut d, kind, paths_match, 0, expected);
     }
 }
 
 #[test]
-fn a_project_set_narrow_owns_its_number_when_it_collides_with_a_work_kind_narrow() {
+fn under_names_a_work_kind_item_even_when_a_set_matches() {
     let ask = reach(Kind::Tests, Class::Ask, false, Reason::Kind);
     for (under, paths_match, expected) in [
-        (2, true, Reach { under: 2, sets: 1, ..ask }),
-        (2, false, ask),
+        (2, true, Reach { under: 2, sets: 1, matched: 1, class: Class::MustAsk, reason: core_set(), ..ask }),
+        (2, false, Reach { under: 2, class: Class::Decide, ..ask }),
         (3, false, Reach { under: 3, class: Class::Decide, ..ask }),
     ] {
-        assert_work_decision(&mut domain(), Class::MustAsk, Kind::Tests, paths_match, under, expected);
+        assert_work_decision(&mut domain(), Kind::Tests, paths_match, under, expected);
     }
 }
 

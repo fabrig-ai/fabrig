@@ -1,6 +1,7 @@
 //! Held landing rules (temper/docs/design/protocol/configuration/settings.md, 3;
 //! temper/docs/design/domain/forge/change/gates.md, 2).
 use super::*;
+use crate::change_way::WayPathRule;
 use crate::settings::{Asked, Edit, LandingRule, RuleApproval, RuleGate, SizedValue, Value};
 use fixtures::{CHANGE, HEAD, opening_row};
 use temper_engine_domain_forge_change as change;
@@ -673,8 +674,8 @@ fn approval_waits_are_live_changes_short_of_an_approval_at_their_last_head() {
 }
 
 #[test]
-fn approval_waits_name_only_the_rules_touched_sets() {
-    for (sets, expected) in [([1, 3].as_slice(), 1), ([].as_slice(), 0)] {
+fn approval_waits_keep_all_the_legacy_set_numbers() {
+    for (sets, expected) in [([1, 3].as_slice(), 0b0101), ([].as_slice(), 0)] {
         let (mut d, _) = fixture();
         let mut required = rule();
         required.sets = sets.into();
@@ -683,7 +684,7 @@ fn approval_waits_name_only_the_rules_touched_sets() {
         let row = d.changes.get_mut(&CHANGE).unwrap();
         row.pull = Some(1);
         row.change.state = change::State::First { head: HEAD, ready_since: env().wall };
-        d.keep_touched(CHANGE, Some(HEAD), Touched { sets: 1, way_rules: 0, whole: true });
+        d.keep_touched(CHANGE, Some(HEAD), touched(true));
         d.keep_review_facts(
             env().wall,
             CHANGE,
@@ -697,7 +698,7 @@ fn approval_waits_name_only_the_rules_touched_sets() {
         );
         let waits = d.approval_waits(env().wall, &LIMITS);
         assert_eq!(waits.len(), 1);
-        assert_eq!(waits[0].short[0].sets, expected, "rule {sets:?} touches set 1 alone");
+        assert_eq!(waits[0].short[0].sets, expected, "rule {sets:?} touches every set it names");
     }
 }
 
@@ -792,23 +793,15 @@ fn approval_waits_keep_the_heads_first_time_and_order() {
     assert!(d.review_since(CHANGE).is_none());
 }
 
-pub(super) fn set_path_class(d: &mut Domain, pattern: &[u8]) {
-    use skein_codec::Record as _;
-    use temper_protocol_reaches::{Classes, PathSet};
-    let mut classes = Classes::stock();
-    classes.sets =
-        Box::new([PathSet { number: 1, name: b"observed".as_slice().into(), patterns: Box::new([pattern.into()]) }]);
-    let size = temper_protocol_reaches::classes_record(&classes)
-        .unwrap()
-        .measure(&temper_client_protocol_wire::v1::CEILINGS)
-        .unwrap();
-    d.keep_settings(
-        &env(),
-        2,
-        None,
-        &[Asked { kind: 8, scope: 5, number: 1, edit: Edit::Set(SizedValue { size, value: Value::Classes(classes) }) }],
-        &mut Queue::uncapped(),
-    );
+pub(super) fn hold_way_path_rule(d: &mut Domain, pattern: &[u8]) {
+    let mut policy = way::policy();
+    policy.rules = Box::new([WayPathRule {
+        patterns: Box::new([pattern.into()]),
+        gates: Box::default(),
+        landing: policy.landing.clone(),
+        unless_only: false,
+    }]);
+    d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(policy));
 }
 
 pub(super) fn gather_rule_paths(
@@ -817,11 +810,7 @@ pub(super) fn gather_rule_paths(
     behind: bool,
 ) -> (Token, skein_forge::api::Op) {
     use skein_forge::api::{Answer, Op, Read};
-    set_path_class(d, b"docs/**");
-    let mut required = rule();
-    required.sets = Box::new([1]);
-    required.enforce = false;
-    keep(d, 5, 1, required);
+    hold_way_path_rule(d, b"docs/**");
     fixtures::step_change(d);
     fixtures::answer_next(d, Ok(Answer::Commit(HEAD)));
     fixtures::answer_next(d, Ok(Answer::Commit(fixtures::BASE)));
@@ -901,7 +890,7 @@ fn a_step_walks_its_own_edits_after_reviews() {
         }
         let result = d.change_touched(CHANGE);
         assert!(result.whole);
-        assert_eq!(result.sets & 1 != 0, touched);
+        assert_eq!(result.way_rules & 1 != 0, touched);
     }
 }
 
@@ -936,7 +925,7 @@ fn a_busy_tree_page_retries_without_discarding_earlier_pages() {
     }
     let result = d.change_touched(CHANGE);
     assert!(result.whole);
-    assert_eq!(result.sets & 1, 1, "the first page's docs entry was kept");
+    assert_eq!(result.way_rules & 1, 1, "the first page's docs entry was kept");
 }
 
 #[test]
@@ -970,13 +959,10 @@ fn fill_other_read_slots(d: &mut Domain) {
 }
 
 #[test]
-fn path_rules_select_merge_waits_gates_panels_and_approval_rows() {
-    use JudgeVerdict::{Met, Wait};
-    for (touched, covered) in [
-        (Touched { sets: 2, way_rules: 0, whole: true }, false),
-        (Touched { sets: 1, way_rules: 0, whole: true }, true),
-        (Touched::UNKNOWN, true),
-    ] {
+fn stored_sets_cover_every_change_of_the_branch() {
+    use JudgeVerdict::Wait;
+    for (path, whole) in [(Some(b"src/lib.rs".as_slice()), true), (Some(b"docs/a.md".as_slice()), true), (None, false)]
+    {
         let (mut d, mut evidence) = fixture();
         let mut required = rule();
         required.sets = Box::new([1]);
@@ -984,10 +970,17 @@ fn path_rules_select_merge_waits_gates_panels_and_approval_rows() {
         required.gates = Box::new([RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Exact }]);
         required.approvals = Box::new([RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]);
         keep(&mut d, 5, 1, required);
+        let copied = match path {
+            Some(path) => Some(Box::<[u8]>::from(path)),
+            None => None,
+        };
+        let row = d.change(CHANGE).unwrap();
+        assert!(!Domain::path_patterns(row, &mut skein_lib::Set::with_capacity(u32::MAX)));
+        let touched = Domain::touched_paths(row, copied.as_slice(), whole);
         evidence.touched = touched;
         evidence.contains_base = change::Status::Unknown;
-        assert_eq!(judged(&d, 5, &evidence, &[]), Some(if covered { Wait } else { Met }));
-        assert_eq!(judged(&d, 6, &evidence, &[]), Some(if covered { Wait } else { Met }));
+        assert_eq!(judged(&d, 5, &evidence, &[]), Some(Wait));
+        assert_eq!(judged(&d, 6, &evidence, &[]), Some(Wait));
         evidence.head = Some(fixtures::BASE);
         for requirement in [5, 6] {
             assert_eq!(
@@ -996,16 +989,16 @@ fn path_rules_select_merge_waits_gates_panels_and_approval_rows() {
                 "untouched evidence at another head cannot waive a rule"
             );
         }
-        assert_eq!(d.held_gates(&LIMITS, &adopted(), b"main", touched).unwrap().len(), usize::from(covered));
-        assert_eq!(d.requires(&adopted(), b"main", touched), Requires { ci: !covered, up_to_date: true });
+        assert_eq!(d.held_gates(&LIMITS, &adopted(), b"main", touched).unwrap().len(), 1);
+        assert_eq!(d.requires(&adopted(), b"main", touched), Requires { ci: false, up_to_date: true });
         let mut rules = d.landing_rules(5);
         for held in &mut rules {
             held.rule.up_to_date = false;
         }
         assert_eq!(
             crate::settings::requires(&rules, &adopted(), b"main", touched),
-            Requires { ci: !covered, up_to_date: !covered },
-            "untouched path-only rules keep both procedure waits"
+            Requires { ci: false, up_to_date: false },
+            "the stored rule covers, whatever the paths"
         );
         let row = d.changes.get_mut(&CHANGE).expect("change");
         row.change.last_head = Some(HEAD);
@@ -1023,8 +1016,8 @@ fn path_rules_select_merge_waits_gates_panels_and_approval_rows() {
                 unmapped: Box::new([]),
             },
         );
-        assert_eq!(d.panel_approvals(d.change(CHANGE).unwrap()).len(), usize::from(covered));
-        assert_eq!(d.approval_waits(env().wall, &LIMITS).len(), usize::from(covered));
+        assert_eq!(d.panel_approvals(d.change(CHANGE).unwrap()).len(), 1);
+        assert_eq!(d.approval_waits(env().wall, &LIMITS).len(), 1);
         assert_eq!(d.change_touched(CHANGE), touched);
         d.changes.get_mut(&CHANGE).unwrap().change.last_head = Some(fixtures::BASE);
         assert_eq!(d.change_touched(CHANGE), Touched::UNKNOWN, "old coverage is not reused at a new head");

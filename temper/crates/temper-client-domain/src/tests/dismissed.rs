@@ -71,7 +71,7 @@ fn wire_fact(fact: PersonFact) -> w::PersonFact {
                     assert_eq!(kind, Kind::Implementation, "fixture's kind");
                     w::ClassSubject::Kind(w::ReachKindOf { kind: w::ReachKind::Implementation })
                 }
-                Subject::Set(number) => w::ClassSubject::Set(w::ReachSet { number }),
+                Subject::Set(number) => w::ClassSubject::Set(w::ReachSet { number, name: Box::default() }),
             };
             w::PersonFact::KeepAsking(w::KeepAsking { project, subject, at: at.as_nanos() })
         }

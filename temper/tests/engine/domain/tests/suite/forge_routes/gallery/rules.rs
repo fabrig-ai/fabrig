@@ -108,7 +108,7 @@ fn docs_fast_lane_checks_only_the_source_change() {
 }
 
 #[test]
-fn sensitive_paths_only_asks_owners_for_auth_changes() {
+fn the_legacy_sensitive_paths_rule_asks_owners_for_all_changes() {
     let mut world = working_world(SENSITIVE_PATHS);
     let home = world.root.project_temper_revision(PROJECT).expect("gallery home read");
     assert!(!home.files.iter().any(|file| file.path.as_ref() == WAYS));
@@ -143,14 +143,18 @@ fn sensitive_paths_only_asks_owners_for_auth_changes() {
     signed.sort_unstable();
     owners.sort_unstable();
     assert_eq!(signed, owners, "the landing retained both owners' approvals");
-    assert_landing_path(&world, auth, party, &Step::Approve, b"if auth");
+    assert_landing_path(&world, auth, party, &Step::Approve, b"");
 
     let (source, party) = start(&mut world, SECOND_START, b"stock at temper-engine ");
     let (_, next) = produce(&mut world, source, SOURCE, raw::Check::Passed);
     review(&mut world, source, next, &floor);
+    approval_identity::settle(&mut world);
+    assert!(matches!(change_row(&world, source).change.state, State::Queued { .. }));
+    approval_identity::post_approval_read(&mut world, source, AUTHOR);
+    approval_identity::post_approval_read(&mut world, source, OTHER_OWNER);
     ways::landed(&mut world, source);
-    assert!(change_row(&world, source).signed.is_empty());
-    assert_landing_path(&world, source, party, &Step::Approve, b"if auth");
+    assert_eq!(change_row(&world, source).signed.len(), usize::try_from(OWNERS_REQUIRED).unwrap());
+    assert_landing_path(&world, source, party, &Step::Approve, b"");
     world.close();
 }
 

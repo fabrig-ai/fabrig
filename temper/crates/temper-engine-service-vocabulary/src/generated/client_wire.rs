@@ -175,51 +175,12 @@ pub fn reach_kind_to_record(value: &temper_protocol_reaches::Kind) -> temper_cli
 }
 
 #[must_use]
-pub fn reach_kind_to_domain(record: temper_client_protocol_wire::v1::ReachKind) -> temper_protocol_reaches::Kind {
-    match record {
-        temper_client_protocol_wire::v1::ReachKind::Wording => temper_protocol_reaches::Kind::Wording,
-        temper_client_protocol_wire::v1::ReachKind::Retry => temper_protocol_reaches::Kind::Retry,
-        temper_client_protocol_wire::v1::ReachKind::Implementation => temper_protocol_reaches::Kind::Implementation,
-        temper_client_protocol_wire::v1::ReachKind::Tests => temper_protocol_reaches::Kind::Tests,
-        temper_client_protocol_wire::v1::ReachKind::Dependency => temper_protocol_reaches::Kind::Dependency,
-        temper_client_protocol_wire::v1::ReachKind::Departure => temper_protocol_reaches::Kind::Departure,
-        temper_client_protocol_wire::v1::ReachKind::Money => temper_protocol_reaches::Kind::Money,
-        temper_client_protocol_wire::v1::ReachKind::Irreversible => temper_protocol_reaches::Kind::Irreversible,
-        temper_client_protocol_wire::v1::ReachKind::Rules => temper_protocol_reaches::Kind::Rules,
-        temper_client_protocol_wire::v1::ReachKind::Other => temper_protocol_reaches::Kind::Other,
-        temper_client_protocol_wire::v1::ReachKind::Findings => temper_protocol_reaches::Kind::Findings,
-    }
-}
-
-#[must_use]
 pub fn reach_class_to_record(value: &temper_protocol_reaches::Class) -> temper_client_protocol_wire::v1::ReachClass {
     match value {
         temper_protocol_reaches::Class::Decide => temper_client_protocol_wire::v1::ReachClass::Decide,
         temper_protocol_reaches::Class::Ask => temper_client_protocol_wire::v1::ReachClass::Ask,
         temper_protocol_reaches::Class::MustAsk => temper_client_protocol_wire::v1::ReachClass::MustAsk,
         temper_protocol_reaches::Class::Wait => temper_client_protocol_wire::v1::ReachClass::Wait,
-    }
-}
-
-#[must_use]
-pub fn class_subject_to_record(value: &temper_protocol_reaches::Subject) -> temper_client_protocol_wire::v1::ClassSubject {
-    match value {
-        temper_protocol_reaches::Subject::Kind(held) => temper_client_protocol_wire::v1::ClassSubject::Kind(temper_client_protocol_wire::v1::ReachKindOf { kind: reach_kind_to_record(held) }),
-        temper_protocol_reaches::Subject::Set(held) => temper_client_protocol_wire::v1::ClassSubject::Set(temper_client_protocol_wire::v1::ReachSet { number: *held }),
-    }
-}
-
-#[must_use]
-pub fn class_subject_to_domain(record: temper_client_protocol_wire::v1::ClassSubject) -> temper_protocol_reaches::Subject {
-    match record {
-        temper_client_protocol_wire::v1::ClassSubject::Kind(held) => temper_protocol_reaches::Subject::Kind({
-            let temper_client_protocol_wire::v1::ReachKindOf { kind: held } = held;
-            reach_kind_to_domain(held)
-        }),
-        temper_client_protocol_wire::v1::ClassSubject::Set(held) => temper_protocol_reaches::Subject::Set({
-            let temper_client_protocol_wire::v1::ReachSet { number: held } = held;
-            held
-        }),
     }
 }
 
@@ -237,7 +198,7 @@ pub fn person_fact_to_record(value: &temper_engine_domain_forge::PersonFact) -> 
         }),
         temper_engine_domain_forge::PersonFact::KeepAsking { project: field_000000, subject: field_000001, at: field_000002 } => temper_client_protocol_wire::v1::PersonFact::KeepAsking(temper_client_protocol_wire::v1::KeepAsking {
             project: *field_000000,
-            subject: class_subject_to_record(field_000001),
+            subject: crate::family::class_subject_to_record(field_000001),
             at: *field_000002
         }),
         temper_engine_domain_forge::PersonFact::Ways { project: field_000000 } => temper_client_protocol_wire::v1::PersonFact::Ways(temper_client_protocol_wire::v1::WaysKept {
@@ -268,7 +229,7 @@ pub fn person_fact_to_domain(record: temper_client_protocol_wire::v1::PersonFact
             let temper_client_protocol_wire::v1::KeepAsking { project: field_000000, subject: field_000001, at: field_000002 } = held;
             temper_engine_domain_forge::PersonFact::KeepAsking {
                 project: field_000000,
-                subject: class_subject_to_domain(field_000001),
+                subject: crate::family::class_subject_to_domain(field_000001),
                 at: field_000002
             }
         },
@@ -285,7 +246,10 @@ pub fn person_fact_to_domain(record: temper_client_protocol_wire::v1::PersonFact
 pub fn reach_reason_to_record(value: &temper_protocol_reaches::Reason) -> temper_client_protocol_wire::v1::ReachReason {
     match value {
         temper_protocol_reaches::Reason::Kind => temper_client_protocol_wire::v1::ReachReason::Kind,
-        temper_protocol_reaches::Reason::Set(held) => temper_client_protocol_wire::v1::ReachReason::Set(temper_client_protocol_wire::v1::ReachSet { number: *held }),
+        temper_protocol_reaches::Reason::Set { number: field_000000, name: field_000001 } => temper_client_protocol_wire::v1::ReachReason::Set(temper_client_protocol_wire::v1::ReachSet {
+            number: *field_000000,
+            name: temper_protocol_reaches::set_name_to_record(field_000001)
+        }),
         temper_protocol_reaches::Reason::Always => temper_client_protocol_wire::v1::ReachReason::Always,
     }
 }

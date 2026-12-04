@@ -205,8 +205,8 @@ record CallRead stands for result
 record CallEffect { deadline via s::wall }
 enum ReachKind = temper_protocol_reaches::Kind
 enum ReachClass = temper_protocol_reaches::Class
-record ReachSet stands for number
-enum ReachReason = temper_protocol_reaches::Reason { set tuple }
+record ReachSet { name via temper_protocol_reaches::set_name }
+enum ReachReason = temper_protocol_reaches::Reason
 record Reach by hand
 record DecidedQuestionNumber stands for question
 record DecidedDestination
@@ -508,8 +508,7 @@ enum SettingsFollows = d::Follows { branch tuple }
 record SettingsTier by hand
 record RepositoryGates by hand
 record ProjectGates by hand
-record ReachKindOf stands for kind
-enum ClassSubject = temper_protocol_reaches::Subject { kind tuple, set tuple }
+enum ClassSubject by hand
 enum ClassAct = temper_protocol_reaches::Act
 record ClassItem = temper_protocol_reaches::Item
 record PathSet = temper_protocol_reaches::PathSet { patterns slice }

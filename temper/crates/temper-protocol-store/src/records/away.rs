@@ -158,3 +158,24 @@ pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> w::Reach {
 pub fn reach_to_domain(value: w::Reach) -> Result<temper_protocol_reaches::Reach, w::Problem> {
     decode_reach(value).or(Err(w::paths::REACH_KIND.problem(skein_codec::Reason::Malformed)))
 }
+
+/// A subject has no name; only a reach names its set.
+#[must_use]
+pub fn class_subject_to_record(subject: &temper_protocol_reaches::Subject) -> w::ClassSubject {
+    use crate::generated::store as maps;
+    use temper_protocol_reaches::Subject;
+    match subject {
+        Subject::Kind(kind) => w::ClassSubject::Kind(w::ReachKindOf { kind: maps::reach_kind_to_record(kind) }),
+        Subject::Set(number) => w::ClassSubject::Set(w::ReachSet { number: *number, name: Box::default() }),
+    }
+}
+
+#[must_use]
+pub fn class_subject_to_domain(record: w::ClassSubject) -> temper_protocol_reaches::Subject {
+    use crate::generated::store as maps;
+    use temper_protocol_reaches::Subject;
+    match record {
+        w::ClassSubject::Kind(held) => Subject::Kind(maps::reach_kind_to_domain(held.kind)),
+        w::ClassSubject::Set(held) => Subject::Set(held.number),
+    }
+}

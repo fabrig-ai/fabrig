@@ -1,10 +1,10 @@
-//! A rule follows a change's diff, not edits inherited from its base (change/gates.md, 2).
+//! Stored landing rules with old set numbers cover the whole branch (change/gates.md, 2).
 use skein_lib::Wall;
 use temper_engine_domain_forge::{self as top, settings};
 use temper_engine_domain_forge_change as change;
 use temper_engine_forge_world::{
     World,
-    changes::{change_row, change_step, change_step_task, change_step_with_release},
+    changes::{change_row, change_step, change_step_with_release},
     translate,
 };
 use temper_protocol_reaches::{Classes, PathSet};
@@ -81,32 +81,18 @@ fn asks_gate(world: &mut World, entry: u64) {
     assert_eq!(world.writes(), 0, "no merge while its blocking gate is short");
 }
 
-fn lands_without_gate(world: &mut World, first: u64) {
-    for entry in first..first + 16 {
-        let decision = change_step(world, entry, change::Status::Passed, Box::new([]));
-        assert!(!matches!(decision, change::Decision::Delegate(change::Delegate::Gate { .. })), "{decision:?}");
-        if matches!(decision, change::Decision::Finish { .. }) {
-            return;
-        }
-    }
-    panic!("untouching change must land");
-}
-
 #[test]
-fn a_path_gate_waits_only_for_changes_touching_its_set() {
+fn a_stored_set_gate_waits_for_every_change_of_the_branch() {
     let mut protocol = fixture(b"src/protocol.c");
     asks_gate(&mut protocol, 1);
     let mut docs = fixture(b"docs/a.md");
-    lands_without_gate(&mut docs, 1);
-    assert_eq!(docs.writes(), 1);
+    asks_gate(&mut docs, 1);
 }
 
 #[test]
-fn a_new_head_newly_touching_the_set_asks_its_gate() {
+fn a_new_head_also_asks_the_stored_rules_gate() {
     let mut world = fixture(b"docs/a.md");
-    let decision = change_step_task(&mut world, 51, 1, change::Status::Passed, Box::new([]), false, true);
-    assert!(!matches!(decision, change::Decision::Delegate(change::Delegate::Gate { .. })));
-    assert_eq!(world.writes(), 0);
+    asks_gate(&mut world, 1);
     world.push_file(b"temper/51", b"src/protocol.h", b"new interface");
     world.status(b"temper/51", skein_fake_forge_domain::api::Check::Passed);
     assert_eq!(
@@ -122,31 +108,25 @@ fn a_new_head_newly_touching_the_set_asks_its_gate() {
 }
 
 #[test]
-fn an_update_does_not_touch_protocol_edits_inherited_from_the_base() {
+fn the_stored_rule_holds_before_an_update() {
     let mut world = fixture(b"docs/a.md");
     world.push_file(b"main", b"src/protocol.c", b"base interface");
     world.status(b"main", skein_fake_forge_domain::api::Check::Passed);
-    let decision = change_step(&mut world, 1, change::Status::Passed, Box::new([]));
-    assert!(matches!(decision, change::Decision::Effect(change::Effect::Update { .. })), "{decision:?}");
-    world.status(b"temper/51", skein_fake_forge_domain::api::Check::Passed);
-    lands_without_gate(&mut world, 2);
-    assert_eq!(world.writes(), 2, "update and merge");
+    asks_gate(&mut world, 1);
 }
 
 #[test]
-fn a_refused_comparison_does_not_cover_an_untouching_change() {
+fn a_stored_rule_needs_no_comparison_to_cover_a_change() {
     let mut world = fixture(b"docs/a.md");
     world.reject_comparisons();
-    lands_without_gate(&mut world, 1);
+    asks_gate(&mut world, 1);
 }
 
 #[test]
-fn widening_a_set_wakes_the_live_change_and_asks_its_gate() {
+fn changing_legacy_classes_does_not_wake_a_change() {
     let mut world = fixture(b"docs/a.md");
-    change_step_task(&mut world, 51, 1, change::Status::Passed, Box::new([]), false, true);
-    assert_eq!(world.writes(), 0);
+    asks_gate(&mut world, 1);
     world.take_seen();
     world.keep_settings(2, &[classes(b"docs/**")]);
-    assert!(world.seen().iter().any(|request| matches!(request, top::Request::WakeProcedure { task: 51 })));
-    asks_gate(&mut world, 2);
+    assert!(!world.seen().iter().any(|request| matches!(request, top::Request::WakeProcedure { task: 51 })));
 }

@@ -2393,7 +2393,9 @@ fn the_seven_newest_are_kept_oldest_first() {
     parts.overturned = true;
     decisions(&mut f, &[parts]);
     assert!(away_form(&f, 100).unwrap().rows[0].overturned);
-    for (reason, expected) in [(w::ReachReason::Kind, true), (w::ReachReason::Set(w::ReachSet { number: 0 }), false)] {
+    for (reason, expected) in
+        [(w::ReachReason::Kind, true), (w::ReachReason::Set(w::ReachSet { number: 0, name: Box::default() }), false)]
+    {
         let mut parts = decision(1, 100);
         let mut reach = parts.reach.clone();
         reach.reason = reason;

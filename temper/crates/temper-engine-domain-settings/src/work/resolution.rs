@@ -116,7 +116,6 @@ pub fn resolution_current(
     if shapes.len() != 3 {
         return Err(words(b"the deployment lacks the chat, goal or milestone template"));
     }
-    let classes = forge.project_classes(project);
     let name = match start {
         StartRecipe::Way(way) => &way.name,
         StartRecipe::Chat(chat) => &chat.name,
@@ -128,7 +127,6 @@ pub fn resolution_current(
         source: source.clone(),
         revision: *revision,
         questions: questions(forge, project),
-        classes: &classes,
         values,
         charters: names.project,
         composed: names.composed,

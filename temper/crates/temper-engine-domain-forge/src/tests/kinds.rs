@@ -972,10 +972,7 @@ fn project_values_keep_replace_restore_and_propose_as_rules_do() {
         let scope = u32::from(kind != 11);
         let asked = item(kind, scope, 1, Edit::Set(value.clone()));
         d.keep_settings(&env(), 2, None, from_ref(&asked), &mut out);
-        if let Value::Classes(classes) = &value.value {
-            assert_eq!(d.project_classes(1), *classes);
-            assert_eq!(d.project_classes(2), stock);
-        }
+        assert_eq!(d.project_classes(1), stock, "a stored setting does not shape judgement");
         assert_eq!(d.judge_settings(&BOUNDS, from_ref(&asked)).as_ref(), &[Judged::Same]);
         d.keep_settings(&env(), 3, None, &[item(kind, scope, 1, Edit::Remove)], &mut out);
         assert_eq!(d.project_classes(1), stock);

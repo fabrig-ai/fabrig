@@ -11,6 +11,7 @@ use temper_engine_domain as root;
 use temper_engine_domain_forge as forge;
 pub use temper_engine_domain_forge::parts;
 use temper_engine_domain_forge_change as change;
+pub(crate) use temper_protocol_reaches::{class_subject_to_domain, class_subject_to_record};
 mod checkpoints;
 mod findings;
 mod history;

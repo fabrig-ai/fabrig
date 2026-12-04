@@ -6685,7 +6685,7 @@ fn step_paths(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: PendingS
         && let Some(pull) = &pending.pull
         && pull.state == skein_forge::api::State::Open
         && Some(pull.commit) == pending.branch
-        && d.path_patterns(row, &mut Set::with_capacity(u32::MAX))
+        && Domain::path_patterns(row, &mut Set::with_capacity(u32::MAX))
     {
         start_step_walk(d, env, owner, pending, out);
     } else {
@@ -6740,7 +6740,7 @@ fn walk_step(
         tip.with_merge_base(comparison, tree_reads::pull_base(pending.pull.as_ref(), tip.after))
     };
     let mut patterns = Set::with_capacity(u32::MAX);
-    d.path_patterns(row, &mut patterns);
+    Domain::path_patterns(row, &mut patterns);
     pending.stage = StepStage::Paths;
     pending.read = None;
     let scope = tree_reads::Scope::Change(pending.task);

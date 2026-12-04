@@ -20,7 +20,10 @@ mod record;
 mod table;
 pub use judgement::judge;
 pub use pattern::{matches, may_match_below, well_formed};
-pub use record::{classes_from, classes_record, largest, reach_from, reach_record, subject_from, subject_record};
+pub use record::{
+    class_subject_to_domain, class_subject_to_record, classes_from, classes_record, largest, reach_from, reach_record,
+    set_name_to_domain, set_name_to_record, subject_from, subject_record,
+};
 #[cfg(test)]
 mod tests;
 
@@ -119,7 +122,7 @@ pub struct Ask<'a> {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Reason {
     Kind,
-    Set(u8),
+    Set { number: u8, name: Option<skein_lib::Name<32>> },
     Always,
 }
 

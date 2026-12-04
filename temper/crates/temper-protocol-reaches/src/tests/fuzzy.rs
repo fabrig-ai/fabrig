@@ -192,7 +192,7 @@ fn invariants(classes: &Classes, ask: &Ask<'_>, reach: Reach, seed: u64) {
             assert_eq!(reach.matched, 0, "seed {seed}: kind matched");
             Some(Subject::Kind(ask.kind))
         }
-        Reason::Set(number) => {
+        Reason::Set { number, .. } => {
             assert_ne!(reach.sets & (1 << number.saturating_sub(1)), 0, "seed {seed}: reason touched");
             assert_eq!(
                 reach.matched,

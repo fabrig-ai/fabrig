@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
 use jig_domain_core_vocabulary::ProjectCharter;
 use skein_lib::{Decimal, List, Map, bytes};
-use temper_engine_domain_forge::{self as forge, settings};
+use temper_engine_domain_forge as forge;
 use temper_engine_domain_ways::{self as ways, work::offers};
 use temper_protocol_temper_dir::{FloorReviewer, Way, WaysToml};
 
@@ -88,7 +88,7 @@ pub fn inputs(
         branch,
         repository,
         rules,
-        sets: path_sets(forge, project, items),
+        sets: Box::default(),
         start: ways::Start::Chat,
         producer: charters.change,
         reviewer: charters.review,
@@ -154,40 +154,6 @@ fn holders(facts: &ProjectFacts, role: u32) -> u32 {
         }
     }
     count
-}
-
-fn path_sets(forge: &forge::Domain, project: u32, items: &[ways::Item]) -> Box<[temper_protocol_reaches::PathSet]> {
-    let mut classes = forge.project_classes(project);
-    for item in items {
-        if item.kind != 8 || item.scope != project || item.number != 1 {
-            continue;
-        }
-        match &item.edit {
-            ways::Edit::Remove => {
-                classes = temper_protocol_reaches::Classes::stock();
-            }
-            ways::Edit::Set(value) => match value {
-                settings::Value::Classes(value) => classes = value.clone(),
-                settings::Value::Rule(_)
-                | settings::Value::Charter(_)
-                | settings::Value::Goal(_)
-                | settings::Value::Questions(_)
-                | settings::Value::Ways
-                | settings::Value::CharterWords(_)
-                | settings::Value::ProjectWords
-                | settings::Value::Dependency(_)
-                | settings::Value::Follow(_)
-                | settings::Value::ProjectAreas(_)
-                | settings::Value::AgentFigures(_)
-                | settings::Value::Landing(_)
-                | settings::Value::Gates(_)
-                | settings::Value::Limits(_)
-                | settings::Value::Welcome(_)
-                | settings::Value::ProjectTriager(_) => {}
-            },
-        }
-    }
-    classes.sets
 }
 
 fn repository_inputs(

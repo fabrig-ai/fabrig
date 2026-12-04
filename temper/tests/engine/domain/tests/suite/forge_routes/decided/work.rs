@@ -35,18 +35,7 @@ fn discard_startup_facts(world: &mut World) {
 }
 
 fn project_asks(world: &mut World) {
-    classes(
-        world,
-        Classes {
-            items: Box::new([Item {
-                subject: Subject::Kind(Kind::Tests),
-                words: Box::new([]),
-                class: Class::Ask,
-                act: None,
-            }]),
-            sets: Box::new([]),
-        },
-    );
+    set_project_reaches(world, 1, b"[defaults.reaches]\ntests = 'ask'\n", false);
 }
 
 #[test]

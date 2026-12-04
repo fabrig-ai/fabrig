@@ -76,12 +76,6 @@ impl Domain {
                     .expect("accepted follows");
             }
         }
-        let mut before_classes = Map::with_capacity(env.limits.judge_projects);
-        for item in items {
-            if item.kind == 8 && !before_classes.contains_key(&item.scope) {
-                before_classes.insert(item.scope, self.project_classes(item.scope).sets).expect("bounded projects");
-            }
-        }
         let before = core::mem::replace(
             &mut self.held_rules,
             settings::HeldRules {
@@ -123,18 +117,7 @@ impl Domain {
             }
             let Some(repository) = self.repositories.get(&row.repository) else { continue };
             let rules = self.landing_rules(repository.project);
-            let classes_changed = match before_classes.get(&repository.project) {
-                Some(sets) => *sets != self.project_classes(repository.project).sets,
-                None => false,
-            };
-            let mut by_path = false;
-            if classes_changed {
-                for held in &rules {
-                    by_path |=
-                        !held.rule.sets.is_empty() && crate::covers_branch(&held.rule.pattern, repository, &row.base);
-                }
-            }
-            if held_for_project(&before, repository.project) != rules || by_path {
+            if held_for_project(&before, repository.project) != rules {
                 wake.push(*task).expect("one wake per live change");
                 if crate::domain::in_queue(&row.change.state) || crate::landing::ready_state(&row.change.state) {
                     projects.insert(repository.project).expect("one project per repository");
@@ -498,34 +481,33 @@ impl Domain {
         }
     }
 
-    /// Kind 8 of a project, or Agents review's stock table with none held
-    /// (temper/docs/design/protocol/configuration/settings-kinds.md, 1 and temper/docs/design/protocol/configuration/stock.md).
+    /// The last good home's classes (temper/docs/design/domain/forge/attention.md, 6).
     #[must_use]
     pub fn project_classes(&self, project: u32) -> temper_protocol_reaches::Classes {
-        match self.setting(8, project, 1) {
-            Some(settings::SizedValue { value: Value::Classes(classes), .. }) => classes.clone(),
-            Some(settings::SizedValue {
-                value:
-                    Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Questions(_)
-                    | Value::Ways
-                    | Value::Goal(_)
-                    | Value::CharterWords(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Limits(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_)
-                    | Value::ProjectWords,
-                ..
-            })
-            | None => temper_protocol_reaches::Classes::stock(),
+        use temper_engine_domain_ways::work::offers::{Catalog, catalog};
+        use temper_protocol_reaches::{Classes, Item, PathSet, Subject};
+        let defaults = match catalog(self.home(project), self.temper_revision(project)) {
+            Ok(Catalog::Own { ways, .. }) => ways.defaults,
+            Ok(Catalog::Stock) => return Classes::stock(),
+            Err(_) => return Classes::default(),
+        };
+        let kinds = match defaults.reaches {
+            Some(kinds) => kinds,
+            None => Classes::stock(),
+        };
+        let mut items = List::from_boxed(kinds.items);
+        let set_count = u32::try_from(defaults.sets.len()).expect("bounded defaults sets");
+        items.raise(items.len().saturating_add(set_count));
+        let mut sets = List::with_capacity(set_count);
+        for (index, set) in defaults.sets.into_iter().enumerate() {
+            let Some(class) = set.reaches else { continue };
+            let number = u8::try_from(index.saturating_add(1)).expect("bounded defaults sets");
+            sets.push(PathSet { number, name: set.name, patterns: set.patterns }).expect("room per set");
+            items
+                .push(Item { subject: Subject::Set(number), words: Box::default(), class, act: None })
+                .expect("one additional item per set");
         }
+        Classes { items: items.into_boxed(), sets: sets.into_boxed() }
     }
 
     /// A charter's words as held: its change, else the stock's; none where removed or never given

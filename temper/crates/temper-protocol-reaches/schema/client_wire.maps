@@ -1,11 +1,11 @@
 records temper_client_protocol_wire::v1
+by hand crate::record
 
 enum ReachKind = crate::Kind
 enum ReachClass = crate::Class
-record ReachSet stands for number
-record ReachKindOf stands for kind
-enum ClassSubject = crate::Subject { kind tuple, set tuple }
-enum ReachReason = crate::Reason { set tuple }
+record ReachSet { name via crate::set_name }
+enum ClassSubject by hand
+enum ReachReason = crate::Reason
 record Reach = crate::Reach
 enum ClassAct = crate::Act
 record ClassItem = crate::Item

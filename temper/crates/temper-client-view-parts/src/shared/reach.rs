@@ -53,7 +53,7 @@ pub fn allowed(w: &Words, reach: &Reach, classes: Option<&Classes>) -> Box<[u8]>
     };
     let subject = match reach.reason {
         Reason::Kind => Subject::Kind(reach.kind),
-        Reason::Set(number) => Subject::Set(number),
+        Reason::Set { number, .. } => Subject::Set(number),
         Reason::Always => return Box::default(),
     };
     if subject == Subject::Kind(Kind::Findings)
@@ -147,7 +147,7 @@ fn why_reach(
     let classes = root.forge().classes(project);
     let clause = match reach.reason {
         Reason::Kind => w.say(why_kind(reach.kind, plural), &[]),
-        Reason::Set(number) => {
+        Reason::Set { number, .. } => {
             let name = match classes {
                 Some(classes) => match classes.set(number) {
                     Some(set) => set.name.clone(),

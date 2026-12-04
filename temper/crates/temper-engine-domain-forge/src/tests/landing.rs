@@ -1,5 +1,4 @@
 use super::*;
-use temper_client_protocol_wire::v1::Record;
 use temper_engine_domain_forge_landing as policy;
 #[path = "landing/claimed.rs"]
 mod claimed;
@@ -1206,34 +1205,21 @@ fn merge_evidence(requests: &[Request]) -> &[LandingEvidence] {
 }
 
 #[test]
-fn the_turn_reads_paths_only_for_a_branch_rule_naming_sets() {
-    use skein_forge::api::{Answer, Op, Read};
-    for (branch, sets, compare) in [
-        (None, [].as_slice(), false),
-        (Some(b"main".as_slice()), [].as_slice(), false),
-        (Some(b"other".as_slice()), [1].as_slice(), false),
-        (Some(b"main".as_slice()), [1].as_slice(), true),
+fn a_turn_does_not_read_paths_for_a_stored_rule_naming_sets() {
+    for (branch, sets) in [
+        (None, [].as_slice()),
+        (Some(b"main".as_slice()), [].as_slice()),
+        (Some(b"other".as_slice()), [1].as_slice()),
+        (Some(b"main".as_slice()), [1].as_slice()),
     ] {
         let mut d = turn_fixture();
         if let Some(branch) = branch {
             turn_rule(&mut d, branch, sets, false);
         }
-        let requests = turn_reviews(&mut d);
-        if compare {
-            for request in &requests {
-                if let Request::LandingDecision { .. } = request {
-                    panic!("comparison must precede the decision");
-                }
-            }
-            for object in [fixtures::BASE, fixtures::HEAD] {
-                let (call, op) = fixtures::next_call(&mut d);
-                assert_eq!(op, Op::Read(Read::Tree { object, page: 1 }));
-                fixtures::answer(&mut d, call, Ok(Answer::Tree { entries: Box::new([]), more: false }));
-            }
-        }
+        turn_reviews(&mut d);
         let requests = answer_open_round(&mut d);
         let evidence = merge_evidence(&requests);
-        assert_eq!(evidence.first().expect("single member").facts.touched.whole, compare);
+        assert_eq!(evidence.first().expect("single member").facts.touched, Touched::UNKNOWN);
         assert!(ready(&mut d).is_empty(), "no further reads before authorizing the merge");
     }
 }
@@ -1300,74 +1286,20 @@ fn a_step_and_turn_join_the_same_walk() {
 }
 
 #[test]
-fn the_turn_judges_path_approvals_from_its_candidate_walk() {
-    use super::walk::{Pages, Trees};
-    use crate::settings::{Asked, Edit, SizedValue, Value};
-    use skein_forge::api::{Error, Op, Read, Verdict};
-    use temper_protocol_reaches::{Classes, PathSet};
-    for (path, whole, covered) in [
-        (b"src/lib.rs".as_slice(), true, true),
-        (b"docs/a.md".as_slice(), true, false),
-        (b"docs/a.md".as_slice(), false, true),
-    ] {
+fn the_turn_requires_legacy_path_approvals_at_the_candidate_head() {
+    use skein_forge::api::Verdict;
+    for sets in [[].as_slice(), [1].as_slice()] {
         let mut d = turn_fixture();
-        turn_rule(&mut d, b"main", &[1], true);
-        let classes = Classes {
-            items: Box::new([]),
-            sets: Box::new([PathSet {
-                number: 1,
-                name: b"core".as_slice().into(),
-                patterns: Box::new([b"src/**".as_slice().into()]),
-            }]),
-        };
-        let size = temper_protocol_reaches::classes_record(&classes)
-            .expect("classes record")
-            .measure(&temper_client_protocol_wire::v1::CEILINGS)
-            .expect("within ceilings");
-        d.keep_settings(
-            &env(),
-            2,
-            None,
-            &[Asked {
-                kind: 8,
-                scope: 5,
-                number: 1,
-                edit: Edit::Set(SizedValue { value: Value::Classes(classes), size }),
-            }],
-            &mut Queue::uncapped(),
-        );
+        turn_rule(&mut d, b"main", sets, true);
         turn_reviews(&mut d);
-        let mut trees = Trees::new();
-        trees.put(fixtures::BASE, Box::new([]));
-        let root = check_temper_dir::nest(&mut trees, path, 1);
-        let folder = root.object;
-        trees.put(fixtures::HEAD, Box::new([root]));
-        for object in [fixtures::BASE, fixtures::HEAD]
-            .into_iter()
-            .take(if whole { 2 } else { 1 })
-            .chain((whole && covered).then_some(folder))
-        {
-            let (call, op) = fixtures::next_call(&mut d);
-            let read = Read::Tree { object, page: 1 };
-            assert_eq!(op, Op::Read(read.clone()));
-            let answer = if whole {
-                Ok(trees.answer(&read, Pages::Whole))
-            } else {
-                Err(Error::TooLarge(skein_forge::api::Excess::unnamed()))
-            };
-            fixtures::answer(&mut d, call, answer);
-        }
         let requests = answer_open_round(&mut d);
         let evidence = merge_evidence(&requests);
         assert_eq!(evidence.first().expect("single member").change, fixtures::CHANGE);
         assert_eq!(evidence.first().expect("single member").facts.head, Some(fixtures::HEAD));
         assert_eq!(evidence.first().expect("single member").facts.base_tip, fixtures::BASE);
-        assert_eq!(evidence.first().expect("single member").facts.touched.whole, whole);
-        if !whole {
-            assert_eq!(evidence.first().expect("single member").facts.touched, Touched::UNKNOWN);
-        }
+        assert_eq!(evidence.first().expect("single member").facts.touched, Touched::UNKNOWN);
         let reviewer_cases: [(Box<[Reviewer]>, JudgeVerdict); 3] = [
-            (Box::new([]), if covered { JudgeVerdict::Wait } else { JudgeVerdict::Met }),
+            (Box::new([]), JudgeVerdict::Wait),
             (
                 Box::new([Reviewer {
                     at: Wall::from_nanos(0),
@@ -1376,7 +1308,7 @@ fn the_turn_judges_path_approvals_from_its_candidate_walk() {
                     head: fixtures::BASE,
                     verdict: Verdict::Approve,
                 }]),
-                if covered { JudgeVerdict::Wait } else { JudgeVerdict::Met },
+                JudgeVerdict::Wait,
             ),
             (
                 Box::new([Reviewer {
@@ -1401,7 +1333,7 @@ fn the_turn_judges_path_approvals_from_its_candidate_walk() {
                     (&reviewers, None)
                 ),
                 Some(expected),
-                "{path:?}, complete {whole}"
+                "legacy sets {sets:?}"
             );
         }
     }

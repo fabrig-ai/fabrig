@@ -1006,7 +1006,7 @@ fn plural_reason_words_cover_the_domains_reasons() {
     }
     cases.extend([
         (Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } }, "These reached you because they change only tests under “small repairs”, which asks you unless you’re away.".into()),
-        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set(1), ..base } }, "These reached you because they change protocol core, which asks you unless you’re away.".into()),
+        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set { number: 1, name: None }, ..base } }, "These reached you because they change protocol core, which asks you unless you’re away.".into()),
         (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Always, ..base } }, "These reached you because their goals always ask you.".into()),
         (Why::Direct, "These reached you because they were asked of you directly.".into()),
         (Why::Proposal, "These reached you because proposals always wait for whoever may accept them.".into()),

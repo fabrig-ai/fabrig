@@ -4,7 +4,7 @@ use crate::{
     WORDS_BYTES, generated::client_wire as maps,
 };
 use alloc::boxed::Box;
-use skein_lib::List;
+use skein_lib::{Grammar, List, Name, bytes};
 use temper_client_protocol_wire::v1;
 use v1::Record;
 
@@ -24,12 +24,30 @@ pub fn classes_record(classes: &Classes) -> Option<v1::ProjectClasses> {
 
 #[must_use]
 pub fn subject_from(record: &v1::ClassSubject) -> Subject {
-    maps::class_subject_to_domain(record.clone())
+    match record {
+        v1::ClassSubject::Kind(held) => Subject::Kind(maps::reach_kind_to_domain(held.kind.clone())),
+        v1::ClassSubject::Set(held) => Subject::Set(held.number),
+    }
 }
 
 #[must_use]
 pub fn subject_record(subject: Subject) -> v1::ClassSubject {
-    maps::class_subject_to_record(&subject)
+    match subject {
+        Subject::Kind(kind) => v1::ClassSubject::Kind(v1::ReachKindOf { kind: maps::reach_kind_to_record(&kind) }),
+        Subject::Set(number) => v1::ClassSubject::Set(v1::ReachSet { number, name: Box::default() }),
+    }
+}
+
+/// A stored subject carries only a number, even when its payload also serves a reach.
+#[must_use]
+pub fn class_subject_to_record(subject: &Subject) -> v1::ClassSubject {
+    subject_record(*subject)
+}
+
+#[must_use]
+#[expect(clippy::needless_pass_by_value, reason = "generated maps move their decoded input")]
+pub fn class_subject_to_domain(record: v1::ClassSubject) -> Subject {
+    subject_from(&record)
 }
 
 /// None for a reason naming set 0 or a set past `SETS`.
@@ -46,6 +64,29 @@ pub fn reach_from(record: &v1::Reach) -> Option<Reach> {
 #[must_use]
 pub fn reach_record(reach: &Reach) -> v1::Reach {
     maps::reach_to_record(reach)
+}
+
+/// A reach names a set as `.temper/ways.toml` does.
+pub(crate) fn set_name(value: &[u8]) -> Option<Name<32>> {
+    if !value.first()?.is_ascii_lowercase() {
+        return None;
+    }
+    Name::new(value, Grammar::LowercaseDigitsHyphen)
+}
+
+/// The wire and store share the same spelling and empty default.
+#[must_use]
+pub fn set_name_to_record(value: &Option<Name<32>>) -> Box<[u8]> {
+    match value {
+        Some(name) => bytes::copy_of(name.as_bytes()),
+        None => Box::default(),
+    }
+}
+
+#[must_use]
+#[expect(clippy::needless_pass_by_value, reason = "the generated maps move decoded fields")]
+pub fn set_name_to_domain(value: Box<[u8]>) -> Option<Name<32>> {
+    set_name(&value)
 }
 
 /// A checked table full at every record bound.

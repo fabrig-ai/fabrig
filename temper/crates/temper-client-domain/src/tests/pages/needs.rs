@@ -1787,7 +1787,7 @@ fn why_matches_the_asking_task_and_time_and_waits_for_its_document() {
             f::question(),
             c::InboxGroup::Questions,
             "delivered",
-            Box::from([(f::TASK, 0, Reach { reason: Reason::Set(0), ..reach })].as_slice()),
+            Box::from([(f::TASK, 0, Reach { reason: Reason::Set { number: 0, name: None }, ..reach })].as_slice()),
             Some(needs::Why::Direct),
             true,
         ),

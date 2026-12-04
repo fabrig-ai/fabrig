@@ -851,7 +851,7 @@ fn a_refused_move_leaves_the_chat_and_its_work_open() {
 }
 
 use super::super::super::decided;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, Reason, Subject};
+use temper_protocol_reaches::{Class, Kind, Reason};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Always {
@@ -892,26 +892,23 @@ pub(super) fn asking_handover(
     let method =
         [b"takes = ['words']\n".as_slice(), GIVE, format!("\n[reaches]\nimplementation = '{way_class}'\n").as_bytes()]
             .concat();
+    let project_class = match project_class {
+        Class::Decide => "decide",
+        Class::Ask => "ask",
+        Class::MustAsk => "must-ask",
+        Class::Wait => unreachable!("no wait in a written table"),
+    };
+    let defaults = format!(
+        "offer = ['change']\n[defaults]\nquestions = 'up'\n[defaults.reaches]\nimplementation = '{project_class}'\n"
+    );
     let mut world = method_world(
         world,
         &[
-            (WAY_FILE, b"offer = ['change']\n[defaults]\nquestions = 'up'"),
+            (WAY_FILE, defaults.as_bytes()),
             (b".temper/charters/chat.md", CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
             (CHANGE_PATH, &method),
         ],
-    );
-    decided::classes(
-        &mut world,
-        Classes {
-            items: Box::new([Item {
-                subject: Subject::Kind(Kind::Implementation),
-                words: Box::new([]),
-                class: project_class,
-                act: None,
-            }]),
-            sets: Box::new([]),
-        },
     );
     host_stock(&mut world);
     let mut request = chat_request();
