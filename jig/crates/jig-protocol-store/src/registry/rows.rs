@@ -71,6 +71,7 @@ fn load(store: &mut Store, layouts: &mut Layouts) -> Result<(), OpenRefusal> {
                     keys::Own::History { .. }
                     | keys::Own::TurnLog { .. }
                     | keys::Own::LogAttempt { .. }
+                    | keys::Own::OutputPlace { .. }
                     | keys::Own::Format
                     | keys::Own::Floor
                     | keys::Own::Wires

@@ -84,7 +84,7 @@ fn dropping_history_with_an_unrepresentable_log_refuses_capacity() {
     let mut store = fixtures::opened();
     let events = fixtures::run(
         &mut store,
-        fixtures::commit(1, Box::new([fixtures::header(1), crate::Write::DropHistory { task: 1_u64 << 63_u8 }])),
+        fixtures::commit(1, Box::new([fixtures::header(1), crate::Write::DropHistory { task: 1_u64 << 62_u8 }])),
     );
     let [Event::Failed { why: crate::CommitFailure::Check(crate::CommitCheck::Capacity), .. }] = events.as_ref() else {
         panic!("capacity refusal: {events:?}")
@@ -245,12 +245,19 @@ fn history_record_bytes_are_frozen_in_both_directions() {
 }
 #[test]
 fn log_places_ids_extents_and_census_names_round_trip() {
-    for task in [0_u64, 1, (1 << 63_u32) - 1] {
-        assert_eq!(logs::history(task), task.checked_mul(2));
-        assert_eq!(logs::turns(task), task.checked_mul(2).unwrap().checked_add(1));
+    const TASK_LIMIT: u64 = 1 << 62;
+    const OUTPUT_BASE: u64 = 1 << 63;
+    for (task, history, turns, output) in [
+        (0, Some(0), Some(1), Some(OUTPUT_BASE)),
+        (1, Some(2), Some(3), Some(OUTPUT_BASE + 1)),
+        (TASK_LIMIT - 1, Some(OUTPUT_BASE - 2), Some(OUTPUT_BASE - 1), Some(OUTPUT_BASE + TASK_LIMIT - 1)),
+        (TASK_LIMIT, None, None, None),
+        (u64::MAX, None, None, None),
+    ] {
+        assert_eq!(logs::history(task), history);
+        assert_eq!(logs::turns(task), turns);
+        assert_eq!(logs::output(task), output);
     }
-    assert_eq!(logs::history(1 << 63), None);
-    assert_eq!(logs::turns(u64::MAX), None);
     for record in [None, Some(0), Some(u64::MAX)] {
         let row = codec::component::HistoryLog { record };
         assert_eq!(codec::component::HistoryLog::decode(&row.encode().unwrap()), Ok(row));
@@ -267,6 +274,7 @@ fn log_places_ids_extents_and_census_names_round_trip() {
         (keys::Own::History { task: 7 }, "component.histories"),
         (keys::Own::TurnLog { task: 7 }, "component.turn-logs"),
         (keys::Own::LogAttempt { task: 7, attempt: 1 }, "component.log-attempts"),
+        (keys::Own::OutputPlace { task: 7, attempt: 1, process: 1 }, "component.output-places"),
     ] {
         let bytes = keys::encode_own(&key, 32).unwrap();
         assert_eq!(keys::decode_own(&bytes), Some(key));
@@ -274,6 +282,19 @@ fn log_places_ids_extents_and_census_names_round_trip() {
     }
     assert_eq!(logs::extent_key(2).as_ref(), &[0, 9, 0, 0, 0, 0, 0, 0, 0, 2]);
     assert_eq!(crate::census::name(&logs::EXTENTS, crate::Keyspaces::NONE), "component.logs");
+}
+
+#[test]
+fn output_place_keys_sort_by_task_then_attempt_then_process() {
+    let mut previous = Box::<[u8]>::from([]);
+    for (task, attempt, process) in [(7, 1, 255), (7, 1, 256), (7, 2, 1), (8, 1, 1)] {
+        let key = keys::Own::OutputPlace { task, attempt, process };
+        let bytes = keys::encode_own(&key, fixtures::KEY_LIMIT).unwrap();
+        assert_eq!(&bytes[..2], &[0, 15]);
+        assert!(bytes > previous);
+        assert_eq!(keys::decode_own(&bytes), Some(key));
+        previous = bytes;
+    }
 }
 
 mod disk;
@@ -327,6 +348,7 @@ fn every_generated_family_routes_only_its_history_keys() {
             keys::Own::Layout { family: "family".into(), number: u16::try_from(number).unwrap(), id: 1 },
             keys::Own::Text([7; 32]),
             keys::Own::Job { owner: crate::Owner::Application, name: "job".into() },
+            keys::Own::OutputPlace { task: CHILD, attempt: 1, process: number },
         ] {
             let encoded = keys::encode_own(&own, fixtures::KEY_LIMIT).unwrap();
             assert_eq!(keys::logged(&encoded), None);
@@ -355,6 +377,32 @@ fn every_generated_family_routes_only_its_history_keys() {
 fn key_family(seen: &mut Set<Box<[u8]>>, key: &[u8]) {
     let width = if key.first() == Some(&keys::COMPONENT) { 2 } else { 3 };
     seen.insert(Box::from(key.get(..width).unwrap())).unwrap();
+}
+
+#[test]
+fn output_extents_do_not_switch_ended_erasure_to_the_history_log_walk() {
+    let mut store = fixtures::opened();
+    let mut writes = List::uncapped();
+    writes.push(fixtures::header(1)).unwrap();
+    for task in [CHILD, GRANDCHILD] {
+        let Record::Tasks(tasks::Stored::Ended(owner)) = fixtures::ended_of(task, tasks::Party::Person(ALICE)) else {
+            panic!("ended fixture")
+        };
+        let summary = tasks::TaskSummary::of(&owner);
+        writes.push(fixtures::save(Record::Tasks(tasks::Stored::Summary(Box::new(summary))))).unwrap();
+    }
+    fixtures::committed(&mut store, writes.into_boxed());
+    let log = (1_u64 << 63_u32) + CHILD;
+    let frame = store.stores.store.frame(b"output").unwrap();
+    raw_commit(&mut store, Box::new([skein_kv::Op::Append { log, frame }]));
+    let mut range = fixtures::read(ALICE, reads::Scope::EndedTasks);
+    range.rows = 1;
+    let engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) = read(&mut store, range) else {
+        panic!("ended page")
+    };
+    assert!(rows.is_empty());
+    // The map's ended range is empty. The history-log walk would page through the summaries.
+    assert_eq!(next, None);
 }
 
 #[test]

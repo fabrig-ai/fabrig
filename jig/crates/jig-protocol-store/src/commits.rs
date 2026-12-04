@@ -88,6 +88,9 @@ pub(crate) fn operations(
             }
             Write::DropHistory { task } => {
                 let log = crate::logs::history(task).ok_or(Refusal::Check(CommitCheck::Capacity))?;
+                if let Err(check) = crate::transcripts::drop::queue_output(store, task, number) {
+                    return Err(Refusal::Check(check));
+                }
                 ops.push(skein_kv::Op::Drop { log }).ok().ok_or(Refusal::Check(CommitCheck::Capacity))?;
                 let op = match operation(store, Write::DropHistory { task }) {
                     Ok(op) => op,
@@ -99,7 +102,7 @@ pub(crate) fn operations(
                 if store.rehearsal.is_some() || crate::upgrade::switch::pending(store) {
                     return Err(Refusal::Check(CommitCheck::Switching));
                 }
-                if let Err(check) = crate::transcripts::drop::queue(store, task, number) {
+                if let Err(check) = crate::transcripts::drop::queue_transcript(store, task, number) {
                     return Err(Refusal::Check(check));
                 }
                 let op = match operation(store, Write::DropTranscript { task }) {
@@ -107,10 +110,7 @@ pub(crate) fn operations(
                     Err(check) => return Err(Refusal::Check(check)),
                 };
                 ops.push(op).ok().ok_or(Refusal::Check(CommitCheck::Capacity))?;
-                let key = keys::encode_own(&keys::Own::TurnLog { task }, store.limits.store.key)
-                    .ok_or(Refusal::Check(CommitCheck::Encoding))?;
-                ops.push(skein_kv::Op::Erase { key }).or(Err(Refusal::Check(CommitCheck::Capacity)))?;
-                if let Some(log) = crate::logs::turns(task) {
+                for log in [crate::logs::turns(task), crate::logs::output(task)].into_iter().flatten() {
                     ops.push(skein_kv::Op::Drop { log }).or(Err(Refusal::Check(CommitCheck::Capacity)))?;
                 }
                 drops.push(task);
@@ -260,9 +260,15 @@ fn operation(store: &mut Store, write: Write) -> Result<skein_kv::Op, CommitChec
         Write::DropHistory { task } => Ok(skein_kv::Op::Erase {
             key: keys::encode_own(&keys::Own::History { task }, limit).ok_or(CommitCheck::Encoding)?,
         }),
-        Write::DropTranscript { task } => Ok(skein_kv::Op::Erase {
-            key: keys::encode_own(&keys::Own::Transcript { task }, limit).ok_or(CommitCheck::Encoding)?,
-        }),
+        Write::DropTranscript { task } => {
+            // A task keeps turns in its old transcript file or its turns log, never both (logs.md, 5).
+            let place = if crate::transcripts::log::file(store, task)? {
+                keys::Own::Transcript { task }
+            } else {
+                keys::Own::TurnLog { task }
+            };
+            Ok(skein_kv::Op::Erase { key: keys::encode_own(&place, limit).ok_or(CommitCheck::Encoding)? })
+        }
     }
 }
 
@@ -347,9 +353,9 @@ fn operation_key(op: &skein_kv::Op) -> Box<[u8]> {
     }
 }
 
-/// A commit's most operations: a log append and two turn places per write,
-/// or a history drop and its place, the first commit's
-/// own rows (Format, Floor and the installation's identifier), and the
+/// A commit's most operations: an append and two places per turn, or a
+/// place erase and two log drops per transcript drop; the first commit's
+/// own rows (Format, Floor and the installation's identifier); and the
 /// orphans' erases it carries.
 pub(crate) fn most_ops(writes: u32, orphan_erases: u32) -> Option<u32> {
     writes.checked_mul(3)?.checked_add(3)?.checked_add(orphan_erases)

@@ -1,19 +1,49 @@
-//! Remove a transcript before its commit; erase its orphan places later (protocol/store/commits.md, 1, and protocol/store/transcripts.md, 5).
+//! Drop transcripts and sweep their orphan places (protocol/store/transcripts.md, 5, and protocol/store/output.md, 5).
 use super::{
     File, Stage,
     cut::{self, Arrival},
 };
-use crate::{Arrived, Below, CommitCheck, CommitFailure, Event, Limits, Root, Store, keys, open, pages, transcripts};
+use crate::{
+    Arrived, Below, CommitCheck, CommitFailure, Event, Limits, Root, Store, keys, logs, open, pages, transcripts,
+};
 use alloc::boxed::Box;
 use skein_io::file;
+use skein_kv::{KeyWriter, Range};
 use skein_lib::{Env, List, Queue, Token};
 pub(crate) const OWNER: Token = Token::new(0x5455);
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Places {
+    File,
+    Turns,
+    Output,
+}
+
+impl Places {
+    fn prefix(self) -> [u8; 2] {
+        [
+            keys::COMPONENT,
+            match self {
+                Self::File => 2,
+                Self::Turns => 12,
+                Self::Output => keys::OUTPUT_PLACES,
+            },
+        ]
+    }
+
+    fn task_range(self, task: u64) -> Range {
+        let [component, tag] = self.prefix();
+        let mut writer = KeyWriter::new(10);
+        writer.tag(component).tag(tag).u64(task);
+        Range::prefix(&writer.finish().expect("fixed task prefix"))
+    }
+}
+
 #[derive(Debug)]
 struct Orphan {
     task: u64,
-    after: Option<u64>,
+    places: Places,
+    range: Range,
     through: u64,
-    log: bool,
 }
 #[derive(Debug)]
 enum Step {
@@ -39,58 +69,61 @@ impl State {
 }
 // Bound a sweep's work by the disk budget and admitted transcript reservations.
 fn capacity(limits: &Limits) -> Option<u32> {
-    // Each task needs at least one 18-byte attempt key in the map or a reservation.
+    // An orphan place key occupies at least 18 bytes.
     u32::try_from(limits.store.budget.checked_div(18)?).ok()?.checked_add(super::reservation_count(limits)?)
 }
-fn attempt_key(store: &mut Store, task: u64, after: Option<u64>, log: bool) -> Result<Option<keys::Own>, CommitCheck> {
-    let first = match after {
-        Some(last) => match last.checked_add(1) {
-            Some(next) => next,
-            None => return Ok(None),
-        },
-        None => 0,
-    };
-    let own =
-        if log { keys::Own::LogAttempt { task, attempt: first } } else { keys::Own::Attempt { task, attempt: first } };
-    let start = keys::encode_own(&own, store.limits.store.key).ok_or(CommitCheck::Encoding)?;
-    let end = match task.checked_add(1) {
-        Some(next) => {
-            let own = if log {
-                keys::Own::LogAttempt { task: next, attempt: 0 }
-            } else {
-                keys::Own::Attempt { task: next, attempt: 0 }
-            };
-            keys::encode_own(&own, store.limits.store.key).ok_or(CommitCheck::Encoding)?
+fn first_key(store: &mut Store, range: &Range) -> Result<Option<Box<[u8]>>, CommitCheck> {
+    let page = pages::load(store, range.clone()).or(Err(CommitCheck::Reads))?;
+    let Some(row) = page.rows.into_iter().next() else { return Ok(None) };
+    Ok(Some(row.key))
+}
+fn place_task(key: &[u8]) -> Option<u64> {
+    match keys::decode_own(key)? {
+        keys::Own::Attempt { task, .. } | keys::Own::LogAttempt { task, .. } | keys::Own::OutputPlace { task, .. } => {
+            Some(task)
         }
-        None => Box::new([keys::COMPONENT, if log { 13 } else { 3 }]),
-    };
-    let page = pages::load(store, skein_kv::Range { start, end: Some(end) }).or(Err(CommitCheck::Reads))?;
-    let Some(row) = page.rows.into_iter().next() else {
-        return Ok(None);
-    };
-    Ok(Some(keys::decode_own(&row.key).ok_or(CommitCheck::Reads)?))
+        keys::Own::History { .. }
+        | keys::Own::TurnLog { .. }
+        | keys::Own::Format
+        | keys::Own::Floor
+        | keys::Own::Wires
+        | keys::Own::Opening(_)
+        | keys::Own::Job { .. }
+        | keys::Own::Layout { .. }
+        | keys::Own::Text(_)
+        | keys::Own::Transcript { .. } => None,
+    }
 }
-pub(crate) fn queue(store: &mut Store, task: u64, through: u64) -> Result<(), CommitCheck> {
-    queue_source(store, task, through, false)?;
-    queue_source(store, task, through, true)
+pub(crate) fn queue_transcript(store: &mut Store, task: u64, through: u64) -> Result<(), CommitCheck> {
+    queue_source(store, task, through, Places::File)?;
+    queue_source(store, task, through, Places::Turns)
 }
-fn queue_source(store: &mut Store, task: u64, through: u64, log: bool) -> Result<(), CommitCheck> {
+pub(crate) fn queue_output(store: &mut Store, task: u64, through: u64) -> Result<(), CommitCheck> {
+    queue_source(store, task, through, Places::Output)
+}
+fn queue_source(store: &mut Store, task: u64, through: u64, places: Places) -> Result<(), CommitCheck> {
     for orphan in &store.transcripts.drop.orphans {
-        if orphan.task == task && orphan.log == log {
+        if orphan.task == task && orphan.places == places {
             return Ok(());
         }
     }
     let mut pending = false;
-    for ((found, _), _) in &store.transcripts.attempts {
-        if *found == task {
-            pending = true;
-            break;
+    if places != Places::Output {
+        for ((found, _), _) in &store.transcripts.attempts {
+            if *found == task {
+                pending = true;
+                break;
+            }
         }
     }
-    if !pending && attempt_key(store, task, None, log)?.is_none() {
-        return Ok(());
+    let range = places.task_range(task);
+    if !pending {
+        let Some(key) = first_key(store, &range)? else { return Ok(()) };
+        if place_task(&key) != Some(task) {
+            return Err(CommitCheck::Reads);
+        }
     }
-    store.transcripts.drop.orphans.push(Orphan { task, after: None, through, log });
+    store.transcripts.drop.orphans.push(Orphan { task, places, range, through });
     Ok(())
 }
 pub(crate) fn erases(store: &mut Store, ops: &mut List<skein_kv::Op>) -> Result<(), CommitCheck> {
@@ -100,85 +133,55 @@ pub(crate) fn erases(store: &mut Store, ops: &mut List<skein_kv::Op>) -> Result<
             store.transcripts.drop.orphans.push(orphan);
             break;
         }
-        match attempt_key(store, orphan.task, orphan.after, orphan.log)? {
-            Some(key @ (keys::Own::Attempt { task, attempt } | keys::Own::LogAttempt { task, attempt })) => {
-                if task != orphan.task {
-                    return Err(CommitCheck::Reads);
-                }
-                let key = keys::encode_own(&key, store.limits.store.key).ok_or(CommitCheck::Encoding)?;
-                ops.push(skein_kv::Op::Erase { key }).or(Err(CommitCheck::Capacity))?;
-                orphan.after = Some(attempt);
-                if attempt_key(store, orphan.task, orphan.after, orphan.log)?.is_some() {
-                    store.transcripts.drop.orphans.push(orphan);
-                }
-            }
-            Some(
-                keys::Own::History { .. }
-                | keys::Own::TurnLog { .. }
-                | keys::Own::Format
-                | keys::Own::Floor
-                | keys::Own::Wires
-                | keys::Own::Opening(_)
-                | keys::Own::Job { .. }
-                | keys::Own::Layout { .. }
-                | keys::Own::Text(_)
-                | keys::Own::Transcript { .. },
-            ) => {
+        if let Some(key) = first_key(store, &orphan.range)? {
+            if place_task(&key) != Some(orphan.task) {
                 return Err(CommitCheck::Reads);
             }
-            None => {}
+            orphan.range.start = pages::past(&key).ok_or(CommitCheck::Reads)?;
+            ops.push(skein_kv::Op::Erase { key }).or(Err(CommitCheck::Capacity))?;
+            if first_key(store, &orphan.range)?.is_some() {
+                store.transcripts.drop.orphans.push(orphan);
+            }
         }
     }
     Ok(())
 }
 pub(crate) fn restore(store: &mut Store) -> Result<(), ()> {
-    restore_source(store, false)?;
-    restore_source(store, true)
+    for places in [Places::File, Places::Turns, Places::Output] {
+        restore_source(store, places)?;
+    }
+    Ok(())
 }
-fn restore_source(store: &mut Store, log: bool) -> Result<(), ()> {
-    let mut start: Box<[u8]> = Box::new([keys::COMPONENT, if log { 12 } else { 2 }]);
+fn restore_source(store: &mut Store, places: Places) -> Result<(), ()> {
+    let mut range = Range::prefix(&places.prefix());
     for _ in 0..=capacity(&store.limits).ok_or(())? {
-        let page = pages::load(
-            store,
-            skein_kv::Range { start, end: Some(Box::new([keys::COMPONENT, if log { 13 } else { 3 }])) },
-        )
-        .or(Err(()))?;
-        let Some(row) = page.rows.into_iter().next() else {
-            return Ok(());
-        };
-        let key = keys::decode_own(&row.key).ok_or(())?;
-        let task = match key {
-            keys::Own::Attempt { task, .. } | keys::Own::LogAttempt { task, .. } => task,
-            keys::Own::History { .. }
-            | keys::Own::TurnLog { .. }
-            | keys::Own::Format
-            | keys::Own::Floor
-            | keys::Own::Wires
-            | keys::Own::Opening(_)
-            | keys::Own::Job { .. }
-            | keys::Own::Layout { .. }
-            | keys::Own::Text(_)
-            | keys::Own::Transcript { .. } => return Err(()),
-        };
-        let own = if log { keys::Own::TurnLog { task } } else { keys::Own::Transcript { task } };
-        let place = keys::encode_own(&own, store.limits.store.key).ok_or(())?;
-        let Ok(place) = open::get(store, OWNER, place) else {
-            return Err(());
-        };
-        let extent = if log {
-            match crate::logs::turns(task) {
-                Some(log) => open::get(store, OWNER, crate::logs::extent_key(log)).or(Err(()))?,
-                None => None,
-            }
-        } else {
-            None
-        };
-        if place.is_none() && extent.is_none() {
-            queue_source(store, task, 0, log).or(Err(()))?;
+        let Some(key) = first_key(store, &range).or(Err(()))? else { return Ok(()) };
+        let task = place_task(&key).ok_or(())?;
+        if !kept(store, task, places)? {
+            queue_source(store, task, 0, places).or(Err(()))?;
         }
-        start = pages::past(&row.key).ok_or(())?;
+        range.start = pages::past(&key).ok_or(())?;
     }
     Err(())
+}
+fn kept(store: &mut Store, task: u64, places: Places) -> Result<bool, ()> {
+    let place = match places {
+        Places::File => keys::Own::Transcript { task },
+        Places::Turns => keys::Own::TurnLog { task },
+        Places::Output => keys::Own::History { task },
+    };
+    let key = keys::encode_own(&place, store.limits.store.key).ok_or(())?;
+    if open::get(store, OWNER, key).or(Err(()))?.is_some() {
+        return Ok(true);
+    }
+    let log = match places {
+        Places::Turns => logs::turns(task),
+        Places::File | Places::Output => None,
+    };
+    match log {
+        Some(log) => Ok(open::get(store, OWNER, logs::extent_key(log)).or(Err(()))?.is_some()),
+        None => Ok(false),
+    }
 }
 pub(crate) fn begin(
     store: &mut Store,

@@ -87,6 +87,26 @@ fn a_selection_distinguishes_live_and_ended_files_and_bounds_the_prefixes() {
 }
 
 #[test]
+fn checkpoint_selection_only_links_turns_below_the_output_range() {
+    use crate::{checkpoints::selection::Selection, logs::extent_key};
+    const FIRST_OUTPUT: u64 = 1 << 63;
+    const LAST_TURNS: u64 = FIRST_OUTPUT - 1;
+    const EXTENT: u64 = 17;
+    let mut stores = fixtures::stores();
+    let ops = [LAST_TURNS, FIRST_OUTPUT, FIRST_OUTPUT + 1]
+        .map(|log| skein_kv::Op::Put { key: extent_key(log), value: Box::from(EXTENT.to_be_bytes()) });
+    fixtures::plant(&mut stores, &ops);
+    let mut store = fixtures::over(stores);
+    let mut selection = Selection::new();
+    while !selection.page(&mut store).unwrap() {}
+    let found: Vec<_> = selection.files.iter().map(|file| (file.row.number, file.end, file.row.way)).collect();
+    assert_eq!(
+        found,
+        [(LAST_TURNS, Some(EXTENT), 1), (FIRST_OUTPUT, Some(EXTENT), 2), (FIRST_OUTPUT + 1, Some(EXTENT), 2)]
+    );
+}
+
+#[test]
 fn a_selection_admits_files_at_the_bound_and_refuses_the_next_one() {
     let mut selection = crate::checkpoints::selection::Selection::new();
     for number in 0..FILES {
