@@ -164,42 +164,29 @@ pub fn forge_world() -> crate::forge_routes::World {
         1000,
         Gate::default(),
         None,
-        StoryLimits { kinds: true, forge_charter: Some(2), ..StoryLimits::default() },
+        StoryLimits {
+            kinds: true,
+            scripted_ways: true,
+            goal_closer: true,
+            message_result_bytes: Some(128),
+            goal_report_words: Some(128),
+            forge_charter: Some(2),
+            ..StoryLimits::default()
+        },
     )
 }
 
 /// Adopt the repository and start a tracked goal holding its own branch.
 #[must_use]
 pub fn goal(world: &mut crate::forge_routes::World) -> engine::Assignment {
-    use crate::forge_routes::Until;
-    use jig_domain_people as people;
     world.adopt();
     world.send(crate::protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = crate::tier_runs::goal(world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal batch")
-    };
-    batch[0].symbols = Box::new([people::Symbol { connector: 0, symbol: 1 }]);
-    batch[0].contract = people::Contract::Report { words: 128 };
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new(jig_domain_contract::ops::Act::one(
-            jig_domain_contract::ops::Actor::Party {
-                reply: ReplyTo::new(Token::new(92)),
-                sign_in: world.signed_in.expect("owner session"),
-                key: [92; 16],
-            },
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        )),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    world.until(Until::Assigned);
-    world.assigned[0].clone()
+    crate::walking::goal(
+        world,
+        92,
+        b"Repair a red after landing",
+        jig_test_profile::fixtures::Goal { budget: 400, priority: 0, deadline: None },
+    )
 }
 
 /// A change made by the goal, using its held branch as the landing.
@@ -216,10 +203,7 @@ pub fn goal_change(world: &mut crate::forge_routes::World, goal: &engine::Assign
             completion: 1,
             position: 1,
             tool: engine::Tool::Change {
-                changes: Box::new([engine::ChangeCall {
-                    landing: Some(engine::ChangeLanding::Goal),
-                    ..engine::ChangeCall::words(b"Small fix".as_slice().into(), None)
-                }]),
+                changes: Box::new([engine::ChangeCall::words(b"Small fix".as_slice().into(), None)]),
             },
         },
     );

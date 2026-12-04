@@ -400,7 +400,7 @@ fn a_landing_rule_changed_reaches_the_next_merge() {
 }
 
 #[test]
-fn the_forges_charter_change_reaches_the_next_change() {
+fn the_forges_charter_change_leaves_the_goals_recipe_producer_held() {
     let mut world = kinds::forge_world();
     let goal = kinds::goal(&mut world);
     assert!(
@@ -414,8 +414,10 @@ fn the_forges_charter_change_reaches_the_next_change() {
     );
     world_change(&mut world, 31, Box::new([kinds::item(3, 0, 1, &settings::Value::Charter(1))]));
     let (change, producer) = kinds::goal_change(&mut world, &goal);
-    assert_eq!(producer.charter, 1);
-    assert_eq!(kinds::change_row(&world, change).producing_charter, 1);
+    assert!(matches!(forge_kept(&world, 3, 1, settings::SettingSlot::Change),
+        settings::Edit::Set(value) if value.value == settings::Value::Charter(1)));
+    assert_eq!(producer.charter, 2);
+    assert_eq!(kinds::change_row(&world, change).producing_charter, 2);
     assert_eq!(kinds::change_row(&world, change).review_charter, 4);
 
     let against = kinds::revision(&world.store.rows);
@@ -445,7 +447,7 @@ fn the_forges_charter_change_reaches_the_next_change() {
         world.web_replies
     );
     assert_eq!(kinds::revision(&world.store.rows), against);
-    assert_eq!(kinds::change_row(&world, change).producing_charter, 1);
+    assert_eq!(kinds::change_row(&world, change).producing_charter, 2);
     world_change(&mut world, 33, Box::new([kinds::item(2, 1, 1, &settings::Value::Rule(goal_rule()))]));
     kinds::produce(&mut world, change, &producer);
     for _ in 0..200 {
@@ -522,7 +524,14 @@ fn a_landing_rule_and_the_forges_charter_changed_then_restored() {
         1000,
         Gate::default(),
         None,
-        StoryLimits { kinds: true, forge_charter: Some(1), ..StoryLimits::default() },
+        StoryLimits {
+            kinds: true,
+            scripted_ways: true,
+            goal_closer: true,
+            message_result_bytes: Some(128),
+            forge_charter: Some(1),
+            ..StoryLimits::default()
+        },
     )
     .with_settings_history();
     // The fixture imports its kinds in a release before the party edits them.

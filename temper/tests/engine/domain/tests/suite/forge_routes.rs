@@ -2851,33 +2851,27 @@ fn a_saved_repository_tag_becomes_a_concrete_checkout_in_the_next_attempt() {
 
 #[test]
 fn a_goal_ending_while_its_issue_is_opening_eventually_closes_that_issue() {
-    let mut world = World::configured(true, false);
+    let mut world = World::configured_limits(
+        true,
+        true,
+        false,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits {
+            scripted_ways: true,
+            goal_files: temper_engine_domain_world::starting::REPORT_GOAL,
+            ..StoryLimits::default()
+        },
+    );
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = walking::goal_from(
-                world.chat(1, b"Finish the goal"),
-                people::TaskExecutor::Agent { charter: 1 },
-                jig_test_profile::fixtures::Goal { budget: 50, priority: 3, deadline: None },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(94)),
-                    sign_in: world.signed_in.expect("owner session"),
-                    key: [94; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    world.until(Until::Assigned);
-    let goal = world.assigned[0].clone();
+    let goal = walking::goal(
+        &mut world,
+        94,
+        b"Finish the goal",
+        jig_test_profile::fixtures::Goal { budget: 50, priority: 3, deadline: None },
+    );
     let event = world.protocol.answer(
         Token::new(7),
         goal.task,

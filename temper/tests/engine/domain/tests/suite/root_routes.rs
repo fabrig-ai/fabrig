@@ -211,34 +211,41 @@ fn amend(driver: &Driver, task: u64, amendment: people::Amendment) -> jig_domain
     )
 }
 
-/// A tracked goal a person asks for under the deployment's charter.
-fn goal(spec: &[u8], budget: u64, priority: u32) -> jig_domain_people::PartyIntent {
-    temper_engine_domain_world::walking::goal(
-        1,
-        spec,
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget, priority, deadline: None },
-    )
+// jig still admits a proposal for a leaf report. Work roots go through a way.
+fn proposed_report(words: &[u8], budget: u64) -> people::PartyIntent {
+    let mut ask = temper_engine_domain_world::walking::as_report(temper_engine_domain_world::walking::chat(1, words));
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("report batch")
+    };
+    batch[0].budget = people::Budget::Named;
+    batch[0].authority.spend = budget;
+    batch[0].authority.delegation.depth = 0;
+    batch[0].authority.delegation.tasks = 0;
+    jig_test_profile::fixtures::propose_goal(ask)
 }
 
-/// The goal a person's ask started, from its reply.
-fn started_goal(driver: &Driver) -> u64 {
-    driver
-        .delivered
-        .iter()
-        .find_map(|delivery| {
-            if let Delivery::WebReply {
-                reply: people::Reply::Outcome(people::Outcome::Created { first: task, last, given: None }),
-                ..
-            } = delivery
-            {
-                assert_eq!(task, last, "one template task");
-                Some(*task)
-            } else {
-                None
-            }
-        })
-        .expect("goal started")
+fn report_way(config: &mut engine::Config, limits: &mut engine::Limits) {
+    limits.tasks.spec_bytes = 1024;
+    limits.tasks.parameters = 8;
+    temper_engine_domain_world::starting::configure_direct_goal(config, limits, 32);
+}
+
+fn direct_goal(driver: &mut Driver, session: u64, reply: u64, key: u8, words: &[u8], budget: u64) -> u64 {
+    use temper_engine_domain_world::starting;
+    starting::direct_goal(
+        driver,
+        session,
+        reply,
+        key,
+        starting::goal_call(
+            b"goal",
+            1,
+            words,
+            jig_test_profile::fixtures::Goal { budget, priority: 1, deadline: None },
+        ),
+    )
 }
 
 /// The proposal a person's goal or amendment became, from its reply.
@@ -379,7 +386,14 @@ fn signed_in(driver: &Driver, reply: u64) -> (u64, u64) {
 }
 
 fn people_roles_driver() -> (Driver, u64, u64, u64, u64, u64) {
-    let [(bootstrap, limits), (config, _)] = [people_roles_config(219), people_roles_config(219)];
+    people_roles_with_goal(false)
+}
+
+fn people_roles_with_goal(goal: bool) -> (Driver, u64, u64, u64, u64, u64) {
+    let [(bootstrap, mut limits), (mut config, _)] = [people_roles_config(219), people_roles_config(219)];
+    if goal {
+        report_way(&mut config, &mut limits);
+    }
     let mut driver = Driver::configured(Store::new(), [bootstrap, config], &limits);
     driver.settle();
     let (owner, owner_session) = sign_in_person(&mut driver, 7, 2001);
@@ -685,7 +699,10 @@ fn a_restart_restores_an_unanswered_question_beside_results() {
     const DEPTH: u32 = 1;
     const POOL: u64 = 500;
     const RESULT_SPEND: u64 = 10; // The existing report delegate's allotment.
-    let (mut driver, parent, question, asker) = unanswered_question();
+    let ([bootstrap, mut configuration], mut bounds) = batch_settings(SLOTS, DEPTH, POOL, false, false, false);
+    report_way(&mut configuration, &mut bounds);
+    let (driver, parent) = batch_driver([bootstrap, configuration], &bounds, SLOTS);
+    let (mut driver, parent, question, asker) = ask_question(driver, parent);
     driver.answer(
         Token::new(7),
         asker.task,
@@ -698,26 +715,11 @@ fn a_restart_restores_an_unanswered_question_beside_results() {
         engine::Parts::none(),
     );
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = goal(b"separate result", RESULT_SPEND, 1);
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(2038)),
-                    sign_in: driver.session(),
-                    key: [211; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
+    let session = driver.session();
+    driver.adopt_way_home(210, temper_engine_domain_world::starting::REPORT_GOAL, &[]);
+    let task = direct_goal(&mut driver, session, 2038, 211, b"separate result", RESULT_SPEND);
     let result = driver.last_assignment();
+    assert_eq!(result.task, task);
     driver.answer(
         Token::new(7),
         result.task,
@@ -729,11 +731,13 @@ fn a_restart_restores_an_unanswered_question_beside_results() {
     driver.settle();
     let expected = live(&driver, parent.task).question_lines.clone();
     let rows = driver.store.rows.clone();
-    let (configuration, bounds) = batch_settings(SLOTS, DEPTH, POOL, false, false, false);
-    let [_, configuration] = configuration;
+    let ([_, mut configuration], mut bounds) = batch_settings(SLOTS, DEPTH, POOL, false, false, false);
+    report_way(&mut configuration, &mut bounds);
     // Reopen the durable log, rather than rebuilding it from the typed mirror.
     driver.store.crash(92);
     let mut restarted = Driver::cold(driver.take_store(), configuration, &bounds);
+    restarted.forge = driver.forge.take();
+    restarted.connect_forges();
     restarted.pump();
     assert!(!restarted.stopped, "restart refused its census: {:?}", restarted.root.start_phase());
     assert!(restarted.root.ready());
@@ -852,29 +856,11 @@ const WIDER_WORKER: u64 = 7;
 const WIDER_STOP: Duration = Duration::from_secs(1);
 
 fn wider_amendment() -> (Driver, u64, u64, u64, u64, people::Authority) {
-    let (mut driver, _, _, maintainer_session, member, member_session) = people_roles_driver();
+    let (mut driver, _, _, maintainer_session, member, member_session) = people_roles_with_goal(true);
     driver.send(hello_with(Token::new(WIDER_WORKER), 2, WIDER_STOP, Box::new([])));
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = goal(b"goal", 50, 1);
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(WIDER_GOAL_REQUEST)),
-                    sign_in: member_session,
-                    key: [216; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let task = started_goal(&driver);
+    driver.adopt_way_home(215, temper_engine_domain_world::starting::REPORT_GOAL, &[]);
+    let task = direct_goal(&mut driver, member_session, WIDER_GOAL_REQUEST, 216, b"goal", 50);
     let wider = people::Authority {
         tools: 0,
         grants: Box::new([]),
@@ -949,13 +935,13 @@ fn a_members_wider_amendment_waits_for_a_maintainer_to_accept() {
 }
 
 #[test]
-fn a_members_goal_past_their_allotment_becomes_a_proposal_a_maintainer_accepts() {
+fn a_members_report_past_their_allotment_becomes_a_proposal_a_maintainer_accepts() {
     let (mut driver, _, maintainer, maintainer_session, member, member_session) = people_roles_driver();
     hello(&mut driver);
     driver.settle();
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
-            let intent = jig_test_profile::fixtures::propose_goal(goal(b"ship a goal", 150, 7));
+            let intent = proposed_report(b"Ship a report", 150);
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(2010)),
@@ -1007,7 +993,7 @@ fn a_members_goal_past_their_allotment_becomes_a_proposal_a_maintainer_accepts()
     )));
     assert!(driver.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))
-            if task.requester == tasks::Party::Person(member) && task.tracked == Some(7)
+            if task.requester == tasks::Party::Person(member) && task.tracked.is_none()
     )));
     // A decided proposal moves to its history family.
     assert!(
@@ -1048,7 +1034,7 @@ fn two_maintainers_decide_one_proposal_and_the_second_is_told_by_whom_and_how() 
     driver.settle();
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
-            let intent = jig_test_profile::fixtures::propose_goal(goal(b"race for goal", 150, 3));
+            let intent = proposed_report(b"Race for a report", 150);
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(2022)),

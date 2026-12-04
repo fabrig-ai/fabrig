@@ -141,11 +141,11 @@ fn a_red_landing_on_another_branch_is_refused() {
     let before = world.call_errors.len();
     repair(&mut world, &goal, commit, Some(b"release"));
     until(&mut world, LANDING_TICKS, "other branch repair refused", |world| world.call_errors.len() > before);
-    let digits = String::from_utf8(engine::commit_text(&commit).into_vec()).expect("commit digits");
     assert_eq!(
         world.call_errors[before].text.as_ref(),
-        format!("repairs: {digits} landed into main, not release.").as_bytes()
+        b"landing: the recipe decides where this change lands; omit landing or name that branch"
     );
+    assert!(matches!(change(&world, red).change.state, State::Red { .. }));
     tier_runs::posted(&mut world);
     world.close();
 }
@@ -160,8 +160,7 @@ fn goal_world() -> (World, engine::Assignment) {
     };
     hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(event);
-    let ask = tier_runs::goal(&world);
-    let goal = assigned_chat(&mut world, 92, ask);
+    let goal = tier_runs::goal(&mut world, 92);
     assert_eq!(task(&world, goal.task).tracked, Some(0));
     let branch = format!("temper/{}/g{}", goal.task, goal.task);
     assert!(super::goal_branch::forge_hold(&world, branch.as_bytes()).is_none());

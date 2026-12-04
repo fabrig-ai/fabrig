@@ -29,10 +29,34 @@ fn turn_world_with_gate_latency(landing_gate_latency: Option<Duration>) -> World
 }
 
 pub(super) fn turn_world_configured(gate: Gate, landing_gate_latency: Option<Duration>) -> World {
-    turn_world_with_settings(gate, landing_gate_latency, None)
+    turn_world_with_settings(gate, landing_gate_latency, None, false)
 }
 
-fn turn_world_with_settings(gate: Gate, landing_gate_latency: Option<Duration>, tier: Option<Tier>) -> World {
+const GOAL_AND_LATCH: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['goal', 'latch']\n"),
+    temper_engine_domain_world::starting::MAIN_GOAL[1],
+    temper_engine_domain_world::starting::MAIN_GOAL[2],
+    temper_engine_domain_world::starting::MAIN_GOAL[3],
+    (
+        b".temper/ways/latch.toml",
+        br"headline = 'Latch'
+start = 'report'
+[tasks.report]
+executor = { agent = 'goal' }
+",
+    ),
+];
+
+pub(super) fn goal_turn_world(gate: Gate) -> World {
+    turn_world_with_settings(gate, None, None, true)
+}
+
+fn turn_world_with_settings(
+    gate: Gate,
+    landing_gate_latency: Option<Duration>,
+    tier: Option<Tier>,
+    goals: bool,
+) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -41,6 +65,8 @@ fn turn_world_with_settings(gate: Gate, landing_gate_latency: Option<Duration>, 
         gate,
         None,
         StoryLimits {
+            scripted_ways: goals,
+            goal_files: if goals { GOAL_AND_LATCH } else { &[] },
             turn: true,
             landing_gate_latency,
             tier,
@@ -1020,7 +1046,7 @@ enum Cut {
 }
 
 fn ready_unmade_pair(tier: Option<Tier>) -> (World, [forge_top::ChangeRow; 2]) {
-    let mut world = turn_world_with_settings(Gate::default(), None, tier);
+    let mut world = turn_world_with_settings(Gate::default(), None, tier, false);
     world.drain_cut();
     world.restart_with_batch(2);
     world.send(worker_hello(&world));
@@ -1623,7 +1649,7 @@ fn an_engine_restarts_in_each_turn_landing_phase() {
     reason = "one restart couples four goals' readiness, preparation and per-goal landing news"
 )]
 fn four_goals_land_together_after_loading_batch_four() {
-    let mut world = turn_world();
+    let mut world = goal_turn_world(Gate::default());
     world.env.limits.tasks.project_goals = 4;
     world.env.limits.people.requests = 12;
     world.drain_cut();
@@ -1634,33 +1660,21 @@ fn four_goals_land_together_after_loading_batch_four() {
     let mut changes = Vec::new();
     let mut producers = Vec::new();
     for key in 92..96 {
-        let ask = walking::goal_from(
-            world.chat(1, b"Make one fix into main"),
-            people::TaskExecutor::Agent { charter: 1 },
+        let goal = walking::goal(
+            &mut world,
+            key,
+            b"Make one fix into main",
             jig_test_profile::fixtures::Goal { budget: 100, priority: 3, deadline: None },
         );
-        let goal = assigned_chat(&mut world, key, ask);
         let (change, producer) = pushed_change(&mut world, &goal, 100 + u64::from(key));
         goals.push(goal);
         changes.push(change);
         producers.push(producer);
     }
-    let intent = walking::as_report(adoption_chat(&world));
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("latch report")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(20) };
-    let latch_run = assigned_chat(
-        &mut world,
-        96,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let mut report = temper_engine_domain_world::starting::call(Some(b"latch"));
+    report.words = [b'x'; 128].as_slice().into();
+    report.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(20) });
+    let latch_run = walking::goal_from(&mut world, 96, report);
     let latch = latch_run.task;
     for (index, change) in changes.iter().enumerate() {
         world.send(engine::Event::Party(engine::PartyInput::Act {

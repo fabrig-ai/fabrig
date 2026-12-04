@@ -347,8 +347,7 @@ fn switching_to_landed_ends_verifying_and_red_changes_and_later_posts_from_the_l
     };
     hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(event);
-    let ask = tier_runs::goal(&world);
-    let goal = assigned_chat(&mut world, 92, ask);
+    let goal = tier_runs::goal(&mut world, 92);
     baseline(&mut world);
     let red = produce(&mut world, &goal, 93, b"failures", b"suite.alpha\n");
     until(&mut world, RUN_TICKS * 3, "first change red", |world| {

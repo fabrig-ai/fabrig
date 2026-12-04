@@ -357,6 +357,9 @@ pub struct StoryLimits {
     pub write_job: bool,
     /// Expose the stock ways through the world's small scripted charters and templates.
     pub scripted_ways: bool,
+    /// A scripted goal's method is present at the fake home's first revision.
+    pub goal_files: &'static [(&'static [u8], &'static [u8])],
+    pub goal_report_words: Option<u32>,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -1287,8 +1290,10 @@ impl World {
                 }
                 if person_executor {
                     for authority in [&mut rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
-                        authority.delegation.kinds =
-                            [authority.delegation.kinds.as_ref(), &[authority::Executor::Role(0)]].concat().into();
+                        if !authority.delegation.kinds.contains(&authority::Executor::Role(0)) {
+                            authority.delegation.kinds =
+                                [authority.delegation.kinds.as_ref(), &[authority::Executor::Role(0)]].concat().into();
+                        }
                     }
                     let executors = u32::try_from(rules.ceiling.delegation.kinds.len()).expect("fixture kinds fit");
                     limits.authority.executors = limits.authority.executors.max(executors);
@@ -1480,7 +1485,8 @@ impl World {
                 let mut shapes = config.core.defaults.templates.into_vec();
                 let goal = shapes.iter_mut().find(|row| row.number == 2).expect("goal shape");
                 // The repair closer must be able to keep its report with the goal's finish.
-                let words = timing.message_result_bytes.unwrap_or(limits.tasks.result_bytes);
+                let words =
+                    timing.goal_report_words.or(timing.message_result_bytes).unwrap_or(limits.tasks.result_bytes);
                 goal.contract = tasks::Contract::Report { words };
                 let mut gathering = goal.clone();
                 gathering.number = 8;
@@ -1592,9 +1598,8 @@ impl World {
                     }
                 }
                 let mut templates = config.core.defaults.templates.into_vec();
-                templates.retain(|row| ![1, 2, 8].contains(&row.number));
-                templates
-                    .extend(defaults.templates.into_vec().into_iter().filter(|row| [1, 2, 8].contains(&row.number)));
+                templates.retain(|row| ![2, 8].contains(&row.number));
+                templates.extend(defaults.templates.into_vec().into_iter().filter(|row| [2, 8].contains(&row.number)));
                 templates.sort_by_key(|row| row.number);
                 config.core.defaults.templates = templates.into_boxed_slice();
             }
@@ -1708,7 +1713,7 @@ impl World {
             (config, limits)
         };
         let mut runtime = crate::oracle::config::copy(&bootstrap);
-        if kinds || timing.settings_owner.is_some() {
+        if kinds || timing.settings_owner.is_some() || timing.scripted_ways {
             declare_forge_settings(&mut runtime, &limits);
         }
         if let Some(room) = timing.goal_question_room {
@@ -1887,6 +1892,15 @@ impl World {
             // The two failed test cases and JUnit wrapper exceed a source file's 128 bytes.
             fake_config.limits.content_bytes = 512;
         }
+        if !timing.goal_files.is_empty() {
+            let files = u32::try_from(timing.goal_files.len()).expect("goal fixture's method file count");
+            // Its method files coexist with the story's ordinary edits.
+            fake_config.limits.files += files;
+            for (_, bytes) in timing.goal_files {
+                fake_config.limits.content_bytes =
+                    fake_config.limits.content_bytes.max(u32::try_from(bytes.len()).expect("goal method file"));
+            }
+        }
         let mut fake = fake::Domain::new(&fake_config, timing.scheduling_seed.unwrap_or(71));
         let setup = raw::Setup {
             workflows: crate::tier_runs::workflows(
@@ -1917,7 +1931,11 @@ impl World {
             id: 2,
             name: Box::from(&b"org/repo"[..]),
             default: Box::from(&b"main"[..]),
-            tree: Box::new([]),
+            tree: timing
+                .goal_files
+                .iter()
+                .map(|(path, content)| raw::File { path: (*path).into(), content: (*content).into() })
+                .collect(),
             labels: Box::new([]),
             checks: raw::Checks {
                 cues: Box::new([]),

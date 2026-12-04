@@ -234,13 +234,13 @@ fn a_member_held_without_placement_names_no_party() {
 }
 
 fn waiting_review() -> (World, u64, u64, u64, engine::Assignment) {
-    let mut world = restarts::turn_world_configured(Gate { agent: true, ..Gate::default() }, None);
-    let ask = walking::goal_from(
-        world.chat(PROJECT, b"Make a reviewed change into main"),
-        people::TaskExecutor::Agent { charter: 1 },
+    let mut world = restarts::goal_turn_world(Gate { agent: true, ..Gate::default() });
+    let goal = walking::goal(
+        &mut world,
+        92,
+        b"Make a reviewed change into main",
         jig_test_profile::fixtures::Goal { budget: 250, priority: 3, deadline: None },
     );
-    let goal = assigned_chat(&mut world, 92, ask);
     let (change, producer) = pushed_change(&mut world, &goal, 95);
     finish_producer(&mut world, &producer, forge_world::REPO);
     let head_review = reviews::next_assignment(&mut world, 2);

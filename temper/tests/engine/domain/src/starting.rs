@@ -205,6 +205,204 @@ pub fn refused(answer: ApplicationAnswer, text: &str) {
     assert!(words.contains(text), "{words:?} should name {text:?}");
 }
 
+/// A small project's tracked report, without a branch to hold or changes to make.
+pub const REPORT_GOAL: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['goal']\n"),
+    (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nComplete the task within its authority.\n"),
+    (
+        b".temper/ways/goal.toml",
+        br"headline = 'Goal'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'goal' }
+tracked = true
+",
+    ),
+];
+
+/// The same tracked report, delegating changes directly into the repository's base.
+pub const MAIN_GOAL: &[(&[u8], &[u8])] = &[
+    REPORT_GOAL[0],
+    REPORT_GOAL[1],
+    (b".temper/charters/build.md", b"+++\nsettings = 'implementer'\n+++\nComplete the task within its authority.\n"),
+    (
+        b".temper/ways/goal.toml",
+        br"headline = 'Goal'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'goal' }
+tracked = true
+delegates = { change = {} }
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+[tasks.build]
+executor = { agent = 'build' }
+contract = 'change'
+",
+    ),
+];
+
+/// Keep the scripted charter policies and provide the deployment names and shapes a start resolves.
+pub fn scripted_goal_settings(config: &mut engine::Config, report_words: u32) {
+    for charter in &mut config.core.defaults.charters {
+        let name: &[u8] = match charter.number {
+            1 => b"goal",
+            2 => b"implementer",
+            4 => b"reviewer",
+            _ => continue,
+        };
+        charter.name = Some(name.into());
+    }
+    let mut shapes = config.core.defaults.templates.clone().into_vec();
+    let goal = shapes.iter_mut().find(|row| row.number == 2).expect("goal shape");
+    goal.contract = tasks::Contract::Report { words: report_words };
+    if shapes.iter().all(|row| row.number != 8) {
+        let mut gathering = shapes.iter().find(|row| row.number == 2).expect("goal shape").clone();
+        gathering.number = 8;
+        gathering.shown = b"milestone".as_slice().into();
+        shapes.push(gathering);
+    }
+    config.core.defaults.templates = shapes.into_boxed_slice();
+}
+
+/// The goal itself holds a branch, but its delegated changes still land into main.
+pub const HELD_MAIN_GOAL: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['change', 'goal']\n"),
+    MAIN_GOAL[1],
+    MAIN_GOAL[2],
+    (
+        b".temper/ways/goal.toml",
+        br"headline = 'Goal'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'goal' }
+holds = ['branch']
+lands = 'whole'
+into = 'base'
+gates = []
+delegates = { change = {} }
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+[tasks.build]
+executor = { agent = 'build' }
+contract = 'change'
+",
+    ),
+    (
+        b".temper/ways/change.toml",
+        br"headline = 'Change'
+start = 'change'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+[tasks.build]
+executor = { agent = 'build' }
+contract = 'change'
+",
+    ),
+];
+
+/// A tracked report, with its authority set at the start rather than on a Create batch.
+#[must_use]
+pub fn goal_call(way: &[u8], project: u32, words: &[u8], terms: jig_test_profile::fixtures::Goal) -> StartWork {
+    StartWork {
+        project,
+        words: words.into(),
+        values: WorkValues {
+            budget: Some(tasks::TemplateBudget::Amount(terms.budget)),
+            deadline: Some(terms.deadline.map_or(engine::ways::WorkDeadline::None, engine::ways::WorkDeadline::At)),
+            priority: Some(terms.priority),
+            ..WorkValues::EMPTY
+        },
+        ..call(Some(way))
+    }
+}
+
+/// Start a goal and return the task named in the keyed application reply.
+pub fn start_goal(world: &mut World, key: u8, call: StartWork) -> u64 {
+    let way = call.way.clone().expect("named goal way");
+    let project = call.project;
+    world.work_answers.get_or_insert_with(Vec::new);
+    if project == PROJECT {
+        return task(world, key, call, &way);
+    }
+    let reply = u64::from(key);
+    for _ in 0..BOUND {
+        if world.root.project_temper_revision(project).is_some_and(|row| row.number > 0) {
+            break;
+        }
+        world.tick();
+    }
+    world.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: people::ApplicationScope::Project(project),
+        reply_to: ReplyTo::new(Token::new(reply)),
+        sign_in: world.signed_in.expect("signed-in owner"),
+        key: [key; 16],
+        digest: [key; 32],
+        carried: None,
+        request: Application::StartWork(Box::new(call)),
+    }));
+    for _ in 0..BOUND {
+        if let Some((_, answer)) =
+            world.work_answers.as_ref().and_then(|answers| answers.iter().rev().find(|(to, _)| to.raw() == reply))
+        {
+            return started(answer.clone(), &way).0;
+        }
+        world.tick();
+    }
+    panic!("project {project} goal didn't answer")
+}
+
+/// Wait for the worker assignment of this task, not the next unrelated assignment.
+pub fn assigned(world: &mut World, task: u64) -> engine::Assignment {
+    for _ in 0..BOUND {
+        if let Some(run) = world.assigned.iter().rev().find(|run| run.task == task) {
+            return run.clone();
+        }
+        world.tick();
+    }
+    panic!("started task {task} wasn't assigned: {:?}", world.assigned);
+}
+
+/// Give a direct world the settings and shapes used by its adopted report way.
+pub fn configure_direct_goal(config: &mut engine::Config, limits: &engine::Limits, words: u32) {
+    scripted_goal_settings(config, words);
+    if config.core.kinds.is_empty() {
+        config.core.kinds = temper_engine_service_stock::stock::kinds(limits, config.core.connectors[0]);
+        config.kinds_stock = engine::landing_stock(&[], &skein_lib::Map::with_capacity(0), 1, 1);
+    }
+}
+
+/// Start work on the direct driver, keeping the caller's session and reply number.
+pub fn direct_goal(driver: &mut crate::direct::Driver, session: u64, reply: u64, key: u8, call: StartWork) -> u64 {
+    let way = call.way.clone().expect("named goal way");
+    let before = driver.delivered.len();
+    let to = ReplyTo::new(Token::new(reply));
+    driver.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: people::ApplicationScope::Project(call.project),
+        reply_to: ReplyTo::new(Token::new(reply)),
+        sign_in: session,
+        key: [key; 16],
+        digest: [key; 32],
+        carried: None,
+        request: Application::StartWork(Box::new(call)),
+    }));
+    driver.settle();
+    let answer = driver.delivered[before..].iter().find_map(|delivery| match delivery {
+        engine::Delivery::Application { to: found, outcome: Some(answer), .. } if *found == to => Some(answer),
+        _ => None,
+    });
+    started(answer.expect("start work reply").clone(), &way).0
+}
+
 pub fn exact_refusal(answer: ApplicationAnswer, text: &str) {
     let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
     assert_eq!(words.as_ref(), text.as_bytes());

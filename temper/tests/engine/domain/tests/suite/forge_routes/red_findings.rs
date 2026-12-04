@@ -18,6 +18,10 @@ pub(super) fn project_two_triager() -> (World, engine::Assignment) {
     repairs::project_two(b"Triage project two's findings", Vec::new(), None)
 }
 
+pub(super) fn project_two_triager_with_goal() -> (World, engine::Assignment) {
+    repairs::project_two_with_goal(b"Triage project two's findings", Vec::new(), None, true)
+}
+
 pub(super) fn triager_after_finding(number: u32) -> (World, engine::Assignment) {
     let before = forge_top::Finding { state: forge_top::FindingState::Dropped, ..repairs::finding(number) };
     repairs::project_two(b"Triage project two's findings", vec![before], None)

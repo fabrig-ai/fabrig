@@ -41,6 +41,7 @@ fn gallery_world_with(
             entry
         })
         .collect();
+    let goal_files = timing.goal_files;
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     let world = if timing.turn {
         let batch = u32::from(timing.batch.expect("gallery turn batch"));
@@ -55,7 +56,12 @@ fn gallery_world_with(
         defaults,
         &stock::box_model(),
         &limits,
-        StoryLimits { forge_files: Some(16), forge_users: Some(if owners == 2 { 4 } else { 3 }), ..timing },
+        StoryLimits {
+            forge_files: Some(16),
+            forge_users: Some(if owners == 2 { 4 } else { 3 }),
+            goal_files: &[],
+            ..timing
+        },
     );
     // This entry supplies the floor. A separate deployment CI rule would
     // still require CI on docs-only changes, whatever its settings say.
@@ -99,11 +105,15 @@ fn gallery_world_with(
     }
     // Offer the copied ways as `way copy` does (temper/docs/design/client/ctl/ways.md, 3).
     let gallery_files: Vec<_> = entries.iter().flat_map(|entry| entry.files).collect();
+    let older_goal = !goal_files.is_empty();
     let offer = (entries.iter().all(|entry| entry.kind == GalleryKind::Way)
         && !names.iter().all(|name| stock_ways().iter().any(|way| way.name == *name))
         && !gallery_files.iter().any(|file| file.path == WAYS))
     .then(|| {
-        let names: Vec<_> = names.iter().map(|name| std::str::from_utf8(name).expect("way name")).collect();
+        let mut names: Vec<_> = names.iter().map(|name| std::str::from_utf8(name).expect("way name")).collect();
+        if older_goal {
+            names.push("goal");
+        }
         format!("offer = {names:?}\n").into_bytes()
     });
     let charters = stock_charters(&gallery_files, &defaults.charters);
@@ -113,6 +123,7 @@ fn gallery_world_with(
         .map(|file| (file.path, file.text))
         .chain(charters.iter().map(|(path, text)| (path.as_slice(), text.as_ref())))
         .chain(offer.as_deref().map(|bytes| (WAYS, bytes)))
+        .chain(goal_files.iter().copied().filter(|(path, _)| *path != WAYS))
         .collect();
     if let Some(bytes) = files.iter().map(|(_, text)| text.len()).max() {
         world.fake_env.limits.limits.content_bytes = u32::try_from(bytes).expect("gallery file size");

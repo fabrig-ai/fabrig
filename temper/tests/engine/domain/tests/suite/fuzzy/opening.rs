@@ -15,6 +15,7 @@ use temper_engine_domain_forge::{FollowState, follows::FollowAct};
 use temper_engine_domain_world::{
     forge_routes::World,
     replay::{same_digest, same_text},
+    starting,
 };
 
 const SEEDS: u64 = 4;
@@ -70,11 +71,19 @@ struct Driver {
 }
 impl Driver {
     fn new() -> Self {
-        let world = proof::opening_fixture();
+        let mut world = proof::opening_fixture();
+        for _ in 0..64 {
+            if world.root.project_temper_revision(1).is_some_and(|row| row.number > 0) {
+                break;
+            }
+            world.tick();
+        }
+        assert!(world.root.project_temper_revision(1).is_some_and(|row| row.number > 0 && row.refused.is_none()));
         assert_eq!(world.env.limits.forge.entries, 2);
         assert_eq!(world.env.limits.forge.client.pending, 2);
         assert_eq!(world.env.limits.forge.client.calls, 2);
         assert_eq!(world.env.limits.people.sign_ins, 2);
+        world.work_answers = Some(Vec::new());
         Self {
             world,
             referee: Referee::default(),
@@ -116,6 +125,20 @@ impl Driver {
             models: Box::new([]),
             kinds: Box::new([]),
         }));
+    }
+    fn start_goal(&mut self) {
+        let call = starting::goal_call(
+            b"goal",
+            1,
+            b"Review the restart",
+            jig_test_profile::fixtures::Goal { budget: 100, priority: 3, deadline: None },
+        );
+        starting::send_application(
+            &mut self.world,
+            self.key,
+            u64::from(self.key),
+            engine::Application::StartWork(Box::new(call)),
+        );
     }
     fn dispatch(&mut self, step: Step) {
         self.key += 1;
@@ -192,11 +215,7 @@ impl Driver {
                 // Leave two worker places for the follow and its producer.
                 if self.goals < 2 {
                     self.goals += 1;
-                    self.ask(temper_engine_domain_world::walking::goal_from(
-                        self.world.chat(1, b"Review the restart"),
-                        people::TaskExecutor::Agent { charter: 1 },
-                        jig_test_profile::fixtures::Goal { budget: 100, priority: 3, deadline: None },
-                    ));
+                    self.start_goal();
                 }
             }
             Step::Cancel => {

@@ -70,7 +70,16 @@ pub(super) fn project_two(
     findings: Vec<forge::Finding>,
     existing: Option<forge::Decided>,
 ) -> (World, engine::Assignment) {
-    let mut world = repair_world(2, true, existing.as_ref().map(|_| 1), None);
+    project_two_with_goal(words, findings, existing, false)
+}
+
+pub(in crate::forge_routes) fn project_two_with_goal(
+    words: &[u8],
+    findings: Vec<forge::Finding>,
+    existing: Option<forge::Decided>,
+    report_goal: bool,
+) -> (World, engine::Assignment) {
+    let mut world = repair_world_with_goal(2, true, existing.as_ref().map(|_| 1), None, report_goal);
     // Task, Holdings, Now and Ways fit beside one another.
     world.env.limits.brief.sections = 4;
     let client = world.env.limits.forge.client;
@@ -85,11 +94,22 @@ pub(super) fn project_two(
         rows.push(Record::Forge { row: Box::new(forge::Stored::Decided(row)) });
     }
     world.store.seed(rows.into(), Box::new([]));
-    let words = [words, b"\n\nWays: goal, change\n"].concat();
+    let ways = if report_goal { b"\n\nWays: goal\n".as_slice() } else { b"\n\nWays: goal, change\n" };
+    let words = [words, ways].concat();
     start_triager(world, 2, true, false, &words)
 }
 
 fn repair_world(project: u32, questions: bool, decided_per_project: Option<u32>, close_kind: Option<bool>) -> World {
+    repair_world_with_goal(project, questions, decided_per_project, close_kind, false)
+}
+
+fn repair_world_with_goal(
+    project: u32,
+    questions: bool,
+    decided_per_project: Option<u32>,
+    close_kind: Option<bool>,
+    report_goal: bool,
+) -> World {
     World::configured_limits(
         true,
         true,
@@ -104,6 +124,7 @@ fn repair_world(project: u32, questions: bool, decided_per_project: Option<u32>,
             person_executor: questions,
             goal_closer: true,
             scripted_ways: true,
+            goal_files: if report_goal { temper_engine_domain_world::starting::REPORT_GOAL } else { &[] },
             close_kind,
             // A repair goal's brief includes its held work recipes.
             brief: Some(temper_limits_fixtures::small().root.brief),

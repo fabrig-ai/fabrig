@@ -433,6 +433,8 @@ fn joined_batch_with_tests(by_test: bool) -> (World, engine::Assignment, Vec<u64
         Gate::default(),
         None,
         StoryLimits {
+            scripted_ways: true,
+            goal_files: temper_engine_domain_world::starting::MAIN_GOAL,
             turn: true,
             landing_members: Some(0),
             batch: Some(3),
@@ -450,12 +452,12 @@ fn joined_batch_with_tests(by_test: bool) -> (World, engine::Assignment, Vec<u64
         Box::new([]),
     ));
     let mut changes = Vec::new();
-    let ask = walking::goal_from(
-        world.chat(1, b"make three fixes"),
-        people::TaskExecutor::Agent { charter: 1 },
+    let goal = walking::goal(
+        &mut world,
+        92,
+        b"make three fixes",
         jig_test_profile::fixtures::Goal { budget: 200, priority: 3, deadline: None },
     );
-    let goal = assigned_chat(&mut world, 92, ask);
     for call in [94, 95, 96] {
         changes.push(ready_goal_change_with_failure(&mut world, &goal, call, by_test && call == 96));
     }

@@ -397,7 +397,7 @@ fn unaccepted_follow_with_files(
         StoryLimits {
             second_project: true,
             forge_entries: tiny.then_some(2),
-            forge_files: (!files.is_empty()).then_some(16),
+            forge_files: (tiny || !files.is_empty()).then_some(16),
             forge_pending: tiny.then_some(2),
             forge_calls: tiny.then_some(2),
             sign_ins: tiny.then_some(2),
@@ -453,6 +453,9 @@ fn unaccepted_follow_with_files(
     if !files.is_empty() {
         world.fake_env.limits.limits.content_bytes = 2048;
         super::context_projects::adopt_follow_with_files(&mut world, passes, files);
+    } else if tiny {
+        world.fake_env.limits.limits.content_bytes = 2048;
+        super::context_projects::adopt_opening_pair(&mut world, passes);
     } else if !context {
         super::context_projects::adopt_pair_without_context(&mut world);
     } else if cued {
