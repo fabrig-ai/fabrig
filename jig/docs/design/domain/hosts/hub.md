@@ -749,8 +749,10 @@ with no agent:
   runs nothing the assignment did not name, and gives the job no
   credential: what reaches a system is the workspace's, by identity.
 - **No turns, no relay, no calls:** a job reports nothing until its
-  answer; the hub keeps that answer until it is acknowledged, as a
-  run's. It may ask the engine's application, as a run does (10): temper's
+  answer but its processes' output, told by the job capability and kept
+  until the engine keeps it, the answer going after it
+  (`../../protocol/channel/output.md`, 3 and 4); the hub keeps that
+  answer until it is acknowledged, as a run's. It may ask the engine's application, as a run does (10): temper's
   job asks before each push of its delivery.
 - **A root with no job capability** refuses what the hub asks of one:
   that is its choice, and `ToJob::refused` spells the answer, a

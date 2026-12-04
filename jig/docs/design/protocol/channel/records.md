@@ -14,7 +14,8 @@ answer, and a **notice** is not answered.
 | call | task, attempt; the run's name for the call, as bytes (`README.md`, section 6); the host tool's name; whether it writes; its input; the time left on its deadline; `contract`, the required `u16` version of the host's tools contract its run's charter names (`../../domain/hosts/hub.md`, 8), with no default: no Read plan derives from a layout without the field (`layouts.md`, sections 2.2 and 3) | call |
 | answer | task, attempt; the turns it took; what it spent; the last message it read, by name, if any: the unread fence; the messages refused since the run's last turn, each by name with smith's reason, as a turn carries them; how it ended: refused (busy, or invalid and what), ended with its result, smith's bytes (`owners.md`, 1.1), parked, or failed with its typed failure and bounded detail, and, for a failure of its model, the model call where its application names one: endpoint and model, each at most 40 bytes, its kind, its evidence, its HTTP status, if one came, and the name of its refusal's cause, if it was refused before it was sent (`../../domain/hosts/hub.md`, 3); what it left on resources and what it saved, each the application's bytes (`owners.md`, 1.2) | answer to an assignment, kept by the hub until acknowledged; a refusal, kept by nothing (below) |
 | guides | task, attempt; the application's bytes, its report of what the run was told from (`../../domain/tasks/lifecycle.md`, 12.1, *Its sources*), within the bound of its `Guides` root (`layouts.md`, 7) | notice, sent just before its attempt's answer and again before it wherever that answer is sent again, kept with the answer and acknowledged by its acknowledgement; sent only where the engine's terms list it (`layouts.md`, 4.2) |
-| job answer | task, attempt; how it ended: refused (busy, or invalid and what), finished with its result, the application's bytes, or failed with its typed failure and bounded detail (4); what it left on resources, the application's bytes (`owners.md`, 1.2) | answer to a job, kept by the hub until acknowledged; a refusal, kept by nothing |
+| job answer | task, attempt; how it ended: refused (busy, or invalid and what), finished with its result, the application's bytes, or failed with its typed failure and bounded detail (4); what it left on resources, the application's bytes (`owners.md`, 1.2) | answer to a job, kept by the hub until acknowledged, and sent once the job's output is kept (`output.md`, 4); a refusal, kept by nothing |
+| output | task, attempt; its number within the attempt, apart from turns and parts; its process's number within the attempt; its offset in the process's output; a begin, a chunk, a gap or an end of the process, as the output log's record (`output.md`, 2) | notice, kept by the hub until acknowledged; sent only where the engine's terms list it (`output.md`, 6) |
 | fact | task, attempt; its value, activity or a piece (the schema's `FactValue`, so that "activity" stays the name of what carries no content): activity: the run's phase, a long operation begun (checks, an LLM completion or a command, with its span) or ended, or a count from smith's channel facts (its kind, its time, its count), all jig's typed activity, never smith's bytes; or a piece of live content: its turn, retry, kind (`text`, `reasoning` or `input`) and offset, and its bytes, when the assignment asked; or, from a host that gives it, a tool begun with its call's name, its tool and its input (`owners.md`, 1.4) | notice, best effort |
 | limited | task, attempt; the LLM grant's source number (`account`); how long until it may be used again, only where its provider said | notice |
 | refused | task, attempt; the LLM grant's source number, as limited's; its provider's code and reason, as text within the detail's bound and their respective wire ceilings of 128 and 512 bytes | notice |
@@ -139,6 +140,8 @@ has `refusal: option text 24 = none`
 | turn busy | task, attempt; the turn's number: send it again after a backoff | notice |
 | part kept | task, attempt; the part's number: the worker may forget it and every earlier part of the attempt. The engine has durably settled the prefix (a moot body need not be stored), or wants none of it for an unknown or fenced attempt (5) | notice, where the worker's layout has it |
 | part busy | task, attempt; the part's number: send it again after a backoff, as a turn busy | notice, where the worker's layout has it |
+| output kept | task, attempt; the output record's number: the worker may forget it and every earlier output record of the attempt. The engine has kept them, or wants none of them for an attempt not its task's live one (`output.md`, 5) | notice, where the worker's layout has it |
+| output busy | task, attempt; the output record's number: send it again after a backoff, as a part busy | notice, where the worker's layout has it |
 | acknowledge | task, attempt: the answer is durable, or not wanted | notice |
 | cancel | task, attempt | notice, at most one per attempt on each connection; sent again on a redial that lists the still-unanswered attempt to be cancelled |
 | grant | task, attempt; its form, which selects the table its value comes from, jig's accounts' or the application's; its number there, generation, how long it is valid, if it lapses; its value: a credential with its scheme, a program source's name, or the application's secret (`README.md`, section 7) | notice |
@@ -262,10 +265,11 @@ has `refusal: option text 24 = none`
   (`../../domain/hosts/hub.md`, 7), and acknowledgements in the order of the
   commits they follow.
 - **After a redial, kept records go again,** in order, after the
-  hello: the hub's unacknowledged turns, parts and answers, with the
-  refusals the turns and answers carry, and its relays still waiting.
-  A retained part is settled locally instead where the engine's terms
-  lack `part` (5). The engine sends its program sources, whole, and its
+  hello: the hub's unacknowledged turns, parts, output records and
+  answers, with the refusals the turns and answers carry, and its relays
+  still waiting. A retained part is settled locally instead where the
+  engine's terms lack `part` (5), and an output record where they lack
+  `output` (`output.md`, 6). The engine sends its program sources, whole, and its
   current credential grants for every attempt it keeps (`README.md`,
   section 12 says what the fleet owes for them). A sign out lost with its
   channel is not sent again: its answer names the host as not signed out.
@@ -303,6 +307,8 @@ its own where a run's carry an agent's parts:
   goes again after a redial until acknowledged (3).
 - **No turns, calls, facts of live content or account notices** cross
   for a job.
+- **Its output goes up before its answer,** as `output` records, each
+  kept by the hub until the engine keeps it (`output.md`).
 
 ## 5. Parts
 

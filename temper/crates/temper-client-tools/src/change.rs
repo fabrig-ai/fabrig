@@ -980,6 +980,11 @@ fn hold(hold: &w::Hold) -> &[u8] {
         w::Hold::Closed => b"closed",
         w::Hold::Retargeted => b"retargeted",
         w::Hold::Failed => b"failed",
+        w::Hold::Runner => b"runner",
+        w::Hold::RedStands => b"red_stands",
+        w::Hold::CloseRefused => b"close_refused",
+        w::Hold::Copy => b"copy",
+        w::Hold::GoalBase => b"goal_base",
         w::Hold::Flake => b"flake",
         w::Hold::NoTest => b"no_test",
         w::Hold::Rejected => b"rejected",
@@ -1433,11 +1438,7 @@ fn text_state(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
     text_way(panel, out);
     if let Some(hold) = &panel.hold {
         out.put(b"held: ");
-        if let w::Hold::Authority(value) = hold {
-            out.put(&value.reason);
-        } else {
-            out.put(phrase(words::hold(hold)));
-        }
+        text_change_words(words::hold_cause(hold), out);
         out.put(b" at ");
         out.put(step(&panel.step));
         out.put(b"\n");
@@ -1457,16 +1458,20 @@ fn text_state(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {
         out.put(b"\n");
     }
     if let w::Step::Repairing(_) = &panel.step {
-        let (word, arguments) = words::line(panel);
         out.put(b"repair: ");
-        for (candidate, literals, _) in &forge::words::CHANGES {
-            if *candidate == word {
-                crate::forge::literals_text(literals, &arguments, out);
-                break;
-            }
-        }
+        text_change_words(words::line(panel), out);
         out.put(b"\n");
     }
+}
+
+fn text_change_words((word, arguments): words::Said, out: &mut Text) {
+    for (candidate, literals, _) in &forge::words::CHANGES {
+        if *candidate == word {
+            crate::forge::literals_text(literals, &arguments, out);
+            return;
+        }
+    }
+    unreachable!("closed change vocabulary");
 }
 
 fn text_next(panel: &w::ChangePanel, holds: &Holds, out: &mut Text) {

@@ -38,5 +38,6 @@ pub(crate) fn tasks_fields(value: &w::Tasks, limits: &Limits) -> Result<c::Tasks
         ended_mark: value.ended_mark,
         rows: task_line_piece(&value.rows, limits, limits.client().rows)?,
         more: value.more,
+        live_tail: value.live_tail,
     })
 }

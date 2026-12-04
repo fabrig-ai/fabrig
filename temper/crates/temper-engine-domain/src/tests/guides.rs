@@ -73,6 +73,7 @@ pub(super) fn place_claim(
             worker: Some(0),
             kept: 0,
             kept_part: 0,
+            kept_output: 0,
             kind: fleet::HostKind::Worker,
             worked: false,
             holds: Box::new([]),

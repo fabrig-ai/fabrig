@@ -2795,7 +2795,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Link, name: "Tasks" },
             Part::StyledText {
                 style: temper_client_view::look::HOME_TILE_RUNNING,
-                text: &["agent 1", "goal 2", "implementer 5", "job 1", "other 2", "other 4"],
+                text: &["agent 1", "goal 2", "implementer 5", "other 3", "other 4"],
             },
             Part::StyledText {
                 style: temper_client_view::look::HOME_TILE_TASK_PHASES,

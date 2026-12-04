@@ -346,6 +346,7 @@ fn commit_writes(writes: Box<[engine::Write]>) -> Result<Box<[store::Write]>, Ro
     let mut out = List::allocated(u32::try_from(writes.len()).expect("writes are bounded by root.journal.writes"));
     for write in writes {
         let translated = match write {
+            engine::Write::Output { task, record } => store::Write::Output { task, record },
             engine::Write::DropHistory { task } => store::Write::DropHistory { task },
             engine::Write::DropTranscript { task } => store::Write::DropTranscript { task },
             engine::Write::Wires => store::Write::Wires,

@@ -157,6 +157,7 @@ fn question(core: &mut Core, limits: &Limits) {
             project: PROJECT,
             task: STANDING,
             person: BOB,
+            held_until: None,
             word: tasks::Word {
                 each: false,
                 number: QUESTION,

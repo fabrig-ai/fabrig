@@ -1729,7 +1729,7 @@ fn goal_tasks() -> w::Tasks {
         usize::try_from(row.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).expect("goal size"),
     );
     row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("goal fits");
-    w::Tasks { ended_mark: 0, rows: pieces(&[writer.finish()]), more: false }
+    w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[writer.finish()]), more: false }
 }
 
 fn goal_host() -> Host {
@@ -3983,7 +3983,7 @@ pub(crate) fn home_tasks(running: bool) -> w::Tasks {
         row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("chat fits");
         rows.push(writer.finish());
     }
-    w::Tasks { ended_mark: 0, rows: pieces(&rows), more: false }
+    w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&rows), more: false }
 }
 
 fn tasks_with_parts(tasks: &w::Tasks, count: u32) -> w::Tasks {

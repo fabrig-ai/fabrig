@@ -353,6 +353,11 @@ comes and lands its branch, and the report carries what the run said
     naming them. Where none landed, it wakes one that waits, which
     decides afresh, and leaves one held for its goal's release, the
     escalation the goal already holds.
+  - *In Work:* after a close refusal, the goal's piece stays repairing
+    across the wait for new work and across a superseding close step
+    until the new close job starts. Releasing or moving the branch
+    expires the old failure names, not the repair in flight. If the
+    goal is blocked, Work says so (`../../client/forge/parts.md`, 4).
   - *Why* (2026-11-24): a goal that makes a repair or a catch-up and
     then releases its held close, as its charter says, or leaves it
     held, has its close made once, after the work has landed, with a

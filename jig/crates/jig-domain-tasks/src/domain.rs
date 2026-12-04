@@ -99,6 +99,7 @@ pub struct Domain {
     pub(crate) stubs: Map<u64, crate::Stub>,
     pub(crate) alarms: Deadlines<u64>,
     pub(crate) grace_alarms: Deadlines<u64>,
+    pub(crate) question_hold_alarms: Deadlines<(u64, u64)>,
     pub(crate) holding_alarms: Deadlines<u64>,
     pub(crate) holding_changes: skein_lib::Set<u64>,
     pub(crate) timers: Deadlines<u64>,
@@ -181,6 +182,7 @@ impl Domain {
         for at in [
             self.alarms.next(),
             self.grace_alarms.next(),
+            self.question_hold_alarms.next(),
             self.holding_alarms.next(),
             self.timers.next(),
             self.wakes.next(),
@@ -335,6 +337,9 @@ impl Domain {
             stubs: Map::with_capacity(crate::limits::stub_capacity(limits).expect("valid stub bound")),
             alarms: Deadlines::with_capacity(limits.tasks),
             grace_alarms: Deadlines::with_capacity(limits.tasks),
+            question_hold_alarms: Deadlines::with_capacity(
+                crate::limits::question_hold_capacity(limits).expect("question room"),
+            ),
             holding_alarms: Deadlines::with_capacity(limits.tasks),
             holding_changes: skein_lib::Set::with_capacity(limits.tasks),
             timers: Deadlines::with_capacity(timer_capacity),
@@ -1180,8 +1185,11 @@ fn step_with_facts(
         Event::Message { reply_to, project, operation } => {
             crate::inbox::message(domain, env, reply_to, project, operation, false, out);
         }
-        Event::PersonQuestion { reply_to, project, task, person, word } => {
-            crate::questions::person_question(domain, env, reply_to, (project, person), task, word, out);
+        Event::PersonQuestion { reply_to, project, task, person, word, held_until } => {
+            crate::questions::person_question(domain, env, reply_to, (project, person), task, (word, held_until), out);
+        }
+        Event::ReleaseQuestion { conversation, question } => {
+            crate::questions::holds::release(domain, conversation, question);
         }
         Event::PassQuestion { asker, question, offer } => {
             crate::questions::pass(domain, env, asker, question, offer, out);
@@ -1489,6 +1497,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::escalation::fire(domain, env, out);
     crate::questions::holdings::pace::fire(domain, env, out);
     crate::grace::fire(domain, env, out);
+    crate::questions::holds::fire(domain, env);
     crate::subscriptions::timer_due(domain, env, out);
     crate::wake::fire(domain, env, out);
     crate::holds::expire(domain, env, out);
@@ -1769,6 +1778,9 @@ pub(crate) fn publish_claim(
     out: &mut Queue<Request>,
 ) {
     crate::questions::published(domain, number);
+    if let Phase::Closing(_) = record(domain, number).expect("published task live").phase {
+        crate::questions::holds::clear(domain, number);
+    }
     crate::placed::enforce(&mut task_mut(domain, number).expect("published task live").record);
     crate::room::refresh(domain, number);
     crate::settings::publish(domain, number);

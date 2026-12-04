@@ -775,7 +775,12 @@ fn ready(f: &mut Fixture) {
     deliver(
         &mut f.root,
         f.live,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::with_capacity(EMPTY), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::with_capacity(EMPTY),
+            more: false,
+        })),
     );
     dismissal_rows(f, &[]);
     assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
@@ -805,7 +810,11 @@ fn an_asking_chat_marks_the_way_of_working_done() {
         let mut rows = List::with_capacity(ONE);
         rows.push(row).unwrap();
         if source == 0 {
-            deliver(&mut f.root, f.live, c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })));
+            deliver(
+                &mut f.root,
+                f.live,
+                c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
+            );
         } else {
             chat_page(&mut f, rows, source == 1, None);
         }
@@ -823,7 +832,12 @@ fn a_stock_chat_marks_no_step() {
                 deliver(
                     &mut f.root,
                     f.live,
-                    c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: chat_rows(), more: false })),
+                    c::Delivery::Tasks(Box::new(c::Tasks {
+                        live_tail: None,
+                        ended_mark: 0,
+                        rows: chat_rows(),
+                        more: false,
+                    })),
                 );
             } else {
                 chat_page(&mut f, chat_rows(), source == 1, None);
@@ -842,7 +856,12 @@ fn a_stock_chat_marks_no_step() {
             deliver(
                 &mut f.root,
                 f.live,
-                c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::with_capacity(EMPTY), more: true })),
+                c::Delivery::Tasks(Box::new(c::Tasks {
+                    live_tail: None,
+                    ended_mark: 0,
+                    rows: List::with_capacity(EMPTY),
+                    more: true,
+                })),
             );
         } else {
             chat_page(
@@ -893,7 +912,7 @@ fn to_begin_waits_for_every_fact() {
     deliver(
         &mut f.root,
         f.live,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: chat_lines, more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows: chat_lines, more: false })),
     );
     assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured);
     up(&mut f.root, Up::WatchEnded { watch: f.live, end: c::WatchEnd::SubjectEnded });
@@ -963,7 +982,12 @@ fn deliver_fact(f: &mut Fixture, fact: u32) {
             let out = deliver(
                 &mut f.root,
                 f.live,
-                c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::with_capacity(EMPTY), more: false })),
+                c::Delivery::Tasks(Box::new(c::Tasks {
+                    live_tail: None,
+                    ended_mark: 0,
+                    rows: List::with_capacity(EMPTY),
+                    more: false,
+                })),
             );
             for request in &out {
                 if let Request::Unlinked {
@@ -1189,7 +1213,12 @@ fn enter_skipped_with_look() -> (Fixture, Queue<Request>) {
     let out = deliver(
         &mut f.root,
         f.live,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::with_capacity(EMPTY), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::with_capacity(EMPTY),
+            more: false,
+        })),
     );
     (f, out)
 }
@@ -1414,7 +1443,7 @@ fn a_last_step_sends_the_look() {
     deliver(
         &mut f.root,
         f.live,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: chat_rows(), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows: chat_rows(), more: false })),
     );
     assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
     assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Change)), 1);
@@ -1462,7 +1491,12 @@ fn a_second_entry_looks_again() {
     let out = deliver(
         &mut f.root,
         f.live,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::with_capacity(EMPTY), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::with_capacity(EMPTY),
+            more: false,
+        })),
     );
     assert_eq!(look_sends(&out), 1, "facts={:?}; output={out:?}", home::facts(&f.root, f::PROJECT, Wall::EPOCH));
     assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Default)), 0);
@@ -3094,7 +3128,7 @@ fn deliver_progress_lists(
                     deliver(
                         &mut fixture.root,
                         *watch,
-                        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })),
+                        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
                     );
                 }
                 Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) } => {
@@ -3495,7 +3529,7 @@ fn work_watch_at(f: &mut Fixture, watch: Token, now: Time, event: c::WatchEvent)
 }
 
 fn work_list_at(f: &mut Fixture, watch: Token, now: Time, rows: &[c::TaskLine]) {
-    let tasks = c::Tasks { ended_mark: 0, rows: List::from_boxed(rows.into()), more: false };
+    let tasks = c::Tasks { live_tail: None, ended_mark: 0, rows: List::from_boxed(rows.into()), more: false };
     let out = work_watch_at(f, watch, now, c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(tasks))));
     assert!(out.is_empty(), "a list replacement asks nothing else: {out:?}");
 }
@@ -3906,15 +3940,17 @@ fn running_at(f: &mut Fixture, now: Time, names: &[(&str, u32, u8)]) {
 #[expect(clippy::disallowed_methods, reason = "the fixture compares the names of each cut in display order")]
 fn dashboard_selects_ranked_running_names_but_displays_them_in_fixed_order() {
     let names = [("job", 9, 0), ("zed", 5, 5), ("goal", 4, 1), ("agent", 2, 3), ("review", 2, 2), ("triager", 1, 4)];
+    let tied_at_wide_cut = [names[0], names[1], names[3], names[4], names[5]];
     let mut f = fixture();
-    for (delivered, count, wide, narrow, wide_other, narrow_other, queued, idle, shown_queued, shown_idle) in [
-        (0, 0, &[][..], &[][..], 0, 0, 0, 0, None, None),
-        (3, 18, &[2, 1, 0][..], &[2, 1, 0][..], 0, 0, 0, 0, None, None),
-        (4, 20, &[3, 2, 1, 0][..], &[1, 0][..], 0, 6, 0, 3, None, Some(3)),
-        (5, 22, &[3, 2, 4, 1, 0][..], &[1, 0][..], 0, 8, 1, 3, Some(1), Some(3)),
-        (6, 23, &[3, 2, 1, 0][..], &[1, 0][..], 3, 9, 2, 0, Some(2), Some(0)),
+    for (ranked, count, wide, narrow, wide_other, narrow_other, queued, idle, shown_queued, shown_idle) in [
+        (&names[..0], 0, &[][..], &[][..], 0, 0, 0, 0, None, None),
+        (&names[..3], 18, &[2, 1, 0][..], &[2, 1, 0][..], 0, 0, 0, 0, None, None),
+        (&names[..4], 20, &[3, 2, 1, 0][..], &[1, 0][..], 0, 6, 0, 3, None, Some(3)),
+        (&names[..5], 22, &[2, 1, 0][..], &[1, 0][..], 4, 8, 1, 3, Some(1), Some(3)),
+        (&names[..], 23, &[2, 1, 0][..], &[1, 0][..], 5, 9, 2, 0, Some(2), Some(0)),
+        (&tied_at_wide_cut[..], 19, &[2, 1, 0][..], &[1, 0][..], 3, 5, 2, 0, Some(2), Some(0)),
     ] {
-        deliver_summary(&mut f, running_summary(&names[..delivered], queued, idle));
+        deliver_summary(&mut f, running_summary(ranked, queued, idle));
         let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
         assert_eq!(
             (running.count, running.wide_other, running.narrow_other, running.queued, running.idle),
@@ -3924,7 +3960,7 @@ fn dashboard_selects_ranked_running_names_but_displays_them_in_fixed_order() {
             (core::str::from_utf8(&row.name.name).unwrap().to_owned(), row.name.count, row.name.mark)
         };
         let indices = |order: &[usize]| {
-            order.iter().map(|&i| (names[i].0.to_owned(), names[i].1, names[i].2)).collect::<Box<[_]>>()
+            order.iter().map(|&i| (ranked[i].0.to_owned(), ranked[i].1, ranked[i].2)).collect::<Box<[_]>>()
         };
         assert_eq!(running.names.iter().map(drawn).collect::<Box<[_]>>(), indices(wide));
         assert_eq!(running.names.iter().filter(|row| !row.wide_only).map(drawn).collect::<Box<[_]>>(), indices(narrow));
@@ -3958,24 +3994,24 @@ fn dashboard_running_rows_expire_without_another_delivery() {
 #[test]
 fn dashboard_running_zeros_yield_to_live_names_and_recover() {
     let mut f = fixture();
-    let live = [("beta", 8, 2), ("gamma", 7, 3), ("zeta", 6, 1), ("job", 5, 0), ("review", 3, 4)];
+    let live = [("beta", 8, 2), ("gamma", 7, 3), ("zeta", 6, 1), ("job", 5, 0)];
     running_at(&mut f, Time::ZERO, &[("job", 2, 0), ("alpha", 1, 5)]);
     running_at(&mut f, minute(1), &live[..3]);
     let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
     assert_eq!(running.count, 21);
-    assert_eq!(running.names.len(), 5);
+    assert_eq!(running.names.len(), 4, "only one spare slot wide");
     let alpha = running.names.get(0).unwrap();
-    let job = running.names.get(4).unwrap();
     assert_eq!((alpha.name.name.as_ref(), alpha.name.count, alpha.name.mark), (b"alpha".as_slice(), 0, 5));
-    assert_eq!((job.name.name.as_ref(), job.name.count), (b"job".as_slice(), 0));
-    assert!(alpha.wide_only && job.wide_only, "all three narrow slots are claimed by live names");
+    assert!(alpha.wide_only, "all three narrow slots are claimed by live names");
+    assert_eq!(running.names.get(3).unwrap().name.name.as_ref(), b"zeta", "no room for the second zero");
 
     let before_expiry = Time::from_nanos(minute(2).as_nanos() - 1);
     running_at(&mut f, before_expiry, &live);
     let running = tile_facts(&f, Wall::EPOCH).running.unwrap();
-    assert_eq!(running.names.len(), 5);
+    assert_eq!(running.names.len(), 4);
     assert_eq!(running.names.get(0).unwrap().name.name.as_ref(), b"beta", "no spare wide slot for alpha");
-    assert_eq!(running.names.get(4).unwrap().name.count, 5, "job is current again");
+    let job = &running.names.get(3).unwrap().name;
+    assert_eq!((job.name.as_ref(), job.count), (b"job".as_slice(), 5), "job is current again");
     running_at(&mut f, before_expiry, &[("alpha", 2, 4), ("job", 1, 0)]);
     assert_ne!(pages::next_deadline(f.root.pages()), Some(minute(2)), "the return cancelled alpha's old expiry");
     fire_at(&mut f.root, minute(2));
@@ -4116,4 +4152,28 @@ fn dashboard_bins_landings_from_the_viewers_local_midnight() {
             })
         );
     }
+}
+
+#[test]
+fn a_close_repair_changes_work_without_reclassifying_the_tasks_census() {
+    let (mut f, opening, label) = work_opening();
+    deliver_progress_lists(&mut f, &opening, label, false, None);
+    deliver_progress_changes(&mut f, &opening, &progress_changes(0));
+    let goals = task_list_watch(&opening, wire::GOAL_PART);
+    let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    let summary = running_summary(&[], 0, 0);
+    deliver_summary(&mut f, c::ProjectSummary { stuck: 1, ..summary.clone() });
+    let close_attention = temper_fixtures::client_documents::close_attention;
+    for (attention, expected, stuck) in [
+        (Some(close_attention(true)), WorkState::Repairing, Some(1)),
+        (Some(close_attention(false)), WorkState::Repairing, Some(1)),
+        (None, WorkState::Moving, Some(1)),
+    ] {
+        work_goal(&mut goal, None, w::GoalClosing::Closing, attention);
+        work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
+        check_work_tile(&f, 1, &[(expected, 1)]);
+        assert_eq!(tile_facts(&f, PROGRESS_WALL).running.unwrap().stuck, stuck);
+    }
+    deliver_summary(&mut f, summary);
+    assert_eq!(tile_facts(&f, PROGRESS_WALL).running.unwrap().stuck, Some(0));
 }

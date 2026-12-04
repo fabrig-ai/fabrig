@@ -275,6 +275,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Defer { .. }
         | tasks::Event::Message { .. }
         | tasks::Event::PersonQuestion { .. }
+        | tasks::Event::ReleaseQuestion { .. }
         | tasks::Event::PersonQuestionAnswer { .. }
         | tasks::Event::ApplicationQuestionAnswer { .. }
         | tasks::Event::AnswerOfferedQuestion { .. }
@@ -386,6 +387,9 @@ fn fleet_new_work(event: &fleet::Event) -> bool {
         | fleet::Event::Hello { .. }
         | fleet::Event::Lost { .. }
         | fleet::Event::Answer { .. }
+        | fleet::Event::Output { .. }
+        | fleet::Event::OutputKept { .. }
+        | fleet::Event::OutputBusy { .. }
         | fleet::Event::Part { .. }
         | fleet::Event::PartKept { .. }
         | fleet::Event::PartBusy { .. }

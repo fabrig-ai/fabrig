@@ -1,12 +1,12 @@
 //! Work keeps one project's lists across its filters, then releases them for another
 //! (temper/docs/design/client/pages/README.md and temper/docs/design/client/view-navigation.md, 1;
 //! temper/docs/design/testing/checks.md, 3).
-use jig_client::{Handle, Latest};
+use jig_client::{Handle, Latest, contract as c};
 use jig_client_kit::harness::{ClientId, Settings, Until, World};
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use skein_fake_person::{Find, Step, Target};
-use skein_lib::{ReplyTo, Token};
+use skein_lib::{Duration, ReplyTo, Token};
 use skein_ui::{Role, State};
 use skein_world::domain::Verdict;
 use temper_client_domain::{Address, ChatsFilter, GoalsFilter, WorkFilter};
@@ -25,14 +25,21 @@ fn client_limits() -> temper_client_domain::Limits {
     limits
 }
 fn client(seed: u64) -> (temper_client_world::app::Root, temper_client_world::app::View) {
-    let limits = client_limits();
-    let words = fixtures::phrasebooks(&limits);
-    let bounds = fixtures::view_bounds(&limits, &words);
+    make_client(seed, &client_limits(), temper_client_view::words::Shell::Terminal)
+}
+fn make_client(
+    seed: u64,
+    limits: &temper_client_domain::Limits,
+    shell: temper_client_view::words::Shell,
+) -> (temper_client_world::app::Root, temper_client_world::app::View) {
+    let mut words = fixtures::phrasebooks(limits);
+    words.shell = shell;
+    let bounds = fixtures::view_bounds(limits, &words);
     (
-        temper_client_world::app::Root::Person(Box::new(temper_client_domain::unlinked(&limits, seed))),
+        temper_client_world::app::Root::Person(Box::new(temper_client_domain::unlinked(limits, seed))),
         temper_client_world::app::View::Person(Box::new(temper_client_view::View::new(
             &bounds,
-            &limits,
+            limits,
             words,
             fixtures::FORGE,
         ))),
@@ -207,12 +214,14 @@ fn change(front: &mut Joint, chat: u64) -> u64 {
     fixtures::accept_change_exit(front, chat, None, CHANGE, 66, CHANGE_SPEND)
 }
 
-fn world() -> ClientWorld {
+fn front(client: &temper_client_domain::Limits, tasks: u32, project_tasks: u32, slots: u32) -> Joint {
     let mut limits = temper_client_world::front::engine_limits();
-    limits.tasks.tasks = TASKS;
-    limits.tasks.project_tasks = 3; // First goal, chat and change.
-    limits.people.inbox_tasks = TASKS * 2;
-    limits.people.requests = 12; // Adoption, project and four task creations plus client automatic Seen.
+    limits.tasks.tasks = tasks;
+    limits.tasks.project_tasks = project_tasks;
+    limits.tasks.project_goals = limits.tasks.project_goals.max(project_tasks);
+    limits.documents.rows = client.client.domain.rows;
+    limits.people.inbox_tasks = tasks * 2;
+    limits.people.requests = (tasks * 2).max(12); // Adoption, task creations and the client's automatic Seen.
     limits.people.amendment_bytes = 8192; // Six forge grants in the creation's authority.
     limits.authority.executors = 3;
     limits.tasks.executor_kinds = 3;
@@ -221,6 +230,8 @@ fn world() -> ClientWorld {
     limits.tasks.depth = 2;
     limits.tasks.parameters = 6; // Change repository, base, title, source, chat and way.
     limits.forge.client.pending = 8; // Goal projections, branch watches and the change's fresh reads overlap.
+    limits.forge.holds = limits.forge.holds.max(tasks); // Each unanswered goal can hold a branch.
+    limits.forge.client.resources = limits.forge.client.resources.max(limits.forge.holds);
     limits.authority.grants = u32::try_from(GRANTS.len()).expect("fixture grants");
     limits.tasks.authority_grants = limits.authority.grants;
     limits.documents.grants = limits.authority.grants;
@@ -230,7 +241,9 @@ fn world() -> ClientWorld {
     limits.tasks.authority_segments = 9;
     limits.tasks.authority_bytes = 512;
     limits.notes.scopes = 3 + limits.authority.grants; // Deployment, project, task and grant scopes.
-    limits.fleet.slots = SLOTS;
+    limits.fleet.slots = slots;
+    limits.fleet.workstreams = limits.fleet.workstreams.max(slots);
+    limits.fleet.attempts = limits.fleet.attempts.max(slots * 2);
     limits.call_records = 3; // Two retained note answers and the change's delegation.
     limits.forge.named_calls = limits.call_records;
     limits.tasks.spec_bytes = 1024; // The accepted offer, with its source and resolved change recipe.
@@ -238,18 +251,30 @@ fn world() -> ClientWorld {
     limits.journal.result_bytes = 4096;
     limits.journal.run_bytes = 8192;
     limits.journal.transcript_bytes = 32768; // Whole task rows with the change's forge grants.
-    let config = configuration(&mut limits);
+    if slots > SLOTS {
+        // The cold restart oracle restores this larger fixture through bounded store pages.
+        limits.loads.rows = slots;
+        limits.loads.bytes = 65_536;
+        limits.loads.reply_bytes = 65_536;
+    }
+    let mut config = configuration(&mut limits);
+    config.core.defaults.workers[0].places = slots;
     let restart = temper_engine_domain_world::oracle::config::copy(&config);
     let mut front = Joint::with_engine_budgets_on(
         fixtures::SEED,
-        &client_limits(),
+        client,
         Store::with_limits(&limits),
         [config, restart],
         &limits,
-        SLOTS,
+        slots,
     );
     front.engine.sign_in();
     front.engine.settle();
+    front
+}
+
+fn world() -> ClientWorld {
+    let mut front = front(&client_limits(), TASKS, 3, SLOTS); // First goal, chat and change.
     let outcome = ask(
         &mut front,
         61,
@@ -398,4 +423,154 @@ fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
     for handle in first_handles {
         assert!(root.client().document(handle).is_none(), "first project's read released: {handle:?}");
     }
+}
+
+const LIVE_WINDOW: u32 = 8;
+const TENTH: &[u8] = b"Plan the last stretch";
+
+fn cut_limits() -> temper_client_domain::Limits {
+    let mut limits = client_limits();
+    limits.client.domain.rows = LIVE_WINDOW;
+    limits
+}
+fn cut_client(seed: u64) -> (temper_client_world::app::Root, temper_client_world::app::View) {
+    make_client(seed, &cut_limits(), temper_client_view::words::Shell::Browser)
+}
+fn goal_head(world: &ClientWorld, person: ClientId) -> (Handle, c::Tasks) {
+    let root = world.root(person).person();
+    let handle = root.pages().goals().expect("Goals reader").live;
+    let Some(Latest::Jig(c::Delivery::Tasks(head))) = root.client().document(handle).and_then(|doc| doc.latest) else {
+        panic!("the engine's live goal window")
+    };
+    (handle, head.as_ref().clone())
+}
+fn work_number(world: &ClientWorld, person: ClientId) -> Option<&[u8]> {
+    super::dashboard::work_tile(world.tree(person))
+        .iter()
+        .find(|node| node.styles.as_slice().contains(&temper_client_view::look::HOME_TILE_NUMBER))
+        .and_then(|node| node.name.as_deref())
+}
+
+fn assert_tenth_work_card(world: &ClientWorld, person: ClientId) {
+    let nodes = world.tree(person).nodes();
+    assert!(
+        nodes
+            .iter()
+            .any(|node| node.role == (Role::Heading { level: 1 }) && node.name.as_deref() == Some(b"10 in flight."))
+    );
+    assert!(nodes.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some("Goals · 10".as_bytes())));
+    let (at, flight) = nodes
+        .iter()
+        .enumerate()
+        .find(|(_, node)| node.role == Role::Region && node.name.as_deref() == Some("In flight · 10".as_bytes()))
+        .expect("exact In flight section");
+    let flight = &nodes[at..at + usize::try_from(flight.size).expect("section size")];
+    assert!(
+        flight.iter().enumerate().any(|(at, node)| {
+            if !node.styles.as_slice().contains(&temper_client_view::look::WORK_CARD) {
+                return false;
+            }
+            let card = &flight[at..at + usize::try_from(node.size).expect("card size")];
+            card.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some(TENTH))
+                && card.iter().any(|node| node.name.as_deref() == Some(b"Planning from the draft."))
+        }),
+        "In flight has the tenth goal's own planning card"
+    );
+}
+
+#[test]
+fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
+    let mut front = front(&cut_limits(), 12, 12, 10);
+    fixtures::adopt_work_ways(&mut front, false);
+    for key in 70..79 {
+        let title = format!("Plan stretch {}", key - 69);
+        fixtures::start_report_work(&mut front, FIRST, key, title.as_bytes(), Some(20));
+    }
+    let mut world =
+        World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
+    world.front().next_client_limits(cut_limits());
+    let person = world.client_with(fixtures::PARTY, Address::Home { project: FIRST }, cut_limits(), cut_client);
+    run(
+        &mut world,
+        person,
+        vec![
+            see(Find::exactly_named(Role::Button, b"Skip")),
+            Step::Press { find: Find::exactly_named(Role::Button, b"Skip") },
+            see(Find::exactly_named(Role::Link, b"Work")),
+        ],
+    );
+    let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    let root = world.root(person).person();
+    let tiles = temper_client_domain::pages::home::dashboard::facts(
+        root,
+        FIRST,
+        &temper_client_domain::pages::home::Status::Unknown,
+        skein_lib::Wall::EPOCH,
+    );
+    assert_eq!(work_number(&world, person), Some(b"9".as_slice()), "the Dashboard holds {:?}", tiles.work);
+    let (handle, before) = goal_head(&world, person);
+    assert!(before.more);
+    assert_eq!(before.rows.len(), LIVE_WINDOW);
+    assert!(before.live_tail.is_some());
+    let priority = before.rows.get(0).expect("goal head").tracked;
+    assert!(priority.is_some() && before.rows.iter().all(|row| row.tracked == priority));
+
+    let tenth = fixtures::start_report_work(world.front(), FIRST, 79, TENTH, Some(20));
+    let outcome = world.run(Until::Time(world.now().saturating_add(Duration::from_secs(3))));
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    let (after_handle, after) = goal_head(&world, person);
+    assert_eq!(after_handle, handle, "the open Dashboard keeps its watch");
+    assert_eq!(after.rows.as_slice(), before.rows.as_slice());
+    assert_eq!((after.more, after.ended_mark), (before.more, before.ended_mark));
+    assert_eq!(
+        work_number(&world, person),
+        Some(b"10".as_slice()),
+        "the unchanged head's live update reaches Dashboard"
+    );
+    assert_ne!(after.live_tail, before.live_tail);
+    let root = world.root(person).person();
+    let goals = root.pages().goals().expect("shared goals reader");
+    let row = goals
+        .live(root.client())
+        .expect("whole live list")
+        .iter()
+        .find(|row| row.chip.task == tenth)
+        .expect("new goal");
+    assert_eq!(row.tracked, priority);
+    assert_eq!(
+        temper_client_domain::pages::goals::state(
+            &row.chip,
+            goals.needs_person(tenth),
+            goals.report(tenth).is_some(),
+            row.delegates_total
+        ),
+        temper_client_domain::pages::goals::State::Planning,
+        "the tenth goal is {:?}: {:?}",
+        row.chip.details.phase,
+        row.chip
+            .details
+            .details
+            .hold
+            .as_ref()
+            .and_then(|hold| hold.words.as_ref())
+            .map(|words| String::from_utf8_lossy(words.bytes()))
+    );
+
+    world.go(person, Address::Work { project: FIRST, filter: WorkFilter::All });
+    let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    assert_tenth_work_card(&world, person);
+
+    world.go(person, Address::Goals { project: FIRST, filter: GoalsFilter::Live });
+    run(
+        &mut world,
+        person,
+        vec![
+            see(Find::exactly_named(Role::Button, b"Under way")),
+            see(Find::exactly_named(Role::Heading { level: 2 }, b"10 goals, 10 under way.")),
+            see(Find::named(Role::Link, TENTH)),
+        ],
+    );
+    assert_eq!(goal_head(&world, person).0, handle, "Work and Goals reuse Dashboard's rows");
 }

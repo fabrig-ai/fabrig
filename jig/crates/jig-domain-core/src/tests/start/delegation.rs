@@ -265,7 +265,9 @@ fn apply_saves(rows: &mut Rows, writes: &[Write]) {
                 rows.remove(key);
             }
             Write::CopySettingsRevision(_) | Write::Wires => {}
-            Write::DropTranscript { .. } | Write::DropHistory { .. } => panic!("unexpected startup write {write:?}"),
+            Write::Output { .. } | Write::DropTranscript { .. } | Write::DropHistory { .. } => {
+                panic!("unexpected startup write {write:?}")
+            }
         }
     }
 }

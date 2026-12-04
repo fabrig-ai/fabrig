@@ -28,6 +28,9 @@ fn stock_profiles_make_both_links_and_fit_every_nonstart_frame() {
                 | Kind::Part
                 | Kind::PartKept
                 | Kind::PartBusy
+                | Kind::Output
+                | Kind::OutputKept
+                | Kind::OutputBusy
                 | Kind::Turn
                 | Kind::Call
                 | Kind::Model

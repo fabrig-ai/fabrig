@@ -145,7 +145,7 @@ impl Domain {
             if self.repositories.get(&row.repository)?.project != project {
                 continue;
             }
-            let Some(fact) = parts::fact(&row.change) else { continue };
+            let Some(fact) = crate::change_attention(row) else { continue };
             ordered.insert((fact.since(), *task), (row, fact)).ok()?;
         }
         let mut rows = List::with_capacity(ordered.len());

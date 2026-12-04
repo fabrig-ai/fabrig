@@ -1,4 +1,4 @@
-//! Busy turns name the hub's retained copy (protocol/channel/records.md, 2).
+//! Busy notices name the hub's retained copies (protocol/channel/records.md, 2; output.md, 4).
 use crate::Limits;
 use skein_lib::{Deadlines, Duration, Map, Rng, Time, Token};
 type Key = (Token, Token, u32);
@@ -38,9 +38,9 @@ impl Busy {
         self.deadlines.cancel(key);
         self.keys.remove(&key);
     }
-    pub(crate) fn kept_through(&mut self, run: Token, attempt: Token, part: u32) {
+    pub(crate) fn kept_through(&mut self, run: Token, attempt: Token, number: u32) {
         for _ in 0..self.keys.len() {
-            let Some((key, ())) = self.keys.range((run, attempt, 0)..=(run, attempt, part)).next() else { break };
+            let Some((key, ())) = self.keys.range((run, attempt, 0)..=(run, attempt, number)).next() else { break };
             let (run, attempt, number) = *key;
             self.kept(run, attempt, number);
         }

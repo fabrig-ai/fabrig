@@ -23,3 +23,4 @@ pub(in crate::tests) mod transcript_bytes;
 pub(in crate::tests) mod windows;
 
 mod kept_parts;
+mod output;

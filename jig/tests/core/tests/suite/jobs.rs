@@ -237,12 +237,16 @@ fn a_connector_procedure_programmed_with_an_undeclared_job_hears_its_step_refuse
     );
 }
 
-fn bound(kind: u32) -> JobBound {
+pub(super) fn bound(kind: u32) -> JobBound {
     JobBound { kind: JobKind(kind), spec: 64, result: 32, deadline: Duration::from_secs(60) }
 }
 
 pub(super) fn start(seed: u64) -> (World, u64, u64) {
-    let (mut world, procedure) = job_world(seed, true);
+    start_with_store(seed, jig_protocol_store::OwnerSets::NONE)
+}
+
+pub(super) fn start_with_store(seed: u64, sets: jig_protocol_store::OwnerSets) -> (World, u64, u64) {
+    let (mut world, procedure) = jig_core_world::fixtures::job_world_with_store(seed, true, sets);
     let child = job(&world, 7, 64, 60);
     let event = step(&world, procedure, child);
     world.send(root::Event::Engine(event));
@@ -266,7 +270,7 @@ fn proof(world: &World, task: u64) -> &core::RunProof {
     proof
 }
 
-fn ended(world: &World, task: u64) -> &tasks::TaskRecord {
+pub(super) fn ended(world: &World, task: u64) -> &tasks::TaskRecord {
     let key = root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)));
     let Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(row)))) = world.store.rows.get(&key) else {
         panic!("ended job row")
@@ -274,20 +278,20 @@ fn ended(world: &World, task: u64) -> &tasks::TaskRecord {
     row
 }
 
-fn answer(world: &mut World, ending: host::JobEnding) {
+pub(super) fn answer(world: &mut World, ending: host::JobEnding) {
     let (channel, job) = world.jobs.last().expect("job assignment");
     world.answer_job(*channel, job.run, job.attempt, ending);
 }
 
-fn finished() -> host::JobEnding {
+pub(super) fn finished() -> host::JobEnding {
     host::JobEnding::Finished { result: b"result".as_slice().into(), work: host::Work { left: None, saved: None } }
 }
 
-fn failed(failure: host::JobFailure) -> host::JobEnding {
+pub(super) fn failed(failure: host::JobFailure) -> host::JobEnding {
     host::JobEnding::Failed { failure, detail: Box::new([]), work: host::Work { left: None, saved: None } }
 }
 
-fn finish_procedure(world: &mut World, procedure: u64) {
+pub(super) fn finish_procedure(world: &mut World, procedure: u64) {
     let (step, connector, code, context) = world.procedure_inputs.last().expect("next procedure input");
     assert_eq!(context.task, procedure);
     world.send(root::Event::connector_up(
@@ -448,7 +452,7 @@ fn cancelling_the_requesters_subtree_ends_a_running_job_at_once() {
     assert!(matches!(ended(&world, procedure).phase, tasks::Phase::Ended(tasks::Ending::Cancelled { .. })));
 }
 
-fn restart(world: &mut World, seed: u64) {
+pub(super) fn restart(world: &mut World, seed: u64) {
     let (mut config, _) = jig_core_world::faults::plan_fixture(seed);
     config.core.defaults.workers = [
         Box::<[u8]>::from(b"caller".as_slice()),
@@ -475,8 +479,12 @@ fn restart(world: &mut World, seed: u64) {
 }
 
 fn hello_hosting(world: &mut World, task: u64, attempt: u64) {
+    hello_hosting_on(world, Token::new(9), task, attempt);
+}
+
+pub(super) fn hello_hosting_on(world: &mut World, channel: Token, task: u64, attempt: u64) {
     world.send(root::Event::Engine(jig_domain_core::Event::Host(
-        jig_domain_core::engine::host::Channel(Token::new(9)),
+        jig_domain_core::engine::host::Channel(channel),
         jig_domain_core::engine::host::In::Hello {
             worker: 1,
             hello: Hello {

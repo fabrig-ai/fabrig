@@ -145,6 +145,7 @@ pub fn worker_settings(mut limits: jig_protocol_config::Limits) -> settings::Wor
         told: 4,
         turns: 1,
         turn_queue_bytes: 65_536,
+        output_room_bytes: 65_536,
     };
     settings::Worker {
         confinement: settings::Confinement::Unconfined,

@@ -31,6 +31,7 @@ impl Channel {
         let largest = payload::largest(&v1::CEILINGS).unwrap();
         let worker_limits = worker::Limits {
             sizes: jig_protocol_worker_wire::sizes::Sizes {
+                output_chunk: 32,
                 application_ask: largest.ask,
                 application_answer: largest.answer,
                 ..limits.sizes
@@ -181,6 +182,7 @@ impl Channel {
                     | worker::Request::Refused { .. }
                     | worker::Request::RelayCancelled { .. }
                     | worker::Request::ResendPart { .. }
+                    | worker::Request::ResendOutput { .. }
                     | worker::Request::Resend { .. }
                     | worker::Request::Lost
                     | worker::Request::Restarting { .. }

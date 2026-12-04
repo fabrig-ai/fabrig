@@ -16,6 +16,8 @@ use temper_engine_domain_forge_change as change;
 use temper_engine_service_vocabulary::limits::close_bound;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
+#[path = "close_attention.rs"]
+mod attention;
 #[path = "close_wait.rs"]
 mod close_wait;
 #[path = "ends_goals.rs"]

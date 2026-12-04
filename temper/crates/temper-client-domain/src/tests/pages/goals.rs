@@ -1,4 +1,4 @@
-use super::{chats::chat_line, fixtures};
+use super::{chats::chat_line, fixtures, live_lists};
 use crate::{
     Address, GoalsFilter,
     pages::{
@@ -7,11 +7,12 @@ use crate::{
     },
 };
 use jig_client::{Down, Readable, Readout, Told, Up, Watchable, contract as c};
-use skein_lib::{List, Queue, Token, Wall};
+use skein_lib::{Duration, List, Queue, Time, Token, Wall};
 
 const FIRST: u64 = 31;
 const GOAL: u64 = fixtures::chat::TASK;
 const OTHER: u64 = 89;
+const OLDER: u64 = 90;
 const LATER: Wall = Wall::from_nanos(10);
 // Two rows fill the fixture's live window and each ended page.
 const WINDOW: u32 = 2;
@@ -59,6 +60,7 @@ struct Harness {
     watch: Token,
     me: Token,
     needs: Token,
+    now: Time,
 }
 impl Harness {
     fn new() -> Self {
@@ -139,10 +141,19 @@ impl Harness {
             watch: watch.expect("goals watch"),
             me: me_watch,
             needs: needs.expect("project needs watch"),
+            now: Time::ZERO,
         }
     }
     fn event(&mut self, event: crate::Event) {
-        crate::step(&mut self.root, &fixtures::env(&fixtures::limits()), event, &mut self.out);
+        let mut env = fixtures::env(&fixtures::limits());
+        env.now = self.now;
+        crate::step(&mut self.root, &env, event, &mut self.out);
+    }
+    fn fire(&mut self, now: Time) {
+        self.now = now;
+        let mut env = fixtures::env(&fixtures::limits());
+        env.now = self.now;
+        crate::fire(&mut self.root, &env, &mut self.out);
     }
     fn deliver_needs(&mut self, goals: &[u64]) {
         if goals.is_empty() {
@@ -180,16 +191,12 @@ impl Harness {
         self.live_at(lines, more, 0);
     }
     fn live_at(&mut self, lines: &[c::TaskLine], more: bool, ended_mark: u64) {
+        self.deliver(c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, rows: rows(lines), more, ended_mark })));
+    }
+    fn deliver(&mut self, delivery: c::Delivery) {
         self.event(crate::Event::Client {
             event: jig_client::Event::Up {
-                up: Up::Watched {
-                    watch: self.watch,
-                    event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
-                        rows: rows(lines),
-                        more,
-                        ended_mark,
-                    }))),
-                },
+                up: Up::Watched { watch: self.watch, event: c::WatchEvent::Delivered(delivery) },
             },
         });
     }
@@ -604,7 +611,7 @@ fn more_goals_reads_the_next_page_and_keeps_the_count() {
     h.reads();
     assert_eq!(h.goals().count(h.root.client()), WINDOW);
     assert!(h.goals().more());
-    assert!(h.goals().unread(h.root.client()));
+    assert!(h.goals().unread());
     h.live_at(&[], false, 1);
     let refresh = h.reads();
     let c::Read::Tasks { ended, .. } = &refresh[0].1 else { panic!("first page refresh") };
@@ -616,7 +623,7 @@ fn more_goals_reads_the_next_page_and_keeps_the_count() {
     let reads = h.reads();
     let c::Read::Tasks { ended, .. } = &reads[0].1 else { panic!("older page") };
     assert!(ended.is_some());
-    h.answer(ended_read(&reads), page_at(&[line(OTHER, LATER)], false, 1));
+    h.answer(ended_read(&reads), page_at(&[line(OLDER, LATER)], false, 1));
     h.reads();
     assert_eq!(h.goals().ended().len(), CURRENT_ENDED);
     assert_eq!(h.goals().count(h.root.client()), ENDED_READ, "two first rows and one next row");
@@ -624,10 +631,10 @@ fn more_goals_reads_the_next_page_and_keeps_the_count() {
     h.live_at(&[], false, 2);
     let reads = h.reads();
     assert_eq!(maybe_ended_read(&reads), None, "older page stays put even as the mark grows");
-    h.live_at(&[line(GOAL, LATER)], true, 2);
-    h.reads();
-    assert_eq!(h.goals().count(h.root.client()), ALL_READ, "one live and three ended read");
-    assert!(h.goals().unread(h.root.client()), "live more is reachable");
+    h.live_at(&[line(GOAL, LATER), line(OLDER + 1, LATER)], false, 2);
+    assert!(h.reads().is_empty());
+    assert_eq!(h.goals().count(h.root.client()), ALL_READ, "one older ended row overlaps the live list");
+    assert!(!h.goals().unread(), "only an ended continuation makes the count open-ended");
 }
 
 #[test]
@@ -757,6 +764,7 @@ impl FactHarness {
         self.up(Up::Watched {
             watch,
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark,
                 rows: rows(lines),
                 more: false,
@@ -1320,4 +1328,78 @@ fn an_ended_project_needs_watch_keeps_the_selection() {
     assert!(h.goals().needs_person(OTHER));
     assert!(!h.goals().needs_own(OTHER));
     no_needs_reads(&h.reads());
+}
+
+#[test]
+fn a_cut_goal_list_follows_cursors_and_coalesces_live_tail_changes() {
+    let mut h = Harness::new();
+    let ended = ended_read(&h.reads());
+    h.answer(ended, page(&[], false));
+    assert!(h.reads().is_empty());
+    let query = goals::query(&me(), fixtures::PROJECT).expect("goal query");
+    let mut head = line(GOAL, Wall::EPOCH);
+    head.tracked = Some(u32::MAX);
+    let mut waiting = line(OTHER, Wall::EPOCH);
+    waiting.tracked = Some(2);
+    let mut paused = line(OLDER, LATER);
+    paused.tracked = Some(2);
+    let mut continued = line(OLDER + 1, LATER);
+    continued.tracked = Some(1);
+    let head = [head];
+    h.deliver(live_lists::cut(&head, 1, 0));
+    assert!(!h.goals().known(h.root.client()));
+    assert!(h.goals().live(h.root.client()).is_none(), "a first cut is not published");
+    let read = live_lists::live_read(&h.reads(), &query, c::PhaseClass::Working, None);
+    let cursor = live_lists::cursor();
+    h.answer(read, live_lists::page(&head, Some(cursor.clone())));
+    let read = live_lists::live_read(&h.reads(), &query, c::PhaseClass::Working, Some(&cursor));
+    h.answer(read, live_lists::page(core::slice::from_ref(&continued), None));
+    let read = live_lists::live_read(&h.reads(), &query, c::PhaseClass::Waiting, None);
+    h.answer(read, live_lists::page(core::slice::from_ref(&waiting), None));
+    let read = live_lists::live_read(&h.reads(), &query, c::PhaseClass::Held, None);
+    h.answer(read, live_lists::page(core::slice::from_ref(&paused), None));
+    let read = live_lists::live_read(&h.reads(), &query, c::PhaseClass::Closing, None);
+    h.answer(read, live_lists::page(&[], None));
+    assert!(h.reads().is_empty());
+    let whole = [continued, waiting, paused, head[0].clone()];
+    assert_eq!(h.goals().live(h.root.client()).unwrap().as_slice(), &whole);
+    assert!(h.goals().known(h.root.client()));
+    assert_eq!(h.goals().count(h.root.client()), 4);
+    assert!(!h.goals().unread());
+
+    let pace = Time::ZERO.saturating_add(Duration::from_secs(2));
+    h.deliver(live_lists::cut(&head, 1, 0));
+    h.deliver(live_lists::cut(&head, 1, 1));
+    let reads = h.reads();
+    let refresh = ended_read(&reads);
+    let c::Read::Tasks { query: ended_query, .. } = &reads[0].1 else { panic!("ended refresh") };
+    assert_eq!(ended_query.phase, Some(c::PhaseClass::Ended));
+    h.answer(refresh, page_at(&[], true, 1));
+    assert!(h.goals().unread(), "the ended continuation remains independent");
+    h.fire(pace);
+    assert!(h.reads().is_empty(), "equal deliveries, the ended mark and a quiet deadline do not traverse");
+
+    h.deliver(live_lists::cut(&head, 2, 1));
+    let refreshing = live_lists::live_read(&h.reads(), &query, c::PhaseClass::Working, None);
+    h.deliver(live_lists::cut(&head, 3, 1));
+    h.deliver(live_lists::cut(&head, 4, 1));
+    assert!(h.reads().is_empty(), "changes while walking coalesce");
+    assert_eq!(h.goals().live(h.root.client()).unwrap().as_slice(), &whole);
+    h.answer(refreshing, live_lists::page(&head, None));
+    for phase in [c::PhaseClass::Waiting, c::PhaseClass::Held, c::PhaseClass::Closing] {
+        let read = live_lists::live_read(&h.reads(), &query, phase, None);
+        h.answer(read, live_lists::page(&[], None));
+    }
+    assert!(h.reads().is_empty());
+    h.fire(pace.saturating_add(Duration::from_millis(1999)));
+    assert!(h.reads().is_empty(), "the next traversal waits for the pace");
+    h.fire(pace.saturating_add(Duration::from_secs(2)));
+    let stale = live_lists::live_read(&h.reads(), &query, c::PhaseClass::Working, None);
+    h.deliver(live_lists::cut(&head, 5, 1));
+    h.live_at(&head, false, 1);
+    h.answer(stale, live_lists::page(&whole, None));
+    assert!(h.reads().is_empty(), "a whole window retires the in-flight traversal");
+    assert_eq!(h.goals().live(h.root.client()).unwrap().as_slice(), &head);
+    h.fire(pace.saturating_add(Duration::from_secs(6)));
+    assert!(h.reads().is_empty(), "a whole window cancels pending starts as well");
 }

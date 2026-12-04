@@ -278,6 +278,7 @@ fn the_direct_host_opens_before_restore_refuses_a_run_proof_past_its_limit() {
         terminal: None,
         worker: None,
         kept_part: 0,
+        output: None,
     }));
     let key = jig_protocol_store::keys::encode(&proof.key(), stock.store.store.key).unwrap();
     directory.keep(

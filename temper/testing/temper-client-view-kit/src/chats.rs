@@ -229,7 +229,12 @@ pub fn deliver_live(
             event: jig_client::Event::Up {
                 up: jig_client::Up::Watched {
                     watch,
-                    event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows, more: false }))),
+                    event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                        live_tail: None,
+                        ended_mark: 0,
+                        rows,
+                        more: false,
+                    }))),
                 },
             },
         },

@@ -1,5 +1,6 @@
 //! Joint workers channel on the simulated kernel (protocol/channel/testing.md, 1).
 pub mod fixtures;
+pub mod job_output;
 mod processes;
 pub mod referee;
 mod relay;

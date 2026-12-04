@@ -12,6 +12,9 @@ use skein_io::kernel::{Complete, Done, Fd, Op};
 use skein_lib::Reader;
 use std::collections::{BTreeMap, VecDeque};
 
+// The output-log namespace (jig/docs/design/protocol/store/output.md, 1).
+const OUTPUT_BASE: u64 = 1 << 63;
+
 #[derive(Debug)]
 pub struct Commit {
     pub number: u64,
@@ -260,7 +263,7 @@ impl Store {
                         }
                     });
                 }
-                root::Write::DropHistory { .. } | root::Write::Wires => {}
+                root::Write::Output { .. } | root::Write::DropHistory { .. } | root::Write::Wires => {}
                 root::Write::CopySettingsRevision(number) => {
                     let key =
                         root::Key::Core(core::Key::Core(core::CoreKey::Settings(core::settings::Key::Held(*number))));
@@ -352,7 +355,8 @@ impl Store {
         let name = format!("logs/{:016x}/{log:016x}", log >> 12).into_bytes();
         let file = self.files.get(&name).ok_or("payload log write precedes map commit")?;
         let mut at = self.log_lengths.get(&log).copied().unwrap_or(0);
-        let bound = if log % 2 == 1 {
+        let output_task = log.checked_sub(OUTPUT_BASE);
+        let bound = if output_task.is_none() && log % 2 == 1 {
             u32::try_from(
                 jig_protocol_store::core_v6::TurnRecord::encoded_bound(&limits.core).ok_or("turn body bound")?,
             )
@@ -371,7 +375,11 @@ impl Store {
                 bound,
             )
             .ok_or("whole payload-log record")?;
-            if log % 2 == 1 {
+            if let Some(task) = output_task {
+                let record =
+                    codec::core::read_output(&body, limits).map_err(|why| format!("output-log body: {why:?}"))?;
+                writes.push(root::Write::Output { task, record });
+            } else if log % 2 == 1 {
                 let turn = codec::core::read_turn(&body, limits).map_err(|why| format!("turns-log body: {why:?}"))?;
                 writes.push(root::Write::Save(root::Record::Core(core::Record::Core(core::CoreRecord::Turn(turn)))));
             } else {
@@ -450,10 +458,12 @@ impl Store {
                     if key.starts_with(&jig_protocol_store::logs::EXTENTS) && key.len() == 10 {
                         let log = Reader::new(&key[2..]).u64().ok_or("log name")?;
                         log_ends.insert(log, None);
-                        if log % 2 == 1 {
-                            writes.push(root::Write::DropTranscript { task: log / 2 });
-                        } else {
-                            writes.push(root::Write::DropHistory { task: log / 2 });
+                        if log < OUTPUT_BASE {
+                            if log % 2 == 1 {
+                                writes.push(root::Write::DropTranscript { task: log / 2 });
+                            } else {
+                                writes.push(root::Write::DropHistory { task: log / 2 });
+                            }
                         }
                     } else if keys::logged(key).is_some() {
                         // Map-copy erases are not logical erases: the history record says which keys go.

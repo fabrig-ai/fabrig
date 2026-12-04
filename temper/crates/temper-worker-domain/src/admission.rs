@@ -27,6 +27,7 @@ pub fn is_new_work(event: &Event) -> bool {
             | host::LinkDown::Relayed { .. }
             | host::LinkDown::ModelGiven { .. }
             | host::LinkDown::PartKept { .. }
+            | host::LinkDown::OutputKept { .. }
             | host::LinkDown::TurnKept { .. }
             | host::LinkDown::Acknowledge { .. }
             | host::LinkDown::Pause { .. }
@@ -40,6 +41,7 @@ pub fn is_new_work(event: &Event) -> bool {
         | Event::Lost
         | Event::GracePassed
         | Event::ResendPart { .. }
+        | Event::ResendOutput { .. }
         | Event::Resend { .. }
         | Event::RelayCancelled { .. }
         | Event::Job { .. }
@@ -71,6 +73,7 @@ pub fn passes(event: &Event) -> bool {
         Event::Link(
             host::LinkDown::Asked { .. }
             | host::LinkDown::PartKept { .. }
+            | host::LinkDown::OutputKept { .. }
             | host::LinkDown::TurnKept { .. }
             | host::LinkDown::Acknowledge { .. }
             | host::LinkDown::Relayed { .. }
@@ -78,6 +81,7 @@ pub fn passes(event: &Event) -> bool {
         )
         | Event::RelayCancelled { .. }
         | Event::ResendPart { .. }
+        | Event::ResendOutput { .. }
         | Event::Resend { .. } => true,
         Event::Assign { .. }
         | Event::AssignJob { .. }

@@ -1050,6 +1050,8 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         owner_words: None,
         runner_ci: None,
         close_at: None,
+        close_failures: None,
+        close_refresh: None,
         report: Box::new([]),
         repairs: Some([28; 32]),
         follows: None,
@@ -1060,6 +1062,23 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         follow_check: None,
     }
 }
+/// A close refused against known tips, before saving its hot part.
+pub fn refused_close_row() -> top::ChangeRow {
+    use temper_engine_domain_forge_change::{Cause, CloseAt, CloseRefused, Hold, State};
+    let mut row = change_row(State::Held {
+        was: Box::new(State::Producing { requested: true }),
+        hold: Hold::new(Cause::CloseRefused, skein_lib::Wall::EPOCH),
+    });
+    row.close_at = Some(CloseAt {
+        branch: [3; 32],
+        landing: [4; 32],
+        asked: true,
+        refused: Some(CloseRefused { counts: Some([5; 32]) }),
+        outdated: None,
+    });
+    row
+}
+
 /// A merge job with its catch-up commit and retained result (temper/docs/design/domain/forge/change/repairs.md).
 pub fn merge_change_row(from: Option<[u8; 32]>) -> top::ChangeRow {
     use temper_engine_domain_forge_change::{Delegate, State};

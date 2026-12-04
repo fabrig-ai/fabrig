@@ -20,5 +20,6 @@ pub(crate) mod transcript_text;
 pub mod waits;
 
 pub(crate) mod calls;
+mod output;
 pub(crate) mod parts;
 pub(crate) mod proofs;

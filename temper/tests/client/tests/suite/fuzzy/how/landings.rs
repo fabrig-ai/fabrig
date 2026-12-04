@@ -207,6 +207,7 @@ impl Drawing {
             Up::Watched {
                 watch: roles_watch.expect("roles watch"),
                 event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                    live_tail: None,
                     ended_mark: 0,
                     rows: List::from_boxed(rows.into_boxed_slice()),
                     more: false,

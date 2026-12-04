@@ -120,6 +120,7 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
                     root,
                     watch,
                     c::Delivery::Tasks(Box::new(c::Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows: List::from_boxed(Box::new([line])),
                         more: false,

@@ -384,7 +384,12 @@ fn goal_read_from_start_merges_live_watch_by_key() {
         Time::ZERO,
         Watched {
             watch,
-            event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows: live, more: false }))),
+            event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                live_tail: None,
+                ended_mark: 0,
+                rows: live,
+                more: false,
+            }))),
         },
     );
     let query = Read::Tasks { query: crate::state::queries::ended_goals(1, 2), live: None, ended: None };
@@ -843,7 +848,12 @@ fn owner_goal_read_and_watch_keep_all_ten_counters_absent_clock_and_exact_budget
         Time::ZERO,
         Watched {
             watch,
-            event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows, more: false }))),
+            event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                live_tail: None,
+                ended_mark: 0,
+                rows,
+                more: false,
+            }))),
         },
     );
     let mut duplicate = row.clone();

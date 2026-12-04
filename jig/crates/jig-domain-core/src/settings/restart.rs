@@ -915,6 +915,7 @@ pub(crate) fn erased_revision(writes: &List<Write>, before: u32) -> bool {
             | Write::Wires
             | Write::CopySettingsRevision(_)
             | Write::DropHistory { .. }
+            | Write::Output { .. }
             | Write::DropTranscript { .. } => {}
         }
     }

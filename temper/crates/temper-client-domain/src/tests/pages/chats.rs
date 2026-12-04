@@ -1,4 +1,4 @@
-use super::fixtures;
+use super::{fixtures, live_lists};
 use crate::ChatsFilter;
 use crate::pages::{Request, chats::Chats};
 use jig_client::{Event, Readable, Readout, Told, Watchable, contract::*};
@@ -893,6 +893,7 @@ impl ClosedReads {
         self.up(jig_client::Up::Watched {
             watch: self.watch,
             event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                live_tail: None,
                 ended_mark,
                 rows: List::from_boxed(rows.into()),
                 more: false,
@@ -1033,6 +1034,7 @@ fn an_ending_chat_refreshes_the_first_closed_page_and_remains_listed() {
                     up: jig_client::Up::Watched {
                         watch,
                         event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                            live_tail: None,
                             ended_mark,
                             rows,
                             more: false,
@@ -1042,11 +1044,11 @@ fn an_ending_chat_refreshes_the_first_closed_page_and_remains_listed() {
             },
             &mut out,
         );
-        if !root.pages().chats().expect("chats").live(root.client()).expect("live group").rows.is_empty() {
+        if !root.pages().chats().expect("chats").live(root.client()).expect("live group").is_empty() {
             while out.pop().is_some() {}
         }
     }
-    assert!(root.pages().chats().expect("chats").live(root.client()).expect("live group").rows.is_empty());
+    assert!(root.pages().chats().expect("chats").live(root.client()).expect("live group").is_empty());
     let mut refreshed = None;
     while let Some(request) = out.pop() {
         if let crate::Request::Unlinked {
@@ -1182,7 +1184,12 @@ fn settings_selects_the_newest_open_asking_chat() {
             let up = if from_watch {
                 jig_client::Up::Watched {
                     watch,
-                    event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows, more: false }))),
+                    event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                        live_tail: None,
+                        ended_mark: 0,
+                        rows,
+                        more: false,
+                    }))),
                 }
             } else {
                 jig_client::Up::ReadDone {
@@ -1472,7 +1479,12 @@ fn goal_chips_cover_only_the_newest_rows_across_both_lists() {
         },
         Up::Watched {
             watch,
-            event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks { ended_mark: 0, rows: live, more: false }))),
+            event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                live_tail: None,
+                ended_mark: 0,
+                rows: live,
+                more: false,
+            }))),
         },
         Up::FamilyDelivered {
             watch: facts.expect("person facts watch"),
@@ -1556,6 +1568,7 @@ fn a_lost_closed_read_answers_empty_and_keeps_the_page() {
                 up: jig_client::Up::Watched {
                     watch,
                     event: WatchEvent::Delivered(Delivery::Tasks(Box::new(Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows: List::with_capacity(0),
                         more: false,
@@ -1597,4 +1610,60 @@ fn busy_chat_parts_keep_the_document_until_a_decoded_absence() {
     h.live(&[document_line(4, document_part(None))], 0);
     assert!(h.root.pages().chats().unwrap().documents.is_empty());
     no_notes(&mut h.out);
+}
+
+#[test]
+fn a_cut_chat_list_restores_activity_order_and_uses_parts_beyond_the_head() {
+    let (mut h, closed) = ClosedReads::new();
+    h.answer(closed, 0, false);
+    let me = fixtures::chats::me();
+    let template = jig_client::shapes::template(&me, fixtures::PROJECT, jig_client::shapes::CHAT).expect("chat way");
+    let query = TaskQuery {
+        parts: List::from_boxed(Box::new([
+            temper_client_domain_forge::parts::asks(wire::CHAT_PART),
+            temper_client_domain_forge::parts::asks(wire::CHANGE_PART),
+        ])),
+        project: Some(fixtures::PROJECT),
+        requester: Some(Requester::Person(me.party.number)),
+        root: None,
+        parent: None,
+        label: Some(template.label),
+        phase: None,
+        executor: None,
+        tracked: None,
+        order: QueryOrder::Activity,
+    };
+    let mut head = chat_line();
+    head.last_activity = skein_lib::Wall::from_nanos(10);
+    let mut newest = head.clone();
+    newest.last_activity = skein_lib::Wall::from_nanos(20);
+    newest.chip.task += 2;
+    newest.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::chat_part(Some(b"at the tail"))]));
+    let mut tied = newest.clone();
+    tied.chip.task -= 1;
+    let mut old = head.clone();
+    old.chip.task += 3;
+    old.last_activity = skein_lib::Wall::EPOCH;
+    let head = [head];
+    h.up(jig_client::Up::Watched { watch: h.watch, event: WatchEvent::Delivered(live_lists::cut(&head, 7, 0)) });
+    assert!(!h.root.pages().chats().unwrap().known(h.root.client()));
+    for (phase, after, continuation, rows) in [
+        (PhaseClass::Working, None, Some(live_lists::cursor()), &head[..]),
+        (PhaseClass::Working, Some(live_lists::cursor()), None, core::slice::from_ref(&old)),
+        (PhaseClass::Waiting, None, None, core::slice::from_ref(&newest)),
+        (PhaseClass::Held, None, None, core::slice::from_ref(&tied)),
+        (PhaseClass::Closing, None, None, &[]),
+    ] {
+        let reads = live_lists::task_reads(&mut h.out);
+        let read = live_lists::live_read(&reads, &query, phase, after.as_ref());
+        h.up(jig_client::Up::ReadDone {
+            read,
+            result: Readout::Jig(ReadResult::Value(live_lists::page(rows, continuation))),
+        });
+    }
+    assert!(live_lists::task_reads(&mut h.out).is_empty());
+    let chats = h.root.pages().chats().unwrap();
+    assert!(chats.known(h.root.client()));
+    assert_eq!(chats.documents.get(&newest.chip.task).unwrap().bytes(), b"at the tail");
+    assert_eq!(chats.live(h.root.client()).unwrap().as_slice(), &[tied, newest, head[0].clone(), old]);
 }

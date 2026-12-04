@@ -233,7 +233,13 @@ since 2026-11-25, and outdated since 2026-11-27:
   counts' or `none`, each F a failure's
   name as the refusal lists it, `and N more` present where the refusal
   or the bytes left some out (N the refusal's `more` and those cut).
-  The change keeps the refusal's counts beside the tips it read (below).
+  The change keeps the refusal's counts beside the tips it read (below),
+   and a bounded prefix of its failure names, in refusal order, with the
+   count left out. It takes names from the typed result before clearing
+   it, never from the hold's account or the message to the goal. The
+   prefix fits the Work line's bound (`../../../client/forge/parts.md`,
+   5) with whole names and the omitted count (the result's `more` plus
+   locally omitted names, saturating).
   On the fresh refusal it also sends the goal one `Words` message, via
   its closer's relay where the closer requested the change: `the close
   check refused the goal's branch at G; every failure its result names,
@@ -359,7 +365,13 @@ release makes a fresh job, which asks. Beside them, `outdated`, an
 outdated: `enum CloseOutdated { window, ancestry }`, the finding's
 `why`. An outdated end clears `refused`, and a refused or broke end
 clears `outdated`. It is added with its default, so no version moves,
-and a `CloseAt` stored before reads as not outdated.
+and a `CloseAt` stored before reads as not outdated. `ChangeHot` also
+keeps `close_failures: option CloseFailures = none` beside `close_at`,
+with ordered `names: list 80 text 256` and `more: u64`. A row stored before
+has no names, not an empty verdict. Replaying a refusal at the same tips
+keeps the names. The next admitted close job, or clearing a verdict,
+clears them with the refusal; release does not need to erase evidence
+to stop projecting it.
 
 *Why* (2026-11-25, `../../../draft/archive/whose-red.md`, 4): goals 15519 and
 15520's close checks refused on test failures and each ran three more
@@ -435,7 +447,7 @@ Its **way out** follows from its cause, as the table says, and its words name it
 | A failure | `failed` | a delegate or an effect failed for good (1), a close check that broke among them | a release, which retires what failed and asks afresh |
 
 - **Held once.** A held change takes no step that writes, and a cause found while it is held changes nothing in its record: what that cause would hold for is found again from fresh facts after the release. A change ending while held keeps its cause as its ending's (`../branches-closer.md`, 1).
-- **Projected:** the panel names the step and the cause (`../../../client/forge/records.md`, 4). The client's and the public wire read `runner`, `red_stands` and `close_refused` as `failed`, their account saying which (`../../../protocol/wires.md`, 9).
+- **Projected:** the panel names the step and the cause (`../../../client/forge/records.md`, 4). The client and public wires distinguish `runner`, `red_stands`, `close_refused`, `copy` and `goal_base` from `failed` (`../../../protocol/wires.md`, 9). The task's account still names the evidence and the way out. Held cards and task rows that shorten it keep the cause.
 
 *Why* (`../../../draft/archive/whose-red.md`, 6): fourteen hold arms each grew a release of its own, and blocked changes were cancelled and cut again by hand. A cause of a kind keeps the differences in data (what a release resets, whether it judges), not in code paths. The words are kept, not made again, because what made them (a read's evidence, a delegate's failure) is gone by a later step, and words rebuilt from what survived could say less. They are made in one place, the root's, which reads every fact they name (a read's evidence, the row's accounts, the bounds), since words composed in the change's step, the forge and the root apart said the same judgement three ways (2026-11-27). One record, not a stack: a release reads every fact afresh, so a second cause found while held is found again, and a stack only made one release lift one cause to show the next. Turned down: storing the way out, which the cause gives; and the kind as a type each cause nests in, which every reader would match twice.
 

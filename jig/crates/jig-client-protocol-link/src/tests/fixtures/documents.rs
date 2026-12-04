@@ -196,7 +196,7 @@ pub fn tasks_record() -> w::Tasks {
     jig_client_test_records::tasks_record()
 }
 pub fn tasks() -> c::Tasks {
-    c::Tasks { ended_mark: 0, rows: List::with_capacity(0), more: false }
+    c::Tasks { live_tail: None, ended_mark: 0, rows: List::with_capacity(0), more: false }
 }
 pub fn task_with_lineage(count: u32) -> w::Task {
     let mut parts = task_record();

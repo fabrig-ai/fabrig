@@ -260,6 +260,7 @@ impl Peers {
             | host::Down::ModelGiven(_)
             | host::Down::TurnBusy { .. }
             | host::Down::PartBusy { .. }
+            | host::Down::OutputBusy { .. }
             | host::Down::Refuse { .. } => {}
         }
         Ok(None)

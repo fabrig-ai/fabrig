@@ -82,14 +82,63 @@ fn a_window_resumes_after_its_cursors_task() {
     assert_eq!(next.next, None);
 }
 
+fn fixture_rows(core: &Core) -> [tasks::TaskRecord; 3] {
+    [FIRST, SECOND, THIRD].map(|task| core.tasks.task(task).expect("query fixture task").clone())
+}
+
+fn with_newest_first() -> (Core, Limits) {
+    const NEWEST: Wall = Wall::from_nanos(50); // After the fixture's batches at 10 and 20.
+    let (mut core, limits) = query_fixture();
+    let [mut first, second, third] = fixture_rows(&core);
+    first.last_activity = NEWEST;
+    restore(&mut core, &limits, Box::new([first, second, third]));
+    (core, limits)
+}
+
+#[test]
+fn the_tail_hashes_only_matching_live_rows_in_order() {
+    // In activity order, the other requester's working third row comes before the waiting second.
+    const THIRD_AND_SECOND: &[u8] = b"\x03\0\0\0\0\0\0\0\0\x02\0\0\0\0\0\0\0\x01";
+    const SECOND_ONLY: &[u8] = b"\x02\0\0\0\0\0\0\0\x01";
+    let (core, limits) = with_newest_first();
+    for (requester, tail) in [(None, THIRD_AND_SECOND), (Some(tasks::Party::Person(REQUESTER)), SECOND_ONLY)] {
+        let query = TaskQuery { requester, order: QueryOrder::Activity, ..all() };
+        let value = lines(&core, &limits, REQUESTER, &query, &window()).unwrap();
+        assert_eq!(value.live_tail, Some(skein_lib::sha256::digest(tail)), "{requester:?}");
+    }
+}
+
+#[test]
+fn only_cut_project_queries_have_a_live_tail() {
+    const FIXTURE_ROWS: u32 = 3;
+    let (core, limits) = query_fixture();
+    for (project, window, more) in
+        [(Some(1), Window { rows: FIXTURE_ROWS, after: None }, false), (None, window(), true)]
+    {
+        let query = TaskQuery { project, ..all() };
+        let value = lines(&core, &limits, REQUESTER, &query, &window).unwrap();
+        assert_eq!((value.next.is_some(), value.live_tail), (more, None), "{project:?}");
+    }
+}
+
+#[test]
+fn an_omitted_phase_change_needs_no_task_line() {
+    let (mut core, limits) = query_fixture();
+    let query = all();
+    let [first, mut second, third] = fixture_rows(&core);
+    // Making this row's line would need a conversation position the fixture hasn't registered.
+    second.flags.conversation = true;
+    restore(&mut core, &limits, Box::new([first.clone(), second.clone(), third.clone()]));
+    let before = lines(&core, &limits, REQUESTER, &query, &window()).unwrap();
+    second.phase = tasks::Phase::Held { was: tasks::Was::Waiting, why: tasks::Hold::Budget, source: None };
+    restore(&mut core, &limits, Box::new([first, second, third]));
+    let after = lines(&core, &limits, REQUESTER, &query, &window()).unwrap();
+    assert_ne!(before.live_tail.expect("first cut"), after.live_tail.expect("changed cut"));
+}
+
 #[test]
 fn last_activity_order_puts_the_latest_first() {
-    let (mut core, limits) = query_fixture();
-    let mut first = core.tasks.task(FIRST).unwrap().clone();
-    first.last_activity = Wall::from_nanos(50);
-    let second = core.tasks.task(SECOND).unwrap().clone();
-    let third = core.tasks.task(THIRD).unwrap().clone();
-    restore(&mut core, &limits, Box::new([first, second, third]));
+    let (core, limits) = with_newest_first();
     let query = TaskQuery { order: QueryOrder::Activity, ..all() };
     let value = lines(&core, &limits, REQUESTER, &query, &Window { rows: 4, after: None }).unwrap();
     assert_eq!(value.lines.get(0).unwrap().chip.number, FIRST);

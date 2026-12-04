@@ -5,12 +5,12 @@ use skein_lib::Duration;
 
 const KIND: JobKind = JobKind(7);
 const BOUND: JobBound = JobBound { kind: KIND, spec: 4, result: 1, deadline: Duration::from_secs(10) };
-const RUN: Token = Token::new(7);
-const ATTEMPT: Token = Token::new(70);
-const SPACE: Token = Token::new(700);
+pub(super) const RUN: Token = Token::new(7);
+pub(super) const ATTEMPT: Token = Token::new(70);
+pub(super) const SPACE: Token = Token::new(700);
 
 #[test]
-fn job_refused_answers_a_run_and_a_stop() {
+fn a_root_without_a_job_capability_refuses_work_not_receipts() {
     for (job, answer) in [
         (
             ToJob::Run { owner: RUN, kind: KIND, spec: Box::new([]), deadline: Duration::ZERO, workspace: None },
@@ -18,8 +18,9 @@ fn job_refused_answers_a_run_and_a_stop() {
         ),
         (ToJob::Stop { owner: ATTEMPT }, FromJob::Gone { owner: ATTEMPT, detail: Box::new([]) }),
     ] {
-        assert_eq!(job.refused(), answer);
+        assert_eq!(job.refused(), Some(answer));
     }
+    assert_eq!(ToJob::OutputTaken { owner: RUN }.refused(), None);
 }
 
 fn job() -> JobAssignment {
@@ -53,17 +54,17 @@ pub(super) fn opened() -> Event {
         jobs: Box::new([BOUND]),
     }
 }
-fn harness() -> Harness {
+pub(super) fn harness() -> Harness {
     let mut h = Harness::new();
     h.step(opened());
     h
 }
-fn assign(h: &mut Harness) -> Token {
+pub(super) fn assign(h: &mut Harness) -> Token {
     let requests = h.step(Event::Down(LinkDown::AssignJob { job: job() }));
     let [Request::Prepare { owner, .. }] = &*requests else { panic!("prepare: {requests:?}") };
     *owner
 }
-fn active(h: &mut Harness) -> Token {
+pub(super) fn active(h: &mut Harness) -> Token {
     let owner = assign(h);
     assert_eq!(
         &*h.step(Event::Prepared { owner, workspace: SPACE }),
@@ -78,16 +79,16 @@ fn active(h: &mut Harness) -> Token {
     assert!(h.step(Event::Job(FromJob::Started { owner })).is_empty());
     owner
 }
-fn finished(owner: Token, delivery: Option<Box<[u8]>>) -> Event {
+pub(super) fn finished(owner: Token, delivery: Option<Box<[u8]>>) -> Event {
     Event::Job(FromJob::Ended { owner, end: JobEnd::Finished { result: Box::from(&b"r"[..]), delivery } })
 }
-fn gone(owner: Token) -> Event {
+pub(super) fn gone(owner: Token) -> Event {
     Event::Job(FromJob::Gone { owner, detail: Box::new([]) })
 }
-fn answer(ending: JobEnding) -> Request {
+pub(super) fn answer(ending: JobEnding) -> Request {
     Request::Up(LinkUp::JobAnswer { run: RUN, attempt: ATTEMPT, answer: ending })
 }
-fn work() -> Work {
+pub(super) fn work() -> Work {
     Work { left: None, saved: None }
 }
 fn failed(failure: JobFailure) -> JobEnding {

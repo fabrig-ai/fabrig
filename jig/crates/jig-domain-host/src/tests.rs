@@ -39,6 +39,7 @@ const LIMITS: Limits = Limits {
     told: 2,
     turns: 2,
     turn_queue_bytes: 128,
+    output_room_bytes: 1_000,
     piece_bytes: 4096,
 };
 
@@ -1125,6 +1126,7 @@ fn admission_classifies_calls_and_link_work_separately_from_completions() {
 
 mod drain;
 mod jobs;
+mod output;
 mod pause;
 
 #[test]

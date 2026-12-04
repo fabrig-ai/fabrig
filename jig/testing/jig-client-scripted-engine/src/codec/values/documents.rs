@@ -402,6 +402,7 @@ pub(in crate::codec) fn wire_tasks(value: &c::Tasks, limits: &w::Limits) -> Resu
         ended_mark: 0,
         rows: try_pieces(value.rows.iter().map(|item| wire_task_line(item, limits)), limits)?,
         more: value.more,
+        live_tail: value.live_tail,
     })
 }
 

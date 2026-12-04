@@ -50,6 +50,11 @@ variant PublicHold authority tag=10 payload=-
 variant PublicHold questions tag=11 payload=-
 variant PublicHold flake tag=12 payload=-
 variant PublicHold no_test tag=13 payload=-
+variant PublicHold runner tag=14 payload=-
+variant PublicHold red_stands tag=15 payload=-
+variant PublicHold close_refused tag=16 payload=-
+variant PublicHold copy tag=17 payload=-
+variant PublicHold goal_base tag=18 payload=-
 variant PublicCi unknown tag=0 payload=-
 variant PublicCi pending tag=1 payload=-
 variant PublicCi passed tag=2 payload=-

@@ -30,6 +30,7 @@ mod hosted;
 mod jobs;
 mod limits;
 mod live;
+mod output;
 mod refusals;
 pub mod sources;
 #[cfg(test)]

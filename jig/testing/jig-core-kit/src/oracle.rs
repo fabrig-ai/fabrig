@@ -37,6 +37,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             kept_starts: core.kept_starts.clone(),
             procedure_takes: core.procedure_takes.clone(),
             person_answers: core.person_answers,
+            question_holds: core.question_holds.clone(),
 
             deployment: core.deployment,
             seed: core.seed,

@@ -69,6 +69,11 @@ fn holds_word_the_short_span_and_the_existing_cause() {
             b"Held 3 h: Dependency task 41.",
         ),
         both(forge_held(w::Hold::Repairs), b"Held 40 min: its repairs are spent."),
+        both(forge_held(w::Hold::Runner), b"Held 40 min: CI's runner kept failing."),
+        both(forge_held(w::Hold::RedStands), b"Held 40 min: a red stands after a repair that changed nothing."),
+        both(forge_held(w::Hold::CloseRefused), b"Held 40 min: the close check refused the branch."),
+        both(forge_held(w::Hold::Copy), b"Held 40 min: its copy is responsible for the repair."),
+        both(forge_held(w::Hold::GoalBase), b"Held 40 min: the landing base gained .goal/."),
     ]);
 }
 
@@ -162,4 +167,27 @@ fn waits_word_one_or_many_questions_or_needs() {
         browser: expected,
         terminal: expected,
     }));
+}
+
+#[test]
+fn close_repair_words_distinguish_a_refusal_from_preparation() {
+    use skein_lib::List;
+    let names = List::from_boxed(Box::new([b"F1".as_slice().into(), b"F2".as_slice().into()]));
+    for (refusal, expected) in [
+        (
+            Some(w::CloseFailures { names, more: 3 }),
+            b"Repairing: the close check refused the branch: F1, F2 and 3 more.".as_slice(),
+        ),
+        (
+            Some(w::CloseFailures { names: List::with_capacity(0), more: 3 }),
+            b"Repairing: the close check refused the branch: 3 more.",
+        ),
+        (
+            Some(w::CloseFailures { names: List::with_capacity(0), more: 0 }),
+            b"Repairing: the close check refused the branch.",
+        ),
+        (None, b"Repairing: preparing to check the branch again."),
+    ] {
+        check(&[both(w::Attention::CloseRepairing(Box::new(w::AttentionClose { refusal })), expected)]);
+    }
 }

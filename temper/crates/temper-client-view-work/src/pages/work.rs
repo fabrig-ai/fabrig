@@ -348,7 +348,7 @@ fn goal(
 ) {
     let Some(page) = root.pages().goals() else { return };
     let Some(live) = page.live(root.client()) else { return };
-    for line in live.rows.iter().chain(page.ended()) {
+    for line in live.iter().chain(page.ended()) {
         if line.chip.task != task {
             continue;
         }
@@ -485,7 +485,7 @@ fn live_chat(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindi
 pub(super) fn chat_line(root: &Domain, task: u64) -> Option<&c::TaskLine> {
     let chats = root.pages().chats()?;
     if let Some(live) = chats.live(root.client()) {
-        for line in &live.rows {
+        for line in live {
             if line.chip.task == task {
                 return Some(line);
             }
@@ -497,15 +497,10 @@ pub(super) fn chat_line(root: &Domain, task: u64) -> Option<&c::TaskLine> {
                 return Some(line);
             }
         }
-        match &page.ended {
-            c::EndedGroup::Rows { rows, .. } => {
-                for line in rows {
-                    if line.chip.task == task {
-                        return Some(line);
-                    }
-                }
+        for line in chats.closed_rows() {
+            if line.chip.task == task {
+                return Some(line);
             }
-            c::EndedGroup::None => {}
         }
     }
     None

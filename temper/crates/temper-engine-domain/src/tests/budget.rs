@@ -65,6 +65,7 @@ fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::
             worker: Some(0),
             kept,
             kept_part: 0,
+            kept_output: 0,
             kind: jig_domain_fleet::HostKind::Worker,
             worked: false,
             holds: Box::new([]),

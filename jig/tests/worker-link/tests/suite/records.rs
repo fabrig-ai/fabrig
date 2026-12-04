@@ -32,6 +32,7 @@ fn assignment(world: &World) -> &host::Assignment {
             | Request::Refused { .. }
             | Request::Fact { .. }
             | Request::ResendPart { .. }
+            | Request::ResendOutput { .. }
             | Request::Resend { .. }
             | Request::Figures { .. }
             | Request::RelayCancelled { .. } => None,
@@ -57,6 +58,7 @@ fn down(world: &World) -> Vec<&host::LinkDown> {
             | Request::Refused { .. }
             | Request::Fact { .. }
             | Request::ResendPart { .. }
+            | Request::ResendOutput { .. }
             | Request::Resend { .. }
             | Request::Figures { .. }
             | Request::RelayCancelled { .. } => None,

@@ -200,6 +200,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
             }
             root::Write::Save(_)
             | root::Write::DropHistory { .. }
+            | root::Write::Output { .. }
             | root::Write::DropTranscript { .. }
             | root::Write::Wires
             | root::Write::Erase(_)
@@ -212,6 +213,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
             }
             root::Write::Save(_)
             | root::Write::DropHistory { .. }
+            | root::Write::Output { .. }
             | root::Write::DropTranscript { .. }
             | root::Write::Wires
             | root::Write::Erase(_)

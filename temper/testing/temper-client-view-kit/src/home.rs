@@ -322,7 +322,9 @@ fn home_documents(
                     event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(
                         chats
                             .as_ref()
-                            .map_or(c::Tasks { ended_mark: 0, rows, more: false }, |chats| chats.live.clone()),
+                            .map_or(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false }, |chats| {
+                                chats.live.clone()
+                            }),
                     ))),
                 },
             },
@@ -676,6 +678,7 @@ fn settle_home_traffic(
                             up: jig_client::Up::Watched {
                                 watch,
                                 event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                                    live_tail: None,
                                     ended_mark: 0,
                                     rows,
                                     more: false,
@@ -800,7 +803,12 @@ fn settle_home_traffic(
                             up: jig_client::Up::Watched {
                                 watch,
                                 event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(chats.map_or(
-                                    c::Tasks { ended_mark: 0, rows: List::with_capacity(0), more: false },
+                                    c::Tasks {
+                                        live_tail: None,
+                                        ended_mark: 0,
+                                        rows: List::with_capacity(0),
+                                        more: false,
+                                    },
                                     |chats| chats.live.clone(),
                                 )))),
                             },

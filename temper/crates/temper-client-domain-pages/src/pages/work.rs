@@ -594,7 +594,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
     };
     let reader = root.pages().me(root.client())?.party.number;
     if let Some(live) = goals.live(root.client()) {
-        for line in &live.rows {
+        for line in live {
             gather_goal(&mut facts, milestones, goals, line, !super::chats::ended(&line.chip), None);
         }
     }
@@ -685,7 +685,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
         }
     }
     if let Some(live) = chats.live(root.client()) {
-        for line in &live.rows {
+        for line in live {
             gather_chat(&mut facts, chats, line);
         }
     }
@@ -693,13 +693,8 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
         for line in &page.live {
             gather_chat(&mut facts, chats, line);
         }
-        match &page.ended {
-            jig_client::contract::EndedGroup::Rows { rows, .. } => {
-                for line in rows {
-                    gather_chat(&mut facts, chats, line);
-                }
-            }
-            jig_client::contract::EndedGroup::None => {}
+        for line in chats.closed_rows() {
+            gather_chat(&mut facts, chats, line);
         }
     }
     Some(facts)

@@ -96,7 +96,7 @@ fn decode(line: &d::TaskLine, kind: u32) -> Option<w::Attention> {
     }
 }
 
-fn read_attention(world: &mut World, kind: u32, task: u64) -> Option<w::Attention> {
+pub(crate) fn read_attention(world: &mut World, kind: u32, task: u64) -> Option<w::Attention> {
     let query = for_task(world, kind, task);
     let reads::Answer::Tasks(page) = world.party_read(reads::Read::Tasks { query, live: None, ended: None }) else {
         panic!("task query")
@@ -104,7 +104,7 @@ fn read_attention(world: &mut World, kind: u32, task: u64) -> Option<w::Attentio
     decode(page.live.iter().find(|line| line.chip.number == task).expect("task query row"), kind)
 }
 
-fn watch_attention(world: &mut World, watcher: Token, kind: u32, task: u64) {
+pub(crate) fn watch_attention(world: &mut World, watcher: Token, kind: u32, task: u64) {
     let query = for_task(world, kind, task);
     world.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher,
@@ -115,7 +115,7 @@ fn watch_attention(world: &mut World, watcher: Token, kind: u32, task: u64) {
     world.until(Until::Ready);
 }
 
-fn acknowledge(world: &mut World, watcher: Token) {
+pub(crate) fn acknowledge(world: &mut World, watcher: Token) {
     world.documents.retain(|(name, _)| *name != watcher);
     world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
     world.until(Until::Ready);
@@ -128,7 +128,7 @@ fn delivered_line(world: &World, watcher: Token, task: u64) -> Option<&d::TaskLi
     })
 }
 
-fn delivered_attention(world: &World, watcher: Token, kind: u32, task: u64) -> Option<w::Attention> {
+pub(crate) fn delivered_attention(world: &World, watcher: Token, kind: u32, task: u64) -> Option<w::Attention> {
     let line = delivered_line(world, watcher, task)
         .unwrap_or_else(|| panic!("no query delivery for {watcher:?}, task {task}"));
     decode(line, kind)

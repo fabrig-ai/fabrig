@@ -149,6 +149,12 @@ pub enum Event {
         attempt: Token,
         turn: u32,
     },
+    /// The engine answered output busy, and its backoff passed.
+    ResendOutput {
+        run: Token,
+        attempt: Token,
+        output: u32,
+    },
     /// The engine answered a part busy, and its backoff passed.
     ResendPart {
         run: Token,

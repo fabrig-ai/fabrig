@@ -294,6 +294,8 @@ pub fn assignment_resumed() -> crate::Assignment {
 }
 
 pub const SIZES_ONE_SLOT: crate::sizes::Sizes = crate::sizes::Sizes {
+    output_chunk: 32,
+    output_room: 1_000,
     application_ask: 16,
     application_answer: 16,
     program_sources: 2,
@@ -333,6 +335,8 @@ pub const SIZES_ONE_SLOT: crate::sizes::Sizes = crate::sizes::Sizes {
 };
 
 pub const SIZES_LARGE: crate::sizes::Sizes = crate::sizes::Sizes {
+    output_chunk: 32,
+    output_room: 1_000,
     application_ask: 16,
     application_answer: 16,
     program_sources: 2,

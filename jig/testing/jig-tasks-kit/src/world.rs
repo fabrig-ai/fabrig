@@ -736,6 +736,7 @@ impl World {
             | Event::Message { .. }
             | Event::Defer { .. }
             | Event::PersonQuestion { .. }
+            | Event::ReleaseQuestion { .. }
             | Event::PersonQuestionAnswer { .. }
             | Event::ApplicationQuestionAnswer { .. }
             | Event::PassQuestion { .. }
@@ -801,6 +802,7 @@ impl World {
                 self.message = self.message.max(word.number);
             }
             Event::Leave { .. }
+            | Event::ReleaseQuestion { .. }
             | Event::CloseProject { .. }
             | Event::Place { .. }
             | Event::Lift { .. }

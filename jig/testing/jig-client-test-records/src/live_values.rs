@@ -119,6 +119,7 @@ pub fn task_line_record_with_chip(chip: w::Chip) -> w::TaskLine {
 pub fn tasks_rows_record() -> w::Tasks {
     let row = task_line_record();
     w::Tasks {
+        live_tail: None,
         ended_mark: 0,
         rows: pieces([row.encode(&crate::limits()).expect("literal record encodes")]),
         more: true,

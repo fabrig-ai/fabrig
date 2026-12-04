@@ -2,7 +2,7 @@
 use crate::words::{TimeForm, Times, Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract::Budgets;
-use skein_lib::{Decimal, Wall};
+use skein_lib::{Decimal, Wall, Writer, bytes};
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
     forge::{change, words::ChangeWord},
@@ -17,7 +17,7 @@ pub const fn word(attention: &Attention) -> Word {
     match attention {
         Attention::Part(w::Attention::Held(_) | w::Attention::ForgeHeld(_)) => Word::HomeHeld,
         Attention::Part(w::Attention::Failed(_)) => Word::GoalFailed,
-        Attention::Part(w::Attention::Repairing(_)) => Word::HomeProgressRepairing,
+        Attention::Part(w::Attention::Repairing(_) | w::Attention::CloseRepairing(_)) => Word::HomeProgressRepairing,
         Attention::Waits(_) => Word::GoalWaitsYou,
         Attention::Part(w::Attention::Reds(_)) => Word::HomeProgressRedsOwed,
     }
@@ -60,9 +60,58 @@ fn part_reason(attention: &w::Attention, words: &Words, times: &mut Times, budge
             let word = if value.why == w::Reason::Ci { ChangeWord::RepairUpdatedHead } else { word };
             crate::common::change::say(words, word, &holes)
         }
+        w::Attention::CloseRepairing(value) => close_reason(value, words),
         w::Attention::Reds(value) if value.owed == 1 => words.say(Word::AttentionOneRed, &[]),
         w::Attention::Reds(value) => words.say(Word::AttentionReds, &[Hole::Name(count(value.owed, words))]),
     })
+}
+
+fn close_reason(close: &w::AttentionClose, words: &Words) -> Box<[u8]> {
+    let Some(refusal) = &close.refusal else {
+        return words.say(Word::AttentionCloseAgain, &[]);
+    };
+    if refusal.names.is_empty() && refusal.more == 0 {
+        return words.say(Word::AttentionCloseRefused, &[]);
+    }
+    // The writer already fits the line. Guard the rendering boundary as well,
+    // without cutting a name or losing count if a different layout sends more.
+    let framing = words.say(Word::AttentionCloseNames, &[Hole::Name(Box::new([]))]);
+    let room = 256_usize.saturating_sub(framing.len());
+    let mut length = 0_usize;
+    let mut kept = (0, 0, refusal.more.saturating_add(u64::from(refusal.names.len())));
+    for (index, name) in refusal.names.iter().enumerate() {
+        length = length.saturating_add(name.len()).saturating_add(if index == 0 { 0 } else { 2 });
+        if length > room {
+            break;
+        }
+        let count = index.saturating_add(1);
+        let more =
+            refusal.more.saturating_add(skein_lib::len_u64(refusal.names.as_slice().len().saturating_sub(count)));
+        let tail = if more == 0 { 0 } else { b" and  more".len().saturating_add(Decimal::of(more).as_bytes().len()) };
+        if length.saturating_add(tail) <= room {
+            kept = (count, length.saturating_add(tail), more);
+        }
+    }
+    let (count, length, more) = kept;
+    let number = Decimal::of(more);
+    let detail = if count == 0 {
+        bytes::concat(&[number.as_bytes(), b" more"])
+    } else {
+        let mut detail = Writer::new(length);
+        for (index, name) in refusal.names.iter().take(count).enumerate() {
+            if index != 0 {
+                detail.put(b", ").expect("fitted names");
+            }
+            detail.put(name).expect("fitted names");
+        }
+        if more != 0 {
+            detail.put(b" and ").expect("fitted suffix");
+            detail.put(number.as_bytes()).expect("fitted suffix");
+            detail.put(b" more").expect("fitted suffix");
+        }
+        detail.finish()
+    };
+    words.say(Word::AttentionCloseNames, &[Hole::Name(detail)])
 }
 
 fn waits_reason(waits: &Waits, words: &Words) -> Box<[u8]> {

@@ -2,7 +2,12 @@
 mod rows;
 pub use rows::{GroupRow, goal, groups};
 
-use super::{Request, ended::EndedRead, report};
+use super::{
+    Request,
+    ended::EndedRead,
+    live_tasks::{LiveList, without_live},
+    report,
+};
 use crate::{GoalsFilter, Limits, owner::Owner};
 use jig_client::{Client, Handle, Latest, Readable, Readout, Told, Watchable, contract as c};
 use skein_lib::{List, Map, Queue, Set, Wall};
@@ -247,12 +252,14 @@ pub struct Goals {
     pub filter: GoalsFilter,
     pub live: Handle,
     pub ended: Handle,
-    query: Option<c::TaskQuery>,
+    pub(super) live_list: LiveList,
+    reader: Option<u64>,
+    filtered_ended: Option<List<c::TaskLine>>,
     page: Option<c::TaskPage>,
     first: bool,
     ended_read: EndedRead,
     page_answered: bool,
-    count: u32,
+    ended_count: Map<u64, ()>,
     needs_answered: bool,
     selection: Option<List<c::InboxSelection>>,
     // One decoded projection per task still in the live or held ended list.
@@ -266,18 +273,21 @@ impl Goals {
             filter: GoalsFilter::All,
             live: handle(first),
             ended: handle(first.checked_add(1).expect("page handles fit")),
-            query: None,
+            live_list: LiveList::new(None),
+            reader: None,
+            filtered_ended: None,
             page: None,
             first: true,
             ended_read: EndedRead::new(),
             page_answered: false,
-            count: 0,
+            ended_count: Map::uncapped(),
             needs_answered: false,
             selection: None,
             rows: Map::uncapped(),
         }
     }
-    pub fn leave(&self, out: &mut Queue<Request>) -> u64 {
+    pub fn leave(&mut self, out: &mut Queue<Request>) -> u64 {
+        self.live_list.end(out);
         for handle in [self.live, self.ended] {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
@@ -295,16 +305,22 @@ impl Goals {
             Some(me) => query(me, project),
             None => None,
         };
-        if self.query != next {
-            if self.query.is_some() {
+        let reader = match me {
+            Some(me) => Some(me.party.number),
+            None => None,
+        };
+        if self.live_list.query != next || self.reader != reader {
+            if self.live_list.query.is_some() {
                 self.leave(out);
             }
-            self.query.clone_from(&next);
+            self.reader = reader;
+            self.live_list = LiveList::new(next.clone());
             self.page = None;
+            self.filtered_ended = None;
             self.page_answered = false;
             self.ended_read = EndedRead::new();
             self.first = true;
-            self.count = 0;
+            self.ended_count = Map::uncapped();
             self.selection = None;
             self.needs_answered = false;
             self.rows = Map::uncapped();
@@ -316,13 +332,13 @@ impl Goals {
                 self.read(None, out);
             }
         }
-        if self.query.is_none() {
+        if self.live_list.query.is_none() {
             return;
         }
         self.reconcile(client);
     }
     fn read(&mut self, ended: Option<c::Cursor>, out: &mut Queue<Request>) {
-        if let Some(query) = &self.query {
+        if let Some(query) = &self.live_list.query {
             self.ended_read.start();
             out.push(Request::Client(jig_client::Event::Read {
                 handle: self.ended,
@@ -378,6 +394,7 @@ impl Goals {
     pub(crate) fn told(&mut self, told: Told, client: &Client, out: &mut Queue<Request>) -> bool {
         match told {
             Told::Changed { handle } if handle == self.live => {
+                self.live_list.changed(client, self.live, out);
                 if self.first && self.ended_read.changed(client, self.live) {
                     self.read(None, out);
                 }
@@ -390,10 +407,16 @@ impl Goals {
                     if self.first {
                         mark = Some(page.ended_mark);
                     }
+                    if self.first {
+                        self.ended_count = Map::uncapped();
+                    }
+                    if let c::EndedGroup::Rows { rows, .. } = &page.ended {
+                        for row in rows {
+                            self.ended_count.insert(row.chip.task, ()).expect("ended goal numbers fit");
+                        }
+                    }
                     self.page = Some(*page);
-                    let read = u32::try_from(self.ended().len()).expect("goal page fits");
-                    self.count =
-                        if self.first { read } else { self.count.checked_add(read).expect("goals count fits") };
+                    self.live_list.ended_rows_changed();
                 }
                 if self.ended_read.answered(mark) {
                     self.read(None, out);
@@ -405,7 +428,10 @@ impl Goals {
                 self.ended_read.answered(None);
                 true
             }
-            Told::Ended { handle, .. } if handle == self.live => true,
+            Told::Ended { handle, .. } if handle == self.live => {
+                self.live_list.end(out);
+                true
+            }
             Told::Link { .. }
             | Told::Pending { .. }
             | Told::Answered { .. }
@@ -418,12 +444,13 @@ impl Goals {
         }
     }
     fn reconcile(&mut self, client: &Client) {
+        if !self.live_list.take_reprojection() {
+            return;
+        }
         let mut rows = Map::uncapped();
         let mut previous = core::mem::replace(&mut self.rows, Map::uncapped());
-        let live = match self.held_live(client) {
-            Some(live) => live.rows.as_slice(),
-            None => &[],
-        };
+        let live = self.live_list.lines(client, self.live);
+        self.filtered_ended = without_live(self.raw_ended(), live);
         for lines in [live, self.ended()] {
             for line in lines {
                 let Some(part) = parts::goal(line) else {
@@ -457,11 +484,11 @@ impl Goals {
     /// Both goal lists have answered, including refused or failed answers (client/pages/work.md, 1).
     #[must_use]
     pub fn known(&self, client: &Client) -> bool {
-        self.query.is_none()
-            || (self.page_answered && (self.too_large(client).is_some() || super::home::delivered(client, self.live)))
+        self.live_list.query.is_none()
+            || (self.page_answered && (self.live_list.answered() || self.too_large(client).is_some()))
     }
     pub(super) fn usable(&self, client: &Client) -> bool {
-        self.query.is_none() || self.ended_read.usable(client, self.live)
+        self.live_list.query.is_none() || (self.live(client).is_some() && self.ended_read.usable(client, self.live))
     }
     /// The project's needs watch has delivered or been refused.
     #[must_use]
@@ -474,34 +501,33 @@ impl Goals {
         self.known(client) && self.needs_known() && milestones.known(client)
     }
     pub(super) fn has_rows(&self, client: &Client) -> Option<bool> {
-        if self.count(client) > 0 {
-            Some(true)
-        } else if self.page_answered || self.held_live(client).is_some() {
-            Some(false)
-        } else {
-            None
+        // The rail only needs existence; a nonempty head proves it even before the walk.
+        if !self.ended_count.is_empty() {
+            return Some(true);
         }
+        if let Some(document) = client.document(self.live)
+            && let Some(Latest::Jig(c::Delivery::Tasks(tasks))) = document.latest
+        {
+            return Some(!tasks.rows.is_empty());
+        }
+        if self.page_answered { Some(false) } else { None }
     }
     #[must_use]
     pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
         client.document(self.live)?.too_large
     }
     #[must_use]
-    pub fn live<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
-        if self.too_large(client).is_some() {
-            return None;
-        }
-        self.held_live(client)
-    }
-    fn held_live<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
-        if let Some(Latest::Jig(c::Delivery::Tasks(tasks))) = client.document(self.live)?.latest {
-            Some(tasks)
-        } else {
-            None
-        }
+    pub fn live(&self, client: &Client) -> Option<&List<c::TaskLine>> {
+        self.live_list.rows(client, self.live)
     }
     #[must_use]
     pub fn ended(&self) -> &[c::TaskLine] {
+        match &self.filtered_ended {
+            Some(rows) => rows.as_slice(),
+            None => self.raw_ended(),
+        }
+    }
+    fn raw_ended(&self) -> &[c::TaskLine] {
         match &self.page {
             Some(page) => match &page.ended {
                 c::EndedGroup::Rows { rows, .. } => rows.as_slice(),
@@ -522,19 +548,19 @@ impl Goals {
     }
     #[must_use]
     pub fn count(&self, client: &Client) -> u32 {
-        let live = match self.held_live(client) {
-            Some(live) => live.rows.len(),
-            None => 0,
-        };
-        live.checked_add(self.count).expect("goals count fits")
+        let mut count = self.ended_count.len();
+        if let Some(live) = self.live(client) {
+            for row in live {
+                if self.ended_count.get(&row.chip.task).is_none() {
+                    count = count.checked_add(1).expect("goal count fits");
+                }
+            }
+        }
+        count
     }
     #[must_use]
-    pub fn unread(&self, client: &Client) -> bool {
-        let live = match self.live(client) {
-            Some(live) => live.more,
-            None => false,
-        };
-        live || self.more()
+    pub fn unread(&self) -> bool {
+        self.more()
     }
     #[must_use]
     pub fn report(&self, task: u64) -> Option<&report::Report> {

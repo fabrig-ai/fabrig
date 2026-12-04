@@ -594,11 +594,11 @@ fn the_guides_layouts_open_in_both_orders_and_leave_answers_unchanged() {
     use skein_codec::schema::parse;
     let old_app: &str =
         wire::TEXT.lines().filter(|line| !line.starts_with("record Guide")).collect::<Vec<_>>().join("\n").leak();
-    // Drop the later model kinds as well so older tags still name the same records.
+    // Drop the later model and output kinds too, so no later kind reuses an older tag.
     let old_jig: &str = jig::wire::TEXT
         .replace("\nrecord Guides { task: u64 attempt: u64 bytes: AskBytes }", "")
-        .replace(", guides: Guides, model: Model", "")
-        .replace(", model_given: ModelGiven", "")
+        .replace(", guides: Guides, model: Model, output: Output", "")
+        .replace(", model_given: ModelGiven, output_kept: OutputKept, output_busy: OutputBusy", "")
         .leak();
     let app = crate::application(&fixtures::limits()).unwrap();
     let mut old_roots = List::with_capacity(8);

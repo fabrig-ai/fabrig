@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0xb6, 0x4f, 0xc9, 0x84, 0x74, 0xbe, 0x63, 0x61, 0x94, 0x56, 0xb3, 0x1b, 0xb9, 0x70, 0xba, 0xbd, 0xe3, 0x61, 0xc9,
-    0xfd, 0xc3, 0x71, 0x5a, 0x2e, 0x85, 0x25, 0xc3, 0x6d, 0x52, 0x44, 0xc7, 0xb2,
+    0x3d, 0xd3, 0xaf, 0x77, 0xb4, 0x89, 0xa7, 0x6e, 0xa9, 0xa4, 0xe5, 0x02, 0xe8, 0x30, 0xb4, 0x7c, 0x01, 0x52, 0x44,
+    0xfa, 0xed, 0x6a, 0x41, 0x12, 0x42, 0x49, 0x1c, 0x56, 0x86, 0xe2, 0x2d, 0x4b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -601,6 +601,11 @@ pub mod paths {
     pub const ACCOUNT_BINDING_ACCOUNT: Path = Path::new("AccountBinding.account");
     pub const ACCOUNT_BINDING_SOURCE: Path = Path::new("AccountBinding.source");
     pub const ACCOUNT_BINDING_TAIL: Path = Path::new("AccountBinding (tail)");
+    pub const OUTPUT_PROOF_NUMBER: Path = Path::new("OutputProof.number");
+    pub const OUTPUT_PROOF_PROCESS: Path = Path::new("OutputProof.process");
+    pub const OUTPUT_PROOF_LENGTH: Path = Path::new("OutputProof.length");
+    pub const OUTPUT_PROOF_ENDED: Path = Path::new("OutputProof.ended");
+    pub const OUTPUT_PROOF_TAIL: Path = Path::new("OutputProof (tail)");
     pub const RUN_PROOF_TASK: Path = Path::new("RunProof.task");
     pub const RUN_PROOF_ATTEMPT: Path = Path::new("RunProof.attempt");
     pub const RUN_PROOF_CONVERSATION: Path = Path::new("RunProof.conversation");
@@ -620,6 +625,7 @@ pub mod paths {
     pub const RUN_PROOF_WORKER: Path = Path::new("RunProof.worker");
     pub const RUN_PROOF_KEPT_PART: Path = Path::new("RunProof.kept_part");
     pub const RUN_PROOF_HOLDING_OFFERS: Path = Path::new("RunProof.holding_offers");
+    pub const RUN_PROOF_OUTPUT: Path = Path::new("RunProof.output");
     pub const RUN_PROOF_TAIL: Path = Path::new("RunProof (tail)");
     pub const TURN_RECORD_OPENS_WINDOW: Path = Path::new("TurnRecord.opens_window");
     pub const TURN_RECORD_TASK: Path = Path::new("TurnRecord.task");
@@ -8389,6 +8395,68 @@ impl Record for AccountBinding {
     }
 }
 
+// Type: OutputProof.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputProof {
+    pub number: u32,
+    pub process: u32,
+    pub length: u64,
+    pub ended: bool,
+}
+
+// Record: OutputProof.
+impl OutputProof {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 17;
+}
+
+impl Record for OutputProof {
+    type Limits = Limits;
+    const TAIL: Path = paths::OUTPUT_PROOF_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputProof")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OutputProof")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.number, limits, out, paths::OUTPUT_PROOF_NUMBER)?;
+        field::write(field::U32, &self.process, limits, out, paths::OUTPUT_PROOF_PROCESS)?;
+        field::write(field::U64, &self.length, limits, out, paths::OUTPUT_PROOF_LENGTH)?;
+        field::write(field::Boolean, &self.ended, limits, out, paths::OUTPUT_PROOF_ENDED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U32, limits, reader, paths::OUTPUT_PROOF_NUMBER)?,
+            process: field::read(field::U32, limits, reader, paths::OUTPUT_PROOF_PROCESS)?,
+            length: field::read(field::U64, limits, reader, paths::OUTPUT_PROOF_LENGTH)?,
+            ended: field::read(field::Boolean, limits, reader, paths::OUTPUT_PROOF_ENDED)?,
+        })
+    }
+}
+
 // Type: RunProof.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RunProof {
@@ -8411,6 +8479,7 @@ pub struct RunProof {
     pub worker: Option<u32>,
     pub kept_part: u32,
     pub holding_offers: List<Number>,
+    pub output: Option<OutputProof>,
 }
 
 // Record: RunProof.
@@ -8447,11 +8516,13 @@ impl RunProof {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("Number"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, run_proof_holding_offers), item: 29, size: size_of::<Number>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8, 10, 11, 13, 15, 16, 17, 19, 21, 23, 25, 27, 28, 30] },
+        skein_codec::bounds::Node::Named("OutputProof"),
+        skein_codec::bounds::Node::Option { item: 31 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8, 10, 11, 13, 15, 16, 17, 19, 21, 23, 25, 27, 28, 30, 32] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 145;
+    pub const ENCODED_AT_ZERO: u64 = 163;
 }
 
 impl Record for RunProof {
@@ -8495,6 +8566,7 @@ impl Record for RunProof {
         field::write(field::Optional { item: field::U32 }, &self.worker, limits, out, paths::RUN_PROOF_WORKER)?;
         field::write(field::U32, &self.kept_part, limits, out, paths::RUN_PROOF_KEPT_PART)?;
         field::write(field::Sequence { limit: limits.run_proof_holding_offers.min(CEILINGS.run_proof_holding_offers), minimum: 8, item: field::Nested }, &self.holding_offers, limits, out, paths::RUN_PROOF_HOLDING_OFFERS)?;
+        field::write(field::Optional { item: field::Nested }, &self.output, limits, out, paths::RUN_PROOF_OUTPUT)?;
         Ok(())
     }
 
@@ -8519,6 +8591,7 @@ impl Record for RunProof {
             worker: field::read(field::Optional { item: field::U32 }, limits, reader, paths::RUN_PROOF_WORKER)?,
             kept_part: field::read(field::U32, limits, reader, paths::RUN_PROOF_KEPT_PART)?,
             holding_offers: field::read(field::Sequence { limit: limits.run_proof_holding_offers.min(CEILINGS.run_proof_holding_offers), minimum: 8, item: field::Nested }, limits, reader, paths::RUN_PROOF_HOLDING_OFFERS)?,
+            output: field::read(field::Optional { item: field::Nested }, limits, reader, paths::RUN_PROOF_OUTPUT)?,
         })
     }
 }
@@ -9517,7 +9590,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 146;
+    pub const ENCODED_AT_ZERO: u64 = 164;
 }
 
 impl Record for Value {
@@ -9586,7 +9659,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 148;
+    pub const ENCODED_AT_ZERO: u64 = 166;
 }
 
 impl Record for Row {
@@ -9730,6 +9803,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "OutputGap", nodes: OutputGap::SHAPE },
     skein_codec::bounds::Declaration { name: "OutputPart", nodes: OutputPart::SHAPE },
     skein_codec::bounds::Declaration { name: "OutputPipe", nodes: OutputPipe::SHAPE },
+    skein_codec::bounds::Declaration { name: "OutputProof", nodes: OutputProof::SHAPE },
     skein_codec::bounds::Declaration { name: "OutputRecord", nodes: OutputRecord::SHAPE },
     skein_codec::bounds::Declaration { name: "OutputRun", nodes: OutputRun::SHAPE },
     skein_codec::bounds::Declaration { name: "OutputSignalled", nodes: OutputSignalled::SHAPE },

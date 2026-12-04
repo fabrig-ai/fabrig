@@ -1,6 +1,9 @@
 //! The engine's store port (`jig/docs/design/domain/engine/vocabulary.md`, 2.4 and 2.6).
 
-use crate::{Key, Record, TranscriptRow, TurnRecord, documents::deployment::StoreCensus, reads, start::RestoreRange};
+use crate::{
+    Key, OutputRecord, Record, TranscriptRow, TurnRecord, documents::deployment::StoreCensus, reads,
+    start::RestoreRange,
+};
 use alloc::boxed::Box;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
@@ -113,6 +116,8 @@ pub struct Cursor {
 /// A store write of the core or its start.
 #[derive(Hash, Debug)]
 pub enum Write {
+    /// Append to a task’s output log (jig/docs/design/protocol/store/output.md, 3).
+    Output { task: u64, record: OutputRecord },
     /// Drop a task transcript whole with its places (jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1;
     /// jig/docs/design/domain/people/acts.md, 2).
     DropTranscript { task: u64 },

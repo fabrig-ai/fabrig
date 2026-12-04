@@ -383,6 +383,7 @@ fn place_answering_attempt(engine: &mut core::engine::Engine, env: &Env<core::Li
             worker: Some(0),
             kept: 0,
             kept_part: 0,
+            kept_output: 0,
             kind: fleet::HostKind::Worker,
             worked: false,
             holds: Box::new([]),

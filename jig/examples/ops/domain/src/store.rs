@@ -48,10 +48,18 @@ impl Record {
 /// One mutation in the event's atomic decision.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Write {
+    Output {
+        task: u64,
+        record: core::OutputRecord,
+    },
     /// Drop a task transcript whole (jig/docs/design/protocol/store/growth.md, 1.1; jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1).
-    DropTranscript { task: u64 },
+    DropTranscript {
+        task: u64,
+    },
     /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
-    DropHistory { task: u64 },
+    DropHistory {
+        task: u64,
+    },
     /// Atomically copy the old settings revision to history.
     CopySettingsRevision(u32),
     /// Save the shell-supplied start’s wires.

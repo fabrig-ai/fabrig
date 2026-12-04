@@ -38,7 +38,7 @@ impl<'a> Names<'a> {
         names.goals = root.pages().goals();
         if let Some(page) = names.goals {
             if let Some(live) = page.live(root.client()) {
-                for line in &live.rows {
+                for line in live {
                     names.add(line);
                 }
             }
@@ -148,7 +148,7 @@ fn intro(b: &mut Builder, root: &Domain, words: &Words, project: u32) {
         && let Some(page) = page
     {
         let live = match page.live(root.client()) {
-            Some(live) => live.rows.as_slice(),
+            Some(live) => live.as_slice(),
             None => &[],
         };
         let mut underway = 0_u32;
@@ -172,7 +172,7 @@ fn intro(b: &mut Builder, root: &Domain, words: &Words, project: u32) {
             }
         }
         let count = page.count(root.client());
-        let word = if page.unread(root.client()) {
+        let word = if page.unread() {
             if count == 1 { Word::GoalsMoreOne } else { Word::GoalsMoreMany }
         } else if count == 0 {
             Word::GoalsNone
@@ -239,7 +239,7 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
     let ready = ready(root);
     if ready || goals_refused.is_some() || milestones_refused.is_some() {
         let live = match page.live(root.client()) {
-            Some(live) => live.rows.as_slice(),
+            Some(live) => live.as_slice(),
             None => &[],
         };
         b.open(Role::Slot);

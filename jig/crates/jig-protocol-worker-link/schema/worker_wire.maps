@@ -162,3 +162,18 @@ enum PauseMode = l::PauseMode to domain
 record Pause by hand
 enum PauseState = l::PauseState
 record Paused by hand
+
+# Job output
+record OutputBegin by hand
+enum OutputPipe = l::OutputPipe
+record OutputRun = l::OutputRun
+record OutputChunk by hand
+record OutputGap by hand
+record OutputExited
+record OutputSignalled
+enum OutputEnding = l::OutputEnding
+record OutputEnd = l::OutputEnd { ended via h::output_wall }
+enum OutputPart by hand
+record Output by hand
+record OutputKept by hand
+record OutputBusy by hand

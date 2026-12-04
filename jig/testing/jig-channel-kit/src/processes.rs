@@ -41,6 +41,7 @@ pub(crate) struct ServiceHost {
     pub(crate) revision: (u64, u64),
     pub(crate) order_probe: Option<crate::worker_orders::probe::Probe>,
     pub(crate) failed_starts: crate::failed_starts::Starts,
+    pub(crate) output_kept: crate::job_output::KeptGate,
 }
 impl ServiceHost {
     fn new(service: Service, worker: bool) -> Self {
@@ -62,6 +63,7 @@ impl ServiceHost {
             revision: (NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed), 0),
             order_probe: None,
             failed_starts: crate::failed_starts::Starts::default(),
+            output_kept: crate::job_output::KeptGate::default(),
         }
     }
 }
@@ -91,6 +93,10 @@ impl Host for ServiceHost {
         self.revision.1 += 1;
         for _ in 0..self.service.submissions().len() {
             let mut submit = self.service.submissions().pop().expect("service submissions");
+            if self.output_kept.holds(&submit) {
+                self.output_kept.hold(submit);
+                continue;
+            }
             if let Some(probe) = &mut self.order_probe {
                 match probe.submitted(submit) {
                     Ok(found) => submit = found,

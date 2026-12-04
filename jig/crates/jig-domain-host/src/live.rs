@@ -30,6 +30,7 @@ pub(crate) fn pop_activity(domain: &mut Hub) -> Option<LinkUp> {
         let record = domain.facts.pop_activity()?;
         let valid_hub = match &record {
             LinkUp::Piece { run, attempt, piece } => pending(domain, *run, *attempt, piece.turn),
+            LinkUp::Output { .. } => continue,
             LinkUp::Activity { .. }
             | LinkUp::UsageRead { .. }
             | LinkUp::Usage { .. }

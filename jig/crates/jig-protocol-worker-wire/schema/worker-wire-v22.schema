@@ -264,15 +264,30 @@ record ModelWords { words: text 1024 }
 enum ModelAnswer { llm: ModelLlm, refused: ModelWords, busy }
 record ModelGiven { task: u64 attempt: u64 name: bytes 64 answer: ModelAnswer }
 
+# A record of a process's output, told by a job (protocol/channel/output.md, 2).
+record OutputBegin { label: text 256 started: u64 }
+enum OutputPipe { stdout, stderr }
+record OutputRun { pipe: OutputPipe length: u32 }
+record OutputChunk { bytes: bytes 1048576 runs: list 65536 OutputRun }
+record OutputGap { bytes: u64 }
+record OutputExited { code: u8 }
+record OutputSignalled { signal: u8 }
+enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, deadline, cancelled }
+record OutputEnd { ending: OutputEnding ended: u64 read: u64 dropped: u64 }
+enum OutputPart { begin: OutputBegin, chunk: OutputChunk, gap: OutputGap, end: OutputEnd }
+record Output { task: u64 attempt: u64 number: u32 process: u32 at: u64 part: OutputPart }
+record OutputKept { task: u64 attempt: u64 number: u32 }
+record OutputBusy { task: u64 attempt: u64 number: u32 }
+
 # The channel's kinds (protocol/channel/wires.md, 4).
 enum FromWorker {
     hello: Hello, turn: Turn, call: Call, answer: Answer, fact: Fact,
     unauthorized: Unauthorized, limited: Limited, account_refused: AccountRefused,
     logins: Logins, signed_out: SignedOut, list_read: ListRead, draining: Draining,
-    job_answer: JobAnswer, ask: Ask, usage: Usage, usage_read: UsageRead, paused: Paused, part: Part, guides: Guides, model: Model
+    job_answer: JobAnswer, ask: Ask, usage: Usage, usage_read: UsageRead, paused: Paused, part: Part, guides: Guides, model: Model, output: Output
 }
 enum FromEngine {
     assignment: Assignment, message: Inbound, relayed: Relayed, turn_kept: TurnKept,
     turn_busy: TurnBusy, acknowledge: Acknowledge, cancel: Cancel, grant: Granted,
-    sources: Sources, check: Check, sign_out: SignOut, job: Job, read_list: ReadList, asked: Asked, restarting: Restarting, figures: Figures, read_usage: ReadUsage, pause: Pause, part_kept: PartKept, part_busy: PartBusy, model_given: ModelGiven
+    sources: Sources, check: Check, sign_out: SignOut, job: Job, read_list: ReadList, asked: Asked, restarting: Restarting, figures: Figures, read_usage: ReadUsage, pause: Pause, part_kept: PartKept, part_busy: PartBusy, model_given: ModelGiven, output_kept: OutputKept, output_busy: OutputBusy
 }

@@ -5,7 +5,7 @@ use crate::{
     words::{TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::contract::{Budgets, EndedGroup, TaskLine};
+use jig_client::contract::{Budgets, TaskLine};
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 pub(crate) use temper_client_domain::pages::chats::ended;
 use temper_client_domain::{Address, ChatsFilter, Domain, pages::Act};
@@ -146,24 +146,19 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
         crate::common::too_large::part(b, words, &words.say(Word::YourChats, &[]), refused);
     }
     let live = match chats.live(root.client()) {
-        Some(live) if chats.filter != ChatsFilter::Closed => live.rows.as_slice(),
+        Some(live) if chats.filter != ChatsFilter::Closed => live.as_slice(),
         _ => &[],
     };
-    let (closed, more) = match &chats.page {
-        Some(page) if chats.filter != ChatsFilter::Live => match &page.ended {
-            EndedGroup::Rows { rows, after, .. } => (rows.as_slice(), after.is_some()),
-            EndedGroup::None => (&[][..], false),
-        },
-        _ => (&[][..], false),
-    };
+    let (closed, more) =
+        if chats.filter == ChatsFilter::Live { (&[][..], false) } else { (chats.closed_rows(), chats.more_closed()) };
     if !live.is_empty() || !closed.is_empty() {
         b.open(Role::List);
         b.name(&words.say(Word::YourChats, &[]));
         b.style(crate::look::CHATS_ROWS);
-        // Select from the two bounded windows without allocating scratch or
-        // cloning documents. Only the previous key survives each selection.
+        // Merge the display order across the live list and the closed page,
+        // without cloning documents. Only the previous key survives each selection.
         let mut previous = None;
-        for _ in 0..live.len().checked_add(closed.len()).expect("two bounded windows fit") {
+        for _ in 0..live.len().checked_add(closed.len()).expect("chat rows fit") {
             let mut next: Option<&TaskLine> = None;
             for rows in [live, closed] {
                 for line in rows {

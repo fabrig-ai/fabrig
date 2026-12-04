@@ -311,6 +311,7 @@ fn a_channels_closed_entrance_answers_the_current_record_once() {
             | hub::LinkUp::Limited { .. }
             | hub::LinkUp::AccountRefused { .. }
             | hub::LinkUp::Part { .. }
+            | hub::LinkUp::Output { .. }
             | hub::LinkUp::Turn { .. }
             | hub::LinkUp::Ask { .. }
             | hub::LinkUp::Guides { .. }

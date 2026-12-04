@@ -631,3 +631,45 @@ pub fn pause_state_to_record(value: &jig_domain_link::PauseState) -> jig_protoco
     }
 }
 
+#[must_use]
+pub fn output_pipe_to_record(value: &jig_domain_link::OutputPipe) -> jig_protocol_worker_wire::v22::OutputPipe {
+    match value {
+        jig_domain_link::OutputPipe::Stdout => jig_protocol_worker_wire::v22::OutputPipe::Stdout,
+        jig_domain_link::OutputPipe::Stderr => jig_protocol_worker_wire::v22::OutputPipe::Stderr,
+    }
+}
+
+#[must_use]
+pub fn output_run_to_record(value: &jig_domain_link::OutputRun) -> jig_protocol_worker_wire::v22::OutputRun {
+    let jig_domain_link::OutputRun { pipe: field_000000, length: field_000001 } = value;
+    jig_protocol_worker_wire::v22::OutputRun {
+        pipe: output_pipe_to_record(field_000000),
+        length: *field_000001
+    }
+}
+
+#[must_use]
+pub fn output_ending_to_record(value: &jig_domain_link::OutputEnding) -> jig_protocol_worker_wire::v22::OutputEnding {
+    match value {
+        jig_domain_link::OutputEnding::Exited { code: field_000000 } => jig_protocol_worker_wire::v22::OutputEnding::Exited(jig_protocol_worker_wire::v22::OutputExited {
+            code: *field_000000
+        }),
+        jig_domain_link::OutputEnding::Signalled { signal: field_000000 } => jig_protocol_worker_wire::v22::OutputEnding::Signalled(jig_protocol_worker_wire::v22::OutputSignalled {
+            signal: *field_000000
+        }),
+        jig_domain_link::OutputEnding::Deadline => jig_protocol_worker_wire::v22::OutputEnding::Deadline,
+        jig_domain_link::OutputEnding::Cancelled => jig_protocol_worker_wire::v22::OutputEnding::Cancelled,
+    }
+}
+
+#[must_use]
+pub fn output_end_to_record(value: &jig_domain_link::OutputEnd) -> jig_protocol_worker_wire::v22::OutputEnd {
+    let jig_domain_link::OutputEnd { ending: field_000000, ended: field_000001, read: field_000002, dropped: field_000003 } = value;
+    jig_protocol_worker_wire::v22::OutputEnd {
+        ending: output_ending_to_record(field_000000),
+        ended: crate::translate::output_wall_to_record(field_000001),
+        read: *field_000002,
+        dropped: *field_000003
+    }
+}
+

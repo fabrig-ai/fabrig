@@ -8,6 +8,7 @@ refuses s::text_to_domain
 refuses h::source_name_to_domain
 refuses h::login_method_to_domain
 refuses h::usage_windows_to_domain
+refuses h::output_wall_to_domain
 direction to domain
 
 # The worker's credential
@@ -163,3 +164,18 @@ enum PauseMode = l::PauseMode to record
 record Pause by hand
 enum PauseState = l::PauseState
 record Paused by hand
+
+# Job output
+record OutputBegin = l::OutputBegin { started via h::output_wall }
+enum OutputPipe = l::OutputPipe
+record OutputRun = l::OutputRun
+record OutputChunk = l::OutputChunk { runs slice }
+record OutputGap = l::OutputGap
+record OutputExited
+record OutputSignalled
+enum OutputEnding = l::OutputEnding
+record OutputEnd = l::OutputEnd { ended via h::output_wall }
+enum OutputPart = l::OutputPart { begin tuple, chunk tuple, gap tuple, end tuple }
+record Output by hand
+record OutputKept by hand
+record OutputBusy by hand

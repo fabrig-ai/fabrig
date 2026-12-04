@@ -117,7 +117,8 @@ fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
     let mut line = records::task_line_record_with_chip(chip);
     line.project = PROJECT;
     line.last_activity = 2;
-    let tasks = w::Tasks { ended_mark: 0, rows: pieces(&[line.encode(&w::CEILINGS).unwrap()]), more: false };
+    let tasks =
+        w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[line.encode(&w::CEILINGS).unwrap()]), more: false };
     delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks_with_parts(&tasks, 0)));
     let frame = text(&mut host);
     assert!(frame.contains("/x, a chat"), "{frame}");

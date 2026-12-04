@@ -8,8 +8,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 4;
 pub const LAYOUT: [u8; 32] = [
-    0xb5, 0x51, 0x7d, 0x91, 0x2c, 0xb4, 0x1a, 0x8b, 0x65, 0x65, 0xd4, 0xdc, 0x73, 0xb6, 0x41, 0xfe, 0x76, 0x69, 0x42,
-    0x2b, 0x58, 0x95, 0x47, 0x5a, 0x14, 0x24, 0xc0, 0x4d, 0x91, 0x2b, 0x5f, 0x36,
+    0x3d, 0x47, 0xf6, 0x29, 0x41, 0xc5, 0x87, 0x7a, 0xcb, 0x18, 0x1a, 0x15, 0x5d, 0x0b, 0x46, 0x98, 0x1a, 0x53, 0xbf,
+    0x14, 0xc0, 0x3e, 0x39, 0xbb, 0xff, 0x9b, 0x3a, 0x2d, 0x7b, 0x36, 0xa1, 0x93,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -650,6 +650,11 @@ pub enum PublicHold {
     Questions,
     Flake,
     NoTest,
+    Runner,
+    RedStands,
+    CloseRefused,
+    Copy,
+    GoalBase,
 }
 
 // Record: PublicHold.
@@ -669,7 +674,12 @@ impl PublicHold {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -713,6 +723,11 @@ impl Record for PublicHold {
             Self::Questions => field::put(out, &[11], paths::PUBLIC_HOLD_TAG),
             Self::Flake => field::put(out, &[12], paths::PUBLIC_HOLD_TAG),
             Self::NoTest => field::put(out, &[13], paths::PUBLIC_HOLD_TAG),
+            Self::Runner => field::put(out, &[14], paths::PUBLIC_HOLD_TAG),
+            Self::RedStands => field::put(out, &[15], paths::PUBLIC_HOLD_TAG),
+            Self::CloseRefused => field::put(out, &[16], paths::PUBLIC_HOLD_TAG),
+            Self::Copy => field::put(out, &[17], paths::PUBLIC_HOLD_TAG),
+            Self::GoalBase => field::put(out, &[18], paths::PUBLIC_HOLD_TAG),
         }
     }
 
@@ -733,7 +748,12 @@ impl Record for PublicHold {
             11 => Ok(Self::Questions),
             12 => Ok(Self::Flake),
             13 => Ok(Self::NoTest),
-            14..=u8::MAX => Err(Problem { path: paths::PUBLIC_HOLD_TAG, reason: skein_codec::Reason::Tag }),
+            14 => Ok(Self::Runner),
+            15 => Ok(Self::RedStands),
+            16 => Ok(Self::CloseRefused),
+            17 => Ok(Self::Copy),
+            18 => Ok(Self::GoalBase),
+            19..=u8::MAX => Err(Problem { path: paths::PUBLIC_HOLD_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

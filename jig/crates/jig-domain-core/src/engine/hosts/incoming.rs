@@ -12,8 +12,9 @@ use skein_lib::{List, Token, length::len_u64};
 #[must_use]
 pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<CoreEvent> {
     let event = match up {
-        // The owning application receives its own report, not the core's link.
+        // Guides go to the owning application.
         host::LinkUp::Guides { .. } => return None,
+        host::LinkUp::Output { run, attempt, output } => fleet::Event::Output { channel, run, attempt, output },
         host::LinkUp::Part { run, attempt, part } => fleet::Event::Part { channel, run, attempt, part },
         // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too builds this route.
         host::LinkUp::Paused { state } => fleet::Event::Paused { channel, state },

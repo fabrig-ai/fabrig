@@ -68,6 +68,7 @@ fn records(mut out: Queue<Output>) -> Vec<Record> {
                     | Write::Wires
                     | Write::CopySettingsRevision(_)
                     | Write::DropHistory { .. }
+                    | Write::Output { .. }
                     | Write::DropTranscript { .. },
                 )
                 | Request::Now(_)

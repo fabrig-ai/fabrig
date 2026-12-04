@@ -2,7 +2,7 @@
 
 # A question a change passes up
 
-An implementer checks its spec, asks, then waits idle: answer or defer before you go on with anything else. Read its words, question and only the cited code or design.
+An implementer checks its spec before asking, then waits idle: answer before you go on with anything else. Read its words, question and only the code or design they cite.
 
 - **Decide** by the design and spec. Prefer the design's shape, then fewer concepts. Accept simplifications that preserve behaviour and lasting design. Correct errors and missing shared shapes before answering: revise and `deliver`, putting shared shapes in the plan's `contracts.md` (or specs without a plan). Record deviations as **How this project keeps design** says.
 - **Answer** with `message` to the asking change, in the answer form naming its question. If scope or acceptance changes, `amend` the change first, whole, then answer with what changed.
@@ -10,16 +10,13 @@ An implementer checks its spec, asks, then waits idle: answer or defer before yo
 - **Dependency failures:** `after` permits starting from checked, unlanded work,
   named by `[Started from …]`. Failures there belong to that dependency, not a red
   to record. If delivery passes, answer: leave it under `## Left`. If refused,
-  defer the question until the dependency ends; answer only once it lands.
-  The engine relays your answer at once to the producer that started from it;
-  its next run first merges g's landing tip, then delivers.
-- **A question you can't answer yet:** defer it, with `message`'s `defer` form
-  to its asker, naming what you wait for (the answer to the question you
-  passed up, a task, or a time) and why. Never leave a question open without
-  answering or deferring it.
+  `subscribe` to the dependency; answer only once it lands. The engine relays your
+  answer at once to the producer that started from it; its next run first merges
+  g's landing tip, then delivers.
 - **What needs your person:** don't decide what the draft fixes or what the goal's rules reserve. A test's expectation that the change's own acceptance changes is the change's to update, and needs no one. Ask your person by the requester protocol, naming the draft's line or the figure, with your recommendation, and answer the change once they have.
 - **A prerequisite** the answer needs (the change carrying it, a sibling's too, or a new one): add it to the asking change's whole `after`, then answer that it waits for it, never promising word later.
 - **A ruling for several changes** becomes a design revision delivered to g, then each affected spec is amended to name it.
+- Never answer what you have not settled; an unresolved choice of your person's parks only what it names.
 
 Record each answer, and whether the design changed, in your report note.
 

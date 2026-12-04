@@ -15,7 +15,12 @@ fn window(host: &mut Host, watch: Token, row: c::TaskLine) {
     deliver(
         host,
         watch,
-        c::Delivery::Tasks(Box::new(c::Tasks { rows: List::from_boxed(Box::new([row])), more: false, ended_mark: 0 })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            rows: List::from_boxed(Box::new([row])),
+            more: false,
+            ended_mark: 0,
+        })),
     );
 }
 

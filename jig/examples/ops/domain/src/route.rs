@@ -292,6 +292,7 @@ pub(crate) fn released(output: Output) -> Output {
 fn store_write(domain: &mut Domain, decision: &mut Decision<Write, Output>, stored: store::Write) {
     match stored {
         store::Write::Wires => write(domain, decision, Write::Wires),
+        store::Write::Output { task, record } => write(domain, decision, Write::Output { task, record }),
         store::Write::DropHistory { task } => {
             write(domain, decision, Write::DropHistory { task });
         }

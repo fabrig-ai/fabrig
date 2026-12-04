@@ -1,6 +1,11 @@
 //! Join the row's attention from memory (temper/docs/design/client/forge/parts.md, 4).
 use super::{List, Map, Memory, Set, TaskFacts, TaskLine, Wall, d, encode, forge, tasks};
-use encode::{ChangeFact, fact};
+use alloc::boxed::Box;
+use encode::ChangeFact;
+use jig_domain_contract::{
+    ops::EscalationHolder,
+    parts::{EscalationState, HoldDecision, PhaseLine, TaskHold},
+};
 use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge_change as change;
 
@@ -13,9 +18,14 @@ enum Hold {
     Forge(change::Cause),
 }
 
+enum Repair {
+    Change(change::Repair),
+    Close(forge::CloseRepair),
+}
+
 struct Joined {
     held: Option<((Wall, u64), Hold)>,
-    repairing: Option<((Wall, u64), change::Repair)>,
+    repairing: Option<((Wall, u64), Repair)>,
 }
 
 impl Joined {
@@ -31,6 +41,14 @@ impl Joined {
         }
     }
 
+    fn repair(&mut self, since: Wall, task: u64, why: Repair) {
+        let key = (since, task);
+        match self.repairing {
+            Some((old, _)) if old <= key => {}
+            Some(_) | None => self.repairing = Some((key, why)),
+        }
+    }
+
     /// Whether the forge hold stands for this task's own hold.
     fn change(&mut self, task: u64, fact: Option<ChangeFact>) -> bool {
         match fact {
@@ -39,18 +57,14 @@ impl Joined {
                 true
             }
             Some(ChangeFact::Repairing { since, why }) => {
-                let key = (since, task);
-                match self.repairing {
-                    Some((old, _)) if old <= key => {}
-                    Some(_) | None => self.repairing = Some((key, why)),
-                }
+                self.repair(since, task, Repair::Change(why));
                 false
             }
             None => false,
         }
     }
 
-    fn attention(self, failed: Option<w::AttentionFailed>, reds: u32) -> Option<w::Attention> {
+    fn attention(self, forge: &forge::Domain, failed: Option<w::AttentionFailed>, reds: u32) -> Option<w::Attention> {
         match self.held {
             Some(((since, task), Hold::Task(reason))) => return encode::held(task, since, reason),
             Some(((since, _), Hold::Forge(cause))) => {
@@ -61,8 +75,10 @@ impl Joined {
         if let Some(failed) = failed {
             return Some(w::Attention::Failed(failed));
         }
-        if let Some((_, why)) = self.repairing {
-            return Some(encode::repairing(&why));
+        match self.repairing {
+            Some((_, Repair::Change(why))) => return Some(encode::repairing(&why)),
+            Some((_, Repair::Close(repair))) => return Some(close_repairing(forge, repair)),
+            None => {}
         }
         (reds != 0).then_some(w::Attention::Reds(w::AttentionReds { owed: reds }))
     }
@@ -86,9 +102,10 @@ fn join(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts, retained: Opti
     let mut joined = Joined::new();
     let root = row.chip.number;
     let within = row.project;
-    join_task(&mut joined, forge, within, root, facts.hold);
+    let closing = closing_repairs(&mut joined, forge, row, facts);
+    join_task(&mut joined, forge, within, root, facts.hold, closing.contains(&root));
     for child in &facts.descendants {
-        join_task(&mut joined, forge, within, child.task, child.hold);
+        join_task(&mut joined, forge, within, child.task, child.hold, closing.contains(&child.task));
     }
     // A retained change can name a goal that is no longer in the live tree.
     // It need not fit among the lines displayed by the milestone part.
@@ -101,8 +118,12 @@ fn join(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts, retained: Opti
                 Retained::Goal => change.goal == Some(root),
                 Retained::Milestone => change.milestone == Some(root),
             };
-            if belongs && project(forge, change) == Some(within) && forge.procedure_context(*task).is_none() {
-                joined.change(*task, fact(&change.change));
+            if belongs
+                && !closing.contains(task)
+                && project(forge, change) == Some(within)
+                && forge.procedure_context(*task).is_none()
+            {
+                joined.change(*task, forge::change_attention(change));
             }
         }
     }
@@ -114,17 +135,131 @@ fn join_task(
     forge: &forge::Domain,
     project: u32,
     task: u64,
-    hold: Option<jig_domain_contract::parts::TaskHold>,
+    hold: Option<TaskHold>,
+    close_repair: bool,
 ) {
-    if !joined.change(task, change_fact(forge, task, project))
+    let mut fact = None;
+    let mut covered = false;
+    if let Some(row) = change_in(forge, task, project) {
+        if close_repair
+            && let change::State::Held { hold, .. } = &row.change.state
+            && hold.cause == change::Cause::CloseRefused
+        {
+            covered = true;
+        } else {
+            fact = forge::change_attention(row);
+        }
+    }
+    if !joined.change(task, fact)
         && let Some(hold) = hold
+        && (!covered || hold.why != tasks::Hold::EffectFailed)
     {
         joined.held(hold.since, task, Hold::Task(hold.why));
     }
 }
 
-fn change_fact(forge: &forge::Domain, task: u64, within: u32) -> Option<ChangeFact> {
-    fact(&change_in(forge, task, within)?.change)
+fn close_repairing(forge: &forge::Domain, repair: forge::CloseRepair) -> w::Attention {
+    let refusal = if repair.current {
+        let row = forge.change(repair.source).expect("joined close's source");
+        Some(match &row.close_failures {
+            Some(failures) => w::CloseFailures { names: List::from_boxed(failures.names.clone()), more: failures.more },
+            None => w::CloseFailures { names: List::with_capacity(0), more: 0 },
+        })
+    } else {
+        None
+    };
+    w::Attention::CloseRepairing(Box::new(w::AttentionClose { refusal }))
+}
+
+/// The closer is the goal's direct delegate, and its close is its own direct delegate.
+/// Joining by that lineage (not the displayed list of milestone goals) also works
+/// when the superseded close has ended but the replacement has not admitted a job.
+fn closing_repairs(joined: &mut Joined, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> Set<u64> {
+    let mut covered = Set::with_capacity(facts.descendants.len().saturating_add(1));
+    if row.chip.phase == PhaseLine::Ended {
+        return covered;
+    }
+    let root = row.chip.number;
+    if let Some(repair) = forge.close_repair(root) {
+        join_close(joined, forge, row, facts, repair, &mut covered);
+    }
+    if let Some(closer) = facts.requester_numbers.first()
+        && let Some(repair) = forge.close_repair(*closer)
+        && repair.task == root
+    {
+        join_close(joined, forge, row, facts, repair, &mut covered);
+    }
+    for child in &facts.descendants {
+        if let Some(repair) = forge.close_repair(child.task) {
+            join_close(joined, forge, row, facts, repair, &mut covered);
+        }
+    }
+    covered
+}
+
+fn join_close(
+    joined: &mut Joined,
+    forge: &forge::Domain,
+    row: &TaskLine,
+    facts: &TaskFacts,
+    repair: forge::CloseRepair,
+    covered: &mut Set<u64>,
+) {
+    if change_in(forge, repair.source, row.project).is_none() {
+        return;
+    }
+    // A real hold on the goal takes precedence over the same close's hold,
+    // even if holding the goal also sends the escalation elsewhere.
+    if piece_holds(facts, repair.goal) {
+        if repair.task == repair.source {
+            covered.insert(repair.task).expect("one close per goal");
+        }
+        return;
+    }
+    let decision =
+        if row.chip.number == repair.task { own_decision(row) } else { descendant_decision(facts, repair.task) };
+    match decision {
+        Some(HoldDecision::OutsideProject | HoldDecision::Rejected) => return,
+        Some(HoldDecision::Task(holder)) if holder != repair.goal && holder != repair.closer => return,
+        Some(HoldDecision::Task(_)) | None => {}
+    }
+    // During preparation a different hold on the replacement still counts on its own.
+    if repair.task == repair.source {
+        covered.insert(repair.task).expect("one close per goal");
+    }
+    joined.repair(repair.since, repair.task, Repair::Close(repair));
+}
+
+fn piece_holds(facts: &TaskFacts, task: u64) -> bool {
+    if task == facts.task {
+        return facts.hold.is_some();
+    }
+    for child in &facts.descendants {
+        if child.task == task {
+            return child.hold.is_some();
+        }
+    }
+    false
+}
+
+fn descendant_decision(facts: &TaskFacts, task: u64) -> Option<HoldDecision> {
+    for child in &facts.descendants {
+        if child.task == task {
+            return child.decision;
+        }
+    }
+    None
+}
+
+fn own_decision(row: &TaskLine) -> Option<HoldDecision> {
+    match row.chip.details.hold.as_ref()?.escalation.as_ref()? {
+        EscalationState::Routing => None,
+        EscalationState::Rejected { .. } => Some(HoldDecision::Rejected),
+        EscalationState::Waiting { holder: EscalationHolder::Task(task), .. } => Some(HoldDecision::Task(*task)),
+        EscalationState::Waiting { holder: EscalationHolder::Person(_) | EscalationHolder::Role { .. }, .. } => {
+            Some(HoldDecision::OutsideProject)
+        }
+    }
 }
 
 pub(super) fn failed(line: &TaskLine) -> Option<(Wall, u64)> {
@@ -139,7 +274,7 @@ pub(super) fn goal(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> 
     let joined = join(forge, row, facts, Some(Retained::Goal));
     let failed =
         if let Some((at, _)) = failed(row) { Some(w::AttentionFailed { at: Some(at.as_nanos()) }) } else { None };
-    joined.attention(failed, forge.goal_reds_owed(row.project, row.chip.number))
+    joined.attention(forge, failed, forge.goal_reds_owed(row.project, row.chip.number))
 }
 
 #[expect(clippy::manual_map, reason = "step code matches the optional oldest failure without closures")]
@@ -159,22 +294,31 @@ pub(super) fn milestone(
     } else {
         None
     };
-    join(forge, row, facts, Some(Retained::Milestone)).attention(failed, totals.reds)
+    join(forge, row, facts, Some(Retained::Milestone)).attention(forge, failed, totals.reds)
 }
 
 pub(super) fn change(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> Option<w::Attention> {
-    join(forge, row, facts, None).attention(None, 0)
+    join(forge, row, facts, None).attention(forge, None, 0)
 }
 
 /// The last saved forge input, for marking transitions even out of attention.
 /// Never read by the join; the change row is the authority.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 struct Saved {
-    fact: ChangeFact,
+    fact: Option<ChangeFact>,
+    close: Option<CloseMark>,
     project: u32,
     goal: Option<u64>,
     milestone: Option<u64>,
     chat: Option<u64>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+struct CloseMark {
+    admitted: bool,
+    refused: bool,
+    released: bool,
+    refresh: Option<forge::CloseRefresh>,
 }
 
 #[derive(Hash, Debug)]
@@ -188,9 +332,16 @@ impl Marks {
     }
 }
 
-fn saved(forge: &forge::Domain, task: u64, change: &change::Change) -> Option<Saved> {
-    let fact = fact(change)?;
-    let row = forge.change(task)?;
+fn saved(
+    forge: &forge::Domain,
+    row: &forge::ChangeRow,
+    fact: Option<ChangeFact>,
+    close: Option<CloseMark>,
+) -> Option<Saved> {
+    if fact.is_none() && close.is_none() {
+        return None;
+    }
+    let task = row.task;
     let project = project(forge, row)?;
     let chat = if let Some(context) = forge.procedure_context(task)
         && context.project == project
@@ -200,13 +351,32 @@ fn saved(forge: &forge::Domain, task: u64, change: &change::Change) -> Option<Sa
     } else {
         None
     };
-    Some(Saved { fact, project, goal: row.goal, milestone: row.milestone, chat })
+    Some(Saved { fact, close, project, goal: row.goal, milestone: row.milestone, chat })
+}
+
+fn close_mark(
+    change: &change::Change,
+    at: Option<change::CloseAt>,
+    refresh: Option<forge::CloseRefresh>,
+) -> Option<CloseMark> {
+    let (admitted, refused) = match at {
+        Some(at) => (true, at.refused.is_some()),
+        None => (false, false),
+    };
+    (admitted || refresh.is_some()).then_some(CloseMark {
+        admitted,
+        refused,
+        refresh,
+        released: change.released == Some(change::Cause::CloseRefused),
+    })
 }
 
 pub fn restored(memory: &mut Memory, forge: &forge::Domain) {
     let mut marks = Marks::new();
     for (task, row) in forge.changes() {
-        if let Some(kept) = saved(forge, *task, &row.change) {
+        if let Some(kept) =
+            saved(forge, row, encode::fact(&row.change), close_mark(&row.change, row.close_at, row.close_refresh))
+        {
             marks.saved.insert(*task, kept).expect("retained change attention");
         }
     }
@@ -220,7 +390,12 @@ pub fn change_saved(
     depth: u32,
     hot: &forge::ChangeHot,
 ) -> Option<List<u64>> {
-    let next = saved(forge, hot.task, &hot.change);
+    let next = match forge.change(hot.task) {
+        Some(row) => {
+            saved(forge, row, encode::fact(&hot.change), close_mark(&hot.change, hot.close_at, hot.close_refresh))
+        }
+        None => None,
+    };
     changed(&mut memory.attention, forge.procedure_context(hot.task), depth, hot.task, next)
 }
 
@@ -286,6 +461,7 @@ fn changed(
 
 #[cfg(test)]
 mod tests {
+    use super::chat_tests::{PRODUCING, PROJECT, changes};
     use super::*;
 
     const EARLIER: Wall = Wall::from_nanos(101);
@@ -297,6 +473,7 @@ mod tests {
 
     #[test]
     fn holds_choose_wall_then_task_across_both_kinds() {
+        let forge = changes(PROJECT, PRODUCING, PRODUCING);
         for (jig_task, jig_wall, forge_task, forge_wall) in
             [(LOWER, LATER, HIGHER, EARLIER), (HIGHER, EARLIER, LOWER, EARLIER)]
         {
@@ -304,7 +481,7 @@ mod tests {
             joined.held(jig_wall, jig_task, Hold::Task(tasks::Hold::EffectFailed));
             joined.change(forge_task, Some(ChangeFact::Held { since: forge_wall, cause: change::Cause::Repairs }));
             assert_eq!(
-                joined.attention(None, 0),
+                joined.attention(&forge, None, 0),
                 Some(w::Attention::ForgeHeld(w::AttentionForgeHeld {
                     since: EARLIER.as_nanos(),
                     hold: w::Hold::Repairs,
@@ -315,10 +492,11 @@ mod tests {
 
     #[test]
     fn gate_repair_outranks_reds_without_counting_as_failure() {
+        let forge = changes(PROJECT, PRODUCING, PRODUCING);
         let mut joined = Joined::new();
         joined.change(LOWER, Some(ChangeFact::Repairing { since: EARLIER, why: change::Repair::Gate(GATE) }));
         assert_eq!(
-            joined.attention(None, OWED),
+            joined.attention(&forge, None, OWED),
             Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Gate(w::GateReason { gate: GATE }) }))
         );
     }

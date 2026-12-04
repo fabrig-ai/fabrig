@@ -64,7 +64,12 @@ impl Page {
                 && tasks.window == 1
             {
                 // The rail probes a single row when it cannot borrow Work's lists.
-                let value = w::DeliveryValue::Tasks(w::Tasks { rows: Box::new([]), more: false, ended_mark: 0 });
+                let value = w::DeliveryValue::Tasks(w::Tasks {
+                    live_tail: None,
+                    rows: Box::new([]),
+                    more: false,
+                    ended_mark: 0,
+                });
                 owned(value.encode(&w::CEILINGS).expect("rail's probe"), None)
             } else {
                 self.frame.answer(subject, watch)

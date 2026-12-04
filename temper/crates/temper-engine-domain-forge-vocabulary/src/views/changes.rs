@@ -96,6 +96,16 @@ pub(super) fn attending_bytes(rows: &[ChangesAttending]) -> usize {
         let attention = match &row.attention {
             Attention::ForgeHeld(AttentionForgeHeld { hold: Hold::Authority(authority), .. }) => authority.reason.len(),
             Attention::Held(held) => held.hold.len(),
+            Attention::CloseRepairing(repair) => match &repair.refusal {
+                Some(failures) => {
+                    let mut size = size_of_val(failures.names.as_slice());
+                    for name in &failures.names {
+                        size = size.saturating_add(name.len());
+                    }
+                    size_of_val(repair.as_ref()).saturating_add(size)
+                }
+                None => size_of_val(repair.as_ref()),
+            },
             Attention::ForgeHeld(_) | Attention::Repairing(_) | Attention::Failed(_) | Attention::Reds(_) => 0,
         };
         size = size.saturating_add(row.title.len()).saturating_add(attention);

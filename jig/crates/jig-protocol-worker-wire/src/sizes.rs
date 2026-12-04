@@ -13,6 +13,10 @@ pub struct Sizes {
     /// The whole resumed window, including each turn's four-byte length.
     pub transcript: u32,
     pub turn: u32,
+    /// Bytes in one process output chunk (protocol/channel/output.md, 2).
+    pub output_chunk: u32,
+    /// Retained output room per job (protocol/channel/output.md, 4).
+    pub output_room: u32,
     pub message: u32,
     pub sender: u32,
     pub call_name: u32,
@@ -63,6 +67,9 @@ pub struct WorkerCap {
 /// Map field and count bounds without inspecting any payload or sum.
 #[must_use]
 pub fn limits(sizes: &Sizes) -> Option<v22::Limits> {
+    if sizes.output_chunk == 0 {
+        return None;
+    }
     let limits = v22::Limits {
         ask_bytes: sizes.application_ask,
         ask_bytes_bytes: sizes.application_answer,
@@ -110,6 +117,8 @@ pub fn limits(sizes: &Sizes) -> Option<v22::Limits> {
         turn_refused: sizes.inbox,
         turn_body: sizes.turn,
         part_body: sizes.turn,
+        output_chunk_bytes: sizes.output_chunk,
+        output_chunk_runs: sizes.output_chunk.min(v22::CEILINGS.output_chunk_runs),
         kept_part_body: sizes.turn,
         assignment_parts: sizes.transcript,
         call_name: sizes.call_name,
@@ -192,6 +201,9 @@ pub(crate) fn body(limits: &v22::Limits, kind: Kind) -> Option<u32> {
         Kind::Guides => v22::Guides::encoded_bound(&guides(limits)),
         Kind::PartKept => v22::PartKept::encoded_bound(limits),
         Kind::PartBusy => v22::PartBusy::encoded_bound(limits),
+        Kind::Output => v22::Output::encoded_bound(limits),
+        Kind::OutputKept => v22::OutputKept::encoded_bound(limits),
+        Kind::OutputBusy => v22::OutputBusy::encoded_bound(limits),
         Kind::Turn => v22::Turn::encoded_bound(limits),
         Kind::Call => v22::Call::encoded_bound(limits),
         Kind::Model => v22::Model::encoded_bound(limits),
@@ -229,6 +241,12 @@ fn frame(limits: &v22::Limits, kind: Kind) -> Option<u32> {
     body(limits, kind)?.checked_add(8)
 }
 
+// protocol/channel/output.md, 4: a frame per 64 bytes of room, and one extra
+// for a record taken past the room. The hub charges at least this much.
+fn output_frames(room: u32) -> Option<u32> {
+    (room / 64).checked_add(1)
+}
+
 #[must_use]
 pub fn engine_cap(sizes: &Sizes, room: u32) -> Option<Cap> {
     let limits = limits(sizes)?;
@@ -242,12 +260,15 @@ pub fn engine_cap(sizes: &Sizes, room: u32) -> Option<Cap> {
     // A kept or busy answer for each part, as for the turns.
     let part = frame(&limits, Kind::PartKept)?.max(frame(&limits, Kind::PartBusy)?);
     bytes = bytes.checked_add(sizes.turns.checked_mul(part)?)?;
+    let output_frames = output_frames(sizes.output_room)?;
+    let output_notice = frame(&limits, Kind::OutputKept)?.max(frame(&limits, Kind::OutputBusy)?);
+    bytes = bytes.checked_add(output_frames.checked_mul(output_notice)?)?;
     bytes = bytes.checked_add(frame(&limits, Kind::Acknowledge)?)?;
     bytes = bytes.checked_add(frame(&limits, Kind::Cancel)?)?;
     bytes = bytes.checked_add(grants.checked_mul(frame(&limits, Kind::Grant)?)?)?;
     let frames =
         5_u32.checked_add(sizes.inbox)?.checked_add(sizes.calls)?.checked_add(sizes.turns)?.checked_add(sizes.turns)?;
-    let frames = frames.checked_add(grants)?.checked_mul(sizes.slots)?;
+    let frames = frames.checked_add(grants)?.checked_add(output_frames)?.checked_mul(sizes.slots)?;
     let sources = frame(&limits, Kind::Sources)?;
     // One host-wide list request and usage request fit alongside run traffic and source commands.
     let commands =
@@ -275,6 +296,7 @@ pub fn worker_cap(sizes: &Sizes) -> Option<WorkerCap> {
     let call = frame(&limits, Kind::Call)?.max(frame(&limits, Kind::Model)?);
     run = run.checked_add(sizes.calls.checked_mul(call)?)?;
     run = run.checked_add(2_u32.checked_mul(frame(&limits, Kind::Ask)?)?)?;
+    run = run.checked_add(sizes.output_room)?.checked_add(frame(&limits, Kind::Output)?)?;
     let notices = frame(&limits, Kind::Unauthorized)?
         .checked_add(frame(&limits, Kind::Limited)?)?
         .checked_add(frame(&limits, Kind::Usage)?)?
@@ -284,7 +306,8 @@ pub fn worker_cap(sizes: &Sizes) -> Option<WorkerCap> {
     bytes = bytes.checked_add(frame(&limits, Kind::Draining)?)?;
     // LongDone is the shortest fact: task + attempt + value tag + header.
     let fact_frames = sizes.facts / 25;
-    let run_frames = sizes.turns.checked_add(3)?.checked_add(sizes.calls)?;
+    let run_frames =
+        sizes.turns.checked_add(3)?.checked_add(sizes.calls)?.checked_add(output_frames(sizes.output_room)?)?;
     let mut frames = 2_u32.checked_add(sizes.slots.checked_mul(run_frames)?)?;
     frames = frames.checked_add(sizes.accounts.checked_mul(4)?)?.checked_add(fact_frames)?;
     bytes = bytes

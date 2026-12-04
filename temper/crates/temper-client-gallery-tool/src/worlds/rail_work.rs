@@ -51,7 +51,12 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
                         while rows.len() > window {
                             let _row = rows.swap_remove(rows.len() - 1).expect("last window row");
                         }
-                        Some(c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })))
+                        Some(c::Delivery::Tasks(Box::new(c::Tasks {
+                            live_tail: None,
+                            ended_mark: 0,
+                            rows,
+                            more: false,
+                        })))
                     }
                     c::Subject::Inbox { .. } => Some(c::Delivery::Inbox(Box::new(inbox(name)))),
                     c::Subject::Settings => Some(c::Delivery::Settings(Box::new(c::SettingsDocument {

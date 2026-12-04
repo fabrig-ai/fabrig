@@ -3,6 +3,8 @@
 //! and restores its durable prefix after restart. The referee sees only their
 //! boundary observations.
 
+pub mod output;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use jig_domain_fleet::{self as fleet, Answer, Domain, Event, Limits, Request};
@@ -275,6 +277,9 @@ impl World {
                 | Request::ReadList { .. }
                 | Request::ListRead { .. }
                 | Request::ProgramEmail { .. }
+                | Request::Outputted { .. }
+                | Request::AcknowledgeOutput { .. }
+                | Request::OutputBusy { .. }
                 | Request::Parted { .. }
                 | Request::AcknowledgePart { .. }
                 | Request::PartBusy { .. }
@@ -340,6 +345,7 @@ impl World {
     fn adopt(&mut self) {
         self.step(Event::Adopt {
             kept_part: 0,
+            kept_output: 0,
             worker: None,
             holds: Box::new([]),
             grants: Box::new([]),

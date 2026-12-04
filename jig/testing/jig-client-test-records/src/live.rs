@@ -31,7 +31,7 @@ pub fn current_call_record() -> w::CurrentCall {
 }
 #[must_use]
 pub fn tasks_record() -> w::Tasks {
-    w::Tasks { ended_mark: 0, rows: Box::from([]), more: false }
+    w::Tasks { live_tail: None, ended_mark: 0, rows: Box::from([]), more: false }
 }
 #[must_use]
 pub fn owner_deployment_record() -> w::Deployment {

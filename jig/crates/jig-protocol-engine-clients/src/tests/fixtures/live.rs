@@ -45,6 +45,7 @@ pub fn phase_counts() -> d::PhaseCounts {
 pub fn tasks_document() -> d::Lines {
     d::Lines {
         ended_mark: 0,
+        live_tail: None,
         query: d::TaskQuery {
             parts: List::with_capacity(0),
             project: Some(7),

@@ -20,6 +20,7 @@ mod goals;
 mod home;
 mod how;
 mod inbox;
+mod live_lists;
 mod members;
 mod milestones;
 mod parts;

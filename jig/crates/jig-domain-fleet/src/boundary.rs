@@ -202,6 +202,8 @@ pub enum Event {
         /// The committed prefix restored with the claim; zero before its first turn.
         kept: u32,
         kept_part: u32,
+        /// The settled output prefix of the restored claim.
+        kept_output: u32,
         /// Kind of host that held the claim before restart.
         kind: HostKind,
         /// Whether a turn or call was committed for this attempt.
@@ -331,6 +333,23 @@ pub enum Event {
         run: Token,
         attempt: Token,
         part: u32,
+    },
+    /// Numbered process output from the hosting worker of a job or run.
+    Output {
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        output: jig_domain_link::Output,
+    },
+    OutputKept {
+        run: Token,
+        attempt: Token,
+        output: u32,
+    },
+    OutputBusy {
+        run: Token,
+        attempt: Token,
+        output: u32,
     },
     /// A stray's turn waits for adoption, as does its saved part.
     Turn {
@@ -537,6 +556,24 @@ pub enum Request {
         run: Token,
         attempt: Token,
         part: u32,
+    },
+    /// To the parent: one admitted output record, answered with `OutputKept` or `OutputBusy`.
+    Outputted {
+        run: Token,
+        attempt: Token,
+        output: jig_domain_link::Output,
+    },
+    AcknowledgeOutput {
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        output: u32,
+    },
+    OutputBusy {
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        output: u32,
     },
     /// To the parent: this turn, once per admission, for commitment.
     /// The parent owns the body and answers with `TurnKept` or `TurnBusy`.

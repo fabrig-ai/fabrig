@@ -135,7 +135,10 @@ fn commit_link(world: &mut World) -> LinkSaves {
                 }));
                 drop(rows.insert(copy.key(), copy).unwrap());
             }
-            store::Write::Wires | store::Write::DropTranscript { .. } | store::Write::DropHistory { .. } => {
+            store::Write::Wires
+            | store::Write::Output { .. }
+            | store::Write::DropTranscript { .. }
+            | store::Write::DropHistory { .. } => {
                 panic!("Link does not advance work: {write:?}")
             }
         }

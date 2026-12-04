@@ -46,6 +46,52 @@ fn a_deferral_refusal_round_trips_its_bound_alongside_the_refusal() {
 }
 
 #[test]
+fn a_question_holds_its_instant_in_the_current_layout_and_drops_it_in_the_older_layout() {
+    const INSTANT: u64 = 70_000_000_000;
+    const FIELD: &str = " held_until: option u64 = none";
+    let current_text = super::values::TASKS;
+    let (before, after) = current_text.split_once(FIELD).expect("defaulted hold field");
+    let before = before.trim_end_matches(" droppable");
+    let older_text = format!("{before}{after}");
+    let older = skein_codec::schema::parse(older_text.as_bytes()).expect("previous tasks schema");
+    let current = skein_codec::schema::parse(current_text.as_bytes()).expect("current tasks schema");
+    let old = older.root(b"QuestionLine", None).expect("previous question line");
+    let new = current.root(b"QuestionLine", None).expect("current question line");
+    let downgrade =
+        skein_codec::layout::Plan::between(skein_codec::layout::Mode::Keep, &current, new, &[], &older, old, &[])
+            .expect("downgrading releases the hold");
+    assert!(!downgrade.refuses(), "the hold can be discarded even when present");
+    let upgrade = skein_codec::layout::Plan::derive(&older, old, &[], &current, new, &[])
+        .expect("old lines are read without a hold");
+
+    let line = wire::QuestionLine {
+        message: 41,
+        line: 8,
+        answer: None,
+        resolution: None,
+        holding: None,
+        held_until: Some(INSTANT),
+    };
+    let bytes = line.encode(&wire::CEILINGS).expect("bounded held line");
+    assert_eq!(wire::QuestionLine::decode(&wire::CEILINGS, &mut Reader::new(&bytes)), Ok(line.clone()));
+
+    // Two numbers followed by the three absent options in the older layout.
+    let older_bytes = [0, 0, 0, 0, 0, 0, 0, 41, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0];
+    let mut work = skein_codec::layout::Workspace::new();
+    let mut out = skein_lib::Buffer::with_capacity(u32::try_from(bytes.len()).expect("small line"));
+    assert!(work.fit(&downgrade));
+    downgrade.convert(&bytes, &mut out, &mut work).expect("convert held line");
+    assert_eq!(out.as_slice(), older_bytes);
+    out.clear();
+    assert!(work.fit(&upgrade));
+    upgrade.convert(&older_bytes, &mut out, &mut work).expect("convert old line");
+    assert_eq!(
+        wire::QuestionLine::decode(&wire::CEILINGS, &mut Reader::new(out.as_slice())),
+        Ok(wire::QuestionLine { held_until: None, ..line }),
+    );
+}
+
+#[test]
 fn a_credit_without_an_offer_reads_at_its_original_holder() {
     const ASKED: u64 = 21;
     const QUESTION: u64 = 41;

@@ -388,38 +388,28 @@ fn row_words(b: &mut Builder, w: &Words, title: &[u8], when: &[u8]) {
     b.close();
 }
 fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
-    use jig_client::contract::EndedGroup;
     let chats = root.pages().chats();
-    let refused = match chats {
-        Some(chats) => match root.client().document(chats.live) {
-            Some(document) => document.too_large,
-            None => None,
-        },
-        None => None,
+    let (refused, live, ended, cut) = match chats {
+        Some(chats) => {
+            (chats.too_large(root.client()), chats.live(root.client()), chats.closed_rows(), chats.more_closed())
+        }
+        None => (None, None, &[][..], false),
     };
-    let (live, page) = match chats {
-        Some(chats) if refused.is_some() => (None, chats.page.as_ref()),
-        Some(chats) => (chats.live(root.client()), chats.page.as_ref()),
-        None => (None, None),
+    let live_rows = match live {
+        Some(rows) => rows.as_slice(),
+        None => &[],
     };
-    let (live_rows, live_cut) = match live {
-        Some(live) => (live.rows.as_slice(), live.more),
-        None => (&[][..], false),
+    let known = match chats {
+        Some(chats) => chats.known(root.client()),
+        None => false,
     };
-    let (ended, cut) = match page {
-        Some(page) => match &page.ended {
-            EndedGroup::Rows { rows, after, .. } => (rows.as_slice(), after.is_some()),
-            EndedGroup::None => (&[][..], false),
-        },
-        None => (&[][..], false),
-    };
-    let count = live_rows.len().checked_add(ended.len()).expect("two bounded windows fit");
+    let count = live_rows.len().checked_add(ended.len()).expect("chat rows fit");
     b.open(Role::Region);
     b.style(look::HOME_CHATS);
     b.name(&w.say(Word::Chats, &[]));
     open_section_head(b, &w.say(Word::Chats, &[]));
-    if count > 0 {
-        let word = if cut || live_cut { Word::HomeAllChatsCut } else { Word::HomeAllChats };
+    if count > 0 && (live.is_some() || known) {
+        let word = if cut { Word::HomeAllChatsCut } else { Word::HomeAllChats };
         let label = w.say(word, &[Hole::Number(u64::try_from(count).expect("chat count fits"))]);
         let name = w.say(Word::HomeAllChatsName, &[Hole::Name(label.clone())]);
         crate::bindings::link(
@@ -435,10 +425,7 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
         crate::common::too_large::part(b, w, &w.say(Word::Chats, &[]), refused);
     }
     if count == 0 {
-        if let Some(chats) = chats
-            && chats.known(root.client())
-            && refused.is_none()
-        {
+        if known && refused.is_none() {
             text(b, Role::Paragraph, &w.say(Word::NoChats, &[]), Some(look::HOME_EMPTY));
         }
     } else {
@@ -468,7 +455,7 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
         }
         b.close();
     }
-    if live.is_some() && page.is_some() && !root.has_goals(project) {
+    if live.is_some() && known && !root.has_goals(project) {
         text(b, Role::Paragraph, &w.say(Word::HomeChatsSentence, &[]), Some(look::HOME_FACTS));
     }
     b.close();
