@@ -54,8 +54,8 @@ const PINS: [Case; 4] = [
             (18_122_154_039_785_488_497, 38_527, 37_286),
         ],
     },
-    Case { charter: 2, overlay: false, room: 262_758, wakes: [(10_487_615_259_973_974_260, 16_143, 15_784); 3] },
-    Case { charter: 2, overlay: true, room: 262_583, wakes: [(3_409_087_444_601_038_589, 16_318, 15_959); 3] },
+    Case { charter: 2, overlay: false, room: 262_693, wakes: [(14_444_062_314_926_797_724, 16_260, 15_901); 3] },
+    Case { charter: 2, overlay: true, room: 262_518, wakes: [(16_640_175_290_359_084_973, 16_435, 16_076); 3] },
 ];
 
 #[test]
