@@ -152,7 +152,8 @@
     edge to `UNREAD_HEAD_BYTES`, 256, and `bytes` their whole length, so
     that a party sees what waits to be recorded without the document
     carrying every message whole (its activity holds them whole); how
-    far its activity has committed; for an agent task, `Task.settings:
+    far its activity has committed; where its run's output has reached,
+    `output` (`output.md`, 2); for an agent task, `Task.settings:
     Option<TaskSettings>`, `TaskSettings { task: u32, run: Option<u32>,
     newest: u32 }`: the settings revision it records, its live run's
     while that run was prepared under another, and the newest's number,

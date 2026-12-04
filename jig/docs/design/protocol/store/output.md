@@ -1,6 +1,6 @@
 # Task output logs
 
-2026-12-04, revision 2. Where the output of the processes a task's jobs
+2026-12-04, revision 3. Where the output of the processes a task's jobs
 run is kept: a third log per task, beside its history and turns logs
 (`logs.md`), written as the engine keeps each chunk a worker sends, read
 a page at a time, and dropped with the turns (temper's
@@ -10,7 +10,10 @@ sections 3, 4.2 and 6; this document is the store's part. Revision 2
 follows the draft as it landed: a chunk holds runs of both pipes, an end
 says the draft's endings and totals, a place holds what a task's
 processes are listed by, and places outlive the log until the task's
-record goes.
+record goes. Revision 3 gives a page the span it read and its process as
+read, so that a client's cursor goes on from a running process's end
+(`../../client/domain/contract/output.md`, 4), and names one
+`OutputProcess` for the store and the core.
 
 - **The log** (1): skein-kv's log `2^63 + task`, its places a row per
   process.
@@ -205,8 +208,13 @@ pub enum Event {
 }
 pub enum OutputAnswer {
     /// `gone`: the task's output log was dropped, its places kept (5).
-    Processes { processes: Box<[OutputProcess]>, next: Option<(u64, u32)>, gone: bool },
-    Records { records: Box<[core::OutputRecord]>, next: Option<u64> },
+    Processes { processes: Box<[core::OutputProcess]>, next: Option<(u64, u32)>, gone: bool },
+    Records {
+        records: Box<[core::OutputRecord]>,
+        next: Option<u64>,
+        span: (u64, u64),
+        process: core::OutputProcess,
+    },
     /// The task has no output log: none was written, or it was dropped.
     Gone,
     /// The task has an output log, and no such process.
@@ -214,6 +222,7 @@ pub enum OutputAnswer {
     /// A record skein-kv cannot give, or one that does not convert or decode.
     Unread,
 }
+// jig_domain_core_vocabulary, named by the store and the core alike
 pub struct OutputProcess {
     pub attempt: u64,
     pub process: u32,
@@ -221,7 +230,7 @@ pub struct OutputProcess {
     pub started: u64,
     pub length: u64,
     pub gaps: u64,
-    pub end: Option<core::OutputEnd>,
+    pub end: Option<OutputEnd>,
 }
 ```
 
@@ -241,6 +250,16 @@ pub struct OutputProcess {
   `next` is, forwards, the end of the last frame read, and backwards,
   its start; none at the process's bounds. Each `ReadLog` asks for one
   record, as a turns log's reader does (`logs.md`, 5).
+- **What a page spans, and its process:** `span` is the log's offsets
+  the walk covered, in the log's order, whatever it gave or passed over:
+  forwards, from where it began, `first` or `after`, to where it
+  stopped; backwards, from where it stopped to where it began, `end` or
+  `after`. It is given at the process's bounds too, so a reader at a
+  running process's end holds where its next record will lie past. A
+  walk that read nothing spans its start alone. `process` is the place
+  the page was read against, as `Processes` lists it: the page holds no
+  record past it, so its `length` and `end` say what lay past the page
+  as it was read.
 - **Never past what is committed:** a place row and an extent are the
   map's, durable as the read is asked.
 - **Current bytes only:** each record passes the read edge, converted
@@ -320,7 +339,9 @@ Focused unless named fuzzy.
   each place once; each out-of-order record failing `Check(Output)`; an
   append and a drop in one commit failing `Capacity`; both reads, a page
   passing over another process's records, a cursor continuing in each
-  direction, a page of a task without a log `Gone`, of an unknown
+  direction, each page's span and process, a page at a running
+  process's end spanning that end, and a page from it after a later
+  record holding that record alone, a page of a task without a log `Gone`, of an unknown
   process `Missing`; a record at a fixture's older layout converted as
   it is read, an unknown id `Unread`; `DropTranscript` dropping the log,
   a page after it `Gone` and the processes listed `gone`;
