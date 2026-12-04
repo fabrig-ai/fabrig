@@ -7,6 +7,20 @@ mod landing_settings;
 mod news_delivery;
 mod purpose;
 mod rules_by_path;
+
+#[test]
+fn a_recipe_for_a_producer_does_not_supply_its_pull_title() {
+    use jig_domain_core_vocabulary::tasks::Parameter;
+    use routing::{WAY_CHANGE, initial_change_title};
+
+    let title = Parameter::Bytes { name: 10, value: b"Requested fix".as_slice().into() };
+    let way = Parameter::Bytes { name: WAY_CHANGE, value: b"Recorded recipe".as_slice().into() };
+    assert!(initial_change_title(&[title.clone(), way.clone()]).is_empty());
+
+    let branch = Parameter::Bytes { name: 3, value: b"temper/4/handed".as_slice().into() };
+    assert_eq!(initial_change_title(&[title, way, branch]).as_ref(), b"Requested fix");
+}
+
 #[test]
 fn stored_repository_bytes_count_its_landing() {
     let mut row = adopted();

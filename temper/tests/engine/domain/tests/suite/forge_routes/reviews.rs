@@ -887,11 +887,13 @@ fn a_changes_producer_reads_the_forge() {
 }
 
 fn repository_scoped_reviewer() -> (World, engine::Assignment, skein_forge::api::Commit) {
-    let mut world = World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, None);
-    world.adopt();
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, host_change_owner, start_change_owner};
+    let world = review_fixture();
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
+    host_change_owner(&mut world);
     let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
+    let chat = assigned_chat(&mut world, 90, ask);
     let forge = authority::Name {
         segments: [b"forge".as_slice(), b"forge.example", b"another-owner", b"another-repo"].map(Box::from).into(),
     };
@@ -903,11 +905,13 @@ fn repository_scoped_reviewer() -> (World, engine::Assignment, skein_forge::api:
             .all(|grant| authority::pattern_covers(&pattern(&grant.pattern), &forge)),
         "chat grants cover the forge"
     );
-    let answer = change_tool::change(&mut world, &chat, 93, None, b"Small fix");
-    let engine::CallAnswer::Delegated(made) = answer else {
-        panic!("change delegated: {answer:?}; limits {:?}", world.env.limits.tasks)
-    };
-    let producer = next_assignment(&mut world, 1);
+    let parked = world.protocol.answer(CHANNEL, chat.task, chat.attempt, 5, tasks::End::Parked, engine::Parts::none());
+    world.send(parked);
+    let owner =
+        start_change_owner(&mut world, 92, b"Coordinate the fix", tasks::TemplateBudget::AsAllowed { cap: None });
+    let answer = change_tool::change(&mut world, &owner, 93, None, b"Small fix");
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
+    let producer = next_assignment(&mut world, 2);
     let branch = live_task(&world, producer.task)
         .spec
         .parameters
@@ -920,7 +924,7 @@ fn repository_scoped_reviewer() -> (World, engine::Assignment, skein_forge::api:
     let mut authorities =
         [made[0].task, producer.task].map(|task| (task, live_task(&world, task).authority.clone())).to_vec();
     let head = produce(&mut world, &producer, &branch);
-    let reviewer = next_assignment(&mut world, 2);
+    let reviewer = next_assignment(&mut world, 3);
     authorities.push((reviewer.task, live_task(&world, reviewer.task).authority.clone()));
     for (task, authority) in authorities {
         assert_repository_grants(task, &authority);
@@ -942,7 +946,7 @@ fn a_changes_grants_name_its_repository_alone() {
             ),
             Ok(Answer::PullFiles { .. })
         ),
-        "chat change passes its reads to the reviewer"
+        "change passes its reads to the reviewer"
     );
     // A second adopted repository in the same project makes this an authority refusal,
     // rather than a missing-repository or cross-project refusal.
@@ -1168,7 +1172,9 @@ fn a_request_for_changes_is_still_a_repair() {
 // temper/docs/design/domain/forge/change/repairs.md: a failed review repair holds at its attempted count.
 #[test]
 fn a_failed_review_repair_names_its_task_account_and_release() {
-    let mut world = World::configured_limits(
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -1177,7 +1183,8 @@ fn a_failed_review_repair_names_its_task_account_and_release() {
         None,
         StoryLimits { turn: true, batch: Some(4), landing_members: Some(4), ..StoryLimits::default() },
     );
-    world.adopt();
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
     let mut hello = super::landing::hello_prepare(2);
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
         &mut hello
@@ -1186,27 +1193,10 @@ fn a_failed_review_repair_names_its_task_account_and_release() {
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(200) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    let engine::CallAnswer::Delegated(made) =
-        super::change_tool::change(&mut world, &chat, 93, None, b"Keep both lines")
-    else {
-        panic!("change")
-    };
+    let owner =
+        start_change_owner(&mut world, 92, b"Keep both lines", tasks::TemplateBudget::AsAllowed { cap: Some(200) });
+    let answer = change_tool::change(&mut world, &owner, 93, None, b"Keep both lines");
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("change delegated: {answer:?}") };
     let change = made[0].task;
     let producer = next_assignment(&mut world, 1);
     let branch = producer.workspace.repositories[0].push.clone().expect("branch");
@@ -2764,6 +2754,9 @@ mod retier;
 fn lost_read_diagnostics_change_no_reviewer_grant_or_answer() {
     let (mut world, reviewer, head) = repository_scoped_reviewer();
     restore_sibling_repository(&mut world);
+    // The limit here is for denied reads, not facts reported while loading the way.
+    while world.root.pop_fact().is_some() {}
+    assert_eq!(world.root.facts_lost(), 0);
     for number in 0..=engine::FACTS {
         let answer = read_answer(
             &mut world,

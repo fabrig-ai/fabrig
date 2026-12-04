@@ -492,11 +492,13 @@ pub fn pull_what(number: Option<u64>) -> Option<forge::What> {
 }
 
 pub fn initial_change_title(parameters: &[tasks::Parameter]) -> Box<[u8]> {
+    // A way names the recipe, not a delivered branch. On an ordinary change
+    // only the producer's successful result can supply the pull title.
     let mut handed = false;
     let mut title = None;
     for parameter in parameters {
         match parameter {
-            tasks::Parameter::Bytes { name: 3 | 19 | WAY_CHANGE | PREPARED_SOURCE | WRITTEN_FILES, .. } => {
+            tasks::Parameter::Bytes { name: 3 | 19 | PREPARED_SOURCE | WRITTEN_FILES, .. } => {
                 handed = true;
             }
             tasks::Parameter::Bytes { name: 10, value } => title = Some(value.as_ref()),

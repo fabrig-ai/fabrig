@@ -107,6 +107,7 @@ fn pushed_path_change_as_after_adoption(
     let (mut world, task, head, base, result) =
         pushed_path_change_before_result(world, landing, edits, base_edit, pull_author);
     world.send(result);
+    approve_way_review(&mut world, task);
     (world, task, head, base)
 }
 
@@ -118,40 +119,44 @@ pub(super) fn pushed_path_change_before_result(
     base_edit: Option<&[u8]>,
     pull_author: Option<u64>,
 ) -> (World, u64, u64, u64, engine::Event) {
-    let start = world.fake.branch(b"org/repo", b"main").expect("initial main");
-    if landing != b"main" {
-        assert_eq!(
-            world.external(2, raw::Op::Git(raw::Git::Create { branch: landing.into(), commit: start })),
-            raw::Answer::Branch(raw::Created::Created)
-        );
-    }
-    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
+    use temper_engine_domain_world::starting;
+    assert_eq!(landing, b"main", "the way lands into the adopted base");
+    let start = world.main_tip();
+    let mut hello = super::landing::hello_prepare(2);
+    let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
+        &mut hello
     else {
-        panic!("create")
+        panic!("scripted worker hello")
     };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let ask = jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-    );
-    let chat = assigned_chat(&mut world, 92, ask);
-    let engine::CallAnswer::Delegated(made) = change_tool::change_landing(
-        &mut world,
-        &chat,
-        93,
-        None,
-        b"Small fix",
-        Some(engine::ChangeLanding::Branch(landing.into())),
-    ) else {
-        panic!("change delegated")
-    };
-    let task = made[0].task;
-    let producer = super::reviews::next_assignment(&mut world, 1);
+    worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
+    world.send(hello);
+    // A methodless home uses stock; installing a fixture method in it would
+    // mask the methodless and first-method cases these stories exercise.
+    let mut call = starting::call(Some(b"change"));
+    call.words = b"Small fix".as_slice().into();
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    call.values.ci = Some(false);
+    call.values.up_to_date = Some(false);
+    let task = starting::task(&mut world, 92, call, b"change");
+    let producer = super::questions::next_producer(&mut world, task);
     pushed_path_result(world, task, &producer, None, start, landing, edits, base_edit, pull_author)
+}
+
+/// The stock way adds an agent review to the story's otherwise light floor.
+pub(super) fn approve_way_review(world: &mut World, task: u64) {
+    for _ in 0..STEPS {
+        if let Some((reviewer, change_step::Delegate::Gate { .. })) = change_row(world, task).delegate {
+            let run = temper_engine_domain_world::starting::assigned(world, reviewer);
+            reviews::finish_review(
+                world,
+                &run,
+                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+            );
+            return;
+        }
+        world.tick();
+    }
+    panic!("stock review for {task} not reached: {:?}", change_row(world, task).change);
 }
 
 #[expect(clippy::too_many_arguments, reason = "the fixture separates the two tips, edits and optional competing pull")]

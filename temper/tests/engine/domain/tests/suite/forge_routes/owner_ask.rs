@@ -238,7 +238,23 @@ fn watched_panel(world: &World, watcher: Token) -> &forge_top::Panel {
 
 #[test]
 fn a_queued_ci_edit_lands_with_the_owner_who_approved_its_ask() {
-    let (mut world, change, head) = waiting_change();
+    let identity = owner_key();
+    let mut world = before_adoption_sized(
+        &identity,
+        forge_top::Mode::Connected,
+        Some(false),
+        &[(CI, CI_BEFORE)],
+        StoryLimits { person_executor: true, ..StoryLimits::default() },
+    )
+    .with_sign_in_lifetime(Duration::from_secs(3600))
+    .with_settings_owner_configured(&identity, |config| {
+        // The project can ask its owner even if the change cannot make a person's task.
+        let owner = &mut config.core.seed_projects[0].policy.policy.roles[0].authority;
+        owner.delegation.kinds =
+            owner.delegation.kinds.iter().copied().filter(|kind| *kind != authority::Executor::Role(0)).collect();
+    });
+    adopt_with_identity(&mut world, identity);
+    let (mut world, change, head) = ci_change(restore_adoption(world), CI_AFTER);
     let row = change_row(&world, change);
     assert!(matches!(row.change.state, State::Queued { .. }) && !row.change.owns_turn, "{row:?}");
     assert_eq!(world.merges, 0);
@@ -340,6 +356,7 @@ fn finish_repair(world: &mut World, change: u64, run: &engine::Assignment) -> Co
             words: b"Addressed the review.".as_slice().into(),
         },
     );
+    light_rules::approve_way_review(world, change);
     settle(world);
     translate::commit(head)
 }
@@ -508,6 +525,9 @@ fn a_turn_member_does_not_join_until_its_owner_approves() {
     let world = adopted(&owner_key(), &[(CI, CI_BEFORE)], StoryLimits { turn: true, ..StoryLimits::default() });
     let (mut world, change, head) = ci_change(world, CI_AFTER);
     assert_eq!(change_row(&world, change).change.way, Way::Turn);
+    let row = change_row(&world, change);
+    goal_landing::pass_landing_ci(&mut world, &row, head);
+    settle(&mut world);
     let form = needs(&mut world, change, head);
     sign_off_wait(&mut world, change, form.task.number);
     assert!(landing::landing_rows(&world).is_empty(), "the member holds no turn slot");
@@ -536,6 +556,7 @@ fn a_project_without_an_owner_holds_until_a_person_owns_it_and_releases() {
     let session = sign_in(&world);
     set_roles(&mut world, session, 107, Box::new([people::Holding { person: owner, role: people::Role::Maintainer }]));
     world.send(result);
+    light_rules::approve_way_review(&mut world, change);
     settle(&mut world);
     let row = change_row(&world, change);
     let State::Held { hold, .. } = row.change.state else { panic!("hold instead of an ask: {row:?}") };
