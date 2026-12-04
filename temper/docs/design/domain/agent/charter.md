@@ -339,34 +339,13 @@ guide and `.temper/hooks` as their hooks directory, and nothing else
     meaning.
   - **The agent's own text stays** where it is read whole: the thing's
     page, and Overturn, which quotes the question back.
-- **A question it can't answer yet is deferred**
-  (`../../draft/deferred-questions.md`, 9; jig's
-  `domain/tasks/deferrals.md`, 3). Charter 5 is the goal's agent's and
-  its coordinator's alike, so its words say it once, in its part for
-  questions (its `coordinator` file), which every run a question wakes
-  reads: its first, and a seen question's reminder and a met deferral,
-  whose entries carry the `question` reason (jig's
-  `domain/tasks/deferrals.md`, 5): "A question you can't answer yet:
-  defer it, with `message`'s `defer` form to its asker, naming what you
-  wait for (the answer to the question you passed up, a task, or a
-  time) and why. Never leave a question open without answering or
-  deferring it." Beside it, *Dependency failures* has a question whose
-  dependency's delivery was refused deferred until that dependency
-  ends, in place of a subscription to it, since the deferral's watch is
-  one, and answered only once it has landed. fabrig's implementer's
-  "Never keep a question open, or call `wait` with nothing asked, to
-  stay alive" (`.temper/charters/implementer.md`) stays: it
-  is about the implementer's own questions. The lines are measured on
-  charter 5's and charter 2's first wakes, with fabrig's lines over the
-  stock, against the brief's floor (`room.md`, 4.3), and no bound or
-  floor moves for them: where they don't fit, charter 5's files give up
-  words their tools or other lines already say, as for the headline
-  above, and drop no rule. They fit the floor but not the wakes' own
-  room and fixed-cost checks, so the question part gives up its list of
-  what the goal's rules reserve (*What needs your person* names those
-  rules), its second catch-up reminder (*Main into g*, read on the same
-  wake, holds it), and its closing reminder, which the new line and the
-  requester's rule say; it ends 2 bytes shorter.
+- **An implementer's question comes first.** Charter 5 puts this rule in
+  the part for questions, read on the first run and each question wake.
+  When a dependency's failed delivery blocks the answer, the coordinator
+  subscribes to the dependency and answers once it lands. An unresolved
+  choice for the requester parks only the work it names. The
+  `message` tool can still defer a question (jig's
+  `domain/tasks/deferrals.md`, 3).
 - **No security boundary:** an agent can change what a check runs
   (smith's `domain/run-delivery.md`, 1.1); the landing's CI and its authority's
   requirements guard what lands on main.
