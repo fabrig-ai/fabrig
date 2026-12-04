@@ -217,7 +217,9 @@ This document holds the store's records and version changes, split from [`store.
     decode refuses the page, naming its key.
   - **Its answers** fit `room` as `landed-drafts`'s do, naming
     `through` where a page can't be answered whole.
-  - **Its count:** `hands_off`, the rows made `hands_off`.
+  - **Its count:** `hands-off`, the rows made `hands_off`, a count's
+    name taking letters, digits and `-` alone (jig's
+    `protocol/store/jobs.md`, 1).
   - **It runs last,** after `landed-drafts`; an empty store's first
     commit marks it done, as every declared job.
   - **Once dev.fabrig.ai has run it,** its code goes, its name staying
