@@ -22,6 +22,13 @@ pub fn exit_kind(way: &Way) -> Option<ExitKind> {
     Some(ExitKind::Delegate)
 }
 
+/// A delegate exit taking `diff`: it lands the code through the project's
+/// landing exit before its work starts (way-file.md, 4.4).
+#[must_use]
+pub fn lands_first(way: &Way) -> bool {
+    exit_kind(way) == Some(ExitKind::Delegate) && way.takes.contains(&Take::Diff)
+}
+
 /// The chat's exits from a catalogue of ways in `offer` order.
 #[must_use]
 pub fn exits(offered: &[Way]) -> Box<[Exit]> {
@@ -82,14 +89,27 @@ pub(crate) fn read_takes(file: &mut File, way: &Way, written: bool) -> Box<[Take
     }
 
     let has_diff = values.as_slice().contains(&Take::Diff);
+    let handed = if let Some(start) = start { is_handed_change(start) } else { false };
     for &take in values.as_slice() {
         let at = file.name_line(file.root(), b"takes", take.name());
         if has_diff && take != Take::Diff {
-            let why =
-                bytes::concat(&[b"`takes`: `diff` takes nothing beside it, so `", take.name(), b"` can't join it"]);
-            file.faults.add(at, why);
+            if handed {
+                let why = bytes::concat(&[
+                    b"`takes`: `diff` on a handed change takes nothing beside it, so `",
+                    take.name(),
+                    b"` can't join it",
+                ]);
+                file.faults.add(at, why);
+            } else if take == Take::Branch {
+                file.faults.add(
+                    at,
+                    bytes::copy_of(b"`takes`: `diff` lands before the work starts, so `branch` can't join it"),
+                );
+            }
         }
-        if let Some(start) = start {
+        if let Some(start) = start
+            && (take != Take::Diff || values.as_slice().len() == 1)
+        {
             placement(file, at, take, start);
         }
     }
@@ -110,10 +130,10 @@ fn named(name: &[u8]) -> Option<Take> {
 }
 
 fn placement(file: &mut File, at: u32, take: Take, start: &crate::Recipe) {
-    let needs: &[u8] = match take {
-        Take::Diff if !is_handed_change(start) => b"is a handed change",
-        Take::Branch if start.holds != Some(Holding::Branch) => b"holds a branch",
-        Take::Documents if !takes_documents(start) => b"is an agent, a gathering or a change an agent produces",
+    let (alone, needs): (&[u8], &[u8]) = match take {
+        Take::Diff if !is_handed_change(start) => (b" alone", b"is a handed change"),
+        Take::Branch if start.holds != Some(Holding::Branch) => (b"", b"holds a branch"),
+        Take::Documents if !takes_documents(start) => (b"", b"is an agent, a gathering or a change an agent produces"),
         Take::Diff | Take::Branch | Take::Documents | Take::Words => return,
     };
     let class = if take == Take::Documents && is_handed_change(start) {
@@ -125,7 +145,9 @@ fn placement(file: &mut File, at: u32, take: Take, start: &crate::Recipe) {
     let why = bytes::concat(&[
         b"`takes`: `",
         take.name(),
-        b"` needs a start that ",
+        b"`",
+        alone,
+        b" needs a start that ",
         needs,
         b"; `",
         &start.name,

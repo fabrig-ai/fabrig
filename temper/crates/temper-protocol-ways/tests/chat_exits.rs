@@ -3,7 +3,7 @@
 #![expect(clippy::disallowed_macros, reason = "the fixtures compose TOML and label the faulty cases")]
 use temper_protocol_ways::judgement::{File, Report, way, way_path};
 use temper_protocol_ways::{
-    AgentCharter, ContractKind, Executor, Exit, ExitKind, Holding, Take, Wake, exit_kind, exits, read_way,
+    AgentCharter, ContractKind, Executor, Exit, ExitKind, Holding, Take, Wake, exit_kind, exits, lands_first, read_way,
     read_ways_toml, stock_ways,
 };
 
@@ -49,6 +49,7 @@ fn exits_keep_offer_order_and_the_ways_words() {
 
     let own = read_way(b"ship", format!("{HEAD}takes = ['diff']\n{HANDED}").as_bytes()).expect("a renamed exit reads");
     assert_eq!(exit_kind(&own), Some(ExitKind::Landing));
+    assert!(!lands_first(&own));
     let direct = read_way(b"build", format!("{HEAD}takes = []\n{AGENT}").as_bytes()).expect("empty takes reads");
     assert_eq!(exit_kind(&direct), None);
     let delegate = read_way(
@@ -102,6 +103,21 @@ fn takes_reads_delegate_inputs_on_each_eligible_start() {
         let way = read_way(b"fast", body.as_bytes()).expect("the inputs fit the start");
         assert_eq!(way.takes.as_ref(), expected, "{body}");
         assert_eq!(exit_kind(&way), Some(ExitKind::Delegate), "{body}");
+        assert!(!lands_first(&way), "{body}");
+    }
+    let land_first: &[(&str, &[Take])] = &[
+        ("['diff', 'words']", &[Take::Diff, Take::Words]),
+        ("['diff', 'documents']", &[Take::Diff, Take::Documents]),
+        ("['diff', 'words', 'documents']", &[Take::Diff, Take::Words, Take::Documents]),
+    ];
+    for recipe in [AGENT, CHANGE, GATHERING] {
+        for &(takes, expected) in land_first {
+            let body = format!("{HEAD}takes = {takes}\n{recipe}");
+            let way = read_way(b"fast", body.as_bytes()).expect("diff with delegate inputs fits the start");
+            assert_eq!(way.takes.as_ref(), expected, "{body}");
+            assert_eq!(exit_kind(&way), Some(ExitKind::Delegate), "{body}");
+            assert!(lands_first(&way), "{body}");
+        }
     }
 }
 
@@ -118,13 +134,13 @@ fn takes_reports_bad_inputs_combinations_and_placement_at_their_lines() {
         (
             "[\n 'diff',\n 'words',\n]",
             HANDED,
-            &[(5, "`takes`: `diff` takes nothing beside it, so `words` can't join it")],
+            &[(5, "`takes`: `diff` on a handed change takes nothing beside it, so `words` can't join it")],
         ),
         (
             "['branch', 'diff']",
             HANDED,
             &[
-                (3, "`takes`: `diff` takes nothing beside it, so `branch` can't join it"),
+                (3, "`takes`: `diff` on a handed change takes nothing beside it, so `branch` can't join it"),
                 (3, "`takes`: `branch` needs a start that holds a branch; `first` is a change"),
             ],
         ),
@@ -132,16 +148,22 @@ fn takes_reports_bad_inputs_combinations_and_placement_at_their_lines() {
             "['diff', 'documents']",
             HANDED,
             &[
-                (3, "`takes`: `diff` takes nothing beside it, so `documents` can't join it"),
+                (3, "`takes`: `diff` on a handed change takes nothing beside it, so `documents` can't join it"),
                 (
                     3,
                     "`takes`: `documents` needs a start that is an agent, a gathering or a change an agent produces; `first` is a handed change",
                 ),
             ],
         ),
-        ("['diff']", AGENT, &[(3, "`takes`: `diff` needs a start that is a handed change; `first` is an agent")]),
+        (
+            "[\n 'diff', 'words',\n 'branch',\n]",
+            BRANCH,
+            &[(5, "`takes`: `diff` lands before the work starts, so `branch` can't join it")],
+        ),
+        ("['diff']", AGENT, &[(3, "`takes`: `diff` alone needs a start that is a handed change; `first` is an agent")]),
         ("['branch']", AGENT, &[(3, "`takes`: `branch` needs a start that holds a branch; `first` is an agent")]),
         ("['words']", PERSON, &[(3, PERSON_TAKES)]),
+        ("['diff', 'branch', 'documents']", PERSON, &[(3, PERSON_TAKES)]),
         ("[\n 'words',\n 'documents',\n]", PERSON, &[(3, PERSON_TAKES)]),
     ];
     for &(takes, recipe, expected) in cases {

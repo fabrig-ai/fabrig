@@ -6,7 +6,7 @@ use jig_domain_contract::requests::PartyFacts;
 use skein_lib::{List, Queue, base64, bytes};
 use temper_engine_domain_reporting::way_pages::batch::{self, Composed};
 use temper_engine_domain_settings::work::resolution::{Selection, StartRecipe};
-use temper_engine_domain_ways::work::{self as ways_work, offers::first_diff};
+use temper_engine_domain_ways::work::{self as ways_work, offers::landing_exit};
 use temper_protocol_worker_wire::{
     encode_written_parameter,
     v1::{self, Record},
@@ -30,7 +30,7 @@ pub(super) fn admitted(
         Ok(catalog) => catalog,
         Err(why) => return refuse(domain, env, decision, admission, way_fault(why)),
     };
-    let way = match first_diff(&catalog) {
+    let way = match landing_exit(&catalog) {
         Ok(Some(way)) => way,
         Ok(None) => {
             let forge_route::OpenedInput::Written(parameter) = draft.source.input else {

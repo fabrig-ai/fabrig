@@ -834,6 +834,31 @@ fn two_diff_ways(offer: &[u8], ship: &[u8]) -> World {
     )
 }
 
+pub(super) const LAND_FIRST_GOAL: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+
+#[test]
+fn unnamed_pushed_work_skips_a_delegate_exit_that_takes_diff() {
+    let mut world = method_world(
+        unadopted(),
+        &[
+            (WAY_FILE, b"offer = ['goal', 'land']\n"),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/goal.toml", LAND_FIRST_GOAL),
+            (b".temper/ways/land.toml", method::STOCK_LAND.text),
+        ],
+    );
+    let tip = world.main_tip();
+    let head = push_source(&mut world, PERSON_BRANCH, tip);
+    let answer = start_source(&mut world, 151, source_request(None, PERSON_BRANCH, None));
+    let (task, _, _) = started(ApplicationAnswer::Work(answer), b"land");
+    let row = recorded_change(&mut world, task);
+    assert_eq!(live_task(&world, task).recipe.as_deref(), Some(b"land".as_slice()));
+    assert_eq!(row.opened_source.expect("a handed change takes the pushed branch").branch.as_ref(), PERSON_BRANCH);
+    super::ways::until(&mut world, "pushed branch taken", |world| world.store.change(task).and_then(|row| row.pull));
+    assert_eq!(world.fake.branch(b"org/repo", &row.branch), Some(head));
+    world.close();
+}
+
 pub(crate) fn source_request(way: Option<&[u8]>, branch: &[u8], at: Option<Box<[u8]>>) -> wire::StartWork {
     let mut request = super::ways::start_request(SOURCE_BUDGET, SOURCE_WORDS);
     request.way = way.map(Box::from);

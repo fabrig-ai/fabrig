@@ -105,13 +105,15 @@ impl Reading {
         if self.exceeded() {
             report.add(b".temper/", 0, bytes::copy_of(b"past what temper reads: 64 files"));
         }
+        // In byte order `.temper/ways.toml` precedes `.temper/ways/`; without it the stock offers `land`.
+        let mut missing_landing = false;
         for (path, entry) in &self.entries {
             match entry {
                 Kept::File { held: Held::Cut, .. } => report.add(path, 0, cut_words()),
                 Kept::File { kind, held: Held::Bytes(body) } => match kind {
-                    Format::Offers => way_judgement::check_ways(self, body, deployment, &mut report),
+                    Format::Offers => missing_landing = way_judgement::check_ways(self, body, deployment, &mut report),
                     Format::Way => {
-                        way_judgement::check_way(self, path, body, deployment, &mut report, laid_on);
+                        way_judgement::check_way(self, path, body, deployment, &mut report, laid_on, missing_landing);
                         for fault in faults {
                             if fault.path.as_ref() == path.as_ref() {
                                 report.add(path, fault.line, fault.why.clone());
@@ -214,15 +216,9 @@ mod tests {
         };
         for stock in stock_ways() {
             let mut report = Report::bounded();
-            way_judgement::judge_way(
-                stock.name,
-                &temper_protocol_ways::judgement::way_path(stock.name),
-                stock.text,
-                None,
-                &deployment,
-                &mut report,
-                None,
-            );
+            let mut file = temper_protocol_ways::judgement::File::open(stock.text, true).expect("stock way reads");
+            way_judgement::judge_way(&mut file, stock.name, None, &deployment, true, false);
+            file.report(&temper_protocol_ways::judgement::way_path(stock.name), &mut report);
             let (faults, more) = report.into_parts();
             assert_eq!(faults.as_ref(), [], "{:?}", stock.name);
             assert_eq!(more, 0);

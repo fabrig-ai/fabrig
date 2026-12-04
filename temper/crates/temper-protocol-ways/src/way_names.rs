@@ -251,7 +251,7 @@ const WAY: &[Row] = &[
     Row { absent: b"The project default", ..REACHES_KEY },
     row(
         b"takes",
-        b"An array of distinct offer inputs; `diff` takes nothing beside it",
+        b"An array of distinct offer inputs; `diff` is alone on a handed change and never combines with `branch`",
         b"Not a chat exit",
         b"Choose what the way's start takes from a chat's offer.",
     ),
@@ -259,9 +259,9 @@ const WAY: &[Row] = &[
 const TAKES: &[Row] = &[
     row(
         Take::Diff.name(),
-        b"Alone, on a way starting with a handed change into `base`",
-        b"Do not land the offered commit",
-        b"Land the offered commit as a change from the chat's offer ref. Only an accept starts this way.",
+        b"Alone on a way starting with a handed change into `base`; otherwise with `words`, `documents` or both, and `offer` must name a landing exit",
+        b"Do not land the handed-in code",
+        b"Land code handed in by Accept, `work start --from` or Save. On a delegate exit, land it through the first landing exit in `offer` order before starting the work.",
     ),
     row(
         Take::Branch.name(),
