@@ -1,5 +1,5 @@
-//! The selected task's facts and committed calls (temper/docs/design/client/pages/tasks.md, 3).
-use super::{Census, button, facts, key, text};
+//! The selected task's facts and transcript (temper/docs/design/client/pages/tasks.md, 3).
+use super::{Census, button, facts, key, text, transcript};
 use crate::{
     accounts::words::join,
     bindings::{self, Bindings},
@@ -9,7 +9,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
-    thread::{Line, Thread, window::End},
+    thread::{Thread, window::End},
 };
 use skein_lib::{Decimal, Duration, Wall};
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
@@ -69,7 +69,7 @@ pub(super) fn draw(
         let facts = Sheet { view, task, state, wall };
         facts.facts(b);
         if let c::ChipExecutor::Agent { .. } = task.chip.executor {
-            facts.calls(b, bindings, thread);
+            facts.transcript(b, bindings, thread);
         }
         facts.result(b);
     } else {
@@ -130,7 +130,7 @@ impl Sheet<'_> {
         if let Some(piece) = self.view.piece_title(task.chip.task) {
             fact(b, w, Word::TasksInLabel, &piece, false);
         }
-        if let Some(by) = self.requester() {
+        if let Some(by) = facts::requester(self.view, task, task.requester) {
             fact(b, w, Word::TasksAskedBy, &by, false);
         }
         match task.chip.executor {
@@ -191,39 +191,22 @@ impl Sheet<'_> {
         join(&[&w.say(label, &[]), &w.say(Word::ToolSeparator, &[]), &age])
     }
 
-    fn requester(&self) -> Option<Box<[u8]>> {
-        match self.task.requester {
-            c::Requester::Task(number) => {
-                let mut from = None;
-                for chip in &self.task.lineage_chips {
-                    if chip.task == number {
-                        from = Some(chip);
-                        break;
-                    }
-                }
-                Some(facts::task_name(self.view, number, from))
-            }
-            c::Requester::Person(number) => Some(facts::person_name(self.view, number)),
-            c::Requester::Deployment { .. } => None,
-        }
-    }
-
-    fn calls(&self, b: &mut Builder, bindings: &mut Bindings, thread: Option<&Thread>) {
+    fn transcript(&self, b: &mut Builder, bindings: &mut Bindings, thread: Option<&Thread>) {
         let w = self.view.words;
-        let label = w.say(Word::TasksCalls, &[]);
+        let label = w.say(Word::TasksTranscript, &[]);
         b.open(Role::Slot);
         b.style(look::TASKS_CALL_ACTS);
         text(b, Role::Heading { level: 3 }, look::WORK_BYLINE, &label);
         if let Some(thread) = thread {
             if !thread.lines.edges.reaches(End::After) {
-                button(b, bindings, &w.say(Word::TasksEarlierCalls, &[]), Act::TasksEarlier);
+                button(b, bindings, &w.say(Word::TasksEarlierTurns, &[]), Act::TasksEarlier);
                 if thread.reading.is_some() {
                     b.state(State::Disabled);
                 }
                 b.close();
             }
             if !thread.lines.edges.reaches(End::Before) {
-                button(b, bindings, &w.say(Word::TasksLaterCalls, &[]), Act::Newer);
+                button(b, bindings, &w.say(Word::TasksLaterTurns, &[]), Act::Newer);
                 if thread.reading.is_some() {
                     b.state(State::Disabled);
                 }
@@ -250,9 +233,9 @@ impl Sheet<'_> {
                 b.state(State::Busy);
             }
             if thread.read_failed.is_some() {
-                text(b, Role::Status, look::TASKS_SIGNAL, &w.say(Word::TasksCallsUnavailable, &[]));
+                text(b, Role::Status, look::TASKS_SIGNAL, &w.say(Word::TasksTranscriptUnavailable, &[]));
             }
-            committed(b, w, thread);
+            transcript::draw(b, self.view, self.task, thread);
             if thread.lines.edges.reaches(End::Before) && self.state == Read::Live {
                 self.now_line(b);
             }
@@ -321,56 +304,4 @@ fn fact(b: &mut Builder, w: &Words, label: Word, value: &[u8], signal: bool) {
 
 fn since_words(w: &Words, what: Box<[u8]>, since: Wall) -> Box<[u8]> {
     w.say(Word::TasksSince, &[Hole::Name(what), Hole::Name(w.turn_clock(since))])
-}
-
-fn committed(b: &mut Builder, w: &Words, thread: &Thread) {
-    for line in &thread.lines() {
-        if let Line::Turn { name, turn, at } = line {
-            let clock = w.call_clock(*at);
-            let mut opened = false;
-            for message in &turn.messages {
-                for block in &message.blocks {
-                    if let c::Block::Call(call) = block {
-                        if !opened {
-                            b.open(Role::Slot);
-                            b.key(key(126, name.attempt, u64::from(name.number)));
-                            opened = true;
-                        }
-                        call_entry(b, w, &clock, call);
-                    }
-                }
-            }
-            if opened {
-                b.close();
-            }
-        }
-    }
-}
-
-fn call_entry(b: &mut Builder, w: &Words, clock: &[u8], call: &c::Call) {
-    let separator = w.say(Word::ToolSeparator, &[]);
-    let tool = facts::one_line(call.tool.bytes());
-    let input = facts::one_line(call.input.bytes());
-    b.open(Role::Group);
-    b.style(look::TASKS_CALL);
-    b.open(Role::Paragraph);
-    b.style(look::TASKS_CALL_INPUT);
-    b.text(Run::Plain, clock);
-    b.text(Run::Plain, &separator);
-    b.text(Run::Plain, &tool);
-    if !input.is_empty() {
-        b.text(Run::Plain, &separator);
-        b.text(Run::Plain, &input);
-    }
-    b.close();
-    if let Some(outcome) = &call.outcome {
-        b.open(Role::Paragraph);
-        b.style(look::TASKS_CALL_OUTCOME);
-        if call.failed {
-            b.style(look::TASKS_SIGNAL);
-        }
-        b.text(Run::Plain, &facts::one_line(outcome.bytes()));
-        b.close();
-    }
-    b.close();
 }

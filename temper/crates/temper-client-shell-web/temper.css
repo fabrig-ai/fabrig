@@ -3971,7 +3971,14 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-tasks-call-acts > h3 { margin: 0; font-size: 14px; }
 .temper-tasks-log-slot { display: flex; flex-direction: column; flex: 1 1 0; min-height: 5rem; }
 .temper-tasks-calls { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.temper-tasks-call { padding: 6px 0; border-bottom: 1px solid var(--gf-line); }
+.temper-tasks-turn { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--gf-line); }
+.temper-tasks-turn p { margin: 0; }
+.temper-tasks-turn-clock { color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); }
+.temper-tasks-turn-body { display: flex; flex-direction: column; gap: 4px; }
+.temper-tasks-turn-input { color: var(--gf-muted); font-size: 13px; }
+.temper-tasks-turn-input > summary { cursor: pointer; list-style-position: inside; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.temper-tasks-turn-input-whole, .temper-tasks-turn-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.temper-tasks-turn-words { color: var(--gf-ink); font-size: 14px; }
 .temper-tasks-call-input { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px/1.5 var(--gf-mono); }
 .temper-tasks-call-outcome { color: var(--gf-muted); font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 640px) {

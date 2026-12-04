@@ -1770,6 +1770,22 @@ pub const NAMES: Names<'static> = Names {
         b"temper-tasks-title",
         b"temper-tasks-result",
         b"temper-tasks-log-slot",
+        b"temper-reserved-960",
+        b"temper-reserved-961",
+        b"temper-reserved-962",
+        b"temper-reserved-963",
+        b"temper-reserved-964",
+        b"temper-reserved-965",
+        b"temper-reserved-966",
+        b"temper-reserved-967",
+        b"temper-reserved-968",
+        b"temper-reserved-969",
+        b"temper-tasks-turn",
+        b"temper-tasks-turn-clock",
+        b"temper-tasks-turn-body",
+        b"temper-tasks-turn-input",
+        b"temper-tasks-turn-input-whole",
+        b"temper-tasks-turn-words",
     ],
     regions: &[b"temper-link"],
 };
@@ -2444,6 +2460,12 @@ pub const TASKS_CALL_ACTS: Style = Style { owner: owner(), token: 956 };
 pub const TASKS_TITLE: Style = Style { owner: owner(), token: 957 };
 pub const TASKS_RESULT: Style = Style { owner: owner(), token: 958 };
 pub const TASKS_LOG_SLOT: Style = Style { owner: owner(), token: 959 };
+pub const TASKS_TURN: Style = Style { owner: owner(), token: 970 };
+pub const TASKS_TURN_CLOCK: Style = Style { owner: owner(), token: 971 };
+pub const TASKS_TURN_BODY: Style = Style { owner: owner(), token: 972 };
+pub const TASKS_TURN_INPUT: Style = Style { owner: owner(), token: 973 };
+pub const TASKS_TURN_INPUT_WHOLE: Style = Style { owner: owner(), token: 974 };
+pub const TASKS_TURN_WORDS: Style = Style { owner: owner(), token: 975 };
 
 #[cfg(test)]
 mod tests {

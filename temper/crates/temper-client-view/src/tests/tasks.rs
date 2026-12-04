@@ -197,7 +197,7 @@ fn tasks_agent_row_keeps_specific_observations_without_repeating_its_phase_title
     const TITLE: &[u8] = b"Check release";
     let (mut w, me) = World::with_me();
     f::set_budgets(&mut w.root, me, c::Budgets::On);
-    let (list, _) = handles(&w.go(LIST));
+    let (list, _) = handles(&w.go(tasks_address(None)));
     let change = change(12, TITLE);
     let mut agent = row(19, TITLE, b"implementer", running());
     agent.requester = c::Requester::Task(change.chip.task);
@@ -238,7 +238,7 @@ fn tasks_close_job_uses_its_goal_through_the_change_requester() {
     let goal_label = template.label;
     person.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template]));
     f::deliver_me(&mut w.root, me, person);
-    let (list, _) = handles(&w.go(LIST));
+    let (list, _) = handles(&w.go(tasks_address(None)));
     let mut change = change(12, CHANGE_TITLE);
     change.requester = c::Requester::Task(GOAL);
     let mut close = row(19, b"A job's own title", b"job", running());
@@ -365,12 +365,43 @@ fn activity(position: u64, title: &[u8], blocks: &[c::Block]) -> c::DecodedActiv
 }
 
 fn page(rows: &[c::DecodedActivityLine], before: Option<c::Cursor>) -> c::ReadResult {
+    activity_page(rows, before, false)
+}
+
+fn activity_page(rows: &[c::DecodedActivityLine], before: Option<c::Cursor>, cut: bool) -> c::ReadResult {
     c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
         rows: List::from_boxed(rows.into()),
         before,
         after: None,
-        cut: false,
+        cut,
     })))
+}
+
+fn source(position: u64, line: c::Activity) -> c::DecodedActivityLine {
+    c::DecodedActivityLine {
+        source: Box::new(c::ActivityLine { task: 19, position, at: Wall::EPOCH, line }),
+        decoded: None,
+    }
+}
+
+fn read_fences(row: &mut c::DecodedActivityLine, read: Option<u64>, archive_read: u64) {
+    let c::Activity::Turn { read: committed, .. } = &mut row.source.line else { panic!("turn source") };
+    *committed = read;
+    let archive = row.decoded.as_mut().expect("archive");
+    archive.read = Some(archive_read);
+    let c::TurnRead::Decoded(turn) = &mut archive.turn else { panic!("decoded turn") };
+    turn.read_through = Some(archive_read);
+}
+
+fn incoming(position: u64, message: u64, by: c::Requester, words: &[u8]) -> c::DecodedActivityLine {
+    source(position, c::Activity::Words { message, by, kind: c::MessageKind::Words, words: run::text(words) })
+}
+
+fn initial_activity(w: &mut World, task: c::Task) -> Token {
+    let watch = sheet_watch(&w.go(tasks_address(Some(19))));
+    let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
+    assert_eq!(out.len(), 1, "running task starts the committed reader, not a live run watch");
+    take_read(&out, &c::Read::Activity { task: 19, before: None })
 }
 
 #[test]
@@ -400,60 +431,212 @@ fn tasks_census_never_shows_spend_and_the_sheet_shows_it_with_budgets_on() {
 }
 
 #[test]
-fn tasks_sheet_draws_only_committed_calls_in_order_and_keeps_its_log_on_earlier() {
+fn tasks_transcript_shows_committed_input_agent_words_and_calls_in_one_entry() {
+    const INPUT: &[u8] = b"Check the release.\nUse the pinned version.";
+    const SAID: &[u8] = b"I checked the release.\nHere is what I found.";
+    let mut w = World::new();
+    let read = initial_activity(&mut w, document(false));
+    let admitted = incoming(60, 7, c::Requester::Person(23), INPUT);
+    let mut failure = run::call(2, b"read_file", b"guide.txt", Some(b"File not found."));
+    let c::Block::Call(call) = &mut failure else { panic!("call") };
+    call.failed = true;
+    let mut turn = activity(
+        65,
+        b"only the tool output",
+        &[failure, c::Block::Text(run::text(SAID)), run::call(1, b"report", b"changes", Some(b"Reported."))],
+    );
+    read_fences(&mut turn, Some(7), 7);
+    let mut later = activity(70, b"", &[c::Block::Text(run::text(b"I will check again."))]);
+    read_fences(&mut later, None, 7);
+    later.source.at = Wall::from_nanos(64 * SECOND);
+    let c::TurnRead::Decoded(decoded) = &mut later.decoded.as_mut().expect("archive").turn else {
+        panic!("decoded turn")
+    };
+    decoded.messages = List::from_boxed(
+        [
+            run::message(c::Speaker::Person, &[c::Block::Text(run::text(b"Replayed prompt"))]),
+            decoded.messages.get(0).expect("assistant words").clone(),
+        ]
+        .into(),
+    );
+    let opaque = activity(80, b"", &[c::Block::Opaque { dialect: run::text(b"opaque dialect"), size: 77 }]);
+    w.answer(read, page(&[opaque, later, turn, admitted], None));
+    let mut browser = f::view_of(f::browser_words());
+    let tree = w.shown(&mut browser);
+    assert_eq!(crate::look::NAMES.style(crate::look::TASKS_TURN), Some(b"temper-tasks-turn".as_slice()));
+    let turns = turn_ids(tree);
+    assert_eq!(turns.len(), 2, "opaque-only turn leaves no visible entry");
+    let entry = node_at(tree, *turns.get(0).expect("first turn"));
+    assert_eq!(tree.nodes().get(entry).expect("first turn").key.expect("keyed anchor").a, 65);
+    let disclosure = f::find(tree, Role::Disclosure, "person 23 · Check the release.…".as_bytes())
+        .expect("the closed summary says who sent the clipped words");
+    let disclosure = node_at(tree, disclosure);
+    assert!(!tree.nodes().get(disclosure).expect("disclosure").states.as_slice().contains(&skein_ui::State::Expanded));
+    assert_eq!(f::node_text(tree, disclosure).as_ref(), INPUT, "only the disclosure holds the whole words");
+    assert_eq!(skein_lib::bytes::count(&f::text(tree), INPUT, 2), 1);
+    said_in_order(
+        tree,
+        &[
+            b"00:01:05",
+            INPUT,
+            SAID,
+            b"read_file",
+            b"guide.txt",
+            b"File not found.",
+            b"report",
+            b"00:01:04",
+            b"I will check again.",
+            b"now",
+        ],
+    );
+    let mut signalled = false;
+    for node in tree.nodes() {
+        let styles = node.styles.as_slice();
+        if styles.contains(&crate::look::TASKS_CALL_OUTCOME) && styles.contains(&crate::look::TASKS_SIGNAL) {
+            signalled = true;
+        }
+    }
+    assert!(signalled, "failed outcome takes signal ink");
+    for hidden in [b"Replayed prompt".as_slice(), b"opaque dialect", b"00:01:20", b"only the tool output"] {
+        assert!(!contains(tree, hidden), "not shown: {hidden:?}");
+    }
+
+    let mut terminal = f::view();
+    w.shown(&mut terminal);
+    let mut print = skein_ui_text::Print::new(&terminal.limits().tree).expect("terminal bounds");
+    skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
+    assert_eq!(skein_lib::bytes::count(print.text.as_slice(), b"Check the release.", 2), 1);
+    for said in [
+        "person 23 · Check the release.".as_bytes(),
+        b"Use the pinned version.",
+        b"I checked the release.",
+        b"Here is what I found.",
+        "read_file · guide.txt".as_bytes(),
+        b"File not found.",
+    ] {
+        assert!(skein_lib::bytes::find(print.text.as_slice(), said).is_some(), "terminal says {said:?}");
+    }
+}
+
+#[test]
+fn tasks_transcript_places_the_unchanged_brief_only_at_an_established_first_turn() {
+    const BRIEF: &[u8] = b"Check the manifest.\nLeave a note about each dependency.";
+    let older = c::Cursor::new(b"older pages".as_slice().into(), 64).unwrap();
+    // Vary one source of evidence at a time; even retry turn 1 is not reply 1.
+    let cases = [
+        (1, 0, None, false, false, c::Requester::Person(23), Some("person 23 · Check the manifest.…")),
+        (
+            1,
+            0,
+            None,
+            false,
+            false,
+            c::Requester::Deployment { project: f::PROJECT },
+            Some("Brief · Check the manifest.…"),
+        ),
+        (1, 1, None, false, false, c::Requester::Person(23), None),
+        (2, 0, None, false, false, c::Requester::Person(23), None),
+        (1, 0, Some(older), false, false, c::Requester::Person(23), None),
+        (1, 0, None, true, false, c::Requester::Person(23), None),
+        (1, 0, None, false, true, c::Requester::Person(23), None),
+    ];
+    for (reply, revision, before, page_cut, text_cut, requester, expected) in cases {
+        let mut w = World::new();
+        let mut task = document(false);
+        task.requester = requester;
+        task.spec_revision.value = revision;
+        task.spec.specification.words = f::goal::text(BRIEF);
+        task.spec.specification.words.cut = text_cut;
+        let read = initial_activity(&mut w, task);
+        let began = source(1, c::Activity::RunBegan { attempt: 4, why: c::RunWhy::Made, resumed: false, fresh: None });
+        let mut first = activity(2, b"", &[c::Block::Text(run::text(b"I read the task."))]);
+        first.source.line = c::Activity::Turn { reply, attempt: 4, turn: 1, read: None };
+        first.decoded.as_mut().expect("archive").name.number = 1;
+        w.answer(read, activity_page(&[first, began], before, page_cut));
+        let mut browser = f::view_of(f::browser_words());
+        let tree = w.shown(&mut browser);
+        assert_eq!(turn_ids(tree).len(), 1);
+        if let Some(summary) = expected {
+            assert!(f::find(tree, Role::Disclosure, summary.as_bytes()).is_some(), "brief disclosure: {summary}");
+            said_in_order(tree, &[BRIEF, b"I read the task."]);
+        } else {
+            assert!(
+                !contains(tree, BRIEF),
+                "no established original brief: reply {reply}, spec {revision}, cut {page_cut}/{text_cut}"
+            );
+        }
+    }
+}
+
+#[test]
+fn tasks_sheet_joins_an_earlier_admission_without_displacing_the_retained_turn() {
     let mut w = World::new();
     let mut failure = run::call(2, b"read_file", b"guide.txt", Some(b"File not found."));
     if let c::Block::Call(call) = &mut failure {
         call.failed = true;
     }
-    let middle = activity(
-        65,
-        b"only the tool output",
-        &[
-            c::Block::Text(run::text(b"private agent draft")),
-            failure,
-            run::call(1, b"report", b"changes", Some(b"Reported.")),
-        ],
-    );
+    let mut middle = activity(65, b"", &[failure, run::call(1, b"report", b"changes", Some(b"Reported."))]);
+    read_fences(&mut middle, Some(7), 7);
+    let heard = c::Word {
+        number: 7,
+        from: c::Requester::Task(21),
+        kind: c::MessageKind::News { subscription: 5, class: c::NewsClass::Wakes },
+        words: run::text(b"Release build settled."),
+        at: Wall::EPOCH,
+        hits: 1,
+        eligible: true,
+    };
+    let admitted = source(43, c::Activity::Heard(heard.clone()));
+    let lower = incoming(42, 6, c::Requester::Person(7), b"Not the words named by the read");
+    let mut sent = heard;
+    sent.words = run::text(b"An outgoing notice");
+    let outgoing = source(44, c::Activity::Notified { recipient: c::Requester::Task(22), word: sent });
     let last = activity(80, b"", &[run::call(3, b"check", b"release", Some(b"Checked."))]);
     let first = activity(30, b"", &[run::call(4, b"start", b"release", Some(b"Started."))]);
     let oldest = activity(15, b"", &[run::call(5, b"plan", b"release", Some(b"Planned."))]);
-    // These three calls can coexist; paging one further turn drops the newer edge.
-    w.env.limits.window_bytes = Some(last.weight().saturating_add(middle.weight()).saturating_add(first.weight()));
-    let watch = sheet_watch(&w.go(tasks_address(Some(19))));
-    let read = take_read(
-        &w.deliver(watch, c::Delivery::Task(Box::new(document(false)))),
-        &c::Read::Activity { task: 19, before: None },
-    );
+    // This window fits exactly; paging one further turn drops the newer edge.
+    let mut weight = 0_u64;
+    for row in [&last, &middle, &outgoing, &admitted, &lower, &first] {
+        weight = weight.checked_add(row.weight()).expect("fixture window fits");
+    }
+    w.env.limits.window_bytes = Some(weight);
+    let read = initial_activity(&mut w, document(false));
     let earlier = c::Cursor::new(b"previous".as_slice().into(), 64).unwrap();
     w.answer(read, page(&[last.clone(), middle], Some(earlier.clone())));
     let mut view = f::view_of(f::browser_words());
     let tree = w.shown(&mut view);
     let open = f::find(tree, Role::Link, b"Open task").expect("full task link");
     let log = log_id(tree);
-    let turns = call_ids(tree);
-    committed_words(tree);
+    let turns = turn_ids(tree);
+    assert_eq!(turns.len(), 2);
+    assert!(f::find(tree, Role::Heading { level: 3 }, b"Transcript, as each turn commits").is_some());
+    assert!(!contains(tree, b"Release build settled."));
+    said_in_order(tree, &[b"00:01:05", b"read_file", b"report", b"check"]);
     assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/19".as_slice()));
-    let mut terminal = f::view();
-    assert!(contains(w.shown(&mut terminal), b"File not found."));
     let earlier = take_read(
-        &w.press(&mut view, Role::Button, b"Earlier calls"),
+        &w.press(&mut view, Role::Button, b"Earlier turns"),
         &c::Read::Activity { task: 19, before: Some(earlier) },
     );
-    assert_eq!(call_ids(w.shown(&mut view)), turns, "earlier read leaves the current calls drawn");
+    assert_eq!(turn_ids(w.shown(&mut view)), turns, "earlier read leaves the current turns drawn");
     let more = c::Cursor::new(b"one more".as_slice().into(), 64).unwrap();
-    w.answer(earlier, page(&[first], Some(more.clone())));
+    w.answer(earlier, page(&[outgoing, admitted, lower, first], Some(more.clone())));
     let tree = w.shown(&mut view);
     assert_eq!(log_id(tree), log);
-    assert_eq!(call_ids(tree).as_slice().get(1..), Some(turns.as_slice()));
+    assert_eq!(turn_ids(tree).as_slice().get(1..), Some(turns.as_slice()));
     assert!(contains(tree, b"Started."));
+    let middle = node_at(tree, *turns.get(0).expect("retained turn"));
+    let entry = f::node_text(tree, middle);
+    assert!(skein_lib::bytes::find(&entry, b"Release build settled.").is_some());
+    assert!(f::find(tree, Role::Disclosure, "Task 21 · Release build settled.".as_bytes()).is_some());
+    assert!(!contains(tree, b"Not the words named by the read"));
+    assert!(!contains(tree, b"An outgoing notice"));
     let earlier = take_read(
-        &w.press(&mut view, Role::Button, b"Earlier calls"),
+        &w.press(&mut view, Role::Button, b"Earlier turns"),
         &c::Read::Activity { task: 19, before: Some(more) },
     );
     w.answer(earlier, page(&[oldest], None));
     let tree = w.shown(&mut view);
-    assert!(f::find(tree, Role::Button, b"Earlier calls").is_none());
+    assert!(f::find(tree, Role::Button, b"Earlier turns").is_none());
     assert!(!contains(tree, b"Checked."), "the tail is outside the bounded window");
     let log = log_id(tree);
     assert!(crate::act(&mut view, log, Press::Near { edge: skein_ui::LogEdge::Head }).is_none());
@@ -467,39 +650,37 @@ fn tasks_sheet_draws_only_committed_calls_in_order_and_keeps_its_log_on_earlier(
     let tree = w.shown(&mut view);
     assert_eq!(log_id(tree), log);
     assert!(contains(tree, b"Checked."));
-    assert!(f::find(tree, Role::Button, b"Later calls").is_none());
+    assert!(f::find(tree, Role::Button, b"Later turns").is_none());
 }
 
-fn committed_words(tree: &Tree) {
+fn said_in_order(tree: &Tree, expected: &[&[u8]]) {
     let text = f::text(tree);
     let mut from = 0;
-    for words in [b"00:01:05".as_slice(), b"read_file", b"report", b"check"] {
-        let at = skein_lib::bytes::find_from(&text, words, from).expect("clock and calls in committed order");
+    for words in expected {
+        let Some(at) = skein_lib::bytes::find_from(&text, words, from) else {
+            panic!("out of order or missing: {words:?}");
+        };
         from = at.saturating_add(words.len());
     }
-    assert!(contains(tree, b"File not found."));
-    assert!(!contains(tree, b"only the tool output"));
-    assert!(!contains(tree, b"private agent draft"));
-    let mut signalled = false;
-    for node in tree.nodes() {
-        if node.role == Role::Paragraph
-            && node.styles.as_slice().contains(&crate::look::TASKS_CALL_OUTCOME)
-            && node.styles.as_slice().contains(&crate::look::TASKS_SIGNAL)
-        {
-            signalled = true;
-        }
-    }
-    assert!(signalled, "failed outcome takes signal ink");
 }
 
-fn call_ids(tree: &Tree) -> List<NodeId> {
-    let mut calls = List::uncapped();
-    for node in tree.nodes() {
-        if node.styles.as_slice().contains(&crate::look::TASKS_CALL_INPUT) {
-            calls.push(node.id).unwrap();
+fn node_at(tree: &Tree, id: NodeId) -> usize {
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.id == id {
+            return at;
         }
     }
-    calls
+    panic!("node {id:?} missing");
+}
+
+fn turn_ids(tree: &Tree) -> List<NodeId> {
+    let mut turns = List::uncapped();
+    for node in tree.nodes() {
+        if node.styles.as_slice().contains(&crate::look::TASKS_TURN) {
+            turns.push(node.id).unwrap();
+        }
+    }
+    turns
 }
 
 fn log_id(tree: &Tree) -> NodeId {
@@ -514,8 +695,8 @@ fn log_id(tree: &Tree) -> NodeId {
             slot = node.key;
         }
     }
-    assert!(slot.is_some(), "keyed calls slot");
-    log.expect("calls log")
+    assert!(slot.is_some(), "keyed transcript slot");
+    log.expect("transcript log")
 }
 
 #[test]

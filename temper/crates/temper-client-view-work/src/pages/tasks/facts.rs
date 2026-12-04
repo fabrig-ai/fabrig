@@ -317,7 +317,24 @@ fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]>
     why
 }
 
-pub(super) fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>) -> Box<[u8]> {
+pub(super) fn requester(view: &Census<'_>, task: &c::Task, who: c::Requester) -> Option<Box<[u8]>> {
+    match who {
+        c::Requester::Task(number) => {
+            let mut from = None;
+            for chip in &task.lineage_chips {
+                if chip.task == number {
+                    from = Some(chip);
+                    break;
+                }
+            }
+            Some(task_name(view, number, from))
+        }
+        c::Requester::Person(number) => Some(person_name(view, number)),
+        c::Requester::Deployment { .. } => None,
+    }
+}
+
+fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>) -> Box<[u8]> {
     let name = view.words.say(Word::Task, &[Hole::Number(number)]);
     if let Some(found) = view.tasks.related_task(number).or(also) {
         let title = crate::common::chat::row_title(found.title.bytes());
@@ -328,7 +345,7 @@ pub(super) fn task_name(view: &Census<'_>, number: u64, also: Option<&c::Chip>) 
     name
 }
 
-pub(super) fn person_name(view: &Census<'_>, number: u64) -> Box<[u8]> {
+fn person_name(view: &Census<'_>, number: u64) -> Box<[u8]> {
     if let Some(me) = view.me
         && me.party.number == number
     {

@@ -3,6 +3,7 @@ mod facts;
 mod sheet;
 #[cfg(test)]
 mod tests;
+mod transcript;
 
 use crate::{
     bindings::{self, Bindings},

@@ -1238,10 +1238,12 @@ pub enum Word {
     TasksDeadline,
     TasksNotAvailable,
     TasksSince,
-    TasksCalls,
-    TasksEarlierCalls,
-    TasksLaterCalls,
-    TasksCallsUnavailable,
+    TasksTranscript,
+    TasksEarlierTurns,
+    TasksLaterTurns,
+    TasksTranscriptUnavailable,
+    TasksBrief,
+    TasksFromDeployment,
     TasksNow,
     TasksClockSeconds,
     TasksResultPending,
@@ -2611,7 +2613,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3187;
+const PHRASES: u32 = 3189;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2647,10 +2649,10 @@ const PHRASES: u32 = 3187;
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
-const SEGMENTS: u32 = 5970;
+const SEGMENTS: u32 = 5974;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73805;
-const ALL: [Word; 2423] = [
+const ENGLISH_BYTES: u32 = 73842;
+const ALL: [Word; 2425] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3823,10 +3825,12 @@ const ALL: [Word; 2423] = [
     Word::TasksDeadline,
     Word::TasksNotAvailable,
     Word::TasksSince,
-    Word::TasksCalls,
-    Word::TasksEarlierCalls,
-    Word::TasksLaterCalls,
-    Word::TasksCallsUnavailable,
+    Word::TasksTranscript,
+    Word::TasksEarlierTurns,
+    Word::TasksLaterTurns,
+    Word::TasksTranscriptUnavailable,
+    Word::TasksBrief,
+    Word::TasksFromDeployment,
     Word::TasksNow,
     Word::TasksClockSeconds,
     Word::TasksResultPending,
@@ -6300,10 +6304,12 @@ impl Word {
             Self::TasksDeadline => 11070,
             Self::TasksNotAvailable => 11071,
             Self::TasksSince => 11072,
-            Self::TasksCalls => 11073,
-            Self::TasksEarlierCalls => 11074,
-            Self::TasksLaterCalls => 11075,
-            Self::TasksCallsUnavailable => 11076,
+            Self::TasksTranscript => 11110,
+            Self::TasksEarlierTurns => 11111,
+            Self::TasksLaterTurns => 11112,
+            Self::TasksTranscriptUnavailable => 11113,
+            Self::TasksBrief => 11114,
+            Self::TasksFromDeployment => 11115,
             Self::TasksNow => 11077,
             Self::TasksClockSeconds => 11078,
             Self::TasksResultPending => 11079,
@@ -9259,10 +9265,12 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksDeadline => (&[b"Deadline"], &[]),
         Word::TasksNotAvailable => (&[b"Unavailable"], &[]),
         Word::TasksSince => (&[b"", b" since ", b""], &[Name, Name]),
-        Word::TasksCalls => (&[b"Calls, as each turn commits"], &[]),
-        Word::TasksEarlierCalls => (&[b"Earlier calls"], &[]),
-        Word::TasksLaterCalls => (&[b"Later calls"], &[]),
-        Word::TasksCallsUnavailable => (&[b"Could not read the calls."], &[]),
+        Word::TasksTranscript => (&[b"Transcript, as each turn commits"], &[]),
+        Word::TasksEarlierTurns => (&[b"Earlier turns"], &[]),
+        Word::TasksLaterTurns => (&[b"Later turns"], &[]),
+        Word::TasksTranscriptUnavailable => (&[b"Could not read the transcript."], &[]),
+        Word::TasksBrief => (&[b"Brief"], &[]),
+        Word::TasksFromDeployment => (&[b"Deployment of project ", b""], &[Number]),
         Word::TasksNow => (&[b"now \xc2\xb7 ", b""], &[Name]),
         Word::TasksClockSeconds => (&[b"", b":", b""], &[Name, Name]),
         Word::TasksResultPending => (&[b"Once it ends: its result, or why it failed."], &[]),
