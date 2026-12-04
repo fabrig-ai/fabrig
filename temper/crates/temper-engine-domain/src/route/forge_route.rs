@@ -2121,6 +2121,25 @@ struct ClaimJudgement {
     taken: bool,
 }
 
+fn offered_answer(domain: &Domain, task: u64) -> bool {
+    let Some(change) = domain.forge.change(task) else { return false };
+    if change.questions.route == forge_change::Route::None {
+        return false;
+    }
+    let Some(question) = change.questions.open.first() else { return false };
+    let Some(row) = domain.forge.procedure_context(task) else { return false };
+    let Some(offered) = row.procedure_offered else { return false };
+    for word in &row.inbox {
+        let tasks::MessageKind::Answer { .. } = word.kind else { continue };
+        if word.number <= offered
+            && temper_engine_domain_translate::change_relay::answer_word(question, row.requester, word).is_some()
+        {
+            return true;
+        }
+    }
+    false
+}
+
 #[expect(clippy::too_many_lines, reason = "one exhaustive connector output translation")]
 fn outputs_judging(
     domain: &mut Domain,
@@ -3056,6 +3075,23 @@ fn outputs_judging(
                         if let Some(entry) = entry
                             && let Some(evidence) = evidence
                         {
+                            if domain.forge.offered_step(task).is_some() && offered_answer(domain, task) {
+                                // An effect-only step cannot carry relay operations. Use this
+                                // offer for the answer and reconsider the effect on the next step.
+                                domain.work.push(Work::Forge(forge::Event::VetoChange {
+                                    task,
+                                    entry,
+                                    prior: evidence.prior,
+                                    leaves_queue: false,
+                                }));
+                                change_decision(
+                                    domain,
+                                    env,
+                                    task,
+                                    forge_change::Decision::Wait { until: Some(env.wall) },
+                                );
+                                continue;
+                            }
                             match describe_change_effect(domain, env, task, effect, &evidence) {
                                 Some(description) => {
                                     let Some((_, _, step)) = domain.forge.offered_step(task) else {

@@ -1,24 +1,13 @@
 //! A goal's design delivery (temper/docs/design/domain/agent/README.md, 5 and 7;
 //! domain/forge/branches.md, 3) uses the repository's checks (domain/worker/checkouts.md).
-use super::{Key, World, call, engine, tasks};
+use super::{World, call};
 use skein_fake_forge_domain::Observation;
 use skein_fake_llm_domain::api::{Part, Script};
-use temper_engine_domain::Record;
 use temper_fake_checkout::git::Remote;
 
 const README: &[u8] = b"# app\n";
 const EDITED: &[u8] = b"# app\nGoal design\n";
 const REPORT: &str = "The design landed in the goal branch.";
-
-fn config(seed: u64) -> engine::Config {
-    let mut config = super::agreement::config(seed);
-    config.core.defaults.charters[0].policy.modify = true;
-    // The fixture starts the goal through the chat request; give it a finite report contract.
-    let flags = &mut config.core.defaults.templates[0].flags;
-    flags.ended_by = tasks::EndedBy::Result;
-    flags.conversation = false;
-    config
-}
 
 fn delivery(passes: bool) -> World {
     let turns = vec![
@@ -27,9 +16,10 @@ fn delivery(passes: bool) -> World {
         call(b"deliver", br#"{"fields":{"title":"Design","body":"Write the goal design."}}"#),
         call(b"finish", &serde_json::to_vec(&serde_json::json!({"report":REPORT})).expect("report JSON")),
     ];
-    let script = Script { cue: b"Help the person with their work.".as_slice().into(), turns: turns.into() };
-    let mut world = World::configured_with(925, script, true, config);
-    world.goal_branch = true;
+    let script = Script { cue: b"You run one goal.".as_slice().into(), turns: turns.into() };
+    let mut world = World::configured_with(925, script, true, super::agreement::config);
+    world.work_start.entry = Some(super::work_start::work(b"goal", b"Deliver the design", 300));
+    world.lanes[0].process.held_query = Some(4);
     world.forge.advance(b"org/repo", b"main", b"README.md", README);
     world.forge.advance(b"org/repo", b"main", b".temper/hooks/deliver", b"#!checks\nsrc/lib.rs 43\n");
     if passes {
@@ -38,25 +28,26 @@ fn delivery(passes: bool) -> World {
     world
 }
 
+fn await_feedback(world: &mut World) {
+    for _ in 0..super::STEPS {
+        world.tick();
+        if world.lanes[0].process.model_held() {
+            return;
+        }
+    }
+    panic!("the delivery's reply did not reach the designer");
+}
+
 #[test]
 fn a_design_delivery_runs_the_repository_deliver_hook_before_pushing() {
     let mut world = delivery(true);
     let main = world.forge.branch(b"org/repo", b"main").expect("landing branch before the goal runs");
     assert_eq!(world.forge.tree(main).get(b"README.md".as_slice()), Some(&README.to_vec()));
-    world.run();
+    await_feedback(&mut world);
 
     let task = world.assignment().task;
-    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(ended)))) =
-        world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task))))
-    else {
-        panic!("the goal ended");
-    };
-    assert_eq!(
-        ended.phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: REPORT.as_bytes().into() }))
-    );
-    let goal_branch = format!("temper/{}/g{task}", ended.project).into_bytes();
-    let run_prefix = format!("temper/{}/r", ended.project).into_bytes();
+    let goal_branch = format!("temper/1/g{task}").into_bytes();
+    let run_prefix = b"temper/1/r".to_vec();
     // The forge keeps every drained write, including a branch created and later deleted.
     assert!(
         !world.forge.observations().iter().any(|observation| matches!(
@@ -111,12 +102,17 @@ fn a_design_delivery_runs_the_repository_deliver_hook_before_pushing() {
         }
     }
     assert!(delivered, "the model received its goal branch's delivery receipt");
+    world.lanes[0].process.release_model();
+    world.run();
+    assert!(matches!(world.agent().answer(), super::run::Answer::Accepted {
+        outcome: super::run::outcome::Declared::Report(report), ..
+    } if report.text.as_ref() == REPORT.as_bytes()));
 }
 
 #[test]
 fn a_red_repository_deliver_hook_refuses_a_design_delivery() {
     let mut world = delivery(false);
-    world.run();
+    await_feedback(&mut world);
     assert_eq!(world.agent().checked(), [false], "the repository's red check ran");
     assert!(world.agent().delivery_submissions().is_empty(), "a red deliver hook prevents the push");
     let repository = &world.assignment().workspace.repositories[0];

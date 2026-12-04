@@ -1,5 +1,5 @@
 //! A turn landing's prepare job through both domains (temper/docs/design/domain/landing-prepare.md, 1.4).
-use super::{Duration, Key, Script, VecDeque, World, call, engine, host, link, merge_job, tasks, worker};
+use super::{Duration, Key, VecDeque, World, engine, host, link, merge_job, tasks, worker};
 use temper_engine_domain_forge::{LandingRow, Stored, commit_text, history::What};
 use temper_engine_domain_forge_change::{State, Way};
 use temper_engine_domain_forge_landing::Member;
@@ -76,25 +76,32 @@ impl World {
     /// A turn landing whose two independent producers write the same file differently.
     #[must_use]
     pub fn prepare_job(seed: u64, exit: MergeExit) -> Self {
-        let goal = Script {
-            cue: b"Help the person with their work.".as_slice().into(),
-            turns: Box::new([
-                call(b"change", br#"{"changes":[{"words":"Write the first FILE","landing":"main"},{"words":"Write the second FILE","landing":"main"}]}"#),
-                call(b"wait", b"{}"),
-            ]),
-        };
-        let mut world = Self::configured_limits(seed, goal.clone(), true, config, |limits| limits.fleet.slots = 1);
+        use super::work_start as ways;
+        let files = [FILE.to_vec()];
+        let first = merge_job::producer(&files, "first\n");
+        let mut world = Self::configured_limits(seed, first.clone(), true, config, |limits| limits.fleet.slots = 1);
+        world.work_start.entry = Some(ways::work(b"change", b"Write the first FILE", 200));
+        let change =
+            ways::unreviewed_change().replace("ci = true, up_to_date = true", "ci = false, up_to_date = false");
+        ways::project_ways(&mut world, b"offer = ['change']\n", &[("change", &change)]);
         world.forge.advance(REMOTE, b"main", HookKind::Merge.path(), merge_job::COMMAND);
         world.forge.advance(REMOTE, b"main", CONFIG_PATH, CONFIG);
-        let files = [FILE.to_vec()];
-        world.scripts =
-            VecDeque::from([goal, merge_job::producer(&files, "first\n"), merge_job::producer(&files, "second\n")]);
+        world.scripts = VecDeque::from([first, merge_job::producer(&files, "second\n")]);
         world.prepare_job = Some(Story { exit, prefixes: None, request: None });
         world
     }
 
     /// Give the train both ready changes, observe the prepared round, then read the landing's report and history.
     pub fn run_prepare_job(&mut self) -> PreparedRound {
+        for _ in 0..super::STEPS {
+            if self.party.last_task.is_some() {
+                break;
+            }
+            self.tick();
+        }
+        assert_eq!(self.party.last_task, Some(1));
+        let sign_in = self.party.sign_in.expect("signed in");
+        self.start_application(sign_in, [44; 16], super::work_start::work(b"change", b"Write the second FILE", 200));
         self.wait_for_ready_producers();
         self.root.hold_landings(false);
         let until = self.landing_patience();
@@ -135,7 +142,12 @@ impl World {
             .values()
             .filter_map(|record| match record {
                 engine::Record::Forge { row } => match row.as_ref() {
-                    Stored::HistoryEvent(event) if event.change == members[1].change => Some(event.what.clone()),
+                    Stored::HistoryEvent(event)
+                        if event.change == members[1].change
+                            && event.landing.is_some_and(|round| round.task == landing) =>
+                    {
+                        Some(event.what.clone())
+                    }
                     _ => None,
                 },
                 engine::Record::Core(_) => None,
@@ -190,6 +202,11 @@ impl World {
         assert!(spec.command.is_empty(), "temper's own prepare");
         let request: serde_json::Value = serde_json::from_slice(&spec.request).expect("engine's prepare request");
         let members = request["members"].as_array().expect("requested members");
+        if members.len() == 1 && self.prepare_job.as_ref().expect("prepare story").prefixes.is_some() {
+            // A member left by the tested round can enter another round before its report is read.
+            self.lanes[0].worker_events.push_back(event);
+            return;
+        }
         let [first, second] = members.as_slice() else { panic!("the prepare has two members: {members:?}") };
         let prefixes =
             [first, second].map(|member| member["prefix"].as_str().expect("prefix branch").as_bytes().to_vec());
@@ -238,7 +255,9 @@ impl World {
                 let head = commit_text(&head.raw());
                 let base = commit_text(&base.raw());
                 let request = serde_json::json!({"version":1,"head":core::str::from_utf8(&head).expect("head hex"),"base":core::str::from_utf8(&base).expect("base hex")});
-                assert!(story.request.replace(request).is_none(), "only the second member runs the hook");
+                if story.request.is_none() {
+                    story.request = Some(request);
+                }
                 let conflicts = disk.tree(&[gitdir.as_slice(), b"/temper-conflicts"].concat());
                 assert_eq!(conflicts.values().map(Vec::as_slice).collect::<Vec<_>>(), [FILE]);
                 let exit = match story.exit {

@@ -14,14 +14,15 @@ impl World {
     #[must_use]
     pub fn parked_edits(seed: u64, moved_path: &[u8], script: Script) -> Self {
         let goal = Script {
-            cue: b"Help the person with their work.".as_slice().into(),
+            cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([
-                call(b"change", br#"{"changes":[{"words":"Make edits and keep saved work","landing":"goal","questions":"up"},{"words":"Advance the goal","landing":"goal"}]}"#),
+                call(b"start", br#"{"batch":[{"recipe":"waiting","words":"Make edits and keep saved work","questions":"up"},{"recipe":"change","words":"Advance the goal"}]}"#),
                 call(b"wait", b"{}"),
             ]),
         };
         let mut world = Self::configured_with(seed, goal.clone(), true, questioning_config);
-        world.goal_branch = true;
+        super::questioning_way(&mut world);
+        world.work_start.entry = Some(super::work_start::work(b"goal", b"Run the goal and its changes.", 600));
         let write = serde_json::to_vec(&serde_json::json!({
             "path": std::str::from_utf8(moved_path).expect("fixture path"),
             "content": "goal moved\n",
@@ -42,12 +43,13 @@ impl World {
     pub fn continue_parked_edits(&mut self, files: &[(&[u8], &[u8])]) {
         self.until_producer_answer(0);
         assert!(matches!(self.agent().answer(), run::Answer::Parked { .. }));
+        let mut attempt = self.assignment().attempt;
         let branch = self.assignment().workspace.repositories[0].push.clone().expect("producer push branch");
         let first = self.forge.branch(b"org/repo", &branch).expect("first delivery exists");
         let base = self.reviewed_change().base.clone();
         let goal = self.advance_goal_for_producer(&base);
         let mut starts = Vec::new();
-        for _ in 0..RESUMES {
+        for resume in 0..RESUMES {
             let until = self.landing_patience();
             loop {
                 let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(CHANGE)));
@@ -59,11 +61,10 @@ impl World {
                     break;
                 }
             }
-            let attempt = self.assignment().attempt;
             let spawns = self.observed.spawns;
             self.answer_producer_question();
-            let until = self.landing_patience();
-            while self.landing_tick(until) {
+            for _ in 0..super::STEPS {
+                self.tick();
                 if self.assignment().task == PRODUCER
                     && self.assignment().attempt > attempt
                     && self.observed.spawns > spawns
@@ -72,7 +73,25 @@ impl World {
                     break;
                 }
             }
-            assert_eq!(self.assignment().task, PRODUCER, "the same producer resumes");
+            if self.assignment().task != PRODUCER {
+                let prompt = self.agent().prompts().last().expect("goal prompt");
+                let outputs: Vec<_> = prompt
+                    .messages
+                    .iter()
+                    .flat_map(|m| &m.parts)
+                    .filter_map(|part| {
+                        if let skein_fake_llm_domain::api::Part::ToolOutput { output, .. } = part {
+                            Some(String::from_utf8_lossy(output))
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                panic!(
+                    "the producer must resume after answer {resume}: {outputs:?}; {:?}",
+                    self.store.change(CHANGE).map(|row| row.change.state)
+                );
+            }
             let repository = &self.assignment().workspace.repositories[0];
             starts.push((
                 repository.start.clone(),
@@ -102,6 +121,7 @@ impl World {
                 return;
             }
             assert!(matches!(self.agent().answer(), run::Answer::Parked { .. }));
+            attempt = self.assignment().attempt;
             self.run();
         }
         panic!("the producer did not finish after its questions");

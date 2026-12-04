@@ -27,32 +27,29 @@ pub(super) fn continuing(world: &World, task: u64) -> bool {
 
 pub(super) fn assigned(world: &mut World, assignment: &engine::Assignment) -> Script {
     if continuing(world, assignment.task) {
-        return Script { cue: Box::default(), turns: Box::default() };
+        return Script { cue: Box::default(), turns: Box::new([call(b"wait", b"{}")]) };
     }
     let waiting_for_room = world.defer_branch_load(assignment.task);
     let row = test_access::core(world.root.test_engine()).tasks.task(assignment.task).expect("assigned task");
     let words = String::from_utf8_lossy(&row.spec.words);
-    if words.starts_with("@chat:questions@") {
-        return Script { cue: b"@chat:questions@".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) };
-    }
     for goal in &world.workload().goals {
-        if words.starts_with(&format!("@chat:{}@", goal.name)) {
-            return Script {
-                cue: format!("@chat:{}@", goal.name).into_bytes().into(),
-                turns: Box::new([
-                    turn(b"goal", &json!({"words":format!("{} Implement the train goal.", goal_cue(goal))})),
-                    call(b"wait", b"{}"),
-                ]),
-            };
-        }
         if words.starts_with(&goal_cue(goal)) {
-            let changes: Vec<_> = goal.changes.iter().map(|change| {
-                // The person's amendment adds already-landed cross-goal
-                // dependencies; this call can name only the goal's own delegates.
-                let after: Vec<_> = change.after.iter().filter(|name| goal.changes.iter().any(|change| &change.name == *name)).map(|name| json!(name)).collect();
-                json!({"words":format!("{} Write this change's files.", change_cue(change)),
-                    "name":change.name,"landing":if goal.train { "main" } else { "goal" },"after":after,"questions":"up"})
-            }).collect();
+            let changes: Vec<_> = goal
+                .changes
+                .iter()
+                .map(|change| {
+                    // The person's amendment adds already-landed cross-goal
+                    // dependencies; this call can name only the goal's own delegates.
+                    let after: Vec<_> = change
+                        .after
+                        .iter()
+                        .filter(|name| goal.changes.iter().any(|change| &change.name == *name))
+                        .map(|name| json!(name))
+                        .collect();
+                    json!({"words":format!("{} Write this change's files.", change_cue(change)),
+                    "name":change.name,"after":after,"questions":"up"})
+                })
+                .collect();
             let mut turns = Vec::new();
             let person = match goal.party {
                 super::Party::First => 1,
@@ -67,11 +64,7 @@ pub(super) fn assigned(world: &mut World, assignment: &engine::Assignment) -> Sc
             if goal.train {
                 turns.push(person_task(person, &format!("@latch:{}@ Release the ready train.", goal.name)));
             }
-            turns.extend([
-                turn(b"change", &json!({"changes":changes})),
-                call(b"wait", b"{}"),
-                turn(b"finish", &json!({"report":format!("{} complete", goal.name)})),
-            ]);
+            turns.extend([turn(b"start", &json!({"batch":changes})), call(b"wait", b"{}")]);
             return Script { cue: goal_cue(goal).into_bytes().into(), turns: turns.into() };
         }
         for change in &goal.changes {

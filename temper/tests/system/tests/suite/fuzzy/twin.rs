@@ -146,3 +146,56 @@ pub(super) fn hex(commit: u64) -> String {
         hex
     })
 }
+
+/// Replay the legacy takes with the work entrance and goal tools this build offers.
+pub(super) fn ways_tape(tape: &mut serde_json::Value) {
+    use serde_json::json;
+    let rows = tape["cued"].as_array_mut().expect("recording cues");
+    let chat = &mut rows[0];
+    assert_eq!(chat["cue"], "## Replying");
+    chat["cue"] = "Work with your person on the code in your own copy.".into();
+    let turns = chat["turns"].as_array_mut().expect("chat turns");
+    let first = &mut turns[0]["lines"][0];
+    assert_eq!(first["call"], "goal");
+    let words = first["arguments"]["words"].take();
+    *first = json!({"call":"deliver","arguments":{"fields":{"way":"goal","title":"Add CSV export","body":words}}});
+    // The person's accept makes goal 2, rather than a delegate tool result naming it.
+    let lines = turns[2]["lines"].as_array_mut().expect("recorded chat lines");
+    if lines.first().is_some_and(|line| line["take"] == "WORK") {
+        lines.remove(0);
+        lines[0]["arguments"]["target"] = 2.into();
+    }
+    let goal = &mut rows[1];
+    assert_eq!(goal["cue"], "You are a goal: the work your person asked for");
+    goal["cue"] = "[This task: 2,".into();
+    for turn in goal["turns"].as_array_mut().expect("goal turns") {
+        for line in turn["lines"].as_array_mut().expect("goal lines") {
+            match line["call"].as_str() {
+                Some("change") => line["call"] = "start".into(),
+                Some("goal") if line["arguments"]["advisor"] == true => line["call"] = "start".into(),
+                Some("goal") => *line = json!({"call":"read_task","arguments":{"task":2}}),
+                _ => (),
+            }
+        }
+    }
+    if let Some(at) =
+        rows.iter().position(|row| row["cue"].as_str().is_some_and(|cue| cue.starts_with("You are an advisor:")))
+    {
+        let mut advisor = rows.remove(at);
+        advisor["cue"] = "[This task: 3,".into();
+        rows.insert(0, advisor);
+    }
+}
+
+pub(super) fn ask_chat(world: &mut World, key: u8, words: &[u8]) {
+    use jig_fake_parties::{Ask, Task};
+    let key_task = temper_engine_domain::Key::Core(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Live(1)));
+    let release = match world.store.rows.get(&key_task) {
+        Some(temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(
+            row,
+        )))) if matches!(row.phase, jig_domain_tasks::Phase::Held { .. }) => Some(row.revisions.hold),
+        _ => None,
+    };
+    world.act(Ask::Say { task: Task::Number(1), words: words.into(), release }, [key; 16]);
+    world.run();
+}

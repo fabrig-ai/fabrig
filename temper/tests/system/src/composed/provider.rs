@@ -23,16 +23,12 @@ impl Playback {
     /// Play the document with all of its cues, turn rules, takes and domain limits intact.
     #[must_use]
     pub fn new(document: &temper_fake::llm::Document, configuration: fixture::Configuration, seed: u64) -> Self {
-        // Carry stock tool descriptions and the saved conversation in each native request.
-        let mut limits = fixture::limits();
-        limits.client.request = 131_072;
-        limits.client.http.request = limits.client.request;
-        limits.client.http.send = 8192;
-        limits.client.input = 8192;
-        limits.stated.call_input_bytes = limits.client.input;
-        limits.history_bytes = u64::from(limits.client.request);
-        limits.rendered_result = 8192;
-        Self { configuration, peer: Peer::new(document.domain(seed), document.limits()), limits, stretch: None }
+        Self {
+            configuration,
+            peer: Peer::new(document.domain(seed), document.limits()),
+            limits: wire_limits(),
+            stretch: None,
+        }
     }
 
     /// Judge the drawn rounds at these zero-based positions in one producer's document.
@@ -41,6 +37,19 @@ impl Playback {
         self.stretch = Some((task, rounds));
         self
     }
+}
+
+/// Carry stock tool descriptions and the saved conversation in each native request.
+pub(super) fn wire_limits() -> smith_protocol_llm::Limits {
+    let mut limits = fixture::limits();
+    limits.client.request = 131_072;
+    limits.client.http.request = limits.client.request;
+    limits.client.http.send = 8192;
+    limits.client.input = 8192;
+    limits.stated.call_input_bytes = limits.client.input;
+    limits.history_bytes = u64::from(limits.client.request);
+    limits.rendered_result = 8192;
+    limits
 }
 
 /// Provider faces for composed runs; the wire is opt-in.
@@ -107,7 +116,7 @@ impl Provider {
         } else {
             Protocol::with_grant(
                 fixture::Dialect::OpenAi.configuration(),
-                fixture::limits(),
+                wire_limits(),
                 Box::new([script.clone()]),
                 settings.seed,
                 &settings.limits,

@@ -402,13 +402,13 @@ fn an_agreed_goals_earlier_wait_parks_and_resumes_with_stock_turns() {
 fn an_agreed_goals_repeated_delegation_receives_the_plan_refusal_then_asks_and_waits() {
     use skein_fake_llm_domain::api::Part;
     use temper_system_world::composed::call;
-    const REQUEST: &[u8] = br#"{"words":"Add CSV export to widget. Before anything is changed, have the work tell me its plan and wait for my go-ahead.","agree":true}"#;
+    const REQUEST: &[u8] = br#"{"words":"Add CSV export to widget."}"#;
     const REFUSAL: &[u8] =
         b"this work is to be agreed: ask your requester your plan with message, as a question, and wait";
     let mut script = plan_script(false);
     // The repeated goal call is the observed transcript; asking and waiting are the repair oracle.
     let mut turns = script.turns.into_vec();
-    turns.insert(0, call(b"goal", REQUEST));
+    turns.insert(0, call(b"start", REQUEST));
     script.turns = turns.into_boxed_slice();
     let mut world = World::agreed_goal(922, script);
     world.run();
@@ -483,9 +483,9 @@ fn agreed_goal_walk(seed: u64, reads: bool) {
     world.answer_goal(
         b"Go ahead. The CSV's first line must be the header fruit,count.",
         Script {
-            cue: b"Help the person with their work.".as_slice().into(),
+            cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([
-                call(b"change", br#"{"words":"Add export.csv containing fruit,count and a newline"}"#),
+                call(b"start", br#"{"words":"Add export.csv containing fruit,count and a newline"}"#),
                 call(b"wait", b"{}"),
                 call(b"finish", br#"{"report":"The agreed CSV export landed."}"#),
             ]),
@@ -524,7 +524,7 @@ fn assert_plan_reads(world: &World) {
 #[test]
 fn an_unfinished_review_is_retried_at_the_same_head() {
     let mut world = World::review_change(923, unfinished_review(), approve_review());
-    world.until_review_or_terminal(3);
+    world.until_review_or_terminal(0);
     let first = world.assignment().task;
     let head = review_started(&mut world);
     world.until_review_or_terminal(first);
@@ -546,7 +546,7 @@ fn an_unfinished_review_is_retried_at_the_same_head() {
 #[test]
 fn a_review_model_failure_is_retried_and_two_failures_hold_the_change() {
     let mut world = World::review_change(924, failed_review_model(), failed_review_model());
-    world.until_review_or_terminal(3);
+    world.until_review_or_terminal(0);
     let first = world.assignment().task;
     let head = review_started(&mut world);
     world.until_review_or_terminal(first);
@@ -576,7 +576,7 @@ fn assert_failed_review_hold(world: &World) {
         .filter(|row| {
             matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
-            if row.requester == tasks::Party::Task(2) && matches!(row.contract, tasks::Contract::Verdict { .. }))
+            if row.requester == tasks::Party::Task(world.reviewed_change().task) && matches!(row.contract, tasks::Contract::Verdict { .. }))
         })
         .count();
     assert_eq!(reviews, 2, "no third review");
@@ -593,7 +593,7 @@ fn assert_failed_review_hold(world: &World) {
     assert_eq!(world.reviewed_change().change.repairs, 0);
     assert!(world.reviewed_change().verdicts.is_empty());
     let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(change)))) =
-        world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(2))))
+        world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(world.reviewed_change().task))))
     else {
         panic!("held change")
     };

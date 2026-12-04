@@ -3,14 +3,28 @@
 //! temper/docs/design/domain/forge/change/README.md, 1.
 use super::{World, agreement, call, engine, fake, parties, tasks, text_script};
 use skein_fake_llm_domain::api::{Part, Script, Turn};
+#[cfg(test)]
+use temper_fake_checkout::git::Remote;
 
 #[cfg(test)]
 const REQUEST: &[u8] = b"Add the line \"Tier walk: first.\" to the end of README.md in widget.";
-#[cfg(test)]
-const PROHIBITION: &str =
-    "Repository changes must go through change; never implement them by writing your chat workspace.";
-#[cfg(test)]
-const COMPLETION: &str = "After calling change, say only that work started until the delegate reports.";
+const CUE: &[u8] = b"Work with your person on the code in your own copy.";
+fn report_way(world: &mut World) {
+    // These reporting stories observe only the check configured on the fake forge.
+    use super::work_start as ways;
+    ways::project_ways(world, b"offer = ['change']\n", &[("change", &ways::unreviewed_change())]);
+    world.forge.advance(
+        b"org/repo",
+        b"main",
+        b".temper/charters/chat.md",
+        include_bytes!("../../../../crates/temper-engine-service-stock/charters/chat.md"),
+    );
+}
+
+fn offer(title: &str, body: &str) -> Turn {
+    let input = serde_json::json!({"fields":{"title":title,"body":body,"way":"change"}});
+    call(b"deliver", input.to_string().as_bytes())
+}
 
 #[cfg(test)]
 fn chat(turns: Vec<Turn>) -> World {
@@ -18,9 +32,12 @@ fn chat(turns: Vec<Turn>) -> World {
 }
 
 fn requested_chat(turns: Vec<Turn>, request: &[u8]) -> World {
-    let script = Script { cue: b"Help the person with their work.".as_slice().into(), turns: turns.into_boxed_slice() };
-    let mut world = World::configured_with(923, script.clone(), true, agreement::config);
+    let script = Script { cue: CUE.into(), turns: turns.into_boxed_slice() };
+    let mut world =
+        World::configured_limits(923, script.clone(), true, agreement::config, |limits| limits.fleet.slots = 1);
+    report_way(&mut world);
     world.scripts.push_back(script);
+    world.work_start.entry = Some(super::work_start::chat(request));
     world.party = parties::Party::new(
         1,
         parties::Role::Owner,
@@ -38,7 +55,8 @@ fn finish_chat(world: &mut World) {
     for _ in 0..10000 {
         world.tick();
         if world.observed.gone == 1 {
-            assert!(matches!(world.agent().answer(), smith_domain_run::Answer::Parked { .. }));
+            let answer = world.agent().answer();
+            assert!(matches!(answer, smith_domain_run::Answer::Parked { .. }), "{answer:?}");
             return;
         }
     }
@@ -49,12 +67,18 @@ fn finish_chat(world: &mut World) {
 fn assert_prompt(world: &World) {
     let prompt = &world.agent().prompts()[0];
     let system = String::from_utf8_lossy(&prompt.system);
-    assert!(system.contains(PROHIBITION), "stock prompt must prohibit workspace-only repository edits");
-    assert!(system.contains(COMPLETION), "stock prompt must wait for the delegate's report");
-    assert!(prompt.messages.iter().flat_map(|message| &message.parts).any(|part| {
-        matches!(part, Part::Text { text } if text.windows(REQUEST.len()).any(|bytes| bytes == REQUEST))
-    }));
-    assert!(!world.assignment().run.policy.modify, "the stock chat inspects its workspace");
+    assert!(system.contains("Tell your person of an offer only as the delivery's answer names it"));
+    assert!(system.contains("You start nothing yourself."));
+    assert!(prompt.tools.iter().all(|tool| ![b"change".as_slice(), b"goal"].contains(&tool.name.as_ref())));
+    assert!(
+        skein_lib::bytes::find(&prompt.system, REQUEST).is_some()
+            || prompt
+                .messages
+                .iter()
+                .flat_map(|message| &message.parts)
+                .any(|part| { matches!(part, Part::Text { text } if skein_lib::bytes::find(text, REQUEST).is_some()) })
+    );
+    assert!(world.assignment().run.policy.modify, "the stock chat may edit its own copy");
 }
 
 #[cfg(test)]
@@ -67,68 +91,38 @@ fn assert_no_landing(world: &World) {
 }
 
 #[test]
-fn a_stock_chat_cannot_write_its_workspace_in_place_of_a_change() {
-    refused_workspace_change(b"write", br##"{"path":"README.md","content":"# widget\n\nTier walk: first.\n"}"##);
+fn a_stock_chat_write_does_not_change_main() {
+    copy_edit(b"write", br##"{"path":"README.md","content":"# widget\n\nTier walk: first.\n"}"##);
 }
 
 #[test]
-fn a_stock_chat_cannot_edit_its_workspace_in_place_of_a_change() {
-    refused_workspace_change(
+fn a_stock_chat_edit_does_not_change_main() {
+    copy_edit(
         b"edit",
         br#"{"path":"README.md","edits":[{"old":"The answer is 42.\n","new":"The answer is 42.\nTier walk: first.\n"}]}"#,
     );
 }
 
 #[cfg(test)]
-fn refused_workspace_change(tool: &[u8], arguments: &[u8]) {
-    // The system world is the lowest tier joining Smith tools, Open replies and durable change admission.
+fn copy_edit(tool: &[u8], arguments: &[u8]) {
     let mut turns =
         vec![call(b"list", br#"{"path":"."}"#), call(b"read", br#"{"path":"README.md"}"#), call(tool, arguments)];
-    // Scripted prose does not prove completion; the rail must reject the preceding tool call.
     turns.extend(text_script(b"Added \"Tier walk: first.\" to the end of README.md.").turns);
     let mut world = chat(turns);
     let head = world.forge.branch(b"org/repo", b"main").expect("main exists");
     finish_chat(&mut world);
     assert!(
-        world.agent().prompts().iter().all(|prompt| prompt
-            .tools
-            .iter()
-            .all(|tool| { ![b"write".as_slice(), b"edit", b"remove"].contains(&tool.name.as_ref()) })),
-        "modifying tools must not be offered"
-    );
-    assert_refused_tool(&world, tool);
-    assert!(world.agent().disk().files().values().any(|bytes| *bytes == b"The answer is 42.\n"));
-    assert!(
-        !world
+        world
             .agent()
             .disk()
             .files()
             .values()
-            .any(|bytes| bytes.windows(b"Tier walk: first.".len()).any(|line| line == b"Tier walk: first."))
+            .any(|bytes| { bytes.windows(b"Tier walk: first.".len()).any(|line| line == b"Tier walk: first.") }),
+        "the chat's copy contains the edit"
     );
-    assert!(world.agent().host_submissions().is_empty(), "workspace tools made no change call");
     assert_eq!(world.forge.branch(b"org/repo", b"main"), Some(head));
     assert_no_landing(&world);
     assert_prompt(&world);
-}
-
-#[cfg(test)]
-fn assert_refused_tool(world: &World, tool: &[u8]) {
-    let prompt = world.agent().prompts().last().expect("feedback reaches the next turn");
-    let parts = prompt.messages.iter().flat_map(|message| &message.parts).collect::<Vec<_>>();
-    let called = parts
-        .iter()
-        .find_map(|part| match part {
-            Part::ToolCall { id, name, .. } if name.as_ref() == tool => Some(id),
-            Part::Text { .. } | Part::ToolCall { .. } | Part::ToolOutput { .. } | Part::Opaque { .. } => None,
-        })
-        .expect("scripted modifying call");
-    assert!(
-        parts.iter().any(|part| matches!(part,
-            Part::ToolOutput { id, is_error: true, .. } if id == called
-        )),
-        "the attempted workspace modification must fail"
-    );
 }
 
 fn main_commit(world: &World) -> String {
@@ -145,21 +139,18 @@ fn main_commit(world: &World) -> String {
 fn started_change() -> (World, String) {
     let mut world = chat(Vec::new());
     let hex = main_commit(&world);
-    let words = format!("{} Read README.md at {hex}: The answer is 42.\\n", String::from_utf8_lossy(REQUEST));
+    let words = format!("{} Read README.md at {hex}: The answer is 42.\n", String::from_utf8_lossy(REQUEST));
     let turns = vec![
         call(b"read_forge", br#"{"what":"branch","branch":"main"}"#),
         call(
             b"read_forge",
             format!(r#"{{"what":"file","commit":"{hex}","path":"README.md","max_bytes":4096}}"#).as_bytes(),
         ),
-        call(b"change", format!(r#"{{"words":"{}"}}"#, words.replace('"', "\\\"")).as_bytes()),
-        text_script(b"I started the change.").turns[0].clone(),
+        offer("Add tier walk line", &words),
+        text_script(b"Offer 1 is ready for acceptance.").turns[0].clone(),
     ];
-    world.scripts = super::VecDeque::from([Script {
-        cue: b"Help the person with their work.".as_slice().into(),
-        turns: turns.into_boxed_slice(),
-    }]);
-    (world, words.replace("\\n", "\n"))
+    world.scripts = super::VecDeque::from([Script { cue: CUE.into(), turns: turns.into_boxed_slice() }]);
+    (world, words)
 }
 
 #[test]
@@ -168,19 +159,15 @@ fn a_stock_chat_reads_then_starts_a_durable_change_without_a_workspace_edit() {
     let head = world.forge.branch(b"org/repo", b"main").expect("main exists");
     finish_chat(&mut world);
     assert_prompt(&world);
-    let started = b"I started the change.";
+    let started = b"Offer 1 is ready for acceptance.";
     assert!(
         world.store.rows.values().any(|row| matches!(row,
             engine::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(turn)))
                 if turn.task == 1 && turn.transcript.windows(started.len()).any(|bytes| bytes == started)
         )),
-        "the started-only reply is durable"
+        "the offer reply is durable"
     );
     assert!(world.agent().disk().files().values().any(|bytes| *bytes == b"The answer is 42.\n"));
-    assert_eq!(
-        world.agent().host_submissions().iter().map(|call| call.tool.as_ref()).collect::<Vec<_>>(),
-        [b"change".as_slice()]
-    );
     let outputs = world
         .agent()
         .prompts()
@@ -200,10 +187,12 @@ fn a_stock_chat_reads_then_starts_a_durable_change_without_a_workspace_edit() {
             .iter()
             .any(|output| output.windows(b"The answer is 42.".len()).any(|bytes| bytes == b"The answer is 42."))
     );
+    assert_no_landing(&world);
+    assert_eq!(world.accept_offer(1, 200), 2);
     assert!(
         world.store.rows.values().any(|row| matches!(row,
             engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
-                if row.spec.words.as_ref() == words.as_bytes() && row.requester == tasks::Party::Task(1)
+                if skein_lib::bytes::find(&row.spec.words, words.as_bytes()).is_some() && row.requester == tasks::Party::Task(1)
                     && matches!(row.executor(), tasks::Executor::Procedure { code: 2, .. })
         )),
         "the change delegate and its read evidence are durable"
@@ -240,7 +229,19 @@ fn a_stock_chats_delegate_reports_the_landed_pull_and_merge_without_invented_che
     );
 }
 
+fn accept_change(world: &mut World) {
+    for _ in 0..super::STEPS {
+        if world.observed.gone != 0 {
+            break;
+        }
+        world.tick();
+    }
+    assert_eq!(world.observed.gone, 1, "the offering turn parked");
+    assert_eq!(world.accept_offer(1, 200), 2);
+}
+
 fn landing_report(world: &mut World) -> String {
+    accept_change(world);
     for _ in 0..10000 {
         if world.lanes[0].process.answered.is_some()
             && world.lanes[0].worker_events.is_empty()
@@ -262,12 +263,6 @@ fn landing_report(world: &mut World) -> String {
 }
 
 #[cfg(test)]
-const EXECUTION_RULES: [&str; 3] = [
-    "CI status cannot prove compilation, tests or execution, even if a producer could not compile or run.",
-    "Starter echo checks run no code.",
-    "Use result or forge evidence; else say unknown.",
-];
-#[cfg(test)]
 const FALSE_EXECUTION: &[u8] =
     b"The delegate said it couldn't compile or run anything itself, so the CI check is the only run of the code.";
 const UNAVAILABLE: &str = "Could not compile or run code: compilation and execution were unavailable.";
@@ -284,14 +279,15 @@ fn a_stock_chat_distinguishes_starter_ci_from_running_code() {
     let report = landing_report(&mut csv);
     assert!(report.contains(": build passed\n"), "{report}");
     let mut dark = requested_chat(Vec::new(), b"Add a dark theme to widget");
-    core::mem::swap(&mut dark.forge, &mut csv.forge);
-    dark.jump(csv.env.now.saturating_since(dark.env.now));
+    let head = csv.forge.branch(b"org/repo", b"main").expect("first change landed");
+    let files = csv.forge.tree(head);
+    dark.forge.advance(b"org/repo", b"main", b"export.csv", files.get(b"export.csv".as_slice()).expect("CSV file"));
     let mut dark =
         echo_change(dark, "Add a dark theme to widget", "theme.css", "body { color: white; background: black; }\\n");
     let report = landing_report(&mut dark);
     assert!(report.contains(UNAVAILABLE), "{report}");
     assert!(report.contains(": build passed\n"), "{report}");
-    assert!(report.contains("Landed: pull request #2 merged into main"), "{report}");
+    assert!(report.contains("Landed: pull request #1 merged into main"), "{report}");
     reporting_prompt(&mut dark);
     let head = dark.forge.branch(b"org/repo", b"main").expect("main");
     assert_eq!(
@@ -303,13 +299,9 @@ fn a_stock_chat_distinguishes_starter_ci_from_running_code() {
         Ok(fake::Answer::File(b"fruit,count\n".as_slice().into()))
     );
     let prompt = dark.agent().prompts().last().expect("reporting turn");
-    let system = String::from_utf8_lossy(&prompt.system);
     let evidence = evidence(&prompt.messages);
     assert!(evidence.contains(&report), "the reporting turn must receive the landed result: {evidence}");
     assert!(evidence.contains("starter check passed"), "the reporting turn retains the inspected echo workflow");
-    for rule in EXECUTION_RULES {
-        assert!(system.contains(rule), "reporting prompt must distinguish check status from execution: {rule}");
-    }
 }
 
 fn evidence(messages: &[skein_fake_llm_domain::api::Message]) -> String {
@@ -387,9 +379,9 @@ fn echo_change(mut world: World, request: &str, path: &str, content: &str) -> Wo
         world.forge.advance(b"org/repo", b"main", b".forgejo/workflows/ci.yml", ECHO_WORKFLOW);
     }
     let hex = main_commit(&world);
-    let first_reply = text_script(b"I started the change.").turns[0].clone();
+    let first_reply = text_script(b"Offer 1 is ready for acceptance.").turns[0].clone();
     let script = Script {
-        cue: b"Help the person with their work.".as_slice().into(),
+        cue: CUE.into(),
         turns: Box::new([
             call(b"read_forge", br#"{"what":"branch","branch":"main"}"#),
             call(
@@ -401,12 +393,9 @@ fn echo_change(mut world: World, request: &str, path: &str, content: &str) -> Wo
                 b"read_forge",
                 format!(r#"{{"what":"file","commit":"{hex}","path":"README.md","max_bytes":4096}}"#).as_bytes(),
             ),
-            call(
-                b"change",
-                format!(r#"{{"words":"{request}. README.md says The answer is 42. CI only echoes a message."}}"#)
-                    .as_bytes(),
-            ),
+            offer(request, "README.md says The answer is 42. CI only echoes a message."),
             first_reply,
+            text_script(b"The change landed.").turns[0].clone(),
         ]),
     };
     world.scripts = super::VecDeque::from([
@@ -447,7 +436,9 @@ fn every_composed_clock_move_visits_an_off_grid_stall_bound() {
         forge.grant(b"org/repo", 1, fake::Permission::Admin);
         forge.grant(b"org/repo", 7, fake::Permission::Read);
         world.forge = forge;
+        report_way(&mut world);
         let mut world = echo_change(world, "Add CSV export to widget", "export.csv", "fruit,count\\n");
+        accept_change(&mut world);
         let bound = loop {
             world.tick();
             if world.observed.gone >= 2
@@ -504,6 +495,6 @@ fn begin_reporting(world: &mut World, script: Script) {
             words: b"What landed and what ran?".as_slice().into(),
             release: None,
         },
-        [42; 16],
+        [43; 16],
     );
 }

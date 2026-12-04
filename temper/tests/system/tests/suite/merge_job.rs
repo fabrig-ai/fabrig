@@ -60,7 +60,7 @@ fn a_changes_merge_job_runs_on_its_worker() {
         }
         if delivers {
             assert_ne!(report.branch, report.head);
-            assert_eq!(report.parents, [report.head, report.base]);
+            assert_eq!(report.parents, [report.head, report.base], "{row:?}");
             for path in &files {
                 assert_eq!(report.tree.get(path.as_bytes()).map(Vec::as_slice), Some(b"settled\n".as_slice()));
             }

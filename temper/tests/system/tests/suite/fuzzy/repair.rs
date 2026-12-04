@@ -19,7 +19,7 @@ const CHANGE: u64 = 3;
 const PRODUCER: u64 = 4;
 const REPAIR: u64 = 5;
 const REVIEW: u64 = 6;
-const QUESTION: u64 = 1;
+const QUESTION: u64 = 2;
 const PULL: u64 = 2;
 const CHECK: &[u8] = b"/ check (pull_request)";
 const CHANGES: &[u8] = b"/ changes (pull_request)";
@@ -42,6 +42,7 @@ fn a_change_failing_ci_is_repaired_and_lands() {
     let before_finish = turns.len() - 1;
     assert_eq!(turns[before_finish]["lines"][0]["call"], "finish");
     turns.insert(before_finish, stretch);
+    super::twin::ways_tape(&mut tape);
     let bytes = serde_json::to_vec(&tape).expect("B1 with drawn rounds");
     let document = temper_fake::llm::Document::decode(&bytes).expect("B1 LLM document").with_strict(true);
     let end = before_finish + usize::try_from(stretches::ROUNDS).expect("stretch length");
@@ -64,14 +65,14 @@ fn a_change_failing_ci_is_repaired_and_lands() {
     let mut world =
         World::recorded_walk(SEED, playback, repository, review_rule(), words(&person, "request").as_bytes());
     let seed = world.branch(b"main");
-    assert_eq!(world.branches(), [b"main".to_vec()]);
+    let starting = world.forge_observations().len();
+    let branches = world.branches();
     world.run();
     check_waiting(&mut world, &person);
     assert_eq!(world.branch(b"main"), seed, "main stays at the seed until approval");
-    assert_eq!(world.branches(), [b"main".to_vec()]);
+    assert_eq!(world.branches(), branches);
     assert!(
-        world
-            .forge_observations()
+        world.forge_observations()[starting..]
             .iter()
             .all(|seen| !matches!(seen, Observation::Moved { .. } | Observation::Opened { kind: api::Kind::Pull, .. })),
         "no push or pull before approval"
@@ -80,6 +81,12 @@ fn a_change_failing_ci_is_repaired_and_lands() {
     world.answer_inbox_question(CHAT, QUESTION, words(&person, "answer").as_bytes());
     world.finish_goal();
     world.run();
+    for key in 62..65 {
+        if world.observed.queries.iter().any(|(task, _, query)| *task == CHAT && replies(query) == 4) {
+            break;
+        }
+        super::twin::ask_chat(&mut world, key, b"Which change landed?");
+    }
     check_agreement(&world, &person);
     let (first, repaired, merge) = check_ci(&mut world);
     check_repair(&mut world, first);
@@ -154,13 +161,13 @@ fn check_agreement(world: &World, person: &Value) {
     assert!(
         notice.find(words(person, "question")).expect("chat hears the question")
             < notice
-                .find("Person answered task 2's question 1 in their inbox; task 2 has the answer and does the work")
+                .find("Person answered task 2's question 2 in their inbox; task 2 has the answer and does the work")
                 .expect("chat hears the numbered answer notice")
     );
     let chat = calls(query(world, CHAT, 4));
-    let goals: Vec<_> = chat.iter().filter(|(name, _)| *name == "goal").collect();
-    assert_eq!(goals.len(), 1, "chat delegates one goal");
-    assert_eq!(goals[0].1["agree"], true, "the goal waits for agreement");
+    let goals: Vec<_> = chat.iter().filter(|(name, _)| *name == "deliver").collect();
+    assert_eq!(goals.len(), 1, "chat offers one goal");
+    assert_eq!(goals[0].1["fields"]["way"], "goal", "the offer names the goal way");
     assert_eq!(
         world.observed.queries.iter().filter(|(task, _, query)| *task == GOAL && replies(query) == 0).count(),
         1
@@ -172,11 +179,11 @@ fn check_agreement(world: &World, person: &Value) {
     let approved = query(world, GOAL, 5);
     let received = told(approved);
     assert!(
-        received.lines().any(|line| line == format!("1 answers question 1: {}", words(person, "answer"))),
+        received.lines().any(|line| line == format!("1 answers question 2: {}", words(person, "answer"))),
         "the exact answer reaches the goal: {received}"
     );
-    assert!(calls(approved).iter().all(|(name, _)| *name != "change"));
-    assert_eq!(calls(query(world, GOAL, 6)).iter().filter(|(name, _)| *name == "change").count(), 1);
+    assert!(calls(approved).iter().all(|(name, _)| *name != "start"));
+    assert_eq!(calls(query(world, GOAL, 6)).iter().filter(|(name, _)| *name == "start").count(), 1);
 }
 
 fn check_ci(world: &mut World) -> (u64, u64, u64) {
@@ -187,7 +194,9 @@ fn check_ci(world: &mut World) -> (u64, u64, u64) {
         .enumerate()
         .filter_map(|(at, record)| {
             let Observation::Moved { repository, branch, from, to, .. } = record else { return None };
-            (repository.as_ref() == REPOSITORY && branch.as_ref() != b"main").then_some((at, branch, *from, *to))
+            (repository.as_ref() == REPOSITORY
+                && ![b"main".as_slice(), b"temper/1/p1", b"temper/1/o1"].contains(&branch.as_ref()))
+            .then_some((at, branch, *from, *to))
         })
         .collect();
     let &[(pushed, branch, None, first), (pushed_repair, repaired_branch, Some(previous), repaired)] = moves.as_slice()

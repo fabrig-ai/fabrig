@@ -160,7 +160,7 @@ fn large_pull_review(seed: u64, bytes: usize) {
         ]),
     };
     let mut world = World::large_review_change(seed, bytes, review);
-    world.until_review_or_terminal(3);
+    world.until_review_or_terminal(0);
     let task = world.assignment().task;
     assert_eq!(world.assignment().charter, 4, "{:?}; {:?}", world.reviewed_change(), world.agent().answer());
     assert_eq!(world.pull_diff_bytes(), bytes);
@@ -195,7 +195,7 @@ fn large_pull_review(seed: u64, bytes: usize) {
     assert_eq!(verdict.head, head);
     assert_eq!(verdict.status, temper_engine_domain_forge_change::Status::Passed);
     assert!(world.reviewed_change().change.gate_failures.is_empty());
-    assert_eq!(world.observed.spawns, 3, "chat, producer and one admitted reviewer");
+    assert_eq!(world.observed.spawns, 2, "producer and one admitted reviewer");
 }
 
 fn assert_forge_reads(agent: &smith_agent_world::World<temper_system_world::composed::provider::Provider>) {

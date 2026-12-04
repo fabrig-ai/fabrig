@@ -22,14 +22,11 @@ const ADVISOR: u64 = 3;
 const CHANGE: u64 = 4;
 const PRODUCER: u64 = 5;
 const REVIEWER: u64 = 6;
-const QUESTION: u64 = 2;
+const QUESTION: u64 = 3;
 const CUES: [(u64, &str); 5] = [
-    (CHAT, "## Replying"),
-    (GOAL, "You are a goal: the work your person asked for"),
-    (
-        ADVISOR,
-        "You are an advisor: you read what your brief asks and report what you found; you change nothing and ask no one.",
-    ),
+    (CHAT, "Work with your person on the code in your own copy."),
+    (GOAL, "[This task: 2,"),
+    (ADVISOR, "[This task: 3,"),
     (PRODUCER, "Add CSV export to the widget in src/main.rs."),
     (REVIEWER, "Review this change at the named head"),
 ];
@@ -41,7 +38,10 @@ fn words<'a>(person: &'a Value, field: &str) -> &'a str {
 #[test]
 fn a_green_light_in_the_inbox_lets_the_change_land() {
     let person: Value = serde_json::from_slice(PERSON).expect("B0 person's script");
-    let document = temper_fake::llm::Document::decode(TAPE).expect("B0 LLM document").with_strict(true);
+    let mut tape: Value = serde_json::from_slice(TAPE).expect("B0 LLM tape");
+    super::twin::ways_tape(&mut tape);
+    let bytes = serde_json::to_vec(&tape).expect("ways tape");
+    let document = temper_fake::llm::Document::decode(&bytes).expect("B0 LLM document").with_strict(true);
     let playback = Playback::new(&document, Dialect::OpenAi.configuration(), SEED);
     let forge = temper_fake::forge::Document::decode(FORGE).expect("B0 forge document");
     let [widget] = forge.repositories() else { panic!("one widget repository") };
@@ -49,12 +49,15 @@ fn a_green_light_in_the_inbox_lets_the_change_land() {
     let mut world =
         World::recorded_walk(SEED, playback, repository, review_rule(), words(&person, "request").as_bytes());
     let seed = world.branch(b"main");
+    let starting = world.forge_observations().len();
+    let branches = world.branches();
     world.run();
+    super::twin::ask_chat(&mut world, 60, b"What plan did the goal give?");
     check_waiting(&mut world, &person);
     assert_eq!(world.branch(b"main"), seed, "main stays at the seed until approval");
-    assert_eq!(world.branches(), [b"main".to_vec()]);
+    assert_eq!(world.branches(), branches);
     assert!(
-        world.forge_observations().iter().all(|seen| !matches!(
+        world.forge_observations()[starting..].iter().all(|seen| !matches!(
             seen,
             Observation::Moved { .. } | Observation::Opened { kind: skein_fake_forge_domain::api::Kind::Pull, .. }
         )),
@@ -64,6 +67,10 @@ fn a_green_light_in_the_inbox_lets_the_change_land() {
     world.answer_inbox_question(CHAT, QUESTION, words(&person, "answer").as_bytes());
     world.finish_goal();
     world.run();
+    super::twin::ask_chat(&mut world, 61, b"Which change landed?");
+    if !world.observed.queries.iter().any(|(task, _, query)| *task == CHAT && replies(query) == 5) {
+        super::twin::ask_chat(&mut world, 62, b"Tell me what landed.");
+    }
     check_agents(&world, &person);
     check_landing(&mut world, checkpoint, &person);
     assert_eq!(world.task_overview(CHAT).chip.phase, PhaseLine::Active(tasks::Active::Idle));
@@ -128,14 +135,11 @@ fn check_waiting(world: &mut World, person: &Value) {
     let advisor = query(world, ADVISOR, 7);
     assert!(calls(advisor).iter().all(|(name, _)| matches!(*name, "list" | "read" | "finish")));
     assert!(heard_tool(advisor, "const TABLE"), "the advisor read the widget source");
-    assert!(heard_tool(query(world, GOAL, 4), "Message 2 sent"));
+    assert!(heard_tool(query(world, GOAL, 4), "Message 3 sent"));
     assert!(
-        !world
-            .observed
-            .queries
-            .iter()
-            .filter(|(task, _, _)| *task == GOAL)
-            .any(|(_, _, query)| { calls(query).iter().any(|(name, _)| *name == "change") }),
+        !world.observed.queries.iter().filter(|(task, _, _)| *task == GOAL).any(|(_, _, query)| {
+            calls(query).iter().any(|(name, args)| *name == "start" && args["advisor"] != true)
+        }),
         "the goal has not asked for a change"
     );
 }
@@ -159,9 +163,9 @@ fn check_agents(world: &World, person: &Value) {
     }
     let chat = query(world, CHAT, 5);
     let chat_calls = calls(chat);
-    let goals: Vec<_> = chat_calls.iter().filter(|(name, _)| *name == "goal").collect();
+    let goals: Vec<_> = chat_calls.iter().filter(|(name, _)| *name == "deliver").collect();
     assert_eq!(goals.len(), 1, "one agreed goal call");
-    assert_eq!(goals[0].1["agree"], true);
+    assert_eq!(goals[0].1["fields"]["way"], "goal");
     assert_eq!(
         world.observed.queries.iter().filter(|(task, _, query)| *task == GOAL && replies(query) == 0).count(),
         1
@@ -175,7 +179,7 @@ fn check_agents(world: &World, person: &Value) {
     let chat_words = told(query(world, CHAT, 4));
     let plan = chat_words.find(words(person, "question")).expect("chat hears the plan");
     let notice = chat_words
-        .find("Person answered task 2's question 2 in their inbox; task 2 has the answer and does the work")
+        .find("Person answered task 2's question 3 in their inbox; task 2 has the answer and does the work")
         .expect("chat hears the numbered answer notice");
     assert!(plan < notice);
     assert!(!told(chat).contains("Refused:"));
@@ -189,13 +193,16 @@ fn check_agents(world: &World, person: &Value) {
     assert_eq!(question.1["words"], words(person, "question"));
     let approved = query(world, GOAL, 5);
     assert!(
-        told(approved).lines().any(|line| line == format!("1 answers question 2: {}", words(person, "answer"))),
+        told(approved).lines().any(|line| line == format!("1 answers question 3: {}", words(person, "answer"))),
         "the goal hears the exact approval as the chat's answer: {}",
         told(approved)
     );
-    assert!(calls(approved).iter().all(|(name, _)| *name != "change"));
+    assert!(calls(approved).iter().all(|(name, args)| *name != "start" || args["advisor"] == true));
     assert!(heard_tool(query(world, GOAL, 6), "Delegated tasks: 4"));
-    assert_eq!(calls(query(world, GOAL, 7)).iter().filter(|(name, _)| *name == "change").count(), 1);
+    assert_eq!(
+        calls(query(world, GOAL, 7)).iter().filter(|(name, args)| *name == "start" && args["advisor"] != true).count(),
+        1
+    );
 }
 
 fn check_landing(world: &mut World, checkpoint: usize, person: &Value) {

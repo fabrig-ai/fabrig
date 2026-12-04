@@ -14,15 +14,29 @@ use smith_faults::{Retried, Runs};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn configuration(seed: u64) -> engine::Config {
-    let mut config = super::config(seed);
-    config.core.defaults.rules.ceiling.delegation.depth = 3;
-    let policy = &mut config.core.seed_projects[0].policy.policy;
-    policy.ceiling.delegation.depth = 3;
-    for role in &mut policy.roles {
-        role.authority.delegation.depth = 3;
-    }
+    let mut config = super::agreement::config(seed);
+    // The director and the held report both retain their prefixes across placements.
+    let goal = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 5).expect("goal charter");
+    goal.policy.resume = true;
     config
 }
+
+const REPORT_WAY: &str = r#"
+headline = "Report"
+start = "report"
+takes = ["words"]
+[tasks.report]
+executor = { agent = "goal" }
+contract = "report"
+"#;
+
+const REPORT_CHILDREN: &str = r#"
+wakes = ["results"]
+delegates = { child = {} }
+[tasks.child]
+executor = { agent = "goal" }
+contract = "report"
+"#;
 
 impl World {
     /// Delegate one report, whose first provider query meets the supplied account failure.
@@ -31,7 +45,10 @@ impl World {
         let director = Script {
             cue: b"@system".as_slice().into(),
             turns: Box::new([
-                call(b"delegate", br#"{"batch":[{"executor":{"kind":"agent","charter":1},"spec":{"words":"@held Retain this specification after the account resumes."},"contract":{"kind":"report","words":128},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":20},"notes":0}}]}"#),
+                call(
+                    b"start",
+                    br#"{"recipe":"child","words":"@held Retain this specification after the account resumes."}"#,
+                ),
                 call(b"wait", b"{}"),
                 call(b"finish", br#"{"report":"The held work reported."}"#),
             ]),
@@ -57,9 +74,9 @@ impl World {
             }]),
         };
         let mut world =
-            Self::configured_limits(seed, director.clone(), false, configuration, |limits| limits.tasks.depth = 3);
-        // Both reports are judged results; the director is not a conversation.
-        world.chat_flags.conversation = false;
+            Self::configured_limits(seed, director.clone(), true, configuration, |limits| limits.fleet.slots = 1);
+        super::work_start::goal_recipe(&mut world, &[REPORT_WAY, REPORT_CHILDREN].concat());
+        world.work_start.entry = Some(super::work_start::work(b"goal", b"@system Run the held account report.", 200));
         world.scripts = VecDeque::from([director, child]);
         world.account_generation = Some(1);
         world.lanes[0].worker_env.limits.reply_bytes = 8192;
@@ -230,7 +247,7 @@ struct Fault {
 
 fn config(seed: u64) -> engine::Config {
     // Account isolation needs the reporting charter, not the stock role catalogue.
-    let mut config = super::config(seed);
+    let mut config = super::agreement::config(seed);
     // Share the unchanged deployment allowance between two party pools.
     let share = config.core.defaults.rules.period_spend / 2;
     for project in &mut config.core.seed_projects {
@@ -259,7 +276,8 @@ impl World {
     /// Two independently funded parties, each with its own key account.
     #[must_use]
     pub fn two_accounts(seed: u64) -> Self {
-        let world = Self::configured_limits(seed, script(), false, config, |limits| {
+        let mut world = Self::configured_limits(seed, script(), true, config, |limits| {
+            limits.fleet.slots = 1;
             limits.accounts.accounts = ACCOUNT_COUNT;
             limits.accounts.holder_accounts = ACCOUNT_COUNT;
             limits.accounts.sign_ins = ACCOUNT_COUNT;
@@ -267,6 +285,7 @@ impl World {
             // Each account may contribute its binding and its credential.
             limits.fleet.grants = ACCOUNT_COUNT * 2;
         });
+        super::work_start::goal_recipe(&mut world, REPORT_WAY);
         Self::with_two_accounts(world)
     }
 
@@ -305,6 +324,7 @@ impl World {
             rows.into_iter().map(|row| engine::Record::Core(jig_domain_core::Record::Accounts(row))).collect(),
             erases,
         );
+        world.forge.grant(b"org/repo", 8, super::fake::Permission::Read);
         let mut holdings = match world
             .store
             .rows
@@ -367,20 +387,28 @@ impl World {
         world
     }
 
-    pub(super) fn account_goal(&self, ask: jig_domain_people::PartyIntent) -> jig_domain_people::PartyIntent {
-        if self.account_case.is_none() {
-            return ask;
-        }
-        walking_goal(ask)
+    pub(super) fn account_start(&self, words: &[u8]) -> Option<engine::Application> {
+        self.account_case.as_ref().map(|_| super::work_start::work(b"goal", words, 40))
     }
 
     pub(super) fn account_party(&mut self) {
-        if self.opened && self.adoption != super::Adoption::Pending {
+        if self.opened
+            && self.adoption == super::Adoption::Adopted
+            && self.root.project_temper_revision(1).is_some_and(|row| row.number != 0)
+        {
             let up = self.account_case.as_mut().and_then(|story| story.other.tick(self.env.now));
             if let Some(up) = up {
                 self.party_request(up);
             }
         }
+    }
+
+    pub(super) fn account_started(&mut self, to: u64, task: u64) -> bool {
+        if !(OTHER_REPLIES..OTHER_REPLIES + 100).contains(&to) {
+            return false;
+        }
+        self.account_case.as_mut().expect("second party").other.reply(to, parties::Reply::Started { task });
+        true
     }
 
     pub(super) fn account_reply(&mut self, to: Token, reply: &people::Reply) -> bool {
@@ -943,12 +971,4 @@ fn account(assignment: &engine::Assignment) -> u32 {
 
 fn run_name(assignment: &engine::Assignment) -> String {
     format!("{}:{}", assignment.task, assignment.attempt)
-}
-
-fn walking_goal(ask: jig_domain_people::PartyIntent) -> jig_domain_people::PartyIntent {
-    super::walking::goal_from(
-        ask,
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget: 40, priority: 1, deadline: None },
-    )
 }

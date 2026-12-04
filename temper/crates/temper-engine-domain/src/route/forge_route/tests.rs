@@ -3618,18 +3618,22 @@ fn live_amendment_step(
     super::append_change_replies(domain, env, task, super::ProcedureStep::new(super::StepEnd::Wait))
 }
 
-#[test]
-fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
+fn change_with_offered_answer() -> (super::Domain, skein_lib::Env<super::Limits>, u64) {
     use super::{forge, forge_change as change};
     const REQUESTER: u64 = 91;
     const QUESTION: u64 = 25;
     let (mut domain, mut env, task) =
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
-    env.limits.tasks.batch = 1;
     // One retained answer fits beside the delegate's reserved result.
-    env.limits.tasks.inbox_bytes += u32::try_from(b"Use the path.".len()).unwrap();
+    env.limits.tasks.inbox_bytes = env.limits.tasks.inbox_bytes.saturating_add(13);
     env.wall = skein_lib::Wall::from_nanos(2_000_000_000);
-    let mut row = task_change_row(task, Some(7));
+    env.limits.authority.segments = 8;
+    let mut repository = adopted(1);
+    repository.project = test_access::core(&domain.engine).tasks.task(task).unwrap().project;
+    domain.forge.restore_begin(env.wall);
+    restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
+    let mut row = task_change_row(task, None);
+    row.repository = adopted(1).provider;
     row.questions.route = change::Route::Up;
     row.questions.open = Box::new([change::Open {
         asker: LIVE_DELEGATE,
@@ -3639,7 +3643,6 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         person: None,
         stands: change::Stands::Asked,
     }]);
-    domain.forge.restore_begin(env.wall);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     let mut record = test_access::core(&domain.engine).tasks.task(task).unwrap().clone();
     let mut asker = record.clone();
@@ -3667,6 +3670,54 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
     task_event(&mut domain, &env, tasks::Event::WakeProcedure { task });
     offer_fixture_procedure(&mut domain, task);
     assert_eq!(test_access::core(&domain.engine).tasks.restore_failure(), None);
+    (domain, env, task)
+}
+
+#[test]
+fn an_open_effect_does_not_consume_the_changes_answer() {
+    use super::{Work, forge, forge_change};
+    let (mut domain, env, task) = change_with_offered_answer();
+    let prior = domain.forge.change(task).expect("waiting change").change.clone();
+    let evidence = passed_evidence(prior, SHA1, SHA1);
+    assert!(super::describe_change_effect(&domain, &env, task, forge_change::Effect::Open, &evidence).is_some());
+    forge_request(
+        &mut domain,
+        &env,
+        forge::Request::ChangeDecision {
+            task,
+            decision: forge_change::Decision::Effect(forge_change::Effect::Open),
+            entry: Some(11),
+            evidence: Some(evidence),
+            close_at: None,
+            close_refusal: None,
+        },
+    );
+    let mut relayed = false;
+    while let Some(work) = domain.work.pop() {
+        if let Work::Connector(_, Up::Procedures(procedures::Up::Step { decision, .. })) = work {
+            assert_eq!(
+                decision.ops.as_ref(),
+                [Op::Message {
+                    task: LIVE_DELEGATE,
+                    kind: tasks::MessageKind::Answer { question: 17 },
+                    words: b"Use the path.".as_slice().into(),
+                }]
+            );
+            relayed = true;
+        } else if let Work::Connector(_, Up::Effects(effects::Up::Start { .. })) = work {
+            panic!("the effect alone would consume the offered answer");
+        }
+    }
+    assert!(relayed, "the offered step must send the answer to the producer");
+}
+
+#[test]
+fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
+    use super::forge_change as change;
+    const REQUESTER: u64 = 91;
+    const QUESTION: u64 = 25;
+    let (mut domain, mut env, task) = change_with_offered_answer();
+    env.limits.tasks.batch = 1;
     let mut decision = super::ProcedureStep::new(super::StepEnd::Wait);
     decision.ops = Box::new([Op::Message {
         task: LIVE_DELEGATE,

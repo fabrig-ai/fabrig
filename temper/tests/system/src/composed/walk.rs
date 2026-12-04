@@ -29,6 +29,26 @@ pub(super) struct Party {
     pub(super) tree_closed: bool,
 }
 
+const WALK_WAY: &str = r#"
+headline = "Plan and implement"
+start = "goal"
+takes = ["words"]
+[tasks.goal]
+executor = { agent = "goal" }
+contract = "report"
+tracked = true
+wakes = ["words", "questions", "results"]
+delegates = { change = {} }
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = []
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+"#;
+
 impl World {
     /// Replay a checked document across the stock chat, agreed goal and reviewed change.
     #[must_use]
@@ -45,6 +65,8 @@ impl World {
         let party = temper_engine_domain_forge::user_key(binding.number, person);
         let mut config = agreement::config_with_result_bytes(seed, RESULT_BYTES);
         config.core.settings.resume_bytes = 131_072;
+        let goal = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 5).expect("goal charter");
+        goal.policy.resume = true;
         config.kinds_stock = engine::landing_stock(&[rule], &skein_lib::Map::with_capacity(0), 2, 4);
         config.core.owners[0].identity = party.clone();
         config.forge.writers[0] = skein_forge_client::Writer { forge: binding.number, author: binding.user };
@@ -65,6 +87,27 @@ impl World {
         world.repository_name = name;
         world.walk = Some(Party { adoption, repository, tree: None, tree_closed: false });
         world.playback = Some(playback);
+        super::work_start::project_ways(
+            &mut world,
+            br#"offer = ['goal']
+[chat]
+executor = { agent = "chat" }
+contract = "report"
+holds = ["copy"]
+conversation = true
+wakes = ["words"]
+"#,
+            &[("goal", WALK_WAY)],
+        );
+        world.forge.advance(
+            &world.repository_name,
+            b"main",
+            b".temper/charters/chat.md",
+            include_bytes!("../../../../crates/temper-engine-service-stock/charters/chat.md"),
+        );
+        world.work_start.entry = Some(super::work_start::chat(request));
+        world.run();
+        assert_eq!(world.accept_offer(1, 200), 2);
         world
     }
 
