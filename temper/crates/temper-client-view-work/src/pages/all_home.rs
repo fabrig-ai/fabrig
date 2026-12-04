@@ -204,12 +204,7 @@ fn intro(b: &mut Builder, facts: &all_home::Facts, brief: bool, w: &Words, times
         Some(at) => Some(at.as_nanos()),
         None => None,
     };
-    let mut kicker = home::kicker(w, previous, times);
-    if let Some(away) = intro.away {
-        let since = w.turn_clock(away.since);
-        let off = w.turn_clock(away.off);
-        kicker = w.say(Word::AllHomeAway, &[Hole::Name(kicker), Hole::Name(since), Hole::Name(off)]);
-    }
+    let kicker = home::kicker(w, previous, times);
     let landed = landed(w, &intro.landed, times);
     let needs = home::needs_sentence(w, intro.needs, b"");
     let (headline, tick) = crate::shared::all_home_headline(w, facts, times.now);

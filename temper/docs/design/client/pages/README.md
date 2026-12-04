@@ -48,7 +48,7 @@ few seconds; what they find unchanged moves nothing.
 ## 8. Documents
 
 - `address-contracts.md`: the pages' addresses, watches, reads and acts.
-- `shared-behaviour.md`: task titles, Away and terminal approval across pages.
+- `shared-behaviour.md`: task titles and terminal approval across pages.
 - `needs-you.md`: the browser's needs and Only you.
 - `needs-you-terminal.md`: the terminal inbox and its cards.
 - `needs-you-tell.md`: filing a person's words through Tell temper.

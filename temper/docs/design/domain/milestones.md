@@ -173,7 +173,7 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
   question under Needs you as any; their answer reaches the goal as its
   requester's.
 - **`decided`** judges for the maker: the person a goal's `decided`
-  reads Away for and writes its row under is, for a goal whose requester
+  reads the dial of and writes its row under is, for a goal whose requester
   is a milestone, the milestone's requester where that is a person
   (`forge/attention.md`, section 5, *The caller's person*), as it is a
   chat's person for a goal the chat calls. Its Ask says to ask the requester with `message`, as for

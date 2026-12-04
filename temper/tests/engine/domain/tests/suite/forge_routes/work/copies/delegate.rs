@@ -1166,7 +1166,7 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
     decided::assert_feedback(
         &answer,
         &format!(
-            "Ask: implementation asks your person, even when away. Your suggestion Small waits beside question {question} for your person."
+            "Ask: implementation asks your person, whatever their dial. Your suggestion Small waits beside question {question} for your person."
         ),
         false,
     );

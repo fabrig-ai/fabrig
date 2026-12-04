@@ -47,7 +47,7 @@ fn hand_it_over_takes_its_drawn_stops() {
     assert_eq!(path.stops[3].opens, Opens::Gate { number: 1, charter: 4 });
     assert_eq!(path.stops[3].step, Step::Review);
 
-    decided::away(&mut world, true, None);
+    decided::set_dial(&mut world, forge_top::DialPosition::HandsOff);
     let producer = producer_for(&mut world, change);
     let answer = world.scripted_call(&producer, 103, decided::tool(Kind::Implementation));
     assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: None, feedback: None });

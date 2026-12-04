@@ -1,4 +1,4 @@
-//! Away and decision families (temper/docs/design/protocol/store.md, 2).
+//! Dial and decision families (temper/docs/design/protocol/store.md, 2).
 use super::w;
 use crate::Undecodable;
 use alloc::boxed::Box;
@@ -6,11 +6,11 @@ use skein_codec::Record;
 use skein_lib::{List, Reader, Wall, Writer};
 use temper_engine_domain_forge_vocabulary as d;
 
-pub(super) fn encode_away(row: &d::Away) -> w::Away {
-    crate::generated::store::away_to_record(row)
+pub(super) fn encode_dial(row: &d::Dial) -> w::Dial {
+    crate::generated::store::dial_to_record(row)
 }
-pub(super) fn decode_away(row: w::Away) -> d::Away {
-    crate::generated::store::away_to_domain(row)
+pub(super) fn decode_dial(row: w::Dial) -> d::Dial {
+    crate::generated::store::dial_to_domain(row)
 }
 pub(super) fn encode_decided(row: &d::Decided) -> w::Decided {
     let mut options = List::with_capacity(u32::try_from(row.options.len()).expect("bounded options"));

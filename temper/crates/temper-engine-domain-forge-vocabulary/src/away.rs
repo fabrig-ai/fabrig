@@ -1,9 +1,10 @@
-//! Away spells and decisions (temper/docs/design/domain/forge/attention.md, 4, 5).
+//! Dials and decisions (temper/docs/design/domain/forge/attention.md, 4, 5).
 use alloc::boxed::Box;
 use skein_lib::Wall;
+pub use temper_protocol_reaches::Dial as DialPosition;
 use temper_protocol_reaches::{Kind, Reach};
 
-pub const AWAY_SUBJECT: u64 = 1 << 60;
+pub const DIAL_SUBJECT: u64 = 1 << 60;
 pub const DECIDED_DAY_NS: u64 = 86_400_000_000_000;
 pub const DECIDED_KEPT_NS: u64 = 604_800_000_000_000;
 pub const DECISIONS_SHOWN: usize = 128;
@@ -16,24 +17,10 @@ pub fn decided_subject(project: u32) -> u64 {
     (1 << 62) | (1 << 35) | u64::from(project)
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Away {
+pub struct Dial {
     pub party: u64,
     pub project: u32,
-    pub since: Wall,
-    pub until: Option<Wall>,
-    pub landed: u64,
-    pub off: Option<Wall>,
-    pub main: u64,
-}
-impl Away {
-    #[must_use]
-    pub fn on_at(&self, wall: Wall) -> bool {
-        self.off.is_none()
-            && match self.until {
-                Some(until) => until > wall,
-                None => true,
-            }
-    }
+    pub position: DialPosition,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Decided {
@@ -127,8 +114,8 @@ pub struct DecidedCall {
     pub answers: Option<u64>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum SetAwayAnswer {
-    Away,
+pub enum SetDialAnswer {
+    Dial,
     TooLarge,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -173,8 +160,8 @@ pub struct AskedView {
     pub suggestion: Option<Suggestion>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct AwaysView {
-    pub rows: Box<[Away]>,
+pub struct DialsView {
+    pub rows: Box<[Dial]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecisionsView {

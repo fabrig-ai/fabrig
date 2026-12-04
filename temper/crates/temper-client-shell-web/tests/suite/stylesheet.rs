@@ -207,7 +207,6 @@ fn each_phone_target_stands_44_pixels() {
     }
     for target in [
         "#app > .temper-rail .temper-projects > summary",
-        "#app > .temper-rail > .temper-away-chip::after",
         "#app > .temper-rail > .temper-night-switch::after",
         "#app > .temper-top > .temper-night-switch::after",
         "#app > .temper-tabbar > a",

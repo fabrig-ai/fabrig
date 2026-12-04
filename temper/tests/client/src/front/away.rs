@@ -1,17 +1,54 @@
 //! Away and a goal's host call share the roots (temper/docs/design/testing/checks.md, 3).
 use super::{Joint, client, engine_limits, fixtures, walking};
+use jig_client_kit::harness::ClientId;
 use jig_domain_people as people;
-use skein_lib::{Duration, Wall};
+use skein_lib::{Duration, Token, Wall};
+use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain as engine;
+use temper_engine_domain_forge::DialPosition;
 use temper_engine_domain_world::store::Store;
 
 impl Joint {
-    /// Sessions span the next 08:00 on the world's clock; goals remain offered.
+    /// Change the signed-in person’s engine row without going through a page.
+    pub fn set_dial(&mut self, client: ClientId, project: u32, position: &w::ReachDial, key: u8) {
+        let sign_in = self.transport.sign_in(client).expect("signed-in fixture client");
+        let reply = Token::new(u64::from(key));
+        let position = match position {
+            w::ReachDial::HandsOn => DialPosition::HandsOn,
+            w::ReachDial::AsSet => DialPosition::AsSet,
+            w::ReachDial::HandsOff => DialPosition::HandsOff,
+        };
+        fixtures::work_ways::send_application(
+            &mut self.engine,
+            project,
+            sign_in,
+            reply,
+            [key; 16],
+            [key; 32],
+            engine::Application::SetDial { project, position },
+        );
+        for _ in 0..200 {
+            self.engine.advance(true);
+            if let Some(answer) = fixtures::work_ways::application_answer(&self.engine, reply) {
+                assert!(
+                    matches!(
+                        answer,
+                        engine::ApplicationAnswer::SetDial(temper_engine_domain_forge::SetDialAnswer::Dial)
+                    ),
+                    "SetDial answer: {answer:?}"
+                );
+                return;
+            }
+        }
+        panic!("SetDial did not answer");
+    }
+
+    /// The people and role acts run alongside a goal's judgement.
     #[must_use]
     pub fn with_away_people(seed: u64, limits: client::Limits) -> Self {
         let mut bounds = engine_limits();
         bounds.people.sign_in_lifetime = Duration::from_secs(24 * 60 * 60);
-        // The goal, membership, two Home entries and switch acts retain distinct replies.
+        // The goal, membership, two Home entries and setting requests retain distinct replies.
         bounds.people.requests = 17;
         bounds.authority.roles = 2;
         bounds.documents.executors = 2;

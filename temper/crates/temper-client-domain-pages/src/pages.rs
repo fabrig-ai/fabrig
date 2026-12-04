@@ -13,8 +13,6 @@ mod root;
 pub use root::{Parts, Root, Routing};
 pub mod accounts;
 mod activity;
-pub mod away;
-pub mod away_all;
 pub mod builders;
 pub mod calls;
 pub mod changes;
@@ -104,10 +102,9 @@ pub struct Pages {
     limit_settings: Box<limit_settings::State>,
     hand_area: Option<team::hand::Open>,
     decided: decided::Store,
-    away: Option<away::Pending>,
-    away_all: Option<away_all::Pending>,
-    overturns: away::Overturns,
-    away_focus: u64,
+    overturns: decided::Overturns,
+    dial_writes: how::DialWrites,
+    limits_focus: u64,
     address: Address,
     root_pending: bool,
     project: Option<u32>,
@@ -239,7 +236,11 @@ pub enum Act {
     },
     LimitSettings(limit_settings::Act),
     HandArea(team::hand::Act),
-    Away(away::Act),
+    Decided(decided::Act),
+    SetDial {
+        project: u32,
+        position: how::ReachDial,
+    },
     Models(models::Act),
     Builders(builders::Act),
     Remembered(remembered::Act),
@@ -428,10 +429,9 @@ impl Pages {
             needs: needs::Session::default(),
             limit_settings: Box::new(limit_settings::State::new()),
             hand_area: None,
-            away: None,
-            away_all: None,
-            overturns: away::Overturns::new(),
-            away_focus: 0,
+            overturns: decided::Overturns::new(),
+            dial_writes: how::DialWrites::new(),
+            limits_focus: 0,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
             root_pending: false,
             project: None,
@@ -831,7 +831,8 @@ fn step_with_approvals(
         | Event::Link { .. } => false,
     };
     match event {
-        Event::Act { act: Act::Away(_) } => {}
+        Event::Act { act: Act::Decided(_) } => {}
+        Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
         Event::Root => {
@@ -1772,7 +1773,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if pages.decided.told(&told, client, env.limits.forge, out) {
         return true;
     }
-    if away::told(pages, env, client, &told, out) {
+    if how::dial_told(pages, client, &told, env) || decided::overturn_told(pages, env, client, &told, out) {
         return true;
     }
     if let Some(members) = &mut pages.members
@@ -3001,7 +3002,8 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AmendAgain
         | Act::Switcher(_)
         | Act::ChatName(_)
-        | Act::Away(_)
+        | Act::Decided(_)
+        | Act::SetDial { .. }
         | Act::Terminal(_)
         | Act::Told(_)
         | Act::Remembered(_)
@@ -3326,7 +3328,8 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.tell = tell::Store::new();
             pages.tell_said = 0;
             team::hand::leave(pages, out);
-            pages.overturns = away::Overturns::new();
+            pages.overturns = decided::Overturns::new();
+            pages.dial_writes = how::DialWrites::new();
             pages.choice = choice::Draft::default();
             pages.switcher = switcher::Switcher::default();
             pages.chat_name = None;

@@ -60,6 +60,14 @@ pub enum Class {
     Wait,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum Dial {
+    HandsOn,
+    #[default]
+    AsSet,
+    HandsOff,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Subject {
     Kind(Kind),
@@ -116,7 +124,7 @@ pub struct Ask<'a> {
     pub kind: Kind,
     pub paths: &'a [Box<[u8]>],
     pub under: u8,
-    pub away: bool,
+    pub dial: Dial,
     pub always: bool,
 }
 
@@ -135,6 +143,6 @@ pub struct Reach {
     pub under: u8,
     pub sets: u8,
     pub matched: u8,
-    pub away: bool,
+    pub dial: Dial,
     pub words: Option<skein_lib::Name<WORDS_BYTES>>,
 }

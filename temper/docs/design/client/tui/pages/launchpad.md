@@ -368,7 +368,7 @@ its own launchpad (5, *Other projects' needs*):
 
 - *its reason,* under the head, a line of its own (`tui-why`): the
   prompt's `why`, "Reached you because it is an implementation choice,
-  which asks you unless you’re away." (`../../pages/needs-you.md`, 1, *Why it
+  which asks you unless your dial is hands-off." (`../../pages/needs-you.md`, 1, *Why it
   reached you*); left out where it has none, and drawn once its
   project's decided document answers;
 - *a question* the person may answer: as the chat's question

@@ -205,6 +205,7 @@ record CallRead stands for result
 record CallEffect { deadline via s::wall }
 enum ReachKind = temper_protocol_reaches::Kind
 enum ReachClass = temper_protocol_reaches::Class
+enum ReachDial = temper_protocol_reaches::Dial
 record ReachSet { name via temper_protocol_reaches::set_name }
 enum ReachReason = temper_protocol_reaches::Reason
 record Reach by hand
@@ -550,7 +551,7 @@ record StatusRunning = d::StatusRunning { since via s::wall }
 record ProjectFacts = d::ProjectFacts { last_landed via s::wall, last_main via s::wall, recent_main via s::wall slice }
 record PersonBrief = d::PersonBrief { unpaid via s::wall }
 record Looked = d::Looked { previous via s::wall, latest via s::wall, read via s::wall }
-record Away = d::Away { since via s::wall, until via s::wall, off via s::wall }
+record Dial = d::Dial
 record DecidedAnswer = d::DecisionAnswer
 record Suggestion = d::Suggestion { options slice }
 record Decided by hand

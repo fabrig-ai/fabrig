@@ -6,7 +6,6 @@ use skein_lib::Wall;
 
 /// What the rail's parts are decided from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(clippy::struct_excessive_bools, reason = "independent facts, one per rule")]
 pub struct Facts {
     pub projects: u32,
     pub needs: u32,
@@ -14,7 +13,6 @@ pub struct Facts {
     pub members: Option<u32>,
     pub standing_roles: Option<u32>,
     pub asking: bool,
-    pub away: bool,
     pub beginning: bool,
 }
 
@@ -30,7 +28,6 @@ pub struct Parts {
     pub team: bool,
     pub ask: bool,
     pub how: bool,
-    pub away: bool,
     pub new: New,
 }
 
@@ -59,7 +56,6 @@ pub fn parts(facts: &Facts) -> Parts {
         team: !facts.beginning && (members || standing_roles),
         ask: facts.asking,
         how: true,
-        away: facts.away,
         new: if facts.beginning { New::Hidden } else { New::Change },
     }
 }
@@ -144,7 +140,6 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         members: super::team::people(root, project),
         standing_roles: super::team::standing_roles(root, project),
         asking,
-        away: if across(root) { super::away_all::across(root, wall).shown } else { root.away_shown(project, wall) },
         beginning: super::home::beginning(root, project, wall),
     }
 }

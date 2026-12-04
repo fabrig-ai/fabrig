@@ -206,7 +206,7 @@ impl Limits {
             .max(temper_client_domain::forge::forges::ROWS.checked_mul(16)?.checked_add(152)?)
             // The menu feedback uses the ordinary text bound.
             .checked_add(40)?
-            // Away's Settings heading, summary, asking row, 27 checks, duration and refusal (5.13).
+            // What reaches you and its question routing row (client/pages/settings-workflow.md, 1).
             .checked_add(51)?
             // Each of Home's seven live decision rows can offer Overturn (3.5).
             .checked_add(7)?

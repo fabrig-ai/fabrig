@@ -477,7 +477,8 @@ impl Task {
             | Act::Project { .. }
             | Act::Switcher(_)
             | Act::ChatName(_)
-            | Act::Away(_)
+            | Act::Decided(_)
+            | Act::SetDial { .. }
             | Act::Terminal(_)
             | Act::Told(_)
             | Act::Remembered(_)
@@ -628,7 +629,8 @@ impl Task {
             | Act::Project { .. }
             | Act::Switcher(_)
             | Act::ChatName(_)
-            | Act::Away(_)
+            | Act::Decided(_)
+            | Act::SetDial { .. }
             | Act::Terminal(_)
             | Act::Told(_)
             | Act::Remembered(_)

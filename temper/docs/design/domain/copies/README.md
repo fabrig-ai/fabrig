@@ -280,7 +280,7 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   file may take (`../../protocol/way-file.md`, 2), with their source and
   revision as a way's, holding one recipe, `chat`, the resolved
   `[chat]`; its classes an empty `[reaches]`, so that every decision of
-  its own asks, even when away, as Pair's did. Its exits aren't in it:
+  its own asks, whatever the dial, as Pair's did. Its exits aren't in it:
   they are read at the project's newest revision whenever they are
   needed (`offers.md`, 2).
 - **`temper ctl task show TASK`** on a chat adds its copy: the ref and

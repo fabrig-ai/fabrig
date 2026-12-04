@@ -468,7 +468,7 @@ fn answer(outcome: &Outcome, limits: Limits) -> Option<Answer> {
         | w::Outcome::Handed
         | w::Outcome::Triaged(_)
         | w::Outcome::FindingRefused(_)
-        | w::Outcome::Away => None,
+        | w::Outcome::Dial => None,
     }
 }
 fn contains(ua: &[u8], part: &[u8]) -> bool {

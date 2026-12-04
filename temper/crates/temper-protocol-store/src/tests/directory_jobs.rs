@@ -81,7 +81,7 @@ const fn floor_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.
     let mut written = 0;
     while read < types.len() {
         if !after_floor(types[read].keys[0].from) {
-            kept[written] = types[read];
+            kept[written] = super::away_dial::previous_type(types[read]);
             written = written.checked_add(1).unwrap();
         }
         read = read.checked_add(1).unwrap();
@@ -190,6 +190,7 @@ fn the_four_id_jobs_open_floor_rows_before_deleted_repositories_are_read() {
             "test-ids-verification",
             "deleted-repository-forge-rows",
             super::jobs::LANDED_DRAFTS,
+            super::away_dial::JOB,
         ]
     );
     // The floor predates landing search by test, so its layout is derived, not written.
@@ -411,11 +412,16 @@ fn landed_drafts_job_erases_only_its_family_and_runs_once() {
     while let Some(event) = events.pop_front() {
         match event {
             Event::Job { owner, of: store::Owner::Application, job, page } => {
-                assert_eq!(&*job, LANDED_DRAFTS);
+                assert!(job.as_ref() == LANDED_DRAFTS || job.as_ref() == super::away_dial::JOB);
                 let answer = crate::jobs::page(&job, &page, &crate::jobs::Present::default(), &bounds);
                 events.extend(disk.request(&mut current, Request::Job { owner, answer }));
             }
             Event::Ran { of: store::Owner::Application, job, rows, counts, .. } => {
+                if job.as_ref() == super::away_dial::JOB {
+                    assert_eq!(rows, 0);
+                    assert_eq!(&*counts, [store::JobCount { name: "hands-off".into(), count: 0 }]);
+                    continue;
+                }
                 assert_eq!(&*job, LANDED_DRAFTS);
                 assert_eq!(rows, 2);
                 assert_eq!(&*counts, [store::JobCount { name: "dropped".into(), count: 2 }]);

@@ -158,10 +158,6 @@ fn intro(main: &[u8], project: &Project) {
     } else if project.status.writing {
         contains(main, "The status agent is writing your brief");
     }
-    if project.away {
-        contains(main, "While you were away");
-        contains(main, "5 pieces of work landed.");
-    }
     contains(main, "Landing: ");
     contains(main, "3 queued");
 }
@@ -281,15 +277,6 @@ fn home_opens_whole_on_a_project_with_chats_and_no_needs() {
         project.ended.clear();
         project.milestones.clear();
         project.ended_milestones.clear();
-        cold(&project, List::with_capacity(0), look_first).0
-    });
-}
-
-#[test]
-fn home_opens_whole_with_an_away_spell() {
-    both_look_orders(|bounded, look_first| {
-        let mut project = project(bounded);
-        project.away = true;
         cold(&project, List::with_capacity(0), look_first).0
     });
 }

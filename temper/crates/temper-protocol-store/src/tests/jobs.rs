@@ -447,6 +447,7 @@ fn declared_job_names_are_pinned() {
             "test-ids-verification",
             "deleted-repository-forge-rows",
             LANDED_DRAFTS,
+            "away-dial",
         ]
     );
 }

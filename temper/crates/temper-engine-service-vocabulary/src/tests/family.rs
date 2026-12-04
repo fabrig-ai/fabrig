@@ -1706,7 +1706,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::Try { .. }
                         | root::Application::Dismiss { .. }
                         | root::Application::Looked { .. }
-                        | root::Application::SetAway { .. }
+                        | root::Application::SetDial { .. }
                         | root::Application::AddDevice(_)
                         | root::Application::LinkAccount(_)
                         | root::Application::RemoveDevice { .. }
@@ -3829,13 +3829,13 @@ fn looked_and_status_translate_both_ways() {
             brief: brief.clone(),
             unpaid,
             main: 4,
-            last_main: away_wall(last_main),
+            last_main: optional_wall(last_main),
             seen_main: 1,
-            read: away_wall(read),
+            read: optional_wall(read),
             read_main: if read.is_some() { 2 } else { 0 },
             writing: writing_since.is_some(),
             recent_main: walls,
-            writing_since: away_wall(writing_since),
+            writing_since: optional_wall(writing_since),
             brief_deferred,
             previous,
             seen: 2,
@@ -4240,7 +4240,7 @@ fn away_family(exchange: kit::ToApplication) -> root::Event {
     )
     .unwrap()
 }
-fn away_request(request: w::Request) -> root::Application {
+fn dial_request(request: w::Request) -> root::Application {
     let requesting = w::Requesting { request };
     let root::Event::Party(root::PartyInput::Application { scope, reply_to, sign_in, key, digest, carried, request }) =
         away_family(exchange(wire::FORGE, wire::CLIENT_VERSION, wire::requesting(&requesting)))
@@ -4255,35 +4255,39 @@ fn away_request(request: w::Request) -> root::Application {
     assert_eq!(carried, None);
     request
 }
-fn away_wall(nanos: Option<u64>) -> Option<skein_lib::Wall> {
+fn optional_wall(nanos: Option<u64>) -> Option<skein_lib::Wall> {
     match nanos {
         Some(nanos) => Some(skein_lib::Wall::from_nanos(nanos)),
         None => None,
     }
 }
-fn away_answer(answer: Option<root::ApplicationAnswer>) -> w::Outcome {
+fn dial_answer(answer: Option<root::ApplicationAnswer>) -> w::Outcome {
     let jig = jig_protocol_config_fixtures::small().clients.wire;
     let bytes = family::answer(answer, &w::CEILINGS, &jig).unwrap();
     w::Answer::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap().outcome
 }
 #[test]
-fn set_away_reads_as_the_forges_event() {
+fn set_dial_reads_as_the_forges_event() {
     const PROJECT: u32 = 9; // Deliberately differs from the envelope's project 7.
-    for (on, until) in [(true, Some(123)), (false, None)] {
+    for (wire, position) in [
+        (w::ReachDial::HandsOn, forge::DialPosition::HandsOn),
+        (w::ReachDial::AsSet, forge::DialPosition::AsSet),
+        (w::ReachDial::HandsOff, forge::DialPosition::HandsOff),
+    ] {
         assert_eq!(
-            away_request(w::Request::SetAway(w::SetAway { project: PROJECT, on, until })),
-            root::Application::SetAway { project: PROJECT, on, until: away_wall(until) }
+            dial_request(w::Request::SetDial(w::SetDial { project: PROJECT, position: wire })),
+            root::Application::SetDial { project: PROJECT, position }
         );
     }
     for (answer, expected) in [
-        (Some(root::ApplicationAnswer::SetAway(forge::SetAwayAnswer::Away)), w::Outcome::Away),
+        (Some(root::ApplicationAnswer::SetDial(forge::SetDialAnswer::Dial)), w::Outcome::Dial),
         (
-            Some(root::ApplicationAnswer::SetAway(forge::SetAwayAnswer::TooLarge)),
+            Some(root::ApplicationAnswer::SetDial(forge::SetDialAnswer::TooLarge)),
             w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::TooLarge }),
         ),
         (None, w::Outcome::Unknown),
     ] {
-        assert_eq!(away_answer(answer), expected);
+        assert_eq!(dial_answer(answer), expected);
     }
 }
 #[test]
@@ -4291,7 +4295,7 @@ fn overturn_reads_as_the_forges_event() {
     const PROJECT: u32 = 9;
     const NUMBER: u32 = 12;
     assert_eq!(
-        away_request(w::Request::Overturn(w::Overturn { project: PROJECT, number: NUMBER })),
+        dial_request(w::Request::Overturn(w::Overturn { project: PROJECT, number: NUMBER })),
         root::Application::Overturn { project: PROJECT, number: NUMBER }
     );
     for (answer, expected) in [
@@ -4306,14 +4310,14 @@ fn overturn_reads_as_the_forges_event() {
         ),
         (None, w::Outcome::Unknown),
     ] {
-        assert_eq!(away_answer(answer), expected);
+        assert_eq!(dial_answer(answer), expected);
     }
 }
 #[test]
-fn away_and_decided_subjects_are_scoped() {
+fn dial_and_decided_subjects_are_scoped() {
     const PROJECT: u32 = 9;
     for (watch, scope, subject) in [
-        (w::Watch::Away, people::ApplicationScope::Own, forge::AWAY_SUBJECT),
+        (w::Watch::Dial, people::ApplicationScope::Own, forge::DIAL_SUBJECT),
         (
             w::Watch::Decided(w::DecidedSubject { project: PROJECT }),
             people::ApplicationScope::Project(PROJECT),
@@ -4340,29 +4344,28 @@ fn away_and_decided_subjects_are_scoped() {
     }
 }
 #[test]
-#[expect(clippy::too_many_lines, reason = "one table checks Away and both decision lists through the family encoder")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one table checks the dial and both decision lists through the family encoder"
+)]
 fn their_documents_encode() {
     const PROJECT: u32 = 9;
     const PARTY: u64 = 3;
     const REPAIR_GOAL: u64 = 47;
-    for (until, off) in [(None, None), (Some(22), Some(33))] {
-        let row = forge::Away {
-            party: PARTY,
-            project: PROJECT,
-            since: skein_lib::Wall::from_nanos(11),
-            until: away_wall(until),
-            landed: 4,
-            off: away_wall(off),
-            main: 2,
-        };
+    for (wire, position) in [
+        (w::ReachDial::HandsOn, forge::DialPosition::HandsOn),
+        (w::ReachDial::AsSet, forge::DialPosition::AsSet),
+        (w::ReachDial::HandsOff, forge::DialPosition::HandsOff),
+    ] {
+        let row = forge::Dial { party: PARTY, project: PROJECT, position };
         let bytes = family::document(
-            forge::Document::Aways(forge::AwaysView { rows: Box::new([row]) }),
+            forge::Document::Dials(forge::DialsView { rows: Box::new([row]) }),
             &fixtures::forge_table(&[]),
             &w::CEILINGS,
         )
         .unwrap();
-        let got = wire::decode_aways(&bytes, &w::CEILINGS).unwrap();
-        assert_eq!(got.rows.as_slice(), &[w::AwayRow { project: PROJECT, since: 11, until, landed: 4, off, main: 2 }]);
+        let got = wire::decode_dials(&bytes, &w::CEILINGS).unwrap();
+        assert_eq!(got.rows.as_slice(), &[w::DialRow { project: PROJECT, position: wire }]);
     }
     for (overturned, goal) in [(false, None), (true, Some(REPAIR_GOAL))] {
         let linked =
@@ -4392,7 +4395,7 @@ fn their_documents_encode() {
                 under: 2,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
                 words: skein_lib::Name::from_checked(words),
             },
             facts: Some(forge::DecidedTask {
@@ -4417,7 +4420,7 @@ fn their_documents_encode() {
                         under: 0,
                         sets: 0,
                         matched: 0,
-                        away: false,
+                        dial: temper_protocol_reaches::Dial::AsSet,
                         words: None,
                     },
                     answered: linked.clone(),
@@ -4460,7 +4463,7 @@ fn their_documents_encode() {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
                 words: None,
             })
         );
@@ -4483,7 +4486,7 @@ fn their_documents_encode() {
                     under: 2,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: w::ReachDial::AsSet,
                     words: words.as_slice().into(),
                 },
                 facts: Some(w::DecidedTask {
@@ -4497,9 +4500,9 @@ fn their_documents_encode() {
     }
     let forges = fixtures::forge_table(&[]);
     let bytes =
-        family::document(forge::Document::Aways(forge::AwaysView { rows: Box::new([]) }), &forges, &w::CEILINGS)
+        family::document(forge::Document::Dials(forge::DialsView { rows: Box::new([]) }), &forges, &w::CEILINGS)
             .unwrap();
-    assert!(wire::decode_aways(&bytes, &w::CEILINGS).unwrap().rows.is_empty());
+    assert!(wire::decode_dials(&bytes, &w::CEILINGS).unwrap().rows.is_empty());
     let bytes = family::document(
         forge::Document::Decisions(forge::DecisionsView {
             project: PROJECT,
@@ -4822,7 +4825,7 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
         ] {
             for area in [None, Some(b"tests".as_slice().into())] {
                 assert_eq!(
-                    away_request(w::Request::FileFinding(w::FileFinding {
+                    dial_request(w::Request::FileFinding(w::FileFinding {
                         project: 3,
                         kind: kind.clone(),
                         severity: severity.clone(),
@@ -4843,7 +4846,7 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
         }
     }
     assert_eq!(
-        away_request(w::Request::HandFinding(w::HandFinding {
+        dial_request(w::Request::HandFinding(w::HandFinding {
             project: 3,
             number: 27,
             area: b"tests".as_slice().into(),
@@ -4865,7 +4868,7 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
         ),
     ] {
         assert_eq!(
-            away_request(w::Request::TriageFinding(w::TriageFinding { project: 3, number: 27, act })),
+            dial_request(w::Request::TriageFinding(w::TriageFinding { project: 3, number: 27, act })),
             root::Application::TriageFinding(forge::TriageFinding { project: 3, number: 27, act: expected })
         );
     }
@@ -4875,7 +4878,7 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
 fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
     let more = List::from_boxed(Box::new([5, u32::MAX]));
     assert_eq!(
-        away_request(w::Request::TriageFinding(w::TriageFinding {
+        dial_request(w::Request::TriageFinding(w::TriageFinding {
             project: 2,
             number: 3,
             act: w::Triage::Repair(w::FindingRepair {
@@ -4902,7 +4905,7 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
         [(None, None), (Some(repeated(0x42, 20)), Some(sha1)), (Some(repeated(0x43, 32)), Some([0x43; 32]))]
     {
         assert_eq!(
-            away_request(w::Request::TriageFinding(w::TriageFinding {
+            dial_request(w::Request::TriageFinding(w::TriageFinding {
                 project: 2,
                 number: 3,
                 act: w::Triage::Blame(w::FindingBlameAct { landing, why: b"this landing".as_slice().into() }),
@@ -4930,7 +4933,7 @@ fn a_party_escalation_preserves_its_question_and_choices() {
         [(w::EscalateBecause::Class, forge::Because::Class), (w::EscalateBecause::Decision, forge::Because::Decision)]
     {
         assert_eq!(
-            away_request(w::Request::TriageFinding(w::TriageFinding {
+            dial_request(w::Request::TriageFinding(w::TriageFinding {
                 project: 2,
                 number: 4,
                 act: w::Triage::Escalate(w::Escalate {
@@ -4965,7 +4968,7 @@ fn a_party_escalation_preserves_its_question_and_choices() {
 #[test]
 fn triage_answers_name_the_escalation_not_a_goal() {
     assert_eq!(
-        away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Escalated(u64::MAX)))),
+        dial_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Escalated(u64::MAX)))),
         w::Outcome::Triaged(w::Triaged { goal: None, escalation: Some(u64::MAX) }),
     );
 }
@@ -4973,15 +4976,15 @@ fn triage_answers_name_the_escalation_not_a_goal() {
 #[test]
 fn triage_answers_keep_the_repair_goal_and_long_refusal_words() {
     assert_eq!(
-        away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Repaired(u64::MAX)))),
+        dial_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Repaired(u64::MAX)))),
         w::Outcome::Triaged(w::Triaged { goal: Some(u64::MAX), escalation: None })
     );
     assert_eq!(
-        away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged))),
+        dial_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged))),
         w::Outcome::Triaged(w::Triaged { goal: None, escalation: None })
     );
     assert_eq!(
-        away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(
+        dial_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(
             forge::FindingRefusal::Words(repeated(b'x', 1024))
         )))),
         w::Outcome::FindingRefused(w::FindingRefused {
@@ -5010,7 +5013,7 @@ fn findings_answers_preserve_each_refusal_and_its_owner() {
             w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }),
         ),
     ] {
-        assert_eq!(away_answer(Some(answer)), expected);
+        assert_eq!(dial_answer(Some(answer)), expected);
     }
     let mut names = List::with_capacity(16);
     for _ in 0_u32..16 {
@@ -5048,12 +5051,12 @@ fn findings_answers_preserve_each_refusal_and_its_owner() {
             root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(reason)),
         ] {
             assert_eq!(
-                away_answer(Some(answer)),
+                dial_answer(Some(answer)),
                 w::Outcome::FindingRefused(w::FindingRefused { reason: expected.clone() })
             );
         }
     }
-    assert_eq!(away_answer(None), w::Outcome::Unknown);
+    assert_eq!(dial_answer(None), w::Outcome::Unknown);
 }
 
 fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {

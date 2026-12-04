@@ -235,9 +235,10 @@
   nothing checks it. The forge judges it (`../forge/attention.md`,
   5 and 6): "Decided: carry on with TOOK." with a `Decided` row
   saved, or "Ask: REASON. HOW", REASON from its reach: "money always waits for your
-  person", "implementation asks your person, even when away",
-  "implementation asks your person while they are here", "changes to
-  NAME ask your person, even when away", NAME the set's name in
+  person", "implementation asks your person, whatever their dial",
+  "implementation asks your person unless their dial is hands-off",
+  "wording asks your person: their dial is hands-on", "changes to
+  NAME ask your person, whatever their dial", NAME the set's name in
   `.temper/ways.toml`, "your words say Asks: always", "your person's decided list is full for today" where the
   class decided and no row had room, and, for a caller with no person,
   "no person is asked through you". Named and decided

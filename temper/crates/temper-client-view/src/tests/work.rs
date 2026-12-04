@@ -74,7 +74,7 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let (mut root, me, _, _, _, _, _, inbox, _) = f::root_at_with_values(
+        let (mut root, me, _, _, _, _, _, inbox) = f::root_at_with_values(
             Address::Models { project: f::PROJECT },
             &limits(),
             b"Shop",

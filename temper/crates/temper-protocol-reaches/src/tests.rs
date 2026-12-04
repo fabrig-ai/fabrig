@@ -21,7 +21,7 @@ fn table(items: &[Item], sets: &[PathSet]) -> Classes {
     Classes { items: items.into(), sets: sets.into() }
 }
 fn ask(paths: &[Box<[u8]>]) -> Ask<'_> {
-    Ask { kind: Kind::Wording, paths, under: 0, away: false, always: false }
+    Ask { kind: Kind::Wording, paths, under: 0, dial: Dial::AsSet, always: false }
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn patterns_match_segments() {
 }
 
 #[test]
-fn stocks_and_away_follow_the_way() {
+fn stock_and_records_follow_the_way() {
     use temper_client_protocol_wire::v1;
     for classes in [
         Classes::default(),
@@ -186,10 +186,13 @@ fn stocks_and_away_follow_the_way() {
             under: 20,
             sets: 63,
             matched: 33,
-            away: true,
+            dial: Dial::HandsOff,
             words: None,
         };
-        assert_eq!(reach_from(&reach_record(&reach)), good.then_some(reach));
+        for dial in [Dial::HandsOn, Dial::AsSet, Dial::HandsOff] {
+            let reach = Reach { dial, ..reach };
+            assert_eq!(reach_from(&reach_record(&reach)), good.then_some(reach));
+        }
     }
 
     let expected = [
@@ -321,21 +324,25 @@ fn a_reach_round_trips_its_set_name_or_defaults_to_none() {
             under: 0,
             sets: 2,
             matched: 1,
-            away: true,
+            dial: Dial::HandsOff,
             words: None,
         };
-        let mut record = reach_record(&reach);
-        assert_eq!(reach_from(&record), Some(reach));
-        record.reason = v1::ReachReason::Set(v1::ReachSet { number: 2, name: spelling.into() });
-        let mut writer = skein_lib::Writer::new(usize::try_from(record.measure(&v1::CEILINGS).unwrap()).unwrap());
-        record.write(&v1::CEILINGS, &mut writer).unwrap();
-        let decoded = v1::Reach::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&writer.finish())).unwrap();
-        assert_eq!(reach_from(&decoded), Some(reach), "{spelling:?}");
+        for dial in [Dial::HandsOn, Dial::AsSet, Dial::HandsOff] {
+            let reach = Reach { dial, ..reach };
+            let mut record = reach_record(&reach);
+            assert_eq!(reach_from(&record), Some(reach));
+            record.reason = v1::ReachReason::Set(v1::ReachSet { number: 2, name: spelling.into() });
+            let mut writer = skein_lib::Writer::new(usize::try_from(record.measure(&v1::CEILINGS).unwrap()).unwrap());
+            record.write(&v1::CEILINGS, &mut writer).unwrap();
+            let decoded = v1::Reach::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&writer.finish())).unwrap();
+            assert_eq!(reach_from(&decoded), Some(reach), "{spelling:?}");
+        }
     }
 }
 
 #[test]
 fn judgement_uses_the_strictest_subject() {
+    assert_eq!(Dial::default(), Dial::AsSet);
     let paths: Box<[Box<[u8]>]> = [Box::from(b"src/a".as_slice())].into();
     let base = ask(&paths);
     let sets = [set(4, &[b"src/**", b"include/**"]), set(2, &[b"src/*"])];
@@ -343,31 +350,39 @@ fn judgement_uses_the_strictest_subject() {
     let mut rows = Vec::new();
     // Expected: class, reason, under, touched sets, matched patterns, decided.
     for class in [Class::Decide, Class::Ask, Class::MustAsk] {
-        for away in [false, true] {
+        for dial in [Dial::HandsOn, Dial::AsSet, Dial::HandsOff] {
             rows.push((
-                "kind class and away",
+                "kind class and dial",
                 table(&[own(Kind::Wording, class)], &[]),
-                Ask { away, ..base },
-                (class, Reason::Kind, 0, 0, 0, class == Class::Decide || (class == Class::Ask && away)),
+                Ask { dial, ..base },
+                (
+                    class,
+                    Reason::Kind,
+                    0,
+                    0,
+                    0,
+                    (class == Class::Decide && dial != Dial::HandsOn)
+                        || (class == Class::Ask && dial == Dial::HandsOff),
+                ),
             ));
         }
     }
     for kind in [Kind::Money, Kind::Irreversible, Kind::Rules, Kind::Other] {
-        for away in [false, true] {
+        for dial in [Dial::HandsOn, Dial::AsSet, Dial::HandsOff] {
             rows.push((
                 "fixed ignores unchecked item",
                 table(&[own(kind, Class::Decide)], &sets),
-                Ask { kind, away, ..base },
+                Ask { kind, dial, ..base },
                 (Class::Wait, Reason::Kind, 0, 10, 0, false),
             ));
         }
     }
-    for away in [false, true] {
+    for dial in [Dial::HandsOn, Dial::AsSet, Dial::HandsOff] {
         rows.push((
             "findings stock",
             Classes::stock(),
-            Ask { kind: Kind::Findings, paths: &[], away, ..base },
-            (Class::Ask, Reason::Kind, 0, 0, 0, away),
+            Ask { kind: Kind::Findings, paths: &[], dial, ..base },
+            (Class::Ask, Reason::Kind, 0, 0, 0, dial == Dial::HandsOff),
         ));
     }
     rows.extend([
@@ -449,7 +464,7 @@ fn judgement_uses_the_strictest_subject() {
         (
             "always lifts ask",
             table(&[own(Kind::Wording, Class::Ask)], &[]),
-            Ask { always: true, away: true, ..base },
+            Ask { always: true, dial: Dial::HandsOff, ..base },
             (Class::MustAsk, Reason::Always, 0, 0, 0, false),
         ),
         (
@@ -476,7 +491,7 @@ fn judgement_uses_the_strictest_subject() {
         let words = if under == 0 { None } else { skein_lib::Name::from_checked(b"safe") };
         assert_eq!(
             reach,
-            Reach { kind: ask.kind, class, reason, under, sets, matched, away: ask.away, words },
+            Reach { kind: ask.kind, class, reason, under, sets, matched, dial: ask.dial, words },
             "{name}"
         );
         assert_eq!(reach.decided(), decided, "{name}: decision");
