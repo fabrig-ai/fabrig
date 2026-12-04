@@ -1,6 +1,6 @@
 # theme: status
 
-2026-12-02. Where the tree's code lags or departs from [theme.md](theme.md).
+2026-12-04. Where the tree's code lags or departs from [theme.md](theme.md).
 
 - **Design departs:** 2, *Its headings*: the user's request of
   2026-12-02 asked for a token of the TUI's own, `tui-heading`, bold,

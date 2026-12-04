@@ -160,6 +160,8 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
         placeholder: fore(faint),
         active: Paint { back, ..Paint::NONE },
         heading: Paint { bold: true, ..Paint::NONE },
+        strong: Some(look::STRONG),
+        emphasis: Some(look::EMPHASIS),
         regions: Box::new([
             region(look::HEADER, Place::Top, Arrange::Lines, 1, None),
             region(look::HEADER_LINE, Place::Body, Arrange::Spread, 0, None),
@@ -188,6 +190,8 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option
     let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
     Box::new([
+        style(look::STRONG, bold),
+        style(look::EMPHASIS, Paint { italic: true, ..Paint::NONE }),
         style(look::TITLE, Paint { bold: true, ..fore(accent) }),
         style(look::HINT, fore(dim)),
         style(look::LIVE, fore(good)),

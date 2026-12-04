@@ -50,6 +50,8 @@ pub fn theme() -> Theme {
         placeholder: Paint { dim: true, ..Paint::NONE },
         active: BAND_PAINT,
         heading: Paint { bold: true, ..Paint::NONE },
+        strong: Some(OPTION),
+        emphasis: Some(BLUE),
         regions: Box::new([
             RegionLook {
                 region: TOP,

@@ -1,6 +1,6 @@
 use super::fixtures::{self, LIMITS};
-use crate::{Cell, Focus, Frame, Paint, Position, Size, render};
-use skein_ui::{Builder, EntryKind, Role, State, Tree};
+use crate::{Align, Cell, Focus, Frame, Paint, Position, Size, Theme, render};
+use skein_ui::{Builder, EntryKind, Role, State, Style, Tree};
 
 // The specification's frame sizes; the extra narrow case leaves only borders.
 const SIDE: Size = Size { columns: 60, rows: 16 };
@@ -119,6 +119,99 @@ fn body_headings_use_themes_paint_but_border_titles_do_not() {
          e: fore #0000FF back #202020 bold italic\n\
          no cursor\n",
     );
+}
+
+// Two focus columns, five run columns and one blank to expose a band or alignment.
+const INLINE: Size = Size { columns: 8, rows: 1 };
+const INLINE_BUTTON: &[u8] = b"Mixed";
+const INLINE_NODE_PAINT: Paint = Paint {
+    fore: fixtures::RED_PAINT.fore,
+    back: fixtures::REGION_PAINT.back,
+    dim: true,
+    underline: true,
+    ..Paint::NONE
+};
+
+fn inline_button() -> (Tree, Theme) {
+    use skein_ui::Run;
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    b.open(Role::Main);
+    b.region(fixtures::SIDE);
+    b.open(Role::Button);
+    b.name(INLINE_BUTTON);
+    b.bind(fixtures::binding());
+    b.style(fixtures::RUN);
+    b.open(Role::Text);
+    b.run(Run::Strong, b"S");
+    b.run(Run::Plain, b" p ");
+    b.run(Run::Emphasis, b"E");
+    b.close();
+    b.close();
+    b.close();
+    b.close();
+    let mut theme = fixtures::theme();
+    theme.base.underline = true;
+    theme.focus.fore = fixtures::BAND_PAINT.back;
+    for look in &mut theme.regions {
+        if look.region == fixtures::SIDE {
+            look.place = crate::Place::Body;
+            look.border = None;
+            look.pad = 0;
+        }
+    }
+    for look in &mut theme.styles {
+        if look.style == fixtures::RUN {
+            look.paint.fore = fixtures::RED_PAINT.fore;
+        }
+        if look.style == fixtures::OPTION {
+            look.paint.fore = fixtures::BLUE_PAINT.fore;
+            look.align = Align::End;
+            look.band = true;
+        }
+    }
+    (fixtures::finish(b), theme)
+}
+
+fn assert_inline_row(tree: &Tree, theme: &Theme, focused: bool, [node, strong, emphasis]: [Paint; 3]) {
+    let mut frame = Frame::new(INLINE);
+    let mut focus = Focus { node: focused.then_some(fixtures::id(tree, INLINE_BUTTON)), ..Focus::default() };
+    render(tree, theme, INLINE, &mut focus, &mut frame);
+    let expected = [
+        Cell { glyph: if focused { '>' } else { ' ' }, paint: node },
+        Cell { glyph: ' ', paint: node },
+        Cell { glyph: 'S', paint: strong },
+        Cell { glyph: ' ', paint: node },
+        Cell { glyph: 'p', paint: node },
+        Cell { glyph: ' ', paint: node },
+        Cell { glyph: 'E', paint: emphasis },
+        Cell { glyph: ' ', paint: Paint { underline: true, ..fixtures::REGION_PAINT } },
+    ];
+    assert_eq!(frame.row(0).expect("inline row exists"), expected, "focused={focused}");
+}
+
+#[test]
+fn inline_looks_paint_only_their_runs_beneath_focus() {
+    let (tree, theme) = inline_button();
+    let focused = Paint { fore: fixtures::BAND_PAINT.back, reverse: true, ..INLINE_NODE_PAINT };
+    for (has_focus, node, run_fore) in
+        [(false, INLINE_NODE_PAINT, fixtures::BLUE_PAINT.fore), (true, focused, focused.fore)]
+    {
+        let strong = Paint { fore: run_fore, bold: true, ..node };
+        let emphasis = Paint { fore: run_fore, italic: true, ..node };
+        assert_inline_row(&tree, &theme, has_focus, [node, strong, emphasis]);
+    }
+}
+
+#[test]
+fn unbound_inline_looks_leave_the_node_paint_alone() {
+    const MISSING: Style = Style { owner: fixtures::OWNER, token: 12 };
+    let (tree, mut theme) = inline_button();
+    for (strong, emphasis) in [(None, Some(MISSING)), (Some(MISSING), None)] {
+        theme.strong = strong;
+        theme.emphasis = emphasis;
+        assert_inline_row(&tree, &theme, false, [INLINE_NODE_PAINT; 3]);
+    }
 }
 
 #[test]

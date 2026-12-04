@@ -44,6 +44,8 @@ fn the_themes_are_valid_and_name_every_look() {
             assert!(theme.valid());
             assert_eq!(theme.placeholder, fore(faint));
             assert_eq!(theme.heading, Paint { bold: true, ..Paint::NONE });
+            assert_eq!(theme.strong, Some(look::STRONG));
+            assert_eq!(theme.emphasis, Some(look::EMPHASIS));
             assert_eq!(theme.glyphs, Glyphs { focus: '❯', mask: '•' });
             if theme.active != (Paint { back, ..Paint::NONE }) {
                 failures.push((scheme, "active")).unwrap();
@@ -98,6 +100,28 @@ fn the_themes_are_valid_and_name_every_look() {
             let dim_mark = Some(Mark { glyph: '▸', paint: fore(dim), gap: 1 });
             let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
             for (token, name, paint, align, band, mark, described, spaced, label) in [
+                (
+                    look::STRONG.token,
+                    "tui-strong",
+                    Paint { bold: true, ..Paint::NONE },
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
+                (
+                    look::EMPHASIS.token,
+                    "tui-emphasis",
+                    Paint { italic: true, ..Paint::NONE },
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
                 (0, "tui-title", Paint { bold: true, ..fore(accent) }, Align::Start, false, None, None, false, true),
                 (1, "tui-hint", fore(dim), Align::Start, false, None, None, false, true),
                 (2, "tui-live", fore(good), Align::Start, false, None, None, false, true),

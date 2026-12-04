@@ -6,7 +6,7 @@ mod table;
 mod words;
 
 use skein_lib::{List, Stack};
-use skein_ui::{Node, Role, State, Tree};
+use skein_ui::{Node, Role, Run, State, Tree};
 
 use crate::{Align, Arrange, Cell, Focus, Frame, Mark, Paint, Place, RegionLook, Size};
 use canvas::{Canvas, Viewport};
@@ -825,21 +825,19 @@ fn content_part(
             continue;
         }
         let node = tree.get(index).expect("content descendant exists");
-        let mut paint = info.get(index).expect("node information exists").paint;
-        if focused {
-            paint = theme.focus.over(paint);
-        }
         for run in &node.text {
             found = true;
-            match run.run {
-                skein_ui::Run::Code => {
-                    out.content(b"`", paint, focused, tree, info, frame);
-                    out.content(&run.text, paint, focused, tree, info, frame);
-                    out.content(b"`", paint, focused, tree, info, frame);
-                }
-                skein_ui::Run::Plain | skein_ui::Run::Emphasis | skein_ui::Run::Strong | skein_ui::Run::Link { .. } => {
-                    out.content(&run.text, paint, focused, tree, info, frame);
-                }
+            let mut paint = run_paint(run.run, theme, data.paint);
+            if focused {
+                paint = theme.focus.over(paint);
+            }
+            let code = run.run == Run::Code;
+            if code {
+                out.content(b"`", paint, focused, tree, info, frame);
+            }
+            out.content(&run.text, paint, focused, tree, info, frame);
+            if code {
+                out.content(b"`", paint, focused, tree, info, frame);
             }
         }
         if node.external.is_some() {
@@ -861,6 +859,22 @@ fn content_part(
     for _link in 0..external.len() {
         external_url(tree, external.pop().expect("link exists"), info, theme, focused, out, frame);
     }
+}
+
+fn run_paint(run: Run, theme: &crate::Theme, under: Paint) -> Paint {
+    let style = match run {
+        Run::Strong => theme.strong,
+        Run::Emphasis => theme.emphasis,
+        Run::Plain | Run::Code | Run::Link { .. } => None,
+    };
+    if let Some(style) = style {
+        for look in &theme.styles {
+            if look.style == style {
+                return look.paint.over(under);
+            }
+        }
+    }
+    under
 }
 
 fn external_url(
