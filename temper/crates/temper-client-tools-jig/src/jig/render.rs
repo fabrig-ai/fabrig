@@ -74,6 +74,8 @@ impl<'a> Part<'a> {
             | ReadValue::Spend(_)
             | ReadValue::Notes(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::Deployment(_) => None,
         }
     }
@@ -134,6 +136,8 @@ pub fn person_task(value: &ReadValue) -> Option<&contract::PersonTask> {
         | ReadValue::Inbox(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::TaskText(_)
         | ReadValue::Settings(_)
         | ReadValue::Setting(_)
@@ -171,6 +175,8 @@ pub(crate) fn person_answerer(value: &ReadValue) -> Option<u64> {
         | ReadValue::Inbox(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::TaskText(_)
         | ReadValue::Settings(_)
         | ReadValue::Setting(_)

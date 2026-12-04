@@ -171,6 +171,8 @@ fn read_cards(v: &ReadValue) -> Vec<Receipt> {
             .collect(),
         ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::EndedPage(_)
         | ReadValue::Proposal(_)
         | ReadValue::Words(_)

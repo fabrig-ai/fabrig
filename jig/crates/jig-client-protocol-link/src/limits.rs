@@ -205,6 +205,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.setting_policy_templates, &mut wire.rules_implies, &mut wire.rules_requirements,
         &mut wire.settings_document_held, &mut wire.settings_document_pending, &mut wire.revision_row_items,
         &mut wire.revisions_page_rows, &mut wire.wait_page_rows,
+        &mut wire.process_page_processes, &mut wire.output_page_records,
     ]);
     #[rustfmt::skip]
     narrow(client.segments, &mut [

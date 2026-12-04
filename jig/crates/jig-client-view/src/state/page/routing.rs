@@ -463,6 +463,8 @@ pub(crate) fn read_result(
         }
         Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Me
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -562,6 +564,8 @@ fn read_value(
         | ReadValue::Revision(_)
         | ReadValue::TaskText(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Revisions(_) => {}
         ReadValue::Project(value) => crate::state::page::project::owner_document(domain, value),
         ReadValue::Notes(page) => crate::state::page::project::notes::page(domain, source, *page),
@@ -635,6 +639,8 @@ fn owner_project_read_valid(domain: &Ui, token: Token, result: &ReadResult) -> b
             ReadValue::Project(value) => value,
             ReadValue::Tasks(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::Me(_)
             | ReadValue::Ended(_)
             | ReadValue::Task(_)
@@ -667,6 +673,8 @@ fn owner_project_read_valid(domain: &Ui, token: Token, result: &ReadResult) -> b
         Read::Project { project } => *project == value.number,
         Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Me
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -705,6 +713,8 @@ fn owner_inbox_read_valid(
             ReadValue::Inbox(page) => page,
             ReadValue::Tasks(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::Me(_)
             | ReadValue::Task(_)
             | ReadValue::Ended(_)
@@ -737,6 +747,8 @@ fn owner_inbox_read_valid(
         Read::Inbox { group, .. } => *group,
         Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Me
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -803,6 +815,8 @@ fn received_value(
             }
             Read::Tasks { .. }
             | Read::Waits { .. }
+            | Read::Processes { .. }
+            | Read::Output { .. }
             | Read::Me
             | Read::Task { .. }
             | Read::Proposal { .. }
@@ -836,6 +850,8 @@ fn received_value(
                 Read::Inbox { group, .. } => *group,
                 Read::Tasks { .. }
                 | Read::Waits { .. }
+                | Read::Processes { .. }
+                | Read::Output { .. }
                 | Read::Me
                 | Read::Task { .. }
                 | Read::Proposal { .. }
@@ -866,6 +882,8 @@ fn received_value(
         }
         ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Me(_)
         | ReadValue::Task(_)
         | ReadValue::Ended(_)
@@ -992,6 +1010,8 @@ fn ended_read_valid(domain: &Ui, token: Token, result: &ReadResult, lent: &jig_c
         }
         ReadValue::Tasks(_)
         | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
         | ReadValue::Me(_)
         | ReadValue::Task(_)
         | ReadValue::Ended(_)
@@ -1020,6 +1040,8 @@ fn ended_read_task(what: &Read) -> Option<u64> {
         Read::Ended { task, .. } => Some(*task),
         Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Me
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -1050,6 +1072,8 @@ fn spend_read_project(what: &Read) -> Option<u32> {
         Read::Spend { project, .. } => Some(*project),
         Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Me
         | Read::Task { .. }
         | Read::Proposal { .. }
@@ -1096,6 +1120,8 @@ fn owner_escalation_read_valid(domain: &Ui, token: Token, result: &ReadResult, l
         ReadResult::Value(
             ReadValue::Tasks(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::Me(_)
             | ReadValue::Task(_)
             | ReadValue::Ended(_)
@@ -1128,6 +1154,8 @@ fn owner_escalation_read_valid(domain: &Ui, token: Token, result: &ReadResult, l
         Read::Escalation { task } => task,
         Read::Tasks { .. }
         | Read::Waits { .. }
+        | Read::Processes { .. }
+        | Read::Output { .. }
         | Read::Me
         | Read::Task { .. }
         | Read::Proposal { .. }

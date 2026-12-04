@@ -305,6 +305,10 @@ pub fn document(value: &d::Task, models: &[crate::Model], limits: &w::Limits) ->
         wait_count: value.wait_count,
         received: super::waits::list(&value.received)?,
         received_count: value.received_count,
+        output: match &value.output {
+            Some(output) => Some(mapped::output_frontier_to_record(output)),
+            None => None,
+        },
         chip: chips::chip(&value.chip, limits)?,
         goal: value.goal,
         priority: value.priority,

@@ -14,6 +14,13 @@ pub(crate) fn cursor_to_record(value: &c::Cursor) -> w::Cursor {
     w::Cursor { value: bytes::copy_of(value.value.bytes()) }
 }
 
+pub(crate) fn output_label_to_domain(bytes: Box<[u8]>) -> Result<c::Text, skein_codec::Reason> {
+    match c::Text::new(bytes, w::CEILINGS.output_process_label) {
+        Ok(label) => Ok(label),
+        Err(_) => Err(skein_codec::Reason::Utf8),
+    }
+}
+
 pub(crate) fn document_text_to_domain(record: w::DocumentText, limits: &Limits) -> Result<c::DocumentText, w::Problem> {
     let w::DocumentText { bytes, cut } = record;
     match c::Text::new(bytes, limits.receiving().document_text_bytes) {

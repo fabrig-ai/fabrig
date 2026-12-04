@@ -161,6 +161,18 @@ pub enum Read {
     },
     /// Deployment state.
     Deployment,
+    /// A task's processes, in attempt and process order.
+    Processes {
+        task: u64,
+        after: Option<Cursor>,
+    },
+    /// A page of committed output for one process.
+    Output {
+        task: u64,
+        attempt: u64,
+        process: u32,
+        from: super::OutputFrom,
+    },
 }
 
 /// A bounded page with opaque cursors at both ends.
@@ -241,6 +253,8 @@ pub enum ReadValue {
     Notes(Box<NotePage>),
     /// Whole deployment-owned facts and diagnostics.
     Deployment(Box<super::Deployment>),
+    Processes(Box<super::ProcessPage>),
+    Output(Box<super::OutputPage>),
 }
 
 /// Why one read has no value.

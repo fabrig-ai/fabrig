@@ -182,6 +182,12 @@ pub(in crate::codec) fn wire_task(value: &c::Task, limits: &w::Limits) -> Result
         wait_count: value.wait_count,
         received: list(value.received.iter().map(wire_wait)),
         received_count: value.received_count,
+        output: value.output.map(|output| w::OutputFrontier {
+            attempt: output.attempt,
+            process: output.process,
+            length: output.length,
+            ended: output.ended,
+        }),
         chip: facts::chip(&value.chip, limits)?,
         goal: value.goal,
         priority: value.priority,

@@ -453,6 +453,8 @@ impl Checks {
             ReadValue::Me(_)
             | ReadValue::Tasks(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::EndedPage(_)
             | ReadValue::Words(_)
             | ReadValue::Question(_)

@@ -380,6 +380,7 @@ fn task() -> Task {
         wait_count: 0,
         received: List::with_capacity(0),
         received_count: 0,
+        output: None,
         chip: Chip {
             name: None,
             task: 9,

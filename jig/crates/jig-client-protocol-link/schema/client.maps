@@ -14,6 +14,7 @@ refuses h::card_to_domain
 with context h::card_to_domain
 refuses h::charter_words_to_domain
 refuses h::basis_to_domain
+refuses h::output_label_to_domain
 refuses h::decision_to_domain
 with context h::decision_to_domain
 refuses h::charter_to_domain
@@ -627,6 +628,7 @@ record TaskSettings = c::TaskSettings
 record Talk = c::Talk { opened via s::wall, last via s::wall }
 record Session = c::Session { last via s::wall }
 record UnreadWords by hand
+record OutputFrontier = c::OutputFrontier
 record Task by hand
 record Tasks by hand
 enum EndedGroup by hand
@@ -945,6 +947,23 @@ enum TaskTextField = c::TaskTextField both ways
 record ReadTaskText
 record TaskText by hand
 record ReadWaits
+record ReadProcesses
+enum OutputFrom = c::OutputFrom to record { after tuple, before tuple }
+record ReadOutput
+record OutputExited
+record OutputSignalled
+enum OutputEnding = c::OutputEnding
+record OutputEnd = c::OutputEnd { ended via s::wall }
+record OutputProcess = c::OutputProcess { label via h::output_label, started via s::wall }
+record ProcessPage by hand
+enum OutputPipe = c::OutputPipe
+record OutputRun = c::OutputRun
+record OutputBegin = c::OutputBegin { label via h::output_label, started via s::wall }
+record OutputChunk = c::OutputChunk
+record OutputGap = c::OutputGap
+enum OutputPart = c::OutputPart { begin tuple, chunk tuple, gap tuple, end tuple }
+record OutputRecord = c::OutputRecord
+record OutputPage by hand
 enum Read = c::Read to record { notes { description via h::client_text }, setting tuple, revision tuple, revisions tuple }
 record BeyondRefused stands for value
 enum Beyond = c::Beyond { refused tuple }

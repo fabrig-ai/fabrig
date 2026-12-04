@@ -22,6 +22,7 @@ fn records_1(bytes: &[u8]) {
     check!(Subscription, bytes);
     check!(Subscriptions, bytes);
     check!(Task, bytes);
+    check!(OutputFrontier, bytes);
     check!(ReadPosition, bytes);
     check!(ExecutorKind, bytes);
     check!(TaskQuery, bytes);
@@ -292,6 +293,7 @@ pub fn decoders(bytes: &[u8]) {
     records_5(bytes);
     records_6(bytes);
     wait_records(bytes);
+    output_records(bytes);
 }
 
 fn account_records(bytes: &[u8]) {
@@ -351,10 +353,17 @@ fn a_task_document_decodes_the_wait_and_nearest_independently() -> Result<(), Ca
                     then: then.clone(),
                     kind: WaitKind::Dependency,
                 });
+                task.output = (rng.below(2) == 1).then(|| OutputFrontier {
+                    attempt: rng.next_u64(),
+                    process: u32::try_from(rng.next_u64() & u64::from(u32::MAX)).expect("low word"),
+                    length: rng.next_u64(),
+                    ended: rng.below(2) == 1,
+                });
                 let bytes = task.encode(&CEILINGS).expect("bounded task document");
                 let decoded = Task::decode(&CEILINGS, &mut Reader::new(&bytes)).expect("valid task document");
                 assert_eq!(decoded.wait, task.wait);
                 assert_eq!(decoded.nearest, task.nearest);
+                assert_eq!(decoded.output, task.output);
             }
         }
         Ok(())
@@ -381,4 +390,24 @@ fn wait_records(bytes: &[u8]) {
     check!(WaitBound, bytes);
     check!(Wait, bytes);
     check!(Nearest, bytes);
+}
+
+fn output_records(bytes: &[u8]) {
+    check!(ReadProcesses, bytes);
+    check!(OutputFrom, bytes);
+    check!(ReadOutput, bytes);
+    check!(OutputExited, bytes);
+    check!(OutputSignalled, bytes);
+    check!(OutputEnding, bytes);
+    check!(OutputEnd, bytes);
+    check!(OutputProcess, bytes);
+    check!(ProcessPage, bytes);
+    check!(OutputPipe, bytes);
+    check!(OutputRun, bytes);
+    check!(OutputBegin, bytes);
+    check!(OutputChunk, bytes);
+    check!(OutputGap, bytes);
+    check!(OutputPart, bytes);
+    check!(OutputRecord, bytes);
+    check!(OutputPage, bytes);
 }

@@ -7,18 +7,16 @@ pub(super) fn read() -> Box<[u8]> {
     read_at_version(w::VERSION)
 }
 fn read_at_version(version: u32) -> Box<[u8]> {
-    let read = w::Read::Me;
-    let mut record = Writer::new(skein_lib::length::usize_of(
-        read.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
-    ));
-    read.write(&jig_client_protocol_wire::CEILINGS, &mut record).expect("me read");
-    let value = w::Owned { owner: w::Owner::Jig, version, record: record.finish() };
-    let mut bytes = Writer::new(skein_lib::length::usize_of(
-        value.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
-    ));
-    value.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("read envelope");
-    bytes.finish()
+    read_request(&w::Read::Me, version)
 }
+
+fn read_request(read: &w::Read, version: u32) -> Box<[u8]> {
+    let record = read.encode(&w::CEILINGS).expect("bounded read");
+    w::Owned { owner: w::Owner::Jig, version, record }.encode(&w::CEILINGS).expect("read envelope")
+}
+
+mod output;
+
 #[test]
 fn a_native_read_waits_for_its_released_answer() {
     let mut peer = Peer::started(&fixtures::settings());

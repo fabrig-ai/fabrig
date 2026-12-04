@@ -58,6 +58,8 @@ impl Offers {
             ReadValue::Proposal(proposal) => self.owner_recipient(proposal.key, proposal.waiting.holder, judge),
             ReadValue::Tasks(_)
             | ReadValue::Waits(_)
+            | ReadValue::Processes(_)
+            | ReadValue::Output(_)
             | ReadValue::EndedPage(_)
             | ReadValue::Task(_)
             | ReadValue::Escalation(_)

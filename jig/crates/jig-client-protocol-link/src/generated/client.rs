@@ -4574,6 +4574,17 @@ pub fn session_to_domain(record: jig_client_protocol_wire::v44::Session) -> jig_
     }
 }
 
+#[must_use]
+pub fn output_frontier_to_domain(record: jig_client_protocol_wire::v44::OutputFrontier) -> jig_client_domain::contract::OutputFrontier {
+    let jig_client_protocol_wire::v44::OutputFrontier { attempt: field_000000, process: field_000001, length: field_000002, ended: field_000003 } = record;
+    jig_client_domain::contract::OutputFrontier {
+        attempt: field_000000,
+        process: field_000001,
+        length: field_000002,
+        ended: field_000003
+    }
+}
+
 pub fn live_call_to_domain(record: jig_client_protocol_wire::v44::LiveCall, context: &crate::Limits) -> Result<jig_client_domain::contract::LiveCall, jig_client_protocol_wire::v44::Problem> {
     Ok(match record {
         jig_client_protocol_wire::v44::LiveCall::Decoded(held) => jig_client_domain::contract::LiveCall::Decoded({
@@ -7602,6 +7613,134 @@ pub fn task_text_field_to_domain(record: jig_client_protocol_wire::v44::TaskText
     }
 }
 
+#[must_use]
+pub fn output_from_to_record(value: &jig_client_domain::contract::OutputFrom) -> jig_client_protocol_wire::v44::OutputFrom {
+    match value {
+        jig_client_domain::contract::OutputFrom::Start => jig_client_protocol_wire::v44::OutputFrom::Start,
+        jig_client_domain::contract::OutputFrom::End => jig_client_protocol_wire::v44::OutputFrom::End,
+        jig_client_domain::contract::OutputFrom::After(held) => jig_client_protocol_wire::v44::OutputFrom::After(crate::translate::client::cursor_to_record(held)),
+        jig_client_domain::contract::OutputFrom::Before(held) => jig_client_protocol_wire::v44::OutputFrom::Before(crate::translate::client::cursor_to_record(held)),
+    }
+}
+
+#[must_use]
+pub fn output_ending_to_domain(record: jig_client_protocol_wire::v44::OutputEnding) -> jig_client_domain::contract::OutputEnding {
+    match record {
+        jig_client_protocol_wire::v44::OutputEnding::Exited(held) => {
+            let jig_client_protocol_wire::v44::OutputExited { code: field_000000 } = held;
+            jig_client_domain::contract::OutputEnding::Exited {
+                code: field_000000
+            }
+        },
+        jig_client_protocol_wire::v44::OutputEnding::Signalled(held) => {
+            let jig_client_protocol_wire::v44::OutputSignalled { signal: field_000000 } = held;
+            jig_client_domain::contract::OutputEnding::Signalled {
+                signal: field_000000
+            }
+        },
+        jig_client_protocol_wire::v44::OutputEnding::Deadline => jig_client_domain::contract::OutputEnding::Deadline,
+        jig_client_protocol_wire::v44::OutputEnding::Cancelled => jig_client_domain::contract::OutputEnding::Cancelled,
+    }
+}
+
+#[must_use]
+pub fn output_end_to_domain(record: jig_client_protocol_wire::v44::OutputEnd) -> jig_client_domain::contract::OutputEnd {
+    let jig_client_protocol_wire::v44::OutputEnd { ending: field_000000, ended: field_000001, read: field_000002, dropped: field_000003 } = record;
+    jig_client_domain::contract::OutputEnd {
+        ending: output_ending_to_domain(field_000000),
+        ended: skein_codec::convert::wall_to_domain(field_000001),
+        read: field_000002,
+        dropped: field_000003
+    }
+}
+
+pub fn output_process_to_domain(record: jig_client_protocol_wire::v44::OutputProcess) -> Result<jig_client_domain::contract::OutputProcess, jig_client_protocol_wire::v44::Problem> {
+    let jig_client_protocol_wire::v44::OutputProcess { attempt: field_000000, process: field_000001, label: field_000002, started: field_000003, length: field_000004, gaps: field_000005, end: field_000006 } = record;
+    Ok(jig_client_domain::contract::OutputProcess {
+        attempt: field_000000,
+        process: field_000001,
+        label: match crate::translate::client::output_label_to_domain(field_000002) { Ok(value) => value, Err(reason) => return Err(jig_client_protocol_wire::v44::paths::OUTPUT_PROCESS_LABEL.problem(reason)) },
+        started: skein_codec::convert::wall_to_domain(field_000003),
+        length: field_000004,
+        gaps: field_000005,
+        end: match field_000006 {
+            Some(item) => {
+                let converted = output_end_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn output_pipe_to_domain(record: jig_client_protocol_wire::v44::OutputPipe) -> jig_client_domain::contract::OutputPipe {
+    match record {
+        jig_client_protocol_wire::v44::OutputPipe::Stdout => jig_client_domain::contract::OutputPipe::Stdout,
+        jig_client_protocol_wire::v44::OutputPipe::Stderr => jig_client_domain::contract::OutputPipe::Stderr,
+    }
+}
+
+#[must_use]
+pub fn output_run_to_domain(record: jig_client_protocol_wire::v44::OutputRun) -> jig_client_domain::contract::OutputRun {
+    let jig_client_protocol_wire::v44::OutputRun { pipe: field_000000, length: field_000001 } = record;
+    jig_client_domain::contract::OutputRun {
+        pipe: output_pipe_to_domain(field_000000),
+        length: field_000001
+    }
+}
+
+pub fn output_begin_to_domain(record: jig_client_protocol_wire::v44::OutputBegin) -> Result<jig_client_domain::contract::OutputBegin, jig_client_protocol_wire::v44::Problem> {
+    let jig_client_protocol_wire::v44::OutputBegin { label: field_000000, started: field_000001 } = record;
+    Ok(jig_client_domain::contract::OutputBegin {
+        label: match crate::translate::client::output_label_to_domain(field_000000) { Ok(value) => value, Err(reason) => return Err(jig_client_protocol_wire::v44::paths::OUTPUT_BEGIN_LABEL.problem(reason)) },
+        started: skein_codec::convert::wall_to_domain(field_000001)
+    })
+}
+
+#[must_use]
+pub fn output_chunk_to_domain(record: jig_client_protocol_wire::v44::OutputChunk) -> jig_client_domain::contract::OutputChunk {
+    let jig_client_protocol_wire::v44::OutputChunk { bytes: field_000000, runs: field_000001 } = record;
+    jig_client_domain::contract::OutputChunk {
+        bytes: field_000000,
+        runs: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = output_run_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    }
+}
+
+#[must_use]
+pub fn output_gap_to_domain(record: jig_client_protocol_wire::v44::OutputGap) -> jig_client_domain::contract::OutputGap {
+    let jig_client_protocol_wire::v44::OutputGap { bytes: field_000000 } = record;
+    jig_client_domain::contract::OutputGap {
+        bytes: field_000000
+    }
+}
+
+pub fn output_part_to_domain(record: jig_client_protocol_wire::v44::OutputPart) -> Result<jig_client_domain::contract::OutputPart, jig_client_protocol_wire::v44::Problem> {
+    Ok(match record {
+        jig_client_protocol_wire::v44::OutputPart::Begin(held) => jig_client_domain::contract::OutputPart::Begin(output_begin_to_domain(held)?),
+        jig_client_protocol_wire::v44::OutputPart::Chunk(held) => jig_client_domain::contract::OutputPart::Chunk(output_chunk_to_domain(held)),
+        jig_client_protocol_wire::v44::OutputPart::Gap(held) => jig_client_domain::contract::OutputPart::Gap(output_gap_to_domain(held)),
+        jig_client_protocol_wire::v44::OutputPart::End(held) => jig_client_domain::contract::OutputPart::End(output_end_to_domain(held)),
+    })
+}
+
+pub fn output_record_to_domain(record: jig_client_protocol_wire::v44::OutputRecord) -> Result<jig_client_domain::contract::OutputRecord, jig_client_protocol_wire::v44::Problem> {
+    let jig_client_protocol_wire::v44::OutputRecord { at: field_000000, part: field_000001 } = record;
+    Ok(jig_client_domain::contract::OutputRecord {
+        at: field_000000,
+        part: output_part_to_domain(field_000001)?
+    })
+}
+
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 #[must_use]
 pub fn read_to_record(value: &jig_client_domain::contract::Read) -> jig_client_protocol_wire::v44::Read {
@@ -7789,6 +7928,22 @@ pub fn read_to_record(value: &jig_client_domain::contract::Read) -> jig_client_p
         jig_client_domain::contract::Read::Words { task: field_000000, message: field_000001 } => jig_client_protocol_wire::v44::Read::Words(jig_client_protocol_wire::v44::ReadWords {
             task: *field_000000,
             message: *field_000001
+        }),
+        jig_client_domain::contract::Read::Processes { task: field_000000, after: field_000001 } => jig_client_protocol_wire::v44::Read::Processes(jig_client_protocol_wire::v44::ReadProcesses {
+            task: *field_000000,
+            after: match field_000001 {
+                Some(item) => {
+                    let converted = crate::translate::client::cursor_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
+        }),
+        jig_client_domain::contract::Read::Output { task: field_000000, attempt: field_000001, process: field_000002, from: field_000003 } => jig_client_protocol_wire::v44::Read::Output(jig_client_protocol_wire::v44::ReadOutput {
+            task: *field_000000,
+            attempt: *field_000001,
+            process: *field_000002,
+            from: output_from_to_record(field_000003)
         }),
     }
 }
