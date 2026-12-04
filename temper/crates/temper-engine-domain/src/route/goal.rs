@@ -1,7 +1,7 @@
 //! Goals in the run's words (domain/agent/tools-goal.md, 1, and domain/agent/agents.md, 2).
 use super::{Delegate, Domain, Env, Limits, forge_route::ChangeRefused, work};
 use alloc::boxed::Box;
-use jig_domain_contract::{Ask, Connector, Up, requests};
+use jig_domain_contract::{Ask, Connector, Up, requests, settings::Budgets};
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Decimal, Writer};
 use temper_engine_domain_forge as forge;
@@ -47,8 +47,9 @@ pub(super) fn advisor(
     if context.authority.delegation.depth == 1 {
         return Err(tasks::Refusal::Depth);
     }
-    let spend = goal_spend(context)?;
-    if spend <= domain.work_settings.minimum_spend() {
+    let budgets = domain.deployment().budgets;
+    let spend = goal_spend(context, budgets)?;
+    if budgets == Budgets::On && spend <= domain.work_settings.minimum_spend() {
         return Err(tasks::Refusal::Funding);
     }
     let authority =
@@ -75,18 +76,8 @@ pub(super) fn advisor(
     })
 }
 
-pub(super) fn goal_spend(context: &tasks::DelegationContext) -> Result<u64, tasks::Refusal> {
-    let spend = context
-        .numbers
-        .budget
-        .checked_sub(context.numbers.spent)
-        .ok_or(tasks::Refusal::Funding)?
-        .checked_sub(context.numbers.spent_below)
-        .ok_or(tasks::Refusal::Funding)?
-        .checked_sub(context.numbers.reserved)
-        .ok_or(tasks::Refusal::Funding)?
-        / 2;
-    Ok(spend)
+pub(super) fn goal_spend(context: &tasks::DelegationContext, budgets: Budgets) -> Result<u64, tasks::Refusal> {
+    Ok(temper_engine_domain_translate::change_plan::shareable_spend(context.numbers, budgets)? / 2)
 }
 
 /// An advisor in a work cannot take the implicit push holding of an agent task.
@@ -121,7 +112,8 @@ pub(super) fn standing(
         member.spec.words = skein_lib::bytes::concat(&[&member.spec.words, b"\n\n", GOAL_AGREED]);
     }
     member.spec.asks = agree;
-    let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
+    let spend =
+        goal_spend(context, domain.deployment().budgets).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
     Ok(Standing::Delegate(Box::new(work::tool::task_member(member, spend))))
 }
 
@@ -185,7 +177,8 @@ pub(super) fn member(
         Err(why) => return Err(ChangeRefused::Refusal(why)),
     };
     let mut call = work::tool::creation(context.project, brief);
-    let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
+    let spend =
+        goal_spend(context, domain.deployment().budgets).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
     let values =
         work::Making { call: &call, requester: work::Requester::Task(row.task), offer: None, caller: Some(context) };

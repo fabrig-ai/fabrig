@@ -557,6 +557,7 @@ pub enum TemperDir {
 #[expect(clippy::struct_excessive_bools, reason = "independent root-supplied facts")]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Facts {
+    pub budgets: jig_domain_contract::settings::Budgets,
     /// The live holder of the copy that handed over this change.
     pub copy_holder: Option<u64>,
     pub failed_checks: u32,

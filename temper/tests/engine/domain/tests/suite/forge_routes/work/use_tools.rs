@@ -118,6 +118,24 @@ fn goal_tool(recipe: Option<&[u8]>, advisor: bool) -> Tool {
     }
 }
 
+#[test]
+fn goal_can_start_an_advisor_with_nothing_to_share_when_budgets_are_off() {
+    let (mut world, run) = crate::forge_routes::change_tool::short_running_goal();
+    let tool = goal_tool(None, true);
+    let answer = world.scripted_call(&run, 93, tool.clone());
+    assert!(
+        matches!(answer, engine::CallAnswer::DelegationRefused(ref problem) if problem.why == tasks::Refusal::Funding),
+        "{answer:?}"
+    );
+
+    crate::forge_routes::budgets_off(&mut world, 94);
+    let task = delegated(&mut world, &run, 95, tool);
+    let row = live_task(&world, task);
+    assert_eq!(row.requester, tasks::Party::Task(run.task));
+    assert_eq!(row.numbers.budget, 0);
+    world.close();
+}
+
 fn change(name: Option<&[u8]>) -> ChangeCall {
     ChangeCall { recipe: name.map(Box::from), ..ChangeCall::words(WORDS.into(), Some(b"org/repo".as_slice().into())) }
 }

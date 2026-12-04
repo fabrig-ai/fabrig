@@ -469,6 +469,48 @@ fn escalation(world: &mut World, task: u64, role: u64) -> u64 {
     );
 }
 #[test]
+fn a_follow_makes_its_short_change_when_budgets_are_off() {
+    use jig_domain_contract::settings::Budgets;
+    for budgets in [Budgets::On, Budgets::Off] {
+        let (mut world, _) = owned(s::FollowStart::Owner, 240, 1000);
+        let follow = row(&world).task.expect("follow made");
+        let minimum = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().minimum_run_spend;
+        let mut left = live_task(&world, follow).numbers.budget;
+        // Unstarted changes retain their reservations while the next source moves arrive.
+        for number in 0..8 {
+            if left / 2 <= minimum {
+                break;
+            }
+            let message = format!("Port ahead of the shortage {number}");
+            let head = proof::landing(&mut world, b"src/a.c", message.as_bytes());
+            proof::heard(&mut world, head);
+            let numbers = live_task(&world, follow).numbers;
+            left = numbers.budget - numbers.reserved - numbers.spent - numbers.spent_below;
+        }
+        assert!(left / 2 <= minimum, "the next change's share must be short");
+        if budgets == Budgets::Off {
+            crate::forge_routes::budgets_off(&mut world, 152);
+        }
+        let head = proof::landing(&mut world, b"src/a.c", b"Port a small fix");
+        proof::heard(&mut world, head);
+        let entry = row(&world).queue.last().expect("queued port");
+        assert_eq!(entry.after, head);
+        match budgets {
+            Budgets::On => {
+                assert_eq!(entry.change, None);
+                assert!(matches!(live_task(&world, follow).phase, tasks::Phase::Held { .. }));
+            }
+            Budgets::Off => {
+                let change = live_task(&world, entry.change.expect("follow made its change"));
+                assert_eq!(change.requester, tasks::Party::Task(follow));
+                assert_eq!(change.numbers.budget, left / 2);
+            }
+        }
+        world.close();
+    }
+}
+
+#[test]
 fn exhausted_repairs_and_the_follows_own_spend_hold_escalate_to_the_role() {
     let (mut world, role) = owned(s::FollowStart::Code, 240, 0);
     let first = push(&mut world, b"First");

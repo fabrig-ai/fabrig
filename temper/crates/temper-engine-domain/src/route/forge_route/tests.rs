@@ -4269,6 +4269,7 @@ fn a_requesters_branch_and_role_choices_reach_start_together() {
         b"main".as_slice().into(),
         Some(branch.into()),
         50,
+        domain.deployment().budgets,
     )
     .unwrap();
     assert_eq!(
@@ -4374,6 +4375,7 @@ fn producer_read() -> super::forge_change::Facts {
     use super::forge_change::{self, Ci, Pull, Status};
     use skein_lib::Duration;
     forge_change::Facts {
+        budgets: jig_domain_contract::settings::Budgets::On,
         copy_holder: None,
         settled_prefix: None,
         failed_checks: 0,
@@ -4868,6 +4870,7 @@ fn a_held_branch_change_refuses_each_parameter_past_capacity() {
             b"main".as_slice().into(),
             Some(b"temper/goal".as_slice().into()),
             SPEND,
+            domain.deployment().budgets,
         );
         if capacity < PARAMETERS {
             assert_eq!(result.unwrap_err().task_refusal(), tasks::Refusal::Spec, "capacity {capacity}");

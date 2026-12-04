@@ -712,6 +712,14 @@ impl Protocol {
         while let Some(request) = self.top_out.pop() {
             self.secrets_kept &= fixtures::token_absent(&request);
             match request {
+                top::Request::JudgeChange { task } => {
+                    self.top.judge_change(
+                        &self.env,
+                        task,
+                        jig_domain_contract::settings::Budgets::On,
+                        &mut self.top_out,
+                    );
+                }
                 top::Request::LandingReady { task } => {
                     self.top.decide_landing(&self.env, task, true, &mut self.top_out);
                 }

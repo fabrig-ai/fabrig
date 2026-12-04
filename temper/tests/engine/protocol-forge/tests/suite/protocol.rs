@@ -647,6 +647,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::WorkLanded { .. }
                 | top::Request::AskDropped { .. }
                 | top::Request::LandingReady { .. }
+                | top::Request::JudgeChange { .. }
                 | top::Request::LandingDecision { .. }
                 | top::Request::StatusRun { .. }
                 | top::Request::FollowRun { .. }

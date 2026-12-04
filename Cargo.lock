@@ -7222,6 +7222,7 @@ dependencies = [
 name = "temper-engine-domain-forge-change"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-contract",
  "skein-lib",
 ]
 
