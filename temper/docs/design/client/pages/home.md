@@ -54,11 +54,12 @@
     `away` among them; the goals', milestones' and chats' lists, from
     which Progress finds its pieces and Chats is chosen, no narrower twin
     beside them (`milestone.md`, 1, *`Domain::has_goals`*); the changes'
-    watch, which Progress, Latest and the Landing queue tile read
+    watch, which Progress, Latest, Work and Landing queue read
     (`work.md`, 1, *Its reads*);
     and the project's `summary` (jig's `client/domain/contract/watches.md`,
-    1.1), which Dashboard's tiles count with the needs watch (*Its tiles*). A move between Home and Work keeps the
-    lists both hold open, as the project's needs watch is kept. The look, sent beside the
+    1.1), which the Tasks tile counts (*Its tiles*). The Work tile uses
+     the same lists as Progress and the project's needs watch. A move
+     between Home and Work keeps those lists and the needs watch open. The look, sent beside the
     batch, is outside the count as kept requests are. A card a delivery
     leaves off its row is read in one more exchange, however many it
     leaves off (`needs-you-state.md`, 1, *The needs' rows*). Open, it
@@ -222,89 +223,122 @@
     shown wins over the line, and `unpaid` false draws nothing there. Home
     on All projects joins briefs alone and draws no such line: the line
     says "here" of one project.
-  - *Its tiles,* Dashboard's area, `temper-home-tiles`: four tiles, each a
-    link, 12 px apart, with 10 px corners and a 1 px `--gf-line` border on
-    `--gf-surface`, 14 px 14 px 12 px padding, filling the area's height;
-    under 760 px, 2 x 2, 8 px apart. A tile is its label, 12.5 px mono and
-    muted; its number, 500 weight, 34 px, 28 on a phone, tabular, with
-    "+" where what it counts is cut, Blocked's needs alone, since the
-    summary is whole; and its lines, 13.5 px and muted, three at most,
-    the Landing queue's four and Running's six. Each fits one line for
-    the stock words in the tile's 151 px at 1366 x 745; only a branch
-    name longer than "main" on the branch line may give it a trailing
-    "…". Ages and spans use `../view.md`, 6's short span: no span under
-    a minute, then one unit rounded down, "58 min", "1 h", "3 d". In
-    the terminal a tile is one run, its label, number and lines in the
-    wide cut's order, with the same words and timing but no colour.
-    Running and Blocked count from the project's
-    summary (jig's `client/domain/contract/watches.md`, 1.1; jig's
-    `domain/engine/views.md`, 7), which counts every live task of the
-    project, whole, and Blocked from the needs watch too: no tile reads a
-    task's line.
-    - *Running,* to `Work { project, filter: All }`: the agents and jobs a
-      worker has now, its number the sum of the summary's names' counts.
-      Its lines name what runs as the project's ways name it, its count
-      beside the name, so that no plural is needed: "goal 2",
-      "implementer 5". The names are the summary's: an agent's binding
-      name, its chip's scope where a project's charter bound it, else its
-      charter's name, "agent" for a charter with none; every job, whatever
-      its kind (`../../domain/worker/jobs.md`), "job"; a procedure, a person
-      or a role counted by the agents and jobs under it, never itself.
-      It counts the tasks a worker has, not Work's pieces of work, so its
-      number and Work's "In flight" differ.
-      - *Still rows.* Its names start just below the number, in byte
-        order with `job` last, never ordered by count on the tile. When
-        a usable summary replaces a positive count with none, the client
-        holds that name and mark for 60 s on its monotonic clock, as
-        "NAME 0" at opacity 0.5. The previous count was current until
-        that delivery; refusal or loss of the watch is not a zero count.
-        A positive count restores the row at full opacity, and expiry
-        wakes the client even with no new delivery. The headline counts
-        only the current summary. A reload forgets the held names.
-      - *Two cuts.* At 1366 x 745 the tile stays 181 x 205 px and takes
-        up to five rows of names. Under 760 px, the tiles stay 2 x 2 at
-        about 219 x 147 px and Running takes up to three rows of names in
-        one column. In either cut, zeros fill only spare rows in name
-        order. When there are more live names than rows, take the four
-        (narrow: two) with the highest counts, a tie by name in byte
-        order. Draw them in the fixed display order, then "other N", N
-        the sum of omitted counts. The browser's view marks rows omitted
-        by the narrow cut as wide-only, and gives the narrow cut its own
-        "other N" when it needs one. Neither cut moves any row above a
-        name as it appears.
-      - *A dot for each name.* Its 7 px round dot sits 7 px before the
-        name, at `vertical-align: 1px`; the words stay muted. `job` (mark
-        0) uses `--gf-line-2`; "other N" has no dot. The frame's
-        `--gf-kind-1` to `--gf-kind-5` tokens follow the summary's marks
-        (jig's `client/domain/contract/watches.md`, 1.1): teal `#16b09b`
-        in both themes; violet `#ba93fb` and `#ab79f5`; blue `#305eb7`
-        and `#286cab`; magenta `#a82571` and `#ae2c77`; amber `#e19b1b`
-        and `#a36e09`, light then night. The marks belong to the kinds,
-        independent of project or page, and only Running draws them here.
-      - *At the foot,* "queued N · idle N", each part only where it
-        isn't 0: the summary's agents and jobs due or backing off, and
-        its agents idle, waiting for a word: "queued 2", "queued 1 ·
-        idle 3". It stays there however many name rows show. With no
-        names to show and nothing queued or idle, no line.
-    - *Blocked,* to *Needs you* filtered to the project, in the signal's
-      colours, a `--gf-signal-line` border and its label and number in
-      `--gf-signal`: what won't move until someone acts, each task once,
-      its number the sum of its lines' counts. The person's open needs in
-      the project, each need's task, from the project's needs watch as the
-      rail counts them; and the summary's groups of held and waiting tasks
-      (jig's `domain/engine/views.md`, 7), but for the tasks a need of the
-      person's names, which the summary, shared by every viewer, can't
-      leave out itself: a group waiting at the person, or at a role they
-      hold in the project (`me`), is left out whole, its tasks their
-      needs; and a sign-off group counts less the project's approvals the
-      needs take from the forge (`../forge/records.md`), never under 0,
-      keeping its oldest. Its lines, each where it counts one, in this
-      order: "N on you, oldest AGE", the needs; "N held, oldest AGE", the
-      held groups left; "N on others, oldest AGE", the waiting groups
-      left. AGE is the short span of the oldest: a need's age as its
-      card's from line words it, a group's from its oldest, a hold's
-      `changed` or a wait's `since`: "4 on you, oldest 23 h". Under a
-      minute the suffix is absent: "4 on you", "2 held", "12 on others".
+   - *Its tiles,* Dashboard's area, `temper-home-tiles`: Work, Tasks,
+     Landing queue and Landed today, in that order. Blocked is no longer a
+     tile: the pieces that need a decision are in Work, the held worker
+     tasks in Tasks. Each tile is a link on `--gf-surface`, with a 10 px
+     radius, 1 px `--gf-line` border and 14 px 14 px 12 px padding. No
+     tile's place gives it a colour. At 1366 x 745 they remain 181 x 205 px
+     and 12 px apart; under 760 px they are 2 x 2, about 219 x 147 px and
+     8 px apart. A tile is its muted 12.5 px mono label, its tabular
+     number at weight 500 and 34 px (28 on a phone), and 13.5 px lines.
+     Stock lines fit on one line in the wide tile's 151 px; only a branch
+     name longer than "main" on the branch line may trail with "…".
+     Ages and spans use `../view.md`, 6's short span: no span under a
+     minute, then one unit rounded down. In the terminal each tile is one
+     run, label, number and lines in the wide cut's order with the same
+     words and timing, no colour. No tile opens another read.
+     - *Work,* to `Work { project, filter: All }`: the same pieces, once
+       per In flight card, as `work::place` counts in Work's "In flight"
+       (`work.md`, 1, *What goes where*). Its number is that N, not the
+       number of nested goals or changes. A piece takes the first state
+       that holds:
+       1. *needs you:* an open need of the reader's names it (*What needs
+          attention, joined*, `../forge/parts.md`, 5).
+       2. *stuck:* its attention is a core-caused task hold or a forge
+          hold. A placed hold alone isn't stuck.
+       3. *failed:* its attention is a goal ended failed.
+       4. *repairing:* its attention is a change repairing before landing.
+       5. *red on main:* its attention is reds owed after landing.
+       6. *landing:* a goal's `closing` is `landing`; a change is in a
+          landing train (on a chat card, its changes on their way); or a
+          milestone has live goals and all of them are landing.
+       7. *waiting:* a goal waits on a dependency or for room
+          (`goals::state`); or a milestone has live goals and all of
+          them wait or are paused. A cut in a milestone's lines doesn't
+          decide what all the goals are doing.
+       8. *paused:* held by a placed hold alone and none of the above.
+       9. *moving:* anything else.
+
+       Draw "NAME N" in this fixed order, each title saying its meaning:
+
+       | Name | Dot | Words | Title |
+       |---|---|---|---|
+       | needs you | `--gf-signal` | `--gf-signal` | a question, an approval or funds that only you can give. |
+       | stuck | `--gf-signal` | `--gf-signal` | temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it. |
+       | failed | `--gf-signal` | `--gf-signal` | one of its goals gave up and ended failed; someone decides whether to retry, drop or change it. |
+       | red on main | `--gf-signal` | `--gf-signal` | tests went red on main after it landed, and were blamed on it; a repair is owed. |
+       | repairing | `--gf-signal` ring | `--gf-ink-2` | before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself. |
+       | landing | `--gf-good` | `--gf-good` | all its work is built, and it is going into main. |
+       | moving | `--gf-ink` | `--gf-ink-2` | under way. |
+       | waiting | `--gf-muted` ring | `--gf-muted` | on other work it depends on, or for room to run. |
+       | paused | `--gf-muted` ring | `--gf-muted` | you paused it. |
+
+       Each dot is 7 px, 7 px before its word, at `vertical-align: 1px`;
+       a ring is unfilled with a 1.5 px border within that size. The tile
+       itself takes a `--gf-signal-line` border and `--gf-signal` label
+       and number only while any of needs you, stuck, failed or red on
+       main has a positive count. No ages. A state at zero lingers as a
+       Tasks name does, and refusal or a missing answer makes no zeros.
+       Up to seven lines wide, three narrow. Where the positive states
+       would overflow, reserve the last line for "other N", the sum left
+       out. Take signal states first, then the largest counts, breaking
+       ties by the fixed display order; where not all signal states fit,
+       take them in that order. Draw the chosen states in display order.
+       Lingered zeros fill only spare lines in display order. Mark the
+       rows the narrow cut leaves out as wide-only, with its own
+       "other N" where needed.
+     - *Tasks,* to `Work { project, filter: All }`: the project's whole
+       summary (jig's `client/domain/contract/watches.md`, 1.1 and
+       `domain/engine/views.md`, 7), each live agent and job once by phase,
+       no procedure or person. The number is the sum of its running
+       names (preparing, claimed or running), then "running" in muted
+       13.5 px, 6 px after it: "4 running". Its lines say what runs as the
+       project's ways name it, name then count, without a plural. The
+       binding name is the project's charter scope when bound, else the
+       charter's name, "agent" if unnamed; a job is "job".
+       - *Still rows.* Its names start below the number, in byte order
+         with `job` last, never ordered by count on the tile. When a
+         usable summary replaces a positive count with none, the client
+         holds the name and mark for 60 s on its monotonic clock, as
+         "NAME 0" at opacity 0.5. Refusal or loss isn't a zero count. A
+         positive count restores the row at full opacity, and expiry
+         wakes the client even with no new delivery. The number counts
+         only the current summary. A reload forgets the held names.
+       - *Two cuts.* Up to five name rows wide, three narrow. Zeros fill
+         only spare rows in name order. When there are more live names
+         than rows, take the four (narrow: two) with the highest counts,
+         a tie by name in byte order. Draw them in fixed display order,
+         then "other N", the sum omitted. Mark rows omitted by the
+         narrow cut as wide-only, and give it its own "other N" where
+         needed. Neither cut moves any row above a name as it appears.
+       - *A dot for each name.* Its 7 px round dot sits 7 px before the
+         name at `vertical-align: 1px`, the words muted. `job` (mark 0)
+         uses `--gf-line-2`; "other N" has no dot. The frame's
+         `--gf-kind-1` to `--gf-kind-5` tokens follow the summary's marks
+         (jig's `client/domain/contract/watches.md`, 1.1): teal `#16b09b`
+         in both themes; violet `#ba93fb` and `#ab79f5`; blue `#305eb7`
+         and `#286cab`; magenta `#a82571` and `#ae2c77`; amber `#e19b1b`
+         and `#a36e09`, light then night, independent of project or page.
+       - *At the foot,* the non-running phases in three fixed pairs,
+         "queued N · idle N", "waiting N · closing N", "paused N · stuck N".
+         Each part shows only when positive and an empty pair has no
+         line. Their words are muted, with no dots. A title says the
+         displayed parts' meanings:
+
+         | Name | Title |
+         |---|---|
+         | queued | wants a run, and waits for a worker, an account, or its retry after a failed attempt. |
+         | idle | an agent between turns, until a message, an answer or its sub-tasks wake it. No worker, no tokens. |
+         | waiting | not started yet: a task it depends on isn't done, or a resource it needs is taken. |
+         | closing | its work is over, and it is settling: its sub-tasks closing, its last effects going out. |
+         | paused | a person paused it. |
+         | stuck | temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it. |
+
+         The narrow cut replaces the pairs with "not running N", the
+         sum of all six, absent at zero. The wide cut fits five name
+         rows and all three foot lines, the narrow cut three names and
+         the one foot line, without changing the tile's size.
     - *Landing queue,* to `Changes` (the request of 2026-12-03): the
       train of BRANCH, the landing branch of the project's home
       repository (`../../domain/landing-turn.md`, 2), what a person asks of it being
