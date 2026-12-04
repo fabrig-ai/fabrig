@@ -153,23 +153,18 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                     assert_eq!(row.path.as_ref(), Some(&expected), "{:?}", way.name);
                 }
                 GalleryKind::Defaults => {
-                    assert_eq!(row.name.as_ref(), b"docs-fast-lane");
-                    assert_eq!(
-                        files,
-                        [
-                            b".temper/ways.toml".as_slice(),
-                            b".temper/ways/change.toml",
-                            b".temper/ways/milestone.toml",
-                            b"settings.json",
-                        ]
-                    );
+                    let base =
+                        [b".temper/ways.toml".as_slice(), b".temper/ways/change.toml", b".temper/ways/milestone.toml"];
+                    if row.name.as_ref() == b"sensitive-paths" {
+                        assert_eq!(files, base);
+                    } else {
+                        assert_eq!(row.name.as_ref(), b"docs-fast-lane");
+                        let [manifest, change, milestone] = base;
+                        assert_eq!(files, [manifest, change, milestone, b"settings.json"]);
+                    }
                     assert!(row.path.is_none());
                 }
-                GalleryKind::Floor => {
-                    assert_eq!(row.name.as_ref(), b"sensitive-paths");
-                    assert_eq!(files, [b"settings.json".as_slice()]);
-                    assert!(row.path.is_none());
-                }
+                GalleryKind::Floor => panic!("no floor-only example in this gallery"),
                 GalleryKind::Grant => {
                     assert_eq!(row.name.as_ref(), b"standing-triage");
                     assert_eq!(files, [b"grant".as_slice()]);

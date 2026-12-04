@@ -647,7 +647,7 @@ impl Domain {
 
     #[must_use]
     pub fn setting(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
-        if kind == 7 || kind == 10 {
+        if kind == 7 || kind == 8 || kind == 10 {
             return None;
         }
         let key = SettingKey { kind, scope, number, slot: SettingSlot::Change };
@@ -674,7 +674,7 @@ impl Domain {
     /// The caller verifies that the retained revision set this item.
     #[must_use]
     pub fn revision_setting(&self, kind: u32, scope: u32, number: u32, revision: u32) -> Option<&settings::SizedValue> {
-        if kind == 7 || kind == 10 {
+        if kind == 7 || kind == 8 || kind == 10 {
             return None;
         }
         let mut next = None;
@@ -718,7 +718,7 @@ impl Domain {
     }
 
     fn setting_default(&self, kind: u32, scope: u32, number: u32) -> Option<&settings::SizedValue> {
-        if kind == 7 || kind == 10 {
+        if kind == 7 || kind == 8 || kind == 10 {
             return None;
         }
         match self.scope_default(kind, scope, number) {

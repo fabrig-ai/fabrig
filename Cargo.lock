@@ -6601,7 +6601,6 @@ dependencies = [
  "temper-docs",
  "temper-engine-step-kit",
  "temper-fixtures",
- "temper-protocol-reaches",
  "temper-protocol-ways",
  "temper-settings-form",
  "temper-test-env",
@@ -9089,7 +9088,6 @@ dependencies = [
  "skein-scratch",
  "temper-charter-set",
  "temper-client-protocol-wire",
- "temper-protocol-reaches",
  "temper-test-env",
 ]
 

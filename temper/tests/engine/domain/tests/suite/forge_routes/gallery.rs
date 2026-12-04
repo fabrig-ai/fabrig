@@ -509,19 +509,9 @@ fn every_built_gallery_entry_reads_good() {
         } else {
             assert_eq!(ways.state, engine::WorkWaysState::Stock);
         }
-        match entry.name {
-            b"docs-fast-lane" => {
-                assert!(matches!(project_setting(&world, forge_top::settings::Kind::ProjectRules, 1),
-                    forge_top::settings::Value::Rule(rule) if !rule.ci && rule.up_to_date && rule.gates.len() == 1));
-            }
-            b"sensitive-paths" => {
-                assert!(matches!(project_setting(&world, forge_top::settings::Kind::ProjectRules, 2),
-                    forge_top::settings::Value::Rule(rule) if rule.sets.as_ref() == [2]
-                    && matches!(rule.approvals.as_ref(), [approval] if approval.role == 0 && approval.people == 2)));
-                assert!(matches!(project_setting(&world, forge_top::settings::Kind::ProjectClasses, 1),
-                    forge_top::settings::Value::Classes(classes) if classes.sets.iter().any(|set| set.name.as_ref() == b"auth")));
-            }
-            _ => {}
+        if entry.name == b"docs-fast-lane" {
+            assert!(matches!(project_setting(&world, forge_top::settings::Kind::ProjectRules, 1),
+                forge_top::settings::Value::Rule(rule) if !rule.ci && rule.up_to_date && rule.gates.len() == 1));
         }
         world.close();
     }

@@ -22,7 +22,7 @@ Settings files and `settings show`: JSON types, bounds, effects.
 
 ## setting
 Kind and number; project for project settings.
-- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-questions|project-classes|charter-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
+- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-questions|charter-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
 - number:u32;>=1; omit for rules/welcome/limit kinds and unnumbered project settings.
 - project:u32;! project settings/follow/dependency. Absent: charter-words/welcome/agents/limit kinds. Landing rule: >=1; absent: deployment-wide.
 
@@ -471,7 +471,7 @@ Criteria for every covered landing.
 - up_to_date:bool;change's head must contain its base's tip.
 - gates:[64] landing-gate;gates every change it covers asks for.
 - approvals:[64] landing-approval;Distinct people per role required to approve by forge review.
-- sets:[6] u8;Unique project path sets 1-6; default []. Empty omitted; none for deployments.
+- sets:[6] u8;Legacy path sets; omit or pass []. Write path rules in `.temper/ways.toml`.
 
 ## landing-gate
 Each change needs agent review, or a repository check without CI.
@@ -544,25 +544,6 @@ Goal design-first/close-out switches. Absent: plans, no close-out.
 route a project's change takes when its maker names none.
 - `none`:No question route; the stock's value.
 - `up`:change's questions go up to its parent.
-
-## project-classes
-Classes by kind and path set; absent: the stock classes table.
-- items:[20] class-item;table's class items.
-- sets:[6] path-set;path sets its items may name.
-
-## class-item
-One wordless item per subject. Money, irreversible, rules and other always wait, with no item.
-- kind:`wording|retry|implementation|tests|dependency|departure|findings`;Exactly one of kind or set.
-- set:u8;Number of a set in this table, 1..6.
-- words:t[120];? absent=empty.
-- class:choice;No wait class. `decide`: Agents decide and list it. `ask`: Ask the person; Away may decide. `ask-away`: Ask the person even when away.
-- act:`repair`;? repair's rule. Findings only, once per table.
-
-## path-set
-Repository-relative path patterns, uniquely numbered 1 to 6.
-- number:u8;Distinct in this table, 1..6.
-- name:t[40];nonempty name.
-- patterns:[6] t[80];Nonempty repo-relative patterns: * within segments, ** as a segment.
 
 ## charter-words
 Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence.

@@ -415,8 +415,8 @@ fn read_allowed(
     query: &crate::ForgeRead,
 ) -> bool {
     use jig_domain_core_vocabulary::people::{ApplicationScope, DEPLOYMENT};
-    if let crate::ForgeRead::Setting { kind: 7 | 10, .. } | crate::ForgeRead::RevisionSetting { kind: 7 | 10, .. } =
-        query
+    if let crate::ForgeRead::Setting { kind: 7 | 8 | 10, .. }
+    | crate::ForgeRead::RevisionSetting { kind: 7 | 8 | 10, .. } = query
     {
         return false;
     }

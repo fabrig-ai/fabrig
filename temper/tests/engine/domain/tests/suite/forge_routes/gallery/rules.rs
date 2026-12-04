@@ -1,5 +1,5 @@
 //! The gallery's rules by path (temper/docs/design/protocol/way-gallery.md, 5).
-use super::{PROJECT, SETTINGS, WAYS, assert_taken, gallery_world, project_setting};
+use super::{PROJECT, SETTINGS, assert_taken, gallery_world, project_setting};
 use crate::forge_routes::{
     Token, World, approval_identity, engine, forge_top, goal_closes, goal_landing, light_rules::change_row, people,
     raw, reviews::producer_for, translate, ways,
@@ -9,7 +9,6 @@ use forge_top::settings::{Kind, Value};
 use jig_domain_core::test_access;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{State, Status};
-use temper_protocol_reaches::{Classes, PathSet};
 use temper_protocol_ways::{Into, gallery, read_way, stock_ways};
 
 const DOCS_FAST_LANE: &[u8] = b"docs-fast-lane";
@@ -23,10 +22,6 @@ const FORGE: u16 = 1;
 const AUTHOR: u64 = 7;
 const OTHER_OWNER: u64 = 8;
 const REVIEW_RULE: u32 = 1;
-const AUTH_RULE: u32 = 2;
-const CLASSES: u32 = 1;
-const AUTH_SET: u8 = 2;
-const OWNERS_REQUIRED: u32 = 2; // sensitive-paths asks two owners for auth changes.
 const FIRST_START: u8 = 102;
 const SECOND_START: u8 = 103;
 
@@ -108,16 +103,8 @@ fn docs_fast_lane_checks_only_the_source_change() {
 }
 
 #[test]
-fn the_legacy_sensitive_paths_rule_asks_owners_for_all_changes() {
+fn sensitive_paths_only_asks_owners_for_the_named_paths() {
     let mut world = working_world(SENSITIVE_PATHS);
-    let home = world.root.project_temper_revision(PROJECT).expect("gallery home read");
-    assert!(!home.files.iter().any(|file| file.path.as_ref() == WAYS));
-    assert!(matches!(project_setting(&world, Kind::ProjectRules, AUTH_RULE), Value::Rule(rule)
-        if rule.sets.as_ref() == [AUTH_SET]
-        && matches!(rule.approvals.as_ref(), [approval] if approval.role == people::Role::Owner.number()
-            && approval.people == OWNERS_REQUIRED)));
-    assert!(matches!(project_setting(&world, Kind::ProjectClasses, CLASSES), Value::Classes(classes)
-        if classes.sets.iter().any(|set| set.number == AUTH_SET && set.name.as_ref() == b"auth")));
     let mut owners = [AUTHOR, OTHER_OWNER].map(|user| {
         let (person, role) = test_access::core(world.root.test_engine())
             .people
@@ -127,7 +114,7 @@ fn the_legacy_sensitive_paths_rule_asks_owners_for_all_changes() {
         person
     });
 
-    let (auth, party) = start(&mut world, FIRST_START, b"stock at temper-engine ");
+    let (auth, party) = start(&mut world, FIRST_START, b"org/repo at ");
     let merges = world.merges;
     let (_, next) = produce(&mut world, auth, AUTH, raw::Check::Passed);
     let floor = ways::floor_words(&world);
@@ -143,18 +130,14 @@ fn the_legacy_sensitive_paths_rule_asks_owners_for_all_changes() {
     signed.sort_unstable();
     owners.sort_unstable();
     assert_eq!(signed, owners, "the landing retained both owners' approvals");
-    assert_landing_path(&world, auth, party, &Step::Approve, b"");
+    assert_landing_path(&world, auth, party, &Step::Approve, b"by path");
 
-    let (source, party) = start(&mut world, SECOND_START, b"stock at temper-engine ");
+    let (source, party) = start(&mut world, SECOND_START, b"org/repo at ");
     let (_, next) = produce(&mut world, source, SOURCE, raw::Check::Passed);
     review(&mut world, source, next, &floor);
-    approval_identity::settle(&mut world);
-    assert!(matches!(change_row(&world, source).change.state, State::Queued { .. }));
-    approval_identity::post_approval_read(&mut world, source, AUTHOR);
-    approval_identity::post_approval_read(&mut world, source, OTHER_OWNER);
     ways::landed(&mut world, source);
-    assert_eq!(change_row(&world, source).signed.len(), usize::try_from(OWNERS_REQUIRED).unwrap());
-    assert_landing_path(&world, source, party, &Step::Approve, b"");
+    assert!(change_row(&world, source).signed.is_empty());
+    assert_taken(&world, source, party, &[source]);
     world.close();
 }
 
@@ -217,14 +200,4 @@ fn path_gallery_copies_differ_from_stock_only_as_documented() {
     assert!(rule.ci);
     rule.ci = false;
     assert_eq!(decoded_setting(DOCS_FAST_LANE, Kind::ProjectRules, REVIEW_RULE), Value::Rule(rule));
-
-    let mut classes = Classes::stock();
-    let mut sets = classes.sets.into_vec();
-    sets.push(PathSet {
-        number: AUTH_SET,
-        name: b"auth".as_slice().into(),
-        patterns: Box::new([b"auth/**".as_slice().into(), b".temper/hooks/**".as_slice().into()]),
-    });
-    classes.sets = sets.into_boxed_slice();
-    assert_eq!(decoded_setting(SENSITIVE_PATHS, Kind::ProjectClasses, CLASSES), Value::Classes(classes));
 }

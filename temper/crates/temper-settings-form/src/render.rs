@@ -3,8 +3,6 @@ use crate::Limits;
 use crate::view as c;
 use crate::{Text, values};
 use skein_json::writer::Encoder;
-use temper_client_protocol_wire::v1::Record;
-use temper_protocol_reaches::{Class, Subject, classes_from};
 
 pub fn setting_text(setting: c::Setting, out: &mut Text) {
     let (kind, number) = match setting {
@@ -1062,7 +1060,7 @@ pub fn setting_detail(detail: &c::SettingDetail, out: &mut Text) {
 pub fn application_value(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
     crate::kinds::render(kind, bytes, out)
 }
-/// Render classes, limit overrides and named owners in words; other application values use inline JSON.
+/// Render limit overrides and named owners in words; other application values use inline JSON.
 pub fn application_value_text(kind: u32, bytes: &[u8], out: &mut Text) -> bool {
     if kind == 14 || kind == 15 {
         return crate::kinds::named_owners_text(kind, bytes, out);
@@ -1077,59 +1075,7 @@ pub fn application_value_text(kind: u32, bytes: &[u8], out: &mut Text) -> bool {
         }
         return true;
     }
-    if kind != 8 {
-        return false;
-    }
-    let mut reader = skein_lib::Reader::new(bytes);
-    let Ok(record) = temper_client_protocol_wire::v1::ProjectClasses::decode(
-        &temper_client_protocol_wire::v1::CEILINGS,
-        &mut reader,
-    ) else {
-        return false;
-    };
-    let value = classes_from(&record);
-    if !reader.is_empty() || value.check().is_err() {
-        return false;
-    }
-    for item in &value.items {
-        match item.subject {
-            Subject::Kind(kind) => out.put(kind.name()),
-            Subject::Set(number) => {
-                let set = value.set(number).expect("checked item's set");
-                out.put(b"path set ");
-                out.number(u64::from(number));
-                out.put(b" (");
-                out.words(&set.name);
-                out.put(b")");
-            }
-        }
-        out.put(b": ");
-        out.put(match item.class {
-            Class::Decide => b"agents decide, then tell you",
-            Class::Ask => b"asks you",
-            Class::MustAsk => b"asks you, even when away",
-            Class::Wait => unreachable!("checked classes have no wait item"),
-        });
-        if !item.words.is_empty() {
-            out.put(" — ".as_bytes());
-            out.words(&item.words);
-        }
-        out.put(b"\n");
-    }
-    for set in &value.sets {
-        out.put(b"  path set ");
-        out.number(u64::from(set.number));
-        out.put(b" (");
-        out.words(&set.name);
-        out.put(b"):\n");
-        for pattern in &set.patterns {
-            out.put(b"    ");
-            out.words(pattern);
-            out.put(b"\n");
-        }
-    }
-    out.put(b"Always waits: money, irreversible, rules, other.");
-    true
+    false
 }
 
 fn overlay_marks(overlay: &c::Overlay, out: &mut Text) {

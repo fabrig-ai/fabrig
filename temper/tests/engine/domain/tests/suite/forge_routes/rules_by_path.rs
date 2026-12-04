@@ -66,10 +66,8 @@ approvals = [{{ role = {role}, people = {people}, freshness = 'clean' }}]
     (world, producer)
 }
 
-fn turn_with_legacy_rule(world: World) -> (World, engine::Assignment) {
+fn turn_with_legacy_rule(mut world: World) -> (World, engine::Assignment) {
     use temper_engine_domain_forge::settings;
-    use temper_engine_domain_world::kinds;
-    let (mut world, _, producer, _) = change_world_in(world, Change::default());
     let rule = settings::Value::Rule(settings::LandingRule {
         sets: Box::new([1]),
         pattern: forge_top::GatePattern {
@@ -86,15 +84,15 @@ fn turn_with_legacy_rule(world: World) -> (World, engine::Assignment) {
             freshness: forge_top::JudgeFreshness::Clean,
         }]),
     });
-    let revision = kinds::revision(&world.store.rows);
-    world.send(kinds::change(
-        world.signed_in.expect("owner session"),
-        revision,
-        96,
-        Box::new([kinds::item(2, 1, 1, &rule)]),
-    ));
-    settle(&mut world);
-    assert_eq!(kinds::revision(&world.store.rows), revision + 1);
+    // This was written by a build that offered rule sets. New settings cannot write it.
+    let key = settings::SettingKey { kind: 2, scope: 1, number: 1, slot: settings::SettingSlot::Change };
+    let size = temper_engine_smith::kinds::size(&rule);
+    let edit = settings::Edit::Set(settings::SizedValue { size, value: rule });
+    world.store.seed(
+        Box::new([Record::Forge { row: Box::new(forge_top::Stored::Setting(settings::SettingRow { key, edit })) }]),
+        Box::new([]),
+    );
+    let (world, _, producer, _) = change_world_in(world, Change::default());
     (world, producer)
 }
 

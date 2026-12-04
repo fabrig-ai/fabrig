@@ -23,10 +23,6 @@ fn positive(value: &Value, name: &'static [u8]) -> Result<u32, Problem> {
     let n = value.small(name)?;
     if n == 0 { Err(Problem::Range(name)) } else { Ok(n) }
 }
-#[expect(
-    clippy::too_many_lines,
-    reason = "the read routes numbered and unnumbered settings through the same validation"
-)]
 pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<engine::Tool, Problem> {
     only(value, &[b"setting", b"revision", b"history", b"from"], b"settings")?;
     let from = match value.field(b"from")? {
@@ -77,7 +73,6 @@ pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<engine::Tool, Problem>
         for name in [
             b"project-policy".as_slice(),
             b"project-questions",
-            b"project-classes",
             b"project-landing",
             b"project-gates",
             b"project-areas",
@@ -312,7 +307,7 @@ pub fn settings_text(
         SettingsAnswer::Revisions(value) => {
             c::ReadValue::Revisions(Box::new(client::restore_revisions_page(&wire::revisions(value))))
         }
-        SettingsAnswer::Unknown => return Ok(Box::from(b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions, project-classes: project, no number; charter-words, template-goal: number, no project.\n".as_slice())),
+        SettingsAnswer::Unknown => return Ok(Box::from(b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions: project, no number; charter-words, template-goal: number, no project.\n".as_slice())),
     };
     Ok(settings_form::settings_text(&value, requested, &limits))
 }
