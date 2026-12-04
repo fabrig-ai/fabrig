@@ -6404,6 +6404,7 @@ dependencies = [
  "temper-client-journeys-kit",
  "temper-client-shell-tui",
  "temper-client-shell-web",
+ "temper-client-tools",
  "temper-client-tui",
  "temper-client-walk-lines",
  "temper-config-shell",

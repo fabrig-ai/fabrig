@@ -233,26 +233,22 @@ impl Script {
         self.command("git", &arguments, 0, "", Stream::Err);
     }
 
-    fn open(&mut self, branch: &str, head: &str, body: &str, budget: &[&str]) {
-        let mut arguments = vec![
-            "ctl",
-            "change",
-            "open",
-            "--project",
-            "P",
-            "--branch",
-            branch,
-            "--at",
-            head,
-            "--title",
-            SUBJECT,
-            "--body",
-            body,
-        ];
+    fn start_work(&mut self, branch: &str, head: &str, body: &str, budget: &[&str], answer: &str) {
+        let source = format!("{branch}@{head}");
+        let mut arguments = vec!["ctl", "work", "start", "--project", "P", "--from", &source];
         arguments.extend_from_slice(budget);
         let key = format!("journey-pages-{head}");
-        arguments.extend_from_slice(&["--key", &key]);
-        self.command("temper", &arguments, 0, "task 42\n", Stream::Keep);
+        let text = format!("{SUBJECT}\n\n{body}");
+        arguments.extend_from_slice(&["--key", &key, &text]);
+        let ctl: Vec<_> = arguments.iter().skip(1).map(|arg| arg.as_bytes()).collect();
+        let parsed = temper_client_tools::table::parse(&ctl).expect("the child's argv parses as ctl");
+        assert!(matches!(parsed, temper_client_tools::jig::call::Parsed::Call { call, json: false }
+            if call.tool == temper_client_tools::table::WORK_START_AT));
+        self.command("temper", &arguments, 0, answer, Stream::Keep);
+    }
+
+    fn open(&mut self, branch: &str, head: &str, body: &str, budget: &[&str]) {
+        self.start_work(branch, head, body, budget, "done: task 42\nway: land (stock)\n");
         self.write(OFFER, &format!("task 42\nrun {TIP} {head} {}\n", self.now));
     }
 
@@ -367,6 +363,26 @@ fn changed_pages_offer_the_fetched_tip_with_the_given_budget() {
         script.push("origin", BRANCH, true);
         script.open(BRANCH, COMMIT, &body, budget);
         script.locked_run(&args, 0, &format!("{lines}wrote {BRANCH} {COMMIT}\n"), &warning("--prepared"));
+    }
+}
+
+#[test]
+fn a_malformed_work_answer_keeps_no_offer() {
+    for answer in [
+        "",
+        "task 42\n",
+        "done: task \nway: land (stock)\n",
+        "done: task 42, chat\nway: land (stock)\n",
+        "done: task 18446744073709551616\nway: land (stock)\n",
+        "way: land (stock)\ndone: task 42\n",
+    ] {
+        let mut script = Script::print_on(BRANCH, None, TIP, 0, PRINTED);
+        script.status(&format!(" M {PAGE}\0"));
+        let body = format!("Printed: {TIP}");
+        script.commit(&format!("{PAGE}\0"), &body, COMMIT);
+        script.push("origin", BRANCH, true);
+        script.start_work(BRANCH, COMMIT, &body, ALLOWED, answer);
+        script.locked_run(PROJECT, 1, PRINTED, "journey-pages: cannot read work start answer\n");
     }
 }
 

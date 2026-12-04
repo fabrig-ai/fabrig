@@ -305,30 +305,19 @@ impl Checkout {
         subject: &[u8],
         body: &[u8],
     ) -> Result<Vec<u8>, Stop> {
-        let mut arguments: Vec<&[u8]> = vec![
-            b"ctl",
-            b"change",
-            b"open",
-            b"--project",
-            &options.project,
-            b"--branch",
-            &options.branch,
-            b"--at",
-            commit,
-            b"--title",
-            subject,
-            b"--body",
-            body,
-        ];
+        let from = [options.branch.as_ref(), b"@", commit].concat();
+        let text = [subject, b"\n\n", body].concat();
+        let mut arguments: Vec<&[u8]> =
+            vec![b"ctl", b"work", b"start", b"--project", &options.project, b"--from", &from];
         if options.allowed {
             arguments.push(b"--as-allowed");
         } else {
             arguments.extend_from_slice(&[b"--budget", &options.budget]);
         }
         let key = [b"journey-pages-".as_slice(), commit].concat();
-        arguments.extend_from_slice(&[b"--key", &key]);
+        arguments.extend_from_slice(&[b"--key", &key, &text]);
         let answer = checked(host, self.here(Program::new(b"temper", &arguments)))?;
-        let task = task_number(chomp(&answer)).ok_or_else(|| fail(&[b"cannot read change open answer"]))?;
+        let task = task_number(&answer).ok_or_else(|| fail(&[b"cannot read work start answer"]))?;
         Ok([b"task ".as_slice(), task, b"\n"].concat())
     }
 
@@ -411,8 +400,10 @@ fn decimal(bytes: &[u8]) -> bool {
     !bytes.is_empty() && bytes.iter().all(u8::is_ascii_digit)
 }
 
-fn task_number(line: &[u8]) -> Option<&[u8]> {
-    line.strip_prefix(b"task ").filter(|number| decimal(number))
+fn task_number(answer: &[u8]) -> Option<&[u8]> {
+    let number = answer.split(|byte| *byte == b'\n').next()?.strip_prefix(b"done: task ")?;
+    skein_lib::bytes::decimal(number)?;
+    Some(number)
 }
 
 enum Phase {
