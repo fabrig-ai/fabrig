@@ -141,7 +141,14 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     `TaskQuery { project, parent: Some(M) }` gives it, with no parts, and
     `headline`, the goal part's `report.headline` of that goal;
   - `more`, the goals it doesn't list: its totals' `done`, `failed`,
-    `closed` and `live` together, less those it lists.
+    `closed` and `live` together, less those it lists;
+  - `live_goals`, the common state of the goals it counts live: `landing`
+    if every one has the closer's `landing` figure, `waiting` if every
+    one is waiting for dependencies or room or held by a placed hold
+    alone. It uses the whole live delegate set, not the goal lines it
+    draws (jig's `domain/engine/peers.md`, 5.2). No live goals, mixed
+    states, or incomplete facts give none. It is an appended optional
+    field, default none at an older layout; it moves no version.
 - **`ChangePart`,** of any row, a change task's and a chat's being the
   rows that ask it (5), and `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
@@ -253,8 +260,10 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   a decision writes a finding whose blame names M, before the write or
   after (`../../domain/red-findings.md`, section 10). A goal's too by
   its closer's row: the root sends `parts::Up::Marked` naming the goal
-  wherever the forge saves or forgets the goal's closer row and the
-  part's `closing` moves, the closer made, stepping or done. What needs
+  and its direct milestone, where there is one, wherever the forge saves
+  or forgets the goal's closer row and the part's `closing` moves, the
+  closer made, stepping or done. The goal's phase or hold moving also
+  marks the milestone by jig's task marks. What needs
   attention is marked as it changes and as it clears: a task held,
   released or ended marks its ancestors' rows through jig's own task
   marks; the root sends `parts::Up::Marked` naming a change, its goal,
