@@ -46,10 +46,12 @@ pub(crate) use forge::routing::{
     saved_tags, topic_name, tree_branch, write_holding,
 };
 
+#[cfg(test)]
+pub(crate) use temper_engine_domain_translate::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_translate::Holdings;
 #[cfg(test)]
 use temper_engine_domain_translate::change_llm;
-pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
+pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_CLOSER_CODE};
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
 }
@@ -1602,7 +1604,15 @@ fn change_batch_with(
             member_context.tasks_left = rooms.get(index).expect("one room per member").saturating_add(1);
         }
         let mut member = if let Some(run) = work {
-            work_change::member(domain, env, run, &member_context, change, spend, &mut ignored)?
+            work_change::member(
+                super::work::members::inputs(domain),
+                env,
+                run,
+                &member_context,
+                change,
+                spend,
+                &mut ignored,
+            )?
         } else {
             change_member(domain, env, (task, &member_context), change, batch.as_slice(), spend, &mut ignored)?
         };
@@ -2534,6 +2544,7 @@ fn outputs_judging(
                 }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
+                    follow_route::ways_read(domain, project);
                 }
                 save(
                     decision,

@@ -124,6 +124,10 @@ fn check_agent(source: &wire::BeforeTalk, layout: Layout) -> Result<(), wire::Pr
     )?;
     at_default(definition.llm.is_none(), layout.path(paths::TASK_DEFINITION_LLM, paths::HOT_DEFINITION_LLM))?;
     at_default(
+        definition.effort_names.is_none(),
+        layout.path(paths::TASK_DEFINITION_EFFORT_NAMES, paths::HOT_DEFINITION_EFFORT_NAMES),
+    )?;
+    at_default(
         definition.kept_account.is_none(),
         layout.path(paths::TASK_DEFINITION_KEPT_ACCOUNT, paths::HOT_DEFINITION_KEPT_ACCOUNT),
     )?;

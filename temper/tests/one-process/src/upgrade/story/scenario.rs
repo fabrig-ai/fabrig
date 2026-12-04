@@ -1,22 +1,31 @@
 //! Scripted acts and the checks after the new build opens.
 use super::{CoreRecord, Record, STATE, fixtures, golden, referee};
+// The live upgrade's agent needs the existing issue-write tool, not a
+// tracked goal that would itself publish progress after restart.
+pub(super) fn publish_ways(transport: &temper_fake_git_hosted::Typed, wall: skein_lib::Wall) {
+    const RECOVERY: &[u8] = b"headline = 'Recover a write'\nstart = 'check'\ntakes = ['words']\n[tasks.check]\nexecutor = { agent = 'delegating-chat' }\ncontract = 'report'\n";
+    let change = temper_protocol_ways::stock_ways().iter().find(|way| way.name == b"change").expect("stock change way");
+    let mut forge = transport.forge.borrow_mut();
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: forge.config.clone() };
+    for (path, words) in [
+        (b".temper/ways.toml".as_slice(), b"offer = ['change', 'recover']\n".as_slice()),
+        (b".temper/ways/change.toml", change.text),
+        (b".temper/ways/recover.toml", RECOVERY),
+        (b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nOffer work for the owner to accept.\n"),
+        (b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nMake the requested change.\n"),
+        (b".temper/charters/reviewer.md", b"+++\nsettings = 'reviewer'\n+++\nReview the requested change.\n"),
+        (
+            b".temper/charters/delegating-chat.md",
+            b"+++\nsettings = 'delegating-chat'\n+++\nCheck the remembered write.\n",
+        ),
+    ] {
+        skein_fake_forge_domain::advance(&mut forge.domain, &env, b"playground/widget", b"main", path, words, 1)
+            .expect("publish an upgrade story way file");
+    }
+}
+
 pub(super) fn provider() -> skein_fake_peers::llm::Peer {
-    let mut scripts = golden::llm_scripts();
-    let parent = scripts["asked"]
-        .as_array_mut()
-        .expect("asked")
-        .iter_mut()
-        .find(|s| s["cue"] == "Golden coding")
-        .expect("coding parent");
-    let delegate = &mut parent["turns"][0]["lines"][1]["arguments"]["batch"][0];
-    delegate["executor"] = serde_json::json!({"kind":"agent", "charter":1});
-    delegate["contract"] = serde_json::json!({"kind":"report", "words":128});
-    delegate["spec"]["parameters"] = serde_json::json!([]);
-    delegate["authority"]["tools"] = 579.into();
-    delegate["authority"]["grants"]
-        .as_array_mut()
-        .expect("grants")
-        .push(serde_json::json!({"connector":1,"kind":8,"segments":["forge"],"terminal":"open","last":""}));
+    let mut scripts = golden::llm_scripts(golden::CodingWay::Recovery);
     let coding = scripts["cued"]
         .as_array_mut()
         .expect("cued")
@@ -30,8 +39,13 @@ pub(super) fn provider() -> skein_fake_peers::llm::Peer {
         coding["turns"] = serde_json::json!([{"lines":[{"call":"finish","arguments":{"form":"report","text":"Continued after upgrade","fields":{}}}],"finish":"tool_calls","tokens":1}]);
     }
     if STATE.with(|s| s.borrow().upgrade) {
-        scripts["cued"].as_array_mut().expect("system scripts").push(serde_json::json!({
-            "cue":"## Task\n\nAdd CSV export to widget",
+        // Match both the retained chat and the live copy chat. The latter
+        // must not select the original CSV script again after the upgrade.
+        let cue = "## Task\n\nAdd CSV export to widget";
+        let cued = scripts["cued"].as_array_mut().expect("system scripts");
+        cued.retain(|script| !script["cue"].as_str().is_some_and(|text| text.starts_with(cue)));
+        cued.push(serde_json::json!({
+            "cue":cue,
             "inputs":[{"cue":"Resume paused chat", "turn":0}, {"cue":"", "turn":1}],
             "turns":[
                 {"lines":[{"text":"Paused chat resumed"},{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2},

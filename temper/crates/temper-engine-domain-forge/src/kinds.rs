@@ -907,14 +907,6 @@ fn held_for_project(held: &settings::HeldRules, project: u32) -> Box<[settings::
 
 fn value_state(value: Option<&settings::SizedValue>) -> (u32, Option<u32>) {
     match value {
-        Some(settings::SizedValue { value: Value::Follow(follow), size }) => {
-            let charter = match &follow.producer {
-                Some(producer) => settings::producer_charter(producer).flatten(),
-                None => None,
-            };
-            (*size, charter)
-        }
-
         Some(settings::SizedValue { value: Value::Charter(charter), size }) => (*size, Some(*charter)),
         Some(settings::SizedValue {
             value:
@@ -922,6 +914,7 @@ fn value_state(value: Option<&settings::SizedValue>) -> (u32, Option<u32>) {
                 | Value::Rule(_)
                 | Value::Goal(_)
                 | Value::Questions(_)
+                | Value::Follow(_)
                 | Value::Ways(_)
                 | Value::CharterWords(_)
                 | Value::Classes(_)

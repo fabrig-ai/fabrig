@@ -161,6 +161,7 @@ fn status(name: &str, project: u32) -> w::ProjectStatus {
         writing: false,
         recent_main: List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         queued: u32::from(project == 4) * 3,
         branch: b"main".as_slice().into(),
         unpaid: false,

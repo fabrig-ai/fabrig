@@ -135,8 +135,9 @@ What waits is section 12.
 - **From the landing log** (`after-landing-storage.md`, section 1): a landing's
   members, each a `LoggedChange` with its goal and milestone and, new
   here, its goal's person, title and `Draft:` path. A landing temper
-  didn't make, or one the log no longer holds, names no goal: its
-  finding names the landing alone.
+  didn't make, or one the log no longer holds at filing, names no goal:
+  its finding names the landing alone. Later log eviction does not
+  erase attribution already kept on the finding.
 - **The goal's person** is the one its own questions reach: its
   requester where that is a person, else its milestone's maker or its
   chat's person (`milestones.md`, section 5). It is found as the change
@@ -188,6 +189,9 @@ What waits is section 12.
   `and J more landings.`; the ids are kept whole, then `and K more
   tests`; the logs' ends share what is left, each cut from its start.
   The record keeps every id.
+- **Current blame:** the `finding` tool's `show` puts the record's
+  strength above the filing body. It shows a sole landing's full commit
+  and goal numbers, or the count of several suspected landings.
 - **Read by its holder:** a blamed red finding, as
   `finding show` and the `finding` tool's `show` give it to its holder
   (`areas.md`, section 4: the holding task, or a party of the holder),
@@ -198,8 +202,8 @@ What waits is section 12.
 
   ```
   Repair: agents decide, then tell you (routine repairs)
-  Attempts: 1 of 2; the last, goal G, still failed 3 of its tests
-  Repair goals live: 1 of 2 (goal H)
+  Attempts: 1 of 2; the last, task G, still failed 3 of its tests
+  Repairs live: 1 of 2 (task H)
   Funds: the triager's period leaves L, a repair takes B
   ```
 
@@ -207,7 +211,7 @@ What waits is section 12.
     would meet now, by the act's own checks in their order
     (`red-repairs.md`, 4.2): `off: WORDS`, WORDS 4.2's first refusal's,
     where the project's repairs are off, and then no other line; `ask
-    first, past its R attempts` or `ask first, after goal G was
+    first, past its R attempts` or `ask first, after task G was
     cancelled`; `in escalation E`, while one is open; `answered in
     escalation E`, where an answered one holds it (`escalations.md`,
     section 5); else, for a task, the class, judged for its person as
@@ -217,13 +221,15 @@ What waits is section 12.
     it, `(routine repairs)`, `(work on findings)` or `(Asks: always)`;
     for a party, `you decide`.
   - `Attempts: A of R`, A its repair's attempts and R `repair_attempts`,
-    then `; goal G is live`, `; the last, goal G, still failed K of its
-    tests` or `; the last, goal G, was cancelled`, where it has a goal.
-  - `Repair goals live: L of C`, the cap's count, then the live goals,
-    `(goal G, goal H)`, where any.
+    then `; task G is live`, `; the last, task G, still failed K of its
+    tests` or `; the last, task G, was cancelled`, where it has a root.
+  - `Repairs live: L of C`, the cap's count, then the live roots,
+    `(task G, task H)`, where any.
   - `Funds: the triager's period leaves L, a repair takes B`, as 4.2's
-    funds refusal figures them, or `Funds: no triager stands in project
-    P`.
+    funds refusal figures them for a repair in the triager's default way
+    (`red-repairs.md`, 4.3), or `Funds: the triager's period leaves L;
+    WORDS`, WORDS the way's refusal where that way doesn't start, or
+    `Funds: no triager stands in project P`.
   - Within 1,024 bytes; empty for any other reader, and for a finding of
     another kind. `finding list` gains nothing, since its rows may have
     several holders.

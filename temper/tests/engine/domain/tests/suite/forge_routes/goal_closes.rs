@@ -38,7 +38,7 @@ fn goal_world_with_attempts(template: u32, branch: bool, attempts: u8) -> (World
     (world, goal, branch)
 }
 
-fn goal_world_with_authority(
+pub(super) fn goal_world_with_authority(
     template: u32,
     branch: bool,
     attempts: u8,
@@ -403,7 +403,7 @@ fn push_production(world: &mut World, task: u64, branch: &[u8], producer: &engin
 fn goal_runs(world: &World, goal: u64) -> usize {
     world.assigned.iter().filter(|run| run.task == goal).count()
 }
-fn closer_of(world: &mut World, goal: u64) -> u64 {
+pub(super) fn closer_of(world: &mut World, goal: u64) -> u64 {
     for _ in 0..STEPS {
         if let Some(closer) = live_task(world, goal).closer {
             return closer;
@@ -412,7 +412,7 @@ fn closer_of(world: &mut World, goal: u64) -> u64 {
     }
     panic!("goal did not make its closer: {:?}", live_task(world, goal))
 }
-fn finish_close(world: &mut World, close: u64, branch: &[u8], job: &host::JobAssignment) {
+pub(super) fn finish_close(world: &mut World, close: u64, branch: &[u8], job: &host::JobAssignment) {
     use temper_protocol_worker_wire::v1;
     let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
@@ -1077,8 +1077,12 @@ fn answer_parked(world: &mut World, run: &engine::Assignment, spent: u64) {
 }
 
 pub(super) fn awakened(world: &mut World, goal: u64) -> engine::Assignment {
+    awakened_by(world, goal, tasks::Reasons::ESCALATION)
+}
+
+pub(super) fn awakened_by(world: &mut World, goal: u64, reason: tasks::Reasons) -> engine::Assignment {
     let run = next_goal_run(world, goal);
-    assert!(live_task(world, goal).run().expect("hosted fixture").reasons.contains(tasks::Reasons::ESCALATION));
+    assert!(live_task(world, goal).run().expect("hosted fixture").reasons.contains(reason));
     run
 }
 
@@ -1634,24 +1638,7 @@ fn held_landing_with_attempts(attempts: u8) -> (World, engine::Assignment, Box<[
     finish_close(&mut world, close, &branch, &job);
     wait_ended(&mut world, close);
     let landing = wait_landing(&mut world, closer);
-    let head = world.fake.branch(b"org/repo", &branch).expect("goal branch");
-    let before = world.assigned.len();
-    status(&mut world, head, raw::Check::Failed);
-    let repair = reviews::next_assignment(&mut world, before);
-    assert_eq!(live_task(&world, repair.task).requester, tasks::Party::Task(landing));
-    let next = world.run_push_edit(&repair, &branch, b"repair", b"first repair", 1);
-    status(&mut world, next, raw::Check::Pending);
-    finish_run(
-        &mut world,
-        &repair,
-        tasks::TaskResult::Change {
-            title: tasks::ChangeTitle::new(b"Repair".as_slice().into()),
-            connector: 1,
-            kind: 2,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-            words: b"Repair pushed".as_slice().into(),
-        },
-    );
+    let (next, _) = repair_landing(&mut world, &branch, landing, raw::Check::Pending);
     for _ in 0..STEPS {
         if row(&world, landing).change.state == (change::State::Checking { head: translate::commit(next) }) {
             break;
@@ -1667,6 +1654,28 @@ fn held_landing_with_attempts(attempts: u8) -> (World, engine::Assignment, Box<[
     let run = awakened(&mut world, goal.task);
     (world, run, branch, closer, close, landing)
 }
+pub(super) fn repair_landing(world: &mut World, branch: &[u8], landing: u64, check: raw::Check) -> (u64, u64) {
+    let head = world.fake.branch(b"org/repo", branch).expect("goal branch");
+    let before = world.assigned.len();
+    status(world, head, raw::Check::Failed);
+    let repair = reviews::next_assignment(world, before);
+    assert_eq!(live_task(world, repair.task).requester, tasks::Party::Task(landing));
+    let next = world.run_push_edit(&repair, branch, b"repair", b"first repair", 1);
+    status(world, next, check);
+    finish_run(
+        world,
+        &repair,
+        tasks::TaskResult::Change {
+            title: tasks::ChangeTitle::new(b"Repair".as_slice().into()),
+            connector: 1,
+            kind: 2,
+            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
+            words: b"Repair pushed".as_slice().into(),
+        },
+    );
+    (next, repair.task)
+}
+
 fn cancel_step(world: &mut World, run: &engine::Assignment, task: u64, call: u64) {
     let answer = world.scripted_call(
         run,

@@ -9,7 +9,6 @@ use super::reviews::producer_for;
 use super::ways;
 use super::work;
 use super::*;
-use engine::WorkCommand;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 
@@ -146,8 +145,8 @@ fn without_merge_authority(defaults: &mut jig_domain_core::settings::Defaults) {
     }
 }
 
-fn start(world: &mut World, key: u8, command: WorkCommand, way: &[u8], budget: u64) -> u64 {
-    let mut call = work::call(command, Some(way));
+fn start(world: &mut World, key: u8, way: &[u8], budget: u64) -> u64 {
+    let mut call = work::call(Some(way));
     call.values.budget = Some(tasks::TemplateBudget::Amount(budget));
     work::started(work::start(world, key, call), way).0
 }
@@ -158,7 +157,7 @@ fn branch(goal: u64, root: u64) -> Box<[u8]> {
 
 fn goal(world: &mut World, budget: u64) -> (engine::Assignment, Box<[u8]>, u64) {
     let at = world.assigned.len();
-    let task = start(world, 150, WorkCommand::Goal, b"held", budget);
+    let task = start(world, 150, b"held", budget);
     let run = reviews::next_assignment(world, at);
     assert_eq!(run.task, task);
     let branch = branch(task, task);
@@ -168,7 +167,7 @@ fn goal(world: &mut World, budget: u64) -> (engine::Assignment, Box<[u8]>, u64) 
 }
 
 fn main_landing(world: &mut World, key: u8, file: &[u8]) -> u64 {
-    let task = start(world, key, WorkCommand::Change, b"main-change", 25_000);
+    let task = start(world, key, b"main-change", 25_000);
     deliver(world, task, file);
     branch_tip(world, MAIN)
 }
@@ -375,7 +374,7 @@ fn take_branch_read(world: &mut World, branch: &[u8]) -> engine::Request {
 #[test]
 fn catching_up_waits_for_the_branch_making_and_records_its_starting_tip() {
     let mut world = world(true, true, AFTER_EACH_LANDING);
-    let change = start(&mut world, 151, WorkCommand::Change, b"main-change", 25_000);
+    let change = start(&mut world, 151, b"main-change", 25_000);
     let producer = producer_for(&mut world, change);
     world.held_merge_calls = Some(Vec::new());
     ways::produce(&mut world, change, &producer, &[(b"first", b"New work")], None);
@@ -388,7 +387,7 @@ fn catching_up_waits_for_the_branch_making_and_records_its_starting_tip() {
     assert_eq!(world.held_merge_calls.as_ref().unwrap().len(), 1);
 
     pause_reads(&mut world);
-    let goal = start(&mut world, 150, WorkCommand::Goal, b"held", GOAL_SPEND);
+    let goal = start(&mut world, 150, b"held", GOAL_SPEND);
     let branch = branch(goal, goal);
     let read = take_branch_read(&mut world, &branch);
     world.release_merge_calls();

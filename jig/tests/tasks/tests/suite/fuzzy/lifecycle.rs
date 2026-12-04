@@ -106,9 +106,10 @@ fn selected_starts_keep_drawn_choices_and_name_the_first_removed_effort() -> Res
     use jig_domain_tasks::{
         self as tasks, Domain, Event, Key, LlmChoice, ModelEffort, RestoreCause, RestoreFailure, RestoreLlmWhy,
     };
-    use jig_tasks_world::{EFFORTS, LIMITS, Reply, World, charters, task};
+    use jig_tasks_world::{LIMITS, Reply, World, charters, efforts, task};
     use skein_lib::{Queue, Rng};
     const CHOICE_SEEDS: [u64; 8] = [131, 241, 353, 467, 571, 683, 797, 911];
+    const AFTER_REMOVAL: u32 = 2;
     cases(this_test!("selected_starts_keep_drawn_choices_and_name_the_first_removed_effort"), CHOICE_SEEDS, |seed| {
         let mut rng = Rng::new(seed);
         let number = 10 + rng.below(100);
@@ -122,35 +123,55 @@ fn selected_starts_keep_drawn_choices_and_name_the_first_removed_effort() -> Res
         let mut world = World::new(seed, LIMITS);
         assert_eq!(world.make(PERSON_PARTY, vec![member]), Reply::Made(vec![number]));
         world.restart();
-        assert_eq!(world.record(number).llm().cloned(), Some(choice));
+        let saved = world.record(number).effort_names().unwrap().to_vec();
+        assert_eq!(world.record(number).llm(), Some(&choice));
 
-        let mut efforts = EFFORTS;
-        efforts[0] = 0;
-        let mut restored = Domain::new(
-            &LIMITS,
-            jig_domain_tasks::Kept { revisions: 4, versions: 8 },
-            seed,
-            1,
-            charters(),
-            Box::new(efforts),
-        );
-        let mut out = Queue::uncapped();
-        for record in world.records.values().filter(|row| row.key().live()) {
-            tasks::step(&mut restored, &world.env, Event::Restore { record: record.clone() }, &mut out);
+        for keep_held in [true, false] {
+            let mut efforts = efforts();
+            efforts[0] = tasks::EffortLevels::empty();
+            let mut versions = charters().into_vec();
+            let mut revised = versions[0].clone();
+            revised.revision = AFTER_REMOVAL;
+            revised.efforts[0] = tasks::EffortLevels::empty();
+            versions.push(revised);
+            if !keep_held {
+                versions[0].efforts[0] = tasks::EffortLevels::empty();
+            }
+            let mut restored = Domain::new(
+                &LIMITS,
+                jig_domain_tasks::Kept { revisions: 4, versions: 8 },
+                seed,
+                AFTER_REMOVAL,
+                versions.into_boxed_slice(),
+                efforts,
+            );
+            let mut out = Queue::uncapped();
+            for record in world.records.values().filter(|row| row.key().live()) {
+                tasks::step(&mut restored, &world.env, Event::Restore { record: record.clone() }, &mut out);
+            }
+            assert!(out.is_empty());
+            tasks::step(&mut restored, &world.env, Event::Check, &mut out);
+            if keep_held {
+                assert!(out.is_empty(), "a bound choice does not need another save");
+                assert!(restored.checked());
+                let row = restored.task(number).unwrap();
+                assert_eq!(row.llm(), Some(&choice));
+                assert_eq!(row.effort_names(), Some(saved.as_slice()));
+                assert_eq!(restored.restore_failure(), None);
+            } else {
+                assert!(matches!(out.pop(), Some(tasks::Request::RestoreRefused { .. })));
+                assert!(out.is_empty());
+                let failure = Some(RestoreFailure {
+                    key: Key::Live(number),
+                    cause: RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort },
+                });
+                assert_eq!(restored.restore_failure(), failure, "seed {seed}");
+                tasks::step(&mut restored, &world.env, Event::Restored, &mut out);
+                assert!(!restored.checked());
+                assert!(out.is_empty());
+                assert_eq!(restored.restore_failure(), failure);
+            }
         }
-        assert!(out.is_empty());
-        tasks::step(&mut restored, &world.env, Event::Check, &mut out);
-        assert!(matches!(out.pop(), Some(tasks::Request::RestoreRefused { .. })));
-        assert!(out.is_empty());
-        let failure = Some(RestoreFailure {
-            key: Key::Live(number),
-            cause: RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort },
-        });
-        assert_eq!(restored.restore_failure(), failure, "seed {seed}");
-        tasks::step(&mut restored, &world.env, Event::Restored, &mut out);
-        assert!(!restored.checked());
-        assert!(out.is_empty());
-        assert_eq!(restored.restore_failure(), failure);
         Ok(())
     })
 }

@@ -1,10 +1,9 @@
 # Home while its brief is written
 
-This document holds what a project's Home draws while the status agent
-writes the person's brief, split from [`home.md`](home.md): pale shapes
-where the brief's points and Progress's rows will go, and a byline that
-says the run and how long it has taken, so that the wait reads as work
-under way rather than an empty page (the request of 2026-12-03).
+This document holds what a project's Home draws before the person's
+brief is ready: a line when the cooldown defers it, then pale shapes
+where the brief's points and Progress's rows will go and a byline saying
+how long the status agent has been writing.
 
 ## 1. A brief being written
 
@@ -12,7 +11,15 @@ under way rather than an empty page (the request of 2026-12-03).
   document's `writing` holds (`../forge/records.md`, 11), and from a
   Refresh's press until its new brief comes (`home.md`, 1.1,
   *Refresh*), as the page takes the Refresh before the engine says so.
-  The parts below are drawn only then, each where `home.md`, 1.1 says.
+  The writing parts are drawn only then, each where `home.md`, 1.1 says.
+- **Deferred:** in Brief, with no brief shown, no writing or account
+  line taking its place, and the `status` document's `brief_deferred`
+  true, the byline says "Your next brief is delayed by the one-hour
+  cooldown." In the browser it uses the usual byline's place and colour;
+  in the terminal it is one line. Neither shows a spinner or pale points
+  yet. A look after the hour can start the run, replacing this line with
+  the writing state below. Delivery replaces that state with the brief
+  and its written byline.
 - **A pale bar,** `temper-home-pale`: a shape holding no text, on
   `--gf-line`, with 5 px corners, pulsing: its opacity goes to 0.4 and
   back over 1.6 s, ease-in-out, endlessly, every bar on the page

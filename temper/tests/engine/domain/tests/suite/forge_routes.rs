@@ -64,6 +64,7 @@ fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
 /// Approval-rule stories shared with the change-panel regression.
 #[path = "forge_routes/approval_identity.rs"]
 pub(super) mod approval_identity;
+mod fabrig_ways;
 mod gallery;
 mod owner_ask;
 mod person_links;
@@ -104,6 +105,7 @@ mod rulings;
 pub(crate) mod goal_closer;
 #[path = "forge_routes/goal_closes.rs"]
 pub(super) mod goal_closes;
+mod raised_closer;
 #[path = "forge_routes/status.rs"]
 pub(crate) mod status;
 

@@ -12,15 +12,16 @@ pub use temper_engine_domain_boundary::{
     DocumentsVersionsPage, EditedDocument, Event, Fact, FollowNeed, ForgeBriefKind, ForgeRead, ForgeReadAnswer,
     ForgeRepository, ForgeStart, ForgeWorkspace, HeldAreas, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link,
     LinkedDocument, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation, ProjectChartersDiagnostic,
-    ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartWork,
-    StoreInput, StoreRequest, TRIALS_SUBJECT, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysBatchAnswer,
-    WaysBatchRead, WaysDefault, WorkApproval, WorkClassesDiagnostic, WorkCommand, WorkFreshness, WorkLlm, WorkWays,
-    WorkWaysState, WorkerInput, WorkerRequest, YourReview,
+    ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat,
+    StartWork, StoreInput, StoreRequest, TRIALS_SUBJECT, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysBatchAnswer,
+    WaysBatchRead, WorkApproval, WorkClassesDiagnostic, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput,
+    WorkerRequest, YourReview,
 };
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,
     EscalationDecision, FindingCall, FindingToolAnswer, FollowCall, FollowToolAnswer, KindValue, MessageForm,
-    ProposalDecision, ProposedAction, RedCall, RedToolAnswer, RememberAction, RoleWork, Tool, asking, no_workspace,
+    ProposalDecision, ProposedAction, RedCall, RedToolAnswer, RememberAction, RoleWork, StartCall, Tool, asking,
+    no_workspace,
 };
 
 pub(crate) use temper_engine_domain_boundary::routing::{GoalWords, Work};
@@ -48,6 +49,7 @@ pub(crate) struct JobWorkspace {
 /// (temper/docs/design/domain/root-translation.md, 2.1).
 #[derive(Hash, Debug)]
 pub(crate) struct AssignmentParts {
+    pub in_work: bool,
     pub sections: Box<[BriefSection]>,
     pub saved: Box<[u64]>,
     pub workstream: u64,

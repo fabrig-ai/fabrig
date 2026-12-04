@@ -199,6 +199,7 @@ forge, temper adds:
   - `domain/agent/tools-forge.md`: the agent's forge reads.
   - `domain/agent/tools-change.md`: a change in the run's words.
   - `domain/agent/tools-goal.md`: a goal in the run's words.
+  - `domain/agent/tools-start.md`: a start in the run's words, a standing role's and running work's, and what their briefs list.
   - `domain/documents/README.md`: a work's documents, in a ref of its own: saved, read by a goal's changes, kept and read through `temper ctl`.
   - `domain/forge/README.md`: the forge connector and its documents.
   - `domain/forge/branches.md`: task branches and held resources.

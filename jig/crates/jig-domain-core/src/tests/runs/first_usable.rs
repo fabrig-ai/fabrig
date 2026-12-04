@@ -327,7 +327,7 @@ fn lists_narrow_only_unclaimed_implicit_choices_and_their_previews() {
         );
         if !named && !kept {
             assert_eq!(
-                document(&core, &limits).llm.map(|choice| choice.main.model),
+                document(&core, &limits).llm.map(|choice| choice.first.main.model),
                 preview,
                 "{label}: task and preview agree"
             );
@@ -361,8 +361,9 @@ fn a_named_task_waits_for_its_provider() {
     key(&mut core, &limits, THIRD);
     assert_eq!(core.run_choice(TASK), Err(EMPTY));
     assert_eq!(core.tasks.task(TASK).unwrap().llm().cloned(), Some(named_choice()));
-    assert_eq!(document(&core, &limits).llm, Some(named_choice()));
-    assert_eq!(document(&core, &limits).llm, core.next_llm(core.tasks.task(TASK).unwrap()));
+    let shown = document(&core, &limits).llm.unwrap();
+    assert_eq!(shown.first.main.model, named_choice().main.model);
+    assert_eq!(shown.first.main.effort.unwrap().as_bytes(), b"low");
 }
 
 #[test]
@@ -504,10 +505,11 @@ fn a_busy_login_host_is_a_host_wait() {
 fn an_unnamed_document_shows_the_current_run_choice() {
     let (mut core, limits) = fixture(false);
     claude(&mut core, &limits, LoginState::Usable);
-    assert_eq!(document(&core, &limits).llm, core.next_llm(core.tasks.task(TASK).unwrap()));
-    let llm = document(&core, &limits).llm.unwrap();
-    assert_eq!(llm.main, tasks::ModelEffort { model: 2, effort: Some(0), speed: None });
-    assert_eq!(llm.subagents.iter().map(|model| model.model).collect::<Vec<_>>(), [0, 1, 3]);
+    let policy = core.run_choice(TASK).unwrap().policy;
+    let shown = document(&core, &limits).llm.unwrap().first;
+    assert_eq!(shown.main.model, 2);
+    assert_eq!(Some(shown.main.effort.unwrap().as_bytes()), policy.model.effort.as_deref());
+    assert_eq!(shown.subagents.iter().map(|model| model.model).collect::<Vec<_>>(), [0, 1, 3]);
 }
 
 #[test]
@@ -553,15 +555,14 @@ fn create_and_amend_refuse_an_authority_with_no_charter_model() {
 fn a_move_requires_an_authorized_model_and_counts_incompatibility() {
     // This unnamed task can use Claude only; a prospective charter has only OpenAI.
     let (mut core, limits) = fixture_with_models(false, tasks::Models::Named(1 << 2), false);
-    let charters: Box<[tasks::CharterModels]> = Box::new([tasks::CharterModels {
-        resumes: false,
-        number: 1,
-        revision: 2,
-        models: Some(Box::new([0, 1])),
-        speeds: Box::default(),
-    }]);
-    assert_eq!(core.tasks.incompatible_charters(&charters, 1), (Box::<[u64]>::from([TASK]), 0));
-    send_task(&mut core, &limits, tasks::Event::Charters { newest: 2, charters, efforts: Box::new([2, 2, 2, 2]) });
+    let mut charter = core.charter(1).unwrap().clone();
+    let settings = core.settings.configured();
+    let held = charters::one_models(&charter, 1, settings);
+    charter.policy.alternatives = charter.policy.alternatives[..1].into();
+    let newest = charters::one_models(&charter, 2, settings);
+    let efforts = charters::efforts(settings);
+    assert_eq!(core.tasks.incompatible_charters(core::slice::from_ref(&newest), 1), (Box::<[u64]>::from([TASK]), 0));
+    send_task(&mut core, &limits, tasks::Event::Charters { newest: 2, charters: Box::new([held, newest]), efforts });
     assert!(!core.tasks.may_move(TASK));
     send_task(&mut core, &limits, tasks::Event::MoveToNewest { from: None });
     assert_eq!(core.tasks.task(TASK).unwrap().settings.task, 1);

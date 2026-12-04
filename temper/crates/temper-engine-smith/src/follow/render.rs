@@ -176,8 +176,8 @@ fn show(row: &f::FollowView) -> Result<List<Box<[u8]>>, Problem> {
         s::FollowStart::Owner => b"owner",
         s::FollowStart::Code => b"code",
     })?;
-    text.add(b"\nproducer: ")?;
-    text.literal(row.setting.producer.as_deref().unwrap_or(b"default"))?;
+    text.add(b"\nway: ")?;
+    text.literal(row.setting.way.as_deref().unwrap_or(b"default"))?;
     text.add(b"\ncheck: ")?;
     text.literal(&row.setting.check.workflow)?;
     text.literal(" · artifact ".as_bytes())?;

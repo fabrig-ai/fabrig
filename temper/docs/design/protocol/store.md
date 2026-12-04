@@ -181,7 +181,7 @@ configuration/limits.md).
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 41 | `LandedDraft` | `LandedDraft { repository, path }`: the forge's number, the repository's, then the path's bytes | a draft landed in the repository that its writer says is ready: `project`, `branch`, `commit`, `title` at most 200 bytes, `writer`, `at`, `chat` or none, `goal` or none, `ready` (`../domain/forge/drafts.md`, 1). Written by `SetDraft` (`../client/forge/records.md`); a new row at the bound erases the project's oldest unlisted row in its decision; erased with its project and with its forge | 64 times `judge_projects` |
+  | 41 | `LandedDraft` | `LandedDraft { repository, path }`: the forge's number, the repository's, then the path's bytes | a draft landed in the repository that its writer said was ready: `project`, `branch`, `commit`, `title` at most 200 bytes, `writer`, `at`, `chat` or none, `goal` or none, `ready` (`../domain/forge/drafts.md`, 1). No request writes a row any more and the engine keeps no view of them; the rows written before stay until a store job drops them with the family (`../draft/ways-only.md`, 9) | 64 times `judge_projects` |
 - **A project's follows,** after them, at the next free byte:
 
   | Byte | Family | Key | What a row holds | Bounded by |

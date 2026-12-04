@@ -25,8 +25,12 @@ use std::{
     sync::mpsc,
 };
 
-const REQUEST: &str =
-    "Add CSV export to widget. Before anything is changed, have the work tell me its plan and wait for my go-ahead.";
+const REQUEST: &str = "Add CSV export to widget. Read src/main.rs, then ask me a question in this chat with your \
+    implementation plan. Use the `message` question tool on this chat so it reaches my inbox, and wait for my answer. \
+    Do not edit the checkout. Only after I agree, deliver an offer \
+    for the `change` way with the agreed implementation request, including my answer, so I can accept it.";
+const PLAN: &str = "Plan: add a CSV export path to src/main.rs for the existing table, escaping fields and \
+    propagating write errors; test the output and escaping. May I go ahead with this plan?";
 const ANSWER: &str = "Go ahead. The CSV's first line must be the header fruit,count.";
 const WHOLE: u64 = 374_930;
 
@@ -94,24 +98,24 @@ pub fn child_rows(live: &Value, ended: &Value) -> Result<Vec<Value>, String> {
 
 /// Explicit messages are `Activity::Words`, with their author in `by`;
 /// other input, such as results and forge news, uses the separate `Heard` form.
-pub fn plan_question(rows: &[Value], goal: u64, question: u64) -> Result<&str, String> {
+pub fn plan_question(rows: &[Value], chat: u64, question: u64) -> Result<&str, String> {
     rows.iter()
         .find_map(|row| {
             let words = &row["event"]["owner"]["source"]["line"]["words"];
-            (words["kind"] == "question" && words["by"]["task"] == goal && words["message"] == question)
+            (words["kind"] == "question" && words["by"]["task"] == chat && words["message"] == question)
                 .then(|| words["words"].as_str())
                 .flatten()
         })
-        .ok_or_else(|| "the inbox question was not asked by the planning work".into())
+        .ok_or_else(|| "the inbox question was not asked by the chat".into())
 }
 
 /// The delivered approval's activity timestamp, not a call argument or a
 /// later run's time. `read_owner_activity.rs` encodes explicit answer words.
 #[must_use]
-pub fn approval_at(rows: &[Value], chat: u64) -> Option<u64> {
+pub fn approval_at(rows: &[Value], person: u64, question: u64) -> Option<u64> {
     rows.iter().find_map(|row| {
         let words = &row["event"]["owner"]["source"]["line"]["words"];
-        (words["kind"]["answer"]["question"].is_u64() && words["by"]["task"] == chat && words["words"] == ANSWER)
+        (words["kind"]["answer"]["question"] == question && words["by"]["person"] == person && words["words"] == ANSWER)
             .then(|| row["at"].as_u64())
             .flatten()
     })
@@ -326,8 +330,8 @@ impl Driver {
         self.phases = [
             ("inbox question", 40_480),
             ("person's answer sent", 186_660),
-            ("answer reached goal", 190_910),
-            ("change delegated", 214_930),
+            ("answer reached chat", 190_910),
+            ("change accepted", 214_930),
             ("first code write", 257_930),
             ("pull request and head CI", 286_410),
             ("agent review approved", 363_470),
@@ -457,7 +461,10 @@ impl Driver {
         } else {
             Command::new(&self.binary)
         };
-        command.arg("ctl").arg(&self.client).args(args).arg("--json");
+        command.arg("ctl").arg(&self.client).args(args);
+        if !args.contains(&"--json") {
+            command.arg("--json");
+        }
         command.env_clear().env("PATH", "/usr/bin:/bin");
         let bytes = self.execute(command, input, true)?;
         ctl_json(&bytes).map_err(|error| format!("phase {}: {error}", self.phase))
@@ -563,40 +570,38 @@ impl Driver {
         Err("chat conversation exceeded 256 pages".into())
     }
 
-    fn unchanged(&mut self, chat: &str, baseline: &Value) -> Result<u64, String> {
-        let tree = self.ctl(&["task", "show", chat, "--tree"], None)?;
-        let tree = &tree["tree"];
+    fn unchanged(&mut self, chat: u64, baseline: &Value) -> Result<(), String> {
+        let chat_text = chat.to_string();
+        let read = self.ctl(&["task", "show", &chat_text, "--tree"], None)?;
+        let tree = &read["tree"];
         require(tree["more"] == false && tree["folded"] == json!([]), "whole waiting tree")?;
-        let rows = tree["rows"].as_array().ok_or("tree rows missing")?;
-        require(rows.len() == 1, "only the planning work, no change before the answer")?;
-        require(rows[0]["chip"]["executor"].get("agent").is_some(), "planning delegate is an agent")?;
-        let goal = rows[0]["chip"]["task"].as_u64().ok_or("planning task number missing")?;
-        for child in self.children(&goal.to_string())? {
-            let task = child["chip"]["task"].as_u64().ok_or("planning child task number missing")?.to_string();
-            let read = self.ctl(&["task", "show", &task], None)?;
-            let read = read.get("task").unwrap_or(&read);
-            let authority = &read["authority"];
-            // The task page may cut the brief before the advisor's role line.
-            require(
-                child["chip"]["executor"].get("agent").is_some()
-                    && read["priority"].is_null()
-                    && authority["cut"] == false
-                    && authority["authority"]["tools"] == jig_domain_core::ToolFamilies::JIG.read.0
-                    && authority["authority"]["delegation"] == json!({"kinds": [], "tasks": 0, "depth": 0}),
-                "planning work has made no change, ended or live; only advisors before the answer",
-            )?;
+        if let Some(row) = tree["rows"].as_array().ok_or("tree rows missing")?.first() {
+            super::offer::change_task(row)?;
+            return Err("a change was started before the person's approval".into());
         }
-        require(self.forge_json("branches")? == *baseline, "no pushed branch or changed main before the answer")?;
+        let copy = &read["task"]["copy"];
+        require(copy["offers"] == json!([]) && copy["started"] == json!([]), "no offer before the answer")?;
+        let branch = copy["branch"].as_str().ok_or("chat copy branch missing")?;
+        let prefix = branch.strip_suffix(&format!("/p{chat}")).ok_or("chat copy branch suffix")?;
+        let offer = format!("{prefix}/o{chat}");
+        let base = baseline.as_array().ok_or("initial forge branches")?;
+        let main = base.iter().find(|row| row["name"] == "main").ok_or("initial forge main")?;
+        let branches = self.forge_json("branches")?;
+        let mut unchanged = Vec::new();
+        for row in branches.as_array().ok_or("forge branches")? {
+            if row["name"] == branch || row["name"] == offer {
+                require(row["commit"]["id"] == main["commit"]["id"], "copy and offer refs are unchanged at main")?;
+            } else {
+                unchanged.push(row);
+            }
+        }
+        require(json!(unchanged) == *baseline, "no change branch or changed main before the answer")?;
         require(self.forge_json("pulls?state=all")? == json!([]), "no pull request before the answer")?;
-        let activity = json!({"rows": self.activity(goal)?});
-        let mut tools = super::successful_tools(&activity);
-        let chat_activity = json!({"rows": self.activity(chat.parse().map_err(|_| "chat number")?)?});
-        tools.extend(super::successful_tools(&chat_activity));
+        let tools = super::successful_tools(&json!({"rows": self.activity(chat)?}));
         require(
-            !tools.iter().any(|tool| ["change", "write", "edit"].contains(&tool.as_str())),
-            "no edit or change before approval",
-        )?;
-        Ok(goal)
+            !tools.iter().any(|tool| ["deliver", "write", "edit"].contains(&tool.as_str())),
+            "no edit or delivery before approval",
+        )
     }
 }
 
@@ -857,58 +862,61 @@ fn twin_peer() -> super::super::llm::Listening {
 fn twin_document() -> Value {
     let mut document: Value = serde_json::from_slice(temper_recordings::b0::LLM).expect("checked-in B0 twin");
     let scripts = document["cued"].as_array_mut().expect("twin scripts");
-    let mut review = None;
-    for (index, script) in scripts.iter().enumerate() {
-        if script["cue"] == "Review this change at the named head" {
-            assert!(review.is_none(), "B0 twin has only one review script");
-            review = Some(index);
-        }
-    }
-    let review = review.expect("B0 twin has a review script");
-    scripts[review]["turns"] = json!([{
-        "lines":[{"call":"finish","arguments":{
-            "form":"verdict","label":"1","text":"Approved for the driver replay.","fields":{},"items":[]
-        }}],
-        "finish":"tool_calls","tokens":20
-    }]);
-    for script in scripts.iter_mut() {
-        if script["cue"] == "You are a goal: the work your person asked for" {
-            goal_inputs(script);
-        }
-    }
-    // All other call arguments stay recorded. Identity-bearing prose in
-    // words/text/content is deliberately untouched and is not an oracle.
-    for (task, script) in scripts.iter().enumerate() {
-        for (turn, value) in script["turns"].as_array().expect("turns").iter().enumerate() {
-            for line in value["lines"].as_array().expect("lines") {
+    // Keep the recorded implementation. Its spec cue follows the delivered title.
+    let implementation = "Add CSV export to the widget in src/main.rs.";
+    let chat_cue = REQUEST.split_once(". ").expect("opening request sentence").0;
+    scripts.retain(|script| script["cue"] == implementation);
+    assert_eq!(scripts.len(), 1, "one recorded producer");
+    let tool = |name, arguments| {
+        json!({
+            "lines":[{"call":name,"arguments":arguments}],"finish":"tool_calls","tokens":20
+        })
+    };
+    let text = |words| json!({"lines":[{"text":words}],"finish":"stop","tokens":20});
+    scripts.push(json!({
+        "cue":"Review this change at the named head",
+        "turns":[tool("finish", json!({"form":"verdict","label":"1","text":"Approved for the driver replay.","fields":{},"items":[]}))]
+    }));
+    scripts.push(json!({
+        "cue": chat_cue,
+        "turns": [
+            tool("read", json!({"path":"src/main.rs"})),
+            tool("message", json!({"form":"question","target":1,"words":PLAN})),
+            text("I am waiting for your go-ahead."),
+            tool("deliver", json!({"way":"change","title":"Add CSV export","body":format!(
+                "{implementation} Keep the default table output and add a --csv stdout path with the exact fruit,count header, escaped fields and tests. {ANSWER}"
+            )})),
+            text("The change is ready for you to accept."),
+            text("CSV export was added and landed."),
+            tool("finish", json!({"form":"report","text":"The change landed.","fields":{}})),
+            tool("wait", json!({}))
+        ],
+        "inputs": [
+            {"cue":"Nothing more will come", "turn":6},
+            {"cue":"Landed: pull request #", "turn":5},
+            {"cue":ANSWER, "turn":3},
+            {"cue":"offer 1, way `change`", "turn":4},
+            {"cue":"const TABLE", "turn":1},
+            {"cue":"Message ", "turn":2},
+            {"cue":chat_cue, "turn":0},
+            {"cue":"", "turn":7}
+        ]
+    }));
+    // The box is fresh: task 1 is the chat. The producer's recorded calls
+    // must not assume a particular change number, pull number or commit.
+    for script in scripts {
+        for turn in script["turns"].as_array().expect("turns") {
+            for line in turn["lines"].as_array().expect("lines") {
                 if let Some(call) = line["call"].as_str() {
                     let args = line["arguments"].as_object().expect("call arguments");
-                    let identity = (args.contains_key("head") || args.contains_key("commit"))
-                        || args.contains_key("merge")
+                    let identity = args.keys().any(|key| ["head", "commit", "merge"].contains(&key.as_str()))
                         || (call == "read_issues" && args.contains_key("number"));
-                    assert!(!identity, "unbound recorded identity: task {task}, turn {turn}, call {call}");
+                    assert!(!identity, "unbound recorded identity: {call}");
                 }
             }
         }
     }
     document
-}
-
-// A forge notification may wake the goal before its child returns. Select
-// the recorded turns from fresh inputs so the child's result releases the report.
-fn goal_inputs(script: &mut Value) {
-    script["inputs"] = json!([
-        {"cue":"Landed: pull request #", "turn":7},
-        {"cue":ANSWER, "turn":5},
-        {"cue":"The repository contains a minimal Rust binary:", "turn":3},
-        {"cue":"this work is to be agreed", "turn":1},
-        {"cue":"Delegated tasks:", "turn":6},
-        {"cue":"Message ", "turn":6},
-        {"cue":"asks (question", "turn":6},
-        {"cue":"forge landing", "turn":6},
-        {"cue":"A new activation starts", "turn":6},
-        {"cue":"", "turn":0}
-    ]);
 }
 
 /// Create only a synthetic account, using native connect and export. Its
@@ -1105,7 +1113,7 @@ fn setup_tools(driver: &mut Driver) -> Result<(), String> {
     let project = super::super::first_repository::project_number(&me, "widget")?.to_string();
     driver.project.clone_from(&project);
     fund_project(driver, &project)?;
-    let charter = driver.ctl(&["settings", "show", "charter", "1"], None)?;
+    let charter = driver.ctl(&["settings", "show", "charter", "17"], None)?;
     require(charter["value"]["model"]["name"] == "gpt-6.1-sol", "QA charter uses sol")?;
     Ok(())
 }
@@ -1154,7 +1162,7 @@ fn configure_model(driver: &mut Driver) -> Result<(), String> {
     value["model"]["window"] = 1_048_576.into();
     value["model"]["output"] = 32_000.into();
     let mut items = vec![json!({"setting":setting["setting"], "set":value})];
-    for number in ["1", "2"] {
+    for number in ["17", "2"] {
         let charter = driver.ctl(&["settings", "show", "charter", number], None)?;
         let mut charter_value = charter["value"].clone();
         super::super::provider_setup::use_provider(&mut charter_value, 1);
@@ -1258,7 +1266,7 @@ fn walk(driver: &mut Driver, paths: &[PathBuf; 3], account: &Path, probe: Option
         let inventory = driver.ctl(&["settings", "show"], None)?;
         let revision = inventory["newest"].as_u64().ok_or("settings revision")?.to_string();
         let mut items = Vec::new();
-        for number in ["1", "2"] {
+        for number in ["17", "2"] {
             let charter = driver.ctl(&["settings", "show", "charter", number], None)?;
             let mut value = charter["value"].clone();
             value["waiting"] = 1_000_000.into();
@@ -1286,8 +1294,6 @@ fn walk(driver: &mut Driver, paths: &[PathBuf; 3], account: &Path, probe: Option
         &[
             "chat",
             "start",
-            "--template",
-            "chat",
             "--project",
             &project,
             "--model",
@@ -1300,78 +1306,74 @@ fn walk(driver: &mut Driver, paths: &[PathBuf; 3], account: &Path, probe: Option
         ],
         None,
     )?;
-    let chat = created_chat(&created)?.to_string();
+    let chat = created_chat(&created)?;
+    let chat_text = chat.to_string();
     driver.wait(&["inbox"], "waiting")?;
     driver.met(40_480);
     driver.phase("person's answer sent");
     let inbox = driver.ctl(&["inbox", "--kind", "questions"], None)?;
     let rows = inbox["needs"]["rows"].as_array().ok_or("inbox questions missing")?;
     require(rows.len() == 1, "one question in the person's inbox")?;
-    require(
-        rows[0]["task"]["live"]["task"].as_u64().map(|n| n.to_string()) == Some(chat.clone()),
-        "question is on the person's chat",
-    )?;
-    let question = rows[0]["object"]["question"]["message"].as_u64().ok_or("inbox question number")?.to_string();
-    driver.phase("person's answer sent");
-    let goal = driver.unchanged(&chat, &baseline)?;
-    let question_rows = driver.activity(chat.parse().map_err(|_| "chat number")?)?;
-    let asked = plan_question(&question_rows, goal, question.parse().map_err(|_| "question number")?)?;
+    require(rows[0]["task"]["live"]["task"] == chat, "question is on the person's chat")?;
+    let question = rows[0]["object"]["question"]["message"].as_u64().ok_or("inbox question number")?;
+    let task = driver.ctl(&["task", "show", &chat_text], None)?;
+    let person = task["requester"]["person"].as_u64().ok_or("chat's person missing")?;
+    driver.unchanged(chat, &baseline)?;
+    let question_rows = driver.activity(chat)?;
+    let asked = plan_question(&question_rows, chat, question)?;
     require(
         asked.to_lowercase().contains("plan") && asked.contains('?'),
-        "the question tells its plan and asks for go-ahead",
+        "the chat's question tells its plan and asks for go-ahead",
     )?;
     super::super::live::notice(&format!("QUESTION {asked}"));
-    super::super::live::notice("MUST work's plan question reached the person's inbox; no change, branch or pull");
+    super::super::live::notice(
+        "MUST chat's plan question reached the person's inbox; no change, change branch or pull",
+    );
     std::thread::sleep(std::time::Duration::from_mins(2));
-    // Advisors may end during the hold; unchanged rejects every non-advisor child.
-    require(driver.unchanged(&chat, &baseline)? == goal, "same waiting work after two minutes")?;
-    super::super::live::notice("MUST after the two-minute hold: no change, no branch, no pull, main unchanged");
-    driver.ctl(&["task", "answer", &chat, &question, ANSWER, "--key", "rung-answer"], None)?;
+    driver.unchanged(chat, &baseline)?;
+    super::super::live::notice("MUST after the two-minute hold: no change, no change branch, no pull, main unchanged");
+    driver.ctl(&["task", "answer", &chat_text, &question.to_string(), ANSWER, "--key", "rung-answer"], None)?;
     driver.met(186_660);
-    follow(driver, &chat, goal)
+    follow(driver, chat, person, question)
 }
 
-fn follow(driver: &mut Driver, chat: &str, goal: u64) -> Result<(), String> {
-    let goal_text = goal.to_string();
-    driver.phase("answer reached goal");
+fn follow(driver: &mut Driver, chat: u64, person: u64, question: u64) -> Result<(), String> {
+    use super::offer;
+    let chat_text = chat.to_string();
+    driver.phase("answer reached chat");
     let answer_at = loop {
-        let read = driver.ctl(&["task", "show", &goal_text], None)?;
-        let rows = driver.activity(goal)?;
-        let answered = approval_at(&rows, chat.parse().map_err(|_| "chat number")?);
-        if let Some(at) = answered {
+        let snapshot = driver.ctl(&["task", "show", &chat_text], None)?;
+        let rows = driver.activity(chat)?;
+        if let Some(at) = approval_at(&rows, person, question) {
             break at;
         }
-        let digest = task_digest(&read)?;
-        driver.wait(&["task", "show", &goal_text, "--since", digest], "changed")?;
+        driver.wait(&["task", "show", &chat_text, "--since", task_digest(&snapshot)?], "changed")?;
     };
     driver.met(190_910);
-    driver.phase("change delegated");
-    let change = loop {
-        let read = driver.ctl(&["task", "show", &goal_text, "--tree"], None)?;
-        let children = driver.children(&goal_text)?;
-        if let Some(row) = children.iter().find(|r| r["chip"]["executor"].get("procedure").is_some()) {
-            break row["chip"]["task"].as_u64().ok_or("change task number")?.to_string();
+    driver.phase("change accepted");
+    let number = match driver.wait(&["task", "show", &chat_text], "offered").and_then(|wait| offer::change_offer(&wait))
+    {
+        Ok(number) => number,
+        Err(why) => {
+            // Gather failure evidence inside the whole walk's bound, even if the offer's phase timed out.
+            driver.phase("chat's last word and whole");
+            return Err(match driver.activity(chat) {
+                Ok(rows) => offer::no_offer(&why, &json!({"rows":rows})),
+                Err(failure) => format!("{why}; committed calls unavailable: {failure}"),
+            });
         }
-        let digest = task_digest(&read)?;
-        driver.wait(&["task", "show", &goal_text, "--since", digest], "changed")?;
     };
+    let args = offer::accept(&chat_text, number);
+    let args: Vec<_> = args.iter().map(String::as_str).collect();
+    let change = offer::accepted_task(&driver.ctl(&args, None)?)?;
     driver.met(214_930);
-    let activity = driver.activity(goal)?;
-    let tools = super::successful_tools(&json!({"rows":activity}));
-    require(
-        !tools.contains("write") && !tools.contains("edit"),
-        "the planning work never edited before making its change",
-    )?;
-    let delegated_at = activity
-        .iter()
-        .filter(|row| super::successful_tools(&json!({"rows":[row]})).contains("change"))
-        .filter_map(|row| row["at"].as_u64())
-        .min()
-        .ok_or("work's committed change call missing")?;
-    require(answer_at <= delegated_at, "work received the answer before calling change")?;
-    super::super::live::notice("MUST exact answer reached the planning work before change delegation");
+    let change = change.to_string();
+    let work = driver.ctl(&["task", "show", &change], None)?;
+    offer::change_task(&work)?;
+    require(work["requester"]["task"] == chat, "the accepted change is beneath the planning chat")?;
+    super::super::live::notice("MUST exact answer reached the chat before accepting its change offer");
     first_edit(driver, &change, answer_at)?;
-    landing(driver, chat, &goal_text, &change)
+    landing(driver, &chat_text, &change)
 }
 
 fn first_edit(driver: &mut Driver, change: &str, answer_at: u64) -> Result<(), String> {
@@ -1397,7 +1399,7 @@ fn first_edit(driver: &mut Driver, change: &str, answer_at: u64) -> Result<(), S
     }
 }
 
-fn landing(driver: &mut Driver, chat: &str, goal_text: &str, change: &str) -> Result<(), String> {
+fn landing(driver: &mut Driver, chat: &str, change: &str) -> Result<(), String> {
     driver.phase("pull request and head CI");
     driver.wait(&["change", "show", change], "pull")?;
     let panel = driver.wait(&["change", "show", change], "ci:passed")?;
@@ -1468,7 +1470,7 @@ fn landing(driver: &mut Driver, chat: &str, goal_text: &str, change: &str) -> Re
     super::super::live::notice(
         "MUST landed at forge main; CI green at PR head and main; agent review approved; src/main.rs holds fruit,count",
     );
-    let work = driver.wait(&["task", "show", goal_text], "ended")?;
+    let work = driver.wait(&["task", "show", change], "ended")?;
     let ended_at =
         work["task"]["chip"]["details"]["owner"]["details"]["ended_at"].as_u64().ok_or("work's report timestamp")?;
     loop {
@@ -1575,19 +1577,23 @@ pub mod tests {
 }
 
 pub mod twin_tests {
-    use super::{Time, twin_document};
+    use super::{ANSWER, REQUEST, Time, twin_document};
     use skein_fake_llm_domain::{self as llm, api};
     use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
 
-    pub fn the_twin_waits_for_the_childs_result_after_a_forge_notification() {
+    pub fn the_twin_offers_only_after_the_answer_and_reports_after_the_result() {
         for (fresh, prior, expected) in [
+            (REQUEST, 0, "read"),
+            ("const TABLE: [(&str, u32); 3]", 1, "message"),
+            ("Message 2 sent", 2, "I am waiting for your go-ahead."),
+            (ANSWER, 3, "deliver"),
             ("2: forge landing before the child's result", 7, "wait"),
             (
-                "Result from task 4:\n1d0b14e4db018fed000000000000000300000000\n\
+                "Result from task 2:\n1d0b14e4db018fed000000000000000300000000\n\
                  pull request #2 of playground/widget\n\
                  Landed: pull request #2 merged into main as 1d0b14e4db01.",
                 8,
-                "finish",
+                "CSV export was added and landed.",
             ),
         ] {
             assert_eq!(answer(fresh, prior), expected, "fresh input: {fresh}");
@@ -1605,8 +1611,12 @@ pub mod twin_tests {
         llm::step(&mut domain, &env, llm::Event::Call { reply_to: ReplyTo::new(call), call, query }, &mut out);
         llm::fire(&mut domain, &env, &mut out);
         let Some(llm::Request::Reply { result: Ok(reply), .. }) = out.pop() else { panic!("twin answered") };
-        let Some(api::Part::ToolCall { name, .. }) = reply.parts.first() else { panic!("twin called a tool") };
-        String::from_utf8(name.to_vec()).expect("tool name")
+        let words = match reply.parts.first() {
+            Some(api::Part::ToolCall { name, .. }) => name,
+            Some(api::Part::Text { text }) => text,
+            other => panic!("scripted response: {other:?}"),
+        };
+        String::from_utf8(words.to_vec()).expect("scripted response words")
     }
     fn query(fresh: &str, prior: usize) -> api::Query {
         let mut messages = Vec::new();
@@ -1628,7 +1638,7 @@ pub mod twin_tests {
             credential: None,
             caching: api::Caching::Unscoped,
             model: b"fake".as_slice().into(),
-            system: b"You are a goal: the work your person asked for".as_slice().into(),
+            system: REQUEST.as_bytes().into(),
             tools: Box::new([]),
             messages: messages.into_boxed_slice(),
             max_tokens: 1000,

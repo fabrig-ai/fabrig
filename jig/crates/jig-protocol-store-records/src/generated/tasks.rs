@@ -325,6 +325,51 @@ pub fn model_effort_to_domain(record: crate::tasks_v13::ModelEffort) -> Result<j
     })
 }
 
+#[must_use]
+pub fn saved_effort_to_record(value: &jig_domain_core_vocabulary::tasks::SavedEffort) -> crate::tasks_v13::SavedEffort {
+    let jig_domain_core_vocabulary::tasks::SavedEffort { model: field_000000, position: field_000001, name: field_000002, held_default: field_000003 } = value;
+    crate::tasks_v13::SavedEffort {
+        model: *field_000000,
+        position: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        name: match field_000002 {
+            Some(item) => {
+                let converted = crate::codec::tasks::effort_name_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        held_default: *field_000003
+    }
+}
+
+pub fn saved_effort_to_domain(record: crate::tasks_v13::SavedEffort) -> Result<jig_domain_core_vocabulary::tasks::SavedEffort, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::SavedEffort { model: field_000000, position: field_000001, name: field_000002, held_default: field_000003 } = record;
+    Ok(jig_domain_core_vocabulary::tasks::SavedEffort {
+        model: field_000000,
+        position: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        name: match field_000002 {
+            Some(item) => {
+                let converted = match crate::codec::tasks::effort_name_to_domain(item) { Ok(value) => value, Err(reason) => return Err(crate::tasks_v13::paths::SAVED_EFFORT_NAME.problem(reason)) };
+                Some(converted)
+            }
+            None => None,
+        },
+        held_default: field_000003
+    })
+}
+
 pub fn llm_later_to_record(value: &jig_domain_core_vocabulary::tasks::LlmLater) -> Result<crate::tasks_v13::LlmLater, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::LlmLater { main: field_000000, subagents: field_000001 } = value;
     Ok(crate::tasks_v13::LlmLater {
@@ -1482,13 +1527,14 @@ pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &mut crate::c
 }
 
 pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Recipes, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Recipes { name: field_000000, source: field_000001, revision: field_000002, parameters: field_000003, recipes: field_000004 } = value;
+    let jig_domain_core_vocabulary::tasks::Recipes { name: field_000000, shown: field_000001, source: field_000002, revision: field_000003, parameters: field_000004, recipes: field_000005 } = value;
     Ok(crate::tasks_v13::Recipes {
         name: field_000000.clone(),
-        source: field_000001.clone(),
-        revision: *field_000002,
+        shown: field_000001.clone(),
+        source: field_000002.clone(),
+        revision: *field_000003,
         parameters: {
-            let source = field_000003;
+            let source = field_000004;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPES_PARAMETERS.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -1498,7 +1544,7 @@ pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, con
             translated
         },
         recipes: {
-            let source = field_000004;
+            let source = field_000005;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPES_RECIPES.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -1511,13 +1557,14 @@ pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, con
 }
 
 pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Recipes, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Recipes { name: field_000000, source: field_000001, revision: field_000002, parameters: field_000003, recipes: field_000004 } = record;
+    let crate::tasks_v13::Recipes { name: field_000000, shown: field_000001, source: field_000002, revision: field_000003, parameters: field_000004, recipes: field_000005 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Recipes {
         name: field_000000,
-        source: field_000001,
-        revision: field_000002,
+        shown: field_000001,
+        source: field_000002,
+        revision: field_000003,
         parameters: {
-            let source = field_000003;
+            let source = field_000004;
             let count = source.len();
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {
@@ -1527,7 +1574,7 @@ pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &mut crate:
             Box::from(translated)
         },
         recipes: {
-            let source = field_000004;
+            let source = field_000005;
             let count = source.len();
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {
@@ -1577,6 +1624,28 @@ pub fn work_record_to_domain(record: crate::tasks_v13::WorkRecord, context: &mut
         start: field_000003,
         recipes: Box::new(recipes_to_domain(field_000004, context)?)
     })
+}
+
+#[must_use]
+pub fn work_recipes_to_record(value: &jig_domain_core_vocabulary::tasks::WorkRecipes) -> crate::tasks_v13::WorkRecipes {
+    let jig_domain_core_vocabulary::tasks::WorkRecipes { name: field_000000, source: field_000001, revision: field_000002, shown: field_000003 } = value;
+    crate::tasks_v13::WorkRecipes {
+        name: field_000000.clone(),
+        source: field_000001.clone(),
+        revision: *field_000002,
+        shown: field_000003.clone()
+    }
+}
+
+#[must_use]
+pub fn work_recipes_to_domain(record: crate::tasks_v13::WorkRecipes) -> jig_domain_core_vocabulary::tasks::WorkRecipes {
+    let crate::tasks_v13::WorkRecipes { name: field_000000, source: field_000001, revision: field_000002, shown: field_000003 } = record;
+    jig_domain_core_vocabulary::tasks::WorkRecipes {
+        name: field_000000,
+        source: field_000001,
+        revision: field_000002,
+        shown: field_000003
+    }
 }
 
 #[must_use]
@@ -2474,7 +2543,7 @@ pub fn change_to_domain(record: crate::tasks_v13::Change) -> jig_domain_core_voc
 }
 
 pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Settings, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009 } = value;
+    let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009, effort_names: field_000010 } = value;
     Ok(crate::tasks_v13::Settings {
         tracked: match field_000000 {
             Some(item) => {
@@ -2530,12 +2599,28 @@ pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, c
                 Some(converted)
             }
             None => None,
+        },
+        effort_names: match field_000010 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::SETTINGS_EFFORT_NAMES.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = saved_effort_to_record(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Settings, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009 } = record;
+    let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009, effort_names: field_000010 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Settings {
         tracked: match field_000000 {
             Some(item) => {
@@ -2591,6 +2676,22 @@ pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crat
         name: match field_000009 {
             Some(item) => {
                 let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        effort_names: match field_000010 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = saved_effort_to_domain(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
                 Some(converted)
             }
             None => None,

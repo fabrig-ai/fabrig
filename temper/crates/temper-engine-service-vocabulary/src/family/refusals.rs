@@ -17,13 +17,13 @@ pub(crate) fn refusal(value: p::Refusal, limits: &w::Limits) -> Result<w::Refusa
         p::Refusal::NoTerminal => w::Refusal::NoTerminal,
         p::Refusal::LoginUnderWay => w::Refusal::LoginUnderWay,
         p::Refusal::NotLending => w::Refusal::NotLending,
+        p::Refusal::Recipe { words } => w::Refusal::Recipe(w::RefusalRecipe { words }),
         p::Refusal::Forgotten { .. } => unreachable!("a restore: settings-wire"),
         // Only ChangeSettings emits Stale; forge applications never carry that ask.
         p::Refusal::Stale { .. }
         // Only settings admission emits Full; a forge application carries no settings value.
         | p::Refusal::Full { .. }
         | p::Refusal::Judged { .. }
-        | p::Refusal::Recipe { .. }
         // Only an owner's RemoveProject emits LiveTasks; forge requests never carry that ask.
         | p::Refusal::LiveTasks { .. }
         // Only finishing an account sign-in emits SignInRedirect.

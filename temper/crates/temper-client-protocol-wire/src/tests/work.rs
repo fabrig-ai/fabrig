@@ -12,7 +12,8 @@ fn an_offered_way_line_round_trips_at_160_bytes_and_refuses_161() {
     let limits = &w::CEILINGS;
     let mut way = w::OfferedWay {
         name: b"give".as_slice().into(),
-        command: Some(w::Command::Change),
+        start: Some(b"change".as_slice().into()),
+        inputs: List::from_boxed(Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()])),
         headline: b"Give it".as_slice().into(),
         line: Some(Box::new([b'x'; 160])),
         default: true,
@@ -48,11 +49,10 @@ fn start(deadline: w::WorkDeadline, after: List<u64>) -> w::Requesting {
     w::Requesting {
         request: w::Request::StartWork(w::StartWork {
             project: 3,
-            command: w::Command::Goal,
             way: None,
             words: b"Fix the docs".as_slice().into(),
             repository: None,
-            milestone: Some(18),
+            into: Some(18),
             budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: Some(40) })),
             deadline: Some(deadline),
             priority: Some(2),
@@ -78,6 +78,23 @@ fn work_start_round_trips_after_with_all_four_deadlines() {
         let encoded = record.encode(limits).unwrap();
         assert_eq!(crate::decode_requesting(&encoded, limits), Some(record));
     }
+}
+
+#[test]
+fn chat_start_round_trips_as_its_own_request() {
+    let limits = &w::CEILINGS;
+    let request = w::Requesting {
+        request: w::Request::StartChat(w::StartChat {
+            project: 7,
+            words: b"Can we simplify this?".as_slice().into(),
+            budget: Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 40 })),
+            deadline: Some(w::WorkDeadline::None),
+            llm: Some(w::WorkLlm { model: Some(b"sample-model".as_slice().into()), effort: None, speed: None }),
+            after: List::from_boxed(Box::new([9])),
+        }),
+    };
+    let encoded = request.encode(limits).unwrap();
+    assert_eq!(crate::decode_requesting(&encoded, limits), Some(request));
 }
 
 #[test]
@@ -122,7 +139,8 @@ fn work_wire_round_trips_without_moving_existing_tags() {
         let record = w::Ways {
             offered: List::from_boxed(Box::new([w::OfferedWay {
                 name: b"give".as_slice().into(),
-                command: Some(w::Command::Change),
+                start: Some(b"change".as_slice().into()),
+                inputs: List::from_boxed(Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()])),
                 headline: b"Give it".as_slice().into(),
                 line: Some(b"Plan and hand it over.".as_slice().into()),
                 default: true,
@@ -312,7 +330,8 @@ fn ways_ignored_fields_drop_and_default_across_layouts() {
     let review = b"review: model extra: charter reviewer's settings offer no such model";
     let way = w::OfferedWay {
         name: b"give".as_slice().into(),
-        command: Some(w::Command::Change),
+        start: Some(b"change".as_slice().into()),
+        inputs: List::from_boxed(Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()])),
         headline: b"Give it".as_slice().into(),
         line: None,
         default: true,
@@ -421,11 +440,7 @@ fn batch_file(text: Box<[u8]>) -> w::BatchFile {
     w::BatchFile { path: Box::new([b'p'; BATCH_PATH_BYTES]), text }
 }
 
-fn write_ways_request(
-    offer: List<Box<[u8]>>,
-    default: List<w::WaysDefault>,
-    files: List<w::BatchFile>,
-) -> w::Requesting {
+fn write_ways_request(offer: List<Box<[u8]>>, default: Option<Box<[u8]>>, files: List<w::BatchFile>) -> w::Requesting {
     const PROJECT: u32 = 18;
     w::Requesting {
         request: w::Request::WriteWays(w::WriteWays {
@@ -444,10 +459,7 @@ fn write_ways_at_its_bound_fits_the_family_request() {
     for _ in 0..limits.ways_batch_read_offer {
         offer.push(Box::new([b'w'; WAY_NAME_BYTES])).unwrap();
     }
-    let mut default = List::with_capacity(limits.ways_batch_read_default);
-    for command in [w::Command::Change, w::Command::Goal, w::Command::Milestone] {
-        default.push(w::WaysDefault { command, way: Box::new([b'w'; WAY_NAME_BYTES]) }).unwrap();
-    }
+    let default = Some(Box::<[u8]>::from([b'w'; WAY_NAME_BYTES]));
     let mut files = List::with_capacity(BATCH_FILES);
     for _ in 0..BATCH_FILES {
         files.push(batch_file(skein_lib::bytes::zeroed(BATCH_TEXT_BYTES))).unwrap();
@@ -465,11 +477,8 @@ fn write_ways_at_its_bound_fits_the_family_request() {
 #[test]
 fn write_ways_refuses_a_file_one_byte_past_its_bound() {
     let limits = &w::CEILINGS;
-    let request = write_ways_request(
-        List::with_capacity(0),
-        List::with_capacity(0),
-        List::from_boxed(Box::new([batch_file(Box::new([]))])),
-    );
+    let request =
+        write_ways_request(List::with_capacity(0), None, List::from_boxed(Box::new([batch_file(Box::new([]))])));
     let bytes = request.encode(limits).unwrap();
     // The empty file text is last: replace its length and supply all the claimed bytes.
     let text = skein_lib::bytes::zeroed(BATCH_TEXT_BYTES + 1);
@@ -486,7 +495,7 @@ fn write_ways_refuses_a_file_one_byte_past_its_bound() {
 #[test]
 fn write_ways_refuses_one_file_past_the_count_bound() {
     let limits = &w::CEILINGS;
-    let request = write_ways_request(List::with_capacity(0), List::with_capacity(0), List::with_capacity(0));
+    let request = write_ways_request(List::with_capacity(0), None, List::with_capacity(0));
     let bytes = request.encode(limits).unwrap();
     // Replace the empty list's count and supply a complete file for each entry.
     let count = BATCH_FILES + 1;
@@ -508,7 +517,7 @@ fn write_ways_and_its_refusal_round_trip_whole() {
     let limits = &w::CEILINGS;
     let request = write_ways_request(
         List::from_boxed(Box::new([b"quick".as_slice().into()])),
-        List::from_boxed(Box::new([w::WaysDefault { command: w::Command::Change, way: b"quick".as_slice().into() }])),
+        Some(b"quick".as_slice().into()),
         List::from_boxed(Box::new([w::BatchFile {
             path: b".temper/ways/quick.toml".as_slice().into(),
             text: Box::new([0xff]),

@@ -44,6 +44,7 @@ pub(crate) use projection_settled::{funded_task, live_task, make_task, make_task
 pub(crate) mod host_ports;
 mod kinds;
 pub(crate) use kinds::facts as settings_facts;
+pub(crate) use kinds::follow_way_settings;
 mod release;
 mod removal;
 mod restore_fit;
@@ -482,6 +483,7 @@ fn agent_claim(
         project: 1,
         workspace,
         requester: jig_domain_tasks::Party::Person(1),
+        in_work: false,
         run: core::ClaimedRun::Agent {
             version: jig_domain_fleet::Version { charter: assignment.charter, revision: assignment.run.revision },
             assignment: Box::new(assignment),

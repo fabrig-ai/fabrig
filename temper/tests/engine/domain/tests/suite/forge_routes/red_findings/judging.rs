@@ -101,10 +101,10 @@ fn routine_repairs_decide_using_stock_or_the_persons_away() {
             (row.project, row.party, row.task, row.goal, row.took),
             (PROJECT, OWNER, triager.task, Some(goal), Some(0))
         );
-        assert_eq!(row.question.as_ref(), b"Start a repair goal for findings 2/4, 2/5?");
+        assert_eq!(row.question.as_ref(), b"Start a repair for findings 2/4, 2/5?");
         assert_eq!(
             row.options.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
-            [b"A repair goal".as_slice(), b"Ask you"]
+            [b"Start the repair".as_slice(), b"Ask you"]
         );
         assert_eq!(row.why.as_ref(), why.as_bytes());
         assert_eq!(
@@ -126,7 +126,7 @@ fn repair_decisions_use_the_title_as_the_question() {
     const SORT: &str = "Fix both from their common cause.";
     const REPOSITORY: &str = "Repository: org/repo. Tier: tier-a.";
     const FALLBACK_TITLE: &str = "Repair 2 tests failing in tier-a";
-    const FALLBACK_QUESTION: &str = "Start a repair goal for findings 2/4, 2/5?";
+    const FALLBACK_QUESTION: &str = "Start a repair for findings 2/4, 2/5?";
     const PAST_BOUND: usize = 61; // red-repairs.md, 4.4: one character past the title bound.
     const BEFORE_MULTIBYTE: usize = 399; // The 400-byte why limit cuts before the two-byte é.
     let too_long = "x".repeat(PAST_BOUND);
@@ -169,7 +169,7 @@ fn repair_decisions_use_the_title_as_the_question() {
         assert_eq!((row.took, row.goal), (Some(0), Some(goal)));
         assert_eq!(
             row.options.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
-            [b"A repair goal".as_slice(), b"Ask you"]
+            [b"Start the repair".as_slice(), b"Ask you"]
         );
         assert!(task(&world, goal).spec.words.starts_with(spec_prefix.as_bytes()));
         world.close();

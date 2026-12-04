@@ -115,7 +115,32 @@ fn make(spawn: &Spawn, inherited: &Inherited) -> Fake {
                 .map(|(_, fd)| *fd),
         },
         Path::new(std::ffi::OsStr::from_bytes(&spawn.dir)),
+        None,
     )
+}
+
+fn invocation_roots(arguments: &[Box<[u8]>], directory: &Path) -> Result<(Option<Fd>, Option<Fd>), i32> {
+    let Some(files) = file_arguments(arguments, directory) else { return Ok((None, None)) };
+    let namespace = Path::new(std::ffi::OsStr::from_bytes(&files.root));
+    let root = skein_shell::open_root(namespace);
+    #[cfg(target_os = "linux")]
+    if root.is_err_and(|error| std::io::Error::from_raw_os_error(error).kind() == std::io::ErrorKind::PermissionDenied)
+    {
+        // A confined fake may open files beneath the namespace but not read `/`
+        // itself. The relay needs a readable cwd, separately from this anchor.
+        let relay = arguments
+            .iter()
+            .position(|argument| argument.as_ref() == b"--mcp-config")
+            .and_then(|index| arguments.get(index + 1))
+            .map(|path| directory.join(std::ffi::OsStr::from_bytes(path)));
+        let anchor = skein_shell::open_path_root(namespace)?;
+        let cwd =
+            relay.as_deref().and_then(Path::parent).map(skein_shell::open_root).transpose().inspect_err(|_| {
+                skein_shell::keeper::close_keeper_fd(anchor);
+            })?;
+        return Ok((Some(anchor), cwd));
+    }
+    root.map(|root| (Some(root), None))
 }
 
 /// Runs the fake on the kernel, returning its command's exit code. Downstream
@@ -158,13 +183,22 @@ pub fn main() -> ExitCode {
         }
     };
     let directory = std::env::current_dir().expect("invocation working directory");
-    let mcp = file_arguments(&arguments, &directory)
-        .and_then(|files| skein_shell::open_root(Path::new(std::ffi::OsStr::from_bytes(&files.root))).ok());
+    let (mcp, relay_directory) = match invocation_roots(&arguments, &directory) {
+        Ok(roots) => roots,
+        Err(error) => {
+            for fd in config.into_iter().chain(observations).chain([signal]) {
+                skein_shell::keeper::close_keeper_fd(fd);
+            }
+            eprintln!("fake claude: cannot open invocation directories: errno {error}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut fake = Fake::new_in(
         &arguments,
         &environment,
         Faces { stdin: Some(Fd::new(0)), stdout: Fd::new(1), stderr: Fd::new(2), signal, config, observations, mcp },
         &directory,
+        relay_directory,
     );
     fake.real_commands = true;
     let mut kernel = match skein_shell::Kernel::open(Config { operations: fake.operations() }) {

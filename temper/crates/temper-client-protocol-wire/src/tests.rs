@@ -1,7 +1,6 @@
 //! Version, bounds and total outcome round trips (client/forge/records.md).
 use crate::v1::Record;
 mod checkpoints;
-mod drafts;
 mod drift;
 mod findings;
 mod fixtures;
@@ -1493,10 +1492,7 @@ fn a_ways_batch_read_round_trips_names_defaults_and_text() {
     let read = v1::WaysBatchRead {
         project: PROJECT,
         offer: List::from_boxed(Box::new([b"hotfix".as_slice().into()])),
-        default: List::from_boxed(Box::new([v1::WaysDefault {
-            command: v1::Command::Change,
-            way: b"hotfix".as_slice().into(),
-        }])),
+        default: Some(b"hotfix".as_slice().into()),
         files: List::from_boxed(Box::new([v1::BatchFile {
             path: b".temper/ways/hotfix.toml".as_slice().into(),
             // File payloads are bytes: the judgement, not the wire, diagnoses bad UTF-8.
@@ -1607,8 +1603,8 @@ fn project_status_round_trips_and_refuses_trailing_bytes() {
         let status = crate::decode_project_status(bytes, &v1::CEILINGS).expect("project status fixed-rule value");
         assert_eq!(crate::project_status(&status).as_ref(), bytes);
         assert_eq!(crate::decode_project_status(&fixtures::trailing(bytes), &v1::CEILINGS), None);
-        for (unpaid, main, last_main, seen_main, writing_since) in
-            [(false, 0, None, 0, None), (true, 9, Some(123), 5, Some(456))]
+        for (unpaid, main, last_main, seen_main, writing_since, brief_deferred) in
+            [(false, 0, None, 0, None, true), (true, 9, Some(123), 5, Some(456), false)]
         {
             let mut parts = status.clone();
             parts.unpaid = unpaid;
@@ -1617,6 +1613,7 @@ fn project_status_round_trips_and_refuses_trailing_bytes() {
             parts.seen_main = seen_main;
             parts.writing = writing_since.is_some();
             parts.writing_since = writing_since;
+            parts.brief_deferred = brief_deferred;
             if let Some(brief) = &mut parts.brief {
                 brief.main = 7;
             }
@@ -1629,14 +1626,16 @@ fn project_status_round_trips_and_refuses_trailing_bytes() {
 }
 
 #[test]
-fn previous_project_status_defaults_the_writing_start() {
+fn previous_project_status_defaults_the_writing_start_and_deferral() {
     let limits = v1::CEILINGS;
     let mut status = crate::decode_project_status(fixed_value("record_project_status_full.bin"), &limits).unwrap();
     status.writing = true;
     status.writing_since = Some(456);
+    status.brief_deferred = true;
     let bytes = crate::project_status(&status);
     let current = through_earlier_layout(b"ProjectStatus", &bytes, " writing_since: option u64");
     status.writing_since = None;
+    status.brief_deferred = false;
     assert_eq!(crate::decode_project_status(&current, &limits), Some(status));
 }
 
@@ -2566,7 +2565,16 @@ fn approval_people(first: u64) -> List<v1::ApprovalPerson> {
 }
 
 #[test]
-fn device_records_append_without_renumbering_and_refuse_trailing_bytes() {
+fn device_records_use_current_tags_and_refuse_trailing_bytes() {
+    // Zero-based positions in client-wire-v1.schema's Request, Outcome and Watch enums.
+    const ADD_DEVICE_TAG: u8 = 18;
+    const REMOVE_DEVICE_TAG: u8 = 19;
+    const TRY_ACCOUNT_TAG: u8 = 16;
+    const DEVICE_ADDED_TAG: u8 = 28;
+    const DEVICE_REMOVED_TAG: u8 = 29;
+    const DEVICE_REFUSED_TAG: u8 = 30;
+    const DEVICES_TAG: u8 = 13;
+
     macro_rules! cycle {
         ($value:expr, $ty:ty, $tag:expr) => {{
             let value = $value;
@@ -2591,20 +2599,21 @@ fn device_records_append_without_renumbering_and_refuse_trailing_bytes() {
         auth: [7; 16],
         label: b"temper ctl".as_slice().into(),
     });
-    cycle!(v1::Requesting { request }, v1::Requesting, Some(19));
+    cycle!(v1::Requesting { request }, v1::Requesting, Some(ADD_DEVICE_TAG));
     cycle!(
         v1::Requesting { request: v1::Request::RemoveDevice(v1::RemoveDevice { number: u32::MAX }) },
         v1::Requesting,
-        Some(20)
+        Some(REMOVE_DEVICE_TAG)
     );
     cycle!(
         v1::Requesting { request: v1::Request::TryAccount(v1::TryAccount { account: 1, again: false }) },
         v1::Requesting,
-        Some(16)
+        Some(TRY_ACCOUNT_TAG)
     );
-    for (outcome, tag) in
-        [(v1::Outcome::DeviceAdded(v1::DeviceAdded { number: 1 }), 30), (v1::Outcome::DeviceRemoved, 31)]
-    {
+    for (outcome, tag) in [
+        (v1::Outcome::DeviceAdded(v1::DeviceAdded { number: 1 }), DEVICE_ADDED_TAG),
+        (v1::Outcome::DeviceRemoved, DEVICE_REMOVED_TAG),
+    ] {
         cycle!(v1::Answer { outcome }, v1::Answer, Some(tag));
     }
     for reason in [
@@ -2615,9 +2624,13 @@ fn device_records_append_without_renumbering_and_refuse_trailing_bytes() {
         v1::DeviceRefusal::TooMany,
         v1::DeviceRefusal::Unknown,
     ] {
-        cycle!(v1::Answer { outcome: v1::Outcome::DeviceRefused(v1::DeviceRefused { reason }) }, v1::Answer, Some(32));
+        cycle!(
+            v1::Answer { outcome: v1::Outcome::DeviceRefused(v1::DeviceRefused { reason }) },
+            v1::Answer,
+            Some(DEVICE_REFUSED_TAG)
+        );
     }
-    cycle!(v1::Watching { watch: v1::Watch::Devices }, v1::Watching, Some(14));
+    cycle!(v1::Watching { watch: v1::Watch::Devices }, v1::Watching, Some(DEVICES_TAG));
     let mut rows = List::with_capacity(8);
     for number in 1..=8 {
         rows.push(v1::DeviceRow {

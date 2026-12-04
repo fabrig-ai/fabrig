@@ -1,6 +1,10 @@
 //! Standing follow decisions (temper/docs/design/domain/forge/follows.md, 4–5).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
-use super::{Box, Domain, Env, Limits, List, Work, append, forge, tasks};
+use super::{Box, Decision, Domain, Env, Limits, List, Work, append, forge, tasks};
+use crate::route::work::{
+    Refusal,
+    following::{self, FollowWay},
+};
 use forge::follows::FollowRefusal;
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::procedures;
@@ -129,9 +133,60 @@ pub(crate) fn make_refused(domain: &mut Domain, task: u64, why: tasks::Refusal) 
     stop(domain, row, owner, refusal(why));
     true
 }
-pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {
+pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, context: &tasks::RunContext) {
     let task = context.task;
-    let plan = match follow::plan(&domain.forge, domain.config.forge_connector, env, context) {
+    let Some(row) = domain.forge.follow_task(task) else { return };
+    let (project, number) = (row.project, row.follow);
+    let Some(setting) = domain.forge.follow(project, number) else { return };
+    let person = match setting.owner {
+        forge::settings::FollowOwner::Person(person) => Some(person),
+        forge::settings::FollowOwner::Task(owner) => {
+            let mut person = None;
+            for ancestor in &context.lineage {
+                if ancestor.task == owner
+                    && let tasks::Party::Person(requester) = ancestor.requester
+                {
+                    person = Some(requester);
+                }
+            }
+            person
+        }
+    };
+    let Some(person) = person else {
+        super::holds::hold(domain, task, b"the follow's owner has no person requester");
+        return;
+    };
+    let way = setting.way.clone();
+    let roster = crate::route::findings::roster(domain, env, project);
+    let resolved = following::resolve(
+        domain,
+        env,
+        decision,
+        FollowWay { project, person, name: way.as_deref(), roster: roster.as_ref() },
+    );
+    let resolved = match resolved {
+        Ok(resolved) => resolved,
+        Err(Refusal::Unread) => {
+            if let Some((connector, code, step)) = domain.forge.offered_step(task) {
+                domain.work.push(super::super::procedure_step(
+                    connector,
+                    task,
+                    step,
+                    code,
+                    procedures::ProcedureStep::new(procedures::StepEnd::Wait),
+                ));
+            }
+            return;
+        }
+        Err(why) => {
+            let words = following::refusal_words(domain, project, why);
+            let words =
+                skein_lib::bytes::concat(&[b"follow ", &super::decimal(u64::from(number)), b"'s way: ", &words]);
+            super::holds::hold(domain, task, &words);
+            return;
+        }
+    };
+    let plan = match follow::plan(&domain.forge, domain.config.forge_connector, env, context, &resolved) {
         Ok(Some(plan)) => plan,
         Ok(None) => return,
         Err(words) => {
@@ -142,6 +197,18 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
     domain.follow_steps.keep(task, plan.step, plan.pending);
     domain.work.push(super::super::procedure_step(plan.connector, task, plan.step, plan.code, plan.decision));
 }
+pub(super) fn ways_read(domain: &mut Domain, project: u32) {
+    let connector = jig_domain_contract::Connector(domain.config.forge_connector);
+    for (&(scope, _), row) in domain.forge.follow_rows() {
+        if scope == project
+            && let Some(task) = row.task
+        {
+            let wake = jig_domain_contract::Up::Procedures(procedures::Up::Wake { task });
+            domain.work.push(Work::Connector(connector, wake));
+        }
+    }
+}
+
 pub(crate) fn made(
     domain: &mut Domain,
     task: u64,

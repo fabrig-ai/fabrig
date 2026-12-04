@@ -522,7 +522,7 @@ fn decide_with(
     }
     core.tell_funding_policy_change(people::DEPLOYMENT, deployment_spend, &mut routed.out);
     project_policy::commit(core, env, routed, &change.items);
-    if moves {
+    if moves && !returning {
         move_tasks(core, env, &mut routed.out, None);
     }
     if returning {
@@ -873,25 +873,34 @@ fn tell_models_moved(
         jig_domain_tasks::Event::ModelsMoved { moves: Box::new(moves), moving },
         &mut child,
     );
+    let counts = take_moved(&mut child);
+    assert!(counts.is_some() == moving, "return reports counts only when moving work");
     append_task_outputs(core, env, child, out);
+    if moving {
+        core.touch_settings();
+    }
 }
 
 fn move_tasks(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, from: Option<u32>) -> Moved {
-    use jig_domain_tasks as tasks;
     let mut child = Queue::uncapped();
-    crate::routing::step::step_tasks(core, env, tasks::Event::MoveToNewest { from }, &mut child);
+    crate::routing::step::step_tasks(core, env, jig_domain_tasks::Event::MoveToNewest { from }, &mut child);
+    let counts = take_moved(&mut child).expect("move answers counts");
+    append_task_outputs(core, env, child, out);
+    core.touch_settings();
+    counts
+}
+
+fn take_moved(child: &mut Queue<jig_domain_tasks::Request>) -> Option<Moved> {
     let mut counts = None;
     for _ in 0..child.len() {
         let request = child.pop().expect("move output count");
-        if let tasks::Request::MovedToNewest { moved, stayed } = request {
+        if let jig_domain_tasks::Request::MovedToNewest { moved, stayed } = request {
             counts = Some(Moved { moved, stayed });
         } else {
             child.push(request);
         }
     }
-    append_task_outputs(core, env, child, out);
-    core.touch_settings();
-    counts.expect("move answers counts")
+    counts
 }
 
 fn append_task_outputs(

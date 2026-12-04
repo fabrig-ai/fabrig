@@ -31,7 +31,6 @@ mod hold_commands;
 mod inbox;
 mod inbox_observation;
 mod kept_message;
-mod landed_draft;
 mod limits;
 mod milestone_tools;
 mod only_you;

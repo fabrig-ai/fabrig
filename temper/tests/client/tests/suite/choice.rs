@@ -5,11 +5,11 @@ use skein_world::domain::Verdict;
 use temper_client_world::fixtures;
 #[test]
 fn a_model_choice_reaches_the_next_run_document() {
-    let mut world = fixtures::world(fixtures::SEED);
+    let mut world = fixtures::copy_chat_world(fixtures::SEED);
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
     world.person(
         person,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 Step::See { find: Find::exactly_named(Role::Button, b"scripted"), within: fixtures::WITHIN },
@@ -19,10 +19,11 @@ fn a_model_choice_reaches_the_next_run_document() {
                     words: Box::from(*b"Hello"),
                 },
                 Step::Send { find: Find::named(Role::TextArea, b"What do you want done?") },
-                Step::See { find: Find::exactly_named(Role::Disclosure, b"Model"), within: fixtures::WITHIN },
                 Step::See {
-                    find: Find::named(Role::Heading { level: 1 }, " · ".as_bytes()), within: fixtures::WITHIN
+                    find: Find::exactly_named(Role::Heading { level: 1 }, "T1 · Hello".as_bytes()),
+                    within: fixtures::WITHIN,
                 },
+                Step::See { find: Find::exactly_named(Role::Disclosure, b"Model"), within: fixtures::WITHIN },
             ])
             .collect(),
     );

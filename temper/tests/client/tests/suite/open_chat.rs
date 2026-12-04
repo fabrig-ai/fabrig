@@ -25,7 +25,7 @@ fn open_change(world: &mut Pages) -> (ClientId, Vec<Step<Address>>) {
     world.front().answer_runs = true;
     world.front().reply_runs = true;
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
-    let steps = fixtures::start_change(false)
+    let steps = fixtures::start_change()
         .into_iter()
         .chain([
             see(Find::named(Role::TextArea, b"What do you want done?")),
@@ -38,7 +38,7 @@ fn open_change(world: &mut Pages) -> (ClientId, Vec<Step<Address>>) {
 
 #[test]
 fn an_open_chat_stays_live_takes_a_second_message_and_is_closed() {
-    let mut world = fixtures::open_world(fixtures::SEED);
+    let mut world = fixtures::copy_chat_world(fixtures::SEED);
     let (person, mut steps) = open_change(&mut world);
     steps.extend([
         see(Find::text(b"Answered, run 1")),
@@ -89,12 +89,18 @@ fn an_open_chat_stays_live_takes_a_second_message_and_is_closed() {
         "the requester closed the chat: {:?}",
         chat.phase
     );
-    assert_eq!(front.runs_answered, TWO_ANSWERS);
+    // A copy's close grants one last turn to finish (domain/copies/README.md, 5).
+    assert_eq!(front.runs_answered, TWO_ANSWERS + 1);
+    let last = front.assignments.last().expect("the close's finishing turn");
+    assert_eq!(last.task, chat.number);
+    assert!(
+        matches!(last.messages.as_ref(), [notice] if matches!(notice.kind, tasks::MessageKind::FinishRequested { .. }))
+    );
 }
 
 #[test]
 fn a_chat_with_a_refused_hello_says_why_and_starts_nothing() {
-    let mut world = fixtures::refused_hello_world(fixtures::SEED);
+    let mut world = fixtures::copy_chat_refused_hello_world(fixtures::SEED);
     let (person, mut steps) = open_change(&mut world);
     steps.extend([
         see(Find::text(b"Cannot start yet")),

@@ -426,7 +426,7 @@ impl Domain {
         row.escalation = None;
         Ok(FindingWrite { row, erase: None })
     }
-    /// A move reads only today's tier settings and the retained log (domain/red-repairs.md, 3).
+    /// A move uses the followed branch and retained log, or the finding's confirmed attribution (domain/red-repairs.md, 3).
     fn moved_blame(&self, row: &Finding, by: Filer, act: BlameAct) -> Result<FindingBlame, FindingRefusal> {
         let address = crate::tiers::joined(&[
             b"finding ",
@@ -466,13 +466,21 @@ impl Domain {
                     ])));
                 };
                 let mut found = None;
+                let mut logged = false;
                 if let Some(log) = self.landing_log(signature.repository) {
                     for landing in &log.landings {
-                        if landing.commit == commit && landing.branch == branch {
-                            found = Some(blamed_landing(commit, &landing.changes, self.landing.limits.landing_members));
-                            break;
+                        if landing.commit == commit {
+                            logged = true;
+                            if landing.branch == branch {
+                                found =
+                                    Some(blamed_landing(commit, &landing.changes, self.landing.limits.landing_members));
+                                break;
+                            }
                         }
                     }
+                }
+                if !logged {
+                    found = confirmed_landing(row.blame.as_ref().expect("checked blame"), commit);
                 }
                 let Some(landing) = found else {
                     let digits = crate::commit_text(&commit);
@@ -565,6 +573,16 @@ impl Domain {
         }
     }
 }
+fn confirmed_landing(blame: &FindingBlame, commit: skein_forge::api::Commit) -> Option<BlamedLanding> {
+    match blame.strength {
+        BlameStrength::Owned | BlameStrength::Moved => {
+            let landing = blame.landings.first()?;
+            if blame.landings.len() == 1 && landing.commit == commit { Some(landing.clone()) } else { None }
+        }
+        BlameStrength::Suspected | BlameStrength::Unblamed => None,
+    }
+}
+
 /// Filing and moves retain each goal once in member order (domain/red-findings.md, 3).
 pub(crate) fn blamed_landing(
     commit: skein_forge::api::Commit,

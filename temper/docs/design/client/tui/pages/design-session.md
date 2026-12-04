@@ -1,54 +1,16 @@
-# A design session
+# A chat's pane
 
-## 1. A design session
+## 1. The pane
 
-Illustrative (`tui/whole-story/design-session.html`,
-at 80 by 24, the drafter's choices set aside by the "1" typed):
+An Ask temper chat's document beside its conversation, in the terminal
+(`../../pages/chat/document.md`, 1): the pane, its marks, a reply's choices
+and the quiet line's pane parts. The design session it was drawn for is
+gone from the terminal (`../../../draft/ways-only.md`, 2.5 and 7): `/draft`
+and `/goal` are no command, the launchpad offers neither, and a design
+session on the record, opened from *Where you left off* or `/chats`
+(`launchpad.md`, 4), reads as any chat (`chat.md`, 1), with no pane and
+no "drafter", as the web reads it.
 
-```
-❯ Snapshots: can vsr's state transfer   │ raft-to-vsr.md
-  carry cowsql's WAL pages?             │
-                                        │ 4. Snapshots and state transfer  new
-✦ Mostly. vsr's checkpoint is the       │
-  host's to make, so cowsql keeps its   │ 4.1 cowsql keeps its WAL page
-  page format. I've written it as 4.1   │ format; vsr's checkpoint is the
-  and 4.2, beside.                      │ host's.
-                                        │
-▸ Read 6 files in vsr, 4 in cowsql  41 s│ 4.2 A witness keeps the log and
-                                        │ never a checkpoint.
-✦ One point is yours. While a cluster   │
-  moves, run raft and vsr side by side, │ 5. What changes for users
-  or move it at once?                   │
-                                        │ 5.1 Nothing in the SQL API.
-  1. Move it at once: no mixed state    │
-  2. Side by side, raft the fallback    │
-  3. Tell me something else             │
-                                        │
-───────────────────────────────────────────── cowsql / Raft to vsr T12 on box ──
-❯ 1
-────────────────────────────────────────────────────────────────────────────────
- cowsql · drafter · Opus 5.5 · xhigh                 pane: half · Ctrl-o widens
-```
-
-- **What it is:** a chat whose chip's executor is template 6's charter,
-  `pages::chats::drafting(me, project, executor)` (`../../pages/README.md`, *A design
-  session*; `../../../domain/agent/agents.md`, 4), read as any chat (`chat.md`, section 1,
-  above), with its draft beside the conversation, the drafter's
-  questions as prompts, `/goal`, and a quiet line of its own
-  (`../../../draft/surfaces.md`, 11.2; `../../../draft/tui-design-session.md`). Any
-  other chat with a document has the pane, its marks, its replies'
-  choices, `/goal` and the quiet line's pane parts too, but not
-  "drafter".
-- **Starting one:** `/draft WORDS` on the launchpad (`README.md`, section 2, *The TUI's own
-  commands*), template 6 where `me` lists it and a chat otherwise, as
-  the browser's new chat with a draft; it opens with the pane at half,
-  as the domain's start leaves it (`Mode::Split`, `../../pages/README.md`, *A new chat*).
-- **Sittings:** a session is kept (`../../../domain/agent/agents.md`, 4). Opened
-  again, from `launchpad.md`, 4, *Where you left off*, or `/chats`, it is the
-  root's chat as any chat is, its conversation and draft read as they
-  stand, and the domain opens a design session with its pane at half
-  (`../../pages/README.md`, *A design session*); `launchpad.md`, 4, *Where you left off* says ", a design
-  session" for one (`launchpad.md`, section 1).
 - **The pane's states,** the chat page's mode as the root keeps it
   (`pages::chat::Chat::mode`, `../../pages/README.md`, *Its mode*), of which the TUI keeps
   nothing: `Mode::Chat`, folded, the conversation alone; `Mode::Split`,
@@ -74,9 +36,6 @@ at 80 by 24, the drafter's choices set aside by the "1" typed):
     too narrow; half to all; all to folded. With no pane to show, Ctrl-o
     does nothing. It is Ctrl-o, the user's word of 2026-11-27, since
     Ctrl-p is Up as in Emacs (skein's `ui/screen.md`, 6.2).
-  - *`/draft`* on such a chat is the root's `Command::Draft`, as the
-    browser's terminal's "Draft": the draft shown at half, or hidden
-    (`README.md`, section 2, *Offered*).
   - *The body as the state changes:* entering all, the host sets the
     body's scroll to its first row and stops following its end (skein's
     `ui/screen.md`, 5.2, `Focus::scroll` and `Focus::follow`); leaving
@@ -122,10 +81,9 @@ at 80 by 24, the drafter's choices set aside by the "1" typed):
   - *not drawn:* the web's tint, its note "Changed by T4 just now" and
     "Show"; the path's `docs/design/draft/`; and in the conversation a
     write's line (`chat.md`, section 1, *not drawn*).
-- **A reply's choices,** as the drafter asks (its instructions,
-  `temper/crates/temper-service/src/stock/drafter.txt`: one question at
-  a time, as numbered choices, the recommendation first with its
-  reason, "Tell me something else" last):
+- **A reply's choices,** on a chat whose pane can show, as its agent
+  asks them: one question at a time, as numbered choices, the
+  recommendation first with its reason, "Tell me something else" last:
   - *Which:* the chat's last committed agent text, with no words of the
     person's after it and the chat not working, whose text ends, past
     white space, with a numbered list of the items 1 to N, N at least 2,
@@ -155,79 +113,13 @@ at 80 by 24, the drafter's choices set aside by the "1" typed):
     turn }`, the list gone for that reply, the box the person's own, its
     words sent as any message; `Tui` keeps the reply's turn, and the
     list stands again only for a newer reply.
-- **`/goal`,** the root's `Command::Goal` where `README.md`, section 2, *Offered* says, starts a
-  goal from the draft through the domain's start sheet, as the web's
-  "Start goal…" does (`../../pages/README.md`, *Starting a goal from a chat's document*;
-  `../../pages/goal.md`, 3):
-  - *Pressed or sent:* the host makes `Act::OpenStart { draft: Some(PATH),
-    chat: Some(TASK) }`, PATH the draft's path,
-    `pages::chat::sheet::path(&document::slug(title))`, never
-    `terminal::Act::Run`, so that the root's sheet opens with the chat's
-    checks and the project's preferred way; `Tui` keeps the chat.
-  - *Its prompt,* while the root's sheet stands (`Pages::start`), as a
-    command's list (`README.md`, section 2, *A command's list*): its head "Start a goal from
-    FILE. How should it run?" (`tui-list-head`), FILE the path's last
-    segment; its choices the project's ways, kind 7's tracked templates
-    (`temper_client_view::pages::goals::ways(me, project, words)`),
-    numbered, the sheet's chosen way, the preferred one, first and
-    active, the others in number order, each its name and its line as
-    its words; then "Cancel". Esc is Cancel, `Act::StartCancel`.
-  - *A way chosen:* `Event::Way { template }`, `Act::StartWay {
-    template }` then `Act::StartGoal`, the sheet's name its default and
-    its asking "As the project says" (`../../pages/goal.md`, 3). A refusal, or nothing to
-    fund it (`StartGoal::error`, `start_goal::unfunded`), is drawn under
-    the box in `tui-refused`, in the view's words for the sheet's error,
-    and the prompt stays.
-  - *Made:* the root opens the goal's `Task { task }`; the TUI has no
-    goal's page, so the host, while `Tui` keeps the chat, opens that
-    chat again (`Act::Go { address: Chat { task } }`) and lets it go.
-    *Proposed:* the sheet closes, and the notice says "Proposed: the goal
-    starts once it is accepted." (`README.md`, section 1, *The notice*).
-- **A linked goal,** the newest goal started from this chat's draft
-  (`pages::chat::Chat::goal_from`, its chip `Chat::goal_chip`): `/goal`
-  is no longer offered, the quiet line names the goal, and `/open` opens
-  its page (`README.md`, section 2, *The TUI's own commands*).
 - **The quiet line,** on a chat whose pane can show (`README.md`, section 1, *The
   quiet line*):
-  - *at its left,* in a design session: "●" and the link's state first,
-    Live included, as on every screen (`README.md`, *The link's state*),
-    then " · ", the project's name, " · ", "drafter" (`tui-hint`), " · "
-    and the closed line, the model and its effort: "● Live · cowsql ·
-    drafter · Opus · xhigh"; in any other chat, as before;
+  - *at its left,* as on any chat;
   - *at its right,* after "paused · a message resumes it" where the
     person paused the chat: the pane's state, "pane: folded", "pane:
     half" or "pane: all", as shown; " · " and what the next Ctrl-o does,
-    "Ctrl-o opens", "Ctrl-o widens" or "Ctrl-o folds"; then the goal's
-    part, " · " and "/goal starts a goal from the draft" while `/goal`
-    is offered, or "goal TITLE · /open opens it" while a goal is linked,
-    TITLE its chip's title cut at 20 characters as the rule's title is;
-    all in `tui-hint`; then the count of what needs the person, as
-    before;
-  - *narrow:* the goal's part goes first, then the Ctrl-o words, each
-    with its " · ", then as `README.md`, section 1, *A narrow terminal* says.
-- **Where it departs from its mockup** (`tui/whole-story/design-session.html`;
-  `../../../draft/surfaces.md`, 13), each for a reason:
-  - the chat's title is in the rule above the box, "cowsql / Raft to
-    vsr T12 on box", where the mockup's framed header says "temper ·
-    cowsql · raft-to-vsr · a design session": the look request
-    `tui-chat-title-below` moved a chat's title there, and "drafter" in
-    the quiet line says what it is;
-  - the pane's head is the name alone, with no "draft" at its end and
-    no rule under it, and "new" stands two spaces after a section's
-    heading rather than flush with the pane's end: a side region lays
-    lines, nothing flush beside other words on a row (skein's
-    `ui/screen.md`, 5.2); and "new" marks a `#` or `##` section, the
-    document's parts as the domain splits them, where the mockup marks
-    a numbered paragraph;
-  - the drafter's choices stand under the box as a prompt, as the
-    request asks (`../../../draft/tui-design-session.md`), as well as in the
-    reply, where the mockup prints them in the reply alone; and the
-    last says "Tell it something else", the TUI's words;
-  - the quiet line at half says "Ctrl-o widens", where the mockup has
-    "Ctrl-o folds", since its words say what the next press does; at 80
-    columns the goal's part is left out, which the mockup's 110 hold;
-    and the link's state stands first, Live included, which the mockup,
-    live, leaves out: the user's request `tui-21` of 2026-11-15 has it
-    in one place on every screen;
-  - the halves split the window evenly, 55 and 55 columns at 110,
-    where the mockup gives the conversation 56 and the pane 54.
+    "Ctrl-o opens", "Ctrl-o widens" or "Ctrl-o folds", in `tui-hint`;
+    then the count of what needs the person, as before;
+  - *narrow:* the Ctrl-o words go first, with their " · ", then as
+    `README.md`, section 1, *A narrow terminal* says.

@@ -14,10 +14,14 @@ pub(in crate::tests) fn funded(budget: u64, delegates: bool) -> (Core, Limits) {
     }
     fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([row]));
     assert!(core.tasks.task(TASK).is_some());
-    account(&mut core, &limits, accounts::Event::Want);
-    granted(&mut core, &limits, 1);
-    host(&mut core, &limits, Token::new(7), &[b"scripted"]);
+    ready_worker(&mut core, &limits);
     (core, limits)
+}
+
+pub(in crate::tests) fn ready_worker(core: &mut Core, limits: &Limits) {
+    account(core, limits, accounts::Event::Want);
+    granted(core, limits, 1);
+    host(core, limits, Token::new(7), &[b"scripted"]);
 }
 
 fn funded_with_minimum(budget: u64, minimum: u64) -> (Core, Limits) {
@@ -31,9 +35,9 @@ fn funded_with_minimum(budget: u64, minimum: u64) -> (Core, Limits) {
 
 pub(in crate::tests) fn claim(core: &mut Core, limits: &Limits) -> u64 {
     let context = core.tasks.run_context(TASK).expect("due task");
-    let RunAdmission::Allow(allowance) = core.run_admission(&context, Wall::EPOCH, Box::new([])) else {
-        panic!("funded run admitted")
-    };
+    let attempt = context.previous_attempt.checked_add(1).expect("fixture attempt");
+    let admission = core.run_admission(&context, Wall::EPOCH, Box::new([]));
+    let RunAdmission::Allow(allowance) = admission else { panic!("funded run should be admitted, got {admission:?}") };
     send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: TASK });
     send_task(
         core,
@@ -43,20 +47,20 @@ pub(in crate::tests) fn claim(core: &mut Core, limits: &Limits) -> u64 {
             fresh: None,
             session_end: None,
             offered: tasks::Reasons::ALL,
-            reasons: tasks::Reasons::FIRST,
+            reasons: context.reasons,
             reply_to: ReplyTo::new(Token::new(1)),
             task: TASK,
-            attempt: 1,
+            attempt,
             resumed: false,
             budget: allowance.spend,
             account: Some(allowance.choice.accounts.first().expect("main account").account),
             writes: Box::new([]),
         },
     );
-    send_task(core, limits, tasks::Event::Started { task: TASK, attempt: 1 });
+    send_task(core, limits, tasks::Event::Started { task: TASK, attempt });
     assert_eq!(
         core.tasks.task(TASK).expect("claimed task").phase,
-        tasks::Phase::Active(tasks::Active::Running { attempt: 1 })
+        tasks::Phase::Active(tasks::Active::Running { attempt })
     );
     allowance.spend
 }
@@ -117,6 +121,67 @@ fn a_whole_at_or_below_the_minimum_or_a_half_short_of_the_reserve_is_held_for_bu
         );
         assert_eq!(row.numbers.reserved, 0);
         assert_eq!(row.run_reserved(), 0);
+    }
+}
+
+#[test]
+fn an_unreadable_closer_balance_holds_before_claiming() {
+    use crate::tests::request_context::{CLOSER_START, activation, closable_task, message};
+
+    const CLOSER: u64 = 2;
+    const OWNER: tasks::Party = tasks::Party::Person(1);
+    const FIRST_RUN: u64 = 1;
+    // Raw numbers still show enough for a run; the closer balance is what prevents it.
+    const UNRESERVED_SHORTFALL: u64 = 50;
+    let (mut core, limits) = tree_core();
+    ready_worker(&mut core, &limits);
+    let new = closable_task(&mut core, None);
+    fixtures::make_batch(&mut core, &limits, OWNER, Box::new([new]));
+    claim(&mut core, &limits);
+    let parked = activation(&mut core, &limits, FIRST_RUN, tasks::End::Parked, 0);
+    send_task(&mut core, &limits, parked);
+    send_task(&mut core, &limits, tasks::Event::CloserBatch { task: TASK, number: CLOSER });
+    message(&mut core, &limits, TASK, OWNER, tasks::MessageKind::Words, b"Reconsider the work.");
+
+    let mut task = core.tasks.task(TASK).expect("woken task").clone();
+    let closer = core.tasks.task(CLOSER).expect("live closer").clone();
+    task.numbers.reserved = closer.numbers.budget.checked_sub(UNRESERVED_SHORTFALL).expect("shortfall fits");
+    let task_numbers = task.numbers;
+    let closer_numbers = closer.numbers;
+    let ledgers = core.tasks.funding_records().clone();
+    fixtures::restore(&mut core, &limits, Box::new([task, closer]));
+    core.tasks.set_kept_starts(Box::new([CLOSER_START]));
+    for (_, ledger) in &ledgers {
+        send_task(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Ledger(*ledger) });
+    }
+    send_task(&mut core, &limits, tasks::Event::Check);
+    assert!(core.tasks.checked(), "{:?}", core.tasks.restore_failure());
+    send_task(&mut core, &limits, tasks::Event::Restored);
+    assert_eq!(core.tasks.claim_numbers(TASK), None);
+
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let context = core.tasks.run_context(TASK).expect("due task");
+    assert!(core.agent_ready(TASK, false, env.now, env.wall), "activation can apply the hold");
+    assert_eq!(core.run_admission(&context, env.wall, Box::new([])), RunAdmission::Hold(tasks::Hold::Budget));
+    let mut work = Queue::uncapped();
+    let out = crate::routing::run::preparation::route_activate(&mut core, &env, &mut work, context);
+    assert!(out.is_empty());
+    let Some(Work::Tasks(hold @ tasks::Event::HoldTask { task: TASK, why: tasks::Hold::Budget })) = work.pop() else {
+        panic!("activation must hold the task for budget");
+    };
+    assert!(work.is_empty(), "activation must not send a claim or prepare one");
+    send_task(&mut core, &limits, hold);
+    let row = core.tasks.task(TASK).expect("held task");
+    assert_eq!(
+        row.phase,
+        tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Due), why: tasks::Hold::Budget, source: None }
+    );
+    assert_eq!(row.numbers, task_numbers);
+    assert_eq!(row.run_reserved(), 0);
+    assert_eq!(core.tasks.task(CLOSER).expect("live closer").numbers, closer_numbers);
+    assert_eq!(core.tasks.funding_records().len(), ledgers.len());
+    for (funder, ledger) in &ledgers {
+        assert_eq!(core.tasks.funding(*funder), Some(ledger));
     }
 }
 

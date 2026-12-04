@@ -186,9 +186,8 @@
   `whole-story.css`, `.rail`, `.nav`, `.nav .sep`, `.new` and `.foot`, in the
   greenfield mock's paper and ink): the hairline after "Ask temper",
   `div.temper-rail-sep`, a rule of the rail's line colour 8 px over and
-  under, inset as the entries are; the new box, "+ New draft or change" or
-  "+ New change", the dashed box `div.temper-rail-new` keeps, one button or
-  one link filling it, its menu the panel the box opened before; "Deployment"
+  under, inset as the entries are; the new box, "+ New change", the dashed box
+  `div.temper-rail-new` keeps, one link filling it; "Deployment"
   at the foot, a row as the foot's others, above the person's row, its
   dots after its word. The switcher's menu ends at "Rename PROJECT" where
   offered and "New project" on a wide page; at 760 px and under it adds

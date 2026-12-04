@@ -260,6 +260,8 @@ fn brief(
         text(b, Role::Paragraph, &w.say(Word::HomeByline, &[Hole::Name(at)]), Some(look::HOME_BYLINE));
     } else if writing {
         writing_byline(b, w, &facts.status, times);
+    } else if !unpaid && facts.brief_deferred() {
+        text(b, Role::Paragraph, &w.say(Word::HomeBriefDeferred, &[]), Some(look::HOME_BYLINE));
     }
     b.close();
 }

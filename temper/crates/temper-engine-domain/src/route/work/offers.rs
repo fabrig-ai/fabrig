@@ -1,5 +1,5 @@
 //! Read the last good home revision and pass it to the way catalog.
-use super::{Command, Domain, Refusal};
+use super::{Domain, Refusal};
 use crate::WorkWays;
 use skein_lib::Decimal;
 use temper_engine_domain_ways::work::offers::{self, Catalog};
@@ -14,10 +14,9 @@ pub(super) fn select(
     project: u32,
     catalog: &Catalog<'_>,
     wanted: Option<&[u8]>,
-    command: Command,
 ) -> Result<Way, Refusal> {
     let digits = Decimal::of(u64::from(project));
-    offers::select(project_name(domain, project, &digits), catalog, wanted, command)
+    offers::select(project_name(domain, project, &digits), catalog, wanted)
 }
 
 pub(super) fn select_chat(domain: &Domain, project: u32, catalog: &Catalog<'_>) -> Result<Recipe, Refusal> {
@@ -25,15 +24,9 @@ pub(super) fn select_chat(domain: &Domain, project: u32, catalog: &Catalog<'_>) 
     offers::select_chat(project_name(domain, project, &digits), catalog)
 }
 
-pub(super) fn select_role(
-    domain: &Domain,
-    project: u32,
-    catalog: &Catalog<'_>,
-    wanted: Option<&[u8]>,
-    command: Command,
-) -> Result<(Way, Command), Refusal> {
+pub(super) fn named(domain: &Domain, project: u32, catalog: &Catalog<'_>, wanted: &[u8]) -> Result<Way, Refusal> {
     let digits = Decimal::of(u64::from(project));
-    offers::select_role(project_name(domain, project, &digits), catalog, wanted, command)
+    offers::named(project_name(domain, project, &digits), catalog, wanted)
 }
 
 fn project_name<'a>(domain: &'a Domain, project: u32, digits: &'a Decimal) -> &'a [u8] {

@@ -625,6 +625,7 @@ impl Story {
                             next_seen_main: 0,
                             read: None,
                             read_main: 0,
+                            brief_deferred: Some(false),
                         })),
                     },
                 ]
@@ -794,7 +795,7 @@ fn coming_back_after_a_landing_says_what_landed() {
     story.enter();
     let first = story.looked(fixtures::PARTY).expect("first sitting");
     assert_eq!(story.facts().landed_since(), 0);
-    // A check started at epoch would read "1 min", not "under 1 min".
+    // Start the checks after epoch so the tile can show them without an age.
     story.after(Duration::from_secs(60));
     // Hold the queue's merge without holding back the change's CI or review.
     story.front.engine.root.hold_landings(true);
@@ -806,7 +807,7 @@ fn coming_back_after_a_landing_says_what_landed() {
         }
     }
     assert!(story.front.engine.root.forge().inspection_merge_withheld(change), "the merge is ready but withheld");
-    assert_eq!(story.queue_tile(), "Landing queue 1 · 1 change · checks running under 1 min · nothing has landed yet");
+    assert_eq!(story.queue_tile(), "Landing queue 1 · 1 change · checks running · nothing has landed yet");
     story.go(CLIENT, fixtures::inbox());
     story.front.engine.root.hold_landings(false);
     // Wake the first change with a forge hint rather than restarting the fixture to lift the hold.

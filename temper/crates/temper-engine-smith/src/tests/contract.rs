@@ -292,10 +292,10 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    assert_eq!(wire::VERSION, 21);
+    assert_eq!(wire::VERSION, 23);
     for version in wire::FLOOR..wire::VERSION {
         // Kept declarations before v18 do not offer `answers`.
-        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=20).contains(&version), "version {version}");
+        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=22).contains(&version), "version {version}");
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };
@@ -323,6 +323,24 @@ fn version_fourteen_change_and_goal_keep_their_input() {
             assert_eq!(changes[0].work, engine::RoleWork::default());
         }
     }
+}
+
+#[test]
+fn start_adds_one_door_without_adapting_either_v21_door() {
+    for (tool, input) in [
+        (b"change".as_slice(), br#"{"words":"Fix", "way":"change", "ci":true}"#.as_slice()),
+        (b"goal", br#"{"words":"Plan", "recipe":"survey"}"#),
+    ] {
+        assert!(CONTRACT.unchanged(21, tool));
+        assert!(CONTRACT.adapter(21, tool).is_none());
+        let Decoded::Call(previous) = decode(&CONTRACT, 21, tool, input).unwrap() else { panic!("v21 call") };
+        let Decoded::Call(current) = decode(&CONTRACT, 22, tool, input).unwrap() else { panic!("v22 call") };
+        assert_eq!(previous, current);
+    }
+    let input = br#"{"words":"Fix"}"#;
+    assert_eq!(decode(&CONTRACT, 21, b"start", input).unwrap_err(), Problem::UnknownTool);
+    let Decoded::Call(current) = decode(&CONTRACT, 22, b"start", input).unwrap() else { panic!("v22 start") };
+    let engine::Tool::Start { .. } = current.tool else { panic!("start") };
 }
 
 #[test]
@@ -369,4 +387,24 @@ fn message_holding_defer_requires_contract_twenty() {
             words: words.into(),
         }
     );
+}
+
+#[test]
+fn kept_repair_calls_still_decode_without_a_way() {
+    let input = br#"{"act":"repair","numbers":[12],"words":"Fix what broke"}"#;
+    for version in [21, 22, wire::VERSION] {
+        if version < wire::VERSION {
+            assert!(!CONTRACT.unchanged(version, b"finding"), "v{version} finding calls use the adapter");
+        }
+        let Decoded::Call(call) = decode(&CONTRACT, version, b"finding", input).unwrap() else { panic!("repair call") };
+        let engine::Tool::Finding(engine::FindingCall::Triage {
+            number,
+            act: temper_engine_domain_forge::Triage::Repair(repair),
+        }) = call.tool
+        else {
+            panic!("repair triage")
+        };
+        assert_eq!(number, 12);
+        assert_eq!(repair.way, None);
+    }
 }

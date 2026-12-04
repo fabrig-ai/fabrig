@@ -89,7 +89,9 @@ fn owned_with_message_bound(start: s::FollowStart, budget: u64, passes: u32, bou
     let role = standing(&mut world, 150, budget);
     let mut value = setting(start);
     value.owner = s::FollowOwner::Task(role);
+    let before = revision(&world);
     change_setting(&mut world, Some(value), 151);
+    assert_eq!(revision(&world), before + 1, "{:?}", world.web_replies);
     assert!(row(&world).stopped.is_none(), "{:?}", row(&world));
     (world, role)
 }

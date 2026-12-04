@@ -110,13 +110,31 @@ pub(crate) fn make(core: &Core, limits: &Limits, project: u32, now: Time) -> Sna
     }
     let mut running = List::with_capacity(ordered.len());
     for ((Reverse(count), name), ()) in &ordered {
-        running.push(SummaryName { name: Box::from(*name), count: *count }).expect("one entry per name");
+        running
+            .push(SummaryName { name: Box::from(*name), count: *count, mark: kind_mark(core, name) })
+            .expect("one entry per name");
     }
     let mut blocked = List::with_capacity(groups.len());
     for (_, group) in &groups {
         blocked.push(*group).expect("one entry per group");
     }
     Snapshot { document: ProjectSummary { names: running, queued, idle, groups: blocked }, counted, made: now }
+}
+
+fn kind_mark(core: &Core, name: &[u8]) -> u8 {
+    if name == b"job" {
+        return 0;
+    }
+    for entry in &core.settings.configured().agent_kind_marks {
+        if entry.name.as_ref() == name {
+            return entry.mark;
+        }
+    }
+    let mut hash = 2_166_136_261_u32;
+    for byte in name {
+        hash = (hash ^ u32::from(*byte)).wrapping_mul(16_777_619);
+    }
+    u8::try_from(hash % 5).expect("remainder below five").saturating_add(1)
 }
 
 fn one_more(count: u32) -> u32 {

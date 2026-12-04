@@ -7,19 +7,43 @@ use temper_engine_domain as root;
 use temper_engine_domain::ways::WorkDeadline;
 use temper_engine_domain_forge as forge;
 
-pub(super) fn start(value: w::StartWork) -> root::StartWork {
-    let budget = match value.budget {
+fn budget(value: Option<w::WorkBudget>) -> Option<TemplateBudget> {
+    match value {
         Some(w::WorkBudget::Amount(value)) => Some(TemplateBudget::Amount(value.amount)),
         Some(w::WorkBudget::AsAllowed(value)) => Some(TemplateBudget::AsAllowed { cap: value.cap }),
         None => None,
-    };
-    let deadline = match value.deadline {
+    }
+}
+
+fn deadline(value: Option<w::WorkDeadline>) -> Option<WorkDeadline> {
+    match value {
         Some(w::WorkDeadline::Named) => Some(WorkDeadline::Named),
         Some(w::WorkDeadline::Span(value)) => Some(WorkDeadline::Span(value.span)),
         Some(w::WorkDeadline::At(value)) => Some(WorkDeadline::At(Wall::from_nanos(value.at))),
         Some(w::WorkDeadline::None) => Some(WorkDeadline::None),
         None => None,
-    };
+    }
+}
+
+fn llm(value: Option<w::WorkLlm>) -> Option<root::WorkLlm> {
+    match value {
+        Some(value) => Some(root::WorkLlm { model: value.model, effort: value.effort, speed: value.speed }),
+        None => None,
+    }
+}
+
+pub(super) fn chat(value: w::StartChat) -> root::StartChat {
+    root::StartChat {
+        project: value.project,
+        words: value.words,
+        budget: budget(value.budget),
+        deadline: deadline(value.deadline),
+        after: value.after.into_boxed(),
+        llm: llm(value.llm),
+    }
+}
+
+pub(super) fn start(value: w::StartWork) -> root::StartWork {
     let approvals = match value.approvals {
         Some(approvals) => {
             let mut out = List::with_capacity(approvals.len());
@@ -37,28 +61,24 @@ pub(super) fn start(value: w::StartWork) -> root::StartWork {
     };
     root::StartWork {
         project: value.project,
-        command: super::maps::command_to_domain(value.command),
         way: value.way,
         words: value.words,
         repository: match value.repository {
             Some(repository) => Some(forge::DraftRepository { owner: repository.owner, name: repository.name }),
             None => None,
         },
-        milestone: value.milestone,
+        into: value.into,
         after: value.after.into_boxed(),
         values: root::ways::WorkValues {
-            budget,
-            deadline,
+            budget: budget(value.budget),
+            deadline: deadline(value.deadline),
             priority: value.priority,
             llm: None,
             ci: value.ci,
             up_to_date: value.up_to_date,
             approvals,
         },
-        llm: match value.llm {
-            Some(value) => Some(root::WorkLlm { model: value.model, effort: value.effort, speed: value.speed }),
-            None => None,
-        },
+        llm: llm(value.llm),
     }
 }
 
@@ -88,10 +108,8 @@ pub(super) fn ways(value: root::WorkWays, limits: &w::Limits) -> Option<Box<[u8]
         offered
             .push(w::OfferedWay {
                 name: row.name,
-                command: match row.command {
-                    Some(command) => Some(super::maps::command_to_record(&command)),
-                    None => None,
-                },
+                start: row.start,
+                inputs: List::from_boxed(row.inputs),
                 headline: row.headline,
                 line: row.line,
                 default: row.default,

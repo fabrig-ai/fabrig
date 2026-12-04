@@ -1,6 +1,8 @@
 //! The owner-run GitHub story (testing/live-tier.md). Never invoked by the gate.
 use super::{
-    cluster, ctl, github, github_land,
+    cluster, ctl,
+    forge_land::{offer, rung::created_chat},
+    github, github_land,
     relay::{Guard, Relay},
 };
 use serde_json::{Value, json};
@@ -24,6 +26,10 @@ const POLL: Duration = Duration::from_secs(2);
 /// engine's own, which `forge list --until settled` does not cover (client/ctl/tools-waiting.md, 1).
 const BUSY: u32 = 30;
 const REPOSITORY: &str = "temper-probe";
+const CHAT: &str = "1";
+const CHANGE: &str = "2";
+const PROBE_REQUEST: &str =
+    "Make the live probe file in the repository. Offer it as a `change` for me to accept; do not edit the copy.";
 
 struct Inputs {
     owner: String,
@@ -241,12 +247,28 @@ pub fn configure_engine(
 fn configure_llm(path: &Path, inputs: &Inputs) -> Result<(), String> {
     github_land::configure_llm(path);
     let mut value = read_document(path)?;
-    value["asked"][0]["turns"][0]["lines"][0]["arguments"]["repository"] =
-        format!("{}/{}", inputs.owner, REPOSITORY).into();
+    value["asked"] = json!([]);
+    value["cued"][0]["cue"] = "## Task\n\n@coding Make the live probe".into();
     value["cued"][0]["turns"] = json!([
         {"lines":[{"call":"write","arguments":{"path":format!("probe/{}.md",inputs.run),"content":format!("temper live run {}\n",inputs.run)}}],"finish":"tool_calls","tokens":20},
         {"lines":[{"call":"finish","arguments":{"form":"change","fields":{"title":format!("Live run {}",inputs.run),"body":format!("Adds probe/{}.md.",inputs.run)}}}],"finish":"tool_calls","tokens":20}
     ]);
+    value["cued"].as_array_mut().ok_or("probe model scripts")?.push(json!({
+        "cue":PROBE_REQUEST,
+        "turns":[
+            {"lines":[{"call":"deliver","arguments":{"way":"change","title":"@coding Make the live probe",
+                "body":format!("Add probe/{}.md with the line temper live run {}.",inputs.run,inputs.run)}}],"finish":"tool_calls","tokens":20},
+            {"lines":[{"text":"The change is ready for you to accept."}],"finish":"stop","tokens":20},
+            {"lines":[{"text":"The change landed."}],"finish":"stop","tokens":20},
+            {"lines":[{"call":"finish","arguments":{"form":"report","text":"The change chat is closed.","fields":{}}}],"finish":"tool_calls","tokens":20}
+        ],
+        "inputs":[
+            {"cue":"Nothing more will come","turn":3},
+            {"cue":"Landed: pull request #","turn":2},
+            {"cue":PROBE_REQUEST,"turn":0},
+            {"cue":"","turn":1}
+        ]
+    }));
     save(path, &value)
 }
 #[derive(Default)]
@@ -267,6 +289,10 @@ enum Stage {
     Accepted,
     Adopt,
     Chat,
+    Offered,
+    OfferActivity,
+    AcceptedOffer,
+    AcceptedWork,
     Landed,
     Reply,
     Pages,
@@ -299,6 +325,9 @@ struct Judge<'a> {
     busy: u32,
     started: Time,
     landing: Option<Landing>,
+    offer_activity: Vec<Value>,
+    offer_failure: Option<String>,
+    offer_pages: usize,
 }
 fn story(inputs: &Inputs, relay: &Relay) -> Result<(), String> {
     let clock = Clock::new();
@@ -335,6 +364,9 @@ fn story(inputs: &Inputs, relay: &Relay) -> Result<(), String> {
         busy: 0,
         started: clock.now().now,
         landing: None,
+        offer_activity: Vec::new(),
+        offer_failure: None,
+        offer_pages: 0,
     });
     for host in hosts {
         world.spawn(|| host);
@@ -564,7 +596,9 @@ impl Judge<'_> {
                 return Ok(());
             }
             let expected = if index == 6 && matches!(self.stage, Stage::Before | Stage::After) { 2 } else { 0 };
-            if ended.exit != Some(Exit::Code(expected)) {
+            if ended.exit != Some(Exit::Code(expected))
+                && !(self.stage == Stage::Offered && ended.exit == Some(Exit::Code(3)))
+            {
                 // The failed call's words are shown once the secrecy scan has passed over them.
                 scan(self.inputs, self.relay, self.jwt, &[ended.stdout.clone(), ended.stderr.clone()])?;
                 return Err(format!(
@@ -648,24 +682,60 @@ impl Judge<'_> {
                     &[
                         "chat",
                         "start",
-                        "--template",
-                        "chat",
                         "--project",
                         "1",
                         "--key",
                         "live-chat",
-                        "@forge_chat Make the live probe",
+                        &format!(
+                            "{PROBE_REQUEST} Write probe/{}.md with the line temper live run {}.",
+                            self.inputs.run, self.inputs.run
+                        ),
                         "--json",
                     ],
                     Stage::Chat,
                 )?;
             }
             Stage::Chat => {
+                let chat = created_chat(&json_call(calls.ends().first().ok_or("chat start")?)?)?;
+                if chat.to_string() != CHAT {
+                    return Err(format!("the first task is the copy chat, not {chat}"));
+                }
+                self.one(
+                    host,
+                    &["task", "show", CHAT, "--until", "offered", "--timeout", "300s", "--json"],
+                    Stage::Offered,
+                )?;
+            }
+            Stage::Offered => {
+                let packet = json_call(calls.ends().first().ok_or("offered task")?)?;
+                match offer::change_offer(&packet) {
+                    Ok(number) => {
+                        let args = offer::accept(CHAT, number);
+                        self.one(host, &args.iter().map(String::as_str).collect::<Vec<_>>(), Stage::AcceptedOffer)?;
+                    }
+                    Err(why) => {
+                        self.offer_failure = Some(why);
+                        self.one(host, &["task", "activity", CHAT, "--json"], Stage::OfferActivity)?;
+                    }
+                }
+            }
+            Stage::OfferActivity => self.offer_activity(host, calls)?,
+            Stage::AcceptedOffer => {
+                let change = offer::accepted_task(&json_call(calls.ends().first().ok_or("change acceptance")?)?)?;
+                self.one(host, &["task", "show", &change.to_string(), "--json"], Stage::AcceptedWork)?;
+            }
+            Stage::AcceptedWork => {
+                let work = json_call(calls.ends().first().ok_or("accepted work")?)?;
+                let change = offer::change_task(&work)?.to_string();
+                // The restart and teardown oracle checks this fresh tree's exact task set.
+                if change != CHANGE || work["requester"]["task"] != 1 {
+                    return Err("the accepted work is a change beneath this chat".into());
+                }
                 self.queue(
                     host,
                     vec![
-                        ctl::Call::new(&["task", "show", "1", "--until", "replied"]),
-                        ctl::Call::new(&["task", "show", "2", "--until", "ended", "--json"]),
+                        ctl::Call::new(&["task", "show", CHAT, "--until", "replied"]),
+                        ctl::Call::new(&["task", "show", &change, "--until", "ended", "--json"]),
                     ],
                 )?;
                 self.stage = Stage::Landed;
@@ -749,6 +819,19 @@ impl Judge<'_> {
         }
 
         Ok(())
+    }
+    fn offer_activity(&mut self, host: &mut cluster::Root, calls: &ctl::Calls) -> Result<(), String> {
+        let activity = json_call(calls.ends().first().ok_or("chat's activity")?)?;
+        self.offer_activity.extend(activity["rows"].as_array().ok_or("chat activity rows")?.iter().cloned());
+        self.offer_pages += 1;
+        if let Some(cursor) = activity["before"]["value"].as_str().filter(|_| self.offer_pages < 32) {
+            self.one(host, &["task", "activity", CHAT, "--before", cursor, "--json"], Stage::OfferActivity)
+        } else {
+            Err(offer::no_offer(
+                self.offer_failure.as_deref().ok_or("missing offer failure")?,
+                &json!({"rows": self.offer_activity}),
+            ))
+        }
     }
     fn check_landing(&mut self, host: &mut cluster::Root, calls: &ctl::Calls) -> Result<(), String> {
         let task = json_call(calls.ends().first().ok_or("completed ctl call")?)?;

@@ -30,7 +30,10 @@ after a
 web input textbox "What do you want done?" "first question"
 web press button "Send"
 web see "Answer from a."
-web input textbox "Message" "second question"
+web mark
+web press link "Chats"
+web press link "+ New chat"
+web input textbox "What do you want done?" "second question"
 web press button "Send"
 web see "Answer from b."
 web mark
@@ -38,12 +41,12 @@ web mark
         );
         fs::write(
             fixture.root().join(WEB).join("a/scripts.json"),
-            r#"{"asked":[{"cue":"first question","turns":["Answer from a."]}],"otherwise":["Otherwise."]}"#,
+            r#"{"cued":[{"cue":"first question\n[Report: at most ","turns":["Answer from a."]}],"otherwise":["Otherwise."]}"#,
         )
         .expect("a scripts");
         fs::write(
             fixture.root().join(WEB).join("b/scripts.json"),
-            r#"{"asked":[{"cue":"second question","turns":["Answer from b."]}]}"#,
+            r#"{"cued":[{"cue":"second question\n[Report: at most ","turns":["Answer from b."]}]}"#,
         )
         .expect("b scripts");
         fixture
@@ -188,89 +191,6 @@ fn tui_keys_link_the_marked_frame_to_the_next_page() {
 }
 
 #[test]
-fn a_tui_drafts_pane_cycles_and_key_links_print_repeatably() {
-    let f = Fixture::new();
-    f.tui_journey(
-        "pane",
-        r#"walk 2
-after w
-tui approve
-tui see "/draft   a design session"
-tui key paste "/draft Design a small checklist."
-tui key enter
-tui see "Tell it something else"
-tui see "checklist.md"
-tui mark
-tui key control "o"
-tui see "The last checkpoint is visible here."
-tui mark
-tui key control "o"
-tui see "Which approach should we take?"
-tui mark
-tui key control "o"
-tui see "checklist.md"
-tui mark
-"#,
-    );
-    // The ancestor reaches the playground: its first chat is T1 in project 1.
-    fs::write(
-        f.root().join(TUI).join("pane/scripts.json"),
-        r##"{
-  "cued": [{
-    "cue": "Design a small checklist.",
-    "turns": [{
-      "lines": [{"call": "note", "arguments": {
-        "scope": {"kind": "goal", "project": 1, "goal": 1},
-        "description": "Checklist",
-        "body": "# Checklist\n\n## Steps\n\nRead the request carefully before choosing the smallest useful change.\n\nKeep the person's existing authority and budget throughout the work.\n\nMake each decision clear enough that another person can follow it.\n\nCheck the result against the request before offering the finished work.\n\nLeave the surrounding code intact when a small local edit will suffice.\n\nName each check so another person can repeat the same observation.\n\nExplain what remains without claiming that unobserved work has passed.\n\nThe last checkpoint is visible here.\n"
-      }}], "finish": "tool_calls", "tokens": 100
-    }, "Which approach should we take?\n\n1. Use it — keep the checklist\n2. Change it — revise the checklist\n3. Tell me something else"]
-  }],
-  "otherwise": ["No scripted request matched."]
-}"##,
-    )
-    .expect("pane scripts");
-    let a = f.root().join("a");
-    let b = f.root().join("b");
-    ok(&f.print(&a, &["pane"]));
-    ok(&f.print(&b, &["pane"]));
-    assert_eq!(bytes(&a), bytes(&b), "both prints include identical frames, HTML and assets");
-    let pages = bytes(&a.join(TUI).join("pane"));
-    assert_eq!(pages.len(), 8, "four marks each print one frame and one HTML page");
-    let half = String::from_utf8_lossy(&pages[Path::new("01.txt")]);
-    assert!(half.contains("checklist.md"), "{half}");
-    assert!(!half.contains("The last checkpoint is visible here."), "{half}");
-    let all = String::from_utf8_lossy(&pages[Path::new("02.txt")]);
-    assert!(all.contains("The last checkpoint is visible here."), "{all}");
-    let folded = String::from_utf8_lossy(&pages[Path::new("03.txt")]);
-    for document_words in [
-        "checklist.md",
-        "Steps",
-        "Read the request",
-        "Keep the person's",
-        "Make each decision",
-        "Check the result",
-        "Leave the surrounding",
-        "Name each check",
-        "Explain what remains",
-        "The last checkpoint",
-    ] {
-        assert!(!folded.contains(document_words), "folded document: {folded}");
-    }
-    let below_box = folded.rsplit('─').next().expect("choices below the composer's rule");
-    assert!(below_box.contains("1. Use it"), "{folded}");
-    assert!(below_box.contains("2. Change it"), "{folded}");
-    assert!(below_box.contains("3. Tell it something else"), "{folded}");
-    let half_again = String::from_utf8_lossy(&pages[Path::new("04.txt")]);
-    assert_eq!(half, half_again, "the pane returns to the same half frame");
-    for (page, next) in [("01.html", "02.html"), ("02.html", "03.html"), ("03.html", "04.html")] {
-        let html = String::from_utf8_lossy(&pages[Path::new(page)]);
-        assert!(html.contains(&format!("data-journey-key=\"control o\" data-journey-next=\"{next}\"")), "{html}");
-    }
-    assert!(!String::from_utf8_lossy(&pages[Path::new("04.html")]).contains("data-journey-key"));
-}
-
-#[test]
 fn a_delegated_question_walks_its_choices_and_prints_repeatably() {
     let f = Fixture::new();
     f.journey("project", W);
@@ -282,7 +202,7 @@ tui approve
 tui see "What do you want to do in "
 tui key paste "Choose a report format"
 tui key enter
-tui see "1. Hand it over"
+tui see "1. Change"
 tui key enter
 tui see "report-format: text or table?"
 tui key paste "/new"
@@ -311,7 +231,7 @@ tui mark
       }}], "finish": "tool_calls", "tokens": 32
     }, {
       "lines": [{"call": "deliver", "arguments": {"fields": {
-        "way": "hand-it-over", "title": "Ask which report format.",
+        "way": "change", "title": "Ask which report format.",
         "body": "Ask the person to choose Text or Table before proceeding."
       }}}], "finish": "tool_calls", "tokens": 32
     }, "The report format still needs a decision."]
@@ -497,10 +417,11 @@ fn scripts_along_a_chain_answer_both_questions_with_repeatable_pages() {
     ok(&f.print(&second, &["b"]));
     assert_eq!(bytes(&first), bytes(&second), "both prints have the same bytes");
     let pages = bytes(&first.join(WEB).join("b"));
-    assert_eq!(pages.keys().map(|p| p.to_str().expect("name")).collect::<Vec<_>>(), ["01.html"]);
-    let page = String::from_utf8_lossy(&pages[Path::new("01.html")]);
-    assert!(page.contains("Answer from a."), "{page}");
-    assert!(page.contains("Answer from b."), "{page}");
+    assert_eq!(pages.keys().map(|p| p.to_str().expect("name")).collect::<Vec<_>>(), ["01.html", "02.html"]);
+    for (name, answer) in [("01.html", "Answer from a."), ("02.html", "Answer from b.")] {
+        let page = String::from_utf8_lossy(&pages[Path::new(name)]);
+        assert!(page.contains(answer), "{page}");
+    }
     assert!(!first.join(WEB).join("a").exists(), "ancestor marks print nothing");
 }
 
@@ -509,7 +430,7 @@ fn duplicate_script_cues_stop_at_the_child_without_stopping_other_journeys() {
     let f = Fixture::scripted_chain();
     fs::write(
         f.root().join(WEB).join("b/scripts.json"),
-        r#"{"asked":[{"cue":"first question","turns":["Answer from b."]}]}"#,
+        r#"{"cued":[{"cue":"first question\n[Report: at most ","turns":["Answer from b."]}]}"#,
     )
     .expect("duplicate cue");
     let roots = temper_client_walk_lines::walk::Roots { web: f.root().join(WEB), tui: f.root().join(TUI) };
@@ -729,202 +650,6 @@ fn usage_refuses_unmoved_names_and_output_inside_either_root_even_through_links(
         assert_eq!(answer.code, 2, "{}: {answer:?}", out.display());
         assert_eq!(answer.stdout, "");
     }
-}
-
-#[test]
-#[expect(clippy::too_many_lines, reason = "the owned project's walk and box-form model scripts stay together")]
-fn an_owned_projects_chat_and_draft_goal_print_repeatably() {
-    let f = Fixture::new();
-    f.journey(
-        "owned-chat",
-        r#"walk 2
-web press link "Set up temper"
-web press link "Run on this machine"
-web press button "Run on this machine"
-web press button "Continue with ChatGPT"
-web press button "Create your project"
-web see "work/hello is in Hello"
-web reload "/projects/1"
-web see "Hello is ready."
-web reload "/chats"
-web press link "+ New chat"
-web see "Say what you want; the agent works in work/hello."
-web mark
-web input textbox "What do you want done?" "first question"
-web press button "Send"
-web see "First scripted reply."
-web press button "Split"
-web press button "Write it up from this chat"
-web see "Away mode keeps decisions for the person's return."
-web see "I wrote the Away mode draft."
-web press button "Chat"
-web input textbox "Message" "second question"
-web press button "Send"
-web see "Second scripted reply."
-web mark
-web press button "Split"
-web see "A running goal keeps going."
-web press button "Start goal\xe2\x80\xa6"
-web see "Start a goal from away-mode.md"
-web mark
-web press button "Start goal"
-web see "The owned project's goal wrote its report."
-web see "Nothing remains in this demonstration."
-web see "landed"
-web mark
-web press link "Draft"
-web see "First scripted reply."
-web see "Second scripted reply."
-web mark
-"#,
-    );
-    // Hello is project 1: its first chat is T2, its draft is note 3
-    // (revised to revision 2), and that draft starts goal T3.
-    fs::write(
-        f.root().join(WEB).join("owned-chat/scripts.json"),
-        r##"{
-  "asked": [{
-    "cue": "first question",
-    "turns": ["First scripted reply."]
-  }, {
-    "cue": "second question",
-    "turns": [{
-      "lines": [{"call": "note", "arguments": {
-        "scope": {"kind": "goal", "project": 1, "goal": 2},
-        "name": 3, "recalled": 1,
-        "description": "Away mode",
-        "body": "# Away mode\n\nAway mode keeps decisions for the person's return.\n\nA running goal keeps going.\n"
-      }}], "finish": "tool_calls", "tokens": 64
-    }, "Second scripted reply."]
-  }],
-  "cued": [{
-    "cue": "Write this up as a draft beside us.",
-    "turns": [{
-      "lines": [{"call": "note", "arguments": {
-        "scope": {"kind": "goal", "project": 1, "goal": 2},
-        "description": "Away mode",
-        "body": "# Away mode\n\nAway mode keeps decisions for the person's return.\n"
-      }}], "finish": "tool_calls", "tokens": 64
-    }, "I wrote the Away mode draft."]
-  }, {
-    "cue": "away-mode\nDraft: docs/design/draft/away-mode.md",
-    "turns": [{
-      "lines": [{"call": "note", "arguments": {
-        "scope": {"kind": "goal", "project": 1, "goal": 3},
-        "description": "report: The owned project's goal wrote its report.",
-        "body": "I wrote this report in Hello.\n\nLeft: Nothing remains in this demonstration.\nRisk: This scripted model does not change a repository."
-      }}], "finish": "tool_calls", "tokens": 64
-    }, {
-      "lines": [{"call": "finish", "arguments": {
-        "form": "report", "text": "The owned project's goal wrote its report.", "fields": {}
-      }}], "finish": "tool_calls", "tokens": 16
-    }]
-  }],
-  "otherwise": ["No scripted request matched."]
-}"##,
-    )
-    .expect("model scripts");
-    let a = f.root().join("a");
-    let b = f.root().join("b");
-    ok(&f.print(&a, &["owned-chat"]));
-    ok(&f.print(&b, &["owned-chat"]));
-    assert_eq!(bytes(&a), bytes(&b), "both prints have the same bytes, including assets");
-    let pages = bytes(&a.join(WEB).join("owned-chat"));
-    let new_chat = String::from_utf8_lossy(&pages[Path::new("01.html")]);
-    assert!(new_chat.contains("Say what you want; the agent works in work/hello."), "{new_chat}");
-    let chat = String::from_utf8_lossy(&pages[Path::new("02.html")]);
-    assert!(chat.contains("First scripted reply."), "{chat}");
-    assert!(chat.contains("Second scripted reply."), "{chat}");
-    let sheet = String::from_utf8_lossy(&pages[Path::new("03.html")]);
-    assert!(sheet.contains("Start a goal from away-mode.md"), "{sheet}");
-    assert!(sheet.contains("A running goal keeps going."), "{sheet}");
-    let goal = String::from_utf8_lossy(&pages[Path::new("04.html")]);
-    assert!(goal.contains("The owned project&#39;s goal wrote its report."), "{goal}");
-    assert!(goal.contains("Nothing remains in this demonstration."), "{goal}");
-    assert!(goal.contains("data-journey-next=\"05.html\""), "Draft links back to the chat: {goal}");
-    let returned = String::from_utf8_lossy(&pages[Path::new("05.html")]);
-    assert!(returned.contains("First scripted reply."), "{returned}");
-    assert!(returned.contains("Second scripted reply."), "{returned}");
-}
-
-#[test]
-fn a_goal_from_a_draft_prints_its_report_and_returns_to_chat_repeatably() {
-    let f = Fixture::new();
-    f.journey(
-        "draft-goal",
-        r#"walk 2
-web press button "Try the playground"
-web see "New chat"
-web input textbox "What do you want done?" "Let us design Away mode."
-web submit textbox "What do you want done?"
-web see "Let us write down how Away mode works."
-web press button "Split"
-web press button "Write it up from this chat"
-web see "Away mode keeps the person's decisions for their return."
-web see "I wrote the Away mode draft."
-web press button "Start goal\xe2\x80\xa6"
-web see "Start a goal from away-mode.md"
-web mark
-web press button "Start goal"
-web see "The walk goal wrote its report."
-web see "Nothing remains in this demonstration."
-web see "landed"
-web mark
-web press link "Draft"
-web see "Let us write down how Away mode works."
-web mark
-"#,
-    );
-    // The playground's first chat is T1; its draft starts goal T2.
-    fs::write(
-        f.root().join(WEB).join("draft-goal/scripts.json"),
-        r##"{
-  "asked": [{
-    "cue": "Let us design Away mode.",
-    "turns": ["Let us write down how Away mode works."]
-  }],
-  "cued": [{
-    "cue": "Write this up as a draft beside us.",
-    "turns": [{
-      "lines": [{"call": "note", "arguments": {
-        "scope": {"kind": "goal", "project": 1, "goal": 1},
-        "description": "Away mode",
-        "body": "# Away mode\n\nAway mode keeps the person's decisions for their return.\n"
-      }}], "finish": "tool_calls", "tokens": 64
-    }, "I wrote the Away mode draft."]
-  }, {
-    "cue": "away-mode\nDraft: docs/design/draft/away-mode.md",
-    "turns": [{
-      "lines": [{"call": "note", "arguments": {
-        "scope": {"kind": "goal", "project": 1, "goal": 2},
-        "description": "report: The walk goal wrote its report.",
-        "body": "I wrote this report in the walk's world.\n\nLeft: Nothing remains in this demonstration.\nRisk: This scripted model does not change a repository."
-      }}], "finish": "tool_calls", "tokens": 64
-    }, {
-      "lines": [{"call": "finish", "arguments": {
-        "form": "report", "text": "The walk goal wrote its report.", "fields": {}
-      }}], "finish": "tool_calls", "tokens": 16
-    }]
-  }],
-  "otherwise": ["No scripted request matched."]
-}"##,
-    )
-    .expect("model scripts");
-    let a = f.root().join("a");
-    let b = f.root().join("b");
-    ok(&f.print(&a, &["draft-goal"]));
-    ok(&f.print(&b, &["draft-goal"]));
-    assert_eq!(bytes(&a), bytes(&b), "both prints have the same bytes, including assets");
-    let pages = bytes(&a.join(WEB).join("draft-goal"));
-    assert_eq!(pages.keys().map(|p| p.to_str().expect("name")).collect::<Vec<_>>(), ["01.html", "02.html", "03.html"]);
-    let sheet = String::from_utf8_lossy(&pages[Path::new("01.html")]);
-    assert!(sheet.contains("Start a goal from away-mode.md"), "{sheet}");
-    let goal = String::from_utf8_lossy(&pages[Path::new("02.html")]);
-    assert!(goal.contains("The walk goal wrote its report."), "{goal}");
-    assert!(goal.contains("Nothing remains in this demonstration."), "{goal}");
-    assert!(goal.contains("data-journey-next=\"03.html\""), "Draft links back to the chat: {goal}");
-    let chat = String::from_utf8_lossy(&pages[Path::new("03.html")]);
-    assert!(chat.contains("Let us write down how Away mode works."), "{chat}");
 }
 
 #[test]

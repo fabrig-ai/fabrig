@@ -278,7 +278,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
         input.text_bytes,
     )
     .unwrap();
-    let hand = stock(b"hand-it-over");
+    let hand = stock(b"change");
     let hand_work = resolve(&room.input(&hand.name, &WorkValues::EMPTY), &hand).unwrap();
     let hand = capture_delegate_exit(&hand, &hand_work, Box::default()).unwrap();
     let milestone = stock(b"milestone");
@@ -310,7 +310,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
 fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
     use temper_engine_domain_ways::capture_delegate_exit;
     let room = Room::new();
-    let way = stock(b"hand-it-over");
+    let way = stock(b"change");
     let mut inputs = room.input(&way.name, &WorkValues::EMPTY);
     let captured =
         |inputs: &Resolving<'_>| capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default()).unwrap();
@@ -330,11 +330,11 @@ fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
 #[test]
 fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     let room = Room::new();
-    let hand = stock(b"hand-it-over");
+    let hand = stock(b"change");
     let values = WorkValues { ci: Some(true), approvals: Some(Box::new([])), ..WorkValues::EMPTY };
     let work = resolve(&room.input(&hand.name, &values), &hand).unwrap();
     assert_eq!(work.start.as_ref(), b"change");
-    assert_eq!(work.recipes.name.as_ref(), b"hand-it-over");
+    assert_eq!(work.recipes.name.as_ref(), b"change");
     assert_eq!(work.recipes.source.as_ref(), b"stock at temper-engine VERSION");
     assert_eq!(work.recipes.revision, 0);
     assert_eq!(work.recipes.recipes.len(), 3);

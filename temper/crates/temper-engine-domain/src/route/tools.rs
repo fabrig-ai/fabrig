@@ -172,6 +172,17 @@ pub(crate) fn relay_payload(
         Tool::ReadNamed { .. } | Tool::ReadBranchFile { .. } => {
             unreachable!("named reads resolved before deciding")
         }
+        Tool::Start { batch } => {
+            work_tool(
+                domain,
+                env,
+                decision,
+                reply_to,
+                key,
+                facts.expect("start caller").caller,
+                WorkTool::Start(batch),
+            );
+        }
         Tool::Change { changes } => {
             work_tool(
                 domain,
@@ -348,6 +359,7 @@ fn named_answer(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, part: cor
 }
 
 enum WorkTool {
+    Start(Box<[crate::StartCall]>),
     Change(Box<[crate::ChangeCall]>),
     Goal(GoalTool),
 }
@@ -377,10 +389,28 @@ fn work_tool(
     let to = ReplyTo::new(right);
     let context = &caller.delegation;
     let role = super::work::tool::role(&caller.context);
+    let (tool, start) = match tool {
+        WorkTool::Start(batch) if role => {
+            match temper_engine_domain_procedures::start_work::role_starts(&caller.context, context, batch) {
+                Ok(changes) => (WorkTool::Change(changes), true),
+                Err(why) => return finish_work(domain, env, to, key, Err(why)),
+            }
+        }
+        tool @ (WorkTool::Start(_) | WorkTool::Change(_) | WorkTool::Goal(_)) => (tool, false),
+    };
     let expanded = match tool {
+        WorkTool::Start(batch) => running_start(domain, env, caller, &batch, right),
         WorkTool::Change(changes) => {
             let plan = if role {
-                forge_route::work_change::standing(domain, env, decision, caller, &changes)
+                use forge_route::work_change::Standing;
+                match forge_route::work_change::standing(domain, env, decision, caller, &changes, start) {
+                    Ok(Standing::Delegate(plan)) => Ok(plan),
+                    Ok(Standing::Propose { batch, reason }) => {
+                        propose_batch(domain, &caller.context, to, key, batch, reason, true);
+                        return;
+                    }
+                    Err(why) => Err(why),
+                }
             } else {
                 forge_route::change_batch(domain, env, caller, &changes)
             };
@@ -434,6 +464,16 @@ fn work_tool(
             }
         }
     };
+    finish_work(domain, env, to, key, expanded);
+}
+
+fn finish_work(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    to: ReplyTo,
+    key: crate::CallKey,
+    expanded: Result<Box<[Delegate]>, forge_route::ChangeRefused>,
+) {
     let tool = match expanded {
         Ok(batch) => Tool::Delegate { batch },
         Err(forge_route::ChangeRefused::Refusal(why)) => Tool::Rejected(why),
@@ -514,4 +554,68 @@ fn propose_batch(
         ops::Op::Propose { proposed: ops::Proposed::Batch(ops::Batch::Tasks(batch)), reason, as_holder },
         None,
     );
+}
+
+fn running_start(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    caller: &jig_domain_contract::requests::Caller,
+    starts: &[crate::StartCall],
+    right: Token,
+) -> Result<Box<[Delegate]>, forge_route::ChangeRefused> {
+    use temper_engine_domain_procedures::{change, start_work};
+    use temper_engine_domain_ways::work::offers::StartExecutor;
+    let context = &caller.delegation;
+    let task = &caller.context;
+    let inputs = super::work::members::inputs(domain);
+    let edges = start_work::edges(inputs.connector, task, context.authority.tools, starts)?;
+    let count = u32::try_from(edges.len()).expect("bounded start batch");
+    let spend = start_work::spend(inputs.settings, context, count)?;
+    let mut changes = skein_lib::List::with_capacity(count);
+    let mut change_edges = skein_lib::List::with_capacity(count);
+    for (start, edge) in starts.iter().zip(&edges) {
+        changes.push(start.call.clone()).expect("one call per start");
+        let needs_producer = match edge {
+            start_work::Edge::Advisor => false,
+            start_work::Edge::Recipe { executor, .. } => *executor == StartExecutor::Change,
+        };
+        change_edges.push(needs_producer).expect("one executor per start");
+    }
+    let rooms = start_work::rooms(context, change_edges.as_slice(), change::change_task_limit(env))?;
+    let mut batch = skein_lib::List::with_capacity(count);
+    let mut ignored = skein_lib::List::with_capacity(count.saturating_mul(2));
+    for (index, ((start, edge), room)) in starts.iter().zip(&edges).zip(&rooms).enumerate() {
+        let mut context = context.clone();
+        if count > 1 && context.tasks_left != 0 {
+            context.tasks_left = room.saturating_add(1);
+        }
+        let mut member = match edge {
+            start_work::Edge::Advisor => {
+                use forge_route::ChangeRefused;
+                let mut facts = super::goal::Facts::of(caller);
+                facts.delegation.tasks_left = context.tasks_left;
+                let mut member = match super::goal::goal(domain, env, &facts, start.call.words.clone(), true, None) {
+                    Ok(member) => member,
+                    Err(why) => return Err(ChangeRefused::Refusal(why)),
+                };
+                member.authority.budget.spend = spend;
+                member
+            }
+            start_work::Edge::Recipe { recipes, recipe, executor } => {
+                if *executor == StartExecutor::Change {
+                    let mut call = start.call.clone();
+                    call.recipe = Some(recipe.name.clone());
+                    let member = start_work::change_member(inputs, env, task, &context, &call, spend, &mut ignored)?;
+                    super::work::tool::task_member(member, spend)
+                } else {
+                    start_work::recipe_member(inputs, env.wall, task, &context, start, (recipes, recipe), spend)?
+                }
+            }
+        };
+        member.dependencies =
+            change::change_dependencies(&start.call, changes.as_slice().get(..index).expect("earlier starts"))?;
+        batch.push(member).expect("one delegate per start");
+    }
+    super::host_route::change_ignored(domain, right, ignored.into_boxed());
+    Ok(batch.into_boxed())
 }

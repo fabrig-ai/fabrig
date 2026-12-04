@@ -20,24 +20,23 @@ fn gone(find: Find) -> Step<Address> {
 
 #[test]
 fn a_chats_reply_shows_as_it_is_written_then_as_its_committed_turn() {
-    let mut world = fixtures::open_world(fixtures::SEED);
+    // Ask temper exercises the first-send and live-reply paths without a repository checkout.
+    let mut world = fixtures::asking_world(fixtures::SEED, false);
     world.front().reply_in_pieces(&[FIRST, REST]);
     let provisional = "▍".as_bytes();
     let whole = [FIRST, REST].concat();
-    let person = world.client(fixtures::PARTY, fixtures::chats_page());
+    let person = world.client(fixtures::PARTY, Address::Ask { project: 1 });
+    let entry = Find::exactly_named(Role::TextArea, b"Ask temper, or tell it how you work");
     world.person(
         person,
-        fixtures::start_change(false)
-            .into_iter()
-            .chain([
-                see(Find::named(Role::TextArea, b"What do you want done?")),
-                Step::Type { find: Find::named(Role::TextArea, b"What do you want done?"), words: QUESTION.into() },
-                Step::Send { find: Find::named(Role::TextArea, b"What do you want done?") },
-                see(Find::text(provisional)),
-                see(Find::text(FIRST)),
-                gone(Find::text(&whole)),
-            ])
-            .collect(),
+        vec![
+            see(entry.clone()),
+            Step::Type { find: entry.clone(), words: QUESTION.into() },
+            Step::Send { find: entry },
+            see(Find::text(provisional)),
+            see(Find::text(FIRST)),
+            gone(Find::text(&whole)),
+        ],
     );
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");

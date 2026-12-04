@@ -297,14 +297,11 @@ const DIRECT_CALLS: &[&[&str]] = &[
     ],
     &["party", "make", "--project", "1", "--role", "2", "--out", "service", "scout", "--key", "scout"],
     &["project", "make", "Second", "--key", "second-project"],
-    super::goal_template::START,
     super::role::START,
     f::CREATE_CHAT_CALL,
     f::ADOPTION,
     f::OPEN_CHANGE,
     f::ACCEPT_OFFER,
-    &["draft", "ready", "--project", "1", "draft.md", "--key", "draft-ready"],
-    &["draft", "not-ready", "--project", "1", "draft.md", "--key", "draft-not-ready"],
     &["repository", "make", "--project", "1", "team/widget", "--key", "make-widget"],
     &["repository", "copy", "--project", "1", "source.invalid/team/widget", "--key", "copy-widget"],
     &["account", "connect", "9", "--key", "connect"],
@@ -345,7 +342,6 @@ const DIRECT_CALLS: &[&[&str]] = &[
 ];
 fn direct_me(argv: &[&str]) -> c::Me {
     match argv.first() {
-        Some(&"goal") => super::goal_template::goal_me(),
         Some(&"role") => super::role::me(),
         _ => f::chat_me(f::CHAT_BUDGET),
     }

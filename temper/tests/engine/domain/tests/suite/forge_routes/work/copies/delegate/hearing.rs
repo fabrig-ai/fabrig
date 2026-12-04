@@ -166,7 +166,7 @@ fn a_copy_chat_hears_its_handover_land_with_a_fitted_title() {
 #[test]
 fn a_closed_copy_chat_does_not_hear_its_former_work_land() {
     let mut world = world();
-    let (chat, change) = handover(&mut world, b"Hand it over");
+    let (chat, change) = handover(&mut world, b"Change");
     // Keep the work with the person before closing, while close still cancels live delegates.
     let intent = people::PartyIntent::one(
         ApplicationScope::Project(PROJECT),
@@ -218,7 +218,7 @@ pub(in super::super) fn accepted_goal() -> (World, u64, engine::Assignment) {
 
 fn accept_goal(world: &mut World, start_key: u8, offer_key: u8) -> (u64, engine::Assignment) {
     host_stock(world);
-    let (chat, _, _) = started(start(world, start_key, chat_request()), b"chat");
+    let (chat, _, _) = started(begin_chat(world, start_key, chat_request()), b"chat");
     let run = first_turn(world, chat);
     deliver_exit(world, &run, GOAL_WAY, b"Proposed goal");
     let goal = accept_work_at(world, chat, 1, offer_key);
@@ -266,7 +266,7 @@ fn heard_work(run: &engine::Assignment) -> Vec<&[u8]> {
 
 const HANDOVER: &[u8] = br"
 takes = ['words']
-headline = 'Hand it over'
+headline = 'Change'
 start = 'change'
 [tasks.change]
 executor = 'change'
@@ -280,7 +280,7 @@ contract = 'change'
 #[test]
 fn a_copy_chat_reads_a_handover_landing_then_its_goals_red() {
     const WHY: &str = "Still needs a retry";
-    let mut world = copy_goal_world(b"offer = ['deliver', 'hand-it-over']", &[(CHANGE_PATH, HANDOVER)]);
+    let mut world = copy_goal_world(b"offer = ['deliver', 'change']", &[(CHANGE_PATH, HANDOVER)]);
     let (chat, first) = chat(&mut world);
     deliver_exit(&mut world, &first, GOAL_WAY, b"Proposed goal");
     let second = say(&mut world, chat, 181);

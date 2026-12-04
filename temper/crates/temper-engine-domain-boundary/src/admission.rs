@@ -104,7 +104,6 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::LinkAccount { .. }
             | forge::Event::RemoveDevice { .. }
             | forge::Event::Pushed { .. }
-            | forge::Event::SetDraft { .. }
             | forge::Event::SetAway { .. }
             | forge::Event::Overturn { .. }
             | forge::Event::Decided { .. }

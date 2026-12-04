@@ -71,7 +71,9 @@ impl Watches {
     pub(crate) fn bind_subject(&mut self, subject: Subject) -> Result<Id<WatchedSubject>, Subject> {
         let mut existing = None;
         for (name, bound) in &self.view_names {
-            if bound.subject == subject {
+            // Iteration includes slots retired in this pass. A subject with
+            // no watchers is already on its way to reclaim.
+            if bound.watchers != 0 && bound.subject == subject {
                 existing = Some(name);
                 break;
             }

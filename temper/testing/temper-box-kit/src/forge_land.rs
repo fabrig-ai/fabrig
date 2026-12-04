@@ -10,6 +10,7 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 mod failure;
 mod files;
+pub mod offer;
 pub mod rung;
 mod survivors;
 pub use failure::{
@@ -379,7 +380,15 @@ pub fn held_change_steps(steps: &mut Vec<super::ctl::Step>, setup_calls: usize, 
 }
 
 fn change_steps(steps: &mut Vec<super::ctl::Step>, setup_calls: usize, words: &str) -> (usize, usize) {
-    use super::ctl::{Call, Step};
+    use super::ctl::{Call, Step, json};
+    let chat_at = setup_calls + 4;
+    let offered_at = chat_at + 1;
+    let accept_at = offered_at + 1;
+    let chat =
+        move |calls: &[super::Ended]| rung::created_chat(&json(&calls[chat_at])).expect("chat started").to_string();
+    let change = move |calls: &[super::Ended]| {
+        offer::accepted_task(&json(&calls[accept_at])).expect("change accepted").to_string()
+    };
     steps.extend([
         Step::Run(Call::new(&["me", "--json"])),
         Step::Run(Call::new(&["account", "connect", "1", "--key", "connect-plan"])),
@@ -388,23 +397,31 @@ fn change_steps(steps: &mut Vec<super::ctl::Step>, setup_calls: usize, words: &s
         Step::Run(Call::new(&[
             "chat",
             "start",
-            "--template",
-            "chat",
             "--project",
             FIRST_PROJECT,
             "--model",
             "gpt-6-luna",
             "--key",
             "change-on-plan",
-            words,
+            &format!("{words} {}", offer::REQUEST),
             "--json",
         ])),
-        Step::Run(Call::new(&["task", "show", "1", "--until", "replied", "--json"])),
-        Step::Run(Call::new(&["task", "show", "2", "--until", "held", "--json"])),
-        Step::Run(Call::new(&["task", "show", "2", "--json"])),
-        Step::Run(Call::new(&["task", "show", "1", "--json"])),
+        Step::Then(Box::new(move |calls| Call::new(&["task", "show", &chat(calls), "--until", "offered", "--json"]))),
+        Step::Then(Box::new(move |calls| {
+            let number = offer::change_offer(&json(&calls[offered_at])).expect("the chat's change offer");
+            Call::new(&offer::accept(&chat(calls), number).iter().map(String::as_str).collect::<Vec<_>>())
+        })),
+        Step::Then(Box::new(move |calls| Call::new(&["task", "show", &chat(calls), "--until", "replied", "--json"]))),
+        Step::Then(Box::new(move |calls| Call::new(&["task", "show", &change(calls), "--until", "held", "--json"]))),
+        Step::Then(Box::new(move |calls| Call::new(&["task", "show", &change(calls), "--json"]))),
+        Step::Then(Box::new(move |calls| {
+            let work = json(&calls[accept_at + 3]);
+            let started = offer::change_task(&work).unwrap_or_else(|why| panic!("{why}"));
+            assert_eq!(started.to_string(), change(calls), "accepted work is the change watched for its hold");
+            Call::new(&["task", "show", &chat(calls), "--json"])
+        })),
     ]);
-    (setup_calls + 3, setup_calls + 6)
+    (setup_calls + 3, accept_at + 2)
 }
 
 #[must_use]
@@ -1376,7 +1393,7 @@ fn key_provider_steps(data: &std::path::Path) -> Vec<super::ctl::Step> {
 }
 
 // temper/docs/design/testing/live-tier.md, 2: chat, producer and reviewer turns per activation.
-const LIVE_CHARTERS: [(&str, u32); 3] = [("1", 5), ("2", 10), ("4", 4)];
+const LIVE_CHARTERS: [(&str, u32); 3] = [("17", 5), ("2", 10), ("4", 4)];
 
 /// The settings changes a fresh sitting applies in order (temper/docs/design/testing/live-tier.md, 2):
 /// a model taken by name first, alone, at the highest model number the inventory
@@ -1417,30 +1434,35 @@ pub fn live_settings(
             file: serde_json::json!({"items":[{"setting":{"kind":"model","number":number},"set":value}]}),
         });
     }
-    let items = live_charter_items(charters, Some(&value["model"]));
+    let model = Some(&value["model"]);
+    let items = live_charter_items(charters, [model, model, None]);
     changes.push(LiveChange { key: "live-settings".into(), file: serde_json::json!({"items":items}) });
     Ok(changes)
 }
 
-/// A kept store already chose its models. Change only the turns that differ.
+/// Keep the producer and reviewer models. A store with a different copy-chat
+/// model takes the producer's selection, since a sitting uses the same model for both.
 #[must_use]
 pub fn kept_turn_settings(charters: [&serde_json::Value; 3], newest: u64) -> Option<LiveChange> {
-    let items = live_charter_items(charters, None);
+    let producer = &charters[1]["value"]["model"];
+    let copy_model = (&charters[0]["value"]["model"] != producer).then_some(producer);
+    let items = live_charter_items(charters, [copy_model, None, None]);
     (!items.is_empty())
         .then(|| LiveChange { key: format!("live-turns-{newest}"), file: serde_json::json!({"items":items}) })
 }
 
-fn live_charter_items(charters: [&serde_json::Value; 3], model: Option<&serde_json::Value>) -> Vec<serde_json::Value> {
+fn live_charter_items(
+    charters: [&serde_json::Value; 3],
+    models: [Option<&serde_json::Value>; 3],
+) -> Vec<serde_json::Value> {
     let mut items = Vec::new();
-    for ((number, turns), charter) in LIVE_CHARTERS.into_iter().zip(charters) {
+    for (((_, turns), charter), model) in LIVE_CHARTERS.into_iter().zip(charters).zip(models) {
         if model.is_none() && charter["value"]["turns"] == turns {
             continue;
         }
         let mut value = charter["value"].clone();
         value["turns"] = turns.into();
-        if number != "4"
-            && let Some(model) = model
-        {
+        if let Some(model) = model {
             value["model"] = model.clone();
             value["alternatives"] = serde_json::json!([]);
             value["rest"] = false.into();
@@ -1565,41 +1587,6 @@ pub fn replies_after(
     Ok(replies)
 }
 
-/// testing/live-tier.md: the chat's one delegate is its change; an agent's
-/// task, as a goal is, fails the story at once, naming it.
-pub fn change_delegate(row: &serde_json::Value) -> Result<u64, String> {
-    let task = row["chip"]["task"].as_u64().ok_or("delegate task missing (chip.task)")?;
-    let (kind, executor) = row["chip"]["executor"]
-        .as_object()
-        .and_then(|executor| executor.iter().next())
-        .ok_or("delegate executor missing (chip.executor)")?;
-    if kind == "procedure" {
-        return Ok(task);
-    }
-    let description = if kind == "agent" {
-        let charter = executor["charter"].as_u64().ok_or("delegate charter missing (chip.executor.agent.charter)")?;
-        format!("an agent's on charter {charter}")
-    } else {
-        format!("a {kind}'s")
-    };
-    Err(format!(
-        "the chat's delegate task {task} is {description}, not a change: the shipped chat chooses change (testing/live-tier.md)"
-    ))
-}
-
-/// testing/live-tier.md: the landing check's words name the chat's
-/// committed calls, those that succeeded and those that failed.
-pub fn require_chat_change(evidence: &conversation::Evidence) -> Result<(), String> {
-    let succeeded = evidence.tools.iter().cloned().collect::<Vec<_>>().join(", ");
-    let failed = evidence.failed.iter().cloned().collect::<Vec<_>>().join(", ");
-    require(
-        evidence.tools.contains("change"),
-        &format!(
-            "the chat's committed change call succeeded: its committed calls succeeded [{succeeded}] and failed [{failed}]"
-        ),
-    )
-}
-
 /// Names from actual committed call blocks, never from the model's prose.
 #[must_use]
 pub fn successful_tools(activity: &serde_json::Value) -> std::collections::BTreeSet<String> {
@@ -1658,7 +1645,7 @@ pub fn require_chat_progress(task: &serde_json::Value) -> Result<(), String> {
         && run_wait.is_null()
         && entries.is_empty()
         && wake == &shipped;
-    require(!empty_park, "chat parked without delegating a change")
+    require(!empty_park, "chat parked without offering a change")
 }
 
 fn require(condition: bool, message: &str) -> Result<(), String> {
@@ -1676,7 +1663,9 @@ enum LivePhase {
     SettingsChanged,
     Roots,
     Created,
-    Delegates,
+    Offered,
+    Accepted,
+    AcceptedWork,
     Waiting,
     Progress,
     Snapshot,
@@ -1725,6 +1714,7 @@ struct LiveJudge<'a> {
     poll: skein_lib::Time,
 }
 impl LiveJudge<'_> {
+    #[expect(clippy::too_many_lines, reason = "the ordered ctl phases of the two sittings are read together")]
     fn advance(&mut self, now: skein_lib::Time, calls: &mut super::ctl::Calls) -> Result<(), String> {
         if !calls.foreground_idle() || !self.pending.is_empty() {
             return Ok(());
@@ -1755,29 +1745,38 @@ impl LiveJudge<'_> {
                 self.queue(&[
                     "chat",
                     "start",
-                    "--template",
-                    "chat",
                     "--project",
                     &project,
                     "--model",
                     self.plan.model.name(),
                     "--key",
                     &key,
-                    self.plan.words,
+                    &format!("{} {}", self.plan.words, offer::REQUEST),
                     "--json",
                 ]);
                 self.phase = LivePhase::Created;
             }
             LivePhase::Created => {
-                self.tasks.chat = last["outcome"]["done"]["document"]["created"]["first"]
-                    .as_u64()
-                    .ok_or("created chat number missing")?;
+                self.tasks.chat = rung::created_chat(&last)?;
                 self.wait_started = Some(now);
                 self.wait_until =
                     Some(super::patience::Patience::arm("the live change's watch", Duration::from_secs(1800)));
-                self.queue_delegates();
+                self.queue_offer();
             }
-            LivePhase::Delegates => self.find_delegates(now, calls, &last)?,
+            LivePhase::Offered => self.find_offer(calls, &last)?,
+            LivePhase::Accepted => {
+                self.tasks.change = offer::accepted_task(&last)?;
+                self.queue(&["task", "show", &self.tasks.change.to_string(), "--json"]);
+                self.phase = LivePhase::AcceptedWork;
+            }
+            LivePhase::AcceptedWork => {
+                require(
+                    offer::change_task(&last)? == self.tasks.change && last["requester"]["task"] == self.tasks.chat,
+                    "accepted work is the change beneath this chat",
+                )?;
+                super::live::notice(&format!("CHANGE task={change} chat={chat} project={project}"));
+                self.wait_round(now)?;
+            }
             LivePhase::Waiting => {
                 self.wait_call = Some(calls.ends().len() - 1);
                 if last["met"] == false {
@@ -1922,52 +1921,38 @@ impl LiveJudge<'_> {
         self.phase = LivePhase::SettingsChanged;
         Ok(())
     }
-    fn find_delegates(
-        &mut self,
-        now: skein_lib::Time,
-        calls: &super::ctl::Calls,
-        last: &serde_json::Value,
-    ) -> Result<(), String> {
-        let mut delegates = Vec::new();
-        for row in last["live"].as_array().ok_or("live delegates missing")? {
-            delegates.push(row);
+    fn find_offer(&mut self, calls: &super::ctl::Calls, last: &serde_json::Value) -> Result<(), String> {
+        let ended = &last["ended"];
+        let page = &ended["rows"];
+        let live = last["live"].as_array().ok_or("live delegates missing")?;
+        require(last["live_after"].is_null(), "whole live chat delegation set")?;
+        if ended != "none" {
+            require(page["after"].is_null() && page["cut"] == false, "whole ended chat delegation set")?;
         }
-        let ended = &last["ended"]["rows"];
-        require(
-            last["live_after"].is_null() && ended["after"].is_null() && ended["cut"] == false,
-            "whole chat delegation set",
-        )?;
-        for row in ended["rows"].as_array().ok_or("ended delegates missing")? {
-            delegates.push(row);
+        let ended = page["rows"].as_array().map_or(&[][..], Vec::as_slice);
+        if let Some(row) = live.iter().chain(ended).next() {
+            offer::change_task(row)?;
+            return Err(format!("work under the chat before accepting its change offer: {}", row["chip"]["task"]));
         }
-        if delegates.is_empty() {
-            let chat = live_json(calls.ends().iter().rev().nth(1).ok_or("chat snapshot missing")?)?;
-            require_chat_progress(&chat)?;
-            if let Some(figures) = self.wait_until.as_mut().ok_or("delegate deadline missing")?.failed() {
-                return Err(format!("chat did not delegate within 1800s: {figures}"));
-            }
-            self.queue(&[
-                "task",
-                "show",
-                &self.tasks.chat.to_string(),
-                "--until",
-                "replied",
-                "--timeout",
-                "5s",
-                "--json",
-            ]);
-            self.queue(&["account", "list", "--json"]);
-            self.queue_delegates();
+        let waited = live_json(&calls.ends()[calls.ends().len() - 4])?;
+        if let Ok(number) = offer::change_offer(&waited) {
+            self.pending.push_back(offer::accept(&self.tasks.chat.to_string(), number));
+            self.phase = LivePhase::Accepted;
+        } else if waited["met"] == true {
+            return Err("the chat offered another way, not change".into());
         } else {
-            require(delegates.len() == 1, "one change delegated by the new chat")?;
-            self.tasks.change = change_delegate(delegates[0])?;
-            super::live::notice(&format!(
-                "CHANGE task={} chat={} project={}",
-                self.tasks.change, self.tasks.chat, self.tasks.project
-            ));
-            self.wait_round(now)?;
+            let task = live_json(&calls.ends()[calls.ends().len() - 2])?;
+            if matches!(task["chip"]["phase"].as_str(), Some("ended" | "done" | "failed" | "cancelled" | "held")) {
+                return Err(format!("chat ended or held without a change offer: {}", task["chip"]["phase"]));
+            }
+            if task["copy"]["offers"].as_array().is_none_or(Vec::is_empty) {
+                require_chat_progress(&task)?;
+            }
+            if let Some(figures) = self.wait_until.as_mut().ok_or("offer deadline missing")?.failed() {
+                return Err(format!("chat did not offer change within 1800s: {figures}"));
+            }
+            self.queue_offer();
         }
-
         Ok(())
     }
     fn read_page(&mut self, _calls: &super::ctl::Calls, last: &serde_json::Value) -> Result<(), String> {
@@ -2045,9 +2030,8 @@ impl LiveJudge<'_> {
             require_closed_roots(last, &self.roots)?;
         }
         let page = live_change_page(client_address(calls)?, self.plan.client, self.tasks.change)?;
-        require_chat_change(&self.conversation)?;
         let delegates = self.ended.take().ok_or("ended delegate reader missing")?.check_whole()?;
-        require(delegates[0].contains(&self.tasks.change), "change task belongs to the chat that called change")?;
+        require(delegates[0] == [self.tasks.change], "the accepted change is the chat’s only work")?;
         require(!self.conversation.tools.contains("delegate"), "no raw delegate started the task")?;
         let mut tasks = vec![self.tasks.chat, self.tasks.change];
         tasks.extend(&delegates[1]);
@@ -2094,7 +2078,9 @@ impl LiveJudge<'_> {
         }
         self.phase = LivePhase::Closing;
     }
-    fn queue_delegates(&mut self) {
+    fn queue_offer(&mut self) {
+        self.pending.push_back(offer::wait(&self.tasks.chat.to_string(), "5s"));
+        self.queue(&["account", "list", "--json"]);
         self.queue(&["task", "show", &self.tasks.chat.to_string(), "--json"]);
         self.queue(&[
             "task",
@@ -2106,7 +2092,7 @@ impl LiveJudge<'_> {
             "--ended",
             "--json",
         ]);
-        self.phase = LivePhase::Delegates;
+        self.phase = LivePhase::Offered;
     }
     fn queue(&mut self, args: &[&str]) {
         self.pending.push_back(args.iter().map(|arg| (*arg).to_owned()).collect());
@@ -2166,14 +2152,12 @@ impl LiveJudge<'_> {
         } else {
             message.to_owned()
         };
-        self.failure.set(Some(super::live::redact(&message)));
         // Keep the counted snapshot (including an over-budget one) if the story already took it.
         if let Some(count) = self.completions.take() {
             self.completions.set(Some(count));
         } else {
             let _ = self.record_completions(self.count_completions());
         }
-        super::live::notice(&format!("FAILURE {message}"));
         if let Some(index) = failing {
             self.dump(index, &calls.ends()[index]);
         } else if let Some(call) = calls.pending() {
@@ -2189,14 +2173,16 @@ impl LiveJudge<'_> {
             self.diagnostic(args);
         }
         let mut before = None::<String>;
+        let mut activity = Vec::new();
         for _ in 0..32 {
-            let mut args = vec!["chat", "show", &chat, "--json"];
+            let mut args = vec!["task", "activity", &chat, "--json"];
             if let Some(cursor) = &before {
                 args.extend(["--before", cursor]);
             }
             let Some(read) = self.diagnostic(&args) else { break };
             let Ok(page) = serde_json::from_slice::<serde_json::Value>(&read.stdout) else { break };
-            if let Some(rows) = page["activity"]["rows"].as_array() {
+            if let Some(rows) = page["rows"].as_array() {
+                activity.extend(rows.iter().cloned());
                 for call in committed_tools(rows) {
                     super::live::notice(&format!(
                         "TOOL name={} failed={} outcome={}",
@@ -2204,11 +2190,18 @@ impl LiveJudge<'_> {
                     ));
                 }
             }
-            before = page["activity"]["before"]["value"].as_str().map(str::to_owned);
+            before = page["before"]["value"].as_str().map(str::to_owned);
             if before.is_none() {
                 break;
             }
         }
+        let message = if matches!(self.phase, LivePhase::Offered) {
+            offer::no_offer(&message, &serde_json::json!({"rows": activity}))
+        } else {
+            message
+        };
+        super::live::notice(&format!("FAILURE {message}"));
+        self.failure.set(Some(super::live::redact(&message)));
         self.pending.clear();
         self.phase = LivePhase::Done;
     }
@@ -2264,7 +2257,7 @@ impl LiveJudge<'_> {
     fn diagnostic(&self, args: &[&str]) -> Option<super::Ended> {
         if let Ok(read) = super::ctl::try_alone(self.plan.client, super::ctl::Call::new(args)) {
             // Do not copy conversation prose or tool arguments into notices.
-            let stdout = if args.first() == Some(&"chat") {
+            let stdout = if args.starts_with(&["task", "activity"]) {
                 "(committed tools below)".into()
             } else {
                 String::from_utf8_lossy(&read.stdout)

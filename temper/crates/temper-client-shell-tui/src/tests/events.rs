@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn an_own_composer_opens_and_advances_its_write() {
-    for command in [Own::Draft, Own::Ask] {
+    for command in [Own::Ask, Own::Tell] {
         let (mut host, _, _) = signed_host(true);
         host.tell(Told::Walk { first: None });
         let before = host.state().box_written();
@@ -67,7 +67,7 @@ fn open_uses_the_selected_chat_or_linked_goal() {
         (true, true, false, true, Some(b"http://127.0.0.1:8367/tasks/25".as_slice())),
     ] {
         let mut host = if linked {
-            goal::host(true, false)
+            goal::host(true)
         } else if projects {
             left_off_host()
         } else {
@@ -248,7 +248,7 @@ fn backspace_on_a_chat_row_edits_at_the_end() {
 fn delete_on_a_start_row_returns_to_the_box() {
     let mut host = picked_chat_with_words();
     host.report(Report::Key(Key::Tab));
-    assert_eq!(host.state().picked(), Some((Row::Start { command: Own::Draft }, true)));
+    assert_eq!(host.state().picked(), Some((Row::Start { command: Own::Ask }, true)));
     check_return_to_box(&mut host, Key::Delete, b"half", Event::Picked { row: None });
 }
 
@@ -280,10 +280,10 @@ fn a_commands_list_takes_arrows_before_the_launchpad_list() {
     assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, false)));
     assert_eq!(host.event_of(&Key::Down), None);
     host.report(Report::Key(Key::Down));
-    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Ask }));
+    assert_eq!(host.event_of(&Key::Enter), Some(Event::Command { command: Command::New }));
     assert_eq!(host.event_of(&Key::Up), None);
     host.report(Report::Key(Key::Up));
-    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Draft }));
+    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Ask }));
     host.report(Report::Key(Key::Escape));
     assert_eq!(host.state().picked(), None);
 }
@@ -362,12 +362,10 @@ fn start_lists_roles_and_a_role_row_opens_a_talk() {
     let first = Event::Picked { row: Some(role) };
     assert_eq!(host.event_of(&Key::Control(b'p')), Some(first.clone()));
     give(&mut host, first.clone());
-    let draft = Row::Start { command: Own::Draft };
-    assert_eq!(host.event_of(&Key::Tab), Some(Event::Picked { row: Some(draft) }));
-    host.report(Report::Key(Key::Tab));
-    assert_eq!(host.state().picked(), Some((draft, true)));
     let talk = Row::Start { command: Own::Talk };
-    give(&mut host, Event::Picked { row: Some(talk) });
+    assert_eq!(host.event_of(&Key::Tab), Some(Event::Picked { row: Some(talk) }));
+    host.report(Report::Key(Key::Tab));
+    assert_eq!(host.state().picked(), Some((talk, true)));
     assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Talk }));
     host.report(Report::Key(Key::Enter));
     assert!(host.state().talk_list());

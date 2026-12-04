@@ -77,7 +77,7 @@ pub struct ProjectGates {
 }
 
 pub fn landing_record(v: &ProjectLanding) -> w::ProjectLanding {
-    project_landing_to_record(v).expect("admitted repair model counts")
+    project_landing_to_record(v)
 }
 pub fn landing_from(v: w::ProjectLanding) -> ProjectLanding {
     project_landing_to_domain(v)

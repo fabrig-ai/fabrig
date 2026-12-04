@@ -1,5 +1,5 @@
 //! The entries shipped as examples, never offered by the gallery (temper/docs/design/protocol/way-gallery.md, 2 and 3).
-use crate::way_stock::{HAND_IT_OVER, MILESTONE, STOCK_LAND};
+use crate::way_stock::{CHANGE, GOAL, MILESTONE, STOCK_LAND};
 use skein_lib::{Overflow, Writer};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -50,11 +50,18 @@ const ENTRIES: &[GalleryEntry] = &[
             files: &[GalleryFile { path: b".temper/ways/land.toml", text: STOCK_LAND.text }],
         },
         GalleryEntry {
-            name: b"hand-it-over",
+            name: b"change",
             kind: GalleryKind::Way,
             line: b"Describe a change, have an agent build it, and land it after review and CI.",
             needs: None,
-            files: &[GalleryFile { path: b".temper/ways/hand-it-over.toml", text: HAND_IT_OVER }],
+            files: &[GalleryFile { path: b".temper/ways/change.toml", text: CHANGE }],
+        },
+        GalleryEntry {
+            name: b"goal",
+            kind: GalleryKind::Way,
+            line: b"Build one goal on its own branch and land it when done.",
+            needs: None,
+            files: &[GalleryFile { path: b".temper/ways/goal.toml", text: GOAL }],
         },
         GalleryEntry {
             name: b"milestone",
@@ -81,8 +88,8 @@ const ENTRIES: &[GalleryEntry] = &[
             files: &[
                 GalleryFile { path: b".temper/ways.toml", text: include_bytes!("gallery/docs-fast-lane/ways.toml") },
                 GalleryFile {
-                    path: b".temper/ways/hand-it-over.toml",
-                    text: include_bytes!("gallery/docs-fast-lane/hand-it-over.toml"),
+                    path: b".temper/ways/change.toml",
+                    text: include_bytes!("gallery/docs-fast-lane/change.toml"),
                 },
                 GalleryFile {
                     path: b".temper/ways/milestone.toml",
@@ -147,7 +154,7 @@ const ENTRIES: &[GalleryEntry] = &[
         GalleryEntry {
             name: b"standing-triage",
             kind: GalleryKind::Grant,
-            line: b"Let a standing triager start Hand it over and propose milestones to its person.",
+            line: b"Let a standing triager start Change and propose milestones to its person.",
             needs: None,
             files: &[GalleryFile { path: b"grant", text: include_bytes!("gallery/grant") }],
         },

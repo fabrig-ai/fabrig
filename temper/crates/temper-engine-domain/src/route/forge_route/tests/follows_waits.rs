@@ -13,12 +13,14 @@ const SKIP: &[u8] = b"not needed on this branch";
 
 pub(in crate::route) fn follow_fixture(owner: forge::settings::FollowOwner) -> (Domain, Env<Limits>, u64) {
     use forge::settings as s;
-    let (mut domain, env, task) =
+    let (mut domain, mut env, task) =
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: FOLLOW_CODE });
     domain.forge.restore_begin(env.wall);
     fresh_procedure_forge(&mut domain, &env);
+    crate::tests::follow_way_settings(&mut domain, &mut env);
     let mut repo = adopted(1);
     repo.project = PROJECT;
+    repo.home = false;
     let source = repo.provider;
     restore_forge(&mut domain, &env, forge::Stored::Repository(repo));
     let setting = s::Follow {
@@ -26,7 +28,7 @@ pub(in crate::route) fn follow_fixture(owner: forge::settings::FollowOwner) -> (
         target: s::FollowTarget { repository: source, branch: b"release".as_slice().into() },
         owner,
         start: s::FollowStart::Owner,
-        producer: None,
+        way: None,
         check: s::FollowCheck {
             workflow: b"tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),

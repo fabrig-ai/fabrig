@@ -12,7 +12,7 @@ pub mod catch_up;
 
 #[derive(Debug)]
 pub struct Options {
-    pub close_job: bool,
+    pub close_job: c::CloseJob,
     pub merge_job: bool,
     pub default_attempts: u8,
 }
@@ -67,7 +67,7 @@ pub fn facts(
     c::Facts {
         report,
         goal_branch: branch.is_some(),
-        close_job: if options.close_job { c::CloseJob::Declared } else { c::CloseJob::Undeclared },
+        close_job: options.close_job,
         catch_up: if running == c::Child::Outdated || row.closer.retry == Some(c::Step::CatchUp) || releasing_catch_up {
             catch_up::observed(forge, options.merge_job, row, task)
         } else {

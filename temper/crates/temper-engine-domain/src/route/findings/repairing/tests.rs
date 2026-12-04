@@ -26,11 +26,8 @@ fn refused_make(charter: u32, llm: Option<tasks::LlmChoice>, words: &[u8]) {
         temper_engine_step_kit::assignment::held_assignment().run.authority,
     );
     task.llm = llm;
-    let make_goal = procedures::Up::Make {
+    let make_goal = procedures::Up::MakeSameDecision {
         reply: None,
-        reads_project: true,
-        maker: None,
-        places: Box::new([]),
         creator: tasks::Party::Deployment { project: 1 },
         batch: Box::new([task]),
     };

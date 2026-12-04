@@ -140,6 +140,7 @@ fn make(
         procedures::Up::Seed { .. }
         | procedures::Up::SeedPerson { .. }
         | procedures::Up::Make { .. }
+        | procedures::Up::MakeSameDecision { .. }
         | procedures::Up::Step { .. }
         | procedures::Up::Waits { .. }
         | procedures::Up::Wake { .. }

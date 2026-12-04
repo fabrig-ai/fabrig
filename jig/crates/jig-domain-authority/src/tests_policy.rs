@@ -1627,6 +1627,7 @@ fn a_stock_return_moves_live_project_ceilings_and_roles() {
                 to: STOCK,
                 efforts: Box::default(),
                 unset: None,
+                stock_efforts: Box::default(),
                 speeds: Box::default(),
             }]),
         })),

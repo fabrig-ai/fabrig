@@ -91,6 +91,7 @@ pub(crate) fn delegate(world: &mut World, change: u64, previous: u64) -> engine:
     next_delegate(world, change, previous)
 }
 pub(crate) fn landed(world: &mut World, change: u64) {
+    pass_review(world, change);
     for _ in 0..temper_engine_domain_world::tier_runs::RUN_TICKS {
         world.tick();
         if world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(change)))) {

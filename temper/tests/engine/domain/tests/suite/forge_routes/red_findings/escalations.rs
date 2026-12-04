@@ -247,19 +247,35 @@ fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
         let holding = repairs::row(&world, number).holding.as_ref().expect("finding returned to its holder");
         assert_eq!((holding.holder, holding.generation), (Some(triager.task), 2));
     }
-    assert_unauthorized(&mut world, &triager, 190, number, 3);
-    let input = format!(r#"{{"act":"repair","numbers":[4],"words":"Fix test four","answered":{number}}}"#);
-    let answer = finding_call(&mut world, &triager, 191, &input);
-    assert!(matches!(reply(&answer).result, Ok(forge::FindingDone::Repaired(_))), "{answer:?}");
-    assert!(repairs::row(&world, 4).repair.as_ref().unwrap().answered);
+    let words = "Repair test four after the parser change\n\nThe owner chose to repair the parser.\nKeep the existing accepted inputs.";
+    let mut input = serde_json::json!({"act": "repair", "numbers": [4], "words": words});
+    let answer = finding_call(&mut world, &triager, 190, &input.to_string());
+    assert_eq!(
+        reply(&answer).result,
+        Err(forge::FindingRefusal::Words(b"ask before repairing finding 1/4 again".as_slice().into()))
+    );
+    assert_unauthorized(&mut world, &triager, 191, number, 3);
+    assert_unauthorized(&mut world, &triager, 192, number + 1, 4);
+    assert_eq!(repairs::row(&world, 4).state, forge::FindingState::New);
+    assert!(escalation(&world, number).expect("approval remains after refusals").answered);
+
+    input["answered"] = number.into();
+    let answer = finding_call(&mut world, &triager, 193, &input.to_string());
+    let goal = repairs::made(&answer);
+    assert!(task(&world, goal).spec.words.starts_with(format!("{words}\n\nRepository: ").as_bytes()));
+    let row = repairs::row(&world, 4);
+    assert_eq!((row.state, row.goal), (forge::FindingState::Routed, Some(goal)));
+    let repair = row.repair.as_ref().expect("approved repair");
+    assert!(repair.answered);
+    assert_eq!(repair.attempts, 3);
     assert!(escalation(&world, number).is_none());
     assert_eq!(repairs::row(&world, 5).escalation, None);
-    assert_unauthorized(&mut world, &triager, 192, number, 5);
-    let answer = finding_call(&mut world, &triager, 193, r#"{"act":"repair","numbers":[5],"words":"Fix test five"}"#);
+    assert_unauthorized(&mut world, &triager, 194, number, 5);
+    let answer = finding_call(&mut world, &triager, 195, r#"{"act":"repair","numbers":[5],"words":"Fix test five"}"#);
     assert_eq!(
         reply(&answer).result,
         Err(forge::FindingRefusal::Words(
-            format!("project 1 has its 1 repair goals live: goal {first}").into_bytes().into()
+            format!("project 1 has its 1 repairs live: task {first}").into_bytes().into()
         ))
     );
     world.close();

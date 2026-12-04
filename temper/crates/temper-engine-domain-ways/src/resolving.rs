@@ -150,6 +150,7 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
     Ok(Resolved {
         recipes: Recipes {
             name: input.name.clone(),
+            shown: way.headline.clone(),
             source: input.source.clone(),
             revision: input.revision,
             parameters,
@@ -179,6 +180,7 @@ pub fn resolve_chat(input: &Resolving<'_>, chat: &Recipe) -> Result<Resolved, Un
     Ok(Resolved {
         recipes: Recipes {
             name: chat.name.clone(),
+            shown: Box::new([]),
             source: input.source.clone(),
             revision: input.revision,
             parameters: Box::new([text(input, WORK_CLASSES, classes)?]),

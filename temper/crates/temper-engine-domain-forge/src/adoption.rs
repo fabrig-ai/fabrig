@@ -1137,7 +1137,6 @@ pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut
     crate::repository_revision::erase_project(d, project, out_project);
     crate::away::erase_project(d, project, out_project);
     crate::findings::erase_project(d, project, out_project);
-    crate::drafts::erase_project(d, project, out_project);
     crate::domain::release::project(d, project, writes, out);
 }
 

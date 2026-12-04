@@ -7,7 +7,7 @@
 )]
 use super::fixtures::{self as f, conversation as c};
 use crate::{Event, Told, Tui, look};
-use jig_client::{Answered, Down, Family, UnlinkedRequest, Up, Watchable, contract as j};
+use jig_client::{Answered, Down, Family, UnlinkedRequest, Up, contract as j};
 use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token};
 use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size};
@@ -45,7 +45,7 @@ impl CopyChat {
         // These cases retain the outcomes of a series of accepts on the page.
         limits.client.domain.requests.requests = 20;
         limits.client.domain.requests.bytes = limits.client.domain.ask_bytes.saturating_mul(20);
-        let mut root = c::root_under(input, limits);
+        let (mut root, watches) = c::root_watching(input, limits);
         c::chat_event_under(
             &mut root,
             d::Event::Client {
@@ -65,26 +65,8 @@ impl CopyChat {
             },
             limits,
         );
-        let requests = c::chat_event_under(&mut root, d::Event::Launchpad, limits);
-        let watch =
-            requests
-                .into_boxed()
-                .into_iter()
-                .find_map(|request| {
-                    if let d::Request::Unlinked {
-                        request:
-                            UnlinkedRequest::Down {
-                                down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
-                            },
-                    } = request
-                        && wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch
-                            == w::Watch::Copy(w::CopySubject { task: c::TASK })
-                    {
-                        return Some(watch);
-                    }
-                    None
-                })
-                .expect("opened the chat's copy watch");
+        c::chat_event_under(&mut root, d::Event::Launchpad, limits);
+        let watch = watches.copy.expect("opened the chat's copy watch");
         Self { root, watch, tui: Tui::new(f::ADDRESS), limits }
     }
 

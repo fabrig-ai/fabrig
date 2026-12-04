@@ -6,25 +6,20 @@ use temper_client_protocol_wire::v1 as w;
 use temper_protocol_worker_wire::{decode_write_request, decode_written_parameter, v1::WriteRequest};
 
 const PROJECT: u32 = 1;
-const STOCK: &[u8] = b"hand-it-over";
-const STOCK_PATH: &[u8] = b".temper/ways/hand-it-over.toml";
+const STOCK: &[u8] = b"change";
+const STOCK_PATH: &[u8] = b".temper/ways/change.toml";
 const OWN_OFFER: &[&[u8]] = &[STOCK, b"milestone"];
-const OWN_DEFAULT: &[(w::Command, &[u8])] = &[(w::Command::Change, STOCK), (w::Command::Milestone, b"milestone")];
+const OWN_DEFAULT: Option<&[u8]> = Some(STOCK);
 const ADD: &[u8] = b"Add .temper/ with your ways";
 const EDIT: &[u8] = b"Change how work runs";
 
-fn request(offer: &[&[u8]], defaults: &[(w::Command, &[u8])], files: &[(&[u8], &[u8])]) -> w::Requesting {
+fn request(offer: &[&[u8]], default: Option<&[u8]>, files: &[(&[u8], &[u8])]) -> w::Requesting {
     w::Requesting {
         request: w::Request::WriteWays(w::WriteWays {
             batch: w::WaysBatchRead {
                 project: PROJECT,
                 offer: List::from_boxed(offer.iter().map(|name| Box::from(*name)).collect()),
-                default: List::from_boxed(
-                    defaults
-                        .iter()
-                        .map(|(command, name)| w::WaysDefault { command: command.clone(), way: (*name).into() })
-                        .collect(),
-                ),
+                default: default.map(Box::from),
                 files: List::from_boxed(
                     files.iter().map(|&(path, text)| w::BatchFile { path: path.into(), text: text.into() }).collect(),
                 ),
@@ -42,7 +37,7 @@ fn own_home() -> World {
 }
 
 fn first() -> w::Requesting {
-    request(&[STOCK], &[(w::Command::Change, STOCK)], &[])
+    request(&[STOCK], Some(STOCK), &[])
 }
 
 fn apply(world: &mut World, key: u8, value: &w::Requesting) -> engine::ApplicationAnswer {
@@ -98,7 +93,7 @@ fn first_ways_open_one_personal_change_and_replay_its_task() {
         .people
         .sign_in_person(world.signed_in.expect("owner session"))
         .expect("owner");
-    let composed = ways::compose(&mut world, &[STOCK], &[(engine::WorkCommand::Change, STOCK)], &[]);
+    let composed = ways::compose(&mut world, &[STOCK], Some(STOCK), &[]);
     let files = composed.written();
     let commit = String::from_utf8(forge_top::commit_text(&composed.commit()).into_vec()).expect("commit text");
     let value = first();
@@ -106,7 +101,7 @@ fn first_ways_open_one_personal_change_and_replay_its_task() {
     let task = open(&apply(&mut world, 105, &value));
     let row = live_task(&world, task);
     assert_eq!(row.requester, tasks::Party::Person(person));
-    assert_eq!(row.spec.words.as_ref(), format!("Written by temper from the ways person {person} picked, over the last good .temper/ at {commit}.\n\n- .temper/charters/implementer.md (the stock's text)\n- .temper/charters/reviewer.md (the stock's text)\n- .temper/ways.toml\n- .temper/ways/hand-it-over.toml (the stock's text)").as_bytes());
+    assert_eq!(row.spec.words.as_ref(), format!("Written by temper from the ways person {person} picked, over the last good .temper/ at {commit}.\n\n- .temper/charters/implementer.md (the stock's text)\n- .temper/charters/reviewer.md (the stock's text)\n- .temper/ways.toml\n- .temper/ways/change.toml (the stock's text)").as_bytes());
     let write = payload(row, ADD);
     assert_eq!(write.files.len(), 4);
     assert_eq!(
@@ -168,6 +163,8 @@ fn own_ways_name_only_the_newest_written_change() {
     const SOURCE: &[u8] = b"docs/x";
     let mut world = own_home();
     world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 }));
+    // One stock run's allowance clears the model-priced minimum for opening a change.
+    let amount = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     let ordinary = w::Requesting {
         request: w::Request::OpenChange(w::OpenChange {
             project: PROJECT,
@@ -177,7 +174,7 @@ fn own_ways_name_only_the_newest_written_change() {
             into: None,
             title: b"Ordinary change".as_slice().into(),
             body: None,
-            budget: w::OpenBudget::Amount(w::OpenAmount { amount: 5_000 }),
+            budget: w::OpenBudget::Amount(w::OpenAmount { amount }),
         }),
     };
     let ordinary = open(&apply(&mut world, 104, &ordinary));

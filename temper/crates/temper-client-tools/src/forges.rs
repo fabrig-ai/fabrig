@@ -681,7 +681,6 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::FileFinding(_)
         | temper_client_protocol_wire::v1::Request::HandFinding(_)
         | temper_client_protocol_wire::v1::Request::TriageFinding(_)
-        | temper_client_protocol_wire::v1::Request::SetDraft(_)
         | temper_client_protocol_wire::v1::Request::Checkpoint
         | temper_client_protocol_wire::v1::Request::TryAccount(_)
         | temper_client_protocol_wire::v1::Request::Dismiss(_)
@@ -702,6 +701,7 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::AddDevice(_)
         | temper_client_protocol_wire::v1::Request::RemoveDevice(_)
         | temper_client_protocol_wire::v1::Request::StartWork(_)
+        | temper_client_protocol_wire::v1::Request::StartChat(_)
         | temper_client_protocol_wire::v1::Request::MoveWork(_)
         | temper_client_protocol_wire::v1::Request::Install(_)
         | temper_client_protocol_wire::v1::Request::LinkClient(_)

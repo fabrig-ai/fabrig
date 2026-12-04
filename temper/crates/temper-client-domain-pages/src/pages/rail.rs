@@ -15,7 +15,6 @@ pub struct Facts {
     pub standing_roles: Option<u32>,
     pub asking: bool,
     pub away: bool,
-    pub drafts: bool,
     pub beginning: bool,
 }
 
@@ -38,7 +37,6 @@ pub struct Parts {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum New {
     Hidden,
-    DraftOrChange,
     Change,
 }
 
@@ -62,13 +60,7 @@ pub fn parts(facts: &Facts) -> Parts {
         ask: facts.asking,
         how: true,
         away: facts.away,
-        new: if facts.beginning {
-            New::Hidden
-        } else if facts.drafts {
-            New::DraftOrChange
-        } else {
-            New::Change
-        },
+        new: if facts.beginning { New::Hidden } else { New::Change },
     }
 }
 
@@ -153,7 +145,6 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         standing_roles: super::team::standing_roles(root, project),
         asking,
         away: if across(root) { super::away_all::across(root, wall).shown } else { root.away_shown(project, wall) },
-        drafts: super::drafts_offered(root, project),
         beginning: super::home::beginning(root, project, wall),
     }
 }

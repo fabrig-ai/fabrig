@@ -19,7 +19,7 @@ use skein_ui::{Builder, Role, Tree};
 use temper_client_domain::{
     Address, Domain, Event, GoalsFilter, Place, Request, WorkFilter,
     forge::ways::Ways,
-    pages::work::{Card, Item, Landed, LandedDraft, Work},
+    pages::work::{Card, Item, Landed, Work},
 };
 
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -77,7 +77,6 @@ struct Fixture {
     needs: Token,
     chats: Token,
     changes: Token,
-    drafts: Token,
     me: Token,
     milestones: Option<Token>,
     answers: List<Up>,
@@ -111,7 +110,6 @@ impl Fixture {
             needs: Token::new(0),
             chats: Token::new(0),
             changes: Token::new(0),
-            drafts: Token::new(0),
             me,
             milestones: None,
             answers: List::uncapped(),
@@ -135,10 +133,6 @@ impl Fixture {
                             == temper_client_domain::forge::changes::watch(f::PROJECT, &limits().forge)
                         {
                             fixture.changes = *watch;
-                        } else if Some(subject.clone())
-                            == temper_client_domain::forge::drafts::watch(f::PROJECT, &limits().forge)
-                        {
-                            fixture.drafts = *watch;
                         }
                     }
                     Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => fixture.needs = *watch,
@@ -206,7 +200,6 @@ impl Fixture {
         self.populate_named(full, None);
     }
     fn populate_named(&mut self, full: bool, title: Option<&[u8]>) {
-        self.drafts(&[]);
         let mut goal = line(GOAL, title.unwrap_or(b"membership-handoff"));
         goal.label = 8;
         goal.tracked = Some(1);
@@ -303,18 +296,6 @@ impl Fixture {
                 family: wire::FORGE,
                 version: wire::CLIENT_VERSION,
                 bytes: wire::changes_panel(&panel),
-            },
-            digest: [0; 32],
-        });
-    }
-    fn drafts(&mut self, rows: &[w::LandedDraft]) {
-        let panel = w::DraftsPanel { project: f::PROJECT, drafts: list(rows) };
-        self.up(Up::FamilyDelivered {
-            watch: self.drafts,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::drafts_panel(&panel),
             },
             digest: [0; 32],
         });
@@ -539,14 +520,11 @@ fn landed_this_week_names_the_goal_once_at_its_main_commit() {
     assert!(has(&tree, "Also two changes landed into goal branches."));
 }
 
-fn heading_work(flight: u32, drafts: u32, landed: u32) -> Work {
+fn heading_work(flight: u32, landed: u32) -> Work {
     let card = Card { goals: List::uncapped(), item: Item::Goal(GOAL), changes: List::uncapped(), attention: None };
     let mut work = Work::default();
     for _ in 0..flight {
         work.in_flight.push(card.clone()).unwrap();
-    }
-    for _ in 0..drafts {
-        work.drafts.push(card.clone()).unwrap();
     }
     for _ in 0..landed {
         work.landed
@@ -565,19 +543,16 @@ fn heading_work(flight: u32, drafts: u32, landed: u32) -> Work {
 
 #[test]
 fn the_heading_counts_sections_in_words_then_digits_and_leaves_zero_parts_out() {
-    for (flight, drafts, landed, expected) in [
-        (0, 0, 0, "Nothing in flight yet."),
-        (1, 0, 0, "One in flight."),
-        (0, 1, 0, "One draft."),
-        (0, 0, 1, "One landed this week."),
-        (4, 2, 23, "Four in flight, two drafts, 23 landed this week."),
-        (0, 2, 3, "Two drafts, three landed this week."),
-        (2, 0, 3, "Two in flight, three landed this week."),
-        (2, 3, 0, "Two in flight, three drafts."),
-        (9, 0, 0, "Nine in flight."),
-        (10, 0, 0, "10 in flight."),
+    for (flight, landed, expected) in [
+        (0, 0, "Nothing in flight yet."),
+        (1, 0, "One in flight."),
+        (0, 1, "One landed this week."),
+        (4, 23, "Four in flight, 23 landed this week."),
+        (2, 3, "Two in flight, three landed this week."),
+        (9, 0, "Nine in flight."),
+        (10, 0, "10 in flight."),
     ] {
-        assert_eq!(work::heading(&heading_work(flight, drafts, landed), &f::words()).as_ref(), expected.as_bytes());
+        assert_eq!(work::heading(&heading_work(flight, landed), &f::words()).as_ref(), expected.as_bytes());
     }
 }
 
@@ -595,7 +570,6 @@ fn filters_count_link_and_keep_current_even_when_empty_or_overridden() {
         let filters = styled(&tree, look::WORK_CHIP);
         for (label, address, shown) in [
             ("All", Address::Work { project: f::PROJECT, filter: WorkFilter::All }, true),
-            ("Drafts · 1", Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts }, true),
             ("Goals · 1", Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, goals_shown),
             ("Changes · 4", Address::Changes { project: f::PROJECT }, changes_shown),
             ("Waits", Address::Waits { project: f::PROJECT, filter: temper_client_domain::WaitsFilter::ALL }, true),
@@ -616,9 +590,8 @@ fn filters_count_link_and_keep_current_even_when_empty_or_overridden() {
             }
         }
         assert!(filters[0].states.as_slice().contains(&skein_ui::State::Current));
-        assert_eq!(styled(&tree, look::WORK_CARD).len(), 4, "overrides leave All's cards");
+        assert_eq!(styled(&tree, look::WORK_CARD).len(), 3, "overrides leave All's cards");
         for (address, current) in [
-            (Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts }, "Drafts · 1"),
             (Address::Goals { project: f::PROJECT, filter: GoalsFilter::Ended }, "Goals · 1"),
             (Address::Changes { project: f::PROJECT }, "Changes · 4"),
         ] {
@@ -636,19 +609,16 @@ fn filters_count_link_and_keep_current_even_when_empty_or_overridden() {
     }
     let mut empty = Fixture::new(None, false);
     empty.populate(false);
-    empty.go(Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts });
     let (tree, _) = empty.tree(&f::browser_words());
-    assert_eq!(styled(&tree, look::WORK_CHIP).len(), 3, "All, Drafts, and Waits");
-    assert!(has(&tree, "Drafts · 0"));
-    assert!(has(&tree, "None."));
+    assert_eq!(styled(&tree, look::WORK_CHIP).len(), 2, "All and Waits");
+    assert!(has(&tree, "Nothing in flight yet."));
 }
 
 #[test]
 fn work_intro_has_no_lede_on_any_filter() {
     type Draw = fn(&mut Builder, &Domain, &Words, &mut Bindings, u32, &mut Times);
-    let filters: [(Address, Draw); 4] = [
+    let filters: [(Address, Draw); 3] = [
         (Address::Work { project: f::PROJECT, filter: WorkFilter::All }, work::main),
-        (Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts }, work::main),
         (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, crate::pages::goals::main),
         (Address::Changes { project: f::PROJECT }, crate::pages::changes::main),
     ];
@@ -682,14 +652,13 @@ fn the_terminal_numbers_filters_and_cards_with_their_from_headline_and_rows() {
     assert!(skein_lib::bytes::find(printed, b"6 / 9: 6 / 9").is_none());
     for value in [
         "[1] All",
-        "[2] Drafts · 1",
-        "[3] Goals · 1",
-        "[4] Changes · 4",
-        "[5] Waits",
-        "[6] Chats · 1",
-        "[7] change Witness rejoin test",
-        "[8] chat with you",
-        "[9] goal membership-handoff",
+        "[2] Goals · 1",
+        "[3] Changes · 4",
+        "[4] Waits",
+        "[5] Chats · 1",
+        "[6] change Witness rejoin test",
+        "[7] chat with you",
+        "[8] goal membership-handoff",
         "Six of nine tasks landed.",
         "Written by the goal at 07:54",
         "Witness retention",
@@ -746,25 +715,6 @@ fn work_rows_draw_signers_after_the_title_in_the_byline_style() {
     }
 }
 
-const READY: u64 = 1_792_159_800_000_000_000;
-// Friday 14:10 in the clock's preceding week.
-fn landed_draft(path: &[u8], title: &[u8]) -> w::LandedDraft {
-    w::LandedDraft {
-        forge: 3,
-        owner: b"author".as_slice().into(),
-        name: b"NAME".as_slice().into(),
-        path: path.into(),
-        branch: b"main".as_slice().into(),
-        commit: b"abc".as_slice().into(),
-        title: title.into(),
-        writer: 9,
-        at: READY,
-        chat: Some(99),
-        goal: None,
-        ready: true,
-    }
-}
-
 fn subtree_text(tree: &Tree, node: &skein_ui::Node) -> Box<[u8]> {
     let mut text = List::uncapped();
     let mut taking = false;
@@ -785,109 +735,8 @@ fn subtree_text(tree: &Tree, node: &skein_ui::Node) -> Box<[u8]> {
     text.into_boxed()
 }
 
-struct LandedChoices {
-    configured: Option<u32>,
-    tracked: bool,
-    labels: &'static [&'static [u8]],
-}
-
-#[test]
-fn landed_cards_draw_clock_provenance_and_the_three_choice_cases_in_both_shells() {
-    use temper_client_domain::{Action, pages::Act};
-    for words in [f::browser_words(), f::words()] {
-        for LandedChoices { configured, tracked, labels } in [
-            LandedChoices {
-                configured: Some(jig_client::shapes::GOAL),
-                tracked: true,
-                labels: &[b"Start a goal: Task by task", b"Another way"],
-            },
-            LandedChoices { configured: Some(99), tracked: true, labels: &[b"Start a goal\xe2\x80\xa6"] },
-            LandedChoices { configured: None, tracked: true, labels: &[b"Start a goal\xe2\x80\xa6"] },
-            LandedChoices { configured: Some(jig_client::shapes::GOAL), tracked: false, labels: &[] },
-        ] {
-            let ways = match configured {
-                Some(way) => Some(Ways { way, ..Ways::STOCK }),
-                None => None,
-            };
-            let mut page = Fixture::new(ways, false);
-            if !tracked {
-                let mut me = page.root.pages().me(page.root.client()).unwrap().clone();
-                for template in me.projects.get_mut(0).unwrap().templates.iter_mut() {
-                    template.tracked = None;
-                }
-                f::deliver_me(&mut page.root, page.me, me);
-            }
-            page.populate(false);
-            let row = landed_draft(b"docs/design/draft/catch-up.md", b"Catch up");
-            page.drafts(core::slice::from_ref(&row));
-            let (tree, bindings) = page.tree(&words);
-            assert_eq!(skein_ui::outline::check(&tree), None);
-            assert!(has(&tree, "One draft."));
-            assert!(has(&tree, "Drafts · 1"), "only a landed draft shows the filter");
-            let from = styled(&tree, look::WORK_FROM);
-            assert_eq!(from.len(), 1);
-            assert_eq!(
-                subtree_text(&tree, from[0]).as_ref(),
-                "draft · catch-up.md · landed in docs/design/draft/ · ready since Fri 14:10".as_bytes()
-            );
-            assert!(has(&tree, "Catch up"));
-            let choices = styled(&tree, look::WORK_CHOICE);
-            let mut actual = List::uncapped();
-            for choice in &choices {
-                actual.push(choice.name.as_deref().unwrap()).unwrap();
-            }
-            assert_eq!(actual.as_slice(), labels);
-            for (i, choice) in choices.iter().enumerate() {
-                assert_eq!(choice.role, Role::Button);
-                assert_eq!(choice.styles.as_slice().contains(&look::WORK_RECOMMENDED), i == 0);
-                assert_eq!(
-                    bindings.decode(choice.binding.unwrap().token, skein_ui::Act::Press),
-                    Some(Action::Pages(Act::OpenLanded {
-                        draft: LandedDraft::row(&row),
-                        start: labels.len() == 2 && i == 0,
-                    }))
-                );
-            }
-            assert_eq!(has(&tree, "Shop’s way"), labels.len() == 2);
-            if words.shell == crate::words::Shell::Terminal {
-                let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
-                skein_ui_text::render(&tree, b"temper", None, &mut print);
-                let printed = print.text.as_slice();
-                let from = skein_lib::bytes::find(printed, "draft · catch-up.md".as_bytes()).unwrap();
-                let title = skein_lib::bytes::find(printed, b"Catch up").unwrap();
-                assert!(from < title);
-                if let Some(label) = labels.first() {
-                    assert!(title < skein_lib::bytes::find(printed, label).unwrap());
-                    let numbered = crate::accounts::words::join(&[b"[4] ", label]);
-                    assert!(skein_lib::bytes::find(printed, &numbered).is_some(), "{printed:?}");
-                }
-            }
-            page.drafts(&[landed_draft(b"root.md", b"")]);
-            let (tree, _) = page.tree(&words);
-            assert!(has(&tree, "landed in NAME/"));
-            assert!(styled(&tree, look::WORK_QUOTE).is_empty());
-        }
-    }
-}
-
-#[test]
-fn landed_and_chat_drafts_share_the_headings_count_and_newest_first_order() {
-    let mut page = Fixture::new(None, false);
-    page.populate(true);
-    let row = landed_draft(b"catch-up.md", b"Catch up");
-    let mut parts = row;
-    parts.at = RECENT.checked_add(1).unwrap();
-    page.drafts(&[parts]);
-    page.go(Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts });
-    let (tree, _) = page.tree(&f::browser_words());
-    assert!(has(&tree, "Three in flight, two drafts, one landed this week."));
-    assert_eq!(styled(&tree, look::WORK_CARD).len(), 2);
-    let from = styled(&tree, look::WORK_FROM);
-    assert!(skein_lib::bytes::find(&subtree_text(&tree, from[0]), b"catch-up.md").is_some());
-    assert!(skein_lib::bytes::find(&subtree_text(&tree, from[1]), b"read-barriers.md").is_some());
-}
-
 const M: u64 = 100;
+
 fn milestone_line() -> c::TaskLine {
     let mut own = line(M, b"Store shape");
     own.budget.numbers.budget = 400;
@@ -1041,7 +890,7 @@ fn milestones_hold_their_goals_changes_and_folds_in_both_shells() {
     page.live(page.goals, &[waiting.clone(), running.clone()]);
     let watch = page.open_milestones();
     assert!(
-        !temper_client_domain::pages::work::facts(&page.root, f::PROJECT).unwrap().known.in_flight(),
+        !temper_client_domain::pages::work::facts(&page.root, f::PROJECT).unwrap().known.all(),
         "waits for milestone list"
     );
     let own = milestone_line();
@@ -1470,16 +1319,8 @@ fn work_cards_and_rows_cut_only_their_titles_in_both_shells() {
     for (title, cut) in f::row_titles() {
         let mut page = Fixture::new(None, false);
         page.populate_named(true, Some(title));
-        page.drafts(&[landed_draft(b"docs/design/draft/another.md", title)]);
         for words in [f::browser_words(), f::words()] {
             let (tree, bindings) = page.tree(&words);
-            let mut title_quotes = 0_usize;
-            for quote in styled(&tree, look::WORK_QUOTE) {
-                if quote.name.as_deref() == Some(cut) {
-                    title_quotes += 1;
-                }
-            }
-            assert_eq!(title_quotes, 2, "the chat draft and landed draft titles");
             for task in [GOAL, CHAT, QUEUED_GOAL, QUEUED_CHAT, INDEPENDENT] {
                 let link = title_link(
                     &tree,
@@ -1640,13 +1481,10 @@ fn section_trees(tree: &Tree) -> List<List<skein_ui::Node>> {
 }
 
 fn answer_rank(page: &Fixture, reads: &[(Token, c::Read)], up: &Up) -> u8 {
-    if let Up::FamilyDelivered { watch, .. } = up {
-        if *watch == page.changes {
-            return 0;
-        }
-        if *watch == page.drafts {
-            return 5;
-        }
+    if let Up::FamilyDelivered { watch, .. } = up
+        && *watch == page.changes
+    {
+        return 0;
     }
     if let Up::Watched { watch, .. } = up {
         if *watch == page.chats {
@@ -1681,7 +1519,7 @@ fn answer_rank(page: &Fixture, reads: &[(Token, c::Read)], up: &Up) -> u8 {
 }
 
 #[test]
-fn sections_draw_top_down_without_changing_earlier_sections_in_both_shells() {
+fn sections_wait_for_their_reads_in_both_shells() {
     let mut source = Fixture::new(None, false);
     let milestones = source.open_milestones();
     source.answers.clear();
@@ -1701,7 +1539,7 @@ fn sections_draw_top_down_without_changing_earlier_sections_in_both_shells() {
         answers.push((answer_rank(&source, reads.as_slice(), up), up.clone())).unwrap();
     }
     let words = [f::browser_words(), f::words()];
-    for last in 0_u8..6 {
+    for last in 0_u8..5 {
         let mut page = Fixture::new(None, false);
         page.open_milestones();
         let mut sorted = skein_lib::Map::uncapped();
@@ -1732,49 +1570,18 @@ fn sections_draw_top_down_without_changing_earlier_sections_in_both_shells() {
                 let (tree, _) = page.tree(words);
                 let after = section_trees(&tree);
                 assert!(after.as_slice().starts_with(before.as_slice()), "last={last}, answer={index}, rank={rank}");
-                if last == 5
-                    && *rank == 4
-                    && let Some((5, _)) = order.as_slice().get(index + 1)
-                {
-                    assert_eq!(after.len(), 1);
-                    assert!(has(&tree, "In flight · 3"));
-                    assert!(has(&tree, "Witness retention"));
-                    assert!(!has(&tree, "Drafts ·"));
-                    assert!(!has(&tree, "Landed this week ·"));
+                if index + 1 < order.as_slice().len() {
+                    assert!(after.is_empty());
                     assert!(!has(&tree, "Three in flight,"));
-                    assert_eq!(styled(&tree, look::WORK_CHIP).len(), 2, "All and Waits");
                 }
                 *before = after;
             }
         }
         for (words, before) in words.iter().zip(&before) {
             let (tree, _) = page.tree(words);
-            assert_eq!(before.len(), 3);
-            assert!(has(&tree, "Three in flight, one draft, one landed this week."));
+            assert_eq!(before.len(), 2);
+            assert!(has(&tree, "Three in flight, one landed this week."));
             assert!(has(&tree, "Goals · 1"));
         }
-    }
-}
-
-#[test]
-fn drafts_filter_waits_only_for_chats_and_drafts_before_claiming_none() {
-    for words in [f::browser_words(), f::words()] {
-        let mut page = Fixture::new(None, false);
-        page.go(Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts });
-        assert!(!has(&page.tree(&words).0, "None."));
-        page.drafts(&[]);
-        page.live(page.chats, &[]);
-        assert!(!has(&page.tree(&words).0, "None."), "chats' ended read still unanswered");
-        for (read, what) in page.reads() {
-            if let c::Read::Tasks { query, .. } = what
-                && query.label == Some(7)
-            {
-                page.answer(read, ended_page(&[]));
-            }
-        }
-        let (tree, _) = page.tree(&words);
-        assert!(has(&tree, "None."));
-        assert!(!has(&tree, "Nothing in flight yet."));
-        assert_eq!(styled(&tree, look::WORK_CHIP).len(), 3, "All, current Drafts, and Waits");
     }
 }

@@ -1,6 +1,7 @@
 //! Settings fits and the release revision belong to the start (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/settings-store.md, 1).
-use crate::{Core, Limits, Output, settings, start::Failure};
-use skein_lib::{Env, Queue};
+use crate::{Core, Limits, Output, Record, Write, engine::Request, settings, start::Failure};
+use jig_domain_tasks as tasks;
+use skein_lib::{Env, Map, Queue};
 
 impl Core {
     pub(super) fn start_charter_room(&self) -> Option<Failure> {
@@ -31,7 +32,8 @@ impl Core {
         before_link: u32,
         out: &mut Queue<Output>,
     ) -> Option<Failure> {
-        // Reserve the deployment header and delegation saves before history can use their room.
+        // Reserve the header and Link's final task hot/cold rows (including
+        // effort bindings), plus delegation's settings, before history uses that room.
         let room = settings::writes_bound(&env.limits)
             .expect("configured settings writes")
             .saturating_sub(1)
@@ -51,6 +53,40 @@ impl Core {
             out.push(cleanup.pop().expect("counted project charter erasures"));
         }
         self.bring_delegation(env, deployment, before_link, out);
+        coalesce_hot(before_link, env.limits.tasks.tasks, out);
+        None
+    }
+}
+
+/// Link can save a bound row while rebuilding waits, withdrawing a stale
+/// proposal, or bringing delegation. Only the final hot image needs to land.
+fn coalesce_hot(before_link: u32, bound: u32, out: &mut Queue<Output>) {
+    let mut last = Map::with_capacity(bound);
+    let mut repeated = false;
+    for (at, request) in out.iter().enumerate().skip(skein_lib::usize_of(before_link)) {
+        if let Some(task) = hot_task(request) {
+            repeated |= last.insert(task, at).expect("one key per live task").is_some();
+        }
+    }
+    if !repeated {
+        return;
+    }
+    for position in 0..out.len() {
+        let request = out.pop().expect("counted link outputs");
+        if position >= before_link
+            && let Some(task) = hot_task(&request)
+            && last.get(&task) != Some(&skein_lib::usize_of(position))
+        {
+            continue;
+        }
+        out.push(request);
+    }
+}
+
+fn hot_task(value: &Output) -> Option<u64> {
+    if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) = value {
+        Some(row.number)
+    } else {
         None
     }
 }

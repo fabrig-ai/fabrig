@@ -4,9 +4,10 @@ use serde_json::{Value, json};
 use skein_fake_person_browser::{Script, Step};
 use std::{ffi::OsString, path::Path};
 
-// jig's ToolFamilies::JIG.subscribe, in ctl's settings and the delegate tool's JSON forms.
+// jig's ToolFamilies::JIG.subscribe, in the producer's charter settings.
 pub(crate) const SUBSCRIBE: u64 = 32;
 const CSV_CHAT: &str = "Add CSV export to widget";
+const CSV_COPY: &str = "## Task\n\nAdd CSV export to widget\n[Report: at most ";
 const CSV_TITLE: &str = "Export widget's table as CSV";
 const BOARD_TITLE: &str =
     "Export widget's table as CSV with visible columns, localized headings and a readable filename for monthly reports";
@@ -36,7 +37,35 @@ impl Tier {
     #[must_use]
     pub fn ctl_public_board(&self, answer: &Path) -> Script {
         let mut steps = self.ctl_chat(CSV_CHAT, &[]);
-        // T1 has delegated procedure T2. Its only live delegate is producer T3.
+        // The copy chat T1 remains separate from the change T2, which the owner
+        // tracks on the public board. T2's only live delegate is producer T3.
+        steps.extend(self.ctl(&[
+            "work",
+            "start",
+            "--project",
+            "1",
+            "--way",
+            "change",
+            "--as-allowed",
+            "--model",
+            "demo",
+            "--key",
+            "public-board-change",
+            BOARD_TITLE,
+        ]));
+        // Tracking amends the spec. The fresh task has not had a spec amendment.
+        steps.extend(self.ctl(&[
+            "task",
+            "amend",
+            "2",
+            "--rev",
+            "0",
+            "--priority",
+            "1",
+            "--key",
+            "public-board-track",
+            "Show the change on the board",
+        ]));
         // Watch for its creation before asking the task watch to wait for idle.
         steps.extend(self.ctl(&["task", "list", "--project", "1", "--parent", "2", "--since", NO_LIVE_DELEGATES]));
         steps.extend(self.ctl(&["task", "show", "3", "--until", "phase:idle"]));
@@ -62,27 +91,13 @@ fn through_shell(mut steps: [Step; 2], script: &str, answer: &Path) -> [Step; 2]
 
 fn board_scripts() -> Value {
     let mut value: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("embedded scripts");
-    let chat = value["asked"]
+    let chat = value["cued"]
         .as_array_mut()
-        .expect("asked scripts")
+        .expect("cued scripts")
         .iter_mut()
-        .find(|script| script["cue"] == CSV_CHAT)
+        .find(|script| script["cue"] == CSV_COPY)
         .expect("CSV chat");
-    let turns = chat["turns"].as_array_mut().expect("CSV turns");
-    turns.truncate(2); // Delegate and wait; the producer never reports a change back.
-    let delegate = turns[0]["lines"]
-        .as_array_mut()
-        .expect("CSV lines")
-        .iter_mut()
-        .find(|line| line["call"] == "delegate")
-        .expect("CSV delegate call");
-    let batch = delegate["arguments"]["batch"].as_array_mut().expect("delegate batch");
-    let [goal] = batch.as_mut_slice() else { panic!("one CSV procedure becomes the public goal") };
-    assert_eq!(goal["spec"]["words"], CSV_TITLE);
-    goal["tracked"] = json!({"priority": 1});
-    goal["spec"]["words"] = BOARD_TITLE.into();
-    let tools = &mut goal["authority"]["tools"];
-    *tools = json!(tools.as_u64().expect("delegation tool families") | SUBSCRIBE);
+    chat["turns"] = json!(["The public board is ready for its change."]);
 
     let original = format!("## Task\n\n{CSV_TITLE}");
     let producer = value["cued"]
@@ -118,27 +133,13 @@ mod tests {
         let bytes = joined.into_bytes();
         Document::decode_with_scripts(&document, Some(&bytes)).expect("the standalone fake admits the joined scripts");
         let joined: Value = serde_json::from_slice(&bytes).expect("joined scripts");
-        let chat = joined["asked"]
+        let chat = joined["cued"]
             .as_array()
-            .expect("asked scripts")
+            .expect("cued scripts")
             .iter()
-            .find(|script| script["cue"] == CSV_CHAT)
+            .find(|script| script["cue"] == CSV_COPY)
             .expect("admitted CSV chat");
-        let [delegating, waiting] = chat["turns"].as_array().expect("CSV turns").as_slice() else {
-            panic!("the chat only delegates and waits");
-        };
-        let delegate = delegating["lines"]
-            .as_array()
-            .expect("CSV lines")
-            .iter()
-            .find(|line| line["call"] == "delegate")
-            .expect("admitted CSV delegate call");
-        let [goal] = delegate["arguments"]["batch"].as_array().expect("batch").as_slice() else {
-            panic!("the chat delegates one goal");
-        };
-        assert_eq!(goal["executor"], json!({"kind":"procedure","connector":1,"code":2}));
-        assert_eq!(goal["tracked"], json!({"priority":1}));
-        assert_eq!(goal["spec"]["words"], BOARD_TITLE);
+        assert_eq!(chat["turns"], json!(["The public board is ready for its change."]));
         let cue = format!("## Task\n\n{BOARD_TITLE}");
         let producer = joined["cued"]
             .as_array()
@@ -150,12 +151,9 @@ mod tests {
             panic!("the delegate arms a timer and then parks");
         };
         assert_eq!(SUBSCRIBE, jig_domain_core::ToolFamilies::JIG.subscribe.0);
-        assert_eq!(goal["authority"]["tools"].as_u64().expect("tool families") & SUBSCRIBE, SUBSCRIBE);
         assert_eq!(timer["finish"], "tool_calls");
         assert_eq!(timer["lines"], json!([{"call":"subscribe","arguments":{"kind":"timer","at":u64::MAX}}]));
-        for turn in [waiting, turn] {
-            assert_eq!(turn["finish"], "tool_calls");
-            assert_eq!(turn["lines"], json!([{"call":"wait","arguments":{}}]), "no work after delegation");
-        }
+        assert_eq!(turn["finish"], "tool_calls");
+        assert_eq!(turn["lines"], json!([{"call":"wait","arguments":{}}]));
     }
 }

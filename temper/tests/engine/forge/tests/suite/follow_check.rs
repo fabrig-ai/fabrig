@@ -57,7 +57,7 @@ fn the_follow_workflow_repairs_from_its_report_then_lands_and_keeps_green_parity
             target: top::settings::FollowTarget { repository: REPO, branch: b"main".as_slice().into() },
             owner: top::settings::FollowOwner::Person(4),
             start: top::settings::FollowStart::Code,
-            producer: None,
+            way: None,
             check: top::settings::FollowCheck {
                 workflow: WORKFLOW.into(),
                 artifact: b"results".as_slice().into(),

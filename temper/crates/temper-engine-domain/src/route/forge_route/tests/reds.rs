@@ -169,6 +169,7 @@ fn tool_call_with_part(
         .stage(
             owner,
             Staged {
+                start_contract: false,
                 task,
                 attempt: 1,
                 reply_bound: None,

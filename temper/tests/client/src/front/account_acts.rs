@@ -64,7 +64,7 @@ pub fn tools_fixture(seed: u64) -> (Joint, Root) {
 pub fn anthropic_tools_fixture(seed: u64) -> (Joint, Root) {
     fixture_root(seed, Tools::Anthropic, 3, None, false, WelcomeForge::None, false)
 }
-/// A goal template with a later model choice, and two models with declared efforts.
+/// A report way and a gathering, with two models that declare efforts.
 #[must_use]
 pub fn goal_choice_fixture(seed: u64) -> (Joint, Root) {
     fixture_root(seed, Tools::GoalChoice, 2, None, false, WelcomeForge::None, false)
@@ -424,9 +424,9 @@ fn playground_providers(config: &mut engine::Config) {
     other.offers = a::Offers { sign_in: true, key: true, programs: Box::new([]) };
     config.core.settings.llm_providers.providers = Box::new([playground, other]);
 }
-fn goal_choice_template(config: &mut engine::Config) {
-    use jig_domain_people::{TemplateDeadline, TemplateExecutor};
-    use jig_domain_tasks::{LlmChoice, LlmLater, ModelEffort};
+fn work_choice_settings(config: &mut engine::Config) {
+    config.core.defaults.charters[0].name = Some(b"scripted".as_slice().into());
+    fixtures::add_gathering_shape(config);
     let efforts: Box<[Box<[u8]>]> = Box::new([Box::from(b"low".as_slice()), Box::from(b"medium".as_slice())]);
     config.core.settings.models[0].efforts = efforts;
     config.core.settings.models[0].effort = Some(b"low".as_slice().into());
@@ -441,38 +441,6 @@ fn goal_choice_template(config: &mut engine::Config) {
     for authority in [&mut config.core.defaults.rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
         authority.delegation = jig_domain_authority::Delegation { kinds: kinds.clone(), tasks: 8, depth: 4 };
     }
-    let models = config
-        .core
-        .settings
-        .models
-        .iter()
-        .enumerate()
-        .map(|(at, model)| jig_domain_core::settings::CatalogueModel {
-            first_read: None,
-            number: u32::try_from(at).expect("fixture models") + 1,
-            model: model.clone(),
-            shown: None,
-            description: None,
-            picker: true,
-            withdrawn: false,
-            source: jig_domain_core::settings::ModelSource::Stock,
-            estimated: false,
-        })
-        .collect();
-    let stock = temper_engine_service_stock::stock::with_models(models, engine_limits().tasks.result_bytes);
-    let mut templates = config.core.defaults.templates.to_vec();
-    templates.push(stock.templates.iter().find(|template| template.number == 8).expect("stock milestone").clone());
-    config.core.defaults.templates = templates.into_boxed_slice();
-    let template = &mut config.core.defaults.templates[1];
-    template.executor = TemplateExecutor::Charter(1);
-    template.deadline = TemplateDeadline::None;
-    let main = ModelEffort { model: 0, effort: Some(0), speed: None };
-    template.llm = Some(LlmChoice {
-        account: None,
-        main,
-        subagents: Box::new([main]),
-        later: Some(LlmLater { main, subagents: Box::new([main]) }),
-    });
 }
 #[expect(clippy::too_many_lines, reason = "one complete client fixture with its configured forge fields")]
 fn fixture_root(
@@ -585,7 +553,7 @@ fn fixture_root(
             config.core.defaults.charters.get_mut(0).expect("fixture charter").policy.alternatives = Box::new([model]);
         }
         if goal_choice {
-            goal_choice_template(&mut config);
+            work_choice_settings(&mut config);
         }
         if program {
             for charter in &mut config.core.defaults.charters {
@@ -679,6 +647,7 @@ fn fixture_root(
             engine_limits.people.requests += 2;
         }
         if goal_choice {
+            fixtures::work_recipe_limits(&mut engine_limits);
             engine_limits.tasks.tasks = 3;
             engine_limits.tasks.project_tasks = 3;
             engine_limits.tasks.project_goals = 3;
@@ -731,6 +700,9 @@ fn fixture_root(
     let restart_config = trial_story.then(|| temper_engine_domain_world::oracle::config::copy(&config));
     let mut front =
         Joint::with_engine(seed, &limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 1);
+    if goal_choice {
+        fixtures::adopt_work_ways(&mut front, true);
+    }
     front.trial_config = restart_config;
     if let Some(config) = printed_config {
         front.offer_printed_link_with(limits, &config);

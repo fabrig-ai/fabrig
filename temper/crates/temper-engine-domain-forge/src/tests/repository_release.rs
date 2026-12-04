@@ -159,12 +159,6 @@ fn families(repository: api::Repository, project: u32, n: u32) -> Vec<(Key, Stor
         Stored::Verification(Verification { repository, commit, changes: Box::new([task]), tiers: Box::new([]) }),
     ));
     rows.push((Key::LandingLog { repository }, Stored::LandingLog(LandingLog { repository, landings: Box::new([]) })));
-    let Stored::LandedDraft(mut draft) = restore_fit::row(RecordKind::LandedDraft, n) else {
-        unreachable!("draft fixture")
-    };
-    draft.repository = repository;
-    draft.project = project;
-    rows.push((Key::LandedDraft { repository, path: draft.path.clone() }, Stored::LandedDraft(draft)));
     let [_, _, _, mark, live, _, application] = links::repository_rows(repository);
     rows.push((Key::Client(skein_forge_client::Key::Repository(repository)), mark));
     let Stored::Client(skein_forge_client::Stored::Live(mut live)) = live else { unreachable!("live fixture") };
@@ -250,9 +244,6 @@ fn assert_empty(d: &Domain, repository: api::Repository, n: u32) {
         assert_ne!(key.0, repository);
     }
     assert!(!d.landing_logs.contains_key(&repository));
-    for (key, _) in &d.drafts.as_ref().unwrap().rows {
-        assert_ne!(key.0, repository);
-    }
     assert!(!d.application.kept.contains_key(&Token::new(task)));
     for (_, names) in d.kept.iter().chain(d.names.iter()) {
         for name in names {
@@ -272,9 +263,6 @@ fn a_project_release_erases_every_owned_family_and_keeps_other_adoptions() {
             row.role = Role::Context;
             row.home = false;
             row.contexts = Box::new([6]);
-        }
-        if let Stored::LandedDraft(row) = row {
-            row.project = 6;
         }
     }
     let Stored::Receipt { mut key, receipt } = restore_fit::row(RecordKind::Receipt, 3) else {

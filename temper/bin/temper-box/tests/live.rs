@@ -9,7 +9,7 @@ fn a_real_model_answers_a_chat_and_pushes_a_small_change() {
     let scratch = support::Scratch::live();
     let forgejo = support::forgejo::Throwaway::start(&scratch);
     support::lay_configuration(scratch.path(), &forgejo.forge());
-    let instructions = support::live::configure(scratch.path(), &forgejo);
+    let instructions = support::live::configure(scratch.path());
     support::live::notice("TAG live-native; sitting=first; phase=chat-and-push; budget=2580s");
     let result = (|| -> Result<(), String> {
         let seen = support::live::run(scratch.path(), &forgejo, &instructions, Duration::from_secs(2_580))?;
@@ -43,7 +43,7 @@ fn a_real_model_answers_a_chat_and_pushes_a_small_change() {
     scratch.remove();
 }
 
-/// testing/live-tier.md: init's shipped chat chooses change on real Responses.
+/// testing/live-tier.md: init's shipped copy chat offers change on real Responses.
 #[test]
 #[ignore = "live: a held ChatGPT account, TEMPER_TEST_LIVE_ACCOUNT; bin/temper-box/proof-live.sh forge-land"]
 fn a_person_asks_chatgpt_to_land_a_change_on_the_owned_forge() {

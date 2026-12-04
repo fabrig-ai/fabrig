@@ -35,11 +35,10 @@ fn start_work_wire_preserves_after_and_explicit_deadline_overrides() {
         let event = forge_request(&w::Requesting {
             request: w::Request::StartWork(w::StartWork {
                 project: 7,
-                command: w::Command::Goal,
                 way: None,
                 words: b"Fix the docs".as_slice().into(),
                 repository: None,
-                milestone: None,
+                into: Some(11),
                 budget: None,
                 deadline: Some(deadline),
                 priority: None,
@@ -55,9 +54,57 @@ fn start_work_wire_preserves_after_and_explicit_deadline_overrides() {
         else {
             panic!("work start");
         };
+        assert_eq!(start.into, Some(11));
         assert_eq!(start.after.as_ref(), &[9, 7, 9]);
         assert_eq!(start.values.deadline, Some(expected));
     }
+}
+
+#[test]
+fn chat_start_wire_reaches_the_chat_application_with_its_values() {
+    let event = forge_request(&w::Requesting {
+        request: w::Request::StartChat(w::StartChat {
+            project: 7,
+            words: b"Read the docs".as_slice().into(),
+            budget: Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 400 })),
+            deadline: Some(w::WorkDeadline::None),
+            llm: Some(w::WorkLlm { model: None, effort: Some(b"high".as_slice().into()), speed: None }),
+            after: List::from_boxed(Box::new([9])),
+        }),
+    });
+    let root::Event::Party(root::PartyInput::Application { request: root::Application::StartChat(chat), .. }) = event
+    else {
+        panic!("chat start");
+    };
+    assert_eq!(chat.project, 7);
+    assert_eq!(chat.words.as_ref(), b"Read the docs");
+    assert_eq!(chat.budget, Some(jig_domain_core::tasks::TemplateBudget::Amount(400)));
+    assert_eq!(chat.deadline, Some(ways::WorkDeadline::None));
+    assert_eq!(chat.llm.unwrap().effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(chat.after.as_ref(), &[9]);
+}
+
+#[test]
+fn ways_wire_reports_the_start_executor_and_its_inputs() {
+    let value = root::WorkWays {
+        state: root::WorkWaysState::Stock,
+        refused: None,
+        offered: Box::new([root::OfferedWorkWay {
+            name: b"fix".as_slice().into(),
+            start: Some(b"change".as_slice().into()),
+            inputs: Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()]),
+            headline: b"Fix".as_slice().into(),
+            line: None,
+            default: true,
+            ignored: Box::new([]),
+        }]),
+        ignored: Box::new([]),
+    };
+    let bytes = family::forge_read(root::ForgeReadAnswer::Ways(Box::new(value)), b"", &w::CEILINGS).unwrap();
+    let ways = w::Ways::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+    let offered = ways.offered.get(0).unwrap();
+    assert_eq!(offered.start.as_deref(), Some(b"change".as_slice()));
+    assert_eq!(offered.inputs.as_slice(), [Box::from(b"repository".as_slice()), Box::from(b"priority".as_slice())]);
 }
 
 #[test]
@@ -466,9 +513,15 @@ fn an_outcome_past_its_retention_is_encoded_unknown() {
 #[test]
 fn a_core_refusal_uses_jigs_refusal_record() {
     use jig_client_protocol_wire as j;
+    const RECIPE_WORDS: &[u8] = b"Work goal, creator recipe (none), requested recipe goal: invalid parameters";
     let limits = fixtures::engine().jig.limits.clients.wire;
     for (row, input, expected) in [
         ("unknown", people::Refusal::Unknown, j::Refusal::Unknown),
+        (
+            "recipe",
+            people::Refusal::Recipe { words: RECIPE_WORDS.into() },
+            j::Refusal::Recipe(j::RefusalRecipe { words: RECIPE_WORDS.into() }),
+        ),
         ("name taken", people::Refusal::NameTaken, j::Refusal::NameTaken),
         ("not offered", people::Refusal::NotOffered, j::Refusal::NotOffered),
         ("taken", people::Refusal::Taken { by: 7 }, j::Refusal::Taken(j::RefusalTaken { by: 7 })),
@@ -1574,6 +1627,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                     let actual = match request {
                         root::Application::Checkpoint
                         | root::Application::StartWork(_)
+                        | root::Application::StartChat(_)
                         | root::Application::MoveWork { .. }
                         | root::Application::OpenChange(_)
                         | root::Application::WriteWays(_)
@@ -3781,8 +3835,8 @@ fn looked_and_status_translate_both_ways() {
         let bytes = family::answer(answer, &w::CEILINGS, &jig).unwrap();
         assert_eq!(w::Answer::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap().outcome, expected);
     }
-    for (last_landed, brief, previous, unpaid, writing_since) in [
-        (None, None, None, true, None),
+    for (last_landed, brief, previous, unpaid, writing_since, brief_deferred) in [
+        (None, None, None, true, None, true),
         (
             Some(skein_lib::Wall::from_nanos(123)),
             Some(forge::Brief {
@@ -3799,6 +3853,7 @@ fn looked_and_status_translate_both_ways() {
             Some(skein_lib::Wall::from_nanos(345)),
             false,
             Some(789),
+            false,
         ),
     ] {
         let last_main = last_landed.is_some().then_some(111);
@@ -3822,6 +3877,7 @@ fn looked_and_status_translate_both_ways() {
             writing: writing_since.is_some(),
             recent_main: walls,
             writing_since: away_wall(writing_since),
+            brief_deferred,
             previous,
             seen: 2,
             queued: 3,
@@ -3829,8 +3885,14 @@ fn looked_and_status_translate_both_ways() {
             branch: b"main".as_slice().into(),
         };
         let bytes = family::document(forge::Document::Status(value), &forges, &w::CEILINGS).unwrap();
-        let got = wire::decode_project_status(&bytes, &w::CEILINGS).unwrap();
+        let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes };
+        let got = temper_client_domain_forge::forge::status::document(
+            &record,
+            temper_client_domain_forge::forge::Limits { field_bytes: 256, checks: 8 },
+        )
+        .unwrap();
         assert_eq!(got.unpaid, unpaid);
+        assert_eq!(got.brief_deferred, brief_deferred);
         assert_eq!((got.main, got.last_main, got.seen_main), (4, last_main, 1));
         assert_eq!((got.read, got.read_main), (read, if read.is_some() { 2 } else { 0 }));
         assert_eq!((got.writing, got.writing_since), (writing_since.is_some(), writing_since));
@@ -4876,13 +4938,15 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
             act: w::Triage::Repair(w::FindingRepair {
                 more,
                 words: b"repair together".as_slice().into(),
-                answered: Some(31)
+                answered: Some(31),
+                way: Some(b"goal".as_slice().into()),
             }),
         })),
         root::Application::TriageFinding(forge::TriageFinding {
             project: 2,
             number: 3,
             act: forge::Triage::Repair(forge::RepairAct {
+                way: Some(b"goal".as_slice().into()),
                 answered: Some(31),
                 more: Box::new([5, u32::MAX]),
                 words: b"repair together".as_slice().into()
@@ -5416,133 +5480,6 @@ fn ways_rows_and_note_cross_the_wire_only_within_their_bounds() {
 }
 
 #[test]
-fn set_draft_maps_every_change_and_repository() {
-    for (change, expected) in [
-        (w::DraftChange::Ready(w::ReadyDraft { chat: Some(7) }), forge::DraftChange::Ready { chat: Some(7) }),
-        (w::DraftChange::NotReady, forge::DraftChange::NotReady),
-        (w::DraftChange::Started(w::StartedDraft { goal: 40 }), forge::DraftChange::Started { goal: 40 }),
-    ] {
-        for named in [false, true] {
-            let repository = if named {
-                Some(w::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() })
-            } else {
-                None
-            };
-            let request =
-                w::SetDraft { project: 9, repository, path: b"draft.md".as_slice().into(), change: change.clone() };
-            assert_eq!(
-                away_request(w::Request::SetDraft(request)),
-                root::Application::Forge(forge::Ask::SetDraft(forge::SetDraft {
-                    project: 9,
-                    repository: if named {
-                        Some(forge::DraftRepository {
-                            owner: b"org".as_slice().into(),
-                            name: b"repo".as_slice().into(),
-                        })
-                    } else {
-                        None
-                    },
-                    path: b"draft.md".as_slice().into(),
-                    change: expected
-                }))
-            );
-        }
-    }
-}
-#[test]
-fn drafts_watch_names_its_project_subject() {
-    let subject = w::DraftsSubject { project: 9 };
-    let record = w::Watching { watch: w::Watch::Drafts(subject) };
-    let root::Event::Party(root::PartyInput::Watch { watcher, subject, .. }) =
-        away_family(watch_exchange(wire::FORGE, wire::CLIENT_VERSION, wire::watching(&record)))
-    else {
-        panic!("drafts watch")
-    };
-    assert_eq!(watcher, WATCHER);
-    assert_eq!(
-        subject,
-        jig_domain_core::documents::Watched::Application {
-            scope: people::ApplicationScope::Project(9),
-            connector: wire::FORGE,
-            subject: Token::new(forge::drafts_subject(9))
-        }
-    );
-}
-fn draft_view() -> forge::DraftView {
-    forge::DraftView {
-        owner: b"org".as_slice().into(),
-        name: b"repo".as_slice().into(),
-        row: forge::LandedDraft {
-            repository: skein_forge::api::Repository { forge: 2, repository: 3 },
-            path: b"draft.md".as_slice().into(),
-            project: 9,
-            branch: b"main".as_slice().into(),
-            commit: [3; 32],
-            title: b"Catch-up barrier".as_slice().into(),
-            writer: 7,
-            at: skein_lib::Wall::from_nanos(100),
-            chat: Some(7),
-            goal: Some(40),
-            ready: false,
-        },
-    }
-}
-#[test]
-fn draft_answers_and_documents_preserve_the_whole_row_and_each_refusal() {
-    let view = draft_view();
-    let w::Outcome::Drafted(row) =
-        away_answer(Some(root::ApplicationAnswer::SetDraft(forge::SetDraftAnswer::Kept(view.clone()))))
-    else {
-        panic!("drafted")
-    };
-    assert_eq!(
-        row,
-        w::LandedDraft {
-            forge: 2,
-            owner: b"org".as_slice().into(),
-            name: b"repo".as_slice().into(),
-            path: b"draft.md".as_slice().into(),
-            branch: b"main".as_slice().into(),
-            commit: forge::commit_text(&[3; 32]),
-            title: b"Catch-up barrier".as_slice().into(),
-            writer: 7,
-            at: 100,
-            chat: Some(7),
-            goal: Some(40),
-            ready: false
-        }
-    );
-    let bytes = family::document(
-        forge::Document::Drafts(forge::DraftsView { project: 9, rows: Box::new([view.clone()]) }),
-        &fixtures::forge_table(&[]),
-        &w::CEILINGS,
-    )
-    .unwrap();
-    let panel = wire::decode_drafts_panel(&bytes, &w::CEILINGS).unwrap();
-    assert_eq!(panel.project, 9);
-    assert_eq!(panel.drafts.len(), 1);
-    assert_eq!(
-        away_answer(Some(root::ApplicationAnswer::SetDraft(forge::SetDraftAnswer::Kept(view)))),
-        w::Outcome::Drafted(panel.drafts.get(0).unwrap().clone())
-    );
-    for (why, expected) in [
-        (forge::DraftRefusal::NoRepository, w::DraftRefusal::NoRepository),
-        (forge::DraftRefusal::Path, w::DraftRefusal::Path),
-        (forge::DraftRefusal::Missing, w::DraftRefusal::Missing),
-        (forge::DraftRefusal::NotAFile, w::DraftRefusal::NotAFile),
-        (forge::DraftRefusal::Unreachable, w::DraftRefusal::Unreachable),
-        (forge::DraftRefusal::Unknown, w::DraftRefusal::Unknown),
-        (forge::DraftRefusal::Full, w::DraftRefusal::Full),
-    ] {
-        assert_eq!(
-            away_answer(Some(root::ApplicationAnswer::SetDraft(forge::SetDraftAnswer::Refused(why)))),
-            w::Outcome::DraftRefused(w::DraftRefused { reason: expected })
-        );
-    }
-    assert_eq!(away_answer(None), w::Outcome::Unknown);
-}
-
-#[test]
 fn a_single_landing_panel_has_no_train_or_round() {
     let mut view = landing_view();
     view.train = None;
@@ -6037,10 +5974,7 @@ fn writing_ways_maps_the_batch_and_its_refusal() {
             batch: w::WaysBatchRead {
                 project: 19,
                 offer: List::from_boxed(Box::new([b"quick".as_slice().into()])),
-                default: List::from_boxed(Box::new([w::WaysDefault {
-                    command: w::Command::Change,
-                    way: b"quick".as_slice().into(),
-                }])),
+                default: Some(b"quick".as_slice().into()),
                 files: List::from_boxed(Box::new([w::BatchFile {
                     path: b".temper/ways/quick.toml".as_slice().into(),
                     text: b"wrong".as_slice().into(),
@@ -6058,10 +5992,7 @@ fn writing_ways_maps_the_batch_and_its_refusal() {
         root::Application::WriteWays(Box::new(root::WaysBatchRead {
             project: 19,
             offer: Box::new([b"quick".as_slice().into()]),
-            default: Box::new([root::WaysDefault {
-                command: root::WorkCommand::Change,
-                way: b"quick".as_slice().into()
-            }]),
+            default: Some(b"quick".as_slice().into()),
             files: Box::new([forge::DotTemperFile {
                 path: b".temper/ways/quick.toml".as_slice().into(),
                 bytes: b"wrong".as_slice().into()

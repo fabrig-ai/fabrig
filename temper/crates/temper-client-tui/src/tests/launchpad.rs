@@ -57,6 +57,7 @@ fn status(brief: bool) -> w::ProjectStatus {
         writing: false,
         recent_main: List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         previous: Some(0),
         queued: 0,
         red: false,
@@ -107,7 +108,7 @@ fn me(third_project: bool) -> c::Me {
     goal.label = 8;
     me.projects.get_mut(0).unwrap().templates =
         List::from_boxed(Box::new([super::foot::template(jig_client::shapes::CHAT), goal, {
-            let mut draft = super::foot::template(d::pages::chats::DRAFTING_TEMPLATE);
+            let mut draft = super::foot::template(6);
             draft.executor = c::TemplateExecutor::Charter(12);
             draft
         }]));
@@ -815,13 +816,10 @@ fn same_words(a: &[u8], b: &[u8]) -> bool {
         .filter(|word| !word.is_empty())
         .eq(b.split(|byte| *byte == b' ').filter(|word| !word.is_empty()))
 }
-fn start_lines(lines: &mut List<&'static [u8]>, project: Option<&[u8]>, drafts: bool) {
+fn start_lines(lines: &mut List<&'static [u8]>, project: Option<&[u8]>) {
     if project.is_some() {
         lines.push(b"Start").unwrap();
-        if drafts {
-            lines.push(b"/draft   a design session that ends in a draft and a goal").unwrap();
-        }
-        lines.push(if drafts { b"/ask     Ask temper" } else { b"/ask   Ask temper" }).unwrap();
+        lines.push(b"/ask   Ask temper").unwrap();
     }
 }
 #[test]
@@ -877,7 +875,7 @@ fn the_launchpad_says_each_state() {
             "design session",
             &session,
             &ordinary,
-            &["Where you left off", "Away mode, a design session · today 00:00 · waiting on you"][..],
+            &["Where you left off", "Away mode, a chat · today 00:00 · waiting on you"][..],
             Some(Wall::from_nanos(1440 * MINUTE)),
         ),
         (
@@ -1016,16 +1014,11 @@ fn the_launchpad_says_each_state() {
         let text = body(view.tree());
         let mut expected = List::with_capacity(LINES);
         let part = launchpad::read(root, tui, view.words(), NOW);
-        if name == "start address" {
-            assert!(!part.drafts, "drafts off");
-        } else if name == "new brief" {
-            assert!(part.drafts, "drafts on");
-        }
         for line in lines {
             expected.push(line.as_bytes()).unwrap();
         }
         if !crate::refused(root, tui) && tick != until {
-            start_lines(&mut expected, part.project.as_deref(), part.drafts);
+            start_lines(&mut expected, part.project.as_deref());
         }
         if tui.notice().is_some() {
             let notice = f::find(view.tree(), Role::Text, "Unknown command /unknown · /help lists them".as_bytes());
@@ -1538,7 +1531,7 @@ fn a_chat_closed_here_is_skipped_before_the_bound() {
     assert_eq!(part.left_off.len(), 3);
     for (row, task) in part.left_off.iter().zip(shown) {
         assert_eq!(row.task, task);
-        assert_eq!(row.kind, launchpad::LeftKind::Chat { session: false });
+        assert_eq!(row.kind, launchpad::LeftKind::Chat);
     }
     let view = build(&root, &tui);
     assert_eq!(displayed_chats(&view).as_slice(), shown);
@@ -1591,7 +1584,6 @@ fn where_you_left_off_shows_the_chats_name() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one table checks chat ordering and the goal at each boundary")]
 fn the_left_off_chats_are_ordered_and_bounded() {
     for (name, chats, expected) in [
         (
@@ -1620,7 +1612,7 @@ fn the_left_off_chats_are_ordered_and_bounded() {
         let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
         assert_eq!(usize::try_from(part.left_off.len()).unwrap(), expected.len(), "{name} read bound");
         for (row, (_, at)) in part.left_off.iter().zip(expected) {
-            assert_eq!(row.kind, launchpad::LeftKind::Chat { session: false }, "{name}");
+            assert_eq!(row.kind, launchpad::LeftKind::Chat, "{name}");
             assert_eq!(row.at.as_ref(), at.as_bytes(), "{name}");
         }
         let view = build(&root, &Tui::new(f::ADDRESS));
@@ -1644,47 +1636,27 @@ fn the_left_off_chats_are_ordered_and_bounded() {
         (
             "goal newest",
             5,
-            &[
-                (7, launchpad::LeftKind::Goal),
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (8, launchpad::LeftKind::Chat { session: false }),
-            ][..],
+            &[(7, launchpad::LeftKind::Goal), (9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat)][..],
         ),
         (
             "goal between chats",
             3,
-            &[
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (7, launchpad::LeftKind::Goal),
-                (8, launchpad::LeftKind::Chat { session: false }),
-            ][..],
+            &[(9, launchpad::LeftKind::Chat), (7, launchpad::LeftKind::Goal), (8, launchpad::LeftKind::Chat)][..],
         ),
         (
             "goal oldest",
             1,
-            &[
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (8, launchpad::LeftKind::Chat { session: false }),
-                (7, launchpad::LeftKind::Goal),
-            ][..],
+            &[(9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat), (7, launchpad::LeftKind::Goal)][..],
         ),
         (
             "goal fourth",
             0,
-            &[
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (8, launchpad::LeftKind::Chat { session: false }),
-                (11, launchpad::LeftKind::Chat { session: false }),
-            ][..],
+            &[(9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat), (11, launchpad::LeftKind::Chat)][..],
         ),
         (
             "goal tie",
             4,
-            &[
-                (7, launchpad::LeftKind::Goal),
-                (9, launchpad::LeftKind::Chat { session: false }),
-                (8, launchpad::LeftKind::Chat { session: false }),
-            ][..],
+            &[(7, launchpad::LeftKind::Goal), (9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat)][..],
         ),
     ] {
         let chats = [line(9, b"Newest", 4, false), line(8, b"Second", 2, false), line(11, b"Third", 1, false)];
@@ -1932,7 +1904,6 @@ fn the_launchpad_keys_move_by_row_and_section() {
     let need = Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } };
     let held = Row::Need { object: c::ObjectKey::Question { task: ENDED_CHAT, message: 1 } };
     let role = Row::Role { project: PROJECT, task: 40 };
-    let draft = Row::Start { command: Own::Draft };
     let talk = Row::Start { command: Own::Talk };
     let ask = Row::Start { command: Own::Ask };
     let mut view = build(&root, &tui);
@@ -1949,7 +1920,6 @@ fn the_launchpad_keys_move_by_row_and_section() {
         (Arrow::Down, Some(need)),
         (Arrow::Down, Some(held)),
         (Arrow::Down, Some(role)),
-        (Arrow::Down, Some(draft)),
         (Arrow::Down, Some(talk)),
         (Arrow::Down, Some(ask)),
         (Arrow::Down, None),
@@ -1999,7 +1969,6 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
             Row::Role { project: PROJECT, task: 40 },
             E::Act { act: Act::Go { address: Address::Talk { project: PROJECT, task: 40 } } },
         ),
-        (Row::Start { command: Own::Draft }, E::Own { command: Own::Draft }),
         (Row::Start { command: Own::Talk }, E::Own { command: Own::Talk }),
         (Row::Start { command: Own::Ask }, E::Own { command: Own::Ask }),
     ] {
@@ -2129,12 +2098,12 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Draft, Own::Ask, Own::Project, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Draft, Own::Ask, Own::Project, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Open, Own::Tell, Own::Theme][..],
         ),
         ("chat", SurfacePage::Chat, &[Own::Open, Own::Tell, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
@@ -2562,7 +2531,7 @@ fn other_projects_alone_do_not_add_a_row_or_walk() {
     assert_eq!(following[1].as_ref(), b"Start");
     assert_eq!(
         crate::arrow(&view, crate::Arrow::Up),
-        Some(crate::Event::Picked { row: Some(crate::Row::Start { command: crate::Own::Draft }) })
+        Some(crate::Event::Picked { row: Some(crate::Row::Start { command: crate::Own::Ask }) })
     );
     assert!(!crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 0);

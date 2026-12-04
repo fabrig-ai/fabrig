@@ -464,6 +464,7 @@ impl World {
             writing: false,
             recent_main: List::with_capacity(0),
             writing_since: None,
+            brief_deferred: false,
             brief,
             queued: 0,
             red: false,

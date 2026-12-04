@@ -945,7 +945,8 @@ fn brought_settings_writes(limits: &crate::Limits) -> Option<u32> {
     limits.authority.projects.checked_mul(2)?.checked_add(1)
 }
 
-/// Room reserved at Link: changed settings and both the live and cold rows per task.
+/// Room reserved at Link: changed settings and one final hot and cold row per task.
+/// An effort binding shares the hot slot with wait repair, release and delegation.
 #[must_use]
 pub fn brought_writes(limits: &crate::Limits) -> Option<u32> {
     brought_settings_writes(limits)?.checked_add(limits.tasks.tasks.checked_mul(2)?)

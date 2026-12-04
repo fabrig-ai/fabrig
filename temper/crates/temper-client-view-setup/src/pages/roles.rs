@@ -85,7 +85,7 @@ fn message(b: &mut Builder, address: &Address, words: &Words, reading: bool) {
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Work { .. }
         // page-view: draw Remembered.
         | Address::Told

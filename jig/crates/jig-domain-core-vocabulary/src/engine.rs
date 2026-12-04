@@ -41,6 +41,7 @@ pub fn class(input: &Event) -> Class {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "classify each connector port exhaustively at admission")]
 fn connector_class(up: &Up) -> Class {
     use jig_domain_contract::{
         effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
@@ -57,6 +58,7 @@ fn connector_class(up: &Up) -> Class {
         | Up::Procedures(
             procedures::Up::Control { .. }
             | procedures::Up::Make { .. }
+            | procedures::Up::MakeSameDecision { .. }
             | procedures::Up::MakeApplicationDelegate { .. }
             | procedures::Up::MakePersonQuestion(_)
             | procedures::Up::MakePersonApproval(_)

@@ -159,7 +159,7 @@ impl Harness {
 
     fn with_charter_capacity(projects: u32) -> Self {
         let mut test = Self {
-            domain: Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]))
+            domain: Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts())
                 .with_project_charter_capacity(projects),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: LIMITS },
             stored: BTreeMap::new(),
@@ -934,7 +934,7 @@ fn capacity_history_distinguishes_project_shape_from_room_and_survives_diagnosti
     assert_eq!(h.domain.capacity_refusals(), rows);
     assert!(h.domain.task(4).is_none());
     let mut cold = Harness::new();
-    cold.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
+    cold.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), crate::tests::efforts());
     for row in h.stored.values() {
         match row {
             Stored::Live(_) | Stored::Ledger(_) => {
@@ -1024,7 +1024,7 @@ fn pending_task_proposal_room_keeps_original_action_and_excludes_wrong_project()
 fn zero_capacity_history_counts_real_source_room_without_retaining_payloads() {
     let limits = Limits { funders: 0, room_refusals: 0, ..LIMITS };
     let env = Env { now: Time::ZERO, wall: Wall::from_nanos(21), limits };
-    let mut domain = Domain::new(&limits, crate::tests::KEPT, 1, 1, crate::tests::charters(), Box::new([0]));
+    let mut domain = Domain::new(&limits, crate::tests::KEPT, 1, 1, crate::tests::charters(), crate::tests::efforts());
     let mut out = Queue::uncapped();
     step(&mut domain, &env, Event::Check, &mut out);
     step(&mut domain, &env, Event::Restored, &mut out);
@@ -1149,7 +1149,11 @@ fn replacing_charter_models_replaces_the_table_and_keeps_live_tasks() {
     h.make(vec![task(1, &[])]);
     let before = h.domain.task(1).unwrap().clone();
     let charters = versions(&[(7, 2, Some(&[1]))]);
-    h.send(Event::Charters { newest: 2, charters: charters.clone(), efforts: Box::new([0, 0]) });
+    h.send(Event::Charters {
+        newest: 2,
+        charters: charters.clone(),
+        efforts: Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()]),
+    });
     assert_eq!(h.domain.charters(), charters.as_ref());
     assert_eq!(h.domain.task(1), Some(&before));
 }
@@ -1161,13 +1165,18 @@ fn versions(rows: &[(u32, u32, Option<&[u8]>)]) -> Box<[crate::CharterModels]> {
             number,
             revision,
             models: models.map(Box::from),
+            efforts: models.unwrap_or(&[]).iter().map(|_| crate::EffortLevels::empty()).collect(),
             speeds: Box::default(),
         })
         .collect()
 }
 
 fn settings_charters(test: &mut Harness, newest: u32, rows: &[(u32, u32, Option<&[u8]>)]) {
-    test.send(Event::Charters { newest, charters: versions(rows), efforts: Box::new([0, 0]) });
+    test.send(Event::Charters {
+        newest,
+        charters: versions(rows),
+        efforts: Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()]),
+    });
     assert_eq!(test.domain.newest(), newest);
 }
 
@@ -1339,9 +1348,17 @@ fn an_amended_speed_reads_the_tasks_charter_version() {
     let mut charters = versions(&[(CHARTER, 2, Some(&[MODEL])), (CHARTER, 1, Some(&[MODEL]))]);
     charters[0].speeds = Box::new([crate::DeclaredSpeed { model: MODEL, name: newest }]);
     charters[1].speeds = Box::new([crate::DeclaredSpeed { model: MODEL, name: retained }]);
-    h.send(Event::Charters { newest: 1, charters: Box::new([charters[1].clone()]), efforts: Box::new([0, 0]) });
+    h.send(Event::Charters {
+        newest: 1,
+        charters: Box::new([charters[1].clone()]),
+        efforts: Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()]),
+    });
     h.make(vec![settings_agent(TASK, MODEL)]);
-    h.send(Event::Charters { newest: 2, charters, efforts: Box::new([0, 0]) });
+    h.send(Event::Charters {
+        newest: 2,
+        charters,
+        efforts: Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()]),
+    });
     let mut choice = settings_choice(MODEL);
     choice.main.speed = Some(newest);
     let mut change = amendment();
@@ -1403,6 +1420,145 @@ fn an_amended_llm_choice_is_checked_against_its_own_charter_version() {
     );
     h.make(vec![settings_agent(2, 1)]);
     assert_eq!(h.domain.task(2).unwrap().settings.task, 2);
+}
+
+const EFFORT_TASK: u64 = 1;
+const EFFORT_CHARTER: u32 = 7;
+const EFFORT_MODEL: u8 = 1;
+const OTHER_MODEL: u8 = 0;
+const HELD_LEVELS: &[&[u8]] = &[b"high", b"low"];
+const CURRENT_LEVELS: &[&[u8]] = &[b"low", b"new"];
+
+fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial: crate::LlmChoice) -> Harness {
+    use crate::tests::effort_levels;
+    const HELD: u32 = 1;
+    const NEWEST: u32 = 2;
+    let mut h = Harness::new();
+    let version = |revision, levels| crate::CharterModels {
+        number: EFFORT_CHARTER,
+        revision,
+        resumes: false,
+        models: Some(Box::new([EFFORT_MODEL, OTHER_MODEL])),
+        efforts: Box::new([effort_levels(levels), crate::EffortLevels::empty()]),
+        speeds: Box::default(),
+    };
+    let older = version(HELD, held);
+    h.send(Event::Charters {
+        newest: HELD,
+        charters: Box::new([older.clone()]),
+        efforts: Box::new([crate::EffortLevels::empty(), effort_levels(held)]),
+    });
+    let mut member = settings_agent(EFFORT_TASK, initial.main.model);
+    member.llm = Some(initial);
+    h.make(vec![member]);
+    h.send(Event::Charters {
+        newest: NEWEST,
+        charters: Box::new([older, version(NEWEST, current)]),
+        efforts: Box::new([crate::EffortLevels::empty(), effort_levels(current)]),
+    });
+    h
+}
+
+fn effort_choices(effort: Option<u8>) -> [crate::LlmChoice; 4] {
+    let other = settings_choice(OTHER_MODEL);
+    let main = crate::ModelEffort { model: EFFORT_MODEL, effort, speed: None };
+    [
+        crate::LlmChoice { main, ..other.clone() },
+        crate::LlmChoice { subagents: Box::new([main]), ..other.clone() },
+        crate::LlmChoice { later: Some(crate::LlmLater { main, subagents: Box::default() }), ..other.clone() },
+        crate::LlmChoice { later: Some(crate::LlmLater { main: other.main, subagents: Box::new([main]) }), ..other },
+    ]
+}
+
+#[test]
+fn an_amendment_finds_the_catalogue_name_at_a_different_held_position() {
+    const CURRENT_LOW: u8 = 0;
+    let mut h = effort_amendment(HELD_LEVELS, CURRENT_LEVELS, settings_choice(OTHER_MODEL));
+    for choice in effort_choices(Some(CURRENT_LOW)) {
+        let mut change = amendment();
+        change.llm = Some(choice.clone());
+        h.amend(EFFORT_TASK, change);
+        assert_eq!(h.domain.task(EFFORT_TASK).unwrap().llm(), Some(&choice));
+    }
+}
+
+#[test]
+fn creation_binds_names_and_replacement_compares_them_not_tokens() {
+    const INITIAL_LOW: u8 = 1;
+    const REORDERED_LOW: u8 = 0;
+    let reordered: &[&[u8]] = &[b"low", b"high"];
+    for (initial, equal) in effort_choices(Some(INITIAL_LOW)).into_iter().zip(effort_choices(Some(REORDERED_LOW))) {
+        let mut h = effort_amendment(HELD_LEVELS, reordered, initial.clone());
+        let low = selected_effort(INITIAL_LOW, b"low");
+        let row = h.domain.task(EFFORT_TASK).unwrap();
+        assert_eq!(row.effort_names(), Some(&[low][..]));
+        let before = row.revisions.spec;
+        h.amend(EFFORT_TASK, Amendment { llm: Some(equal), ..amendment() });
+        let row = h.domain.task(EFFORT_TASK).unwrap();
+        assert_eq!(row.revisions.spec, before, "reordering alone changes no spec");
+        assert_eq!(row.llm(), Some(&initial), "an equal request retains the original tokens");
+        assert_eq!(row.effort_names(), Some(&[low][..]));
+
+        h.amend(EFFORT_TASK, Amendment { llm: Some(initial.clone()), ..amendment() });
+        let row = h.domain.task(EFFORT_TASK).unwrap();
+        assert_eq!(row.llm(), Some(&initial), "the same token now names high");
+        assert_eq!(row.revisions.spec, before + 1);
+        let high = selected_effort(INITIAL_LOW, b"high");
+        assert_eq!(row.effort_names(), Some(&[high][..]));
+        let Stored::History(history) = &h.stored[&Key::History { task: EFFORT_TASK, revision: row.revision }] else {
+            panic!("amendment history")
+        };
+        let saved = history.amendment.as_ref().unwrap();
+        assert_eq!(saved.before.effort_names.as_deref(), Some(&[low][..]));
+        assert_eq!(saved.after.effort_names.as_deref(), Some(&[high][..]));
+    }
+}
+
+fn selected_effort(position: u8, name: &[u8]) -> crate::SavedEffort {
+    crate::SavedEffort {
+        model: EFFORT_MODEL,
+        position: Some(position),
+        name: Some(skein_lib::Name::from_checked(name).unwrap()),
+        held_default: false,
+    }
+}
+
+#[test]
+fn an_amendment_refuses_an_effort_missing_from_either_declaration() {
+    const CURRENT_NEW: u8 = 1;
+    for (held, current, effort) in [
+        (HELD_LEVELS, CURRENT_LEVELS, Some(CURRENT_NEW)),
+        (&[][..], CURRENT_LEVELS, None),
+        (HELD_LEVELS, &[][..], None),
+    ] {
+        let mut h = effort_amendment(held, current, settings_choice(OTHER_MODEL));
+        let before = h.domain.task(EFFORT_TASK).unwrap().clone();
+        for choice in effort_choices(effort) {
+            let mut change = amendment();
+            change.llm = Some(choice);
+            let out = amend_settings_choice(&mut h, EFFORT_TASK, change);
+            let wanted = crate::Refusal::Llm { model: EFFORT_MODEL, why: crate::LlmFault::Effort };
+            let fault = out.iter().find_map(|r| match r {
+                Request::Refused { problem, .. } => Some(problem.why),
+                _ => None,
+            });
+            assert_eq!(fault, Some(wanted));
+            assert_eq!(h.domain.task(EFFORT_TASK), Some(&before));
+        }
+    }
+}
+
+#[test]
+fn narrowing_authority_keeps_a_choice_admitted_without_levels() {
+    const CHARTER_MODEL_ONLY: Models = Models::Named(1 << EFFORT_MODEL);
+    let mut h = effort_amendment(&[], CURRENT_LEVELS, settings_choice(EFFORT_MODEL));
+    let mut authority = h.domain.task(EFFORT_TASK).unwrap().authority.clone();
+    authority.models = CHARTER_MODEL_ONLY;
+    let mut change = amendment();
+    change.authority = Some(authority);
+    h.amend(EFFORT_TASK, change);
+    let row = h.domain.task(EFFORT_TASK).unwrap();
+    assert_eq!((row.authority.models, row.llm()), (CHARTER_MODEL_ONLY, Some(&settings_choice(EFFORT_MODEL))));
 }
 
 #[test]
@@ -1641,6 +1797,98 @@ fn a_move_sets_the_newest_for_those_that_may_and_counts_those_that_stay() {
     assert_eq!(h.domain.holders(1), 3);
     assert_eq!(h.domain.holders(2), 0);
     assert_eq!(h.domain.holders(3), 2);
+}
+
+const ABSENCE_TASK: u64 = 1;
+const REORDERED_TASK: u64 = 2;
+const LATER_TASK: u64 = 3;
+const MOVE_HELD: u32 = 1;
+const MOVE_NEWEST: u32 = 2;
+
+fn bound_move_cohort(conversation: bool) -> (Harness, Box<[crate::CharterModels]>) {
+    use crate::tests::effort_levels;
+
+    let mut h = Harness::new();
+    let mut charters = versions(&[(EFFORT_CHARTER, MOVE_HELD, Some(&[OTHER_MODEL, EFFORT_MODEL]))]);
+    charters[0].efforts = Box::new([crate::EffortLevels::empty(), effort_levels(&[b"high", b"low", b"medium"])]);
+    h.send(Event::Charters { newest: MOVE_HELD, efforts: charters[0].efforts.clone(), charters: charters.clone() });
+    let absent = settings_agent(ABSENCE_TASK, OTHER_MODEL);
+    let mut reordered = settings_agent(REORDERED_TASK, EFFORT_MODEL);
+    let choice = reordered.llm.as_mut().expect("explicit choice");
+    choice.main.effort = Some(0); // high
+    let mut later = reordered.clone();
+    later.number = LATER_TASK;
+    let choice = later.llm.as_mut().expect("explicit choice");
+    choice.later = Some(crate::LlmLater {
+        main: choice.main,
+        subagents: Box::new([crate::ModelEffort { effort: Some(1), ..choice.main }]), // low
+    });
+    h.make(
+        [absent, reordered, later]
+            .into_iter()
+            .map(|mut member| {
+                member.flags.conversation = conversation;
+                member
+            })
+            .collect(),
+    );
+    let mut newest = charters[0].clone();
+    newest.revision = MOVE_NEWEST;
+    newest.efforts = Box::new([effort_levels(&[b"low"]), effort_levels(&[b"medium", b"high"])]);
+    (h, Box::new([charters[0].clone(), newest]))
+}
+
+#[test]
+fn bound_effort_moves_predict_the_same_holders_and_keep_prepared_work() {
+    let (mut h, charters) = bound_move_cohort(false);
+    let mut charters = charters.into_vec();
+    // Low is still offered for this model, but not by the destination charter.
+    charters.push(crate::CharterModels {
+        number: EFFORT_CHARTER + 1,
+        revision: MOVE_NEWEST,
+        resumes: false,
+        models: Some(Box::new([EFFORT_MODEL])),
+        efforts: Box::new([crate::tests::effort_levels(&[b"low"])]),
+        speeds: Box::default(),
+    });
+    let charters = charters.into_boxed_slice();
+    let retained = [selected_effort(0, b"high")];
+    assert_eq!(h.domain.task(ABSENCE_TASK).unwrap().effort_names(), Some(&[][..]));
+    assert_eq!(h.domain.task(REORDERED_TASK).unwrap().effort_names(), Some(retained.as_slice()));
+    let saved = [selected_effort(0, b"high"), selected_effort(1, b"low")];
+    assert_eq!(h.domain.task(LATER_TASK).unwrap().effort_names(), Some(saved.as_slice()));
+    h.send(Event::Prepare { reply_to: to(), task: REORDERED_TASK });
+    let mut held = skein_lib::Map::with_capacity(crate::tests::KEPT.revisions + 1);
+    h.domain.held_after_moves(None, MOVE_NEWEST, &charters, None, &mut held);
+    assert_eq!(held.iter().map(|(&revision, ())| revision).collect::<Vec<_>>(), [MOVE_HELD]);
+    assert_eq!(h.domain.incompatible_charters(&charters, 2), (Box::from([ABSENCE_TASK, LATER_TASK]), 0));
+    h.send(Event::Charters { newest: MOVE_NEWEST, efforts: charters[1].efforts.clone(), charters });
+    let out = h.send(Event::MoveToNewest { from: None });
+    assert!(out.contains(&Request::MovedToNewest { moved: 1, stayed: 2 }), "{out:?}");
+    for number in [ABSENCE_TASK, LATER_TASK] {
+        assert_eq!(h.domain.task(number).unwrap().settings, crate::SettingsRevision { task: MOVE_HELD, run: None });
+    }
+    let row = h.domain.task(REORDERED_TASK).unwrap();
+    assert_eq!(row.settings, crate::SettingsRevision { task: MOVE_NEWEST, run: Some(MOVE_HELD) });
+    assert_eq!(row.effort_names(), Some(retained.as_slice()));
+    assert_eq!(h.domain.holders(MOVE_HELD), 3);
+    assert_eq!(h.domain.holders(MOVE_NEWEST), 1);
+    let out = h.send(Event::MoveToNewest { from: Some(MOVE_HELD) });
+    assert!(out.contains(&Request::MovedToNewest { moved: 0, stayed: 2 }), "{out:?}");
+}
+
+#[test]
+fn conversation_preparation_checks_absence_and_the_later_subagents_bound_name() {
+    let (mut h, charters) = bound_move_cohort(true);
+    h.send(Event::Charters { newest: MOVE_NEWEST, efforts: charters[1].efforts.clone(), charters });
+    for (number, revision) in [(ABSENCE_TASK, MOVE_HELD), (REORDERED_TASK, MOVE_NEWEST), (LATER_TASK, MOVE_HELD)] {
+        let out = h.send(Event::Prepare { reply_to: to(), task: number });
+        assert!(out.contains(&Request::Done { reply_to: to() }), "{out:?}");
+        assert_eq!(
+            h.domain.task(number).unwrap().settings,
+            crate::SettingsRevision { task: revision, run: Some(revision) }
+        );
+    }
 }
 
 #[test]

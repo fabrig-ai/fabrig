@@ -125,6 +125,7 @@ pub enum HostAnswer {
 #[derive(Clone, Copy)]
 enum LandingMode {
     Change,
+    CopyChat,
     Settings,
     Goal,
 }
@@ -1133,6 +1134,28 @@ impl Joint {
         self.settle();
     }
 
+    /// A `NewChat` start can take both refs on the project's adopted home.
+    #[must_use]
+    pub fn copy_chats(seed: u64, limits: client::Limits, refuse_hello: bool) -> Joint {
+        let mut engine_limits = engine_limits();
+        let configs = std::array::from_fn(|_| {
+            let mut config = walking::config(seed);
+            fixtures::configure_copy_chat_run(&mut config, &mut engine_limits);
+            config
+        });
+        let mut front = Self::with_engine_with_refused_hello(
+            seed,
+            &limits,
+            Store::with_limits(&engine_limits),
+            configs,
+            &engine_limits,
+            1,
+            refuse_hello,
+        );
+        fixtures::adopt_change_repository(&mut front);
+        front
+    }
+
     /// Chats end only when their requester closes them.
     #[must_use]
     pub fn open_chats(seed: u64, limits: client::Limits) -> Joint {
@@ -1448,6 +1471,11 @@ impl Joint {
     pub fn with_change_landing(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::Change, false, None, None)
     }
+    /// The landing story's project with all three work creation shapes.
+    #[must_use]
+    pub fn with_copy_chat_landing(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::CopyChat, false, None, None)
+    }
     /// Hold-card stories can shorten execution's unknown grace below the fixture's sign-in lifetime.
     #[must_use]
     pub fn with_change_grace(seed: u64, limits: &client::Limits, grace: Duration) -> Self {
@@ -1585,6 +1613,9 @@ impl Joint {
             limits.tasks.executor_kinds = 3;
             limits.tasks.charters = 4;
             Self::landing_reviewer(&mut config);
+            if matches!(mode, LandingMode::CopyChat) {
+                fixtures::configure_copy_chat(&mut config, &mut limits);
+            }
             limits.tasks.authority_grants = if goal { 9 } else { 5 };
             limits.tasks.authority_segments = 9;
             limits.tasks.authority_bytes = if goal { 1024 } else { 512 };

@@ -368,6 +368,14 @@ fn offer_removable(authority: &mut jig_domain_authority::Authority) {
     authority.delegation.kinds = kinds.into_boxed_slice();
 }
 
+pub(super) fn stock_limits() -> engine::Limits {
+    let mut bounds = limits();
+    bounds.people.projects = 3; // Two projects and the deployment roster.
+    bounds.people.holdings = 3; // One owner of all three scopes.
+    bounds.authority.projects = 2;
+    bounds
+}
+
 pub(crate) struct World {
     pub driver: Driver,
     pub owner: u64,
@@ -375,11 +383,7 @@ pub(crate) struct World {
 }
 impl World {
     pub fn stock() -> Self {
-        let mut bounds = limits();
-        bounds.people.projects = 3; // Two projects and the deployment roster.
-        bounds.people.holdings = 3; // One owner of all three scopes.
-        bounds.authority.projects = 2;
-        Self::with_limits(config(), &bounds)
+        Self::with_limits(config(), &stock_limits())
     }
     pub fn new(config: engine::Config) -> Self {
         Self::with_limits(config, &limits())

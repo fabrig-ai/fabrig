@@ -5,7 +5,7 @@ use temper_client_protocol_wire::{self as wire, v1 as f};
 const WORDS: &[u8] = b"Add a CSV export";
 const PROJECT: u32 = 3;
 
-pub(super) fn one_start(duties: &Duties) -> (skein_lib::Token, f::StartWork) {
+pub(super) fn one_start(duties: &Duties) -> (skein_lib::Token, f::StartChat) {
     let mut starts = Vec::new();
     let owner = w::Owner::Family(w::Family { number: wire::FORGE });
     for request in &duties.asked {
@@ -16,14 +16,14 @@ pub(super) fn one_start(duties: &Duties) -> (skein_lib::Token, f::StartWork) {
         }
         let envelope = w::FamilyRequest::decode(&w::CEILINGS, &mut Reader::new(&keyed.request)).unwrap();
         let request = wire::decode_requesting(&envelope.record, &f::CEILINGS).unwrap();
-        if let f::Request::StartWork(work) = request.request {
+        if let f::Request::StartChat(work) = request.request {
             assert_eq!(envelope.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
             assert_eq!(keyed.version, wire::CLIENT_VERSION);
             starts.push((*exchange, work));
         }
     }
     assert!(sent_ask(duties).iter().all(|(_, ask)| !matches!(ask, w::Ask::Create(_))), "no Jig task start");
-    assert_eq!(starts.len(), 1, "one StartWork");
+    assert_eq!(starts.len(), 1, "one StartChat");
     starts.pop().unwrap()
 }
 
@@ -58,15 +58,8 @@ fn plain_launchpad_words_start_one_chat_in_a_copy() {
     let duties = send(&mut host);
     let (_, work) = one_start(&duties);
     assert_eq!(
-        (work.project, work.command, work.way, work.words.as_ref(), work.budget, work.llm),
-        (
-            PROJECT,
-            f::Command::Chat,
-            None,
-            WORDS,
-            Some(f::WorkBudget::AsAllowed(f::WorkBudgetAllowed { cap: None })),
-            None
-        )
+        (work.project, work.words.as_ref(), work.budget, work.llm),
+        (PROJECT, WORDS, Some(f::WorkBudget::AsAllowed(f::WorkBudgetAllowed { cap: None })), None)
     );
     empty(&host.report(Report::Key(Key::Enter)));
 }

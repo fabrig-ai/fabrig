@@ -24,7 +24,6 @@ pub struct Root {
     unlinked: bool,
     runner: runner::Runner,
     adopter: crate::forge::Adopter,
-    drafts: crate::drafts::Drafts,
     maker: crate::making::Maker,
     forges: crate::forges::Forges,
     changes: crate::change::Changes,
@@ -100,7 +99,6 @@ impl Root {
             unlinked,
             runner,
             adopter: crate::forge::Adopter::new(),
-            drafts: crate::drafts::Drafts::new(),
             maker: crate::making::Maker::new(),
             forges: crate::forges::Forges::new(),
             changes: crate::change::Changes::new(),
@@ -176,7 +174,6 @@ impl Root {
     pub fn kept_json(&mut self, json: bool) {
         self.runner.kept_json(json);
         self.adopter.kept_json(json);
-        self.drafts.kept_json(json);
         self.opens.json = json;
         self.maker.kept_json(json);
         self.findings.json = json;
@@ -219,8 +216,6 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                 .checked_add(root.findings.calls())
                 .expect("bounded calls")
                 .checked_add(root.maker.calls())
-                .expect("bounded calls")
-                .checked_add(root.drafts.calls())
                 .expect("bounded calls")
                 .checked_add(root.adopter.calls())
                 .expect("bounded calls")
@@ -295,8 +290,6 @@ pub fn step(root: &mut Root, env: &Env<Limits>, event: Event, out: &mut Queue<Re
                     crate::change::call(&mut root.changes, &root.client, env, called, &mut child);
                 } else if crate::forges::owns(&called.call) {
                     crate::forges::call(&mut root.forges, &root.client, env, called, &mut child);
-                } else if crate::drafts::owns(&called.call) {
-                    crate::drafts::call(&mut root.drafts, &root.client, env, called, &mut child);
                 } else if name == crate::adopt::ROW.name {
                     crate::forge::call(&mut root.adopter, &root.client, &env.limits, called, &mut child);
                 } else {
@@ -557,10 +550,8 @@ fn route_owner(
                 | Told::Page { .. } => {}
             }
             crate::way::told(&mut root.ways, &root.client, env, &told, child);
-            if let Told::Page { handle, page } = &told
-                && let Some(legacy) = crate::way::page(&mut root.ways, &root.client, env, *handle, page, child)
-            {
-                legacy_start(root, env, legacy, child);
+            if let Told::Page { handle, page } = &told {
+                crate::way::page(&mut root.ways, &root.client, env, *handle, page, child);
             }
             crate::push::told(&mut root.devices, &root.client, env, &told, child);
             crate::attention::told(
@@ -589,7 +580,6 @@ fn route_owner(
             crate::documents::told(&mut root.documents, &root.client, env, &told, child);
             crate::change::told(&mut root.changes, &root.client, env, &told, child);
             crate::forges::told(&mut root.forges, &root.client, env, &told, child);
-            crate::drafts::told(&mut root.drafts, &root.client, env, &told, child);
             crate::change::open::told(&mut root.opens, &root.client, env, &told, child);
             crate::forge::told(&mut root.adopter, &env.limits, told, child);
         }
@@ -605,7 +595,6 @@ fn route_owner(
         crate::attention::ready(&mut root.attention, me, env.limits.domain.forge, table, child);
         crate::decided::ready(&mut root.decisions, me, env.limits.domain.forge, table, child);
         crate::finding::ready(&mut root.findings, &root.client, env, child);
-        crate::drafts::ready(&mut root.drafts, &root.client, env, child);
         crate::change::open::ready(&mut root.opens, &root.client, env, child);
         crate::making::ready(&mut root.maker, &root.client, env, child);
         crate::tier::ready(&mut root.tiers, &root.client, env, child);
@@ -617,22 +606,8 @@ fn route_owner(
     }
 }
 fn way_call(root: &mut Root, env: &Env<Limits>, called: runner::Called, out: &mut Queue<runner::Out>) {
-    if let Some(legacy) = crate::way::call(&mut root.ways, &root.client, env, called, out) {
-        legacy_start(root, env, legacy, out);
-    }
-}
-fn legacy_start(root: &mut Root, env: &Env<Limits>, legacy: crate::way::Legacy, out: &mut Queue<runner::Out>) {
-    if let Some(milestone) = legacy.milestone {
-        runner::acts::goal_in_milestone(
-            &mut root.runner,
-            &root.client,
-            &tools_env(env),
-            legacy.called,
-            &milestone,
-            out,
-        );
-    } else {
-        runner::call(&mut root.runner, &root.client, &tools_env(env), legacy.called, out);
+    if let Some(chat) = crate::way::call(&mut root.ways, &root.client, env, called, out) {
+        runner::call(&mut root.runner, &root.client, &tools_env(env), chat, out);
     }
 }
 pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -657,7 +632,6 @@ pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::making::fire(&mut root.maker, &root.client, env, &mut child);
     crate::change::fire(&mut root.changes, env, &mut child);
     crate::landing::fire(&mut root.landings, env, &mut child);
-    crate::drafts::fire(&mut root.drafts, &root.client, env, &mut child);
     crate::forges::fire(&mut root.forges, &root.client, env, &mut child);
     drain(root, env, &mut client, &mut child, out);
     root.client.reclaim();
@@ -684,7 +658,6 @@ fn deadline(root: &Root) -> Option<Time> {
         .next_deadline()
         .into_iter()
         .chain(jig::wait::next_deadline(&root.runner))
-        .chain(root.drafts.next_deadline())
         .chain(root.forges.next_deadline())
         .chain(root.maker.next_deadline())
         .chain(root.changes.next_deadline())

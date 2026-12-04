@@ -15,6 +15,8 @@ use skein_world::{
 };
 use support::*;
 
+mod efforts;
+
 #[test]
 fn a_standard_profile_s_whole_room_of_answers_stays_under_the_heap_ceiling_and_restarts() {
     // Standard's whole room holds four times Small's retained answers under the heap ceiling.

@@ -164,7 +164,7 @@ pub(super) fn phase(
     let root = disk.reopen_root(2);
     let machine = Machine::new(disk);
     world::lower_store(Some(records.clone()));
-    let transport = stories::forge(story);
+    let transport = stories::forge_with_files(story, None, super::deployment::ways_files());
     let parameters = world::parameters(&machine, transport.clone());
     let outcome = programs::with(parameters, || {
         let mut world = skein_world::World::new_controlled(

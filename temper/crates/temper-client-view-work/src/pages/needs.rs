@@ -226,6 +226,7 @@ fn flow(
         let corner = if opened.is_some() {
             Some(Corner {
                 place: &head,
+                escape: !confirmation_takes_escape(root, inbox),
                 previous: match position.checked_sub(1) {
                     Some(i) => open.get(i).copied(),
                     None => None,
@@ -351,8 +352,20 @@ fn overdue_text(b: &mut Builder, words: &[u8]) {
     b.close();
 }
 
+fn confirmation_takes_escape(root: &Domain, inbox: &Inbox) -> bool {
+    let Some(open) = root.pages().confirmation() else { return false };
+    for card in &inbox.cards {
+        if card.object == open.object {
+            // Withdraw also has a dialog when the card's read was refused.
+            return card.page.is_some() || open.act == jig_client::contract::ActKind::Withdraw;
+        }
+    }
+    false
+}
+
 struct Corner<'a> {
     place: &'a [u8],
+    escape: bool,
     previous: Option<MergedNeed<'a>>,
     next: Option<MergedNeed<'a>>,
 }
@@ -368,7 +381,9 @@ impl Corner<'_> {
         b.name(&w.say(Word::Close, &[]));
         b.style(look::NEED_CLOSE);
         b.bind(bindings.insert(Act::Needs(needs::Act::Close)));
-        b.shortcut(Shortcut::ESCAPE);
+        if self.escape {
+            b.shortcut(Shortcut::ESCAPE);
+        }
         b.close();
         b.close();
     }

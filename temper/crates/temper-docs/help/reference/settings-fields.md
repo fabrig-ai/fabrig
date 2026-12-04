@@ -508,7 +508,7 @@ Context-to-owned follow by project/number (1 to forge.follows); no stock default
 - target:follow-target;Owned target; repository and branch fixed once accepted.
 - owner:follow-owner;Follow changes' owner; required.
 - start:choice;When changes start; absent/empty: owner. `owner`: Wait for owner (default). `code`: Start after the previous change lands.
-- producer:t[8192];Change parameter 11, C;P;R. Absent/empty: change charter and its defaults.
+- way:t[32];offered way whose start is a change, not a landing exit. Absent/empty: the project's default way.
 - check:follow-check;! follow check.
 
 ## follow-source
@@ -541,7 +541,7 @@ Goal design-first/close-out switches. Absent: plans, no close-out.
 - close_out:bool;Coordinator makes close-out after goal lands? Required.
 
 ## project-ways
-Project display and goal start. Absent: drafts true, others false, way 0.
+Project display. Absent: drafts true, others false, way 0.
 - drafts:bool;Whether chats can write drafts.
 - goals:bool;Whether the rail shows Goals.
 - changes:bool;Whether the rail shows Changes.
@@ -603,18 +603,10 @@ String `none` or object `{"rerun": N}`.
 - rerun:u32;0 to checkout.rerun_processes.
 
 ## repairs
-Repair goals.
+Repair limits.
 - repair_goals:u8;? 1 to 16; default 2.
 - repair_attempts:u8;? 1 to 8; default 2.
 - repair_deadline_ms:u64;? 3600000 to 604800000; default 86400000 (24h).
-- goal:repair-goal;!
-
-## repair-goal
-Agent goal.
-- charter:u32;! deployment agent charter.
-- llm:llm|null;? template llm; null/absent: charter default.
-- priority:u32;! tracked priority.
-- budget:u64;! above rules.minimum_run_spend.
 
 ## project-gates
 Gates and tiers at next start.

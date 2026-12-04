@@ -384,14 +384,7 @@ fn task_with_lineage(
     Ok(Task {
         work: row.work,
         recipe: row.recipe.clone(),
-        recipes: match if row.work != 0 && row.work == row.number { core.work(row.number) } else { None } {
-            Some(recipes) => Some(WorkRecipes {
-                name: recipes.name.clone(),
-                source: recipes.source.clone(),
-                revision: recipes.revision,
-            }),
-            None => None,
-        },
+        recipes: super::task_lines::work_recipes(core, row.number, row.work, row.kept_recipes.as_deref()),
         tasks_left: match core.tasks.delegation(number) {
             Some(context) => context.tasks_left,
             None => 0,

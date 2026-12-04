@@ -456,10 +456,7 @@ fn the_approval_place_draws_the_banner_alone() {
             },
         },
     );
-    f::root_event(
-        &mut accounts,
-        Event::Went { place: Place::Address(temper_client_domain::Address::NewChat { draft: false }) },
-    );
+    f::root_event(&mut accounts, Event::Went { place: Place::Address(temper_client_domain::Address::NewChat) });
     let playground = f::playground_root(
         temper_client_domain::Address::Chats { filter: temper_client_domain::ChatsFilter::All },
         f::PROJECT,

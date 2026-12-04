@@ -138,7 +138,7 @@ fn empty_park() -> Value {
 
 #[test]
 fn an_empty_park_stops_the_story() {
-    assert_eq!(require_chat_progress(&empty_park()), Err("chat parked without delegating a change".to_owned()));
+    assert_eq!(require_chat_progress(&empty_park()), Err("chat parked without offering a change".to_owned()));
 }
 
 fn continues_with(pointer: &str, replacement: Value) {
@@ -297,7 +297,7 @@ fn a_claude_plan_declares_without_import_or_sign_in() {
 
 fn live_charter_rows(turns: [u32; 3]) -> [Value; 3] {
     std::array::from_fn(|at| {
-        let number = [1, 2, 4][at];
+        let number = [17, 2, 4][at];
         json!({
             "setting":{"kind":"charter","number":number},
             "value":{"instructions":format!("charter {number}"),"model":{"name":"old"},
@@ -328,7 +328,7 @@ fn a_fresh_sitting_selects_its_model_in_every_charter() {
     haiku_model["name"] = "claude-haiku-5-5".into();
     haiku_model["effort"] = "low".into();
     let charter_items = |model: &serde_json::Value| {
-        let [chat, producer] = [(1, 5), (2, 10)].map(|(number, turns)| {
+        let [chat, producer] = [(17, 5), (2, 10)].map(|(number, turns)| {
             json!({
                 "setting":{"kind":"charter","number":number},
                 "set":{"instructions":format!("charter {number}"),"model":model,
@@ -458,7 +458,7 @@ fn live_settings_world() -> (SettingsWorld, jig_client_kit::harness::ClientId) {
     // Each extra grant reserves room in the fleet's four routing cohorts.
     limits.journal.writes += (limits.fleet.grants - 2) * 4;
     limits.fleet.reads = limits.accounts.accounts;
-    limits.tasks.charters = 3;
+    limits.tasks.charters = 4;
     limits.templates = 3;
     limits.documents.text_bytes = 8192;
     limits.journal.run_bytes = engine.limits.core.run_bytes;
@@ -474,7 +474,13 @@ fn live_settings_world() -> (SettingsWorld, jig_client_kit::harness::ClientId) {
         ]);
         let core = jig_protocol_config::core(&engine, config.core.deployment, fixtures::SEED);
         config.core.defaults.models = core.defaults.models;
-        config.core.defaults.charters = core.defaults.charters.into_vec().into_iter().take(3).collect();
+        config.core.defaults.charters = core
+            .defaults
+            .charters
+            .into_vec()
+            .into_iter()
+            .filter(|charter| matches!(charter.number, 1 | 2 | 4 | 17))
+            .collect();
         config.core.defaults.providers = core.defaults.providers;
         config.core.fixed_providers = core.fixed_providers;
         config.core.settings.models = core.settings.models;
@@ -533,7 +539,7 @@ fn settings_fixture(
     model: support::forge_land::LiveModel<'_>,
 ) -> (u64, [Value; 3], Value, Vec<support::forge_land::LiveChange>) {
     let inventory = settings_read(world, agent, &[b"settings", b"show", b"--json"]);
-    let charters = [b"1".as_slice(), b"2", b"4"]
+    let charters = [b"17".as_slice(), b"2", b"4"]
         .map(|number| settings_read(world, agent, &[b"settings", b"show", b"charter", number, b"--json"]));
     let row = settings_read(world, agent, &[b"settings", b"show", b"model", b"3", b"--json"]);
     let changes =
@@ -585,7 +591,7 @@ fn claude_and_key_model_settings_are_admitted_on_stock() {
         assert_eq!(inventory["newest"], newest + 2);
         let row = settings_read(&mut world, agent, &[b"settings", b"show", b"model", b"64", b"--json"]);
         assert_eq!(row["value"], value);
-        for (number, item) in [b"1".as_slice(), b"2", b"4"].into_iter().zip(items) {
+        for (number, item) in [b"17".as_slice(), b"2", b"4"].into_iter().zip(items) {
             let charter = settings_read(&mut world, agent, &[b"settings", b"show", b"charter", number, b"--json"]);
             // `rest` can add the newly catalogued model to the reviewer's resolved alternatives.
             for field in ["model", "rest", "turns", "reserve_turns"] {
@@ -781,21 +787,39 @@ fn an_imported_records_path_is_printed_as_file() {
     }
 }
 
-/// testing/live-tier.md: the chat's delegate is a change or the story stops, naming it.
+/// testing/live-tier.md: the work started by accepting the offer must be a change.
 #[test]
-fn the_chats_delegate_is_a_change_or_the_story_names_it() {
-    use support::forge_land::change_delegate;
+fn accepted_work_is_a_change_or_names_the_task_and_charter() {
+    use support::forge_land::offer::change_task;
     for (executor, expected) in [
         (json!({"procedure": {"connector": 1, "kind": 2}}), Ok(3)),
-        (json!({"agent": {"charter": 1}}), Err("the chat's delegate task 3 is an agent's on charter 1, not a change: the shipped chat chooses change (testing/live-tier.md)".to_owned())),
-        (Value::Null, Err("delegate executor missing (chip.executor)".to_owned())),
-        (json!({"job": {"kind": 1}}), Err("the chat's delegate task 3 is a job's, not a change: the shipped chat chooses change (testing/live-tier.md)".to_owned())),
-        (json!({"party": {"party": 1}}), Err("the chat's delegate task 3 is a party's, not a change: the shipped chat chooses change (testing/live-tier.md)".to_owned())),
-        (json!({"role": {"project": 1, "role": 2}}), Err("the chat's delegate task 3 is a role's, not a change: the shipped chat chooses change (testing/live-tier.md)".to_owned())),
+        (
+            json!({"agent": {"charter": 1}}),
+            Err("work under the chat, task 3, is an agent on charter 1, not a change".to_owned()),
+        ),
+        (
+            json!({"procedure": {"connector": 1, "kind": 3}}),
+            Err("work under the chat, task 3, is not a change (executor {\"procedure\":{\"connector\":1,\"kind\":3}})"
+                .to_owned()),
+        ),
     ] {
         let row = json!({"chip": {"task": 3, "executor": executor}});
-        assert_eq!(change_delegate(&row), expected, "{row}");
+        assert_eq!(change_task(&row), expected, "{row}");
     }
+}
+
+#[test]
+fn acceptance_uses_the_standing_change_offer_not_the_first_offer() {
+    use support::forge_land::offer::change_offer;
+    let mut read = json!({"met":true,"task":{"copy":{"offers":[
+        {"number":1,"way":"land"},{"number":3,"way":"change"}
+    ]}}});
+    assert_eq!(change_offer(&read), Ok(3));
+    read["met"] = false.into();
+    assert!(change_offer(&read).is_err(), "wait was not met");
+    read["met"] = true.into();
+    read["task"]["copy"]["offers"] = json!([{"number":1,"way":"land"}]);
+    assert!(change_offer(&read).is_err(), "a different offer can meet the wait");
 }
 
 fn delegate_read(rows: &[u64], cut: bool, after: Option<&str>) -> Value {
@@ -990,7 +1014,7 @@ fn referee_turn() -> jig_client::contract::TurnRead {
     let text = |bytes: &[u8]| c::Text::new(bytes.into(), 128).expect("bounded text");
     let mut blocks = List::with_capacity(4);
     for (number, tool, failed, outcome) in [
-        (1, b"change".as_slice(), false, Some(b"created".as_slice())),
+        (1, b"deliver".as_slice(), false, Some(b"offered".as_slice())),
         (2, b"delegate".as_slice(), true, Some(b"refused".as_slice())),
         (3, b"delegate".as_slice(), false, None),
     ] {
@@ -1061,36 +1085,12 @@ fn a_landing_referee_reads_committed_tools_beyond_the_conversation() {
     let argv: Vec<_> = detail.iter().map(String::as_str).collect();
     let activity = referee_json(&argv, &page);
     assert_eq!(evidence.read(&activity).expect("detail page"), Some(read_before("task", "activity")));
-    assert_eq!(evidence.tools, BTreeSet::from(["change".to_owned()]), "failed and unfinished delegates do not count");
+    assert_eq!(evidence.tools, BTreeSet::from(["deliver".to_owned()]), "failed and unfinished delegates do not count");
     assert_eq!(evidence.failed, BTreeSet::from(["delegate".to_owned()]), "failed committed calls count");
-    assert_eq!(support::forge_land::require_chat_change(&evidence), Ok(()));
-    for (tools, failed, expected) in [
-        (
-            vec!["goal"],
-            vec!["delegate"],
-            "the chat's committed change call succeeded: its committed calls succeeded [goal] and failed [delegate]",
-        ),
-        (
-            vec!["read_branch", "goal"],
-            vec!["change"],
-            "the chat's committed change call succeeded: its committed calls succeeded [goal, read_branch] and failed [change]",
-        ),
-        (
-            vec![],
-            vec!["read_branch", "change"],
-            "the chat's committed change call succeeded: its committed calls succeeded [] and failed [change, read_branch]",
-        ),
-        (
-            vec!["goal"],
-            vec![],
-            "the chat's committed change call succeeded: its committed calls succeeded [goal] and failed []",
-        ),
-        (vec![], vec![], "the chat's committed change call succeeded: its committed calls succeeded [] and failed []"),
-    ] {
-        evidence.tools = tools.into_iter().map(str::to_owned).collect();
-        evidence.failed = failed.into_iter().map(str::to_owned).collect();
-        assert_eq!(support::forge_land::require_chat_change(&evidence), Err(expected.to_owned()));
-    }
+    assert_eq!(
+        support::forge_land::offer::no_offer("no change offer", &activity),
+        "no change offer: its committed calls succeeded [deliver] and failed [delegate]",
+    );
 
     page.before = None;
     let row = page.rows.get_mut(0).expect("activity row");
@@ -1119,7 +1119,7 @@ fn a_landing_referee_keeps_a_successful_raw_delegate_in_its_evidence() {
     call.failed = false;
     let activity = referee_json(&["task", "activity", "41", "--json"], &page);
     assert_eq!(evidence.read(&activity), Ok(None));
-    assert_eq!(evidence.tools, BTreeSet::from(["change".to_owned(), "delegate".to_owned()]));
+    assert_eq!(evidence.tools, BTreeSet::from(["deliver".to_owned(), "delegate".to_owned()]));
 }
 
 #[test]

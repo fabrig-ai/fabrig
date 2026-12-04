@@ -215,6 +215,9 @@ fn reply_preview_preserves_task_title_activity_and_read_position() {
     crate::tests::state::domain::pages::finish_initial_inbox_reads(&mut domain, &out);
     let line = TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip: crate::tests::state::domain::objects::chip(8),
         project: 1,
         requester: Requester::Person(1),

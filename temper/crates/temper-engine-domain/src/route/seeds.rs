@@ -21,7 +21,7 @@ pub(super) fn finding(
     env: &Env<Limits>,
     decision: &mut Decision,
     project: u32,
-    draft: findings::GoalDraft,
+    draft: findings::RepairDraft,
 ) -> Result<u64, forge::FindingRefusal> {
     let seed = forge_reply(domain, env, procedures::SeedAsk::RepairOrProcedure { project });
     findings::repair_seeded(domain, env, decision, draft, seed)

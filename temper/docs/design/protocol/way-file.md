@@ -34,8 +34,9 @@ and its exits are `../domain/copies/README.md`.
 - **Read by one reader** (7): the judgement, the forge's revision and
   the engine's resolution read the same text to the same values; a key a
   later design adds is refused by name until the build that reads it.
-- **The stock ways** (8) are files in temper's build, `land`, Hand it
-  over and Milestone, with the stock `[chat]`, read by the same reader.
+- **The stock ways** (8) are files in temper's build, `land`, `change`,
+  `goal` and `milestone`, with the stock `[chat]`, read by the same
+  reader.
 - **The judgement's checks** (9), in a fixed order, each `FILE:LINE:
   why`.
 
@@ -315,8 +316,8 @@ names that have it, in `offer`'s order (`temper-dir.md`, 3.1).
 - **At most one landing exit** among the ways `offer` names, judged with
   `ways.toml` (9): ``.temper/ways.toml:2: `offer` names two landing
   exits, `land` and `ship`; a project offers one``.
-- **No start command fits a landing exit** (9;
-  `../domain/ways/README.md`, 2): it starts only by an accept. A way with
+- **No start makes a landing exit's work** (9;
+  `../domain/ways/README.md`, 2): only an accept does. A way with
   `takes` and another start is still started directly too.
 
 ### 4.5 `share`
@@ -559,7 +560,7 @@ each a whole line from its first byte:
   `takes`, a recipe,
   an agent's executor and its sub-agents and `later`, a change, a
   branch, a `landing` and its approvals, a `share`, `[reaches]` and its narrow
-  items, `ways.toml`, its `[default]`, `[defaults]`, a default set and
+  items, `ways.toml`, its `default`, `[defaults]`, a default set and
   rule, `[tasks]` and `[chat]`, and a role's grant's lines and values (7.2), a row
   a name: the executors it is for, its values and bound, what leaving it
   out means, a line on what it does, and who else sets the value, by the
@@ -576,27 +577,32 @@ each a whole line from its first byte:
 
 ## 8. The stock ways
 
-- **Files in temper's build,** `land.toml`, `hand-it-over.toml` and
-  `milestone.toml`, offered in that order, the compositions of
-  `../draft/ways-recipes.md`, 4 and `../draft/one-door.md`, 7, each
-  with a `headline` and a `line`, and the stock's `[chat]`. Hand it over's and Milestone's
-  `[reaches]` are written out: `wording`, `retry` and `tests` at
-  `"decide"`, the rest at `"ask"`, and a narrow item of `findings` at
-  `"decide"`, "routine repairs after landing". Hand it
-  over's change takes `gates = ["review"]` and its own `review` recipe;
-  Milestone's goal lands `into = "base"` with `gates = []`, as Draft
-  first's landing; its change lands `into = "parent"`.
+- **Files in temper's build,** `land.toml`, `change.toml`, `goal.toml`
+  and `milestone.toml`, offered in that order, each named for what it
+  makes (`../draft/ways-only.md`, 3.2), with a `headline` and a `line`,
+  and the stock's `[chat]`. The three but `land` write out `[reaches]`:
+  `wording`, `retry` and `tests` at `"decide"`, the rest at `"ask"`, and
+  a narrow item of `findings` at `"decide"`, "routine repairs after
+  landing". `change`, headline "Change", is Hand it over renamed: its
+  change takes `gates = ["review"]` and its own `review` recipe. `goal`,
+  headline "Goal" and line "Build one goal on its own branch and land it
+  when done.", is fabrig's own `goal.toml` with no model: its start an
+  agent of charter `goal` holding a branch that lands whole into `base`,
+  CI and up to date, delegating `change`, a change `into = "parent"`
+  that `build`, an `implementer`, produces. `milestone` gathers such a
+  goal, landing `into = "base"` with `gates = []`; its change lands
+  `into = "parent"`.
 - **`land`,** the stock's landing exit, is `../draft/one-door.md`, 7's
   file whole: `headline = "Land what you and the agent made"`, `line =
   "The change you made together, checked by CI, lands in main."`,
   `start = "land"` and `takes = ["diff"]`; its one recipe, `land`, a
   change `into = "base"`, `producer = "handed"`, `gates = []` and
   `landing = { ci = true, up_to_date = true }`; its `[reaches]` present
-  and empty, so that every decision asks, even when away. Hand it over
-  and Milestone take `["words", "documents"]` (`../draft/one-door.md`,
-  4.2), so both are a chat's delegate exits, offered in that order after
-  `land`, and still started directly by `change start` and `milestone
-  new`.
+  and empty, so that every decision asks, even when away. `change`,
+  `goal` and `milestone` take `["words", "documents"]`
+  (`../draft/one-door.md`, 4.2), so all three are a chat's delegate
+  exits, offered in that order after `land`, and started directly too;
+  the stock's default is `change` (`temper-dir.md`, 3.1).
 - **The stock `[chat]`:** `executor = { agent = "chat" }`, `contract =
   "report"`, `holds = ["copy"]` and `conversation = true`, with no model.
 - **Their charters are the deployment's,** by name (3.1): `implementer`,
@@ -610,16 +616,12 @@ each a whole line from its first byte:
 In `temper-dir.md`, 8's order, a file's lines in order:
 
 - **`ways.toml`:** `[defaults]`' and `[tasks]`' keys and values (6),
-  `[chat]`'s members (6.1), then
-  each `[default]` way fitting its command: `change` a change whose
-  producer is an agent, `goal` an agent in no
-  conversation, `milestone` a gathering, ``.temper/ways.toml:6:
-  `default.goal` names `hand-it-over`, which starts with a change``; a
-  landing exit fits none, ``.temper/ways.toml:5: `default.change` names
-  `land`, a landing exit, which only an accept starts``; and `chat` is
-  refused by name, ``.temper/ways.toml:4: `default.chat`: a chat names
-  no way; its recipe is `[chat]` ``. Then at most one landing exit among
-  the ways `offer` names (4.4).
+  `[chat]`'s members (6.1), then `default`: a way's name,
+  ``.temper/ways.toml:3: `default`: a way's name``, never a landing
+  exit, ``.temper/ways.toml:3: `default` names `land`, a landing exit,
+  which only an accept starts``; a table there is not read
+  (`temper-dir.md`, 3.1). Then at most one landing exit among the ways
+  `offer` names (4.4).
 - **Each way's file:** its keys (2), `line`'s length among them where
   the tree it is laid on lacks the file, each recipe's members (3, 4), the
   recipes agreeing (3.2), its `takes` (4.4), on a person's start alike
@@ -666,8 +668,8 @@ Focused, with fuzzy where it says, in the reader's crate.
   and read back to the same values, and a text written without them
   read as blocking, `"exact"`, no lens and not `unless_only`.
 - **The stock ways** read and judge with no fault against the stock's
-  charters, and `land`'s, Hand it over's, Milestone's and the stock
-  `[chat]`'s recipes are 8's.
+  charters, in 8's order, and their recipes and the stock `[chat]`'s are
+  8's.
 - **`takes` and the exits** (4.4): each value read where it may stand,
   `documents` on an agent's, a gathering's and an agent-produced
   change's start; each combination and placement fault with its line;
@@ -675,12 +677,12 @@ Focused, with fuzzy where it says, in the reader's crate.
   laid on nothing or the tree it is laid on holds it otherwise, and read
   with no `takes`, no fault and no exit where that tree holds it byte
   for byte or is itself; a handed change outside a landing exit refused; two landing
-  exits offered refused; a landing exit named as a command's default
+  exits offered refused; a landing exit named as `default`
   refused; the kind of each stock way and of a project's own.
 - **`[chat]`** (6.1): read as written and left out; each member's fault,
   `holds` and `conversation` missing among them; `holds = ["copy"]` and
-  `offers` in a way's file refused with their lines; `default.chat`
-  refused by name; a `ways.toml` with no `[chat]` and no
+  `offers` in a way's file refused with their lines; a `[default]`
+  table, `default.chat` in it, read as none; a `ways.toml` with no `[chat]` and no
   `.temper/charters/chat.md` judged with no fault; a handed change's
   text written and read back.
 - **The fixtures:** `../../../crates/temper-protocol-temper-dir/formats/ways/1/` reads with no
@@ -770,9 +772,8 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **Pair's members go:** `offers` and a way's `holds = ["copy"]` were
   read by one build alone, which offered the stock Pair; a project's
   revision holds them only where someone wrote that file by hand, since
-  the gallery held it. Such a revision, and a `ways.toml` naming
-  `default.chat`, which only `temper ctl chat start` read, are refused
-  by name at their next judgement; a stored revision holding one fails
+  the gallery held it. Such a revision is refused
+  by name at its next judgement; a stored revision holding one fails
   to resolve the way it touches until the project lands a fix, which is
   judged as any revision is. fabrig's `.temper/` holds neither.
 - **Records:** a work's record and a copy's offers written by the build
@@ -795,6 +796,9 @@ Focused, with fuzzy where it says, in the reader's crate.
   client of the build before finds temper's owner not served
   (`wires.md`, 9). The stock lines are 59, 80 and 71 bytes, fabrig's
   `.temper/` ways' the same, and the gallery's files carry no other.
+- **`default`, one name,** in place of `[default]`'s table, is
+  `temper-dir.md`, 10's; the stock's `change` and `goal` come with the
+  same build (8), in temper's own files.
 - **`takes` on a person's start,** valid before and format 1's still: a
   revision holding it is judged laid on itself, so it is taken and the
   way resolves with no `takes`, no longer an exit; an offer kept for it,

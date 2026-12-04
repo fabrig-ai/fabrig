@@ -256,8 +256,7 @@ impl Referee<Root> for Judge {
                     self.phase = Phase::Offer;
                 }
                 Phase::Offer
-                    if terminal.screen.has("Hand it over · Export widget's table as CSV".as_bytes())
-                        && !terminal.writing =>
+                    if terminal.screen.has("Change · Export widget's table as CSV".as_bytes()) && !terminal.writing =>
                 {
                     terminal.screen.watch(b"waiting on 1 delegate");
                     terminal.keys(b"\r");

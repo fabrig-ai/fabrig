@@ -9,7 +9,26 @@ use crate::{
     reference::{reference, render},
 };
 
-const HEAD: &[u8] = b"# Host tools\n\nKind: reference\n\nEvery tool temper adds to its runs' own: what it does, as a run reads it, whether it reads or writes, and the members of its input.\n\nA run calls only the tools in its own list: a tool here that your list lacks is not yours.\n\nMembers are optional unless marked required. Numeric bounds in brackets are inclusive.\n\nFile, pull-file and compare replies fit min(core.call_answer_bytes minus tool name, agents setting declared.tool_payload); raising the former cannot override the latter. Oversized comparisons give measured size and recovery. Forge refusals name the bound and exact size or at least bytes read; unknown checks say an unnamed bound, and figureless forge bounds say a bound of the forge's. All refusals say how to read on. Fitted file prefixes keep [file truncated] and size/recovery feedback if room permits. max_bytes selects a raw prefix without offset; cuts are incomplete. If metadata leaves no content room, shorten the path or raise the allowance. Oversized pull-file pages keep paths as room permits, distinguishing omitted contents from absent sides. Recover omitted paths by listing head/base directories; read paths at head/base commits, resolving base separately. Later pages list other files.\n";
+const HEAD: &[u8] = br"# Host tools
+
+Kind: reference
+
+Every tool temper adds to its runs' own: what it does, as a run reads it,
+whether it reads or writes, and the members of its input.
+
+Use only tools in your run's list. Optional unless required; bounds inclusive.
+
+File, pull-file and compare replies fit the smaller of `core.call_answer_bytes`
+less tool name and agents' `declared.tool_payload`. Oversized compares refuse.
+Refusals give the bound (unnamed for unknown checks, forge if figureless), exact
+size or bytes read so far, and recovery.
+
+File cuts keep `[file truncated]`, size and recovery if room. `max_bytes`: raw
+prefix, no offset. Cuts are incomplete. Shorten paths or raise limits if
+metadata won't fit. Oversized pull-file pages keep paths if room, marking
+omitted vs absent contents. List head/base dirs for missing paths. Read at
+head/base commits; resolve base separately. Page for more files.
+";
 
 fn fixture(schema: &'static [u8], effect: HostEffect) -> Box<[u8]> {
     let specs = [Spec {
@@ -67,8 +86,9 @@ fn a_tool_with_no_members_says_its_input_is_empty() {
 
 #[test]
 fn the_page_holds_every_declared_tool_in_the_tables_order() {
-    let mut out = Writer::new(temper_docs::PAGE_BYTES);
-    reference(&mut out).expect("page fits PAGE_BYTES");
+    let mut out = Writer::measure(usize::MAX);
+    reference(&mut out).expect("measure reference");
+    assert!(out.written() <= temper_docs::PAGE_BYTES, "{} bytes exceed PAGE_BYTES", out.written());
     let mut exact = Writer::new(out.written());
     reference(&mut exact).expect("page fits measured length");
     let page = exact.finish();
@@ -116,17 +136,18 @@ fn each_offered_line_agrees_with_the_runs_declarations() {
         families.ask.0 | families.delegate.0 | families.settings,
         u64::MAX,
     ] {
-        for bits in 0_u64..32 {
+        for bits in 0_u64..64 {
             let authority = if bits & 1 != 0 { families.read.0 } else { 0 }
                 | if bits & 2 != 0 { families.message.0 } else { 0 }
                 | if bits & 4 != 0 { families.settings } else { 0 }
-                | if bits & 8 != 0 { families.ask.0 } else { 0 };
+                | if bits & 8 != 0 { families.ask.0 } else { 0 }
+                | if bits & 32 != 0 { families.delegate.0 } else { 0 };
             let more = bits & 16 != 0;
             let offered = crate::calls::tools_for(
                 skein_lib::Duration::from_secs(1),
                 Tools(charter),
                 Tools(authority),
-                false,
+                crate::calls::WorkTools::Legacy,
                 more,
             );
             let asking = temper_engine_domain::asking(Tools(charter));
@@ -136,6 +157,12 @@ fn each_offered_line_agrees_with_the_runs_declarations() {
                 let entry = entry.split("\n## ").next().expect("entry");
                 let line = entry.lines().find(|line| line.starts_with("Offered ")).expect("offering line");
                 let expected = match line {
+                    "Offered where the run's charter names the delegate family and its authority holds it, to a standing role or a run in a way's work." => {
+                        false
+                    }
+                    "Offered where the run's charter names the delegate family and its authority holds it, to any other run." => {
+                        !asking && charter & authority & families.delegate.0 != 0
+                    }
                     "Offered to every run but an asking one." => !asking,
                     "Offered where a run may give a sub-agent a model beyond its charter's named ones." => {
                         !asking && more
@@ -372,7 +399,11 @@ fn whole_form_facts(schema: &Value, page: &str, members: &Members<'_>, values: &
                 })),
                 "{name}: type {kind}, required {required}, description {description}"
             );
-            whole_form_facts(member, page, members, values);
+            if crate::reference::repeats_single_form(schema, name.as_bytes(), member) {
+                assert!(page.contains("Each entry takes this same form without `batch`, with `words` required."));
+            } else {
+                whole_form_facts(member, page, members, values);
+            }
         }
     }
     if let Some(Value::Array(variants)) = schema.field(b"enum").unwrap() {
@@ -438,15 +469,15 @@ fn repeated_shapes_are_shared_by_value_with_distinct_names() {
     ];
     let page = page_for(&specs);
     let text = core::str::from_utf8(&page).unwrap();
-    assert_eq!(text.matches("the `wake` form, under Shared forms.").count(), 2);
+    assert_eq!(text.matches("Shared form: `wake`.").count(), 2);
     assert_eq!(text.matches("\n### wake\n").count(), 1);
     assert_eq!(text.matches("- `count`: integer; required. How many.").count(), 1);
-    assert!(text.contains("First wake. the `wake` form"));
-    assert!(text.contains("Second wake. the `wake` form"));
+    assert!(text.contains("First wake. Shared form: `wake`."));
+    assert!(text.contains("Second wake. Shared form: `wake`."));
     assert!(text.contains("\n## Shared forms\n\n### wake\n"), "largest subtree is factored first");
     assert!(!text.contains("\n### words\n"), "a subtree carried only by the shared wake isn't repeated");
-    assert_eq!(text.matches("the `kind` form, under Shared forms.").count(), 2);
-    assert_eq!(text.matches("the `kind-2` form, under Shared forms.").count(), 2);
+    assert_eq!(text.matches("Shared form: `kind`.").count(), 2);
+    assert_eq!(text.matches("Shared form: `kind-2`.").count(), 2);
     let (members, values) = page_facts(text);
     for spec in &specs {
         whole_form_facts(&json::parse(spec.whole()).unwrap(), text, &members, &values);

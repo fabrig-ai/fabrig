@@ -19,6 +19,7 @@ temper-engine-domain-forge-vocabulary.workspace = true
 temper-engine-domain-forge-change.workspace = true
 
 [dev-dependencies]
+skein-forge.workspace = true
 jig-domain-people.workspace = true
 jig-domain-tasks.workspace = true
 temper-engine-step-kit.workspace = true

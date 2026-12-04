@@ -55,7 +55,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         Application::WriteWays(batch) => people::ApplicationScope::Project(batch.project),
         Application::AcceptOffer(call) => people::ApplicationScope::Project(call.project),
         Application::StartWork(call) => people::ApplicationScope::Project(call.project),
-        Application::Forge(forge::Ask::SetDraft(call)) => people::ApplicationScope::Project(call.project),
+        Application::StartChat(call) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::Adopt(_)) => scope,
         // Checkpoint and tier controls check ownership after authenticating the party.
         Application::Checkpoint
@@ -94,6 +94,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         | Application::WriteWays(_)
         | Application::AcceptOffer(_)
         | Application::StartWork(_)
+        | Application::StartChat(_)
         | Application::MoveWork { .. }
         | Application::Tier(_)
         | Application::Follow { .. }
@@ -133,13 +134,14 @@ fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
     match request {
         Application::MoveWork { task } => Box::new([*task]),
         Application::Attend(call) => Box::new([call.chat]),
-        Application::StartWork(call) => match call.milestone {
+        Application::StartWork(call) => match call.into {
             Some(task) => Box::new([task]),
             None => Box::new([]),
         },
         Application::AcceptOffer(call) => Box::new([call.task]),
         Application::TriageFinding(call) => super::findings::named_for(domain, call.project, &call.act),
         Application::Checkpoint
+        | Application::StartChat(_)
         | Application::OpenChange(_)
         | Application::WriteWays(_)
         | Application::Tier(_)
@@ -219,6 +221,10 @@ pub(super) fn admitted(
         Application::StartWork(call) => {
             let admission = super::work::Admission { request, token, retention };
             super::work::admitted(domain, env, decision, admission, person, *call, &facts, named_tasks);
+        }
+        Application::StartChat(call) => {
+            let admission = super::work::Admission { request, token, retention };
+            super::work::chat_admitted(domain, env, decision, admission, person, *call, &facts);
         }
         Application::MoveWork { task } => {
             let admission = super::work::Admission { request, token, retention };
@@ -334,10 +340,6 @@ pub(super) fn admitted(
         }
         Application::Dismiss { what } => {
             domain.work.push(Work::Forge(forge::Event::Dismiss { request, token, party: person, what }));
-        }
-        Application::Forge(forge::Ask::SetDraft(call)) => {
-            return_unused(domain, carried);
-            domain.work.push(Work::Forge(forge::Event::SetDraft { request, token, party: person, call }));
         }
         Application::Forge(ask) => {
             if let forge::Ask::SetUp { forge: forge::Making::New(forge::ForgeAsk::Owned), .. } = &ask {
@@ -471,7 +473,6 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::Dismiss(answer)) => Some(ApplicationAnswer::Dismiss(answer)),
         Some(forge::Answered::Attend(answer)) => Some(ApplicationAnswer::Attend(answer)),
         Some(forge::Answered::Looked(answer)) => Some(ApplicationAnswer::Looked(answer)),
-        Some(forge::Answered::SetDraft(answer)) => Some(ApplicationAnswer::SetDraft(answer)),
         Some(forge::Answered::SetAway(answer)) => Some(ApplicationAnswer::SetAway(answer)),
         Some(forge::Answered::Overturn(answer)) => Some(ApplicationAnswer::Overturn(answer)),
         Some(forge::Answered::Device(answer)) => Some(ApplicationAnswer::Device(answer)),

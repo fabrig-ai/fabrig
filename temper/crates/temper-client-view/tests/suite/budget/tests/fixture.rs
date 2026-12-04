@@ -171,7 +171,6 @@ pub struct Project {
     pub chats: Vec<c::TaskLine>,
     pub closed: Vec<c::TaskLine>,
     pub changes: f::ChangesPanel,
-    pub drafts: f::DraftsPanel,
     pub needs: Vec<(u64, u64)>, // cursor and selected goal
     pub extra_needs: u32,
     pub left_off: Vec<u64>,
@@ -241,7 +240,6 @@ impl Project {
         // A tasks window is 16 live plus 16 ended; a changes queue/landed window is 32.
         let rows = if bounded { 16 } else { 2 };
         let changes = if bounded { 32 } else { 2 };
-        let drafts = if bounded { 64 } else { 1 };
         let mut project = Self {
             goals: Vec::new(),
             ended: Vec::new(),
@@ -262,7 +260,6 @@ impl Project {
                 attending: List::with_capacity(0),
                 attending_more: 0,
             },
-            drafts: f::DraftsPanel { project: PROJECT, drafts: List::with_capacity(drafts) },
             needs: vec![(1, 100)],
             extra_needs: 0,
             left_off: Vec::new(),
@@ -374,27 +371,6 @@ impl Project {
         panel.landed = landed.clone();
         panel.landed_default = landed;
         project.changes = panel;
-        let mut panel = project.drafts;
-        for n in 0..drafts {
-            panel
-                .drafts
-                .push(f::LandedDraft {
-                    forge: wire::FORGE,
-                    owner: b"shop".as_slice().into(),
-                    name: b"widget".as_slice().into(),
-                    path: format!("draft-{n}.md").into_bytes().into(),
-                    branch: b"main".as_slice().into(),
-                    commit: b"abcdef".as_slice().into(),
-                    title: format!("Landed draft {n}").into_bytes().into(),
-                    writer: PARTY,
-                    at: RECENT,
-                    chat: None,
-                    goal: None,
-                    ready: true,
-                })
-                .expect("draft window");
-        }
-        project.drafts = panel;
         project
     }
     fn rows(&self, label: Option<u32>, ended: bool) -> &[c::TaskLine] {
@@ -597,10 +573,6 @@ impl Project {
                 assert_eq!(subject.project, PROJECT, "the project's changes");
                 wire::changes_panel(&self.changes)
             }
-            f::Watch::Drafts(subject) => {
-                assert_eq!(subject.project, PROJECT, "the project's drafts");
-                wire::drafts_panel(&self.drafts)
-            }
             f::Watch::Dismissed => {
                 let fact = f::PersonFact::GoalFrom(f::GoalFrom { project: PROJECT, chat: 4000, goal: 100, at: RECENT });
                 let mut dismissed = List::with_capacity(2);
@@ -672,6 +644,7 @@ pub fn status() -> f::ProjectStatus {
         writing: false,
         recent_main: List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         brief: Some(f::StatusBrief {
             points: List::from_boxed(Box::new([
                 b"The fixtures landed.".as_slice().into(),

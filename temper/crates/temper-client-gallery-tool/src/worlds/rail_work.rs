@@ -21,7 +21,7 @@ enum Work {
 impl Work {
     fn of(name: &str) -> Self {
         match name {
-            "work" | "work-drafts" | "work-goals" | "work-changes" => Self::Whole,
+            "work" | "work-goals" | "work-changes" => Self::Whole,
             "work-pair" | "rail-new-change" => Self::Pair,
             _ => Self::Empty,
         }
@@ -40,7 +40,6 @@ pub(super) fn world(name: &str, address: Address) -> Domain {
     }
     root
 }
-#[expect(clippy::too_many_lines, reason = "gallery worlds settle their ordered transport obligations together")]
 fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
     for _ in 0..256 {
         let Some(request) = out.pop() else { break };
@@ -76,8 +75,6 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
                 let decoded = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("gallery watch");
                 if let w::Watch::Changes(_) = &decoded.watch {
                     family(root, watch, wire::changes_panel(&changes(work)), out);
-                } else if let w::Watch::Drafts(_) = &decoded.watch {
-                    family(root, watch, wire::drafts_panel(&drafts(work)), out);
                 } else if let w::Watch::Forges = &decoded.watch {
                     super::forges_watched(root, Reference, watch, out);
                 } else if let w::Watch::Decided(key) = &decoded.watch {
@@ -355,28 +352,6 @@ const WHOLE_LANDED: [(u64, &str); 4] = [
     (106, "io_uring: retry a short write once"),
     (103, "Handoff states and their tests"),
 ];
-fn drafts(work: Work) -> w::DraftsPanel {
-    let mut drafts = List::with_capacity(1);
-    if matches!(work, Work::Whole) {
-        drafts
-            .push(w::LandedDraft {
-                forge: 1,
-                owner: b"work".as_slice().into(),
-                name: b"vsr".as_slice().into(),
-                path: b"docs/design/draft/witness-catch-up.md".as_slice().into(),
-                branch: b"main".as_slice().into(),
-                commit: b"abc".as_slice().into(),
-                title: b"The catch-up barrier, if your answer on the handoff fix asks for it.".as_slice().into(),
-                writer: 1,
-                at: at(-2482).as_nanos(),
-                chat: Some(12),
-                goal: None,
-                ready: true,
-            })
-            .expect("one landed draft");
-    }
-    w::DraftsPanel { project: 1, drafts }
-}
 type ChangeRows = &'static [(u64, &'static str)];
 fn changes(work: Work) -> w::ChangesPanel {
     let (pending, landed): (ChangeRows, ChangeRows) = match work {

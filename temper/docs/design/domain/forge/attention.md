@@ -109,6 +109,8 @@ read.
     (`../../client/pages/home.md`, 1, *The switch*), and the `main`
     count then; none and 0 in a row stored before them, which reads as
     not read. The page takes its mode from them (*Its document*, below).
+  - `brief_deferred`: whether the cooldown alone stopped this sitting's
+    brief. Absent in older rows (3, *An open sitting at upgrade*).
 - **`Looked { project, act }`** (`../../client/forge/records.md`, 11) is admitted by
   the core as `Dismiss` is, the root naming the project as its scope.
   `act` is `look`, the page's look; `read`, Dashboard chosen; or
@@ -166,6 +168,10 @@ read.
   - `writing_since`, the wall at which that run began, its `running`'s
     `since`, the wall of the decision that asked it, where `writing`
     holds; none where it doesn't, and with no row;
+  - `brief_deferred`, whether a brief is deferred for this sitting (3).
+    The read projects this too for the sitting an entry's look would
+    start, but never asks a run; a deferred brief waits for a look, even
+    after the hour;
   - `recent_main`, the row's, the walls 26 hours or more before the read
     left out; empty with no row;
   - `queued`, the project's changes the subject `changes` counts
@@ -209,6 +215,25 @@ and only with something new to say to them
   A party's first look moves no `previous` and starts none. There are no
   timers: nobody looking, or nothing landed and no finding changed,
   spends nothing, and a person who doesn't look starts none.
+- **Deferred by the cooldown:** when a new sitting would ask a run but
+  for the hour, the look saves a deferral instead. A later Home look in
+  that sitting past the hour rechecks *When* without moving the sitting's
+  baseline. It clears the deferral whether it asks or not. Clearing it
+  and recording any new run are one decision, so looks from several
+  clients or after a restart cannot repeat it, even if the run ends
+  without a brief. A new sitting or a Refresh with a read mark replaces
+  the deferral with its own decision. News that first appears during a
+  sitting does not itself make a deferral.
+- **An open sitting at upgrade:** an older `Looked` row did not keep
+  the boundary's decision. Recover a deferral if the row describes an
+  open, non-first sitting whose preceding brief would be hidden on Home,
+  whose normal boundary could have fallen in the cooldown, and with no
+  run in flight or retained evidence of a run started or refused in that
+  sitting. Require uncovered main work already seen at the row's last
+  look, or a changed open-findings mark. The old row does not say which
+  of this news the boundary saw. Infer the deferral once, on a Home
+  look; applying it still checks that the brief is due. A read may
+  project this deferral but does not save it.
 - **A project that has landed nothing** has no `ProjectFacts` row (2).
   Where it holds open findings at such a decision, that decision makes
   its row, `landed` 0, `last_landed` the wall, saved and the subject

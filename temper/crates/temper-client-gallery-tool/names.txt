@@ -85,10 +85,6 @@ chat-closing-failed
 chat-closing-proposal
 chat-closing-start-over
 chat-closing-work
-chat-draft-chat
-chat-draft-draft
-chat-draft-empty
-chat-draft-split
 chat-first-run-2-T1
 chat-first-run-3-T1
 chat-first-run-4-T4
@@ -103,7 +99,6 @@ chat-model-open
 chat-model-sign-in-again
 chat-model-two-accounts
 chat-new
-chat-new-draft
 chat-new-first-run-1
 chat-new-no-repository
 chat-paused
@@ -112,8 +107,6 @@ chat-rejecting
 chat-solo-T1
 chat-solo-T10
 chat-solo-T6
-chat-start-goal
-chat-start-goal-refused
 chat-started-model-changing
 chat-started-model-open
 chat-started-model-refused
@@ -141,7 +134,6 @@ chat-work-unknown
 chat-work-writing
 chat-working
 chats-closed
-chats-drafts
 chats-empty
 chats-first-run-1
 chats-first-run-5
@@ -344,7 +336,6 @@ rail-all-projects
 rail-away-off
 rail-away-on
 rail-new-change
-rail-new-menu
 rail-person-menu
 remembered-changing
 remembered-full
@@ -374,9 +365,6 @@ sheet-from-home
 sheet-none
 sheet-searching
 signed-out
-start-goal
-start-goal-draft
-start-goal-refused
 task-closing
 task-held
 task-paused
@@ -450,7 +438,6 @@ welcome-sheet-copies-refused
 welcome-sheet-nothing
 work
 work-changes
-work-drafts
 work-empty
 work-goals
 work-pair

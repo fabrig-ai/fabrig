@@ -128,8 +128,8 @@ pub struct Domain {
     pub(crate) charters: Box<[crate::CharterModels]>,
     pub(crate) kept_starts: Box<[crate::KeptStart]>,
     procedure_takes: Box<[crate::ProcedureTakes]>,
-    /// Each configured model's count of declared efforts, in configuration's order.
-    pub(crate) efforts: Box<[u8]>,
+    /// Each catalogue model's declared effort names in order, by catalogue position.
+    pub(crate) efforts: Box<[crate::EffortLevels]>,
     pub(crate) rng: Rng,
     facts: Queue<Fact>,
     lost: u64,
@@ -207,8 +207,8 @@ impl Domain {
         crate::escalation::project_contexts(self, limits, project)
     }
 
-    /// One bounded walk returning the first tasks incompatible with prospective charters,
-    /// plus the exact count omitted (domain/engine/settings.md, 2).
+    /// The first live agent tasks that cannot move to the latest prospective
+    /// charter versions, without a stock return, plus the exact count omitted.
     #[must_use]
     pub fn incompatible_charters(&self, charters: &[crate::CharterModels], limit: u32) -> (Box<[u64]>, u32) {
         let mut tasks = List::with_capacity(limit);
@@ -219,34 +219,13 @@ impl Domain {
                 Phase::Ended(_) => continue,
                 Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } => {}
             }
-            let charter = match row.executor() {
-                crate::Executor::Agent { charter } => charter,
+            match row.executor() {
+                crate::Executor::Agent { .. } => {}
                 crate::Executor::Procedure { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => {
                     continue;
                 }
-            };
-            let mut models = None;
-            let mut revision = 0;
-            for offered in charters {
-                if offered.number == charter && offered.revision >= revision {
-                    revision = offered.revision;
-                    models = offered.models.as_deref();
-                }
             }
-            let incompatible = match models {
-                None => true,
-                Some(models) => match row.llm() {
-                    None => !crate::llm::any_allowed(models, row.authority.models),
-                    Some(choice) => {
-                        let mut fits = models.contains(&choice.main.model);
-                        for model in &choice.subagents {
-                            fits &= models.contains(&model.model);
-                        }
-                        !fits
-                    }
-                },
-            };
-            if incompatible {
+            if !crate::settings_moves::may(row, u32::MAX, charters, None) {
                 if tasks.room() != 0 {
                     tasks.push(*number).expect("bounded named tasks");
                 } else {
@@ -315,8 +294,8 @@ impl Domain {
 
     /// Create restoring state from validated `limits`, deterministic `seed`, unique configured
     /// charter versions bounded by `limits.charters * 2 + kept.versions`, and `efforts`, each
-    /// configured model's count of declared efforts in configuration's order, at most
-    /// `MODELS` (domain/tasks/README.md, section 3). Panics on invalid/unrepresentable limits or
+    /// configured model's effort names in declared order, by catalogue position, at most
+    /// `MODELS` rows (domain/tasks/README.md, section 3). Panics on invalid/unrepresentable limits or
     /// malformed charter configuration; no task becomes active until `Restore`/`Check`/`Restored`
     /// completes.
     #[must_use]
@@ -326,7 +305,7 @@ impl Domain {
         seed: u64,
         newest: u32,
         charters: Box<[crate::CharterModels]>,
-        efforts: Box<[u8]>,
+        efforts: Box<[crate::EffortLevels]>,
     ) -> Domain {
         assert!(crate::valid(limits, kept), "task limits are valid");
         validate_charters(limits, kept, &charters, &efforts);
@@ -1653,8 +1632,10 @@ impl Domain {
         Some(last)
     }
 
-    /// Financial numbers a run can claim after its closer yields its unused reservation
-    /// (jig/docs/design/domain/tasks/lifecycle-endings.md, 3). The claim commits the resize.
+    /// Financial numbers a run can claim (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// Before a run, a closer funded by this task yields its unused reservation on claim;
+    /// this projects that release and returns `None` if the balance cannot be read.
+    /// A closer funded elsewhere does not change the task's numbers.
     #[must_use]
     pub fn claim_numbers(&self, number: u64) -> Option<crate::Numbers> {
         crate::closer::claim_numbers(self, number)
@@ -1665,6 +1646,7 @@ fn task_fact(row: &TaskRecord) -> jig_domain_contract::settings::Task {
     jig_domain_contract::settings::Task {
         number: row.number,
         project: row.project,
+        requester: row.requester,
         label: row.label,
         phase: row.phase.clone(),
         executor: row.executor(),
@@ -2175,6 +2157,10 @@ pub(crate) fn make_admitted(
                     Some(Some(binding)) => Some(binding.scope.clone()),
                     Some(None) | None => None,
                 };
+                agent.effort_names = match &new.llm {
+                    Some(choice) => Some(crate::llm::bind(domain, choice)),
+                    None => None,
+                };
                 agent.llm = new.llm;
             }
             crate::ExecutorPart::Procedure(_) | crate::ExecutorPart::Person(_) | crate::ExecutorPart::Job(_) => {}
@@ -2194,6 +2180,7 @@ pub(crate) fn make_admitted(
             name: None,
             work,
             recipe: new.recipe,
+            kept_recipes: None,
             recipe_counts: Box::new([]),
             application_delegate,
             closer: None,
@@ -2307,7 +2294,12 @@ fn append(capacity: u32, old: &[u64], batch: &[New]) -> Box<[u64]> {
     numbers.into_boxed()
 }
 
-fn validate_charters(limits: &Limits, kept: crate::Kept, charters: &[crate::CharterModels], efforts: &[u8]) {
+fn validate_charters(
+    limits: &Limits,
+    kept: crate::Kept,
+    charters: &[crate::CharterModels],
+    efforts: &[crate::EffortLevels],
+) {
     assert!(
         charters.len()
             <= skein_lib::length::usize_of(crate::limits::charter_capacity(limits, kept).expect("version bound")),
@@ -2322,8 +2314,9 @@ fn validate_charters(limits: &Limits, kept: crate::Kept, charters: &[crate::Char
                 "charter versions are unique"
             );
         }
-        let Some(configured) = &charter.models else { continue };
+        let configured = charter.models.as_deref().unwrap_or(&[]);
         assert!(configured.len() <= models, "a charter's models fit");
+        assert!(configured.len() == charter.efforts.len(), "effort declarations align with offered models");
         for (index, model) in configured.iter().enumerate() {
             assert!(usize::from(*model) < efforts.len(), "a charter's models are configured");
             for earlier in configured.iter().take(index) {

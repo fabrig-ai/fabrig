@@ -1093,8 +1093,11 @@ fn an_agreed_goal_asks_in_its_reserve_turn() {
     advance(&mut world);
     let work = admitted(&world, task);
     let mut charter = temper_engine_smith::charter(&work);
-    assert_eq!(charter.budget.turns, 8);
+    assert_eq!((charter.budget.turns, charter.reserve.turns), (8, 1));
     let mut settings = Settings::calm(713);
+    // The scripted receiver must admit the stock assignment's model-priced spend.
+    settings.limits.run.budget.spend = charter.budget.spend;
+    settings.limits.session.spend = charter.budget.spend;
     settings.limits.run.host_tools = u32::try_from(charter.grants.host_tools.len()).expect("stock tool count");
     settings.limits.run.brief_sections = u32::try_from(charter.brief.sections.len()).expect("stock sections");
     // The fake provider supplies the model binding; the configured turns and reserve stay unchanged.

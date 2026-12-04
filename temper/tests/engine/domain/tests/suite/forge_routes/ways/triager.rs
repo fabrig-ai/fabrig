@@ -12,7 +12,7 @@ const FIRST: &[u8] = b"Read open issues and label questions.";
 const SECOND: &[u8] = b"Read open issues and label proposals.";
 const BUDGET: u64 = 95_000;
 const WAYS: &[u8] = b".temper/ways.toml";
-const OFFER_HAND: &[u8] = b"offer = ['hand-it-over']";
+const OFFER_HAND: &[u8] = b"offer = ['change']";
 const IMPLEMENTER_FILE: &[u8] = b".temper/charters/implementer.md";
 const REVIEWER_FILE: &[u8] = b".temper/charters/reviewer.md";
 

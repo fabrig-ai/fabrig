@@ -1,4 +1,4 @@
-//! Check committed journey scripts without starting a world (tools/repository-step/design.md, 3).
+//! Check committed journey walks and scripts without starting a world (tools/repository-step/design.md, 3).
 
 use skein_scratch::paths::workspace;
 use std::fs;
@@ -12,6 +12,7 @@ fn moved_journeys_read_and_join_their_scripts_without_a_world() {
     let document = stories::A.llm;
     let client = root.join("temper/docs/design/client");
     let roots = Roots { web: client.join("web/journeys"), tui: client.join("tui/journeys") };
+    let mut checked = false;
     for root in [&roots.web, &roots.tui] {
         let mut directories = fs::read_dir(root)
             .unwrap_or_else(|why| panic!("{}: {why}", root.display()))
@@ -33,8 +34,10 @@ fn moved_journeys_read_and_join_their_scripts_without_a_world() {
                     joined
                         .push(document, scripts)
                         .unwrap_or_else(|why| panic!("{name}: {} scripts.json: {why:?}", journey.name));
+                    checked = true;
                 }
             }
         }
     }
+    assert!(checked, "there are committed script sources to check");
 }

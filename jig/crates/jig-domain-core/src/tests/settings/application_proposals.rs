@@ -419,6 +419,7 @@ fn project_judge_carries_the_live_standing_task_not_the_ended_one() {
         &[contract::settings::Task {
             number: LIVE,
             project: PROJECT,
+            requester: tasks::Party::Person(1),
             label: STANDING,
             phase: tasks::Phase::Active(tasks::Active::Due),
             executor: tasks::Executor::Agent { charter: 1 },

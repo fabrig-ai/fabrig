@@ -1,12 +1,11 @@
-//! Starting a goal in a chat uses the shared sheet (client/pages/README.md).
+//! Goal history stays in the thread, not in the chat bar (client/pages/goal.md, 3).
 #![expect(clippy::disallowed_methods, reason = "ordinary tests inspect semantic trees and prints")]
-use super::{connect_forge, documents, fixtures as f};
+use super::{documents, fixtures as f};
 use crate::look;
 use jig_client::{Down, Readable, Up, Watchable, contract as c};
-use skein_lib::{Env, List, Queue, Time, Wall, Writer};
+use skein_lib::{Env, List, Queue, Time, Wall};
 use skein_ui::{Role, Tree};
-use temper_client_domain::{Action, Address, Domain, Event, Request, pages::Act};
-use temper_client_protocol_wire::v1::Record;
+use temper_client_domain::{Address, Domain, Event, Request};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 const CHAT: u64 = f::chat::TASK;
@@ -29,21 +28,12 @@ enum GoalChip {
 
 struct Case {
     body: Option<&'static [u8]>,
-    offered: bool,
-    repository: bool,
     asking: bool,
     linked: Option<u64>,
     chip: GoalChip,
 }
 impl Case {
-    const READY: Self = Self {
-        body: Some(BODY),
-        offered: true,
-        repository: true,
-        asking: false,
-        linked: None,
-        chip: GoalChip::Running,
-    };
+    const READY: Self = Self { body: None, asking: false, linked: None, chip: GoalChip::Running };
     fn root(&self) -> Domain {
         self.root_named(b"Keep working")
     }
@@ -56,26 +46,11 @@ impl Case {
         limits.client.domain.rows = 4;
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         let source = f::playground_root(Address::Chat { task: CHAT }, f::PROJECT, true);
-        let mut me = source.pages().me(source.client()).unwrap().clone();
-        let member = me.projects.get_mut(0).unwrap();
-        let mut templates = List::with_capacity(3);
-        for template in &member.templates {
-            templates.push(template.clone()).unwrap();
-        }
-        if self.offered {
-            let mut goal = super::goals::template(2, b"goal", true);
-            goal.flags.conversation = false;
-            templates.push(goal).unwrap();
-        }
-        member.templates = templates;
-        if self.asking {
-            let mut template = super::goals::template(5, b"Ask temper", false);
-            template.executor = c::TemplateExecutor::Charter(1);
-            member.templates.push(template).unwrap();
-        }
+        let me = source.pages().me(source.client()).unwrap().clone();
+        let me = if self.asking { f::asking_me(me) } else { me };
         let mut task = source.pages().chat().unwrap().task(source.client()).unwrap().clone();
         if self.asking {
-            task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+            task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
         }
         task.activity = 3;
         task.spec.specification.words = c::DocumentText::complete(c::Text::new(Box::default(), TEXT).unwrap());
@@ -117,37 +92,6 @@ impl Case {
                         pending: List::uncapped(),
                     }))),
                 },
-                Down::Read { read, what: Readable::Family { record, .. } } => {
-                    let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
-                    let w::Read::Setting(setting) = &reading.read else { continue };
-                    let value = if setting.kind == 7 {
-                        let value = w::ProjectWays { drafts: self.offered, goals: true, changes: false, way: 2 };
-                        let mut writer = Writer::new(
-                            usize::try_from(
-                                value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-                            )
-                            .unwrap(),
-                        );
-                        value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-                        Some(writer.finish())
-                    } else {
-                        None
-                    };
-                    let answer = w::SettingAnswer {
-                        areas_from: None,
-                        combine_from: None,
-                        files: List::with_capacity(0),
-                        revision: None,
-                        value,
-                    };
-                    Up::ReadDone {
-                        read,
-                        result: jig_client::Readout::Family {
-                            family: wire::FORGE,
-                            record: Some(wire::setting_answer(&answer)),
-                        },
-                    }
-                }
                 Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { .. }), .. } => {
                     Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))) }
                 }
@@ -173,11 +117,6 @@ impl Case {
                 }
                 Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                     let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
-                        w::Watch::Forges => wire::forges(&w::Forges {
-                            forges: forges(self.repository),
-                            full: List::with_capacity(0),
-                            linked: false,
-                        }),
                         w::Watch::Dismissed => {
                             let mut dismissed = List::with_capacity(wire::DISMISSED);
                             if let Some(at) = self.linked {
@@ -192,10 +131,10 @@ impl Case {
                             }
                             wire::dismissals(&w::Dismissals { dismissed })
                         }
-                        w::Watch::Change(_)
+                        w::Watch::Forges
+                        | w::Watch::Change(_)
                         | w::Watch::Landing(_)
                         | w::Watch::Landings(_)
-                        | w::Watch::Drafts(_)
                         | w::Watch::Follows(_)
                         | w::Watch::Ways(_)
                         | w::Watch::Trials
@@ -294,23 +233,6 @@ fn ended_goal(mut task: c::Task, title: &[u8]) -> jig_client::Readout {
     jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(Box::new(ended))))
 }
 
-fn forges(repository: bool) -> List<w::ForgeRow> {
-    let mut rows = connect_forge::first_rows(connect_forge::connected(), connect_forge::made());
-    if repository {
-        let mut row = rows.get(0).unwrap().clone();
-        row.repositories = List::with_capacity(1);
-        row.repositories
-            .push(w::Adoption {
-                owner: b"work".as_slice().into(),
-                name: b"shop".as_slice().into(),
-                project: f::PROJECT,
-                landing: Some(b"main".as_slice().into()),
-            })
-            .unwrap();
-        *rows.get_mut(0).unwrap() = row;
-    }
-    rows
-}
 fn activity() -> c::ActivityPage {
     let mut rows = List::uncapped();
     for (number, at, text) in [(1, BEFORE, b"Before".as_slice()), (2, MIDDLE, b"Same time"), (3, AFTER, b"After")] {
@@ -339,68 +261,37 @@ fn find(tree: &Tree, role: Role, name: &[u8]) -> Option<skein_ui::NodeId> {
 }
 
 #[test]
-fn start_goal_shows_when_it_may() {
-    for case in [
-        Case::READY,
-        Case { body: None, ..Case::READY },
-        Case { body: Some(b""), ..Case::READY },
-        Case { offered: false, ..Case::READY },
-        Case { repository: false, ..Case::READY },
-    ] {
-        let mut root = case.root();
+fn a_chat_has_no_goal_controls_in_its_bar() {
+    for linked in [None, Some(MIDDLE)] {
+        let root = Case { linked, ..Case::READY }.root();
         for words in [f::words(), f::browser_words()] {
             let mut view = f::view_of(words);
-            f::build(&mut view, &root);
-            let start = find(view.tree(), Role::Button, START);
-            let offered = case.body.is_some_and(|body| !body.is_empty()) && case.offered && case.repository;
-            assert_eq!(start.is_some(), offered);
-            if let Some(start) = start {
-                assert_eq!(view.tree().find(start).unwrap().styles.as_slice(), [look::CHAT_GOAL, look::GOAL_PRIMARY]);
-                let action = crate::act(&mut view, start, skein_ui::Act::Press).unwrap();
-                assert_eq!(
-                    action,
-                    Action::Pages(Act::OpenStart {
-                        draft: Some(b"docs/design/draft/away-mode.md".as_slice().into()),
-                        chat: Some(CHAT)
-                    })
-                );
-                f::root_event(&mut root, Event::Act { action });
-                assert_eq!(root.pages().start().unwrap().body.as_deref(), Some(BODY));
-            }
+            let tree = f::build(&mut view, &root);
+            assert!(find(tree, Role::Button, START).is_none());
+            assert!(find(tree, Role::Link, LINK).is_none());
         }
     }
 }
 #[test]
-fn none_on_an_asking_chat() {
+fn an_asking_chat_keeps_start_over_but_not_goal_controls() {
     for linked in [None, Some(MIDDLE)] {
-        let root = Case { asking: true, linked, ..Case::READY }.root();
+        let root = Case { asking: true, body: Some(BODY), linked, ..Case::READY }.root();
         assert!(crate::pages::chat::asking(&root));
         let view = f::browser_page_view(&root);
         assert!(find(view.tree(), Role::Button, START).is_none());
         assert!(find(view.tree(), Role::Link, LINK).is_none());
         assert!(find(view.tree(), Role::Paragraph, b"Started goal").is_none());
+        assert!(find(view.tree(), Role::Button, b"Start over").is_some());
     }
 }
 #[test]
-fn a_linked_goal_shows_its_link() {
-    for (body, offered, repository) in [(Some(BODY), true, true), (None, false, false)] {
-        for (chip, delivered) in [(GoalChip::Missing, false), (GoalChip::Running, true)] {
-            let root = Case { linked: Some(MIDDLE), chip, body, offered, repository, ..Case::READY }.root();
-            for words in [f::words(), f::browser_words()] {
-                let mut view = f::view_of(words);
-                f::build(&mut view, &root);
-                assert!(find(view.tree(), Role::Button, START).is_none());
-                let link = find(view.tree(), Role::Link, LINK);
-                assert_eq!(link.is_some(), delivered);
-                assert_eq!(find(view.tree(), Role::Paragraph, b"Started goal").is_some(), delivered);
-                if let Some(link) = link {
-                    assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/tasks/42".as_slice()));
-                    assert_eq!(
-                        crate::act(&mut view, link, skein_ui::Act::Press),
-                        Some(Action::Pages(Act::Go { address: Address::Task { task: GOAL } }))
-                    );
-                }
-            }
+fn the_start_fact_waits_for_the_goals_chip() {
+    for chip in [GoalChip::Missing, GoalChip::Running] {
+        let root = Case { linked: Some(MIDDLE), chip, ..Case::READY }.root();
+        for words in [f::words(), f::browser_words()] {
+            let mut view = f::view_of(words);
+            let tree = f::build(&mut view, &root);
+            assert_eq!(find(tree, Role::Paragraph, b"Started goal").is_some(), chip == GoalChip::Running);
         }
     }
 }
@@ -435,13 +326,13 @@ fn the_line_stands_by_its_time() {
 }
 
 #[test]
-fn an_ended_goal_stays_in_the_thread_and_bar() {
+fn an_ended_goal_stays_in_the_thread() {
     let root = Case { linked: Some(MIDDLE), chip: GoalChip::Ended, ..Case::READY }.root_named(b"away-mode");
     for words in [f::words(), f::browser_words()] {
         let mut view = f::view_of(words);
         let tree = f::build(&mut view, &root);
         assert!(find(tree, Role::Button, START).is_none());
-        let bar = find(tree, Role::Link, "Goal away-mode →".as_bytes()).unwrap();
+        assert!(find(tree, Role::Link, "Goal away-mode →".as_bytes()).is_none());
         let index = tree.nodes().iter().position(|n| n.styles.as_slice().contains(&look::TURN_TOOL)).unwrap();
         assert_eq!(f::node_text(tree, index).as_ref(), b"Started goalaway-modeEndedOpen");
         let end = index + usize::try_from(tree.nodes()[index].size).unwrap();
@@ -453,19 +344,17 @@ fn an_ended_goal_stays_in_the_thread_and_bar() {
         assert!(skein_lib::bytes::find(&text, b"Same time").unwrap() < pos);
         assert!(pos < skein_lib::bytes::find(&text, b"After").unwrap());
         let open = find(tree, Role::Link, b"Open").unwrap();
-        for link in [open, bar] {
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/tasks/42".as_slice()));
-        }
+        assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/42".as_slice()));
     }
 }
 
 #[test]
-fn the_goal_bar_and_started_fact_cut_their_goal_titles_in_the_terminal() {
+fn the_started_fact_cuts_its_goal_titles_in_the_terminal() {
     goal_row_titles(f::words());
 }
 
 #[test]
-fn the_goal_bar_and_started_fact_cut_their_goal_titles_in_the_browser() {
+fn the_started_fact_cuts_its_goal_titles_in_the_browser() {
     goal_row_titles(f::browser_words());
 }
 
@@ -474,9 +363,7 @@ fn goal_row_titles(words: crate::words::Words) {
         let root = Case { linked: Some(MIDDLE), ..Case::READY }.root_named(title);
         let mut view = f::view_of(words.clone());
         let tree = f::build(&mut view, &root);
-        let link = skein_lib::bytes::concat(&[b"Goal ", cut, " →".as_bytes()]);
-        assert!(find(tree, Role::Link, &link).is_some());
-        assert_eq!(skein_lib::bytes::count(&f::text(tree), cut, 3), 2);
+        assert_eq!(skein_lib::bytes::count(&f::text(tree), cut, 2), 1);
         let index = tree.nodes().iter().position(|n| n.styles.as_slice().contains(&look::TURN_TOOL)).unwrap();
         let fact = skein_lib::bytes::concat(&[b"Started goal", cut, b"RunningOpen"]);
         assert_eq!(f::node_text(tree, index), fact);

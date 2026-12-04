@@ -43,7 +43,6 @@ fn each_fixture_page_prints_as_its_golden_file() {
         ("first_run", fixtures::chat::first_run()),
         ("task", fixtures::task_page()),
         ("goals", fixtures::goals::page()),
-        ("sheet_start_goal", fixtures::chat::start_goal()),
         ("agent_task", fixtures::agent_task_page()),
         ("signed_out", fixtures::signed_out_page()),
         ("every_role", fixtures::every_role()),

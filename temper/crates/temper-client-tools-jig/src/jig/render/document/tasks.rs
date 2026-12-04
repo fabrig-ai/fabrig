@@ -122,16 +122,24 @@ pub(super) fn encode_ended_task_with_details(
 }
 
 fn encode_task_from_label(value: &jig_client::contract::Task, out: &mut Encoder, budget: &mut super::Cut) {
-    if let (Some(way), Some(recipe)) = (&value.recipes, &value.recipe) {
+    if value.work != 0 {
+        out.key(b"work");
+        out.unsigned(value.work);
+    }
+    if let Some(way) = &value.recipes {
         out.key(b"way");
         out.object_start();
         out.key(b"name");
         out.string(&way.name);
+        out.key(b"shown");
+        out.string(&way.shown);
         out.key(b"source");
         out.string(&way.source);
         out.key(b"revision");
         out.unsigned(way.revision);
         out.object_end();
+    }
+    if let Some(recipe) = &value.recipe {
         out.key(b"recipe");
         out.string(recipe);
     }

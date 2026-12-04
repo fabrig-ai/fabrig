@@ -69,7 +69,8 @@ any `delegate` (jig's authority, named and decided once):
   still holds.
 
 A `delegate` refused for an executor or a grant says, too, that a
-repository change is `change`'s.
+repository change is `change`'s; to a run declared `start`, that work
+starts with `start` (`tools-start.md`, 6).
 
 **A person's report has a floor.** jig refuses a report contract
 addressed to a person or a role bound under its floor, `REPORT_FLOOR`,
@@ -250,12 +251,16 @@ delegate from what it knows:
   among them, alone and in a batch's member alike: that route is retired
   (`../../draft/stock-charters.md`, 3), and the schema offers `"none"` and
   `"up"` alone.
-- **`recipe`,** in a way's work: the change recipe the change is made
+- **`recipe`,** in a way's work, from a run of the build before, since a
+  run there is now declared `start` in `change`'s place
+  (`tools-start.md`, 1): the change recipe the change is made
   from, among those its caller's recipe `delegates`; left out, the one
   there is. Its landing, producer, gates and route are the recipe's,
   and `landing` and `branch` are refused there (`../ways/README.md`, 6).
 - **`way`, `ci`, `up_to_date` and `approvals`,** a standing role's start
-  of a piece of work alone (`../ways/README.md`, 10): `way`, the name of
+  of a piece of work alone, from a run of the build before, since a role
+  is now declared `start` (`tools-start.md`, 3; `../ways/README.md`,
+  10): `way`, the name of
   a way the project offers; `ci` and `up_to_date`, booleans; `approvals`,
   an array of `{"role": "owner" | N, "people": N}`, `[]` for none, as a
   start's `--approval` gives them (`../../client/ctl/ways.md`, 1); the

@@ -4,7 +4,7 @@ use jig_domain_people::ApplicationScope;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, walking};
+use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, store::Store, walking};
 
 use super::panel_before_change::seed_change_procedure;
 
@@ -179,6 +179,43 @@ fn a_task_that_is_no_change_ends_the_watch_as_gone() {
 }
 
 #[test]
+fn a_landed_draft_row_survives_restart_but_has_no_document() {
+    let mut before = Driver::new(Store::new());
+    before.settle();
+    let row = root::Record::Forge {
+        row: Box::new(forge::Stored::LandedDraft(forge::LandedDraft {
+            repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+            path: b"notes.md".as_slice().into(),
+            project: 1,
+            branch: b"main".as_slice().into(),
+            commit: [1; 32],
+            title: b"A retired draft".as_slice().into(),
+            writer: 1,
+            at: before.env.wall,
+            chat: None,
+            goal: None,
+            ready: true,
+        })),
+    };
+    before.store.seed(Box::new([row.clone()]), Box::new([]));
+    let mut after = before.cold_fork();
+    after.settle();
+    assert!(after.root.ready());
+    assert_eq!(after.root.start_stop(), None);
+
+    after.sign_in();
+    after.settle();
+    // The retired subject tag must not produce a document even for an authorized party.
+    watch(&mut after, 1, (1 << 62) | (1 << 39) | 1);
+    after.settle();
+    assert_eq!(party_documents(&after, WATCHER), [] as [&forge::Document; 0]);
+    assert!(after.delivered.iter().any(|delivery| matches!(delivery, root::Delivery::WatchEnded { watcher, why: jig_domain_views::End::Gone } if *watcher == WATCHER)));
+
+    let (rows, _) = after.store.page(&root::Range::Forge, None, 64);
+    assert!(rows.contains(&row), "restore leaves the retired row on disk");
+}
+
+#[test]
 fn a_project_landings_watch_delivers_its_list_after_the_commit_barrier() {
     for ended in [false, true] {
         let mut driver = change_driver(Some(PRODUCER));
@@ -335,6 +372,7 @@ fn status_driver() -> Driver {
             next_seen_main: OWN_NEXT_SEEN,
             read: None,
             read_main: 0,
+            brief_deferred: Some(false),
         }),
         forge::Stored::Looked(forge::Looked {
             party: other_party,
@@ -347,6 +385,7 @@ fn status_driver() -> Driver {
             next_seen_main: OTHER_SEEN,
             read: None,
             read_main: 0,
+            brief_deferred: Some(false),
         }),
     ];
     driver.store.seed(rows.map(|row| root::Record::Forge { row: Box::new(row) }).into(), Box::new([]));
@@ -404,6 +443,7 @@ fn a_status_document_is_the_watchers_own() {
             read_main: 0,
             writing: false,
             writing_since: None,
+            brief_deferred: false,
             queued: 0,
             red: false,
             branch: b"main".as_slice().into(),

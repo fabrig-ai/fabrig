@@ -30,6 +30,8 @@ fn the_owner_chain_uses_standing_then_triager_then_project_owners() {
     assert_eq!(owner(Some(b"tests"), &areas, Some(&AreaOwner::Party(8)), &[]), Holder::Role(0));
     assert_eq!(owner(None, &areas, Some(&AreaOwner::Role(9)), &[]), Holder::Role(9));
 }
+const EXPIRED_LANDING: skein_forge::api::Commit = [0xab; 32];
+
 fn move_fixture() -> (Domain, Finding) {
     let mut d = tiers::restoring(Some(b"release"));
     let mut row = blamed_red(1, FindingState::New);
@@ -55,7 +57,7 @@ fn move_fixture() -> (Domain, Finding) {
                 landings: Box::new([
                     LoggedLanding {
                         checks: None,
-                        commit: [0xab; 32],
+                        commit: EXPIRED_LANDING,
                         branch: b"release".as_slice().into(),
                         at: Wall::EPOCH,
                         tiers: Box::new([]),
@@ -95,6 +97,57 @@ fn move_call(landing: Option<skein_forge::api::Commit>) -> TriageFinding {
         act: Triage::Blame(BlameAct { landing, why: b"better evidence".as_slice().into() }),
     }
 }
+fn blame_after_retention(blame: FindingBlame) -> (Domain, Finding) {
+    // The fixture has three judged landings; retain its two newest.
+    const KEPT: u32 = 2;
+    let (mut d, mut row) = move_fixture();
+    row.blame = Some(blame);
+    d.commit_finding(&LIMITS, FindingWrite { row: row.clone(), erase: None }, &mut Queue::uncapped());
+    d.landing.limits.landings_kept = KEPT;
+    landing_log::restored(&mut d, &mut Queue::uncapped());
+    (d, row)
+}
+
+#[test]
+fn blame_keeps_confirmed_goals_after_the_landing_expires() {
+    let landings = Box::new([BlamedLanding {
+        commit: EXPIRED_LANDING,
+        goals: Box::new([BlamedGoal { goal: 91, milestone: Some(81), person: Some(7) }]),
+    }]);
+    let previous_move = BlameMove { by: Filer::Task(40), why: b"previous evidence".as_slice().into() };
+    let by = Filer::Party(7);
+    for (strength, moved) in [(BlameStrength::Owned, None), (BlameStrength::Moved, Some(previous_move))] {
+        let (d, mut expected) = blame_after_retention(FindingBlame { strength, landings: landings.clone(), moved });
+        let write = d.prepare_triage_finding(by, move_call(Some(EXPIRED_LANDING))).unwrap();
+        expected.blame = Some(FindingBlame {
+            strength: BlameStrength::Moved,
+            landings: landings.clone(),
+            moved: Some(BlameMove { by, why: b"better evidence".as_slice().into() }),
+        });
+        assert_eq!(write.row, expected);
+    }
+}
+
+#[test]
+fn blame_still_requires_log_evidence_for_suspected_or_changed_landings() {
+    const OTHER_EXPIRED: skein_forge::api::Commit = [0xff; 32];
+    const WRONG_BRANCH: skein_forge::api::Commit = [0xef; 32];
+    for (strength, previous, target, short) in [
+        (BlameStrength::Suspected, EXPIRED_LANDING, EXPIRED_LANDING, "abababababab"),
+        (BlameStrength::Owned, OTHER_EXPIRED, EXPIRED_LANDING, "abababababab"),
+        (BlameStrength::Owned, WRONG_BRANCH, WRONG_BRANCH, "efefefefefef"),
+    ] {
+        let landings = Box::new([BlamedLanding { commit: previous, goals: Box::new([]) }]);
+        let (d, row) = blame_after_retention(FindingBlame { strength, landings, moved: None });
+        let refusal = d.prepare_triage_finding(Filer::Party(7), move_call(Some(target))).unwrap_err();
+        assert_eq!(
+            refusal.words(row.project, row.number, b"").as_ref(),
+            format!("landing {short} is not one the landing log holds on release").as_bytes()
+        );
+        assert_eq!(d.finding(row.project, row.number), Some(&row));
+    }
+}
+
 #[test]
 fn blame_replaces_only_the_blame_in_every_state_with_logged_goals_in_member_order() {
     for state in [FindingState::New, FindingState::Routed, FindingState::Backlog, FindingState::Dropped] {
@@ -253,7 +306,6 @@ fn findings_filter_keys_are_bounded_invertible_and_apart_from_other_subjects() {
             DISMISSED_SUBJECT,
             APPROVALS_SUBJECT,
             decided_subject(project),
-            drafts_subject(project),
             status_subject(project),
             changes_subject(project),
             landings_subject(project, false),

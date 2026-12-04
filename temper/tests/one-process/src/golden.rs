@@ -26,6 +26,10 @@ use temper_playground::{
 
 thread_local! { static UPGRADED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) }; }
 
+// The floor reader checks the image's pinned landing, not today's maker.
+const RETAINED_CSV_COMMIT: [u8; 32] =
+    [29, 11, 20, 228, 219, 1, 143, 237, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const REPLY_WITHIN: Duration = Duration::from_secs(60);
 const CHAT_REPLY: &str =
     "CSV export is available from widget’s table. The change landed on Playground forge. This was a scripted change.";
 
@@ -37,6 +41,9 @@ impl Harness for Golden {
     }
     type Service = Observer;
     type Process = HarnessProcess;
+    fn agent_workspace_roots() -> u32 {
+        2 // the copy and its sibling documents directory
+    }
     fn seeds(_: u64) -> temper_service::settings::Seeds {
         fixtures::seeds()
     }
@@ -101,37 +108,64 @@ impl Observe for Observer {
 }
 
 fn see(text: &[u8]) -> Step<Address> {
-    Step::See { find: Find::text(text), within: Duration::from_secs(60) }
+    Step::See { find: Find::text(text), within: REPLY_WITHIN }
 }
 fn new_chat(words: &[u8]) -> Vec<Step<Address>> {
     use skein_ui::Role;
     vec![
-        Step::Go { address: Address::NewChat { draft: false } },
+        Step::Go { address: Address::NewChat },
         Step::Type { find: Find::named(Role::TextArea, b"What do you want done?"), words: words.into() },
         Step::Press { find: Find::named(Role::Button, b"Send") },
         see(words),
     ]
 }
-pub(crate) fn person_steps() -> Box<[Step<Address>]> {
-    let (mut steps, replies) = stories::playground::person();
-    steps.truncate(usize::try_from(replies[0] + 1).expect("first reply step"));
-    steps.insert(7, Step::Go { address: Address::NewChat { draft: false } });
-    steps.extend(new_chat(b"Golden coding"));
-    steps.into_boxed_slice()
+#[derive(Clone, Copy)]
+pub(crate) enum CodingWay {
+    Change,
+    Recovery,
 }
-pub(crate) fn llm_scripts() -> serde_json::Value {
+
+impl CodingWay {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Change => "change",
+            Self::Recovery => "recover",
+        }
+    }
+
+    const fn offer(self) -> &'static str {
+        match self {
+            Self::Change => "Change · Golden coding in flight",
+            Self::Recovery => "Recover a write · Golden coding in flight",
+        }
+    }
+}
+
+pub(crate) fn person(root: Fd, way: CodingWay) -> Person {
+    let mut steps = stories::playground::enter();
+    let account_after = u32::try_from(steps.len()).expect("playground entry steps");
+    // Account setup leaves NewChat. Return after adding the deployment account.
+    steps.push(Step::Go { address: Address::NewChat });
+    stories::playground::csv(&mut steps);
+    steps.extend(new_chat(b"Golden coding"));
+    stories::playground::accept(&mut steps, way.offer().as_bytes(), REPLY_WITHIN);
+    steps.push(see(b"You accepted "));
+    Person::welcome(root, steps.into_boxed_slice()).with_browser().with_account_after(account_after)
+}
+pub(crate) fn llm_scripts(way: CodingWay) -> serde_json::Value {
     let mut scripts: serde_json::Value =
         serde_json::from_slice(temper_playground::stories::A.llm).expect("story A scripts");
     scripts["pace"]["reply_ms"] = 0.into();
     let mut model = scripts["models"][0].clone();
     model["name"] = "fake-key".into();
     scripts["models"].as_array_mut().expect("models").push(model);
-    let mut coding = scripts["asked"][0].clone();
-    coding["cue"] = "Golden coding".into();
-    coding["turns"][0]["lines"][0]["text"] = "A second change is running.".into();
-    coding["turns"][0]["lines"][1]["arguments"]["batch"][0]["spec"]["words"] = "Golden coding in flight".into();
-    coding["turns"].as_array_mut().expect("turns").truncate(2);
-    scripts["asked"].as_array_mut().expect("asked").push(coding);
+    scripts["cued"].as_array_mut().expect("cued").push(serde_json::json!({
+        "cue":"## Task\n\nGolden coding\n[Report: at most ",
+        "turns":[
+            {"lines":[{"call":"deliver","arguments":{"fields":{"way":way.name(),"title":"Golden coding in flight","body":"Hold work after its first read."}}}],"finish":"tool_calls","tokens":16},
+            {"lines":[{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2}
+        ]
+    }));
     scripts["cued"].as_array_mut().expect("cued").push(serde_json::json!({
         "cue":"## Task\n\nGolden coding in flight",
         "turns":[
@@ -144,7 +178,7 @@ pub(crate) fn llm_scripts() -> serde_json::Value {
 }
 
 pub(crate) fn llm_peer() -> skein_fake_peers::llm::Peer {
-    let bytes = serde_json::to_vec(&llm_scripts()).expect("golden scripts");
+    let bytes = serde_json::to_vec(&llm_scripts(CodingWay::Change)).expect("golden scripts");
     let document = temper_fake::llm::Document::decode(&bytes).expect("golden LLM document");
     temper_fake::llm::peer(temper_fake::llm::configuration(
         &document,
@@ -237,7 +271,7 @@ impl Judge {
             && !self.checked
             && service.service.wait_state().engine.is_some_and(|state| state.mark_durable)
         {
-            assert_history(&self.store.borrow())?;
+            assert_history(&self.store.borrow(), RETAINED_CSV_COMMIT)?;
             restart_history(&self.store.borrow())?;
             for proc in others.iter_mut() {
                 if let Proc::Other(HarnessProcess::Calls(caller)) = proc {
@@ -251,7 +285,13 @@ impl Judge {
         }
         let complete = !self.stopped
             && match self.opening {
-                Opening::Make => self.coding_in_flight() && self.forge.forge_complete(),
+                Opening::Make => {
+                    self.coding_in_flight()
+                        && self.forge.forge_complete()
+                        && others
+                            .iter()
+                            .any(|proc| matches!(proc, Proc::Peer(peer) if peer.is_held(stories::STOP_HOLD)))
+                }
                 Opening::Read => {
                     if !self.stopped
                         && let Some(end) = service.service.end()
@@ -319,7 +359,7 @@ impl skein_world::Referee<Proc> for Judge {
     }
 }
 
-fn assert_history(store: &Store) -> Result<(), String> {
+fn assert_history(store: &Store, commit: [u8; 32]) -> Result<(), String> {
     match (&(store.installation), &(Some([9; 16]))) {
         (left, right) if left != right => {
             let finding = String::from("floor installation id");
@@ -409,8 +449,6 @@ fn assert_history(store: &Store) -> Result<(), String> {
     if !(rule.sets.is_empty()) {
         return Err(String::from("kept landing rule names no set"));
     }
-    let commit =
-        [29, 11, 20, 228, 219, 1, 143, 237, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     if !(rows.values().any(|row| matches!(row, Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::Landed { task: 2, commit: kept } if *kept == commit)))) { return Err(String::from("landing marker")); }
     if !(rows.values().any(|row| matches!(row, Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::LandingLog(log) if log.landings.iter().any(|landing| landing.commit == commit && landing.branch.as_ref() == b"main" && landing.changes.iter().any(|change| change.task == 2 && change.pull == Some(1))))))) { return Err(String::from("landing recorded")); }
     if !(rows.values().any(|row| matches!(row, Row::Core(Record::Core(CoreRecord::Terminal(end))) if end.task == 7 && end.attempt == 6 && end.end == tasks::End::Recheck))) { return Err(String::from("stopped coding attempt crossed")); }
@@ -500,10 +538,7 @@ pub fn make(directory: &Path) {
         }
         world.spawn_restartable(programs::service_roots(), programs::service::<Golden>);
         world.spawn_root(skein_sim::Handle::new(client.raw()), |root| {
-            Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
-                Person::welcome(root, person_steps()).with_account_after(7),
-                None,
-            ))))
+            Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(person(root, CodingWay::Change), None))))
         });
         world.spawn(|| Proc::Peer(Box::new(SignalHost::new(llm_peer(), None))));
         world.spawn(|| Proc::Forge(Box::new(SignalHost::new(start.fakes.peer, None))));
@@ -512,7 +547,8 @@ pub fn make(directory: &Path) {
     let Proc::Service(service) = &outcome.procs[0] else { panic!("service first") };
     assert!(service.service.is_empty(), "settled service stop");
     assert!(store.borrow().pending.is_empty(), "no pending commits at stop");
-    assert_history(&store.borrow()).expect("golden history");
+    let main = stories::playground::outcome(&start.fakes.forge).main;
+    assert_history(&store.borrow(), skein_fake_forge_domain::commit_bytes(main)).expect("golden history");
     files::export(&mut outcome.machine.0.borrow_mut(), directory, &start.deployment);
     world::lower_store(None);
 }

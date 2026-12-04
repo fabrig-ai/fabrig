@@ -97,7 +97,7 @@ fn recorded_stock_ways_follow_the_same_stops_as_templates() {
     let room = Room::new();
     for (way, start, agents, reviews) in [
         (
-            b"hand-it-over".as_slice(),
+            b"change".as_slice(),
             Start::Chat,
             &[(Step::Produce, b"change".as_slice()), (Step::Repair, b"change"), (Step::Resolve, b"change")][..],
             1,
@@ -378,7 +378,7 @@ fn a_milestone_branch_repeats_through_the_goals_landing_into_it() {
 
 #[test]
 fn starts_that_are_not_gatherings_have_no_repeated_stops() {
-    assert_eq!(offered_path(&stock(b"hand-it-over"), floor(), STOPS).gathered, None);
+    assert_eq!(offered_path(&stock(b"change"), floor(), STOPS).gathered, None);
     for start in [Start::Chat, Start::Goal { charter: GOAL, design: false, close_out: false }] {
         assert_eq!(derive(&Inputs { start, ..floor() }).gathered, None);
     }

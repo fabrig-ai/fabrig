@@ -113,6 +113,7 @@ fn configured(verification_bound_ms: u64, wait: temper_engine_domain_forge_chang
                 },
             )),
             kinds: true,
+            follow_ways: true,
             // A role's follow inherits its owner's grant to dispatch the follow check.
             workflow_dispatch: true,
             tier: Some(tier_runs::Tier::default()),
@@ -220,7 +221,7 @@ fn world_with_wait(
         target: s::FollowTarget { repository: TARGET, branch: b"main".as_slice().into() },
         owner,
         start: s::FollowStart::Owner,
-        producer: None,
+        way: None,
         check: s::FollowCheck {
             workflow: b"test.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),
@@ -303,6 +304,7 @@ fn land(world: &mut World) -> (u64, Commit) {
         engine::Parts::none(),
     );
     world.send(event);
+    crate::forge_routes::follow_changes::pass_review(world, change);
     until(world, "port landed", |world| {
         matches!(tier_runs::change_state(world, change), temper_engine_domain_forge_change::State::Landed { .. })
     });

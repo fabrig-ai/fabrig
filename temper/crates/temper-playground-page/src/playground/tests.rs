@@ -107,7 +107,7 @@ fn story_a_has_its_own_description() {
     let (_, description) = STORIES.iter().find(|(name, _)| *name == "a").expect("story a");
     assert_eq!(
         *description,
-        "Try the playground, then ask the three suggested requests: the CSV export is delegated, pushed, passed by CI and landed on main; the dark theme and the empty search are answered in text."
+        "Try the playground, then ask the three suggested requests: accept the CSV export offer to have the change pushed, reviewed, checked by CI and landed on main; the dark theme and the empty search are answered in text."
     );
 }
 

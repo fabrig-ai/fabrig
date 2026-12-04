@@ -10,7 +10,7 @@ pub(super) fn read(
     by: Filer,
     row: &forge::Finding,
     caller: Option<&jig_domain_contract::ops::RunContext>,
-    available: Option<u64>,
+    available: temper_engine_domain_reporting::outlook::Funds,
 ) -> Box<[u8]> {
     let repairs = match domain.forge.project_repairs(row.project) {
         Ok(repairs) => repairs,
@@ -39,7 +39,7 @@ fn repair(
             return;
         }
         if repair.cancelled {
-            append(text, b"ask first, after goal ");
+            append(text, b"ask first, after task ");
             number(text, repair.goal);
             append(text, b" was cancelled");
             return;

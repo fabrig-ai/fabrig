@@ -3,10 +3,6 @@
 2026-11-19. Where the tree's code lags or departs from [gallery.md](gallery.md).
 
 
-- **Not yet:** 2: `work` and `work-drafts` hold no landed draft
-  [in flight: change 664].
-
-
 - **Departs:** 3: the gallery's tests exceed their 1 CPU s budget:
   `cargo test -p temper-client-gallery-tool --lib`, serial, measured
   2.644 CPU s. The overrun lies in `each_state_holds_what_its_name_says`
@@ -37,12 +33,8 @@
   record; `tell-area` and `tell-page` add to it too, with no CPU figure
   on record.
 
-Section 2 holds what reaches a person, by plan `ui-reaches`: those five
-states and
-`start-goal-draft`'s "When it needs you", each with its row of
-`each_state_holds_what_its_name_says`; that row checks
-`start-goal-draft`'s "As the project says" is offered, not that it is
-chosen.
+Section 2 holds the five states that reach a person, by plan `ui-reaches`,
+each with its row of `each_state_holds_what_its_name_says`.
 
 - **Not yet:** 2: `accounts-try-stopped` and the trial's own `welcome-ready-*`
   samples (starting, answering, answered, stopped-starting, stopped-answering,

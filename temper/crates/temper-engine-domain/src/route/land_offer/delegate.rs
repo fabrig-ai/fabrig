@@ -7,11 +7,12 @@ use jig_domain_contract::{
     requests::{self, ApplicationScope, PartyIntent},
 };
 use skein_lib::{Decimal, List, Queue, bytes};
-use temper_engine_domain_ways::{
-    WorkValues,
-    work::{bounded_text, party, tool_refusal_words},
+use temper_engine_domain_ways::work::{
+    accept::{DelegateExit, delegate_start, offer_inputs},
+    bounded_text,
+    offers::{StartExecutor, recipe_executor},
+    party, tool_refusal_words,
 };
-use temper_protocol_temper_dir::{Command, Take};
 
 #[expect(clippy::too_many_arguments, reason = "the accept envelope and the checked exit meet at the application part")]
 pub(super) fn start(
@@ -22,7 +23,7 @@ pub(super) fn start(
     call: forge::AcceptOffer,
     offer: &forge::HandedOffer,
     after: Option<u64>,
-    exit: work::DelegateExit,
+    exit: DelegateExit,
     creating: Option<&work::CreatingOffer>,
     out: &mut Queue<forge::Request>,
 ) {
@@ -60,49 +61,20 @@ fn prepare(
     call: forge::AcceptOffer,
     offer: &forge::HandedOffer,
     after: Option<u64>,
-    exit: work::DelegateExit,
+    exit: DelegateExit,
     creating: Option<&work::CreatingOffer>,
 ) -> Result<(people::Member, Option<skein_forge::api::Commit>), forge::ApplicationOutcome> {
     let recipe = exit.resolved.recipes.named(&exit.resolved.start).expect("the resolution includes its start recipe");
-    let command = match recipe.template.executor {
-        tasks::RecipeExecutor::Procedure { connector, code }
-            if connector == domain.config.forge_connector && code == super::forge_route::CHANGE_CODE =>
-        {
-            Command::Change
-        }
-        tasks::RecipeExecutor::Agent(_) => Command::Goal,
-        tasks::RecipeExecutor::Procedure { .. } | tasks::RecipeExecutor::Person(_) => {
-            return Err(refused(call, forge::LandRefusal::DelegateNotAccepted));
-        }
-    };
+    let executor = recipe_executor(recipe, domain.config.forge_connector, super::forge_route::CHANGE_CODE);
+    if executor == StartExecutor::Gathering {
+        return Err(refused(call, forge::LandRefusal::DelegateNotAccepted));
+    }
     let repository = domain
         .forge
         .repository_tag(call.project, offer.repository)
         .ok_or(forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown))?;
-    let words = if exit.takes.contains(&Take::Words) {
-        bytes::concat(&[&offer.offer.title, b"\n\n", &offer.offer.body])
-    } else {
-        offer.offer.title.clone()
-    };
-    let budget = match call.budget {
-        forge::OpenBudget::Amount(amount) => tasks::TemplateBudget::Amount(amount),
-        forge::OpenBudget::AsAllowed => tasks::TemplateBudget::AsAllowed { cap: None },
-    };
-    let start = crate::StartWork {
-        project: call.project,
-        command,
-        way: None,
-        words,
-        repository: None,
-        milestone: None,
-        after: match after {
-            Some(task) => Box::new([task]),
-            None => Box::new([]),
-        },
-        values: WorkValues { budget: Some(budget), ..WorkValues::EMPTY },
-        llm: None,
-    };
-    let mut documents = if exit.takes.contains(&Take::Documents) { offer.offer.documents } else { None };
+    let (words, mut documents) = offer_inputs(&offer.offer, &exit.takes);
+    let start = delegate_start(call, words, after);
     let work::Member { mut delegate, symbols, .. } = match work::delegate_exit_member(
         domain,
         env.wall,
@@ -116,7 +88,7 @@ fn prepare(
         Ok(member) => member,
         Err(why) => return Err(refusal(why)),
     };
-    if command == Command::Change
+    if executor == StartExecutor::Change
         && let Some(commit) = documents.take()
     {
         let mut parameters = List::uncapped();

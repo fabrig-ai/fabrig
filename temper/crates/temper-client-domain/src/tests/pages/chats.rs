@@ -3,6 +3,7 @@ use crate::ChatsFilter;
 use crate::pages::{Request, chats::Chats};
 use jig_client::{Event, Readable, Readout, Told, Watchable, contract::*};
 use skein_lib::{List, Queue};
+use temper_client_protocol_wire::{self as wire, v1 as w};
 const FIRST: u64 = 1;
 const OUTPUTS: u32 = 16;
 const CURSOR_BYTES: u32 = 8;
@@ -18,13 +19,17 @@ const CREATED_TASKS: u32 = 1;
 
 pub(super) struct Page {
     root: crate::Domain,
+    limits: crate::Limits,
     pub(super) pages: crate::pages::Pages,
     pub(super) out: Queue<Request>,
 }
 
 impl Page {
     pub(super) fn new(me: Me, address: crate::Address) -> Self {
-        let limits = fixtures::limits();
+        Self::with_limits(me, address, fixtures::limits())
+    }
+
+    fn with_limits(me: Me, address: crate::Address, limits: crate::Limits) -> Self {
         let mut root = crate::unlinked(&limits, fixtures::SEED);
         let watch = fixtures::start(&mut root, List::with_capacity(0));
         crate::step(
@@ -37,7 +42,7 @@ impl Page {
             },
             &mut Queue::uncapped(),
         );
-        let mut page = Self { root, pages: crate::pages::Pages::new(), out: Queue::uncapped() };
+        let mut page = Self { root, limits, pages: crate::pages::Pages::new(), out: Queue::uncapped() };
         crate::pages::project_changed(&mut page.pages, page.root.client());
         page.event(crate::pages::Event::Went { address });
         while page.out.pop().is_some() {}
@@ -45,13 +50,7 @@ impl Page {
     }
 
     fn event(&mut self, event: crate::pages::Event) {
-        crate::pages::step(
-            &mut self.pages,
-            &fixtures::env(&fixtures::limits()),
-            self.root.client(),
-            event,
-            &mut self.out,
-        );
+        crate::pages::step(&mut self.pages, &fixtures::env(&self.limits), self.root.client(), event, &mut self.out);
     }
 
     pub(super) fn act(&mut self, act: crate::pages::Act) {
@@ -145,13 +144,11 @@ fn asking_composer_accepts_more_than_a_cue() {
 }
 
 #[test]
-fn ask_and_new_chat_start_their_template_and_open_the_chat() {
+fn ask_starts_its_template_and_opens_the_chat() {
     use crate::{Address, pages::Act};
     for (me, charter, address, words) in [
         (asking_me(), ASKING, Address::Ask { project: fixtures::PROJECT }, b"My workflow".as_slice()),
         (asking_me(), ASKING, Address::Home { project: fixtures::PROJECT }, b"My workflow"),
-        (asking_me(), 1, Address::NewChat { draft: false }, b"My workflow"),
-        (drafting_me(), 12, Address::NewChat { draft: true }, b"My workflow\n\nWrite this up as a draft beside us."),
     ] {
         let mut page = Page::new(me, address);
         page.words(b"My workflow");
@@ -177,12 +174,7 @@ fn ask_and_new_chat_start_their_template_and_open_the_chat() {
             },
         });
         let address = Address::Chat { task: fixtures::acts::TASK };
-        let expected = if let Address::NewChat { .. } = page.pages.address() {
-            Request::Replace { address }
-        } else {
-            Request::Show { address }
-        };
-        assert_eq!(page.out.pop(), Some(expected));
+        assert_eq!(page.out.pop(), Some(Request::Show { address }));
         assert!(page.out.is_empty());
         assert!(page.pages.chats().expect("chats").start.is_none());
     }
@@ -194,6 +186,11 @@ fn ask_and_new_chat_start_their_template_and_open_the_chat() {
 
 fn answer_start(page: &mut Page) {
     let key = page.pages.chats().expect("chats").start.expect("pending start");
+    if let Some(Request::Client(Event::Send { request: jig_client::Ask::Family { .. }, .. })) = page.out.iter().next() {
+        answer_copy(page, key, made_copy());
+        page.event(crate::pages::Event::Went { address: crate::Address::Chat { task: fixtures::acts::TASK } });
+        return;
+    }
     let mut tasks = List::with_capacity(CREATED_TASKS);
     tasks.push(fixtures::acts::TASK).unwrap();
     page.event(crate::pages::Event::Told {
@@ -211,10 +208,9 @@ fn answer_start(page: &mut Page) {
 fn a_chat_started_by_sending_opens_asking_for_its_composer() {
     use crate::{Address, pages::Act};
     for (address, act) in [
-        (Address::NewChat { draft: false }, Some(Act::StartChat)),
-        (Address::NewChat { draft: true }, Some(Act::StartChat)),
+        (Address::NewChat, Some(Act::StartChat)),
         (Address::Ask { project: fixtures::PROJECT }, Some(Act::StartChat)),
-        (Address::NewChat { draft: false }, None),
+        (Address::NewChat, None),
     ] {
         let mut page = Page::new(asking_me(), address.clone());
         if let Some(act) = act {
@@ -234,7 +230,7 @@ fn a_chat_opened_otherwise_asks_for_nothing() {
     let address = Address::Chat { task: fixtures::acts::TASK };
     let direct = Page::new(asking_me(), address.clone());
     assert_eq!(direct.pages.chat().expect("chat").composer_focus, 0);
-    let mut page = Page::new(asking_me(), Address::NewChat { draft: false });
+    let mut page = Page::new(asking_me(), Address::NewChat);
     page.words(b"Hello");
     page.act(Act::StartChat);
     answer_start(&mut page);
@@ -337,35 +333,104 @@ fn a_start_from_ask_keeps_its_templates_models() {
         }
     }
 }
-#[test]
-fn starting_a_chat_sends_the_chat_template_filled_once() {
-    let limits = fixtures::limits();
-    let me = fixtures::chats::me();
-    let mut chats = Chats::new(FIRST);
-    let mut out = Queue::with_capacity(OUTPUTS);
-    let mut serial = SERIAL;
-    chats.write(Box::from(*b"Hello"), &limits);
-    chats.start(
-        &fixtures::env(&limits),
-        Some(&me),
-        Some(fixtures::PROJECT),
-        &crate::pages::choice::Draft::default(),
-        false,
-        &mut serial,
-        &mut out,
-    );
-    chats.start(
-        &fixtures::env(&limits),
-        Some(&me),
-        Some(fixtures::PROJECT),
-        &crate::pages::choice::Draft::default(),
-        false,
-        &mut serial,
-        &mut out,
-    );
-    let expected = jig_client::shapes::chat(&me, fixtures::PROJECT, fixtures::acts::text(b"Hello")).expect("template");
-    assert_eq!(fixtures::acts::sent(&mut out).as_ref(), [expected]);
+fn sent_copy(page: &mut Page) -> (jig_client::Key, w::StartChat) {
+    let Some(Request::Client(Event::Send {
+        key,
+        name: None,
+        request: jig_client::Ask::Family { scope: Scope::Project(project), record },
+    })) = page.out.pop()
+    else {
+        panic!("one keyed family start")
+    };
+    assert_eq!(project, fixtures::PROJECT);
+    assert_eq!((record.family, record.version), (wire::FORGE, wire::CLIENT_VERSION));
+    let w::Request::StartChat(start) = wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request else {
+        panic!("StartChat")
+    };
+    assert!(page.out.is_empty(), "no second start or Jig Create");
+    (key, start)
 }
+
+fn made_copy() -> w::Outcome {
+    w::Outcome::Started(w::Started {
+        task: fixtures::acts::TASK,
+        way: b"chat".as_slice().into(),
+        source: b"stock".as_slice().into(),
+        ignored: List::with_capacity(0),
+    })
+}
+
+fn answer_copy(page: &mut Page, key: jig_client::Key, outcome: w::Outcome) {
+    page.event(crate::pages::Event::Told {
+        told: Told::Answered {
+            key,
+            outcome: jig_client::Outcome::Answered(jig_client::Answered::Family(jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::answer(&w::Answer { outcome }),
+            })),
+        },
+    });
+}
+
+#[test]
+fn new_chat_starts_one_copy_and_opens_it() {
+    use crate::{Address, pages::Act};
+    let mut page = Page::new(fixtures::chats::me(), Address::NewChat);
+    page.words(b"Fix the README");
+    for _ in 0..PRESSES {
+        page.act(Act::StartChat);
+    }
+    let (key, start) = sent_copy(&mut page);
+    assert_eq!(key.asker, crate::owner::Owner::Pages.asker());
+    assert_eq!(page.pages.chats().unwrap().start, Some(key));
+    assert_eq!(
+        start,
+        w::StartChat {
+            project: fixtures::PROJECT,
+            words: b"Fix the README".as_slice().into(),
+            budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })),
+            deadline: None,
+            llm: None,
+            after: List::with_capacity(0),
+        }
+    );
+    answer_copy(
+        &mut page,
+        key,
+        w::Outcome::Started(w::Started {
+            task: 9,
+            way: b"chat".as_slice().into(),
+            source: b"stock".as_slice().into(),
+            ignored: List::with_capacity(0),
+        }),
+    );
+    let address = Address::Chat { task: 9 };
+    assert_eq!(page.out.pop(), Some(Request::Replace { address: address.clone() }));
+    assert!(page.out.is_empty());
+    page.event(crate::pages::Event::Went { address });
+    assert_eq!(page.pages.chat().unwrap().task, 9);
+    assert_eq!(page.pages.chat().unwrap().mode, crate::pages::chat::document::Mode::Chat);
+    assert!(!page.pages.chat().unwrap().writing);
+}
+
+#[test]
+fn chat_watches_for_a_copy_without_the_launchpad() {
+    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
+    page.event(crate::pages::Event::Went { address: crate::Address::Chat { task: 19 } });
+    let mut found = 0_u32;
+    for request in &page.out {
+        if let Request::Client(Event::Watch { subject: Watchable::Family { record, .. }, .. }) = request
+            && let Some(w::Watching { watch: w::Watch::Copy(subject) }) =
+                wire::decode_watching(&record.bytes, &w::CEILINGS)
+        {
+            found = found.checked_add(1).unwrap();
+            assert_eq!(subject, w::CopySubject { task: 19 });
+        }
+    }
+    assert_eq!(found, 1, "one copy watch");
+}
+
 #[test]
 fn chats_wait_for_me_to_name_the_party_and_template_label() {
     use jig_client::{Down, Link, UnlinkedRequest, Up};
@@ -491,21 +556,13 @@ fn closed_chats_are_read_a_page_at_a_time() {
 }
 #[test]
 fn starting_a_chat_waits_for_the_first_words() {
-    let limits = fixtures::limits();
-    let me = fixtures::chats::me();
-    let mut chats = Chats::new(FIRST);
-    let mut out = Queue::with_capacity(OUTPUTS);
-    let mut serial = SERIAL;
-    chats.start(
-        &fixtures::env(&limits),
-        Some(&me),
-        Some(fixtures::PROJECT),
-        &crate::pages::choice::Draft::default(),
-        false,
-        &mut serial,
-        &mut out,
-    );
-    assert_eq!(fixtures::acts::sent(&mut out).len(), 0);
+    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
+    for words in [b"".as_slice(), b" \t\n"] {
+        page.words(words);
+        page.act(crate::pages::Act::StartChat);
+        assert!(page.out.is_empty());
+        assert!(page.pages.chats().unwrap().start.is_none());
+    }
 }
 #[test]
 fn a_started_chat_opens_its_conversation_activity() {}
@@ -525,20 +582,26 @@ fn suggestions_keep_the_cue_bound_when_receiving_grows() {
         let mut out = Queue::with_capacity(OUTPUTS);
         let mut serial = SERIAL;
         chats.suggest(
-            &fixtures::env(&limits),
-            Some(&me),
-            Some(fixtures::PROJECT),
+            &limits,
+            &me,
+            fixtures::PROJECT,
             &words,
             &crate::pages::choice::Draft::default(),
             &mut serial,
             &mut out,
         );
-        let sent = fixtures::acts::sent(&mut out);
-        assert_eq!(sent.len(), usize::from(length == bound), "length={length}");
         if length == bound {
-            let words = Text::new(words, temper_client_protocol_wire::CUE_BYTES).unwrap();
-            assert_eq!(sent.as_ref(), [jig_client::shapes::chat(&me, fixtures::PROJECT, words).unwrap()]);
+            let Some(Request::Client(Event::Send { request: jig_client::Ask::Family { record, .. }, .. })) = out.pop()
+            else {
+                panic!("cue at its bound starts a copy")
+            };
+            let w::Request::StartChat(start) = wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request
+            else {
+                panic!("StartChat")
+            };
+            assert_eq!(start.words, words);
         }
+        assert!(out.is_empty(), "length={length}");
     }
 }
 
@@ -561,7 +624,7 @@ fn new_chat_and_filter_moves_keep_the_draft_and_the_closed_page() {
         &mut pages,
         &fixtures::env(&limits),
         root.client(),
-        Event::Went { address: crate::Address::NewChat { draft: false } },
+        Event::Went { address: crate::Address::NewChat },
         &mut out,
     );
     while out.pop().is_some() {}
@@ -598,11 +661,11 @@ fn new_chat_and_filter_moves_keep_the_draft_and_the_closed_page() {
     assert!(out.is_empty());
     for (address, filter) in [
         (crate::Address::Chats { filter: Filter::Live }, Filter::Live),
-        (crate::Address::NewChat { draft: false }, Filter::Live),
+        (crate::Address::NewChat, Filter::Live),
         (crate::Address::Chats { filter: Filter::Closed }, Filter::Closed),
-        (crate::Address::NewChat { draft: false }, Filter::Closed),
+        (crate::Address::NewChat, Filter::Closed),
         (crate::Address::Chats { filter: Filter::All }, Filter::All),
-        (crate::Address::NewChat { draft: false }, Filter::All),
+        (crate::Address::NewChat, Filter::All),
     ] {
         pages::step(
             &mut pages,
@@ -715,6 +778,9 @@ pub(super) fn chat_line() -> TaskLine {
     let budget = details.budget.clone();
     TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip: task.chip,
         project: fixtures::PROJECT,
         requester: Requester::Person(fixtures::PARTY),
@@ -1039,21 +1105,12 @@ fn an_ending_chat_refreshes_the_first_closed_page_and_remains_listed() {
 
 #[test]
 fn a_suggestion_replaces_new_chat_with_its_conversation() {
-    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat { draft: false });
+    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
     page.pages.suggest(&fixtures::env(&fixtures::limits()), page.root.client(), b"My suggestion", &mut page.out);
-    let task = page.task();
-    assert_eq!(task.spec.words.bytes(), b"My suggestion");
-    let key = page.pages.chats().expect("chats").start.expect("pending suggestion");
-    let mut tasks = List::with_capacity(CREATED_TASKS);
-    tasks.push(fixtures::acts::TASK).unwrap();
-    page.event(crate::pages::Event::Told {
-        told: Told::Answered {
-            key,
-            outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Done(Outcome::Made {
-                what: Made::Tasks { tasks },
-            }))),
-        },
-    });
+    let (key, start) = sent_copy(&mut page);
+    assert_eq!(start.words.as_ref(), b"My suggestion");
+    assert_eq!(page.pages.chats().unwrap().start, Some(key));
+    answer_copy(&mut page, key, made_copy());
     assert_eq!(page.out.pop(), Some(Request::Replace { address: crate::Address::Chat { task: fixtures::acts::TASK } }));
 }
 
@@ -1152,28 +1209,6 @@ fn settings_selects_the_newest_open_asking_chat() {
     }
 }
 
-fn start_answer(page: &mut Page) {
-    let key = page.pages.chats().unwrap().start.unwrap();
-    let mut tasks = List::with_capacity(1);
-    tasks.push(fixtures::acts::TASK).unwrap();
-    page.event(crate::pages::Event::Told {
-        told: Told::Answered {
-            key,
-            outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Done(Outcome::Made {
-                what: Made::Tasks { tasks },
-            }))),
-        },
-    });
-    while page.out.pop().is_some() {}
-    page.event(crate::pages::Event::Went { address: crate::Address::Chat { task: fixtures::acts::TASK } });
-}
-#[test]
-fn the_first_message_carries_the_words() {
-    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat { draft: true });
-    page.words(b"A way to work");
-    page.act(crate::pages::Act::StartChat);
-    assert_eq!(page.task().spec.words.bytes(), b"A way to work\n\nWrite this up as a draft beside us.");
-}
 #[test]
 fn asking_how_sends_once_without_touching_the_composer() {
     use crate::{Address, pages::Act};
@@ -1222,7 +1257,7 @@ fn asking_how_keeps_start_guards_and_refusals() {
     use crate::{Address, pages::Act};
     for (me, address) in [
         (fixtures::chats::me(), Address::Ask { project: fixtures::PROJECT }),
-        (asking_me(), Address::NewChat { draft: false }),
+        (asking_me(), Address::NewChat),
         (asking_me(), Address::Home { project: fixtures::PROJECT }),
     ] {
         let mut page = Page::new(me, address);
@@ -1261,40 +1296,14 @@ fn asking_how_keeps_start_guards_and_refusals() {
 }
 
 #[test]
-fn the_chat_opens_in_split() {
-    for (me, charter) in [(fixtures::chats::me(), 1), (drafting_me(), 12)] {
-        let mut page = Page::new(me, crate::Address::NewChat { draft: true });
-        page.words(b"Draft");
-        page.act(crate::pages::Act::StartChat);
-        assert_eq!(page.task().executor, Executor::Agent { charter });
-        start_answer(&mut page);
-        let chat = page.pages.chat().unwrap();
-        assert_eq!(chat.mode, crate::pages::chat::document::Mode::Split);
-        assert!(chat.writing);
-    }
-}
-#[test]
-fn a_new_chat_with_no_draft_opens_in_chat() {
-    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat { draft: false });
-    page.words(b"Chat");
-    page.act(crate::pages::Act::StartChat);
-    assert_eq!(page.task().spec.words.bytes(), b"Chat");
-    start_answer(&mut page);
-    assert_eq!(page.pages.chat().unwrap().mode, crate::pages::chat::document::Mode::Chat);
-    assert!(!page.pages.chat().unwrap().writing);
-}
-#[test]
-fn moving_to_a_draft_keeps_the_words() {
-    let mut page = Page::new(fixtures::chats::me(), crate::Address::Chats { filter: ChatsFilter::Live });
+fn moving_between_new_chat_and_the_list_keeps_the_start() {
+    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
     page.words(b"Kept words");
     page.act(crate::pages::Act::StartChat);
     let key = page.pages.chats().unwrap().start;
+    assert!(key.is_some());
     let handles = (page.pages.chats().unwrap().live, page.pages.chats().unwrap().closed);
-    for address in [
-        crate::Address::NewChat { draft: false },
-        crate::Address::NewChat { draft: true },
-        crate::Address::Chats { filter: ChatsFilter::All },
-    ] {
+    for address in [crate::Address::Chats { filter: ChatsFilter::All }, crate::Address::NewChat] {
         page.event(crate::pages::Event::Went { address });
         let chats = page.pages.chats().unwrap();
         assert_eq!(chats.words.as_ref(), b"Kept words");
@@ -1304,65 +1313,25 @@ fn moving_to_a_draft_keeps_the_words() {
 }
 #[test]
 fn a_suggested_request_takes_no_draft() {
-    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat { draft: true });
+    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
     page.pages.suggest(&fixtures::env(&fixtures::limits()), page.root.client(), b"Suggestion", &mut page.out);
-    assert_eq!(page.task().spec.words.bytes(), b"Suggestion");
-    start_answer(&mut page);
-    assert_eq!(page.pages.chat().unwrap().mode, crate::pages::chat::document::Mode::Chat);
-    assert!(!page.pages.chat().unwrap().writing);
+    let (key, start) = sent_copy(&mut page);
+    assert_eq!(start.words.as_ref(), b"Suggestion");
+    answer_copy(&mut page, key, made_copy());
+    let address = crate::Address::Chat { task: fixtures::acts::TASK };
+    assert_eq!(page.out.pop(), Some(Request::Replace { address: address.clone() }));
+    page.event(crate::pages::Event::Went { address });
+    let chat = page.pages.chat().unwrap();
+    assert_eq!(chat.mode, crate::pages::chat::document::Mode::Chat);
+    assert!(!chat.writing);
+    assert!(chat.draft.is_none());
 }
-#[test]
-fn a_drafts_first_message_bounds_only_what_was_typed() {
-    let words = super::composer::words(super::composer::BOUND + 1);
-    let (mut chats, me, mut limits, mut out) = composer_chats(words.clone());
-    chats.start(
-        &fixtures::env(&limits),
-        Some(&me),
-        Some(fixtures::PROJECT),
-        &crate::pages::choice::Draft::default(),
-        true,
-        &mut { SERIAL },
-        &mut out,
-    );
-    assert!(chats.start.is_none());
-    assert!(fixtures::acts::sent(&mut out).is_empty());
-    assert_eq!(chats.words, words);
-    // The instruction is appended even when the typed words fill long_text.
-    limits.client.domain.long_text = super::composer::BOUND;
-    let words = super::composer::words(super::composer::BOUND);
-    chats.write(words.clone(), &limits);
-    chats.start(
-        &fixtures::env(&limits),
-        Some(&me),
-        Some(fixtures::PROJECT),
-        &crate::pages::choice::Draft::default(),
-        true,
-        &mut { SERIAL },
-        &mut out,
-    );
-    let sent = fixtures::acts::sent(&mut out);
-    let [Ask::Create { tasks, .. }] = sent.as_ref() else { panic!("one chat") };
-    let sent = tasks.get(0).unwrap().spec.words.bytes();
-    let bound = usize::try_from(super::composer::BOUND).unwrap();
-    assert_eq!(sent.get(..bound), Some(&*words));
-    assert_eq!(sent.get(bound..), Some(b"\n\nWrite this up as a draft beside us.".as_slice()));
-}
-
-#[test]
-fn adding_a_draft_replaces_the_new_chat_address() {
-    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat { draft: false });
-    let address = crate::Address::NewChat { draft: true };
-    page.act(crate::pages::Act::Go { address: address.clone() });
-    assert_eq!(page.out.pop(), Some(Request::Replace { address }));
-    assert!(page.out.is_empty());
-}
-
 #[test]
 fn opening_and_filtering_chats_read_no_notes() {
-    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat { draft: false });
+    let mut page = Page::new(fixtures::chats::me(), crate::Address::NewChat);
     page.event(crate::pages::Event::Went { address: crate::Address::Chats { filter: ChatsFilter::All } });
     assert!(page.out.is_empty(), "the same rows carry their documents");
-    page.event(crate::pages::Event::Went { address: crate::Address::Chats { filter: ChatsFilter::Drafts } });
+    page.event(crate::pages::Event::Went { address: crate::Address::Chats { filter: ChatsFilter::Live } });
     assert!(page.out.is_empty(), "filtering has no read");
 }
 
@@ -1535,67 +1504,44 @@ fn goal_chips_cover_only_the_newest_rows_across_both_lists() {
     assert_eq!(watched.unwrap().as_slice(), [120, 110], "newest chat, then lower-numbered tie");
 }
 
-fn composer_chats(words: Box<[u8]>) -> (Chats, Me, crate::Limits, Queue<Request>) {
-    let limits = super::composer::limits();
+fn long_composer() -> Page {
     let mut me = fixtures::chats::me();
     me.words_bytes = super::composer::BOUND;
-    let mut chats = Chats::new(FIRST);
-    chats.write(words, &limits);
-    (chats, me, limits, Queue::uncapped())
+    Page::with_limits(me, crate::Address::NewChat, super::composer::limits())
 }
-fn composer_start(chats: &mut Chats, me: &Me, limits: &crate::Limits, out: &mut Queue<Request>) {
-    chats.start(
-        &fixtures::env(limits),
-        Some(me),
-        Some(fixtures::PROJECT),
-        &crate::pages::choice::Draft::default(),
-        false,
-        &mut { SERIAL },
-        out,
-    );
-}
+
 #[test]
 fn a_kilobyte_pasted_is_sent_whole() {
     let words = super::composer::words(super::composer::BOUND);
-    let (mut chats, me, limits, mut out) = composer_chats(words.clone());
-    assert_eq!(chats.words, words);
-    composer_start(&mut chats, &me, &limits, &mut out);
-    assert_eq!(
-        fixtures::acts::sent(&mut out).as_ref(),
-        [jig_client::shapes::chat(&me, fixtures::PROJECT, Text::new(words, super::composer::HOLD).unwrap()).unwrap()]
-    );
-    let key = chats.start.unwrap();
-    let tasks = List::from_boxed(Box::new([fixtures::acts::TASK]));
-    chats.told(
-        Told::Answered {
-            key,
-            outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Done(Outcome::Made {
-                what: Made::Tasks { tasks },
-            }))),
-        },
-        crate::unlinked(&limits, fixtures::SEED).client(),
-        &crate::Address::NewChat { draft: false },
-        &mut out,
-    );
+    let mut page = long_composer();
+    page.words(&words);
+    assert_eq!(page.pages.chats().unwrap().words, words);
+    page.act(crate::pages::Act::StartChat);
+    let (key, sent) = sent_copy(&mut page);
+    assert_eq!(sent.words, words);
+    answer_copy(&mut page, key, made_copy());
+    let chats = page.pages.chats().unwrap();
     assert!(chats.words.is_empty());
     assert_eq!(chats.beyond, 0);
 }
+
 #[test]
 fn a_paste_past_the_bound_stays_and_sends_nothing() {
     for &(typed, kept, beyond, excess) in super::composer::PAST {
-        let (mut chats, me, limits, mut out) = composer_chats(super::composer::words(typed));
+        let mut page = long_composer();
+        page.words(&super::composer::words(typed));
         let words = super::composer::words(kept);
-        assert_eq!(chats.words, words);
-        assert_eq!(chats.beyond, beyond);
-        composer_start(&mut chats, &me, &limits, &mut out);
-        assert!(fixtures::acts::sent(&mut out).is_empty());
+        page.act(crate::pages::Act::StartChat);
+        assert!(page.out.is_empty());
+        let chats = page.pages.chats().unwrap();
         assert!(chats.start.is_none());
+        assert_eq!(chats.beyond, beyond);
         assert_eq!(chats.words, words);
         assert_eq!(crate::pages::composer::over(&chats.words, chats.beyond, super::composer::BOUND), excess);
-        chats.write(Box::from(*b"short"), &limits);
-        assert_eq!(chats.beyond, 0);
-        composer_start(&mut chats, &me, &limits, &mut out);
-        assert_eq!(fixtures::acts::sent(&mut out).len(), 1);
+        page.words(b"short");
+        assert_eq!(page.pages.chats().unwrap().beyond, 0);
+        page.act(crate::pages::Act::StartChat);
+        assert_eq!(sent_copy(&mut page).1.words.as_ref(), b"short");
     }
 }
 

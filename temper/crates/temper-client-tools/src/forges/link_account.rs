@@ -212,8 +212,6 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
         | w::Outcome::OverturnRefused(_)
         | w::Outcome::Tried
         | w::Outcome::NotTheirs
-        | w::Outcome::Drafted(_)
-        | w::Outcome::DraftRefused(_)
         | w::Outcome::Follow(_)
         | w::Outcome::DeviceAdded(_)
         | w::Outcome::DeviceRemoved

@@ -9,8 +9,8 @@ const STOCK_MODELS: u64 = 1 << STOCK_INDEX;
 const OWN_MODELS: u64 = 1 << COLLISION_INDEX;
 const OWN_LOW: u8 = 0;
 const OWN_HIGH: u8 = 1;
-const STOCK_MEDIUM: u8 = 0;
-const NEWEST: u32 = 3;
+const STOCK_MEDIUM: u8 = 1;
+const NEWEST: u32 = 4;
 const PROJECT_POLICY_CHANGE: u8 = 21;
 const RETURN: u8 = 22;
 
@@ -51,20 +51,30 @@ fn project_with_own_model(world: &mut World, signed: u64) {
     changed(&change(world, signed, PROJECT_POLICY_CHANGE, 1, Box::new([item])), 2);
 }
 
-fn assert_live(world: &mut World, choices: [(u64, u8); 2]) {
+fn stock_choice(position: u8, name: &[u8], held_default: bool) -> tasks::SavedEffort {
+    tasks::SavedEffort {
+        model: STOCK_INDEX,
+        position: Some(position),
+        name: skein_lib::Name::from_checked(name),
+        held_default,
+    }
+}
+
+fn assert_live(world: &mut World, choices: [(u64, u8, &[u8]); 2]) {
     let core = domain_test::core_mut(&mut world.domain);
     let policy = core.authority.policy(PROJECT).expect("project policy");
     assert_eq!(policy.ceiling.models, authority::Models::Named(STOCK_MODELS));
     for role in &policy.roles {
         assert_eq!(role.authority.models, authority::Models::Named(STOCK_MODELS));
     }
-    for (number, effort) in choices {
+    for (number, effort, name) in choices {
         let task = core.tasks.task(number).expect("live task");
         assert_eq!(task.settings.task, NEWEST);
         assert_eq!(
             task.llm().expect("named model").main,
             tasks::ModelEffort { model: STOCK_INDEX, effort: Some(effort), speed: None }
         );
+        assert_eq!(task.effort_names(), Some([stock_choice(effort, name, false)].as_slice()));
         assert_eq!(task.authority.models, tasks::Models::Named(STOCK_MODELS));
     }
 }
@@ -76,7 +86,8 @@ fn a_stock_return_moves_and_saves_live_work_once() {
     const ENDED: u8 = 33;
     const CANCEL: u8 = 34;
     const TASK_BUDGET: u64 = 20;
-    const STOCK_LOW: u8 = 1;
+    const REORDER: u8 = 35;
+    const STOCK_LOW: u8 = 0;
     let (mut world, mut config, own) = stock_collision(b"low");
     let signed = sign_in(&mut world);
     project_with_own_model(&mut world, signed);
@@ -95,7 +106,26 @@ fn a_stock_return_moves_and_saves_live_work_once() {
         ),
     );
     assert!(matches!(cancelled, people::Reply::Outcome(people::Outcome::Cancelled { .. })), "{cancelled:?}");
-    distribution(&mut config, &own, &[b"medium", b"low"]);
+    let mut reordered = own.clone();
+    reordered.model.efforts.reverse();
+    moving_change(&mut world, signed, REORDER, 2, set_model(reordered));
+    for (number, position, name) in [(same, OWN_LOW, b"low".as_slice()), (fallback, OWN_HIGH, b"high".as_slice())] {
+        let row = fixtures::live_row(&world, number);
+        assert_eq!(row.settings.task, NEWEST - 1);
+        assert_eq!(
+            row.effort_names(),
+            Some(
+                [tasks::SavedEffort {
+                    model: COLLISION_INDEX,
+                    position: Some(position),
+                    name: skein_lib::Name::from_checked(name),
+                    held_default: false,
+                }]
+                .as_slice()
+            )
+        );
+    }
+    distribution(&mut config, &own, &[b"low", b"medium"]);
     restart(&mut world, jig_core_world::clone_configuration(&config));
     let signed = sign_in(&mut world);
     let before = world.commits.len();
@@ -109,7 +139,7 @@ fn a_stock_return_moves_and_saves_live_work_once() {
         })
         .collect();
     assert_eq!(live_saves, [same, fallback]);
-    let expected = [(same, STOCK_LOW), (fallback, STOCK_MEDIUM)];
+    let expected = [(same, STOCK_LOW, b"low".as_slice()), (fallback, STOCK_MEDIUM, b"medium".as_slice())];
     assert_live(&mut world, expected);
 
     restart(&mut world, config);
@@ -120,7 +150,78 @@ fn a_stock_return_moves_and_saves_live_work_once() {
         panic!("ended task")
     };
     let reads::EndedValue::Task { document, .. } = ended.value else { panic!("ended task document") };
-    assert_eq!(document.llm.expect("retained ended choice").main.model, COLLISION_INDEX);
+    let main = document.llm.expect("retained ended choice").first.main;
+    assert_eq!(main.model, COLLISION_INDEX);
+    assert_eq!(main.effort, skein_lib::Name::from_checked(b"high"));
+}
+
+fn set_model(value: settings::CatalogueModel) -> settings::Item {
+    settings::Item {
+        setting: settings::Setting::Model(value.number),
+        edit: settings::Edit::Set(settings::Value::Model(Box::new(value))),
+    }
+}
+
+fn advance_held(world: &mut World, signed: u64, key: u8) -> people::Reply {
+    ask(
+        world,
+        signed,
+        key,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            ops::Op::MoveToNewest { revision: 1 },
+        ),
+    )
+}
+
+#[test]
+fn a_staying_stock_default_survives_restart_but_does_not_authorize_an_incompatible_move() {
+    const MAKE: u8 = 31;
+    const WITHOUT_MEDIUM: u8 = 32;
+    const STAY: u8 = 33;
+    const WITH_MEDIUM: u8 = 34;
+    const ADVANCE: u8 = 35;
+    let (mut world, mut config, own) = stock_collision(b"high");
+    let signed = sign_in(&mut world);
+    open_period(&mut world);
+    let task = make_collision_task(&mut world, signed, MAKE, &own.model.name, OWN_HIGH, false, 20);
+    distribution(&mut config, &own, &[b"low", b"medium"]);
+    restart(&mut world, jig_core_world::clone_configuration(&config));
+    let signed = sign_in(&mut world);
+    changed(&change(&mut world, signed, RETURN, 1, Box::new([model_return()])), 2);
+    let marked = [stock_choice(STOCK_MEDIUM, b"medium", true)];
+    assert_eq!(fixtures::live_row(&world, task).effort_names(), Some(marked.as_slice()));
+
+    restart(&mut world, config);
+    let signed = sign_in(&mut world);
+    let row = fixtures::live_row(&world, task);
+    assert_eq!(row.settings, tasks::SettingsRevision { task: 1, run: None });
+    assert_eq!(row.effort_names(), Some(marked.as_slice()));
+    let stock = world
+        .domain
+        .settings()
+        .value(settings::Setting::Model(COLLISION_STOCK))
+        .and_then(settings::Value::as_model)
+        .expect("returned stock model");
+    let mut compatible = stock.clone();
+    compatible.model.efforts.reverse();
+    compatible.model.effort = Some(b"low".as_slice().into());
+    let mut without = compatible.clone();
+    without.model.efforts = Box::new([b"low".as_slice().into()]);
+    changed(&change(&mut world, signed, WITHOUT_MEDIUM, 2, Box::new([set_model(without)])), 3);
+    assert_eq!(
+        advance_held(&mut world, signed, STAY),
+        people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 3, moved: 0, stayed: 1 })
+    );
+    assert_eq!(fixtures::live_row(&world, task).effort_names(), Some(marked.as_slice()));
+    changed(&change(&mut world, signed, WITH_MEDIUM, 3, Box::new([set_model(compatible)])), 4);
+    assert_eq!(
+        advance_held(&mut world, signed, ADVANCE),
+        people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 4, moved: 1, stayed: 0 })
+    );
+    let row = fixtures::live_row(&world, task);
+    assert_eq!(row.settings, tasks::SettingsRevision { task: 4, run: None });
+    assert_eq!(row.effort_names(), Some([stock_choice(STOCK_MEDIUM, b"medium", false)].as_slice()));
 }
 
 #[test]

@@ -3,16 +3,16 @@ use crate::fault::grouped;
 use crate::way_checks::{agree, check_handed, depth, find};
 use crate::way_defaults::defaults;
 use crate::way_exits::read_takes;
-use crate::way_names::{Name as SchemaName, Place};
+use crate::way_names::Place;
 use crate::way_reaches::reaches;
 use crate::way_recipe::{chat, tasks};
 use crate::way_record::Text;
 use crate::way_stock::stock_chat;
-use crate::way_toml::{File, LIMITS, control_free, line, name_words, unknown};
-use crate::{AgentCharter, Command, Defaults, Executor, Fault, Name, WAYS, WAYS_TOML, Way, WaysToml};
+use crate::way_toml::{File, LIMITS, as_table, control_free, line, name_words};
+use crate::{AgentCharter, Defaults, Executor, Fault, Name, WAYS, WAYS_TOML, Way, WaysToml};
 use alloc::boxed::Box;
 use jig_domain_contract::recipes::is_name;
-use skein_lib::{List, Set, bytes, len_u64};
+use skein_lib::{List, bytes, len_u64};
 use skein_toml::Value;
 
 /// Read the repository's offers and defaults without a tree's link checks.
@@ -31,7 +31,7 @@ pub fn read_ways_toml(body: &[u8]) -> Result<WaysToml, Box<[Fault]>> {
 /// Write a batch's catalogue keys before the rest of the last good catalogue.
 /// The fault lines of this text belong to the batch, not to the kept file.
 #[must_use]
-pub fn batch_ways_toml(old: &[u8], offer: &[Name], defaults: &[(Command, &[u8])]) -> Box<[u8]> {
+pub fn batch_ways_toml(old: &[u8], offer: &[Name], default: Option<&[u8]>) -> Box<[u8]> {
     let bom = b"\xef\xbb\xbf";
     let (bom, source) =
         if let Some(source) = old.strip_prefix(bom) { (bom.as_slice(), source) } else { (b"".as_slice(), old) };
@@ -39,12 +39,8 @@ pub fn batch_ways_toml(old: &[u8], offer: &[Name], defaults: &[(Command, &[u8])]
     // Wire names are at most 32 bytes, even when each byte needs six bytes of escaping.
     let mut keys = Text::new(crate::FILE_BYTES);
     keys.strings(b"offer", offer);
-    if defaults.is_empty() {
-        keys.put(b"default = {}\n");
-    }
-    for (command, name) in defaults {
-        keys.put(b"default.");
-        keys.quoted(command.name(), name);
+    if let Some(name) = default {
+        keys.quoted(b"default", name);
     }
     bytes::concat(&[bom, &keys.finish(), rest.as_deref().unwrap_or(source)])
 }
@@ -197,11 +193,7 @@ pub fn offer_names(file: &mut File) -> Box<[Name]> {
 /// Finish reading `ways.toml` after the names in `offer` have been read.
 pub fn offers(file: &mut File, offered: Box<[Name]>) -> WaysToml {
     let root = file.doc.root();
-    let default = if let Some(raw) = file.value(root, b"default") {
-        read_commands(file, raw, &offered).unwrap_or_default()
-    } else {
-        Box::default()
-    };
+    let default = if let Some(raw) = file.value(root, b"default") { read_default(file, raw, &offered) } else { None };
     let before = file.faults.count();
     let recipes = if let Some(raw) = file.value(root, b"tasks") {
         tasks(file, raw, true).unwrap_or_default()
@@ -231,45 +223,17 @@ fn read_offer(file: &mut File, raw: Value) -> Option<Box<[Name]>> {
     file.names(raw, b"offer", b"an array of way names", 1, crate::FILE_BYTES)
 }
 
-fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(Command, Name)]>> {
-    let table = file.table(raw, b"default", b"a table of start commands")?;
-    let mut result = List::with_capacity(3);
-    let mut names = Set::with_capacity(u32::try_from(offered.len()).expect("the input bounds the offer"));
-    for name in offered {
-        names.insert(name.as_ref()).expect("a slot per offered name");
+fn read_default(file: &mut File, raw: Value, offered: &[Name]) -> Option<Name> {
+    // Format 1 catalogues could have a command table here. It chooses no default now.
+    if as_table(raw).is_some() {
+        return None;
     }
-    for index in file.entries(table) {
-        let entry = file.entry(table, index);
-        let key = file.key(entry);
-        if key == b"chat" {
-            file.faults
-                .add(line(entry.line), bytes::copy_of(b"`default.chat`: a chat names no way; its recipe is `[chat]`"));
-            continue;
-        }
-        let command = match Place::Command.named(key) {
-            Some(SchemaName::Command(command)) => command,
-            Some(SchemaName::Key(_) | SchemaName::Kind(_) | SchemaName::GrantLine(_) | SchemaName::GrantValue(_)) => {
-                unreachable!("command rows name commands");
-            }
-            None => {
-                let why = unknown(&bytes::concat(&[b"default.", key]));
-                file.faults.add(line(entry.line), why);
-                continue;
-            }
-        };
-        let dotted = bytes::concat(&[b"default.", key]);
-        if let Some(name) = file.name(entry.value, &dotted, b"a way name") {
-            if names.contains(name.as_ref()) {
-                result.push((command, name)).expect("TOML allows each of the three commands once");
-            } else {
-                file.faults.add(
-                    line(entry.line),
-                    bytes::concat(&[b"`", &dotted, b"` names `", &name, b"`, which `offer` doesn't"]),
-                );
-            }
-        }
+    let name = file.name(raw, b"default", b"a way's name")?;
+    if offered.contains(&name) {
+        return Some(name);
     }
-    Some(result.into_boxed())
+    file.faults.add(line(raw.line), bytes::concat(&[b"`default` names `", &name, b"`, which `offer` doesn't"]));
+    None
 }
 
 /// The repository path of a named way.
@@ -281,10 +245,36 @@ pub fn way_path(name: &[u8]) -> Box<[u8]> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn a_new_catalogue_contains_only_the_batch_keys() {
-        let name = b"hand-it-over".as_slice();
-        let text = super::batch_ways_toml(b"", &[name.into()], &[(crate::Command::Change, name)]);
-        assert_eq!(text.as_ref(), b"offer = [\"hand-it-over\"]\ndefault.change = \"hand-it-over\"\n");
+    fn format_one_reads_a_default_name_but_ignores_old_tables() {
+        use skein_lib::bytes;
+        let prefix = b"format = 1\noffer = ['goal']\n";
+        for (text, default) in [
+            (b"default = 'goal'\n".as_slice(), Some(b"goal".as_slice())),
+            (b"", None),
+            (b"[default]\nchange = 'x'\n", None),
+            (b"default = {}\n", None),
+            (b"default.change = 'x'\n", None),
+        ] {
+            let ways = super::read_ways_toml(&bytes::concat(&[prefix.as_slice(), text])).expect("format one reads");
+            assert_eq!(ways.default.as_deref(), default, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_batch_replaces_old_offer_and_default_keys_in_any_form() {
+        use skein_lib::bytes;
+        let name = b"goal".as_slice();
+        let tail = b"[defaults]\nquestions = 'up'\n";
+        for old_default in
+            [b"[default]\nchange = 'x'\n".as_slice(), b"default = {}\n", b"default.change = 'x'\n", b"default = 'x'\n"]
+        {
+            let old = bytes::concat(&[b"format = 1\noffer = ['x']\n", old_default, tail]);
+            for (default, line) in [(Some(name), b"default = \"goal\"\n".as_slice()), (None, b"")] {
+                let batch = super::batch_ways_toml(&old, &[name.into()], default);
+                let expected = bytes::concat(&[b"offer = [\"goal\"]\n", line, b"format = 1\n", tail]);
+                assert_eq!(batch, expected);
+            }
+        }
     }
 
     #[test]

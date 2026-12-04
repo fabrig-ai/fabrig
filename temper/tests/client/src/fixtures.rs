@@ -317,6 +317,18 @@ pub fn tui_question_world(seed: u64, words: &[u8]) -> (World<Temper, Joint>, u64
 pub fn adoption_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::adoption(seed, domain_limits()))
 }
+/// A project whose home repository can admit a `NewChat` start.
+#[must_use]
+pub fn copy_chat_world(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, Joint::copy_chats(seed, domain_limits(), false))
+}
+
+/// The copy can be made, but no worker has joined to run it.
+#[must_use]
+pub fn copy_chat_refused_hello_world(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, Joint::copy_chats(seed, domain_limits(), true))
+}
+
 #[must_use]
 pub fn open_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::open_chats(seed, domain_limits()))
@@ -390,7 +402,7 @@ pub fn reading_client(world: &mut World<Temper, Joint>, task: u64) -> jig_client
     world.front().next_client_limits(limits);
     world.client_with(PARTY, chat_page(task), limits, reading_root)
 }
-/// A larger window that still refuses lines past the 1,024-byte long-text bound.
+/// A larger window; the client still refuses activity pages past its document byte bound.
 #[must_use]
 pub fn roomy_reading_limits() -> Limits {
     let mut limits = reading_limits();
@@ -626,23 +638,15 @@ pub fn project() -> temper_client_domain::Address {
 }
 /// Start a change from the rail's new box (temper/docs/design/client/view-navigation.md, 1).
 #[must_use]
-pub fn start_change(drafts: bool) -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
+pub fn start_change() -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};
     use skein_ui::Role;
-    if drafts {
-        vec![
-            Step::See { find: Find::exactly_named(Role::Menu, b"New draft or change"), within: WITHIN },
-            // The terminal exposes menu items in the printed tree.
-            Step::See { find: Find::exactly_named(Role::MenuItem, b"Change"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::MenuItem, b"Change") },
-        ]
-    } else {
-        vec![
-            Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
-        ]
-    }
+    vec![
+        Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
+        Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
+    ]
 }
+
 #[must_use]
 pub fn adopt(owner: &[u8], name: &[u8]) -> Vec<skein_fake_person::Step<temper_client_domain::Address>> {
     use skein_fake_person::{Find, Step};
@@ -1259,22 +1263,27 @@ fn fail_delegate(driver: &mut Driver, held: u64) {
 pub fn amend_tasks(front: &mut Joint) -> (u64, u64) {
     const DEPENDENCY_KEY: [u8; 16] = [42; 16];
     const ROOT_BUDGET: u64 = 1; // walking's minimum run spend, leaving funding for both roots.
-    let goal = make_goal_named(front, false, Some(0), GOAL_KEY, Some(ROOT_BUDGET), true);
-    let dependency = make_goal_named(front, false, Some(0), DEPENDENCY_KEY, Some(ROOT_BUDGET), true);
+    let goal = make_goal_named(front, GOAL_BRIEF, false, Some(0), GOAL_KEY, Some(ROOT_BUDGET), true);
+    let dependency = make_goal_named(front, GOAL_BRIEF, false, Some(0), DEPENDENCY_KEY, Some(ROOT_BUDGET), true);
     (goal, dependency)
 }
 /// A listed goal for settings' Work filter, with no spend reserved.
 pub fn settings_goal(front: &mut Joint) -> u64 {
-    make_goal_named(front, false, None, GOAL_KEY, Some(0), false)
+    make_goal_named(front, GOAL_BRIEF, false, None, GOAL_KEY, Some(0), false)
 }
 fn make_goal(front: &mut Joint, procedure: bool) -> u64 {
     make_goal_with_delegation(front, procedure, None)
 }
 fn make_goal_with_delegation(front: &mut Joint, procedure: bool, delegates: Option<u32>) -> u64 {
-    make_goal_named(front, procedure, delegates, GOAL_KEY, None, true)
+    make_goal_named(front, GOAL_BRIEF, procedure, delegates, GOAL_KEY, None, true)
+}
+/// Populate the engine with a pre-existing tracked goal, keeping its historical words verbatim.
+pub fn historical_goal(front: &mut Joint, words: &[u8]) -> u64 {
+    make_goal_named(front, words, false, None, GOAL_KEY, None, true)
 }
 fn make_goal_named(
     front: &mut Joint,
+    words: &[u8],
     procedure: bool,
     delegates: Option<u32>,
     key: [u8; 16],
@@ -1290,7 +1299,7 @@ fn make_goal_named(
         adopt_goal_repository(driver);
     }
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        driver.chat_ask(GOAL_PROJECT, GOAL_BRIEF).ops.into_boxed().into_iter().next()
+        driver.chat_ask(GOAL_PROJECT, words).ops.into_boxed().into_iter().next()
     else {
         panic!("create fixture");
     };
@@ -1674,9 +1683,8 @@ pub fn done_task(printed: &temper_client_tools::jig::Printed) -> u64 {
     let stdout = std::str::from_utf8(&printed.stdout).expect("printed UTF-8");
     stdout
         .strip_prefix("done: task ")
-        .and_then(|value| value.split_once(", "))
+        .and_then(|value| value.split([',', '\n']).next())
         .expect("done task outcome")
-        .0
         .parse()
         .expect("task number")
 }
@@ -2164,15 +2172,122 @@ const PERSON_INBOX_BYTES: u32 = PERSON_RESULT_WORDS + 512;
 const PERSON_RESULT_WORDS: u32 = 4096;
 // Three report payloads and the retained task fields fit within 32 KiB.
 const PERSON_TRANSCRIPT_BYTES: u32 = 32_768;
-/// A ctl root and real engine reproduce template 4 and role 0 delegation.
+/// The way resolver takes the gathering's creation shape from template 8.
+pub(crate) fn add_gathering_shape(config: &mut engine::Config) {
+    let mut templates = config.core.defaults.templates.to_vec();
+    let mut gathering = templates.iter().find(|template| template.number == 2).expect("goal shape").clone();
+    gathering.number = 8;
+    gathering.name = Some(b"milestone".as_slice().into());
+    gathering.shown = b"milestone".as_slice().into();
+    gathering.deadline = jig_domain_people::TemplateDeadline::None;
+    gathering.tracked = Some(1);
+    gathering.flags.ended_by = jig_domain_tasks::EndedBy::Requester;
+    gathering.label = 4;
+    templates.push(gathering);
+    config.core.defaults.templates = templates.into_boxed_slice();
+}
+
+/// A way start keeps the work's classes and landing values together on its root.
+pub(crate) fn work_recipe_limits(limits: &mut engine::Limits) {
+    limits.tasks.parameters = 2;
+}
+
+/// A short fixture's charter also answers to the stock copy recipe's name.
+pub fn configure_copy_chat(config: &mut engine::Config, limits: &mut engine::Limits) {
+    // The pair of copy refs and the repository's ordinary work ref.
+    limits.tasks.holdings = limits.tasks.holdings.max(3);
+    add_gathering_shape(config);
+    config.core.defaults.charters[0].name = Some(b"chat".as_slice().into());
+}
+
+/// A copy run needs the writer allowance for both of its held refs.
+pub fn configure_copy_chat_run(config: &mut engine::Config, limits: &mut engine::Limits) {
+    use jig_domain_authority::{Grant, Last, Pattern};
+    configure_copy_chat(config, limits);
+    limits.authority.writes = limits.authority.writes.max(2);
+    // forge / host / owner / repository / branch / prefix / root / ref
+    limits.authority.segments = limits.authority.segments.max(8);
+    // One copy news slot beside a person's message, even when the inbox is empty.
+    let news = limits.tasks.result_bytes.max(limits.tasks.message_bytes);
+    limits.tasks.inbox_bytes = limits.tasks.inbox_bytes.max(news + limits.tasks.message_bytes);
+    let grant = Grant {
+        connector: config.core.connectors[0],
+        kind: 2, // Push.
+        pattern: Pattern {
+            segments: [b"forge".as_slice(), FORGE_HOST, b"acme"].map(Box::from).into(),
+            last: Last::Open(b"shop".as_slice().into()),
+        },
+    };
+    limits.tasks.authority_segments = limits.tasks.authority_segments.max(4);
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    config.core.defaults.rules.ceiling.grants = Box::new([grant.clone()]);
+    policy.ceiling.grants = Box::new([grant.clone()]);
+    policy.roles[0].authority.grants = Box::new([grant]);
+}
+
+/// The joined work-start stories hold neither an agent branch nor a review.
+/// Their two ways use the fixture's scripted charter settings.
+pub(crate) fn adopt_work_ways(front: &mut Joint, milestone: bool) {
+    use temper_engine_domain_world::forge_stand::ForgeStand;
+    const GOAL: &[u8] = br#"headline = "Goal"
+start = "goal"
+[tasks.goal]
+executor = { agent = "scripted", sub_agents = [{ model = "scripted", effort = "medium" }, { model = "effort-model", effort = "high" }] }
+contract = "report"
+tracked = true
+"#;
+    const MILESTONE: &[u8] = br#"headline = "Milestone"
+start = "milestone"
+[tasks.milestone]
+executor = "gathering"
+gathers = "goal"
+[tasks.goal]
+executor = { agent = "scripted" }
+contract = "report"
+tracked = true
+"#;
+    let (catalog, goal) = if milestone {
+        (b"offer = ['goal', 'milestone']\n".as_slice(), GOAL)
+    } else {
+        (b"offer = ['goal']\n".as_slice(), b"headline = 'Goal'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'scripted' }\ncontract = 'report'\ntracked = true\n".as_slice())
+    };
+    front.engine.forge = Some(ForgeStand::with_checks_and_files(
+        REPOSITORIES,
+        &[],
+        &[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", catalog),
+            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", goal),
+            (GOAL_REPOSITORY_ID, b".temper/ways/milestone.toml", MILESTONE),
+            (
+                GOAL_REPOSITORY_ID,
+                b".temper/charters/scripted.md",
+                b"+++\nsettings = 'scripted'\n+++\nComplete the task within its authority.\n",
+            ),
+        ],
+    ));
+    adopt_change_repository(front);
+}
+
+/// A ctl root and real engine reproduce report work and role 0 delegation.
 #[must_use]
 pub fn person_task_tools(seed: u64) -> (Joint, crate::app::Root) {
+    tools_on(person_task_front(seed), seed)
+}
+
+/// The goal way, with both a ctl client and a person able to join the same engine.
+#[must_use]
+pub fn world_with_goal_way(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, person_task_front(seed))
+}
+
+fn person_task_front(seed: u64) -> Joint {
     let mut front = Joint::new(seed, domain_limits());
     let mut limits = front.engine.env.limits;
     limits.authority.executors = PERSON_KINDS;
     limits.tasks.executor_kinds = PERSON_KINDS;
     limits.documents.executors = PERSON_KINDS;
     limits.templates = PERSON_TEMPLATES;
+    work_recipe_limits(&mut limits);
     limits.tasks.contract_choices = 2; // Two choices may admit the same reason.
     limits.tasks.tasks = PERSON_TASKS;
     limits.tasks.project_tasks = PERSON_TASKS;
@@ -2190,7 +2305,8 @@ pub fn person_task_tools(seed: u64) -> (Joint, crate::app::Root) {
     front.engine.forge = forge;
     hello_worker(&mut front.engine);
     front.engine.settle();
-    tools_on(front, seed)
+    adopt_work_ways(&mut front, false);
+    front
 }
 /// Start a ctl client on a prepared joined engine fixture.
 #[must_use]
@@ -2203,7 +2319,6 @@ pub fn tools_on(mut front: Joint, seed: u64) -> (Joint, crate::app::Root) {
 }
 fn person_task_configuration(seed: u64) -> engine::Config {
     use jig_domain_authority::Executor;
-    use jig_domain_people::{TemplateBudget, TemplateDeadline, TemplateExecutor};
     let mut config = temper_engine_domain_world::walking::config(seed);
     config.core.defaults.rules.ceiling.delegation.depth = PERSON_DEPTH;
     config.core.defaults.rules.ceiling.delegation.tasks = PERSON_TASKS;
@@ -2220,14 +2335,8 @@ fn person_task_configuration(seed: u64) -> engine::Config {
         permission.role = 0;
     }
     config.core.defaults.policies.insert(1, policy.clone()).expect("policy 1");
-    let mut templates = config.core.defaults.templates.to_vec();
-    let mut goal = templates[1].clone();
-    goal.number = 4;
-    goal.executor = TemplateExecutor::Charter(1);
-    goal.budget = TemplateBudget::AsAllowed { cap: None };
-    goal.deadline = TemplateDeadline::None;
-    templates.push(goal);
-    config.core.defaults.templates = templates.into_boxed_slice();
+    config.core.defaults.charters[0].name = Some(b"scripted".as_slice().into());
+    add_gathering_shape(&mut config);
     config
 }
 

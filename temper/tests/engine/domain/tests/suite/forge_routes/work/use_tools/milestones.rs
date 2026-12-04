@@ -36,8 +36,14 @@ fn own_milestone() -> (World, engine::Assignment, String) {
     (world, role, prefix)
 }
 
-fn milestone_goal(words: &[u8], work: RoleWork) -> Tool {
-    Tool::Goal { words: words.into(), work, recipe: None, advisor: false, agree: false }
+fn milestone_start(words: &[u8], work: RoleWork) -> Tool {
+    Tool::Start {
+        batch: Box::new([engine::StartCall {
+            call: ChangeCall { work, ..ChangeCall::words(words.into(), None) },
+            advisor: None,
+            agree: None,
+        }]),
+    }
 }
 
 fn person(world: &World, role: u64) -> u64 {
@@ -46,7 +52,7 @@ fn person(world: &World, role: u64) -> u64 {
 }
 
 fn propose(world: &mut World, role: &engine::Assignment, words: &[u8]) -> (u64, tasks::ProposalHolder) {
-    let answer = world.scripted_call(role, 91, milestone_goal(words, named_way(GATHER)));
+    let answer = world.scripted_call(role, 91, milestone_start(words, named_way(GATHER)));
     let engine::CallAnswer::Proposed { proposal, holder } = answer else { panic!("proposal: {answer:?}") };
     (proposal, holder)
 }
@@ -82,9 +88,11 @@ fn decide(world: &mut World, role: u64, proposal: u64, decision: people::Proposa
 }
 
 #[test]
-fn a_role_proposes_its_named_milestone_to_its_person() {
+fn a_roles_start_proposes_its_first_granted_gathering_to_its_person() {
     let (mut world, role, prefix) = own_milestone();
-    let (proposal, holder) = propose(&mut world, &role, WORDS);
+    let tool = milestone_start(WORDS, RoleWork::default());
+    let answer = world.scripted_call(&role, 91, tool);
+    let engine::CallAnswer::Proposed { proposal, holder } = answer else { panic!("proposal: {answer:?}") };
     let reads::Answer::Page(page) = world.party_read(reads::Read::Inbox {
         group: reads::Group::Proposals,
         filter: reads::Filter { project: Some(PROJECT), goal: None },
@@ -140,8 +148,8 @@ fn accepting_a_roles_milestone_makes_work_from_its_recipes() {
     let documents::Document::Task(task) = document.as_ref() else { panic!("milestone document") };
     assert_eq!((task.work, task.recipe.as_deref()), (milestone, Some(GATHER)));
     assert_eq!(task.recipes.as_ref().expect("reads the root's way").name.as_ref(), GATHER);
-    let mut request = call(Command::Goal, None);
-    request.milestone = Some(milestone);
+    let mut request = call(None);
+    request.into = Some(milestone);
     let (goal, _, _) = started(start(&mut world, 153, request), GATHER);
     let row = live_task(&world, goal);
     assert_eq!(
@@ -204,7 +212,7 @@ fn a_role_checks_granted_values_before_proposing_a_milestone() {
             b"ci: false would loosen true for base landing of recipe `goal`",
         ),
     ] {
-        role_refused(&mut world, &role, number, milestone_goal(WORDS, work), why);
+        role_refused(&mut world, &role, number, milestone_start(WORDS, work), why);
         assert!(live_task(&world, role.task).proposal.is_none());
     }
     world.oracle_settle();

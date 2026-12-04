@@ -882,10 +882,11 @@ pub struct Session {
     pub last: Wall,
 }
 
-/// The work root's currently retained recipe source.
+/// The work root's currently retained recipe names and source.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WorkRecipes {
     pub name: Box<[u8]>,
     pub source: Box<[u8]>,
     pub revision: u64,
+    pub shown: Box<[u8]>,
 }

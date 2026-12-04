@@ -1,13 +1,14 @@
-//! A repair is the standing triager's goal, made with the finding decision (domain/red-repairs.md, 4).
+//! A repair starts a work beneath the standing triager, made with the finding decision (domain/red-repairs.md, 4).
+use super::super::work;
 use super::{Decision, Domain, Env, Filer, FindingRefusal, Holder, Limits, Work, class, forge, forge_route, tasks};
 use alloc::boxed::Box;
-use jig_domain_contract::{Connector, Up, ops::SeededGoal, procedures, requests::NamedTask, settings::Roster};
+use jig_domain_contract::{Connector, Up, procedures, requests::NamedTask, settings::Roster};
 use jig_domain_core::{
     self as core,
     engine::{Peer, application},
 };
 use skein_lib::{Decimal, List, bytes};
-use temper_engine_domain_translate::{goal_authority, repair_goal_spec, repair_goal_template, stamp_repair};
+use temper_engine_domain_translate::stamp_repair;
 
 #[expect(clippy::too_many_arguments, reason = "the repair carries the admitted filer, act, roster and named triager")]
 pub(super) fn repair(
@@ -23,7 +24,7 @@ pub(super) fn repair(
     caller: Option<&tasks::RunContext>,
 ) -> Result<u64, FindingRefusal> {
     let repairs = match domain.forge.project_repairs(project) {
-        Ok(repairs) => repairs.clone(),
+        Ok(repairs) => *repairs,
         Err(why) => return Err(FindingRefusal::Words(why)),
     };
     let Some(triager) = triager(domain, project) else {
@@ -39,7 +40,35 @@ pub(super) fn repair(
             exempt.push(number).expect("bounded repair findings");
         }
     }
-    let writes = domain.forge.prepare_repair_findings(project, number, act, by, exempt.as_slice())?;
+    let mut writes = domain.forge.repair_candidates(project, number, act)?;
+    if let Some(way) = &act.way
+        && (way.is_empty() || way.len() > 32 || !bytes::is_utf8(way))
+    {
+        return Err(words(&[b"way: 1 to 32 UTF-8 bytes"]));
+    }
+    let (context, standing) = triager_terms(named, triager).ok_or(refused(tasks::Refusal::Tree))?;
+    let signature = writes.first().expect("repair findings").row.signature.as_ref().expect("landed red signature");
+    let repository = domain.forge.repository(signature.repository).ok_or(FindingRefusal::NoGoal)?.clone();
+    let name = bytes::concat(&[&repository.owner, b"/", &repository.name]);
+    let spec_words =
+        forge::findings::repair_words(&name, &writes, &act.words, repairs.attempts, env.limits.tasks.spec_bytes)
+            .ok_or(refused(tasks::Refusal::Spec))?;
+    let start = work::repair::Start {
+        triager: standing,
+        context,
+        repository: &repository,
+        wanted: act.way.as_deref(),
+        by_task: match by {
+            Filer::Task(_) => true,
+            Filer::Party(_) => false,
+        },
+        roster,
+    };
+    let mut member = match work::repair::prepare(domain, env, decision, start, spec_words) {
+        Ok(member) => member,
+        Err(why) => return Err(FindingRefusal::Words(why)),
+    };
+    domain.forge.check_repair_findings(&mut writes, act.answered, by, exempt.as_slice(), repairs.attempts)?;
     let row = match by {
         Filer::Task(task) if act.answered.is_none() => {
             let Some(judged) = class::for_task(domain, env, project, caller) else {
@@ -55,30 +84,37 @@ pub(super) fn repair(
     if act.answered.is_none() {
         domain.forge.check_repair_cap(project, repairs.goals)?;
     }
-    let (context, root) = triager_terms(named, triager).ok_or(refused(tasks::Refusal::Tree))?;
+    member.delegate = match work::repair::funded(member.delegate, context) {
+        Ok(delegate) => delegate,
+        Err(why) => return Err(FindingRefusal::Words(why)),
+    };
     let left = funds_left(context.numbers);
-    if left < repairs.goal.budget {
+    let budget = member.delegate.authority.budget.spend;
+    if left < budget {
         return Err(words(&[
             b"the triager's period has ",
             Decimal::of(left).as_bytes(),
-            b" left, short of the repair goal's budget ",
-            Decimal::of(repairs.goal.budget).as_bytes(),
+            b" left, short of the repair's budget ",
+            Decimal::of(budget).as_bytes(),
         ]));
     }
-    let (label, flags) = repair_goal_template(
-        domain.work_settings.template(2),
-        domain.work_settings.template(4),
-        domain.config.forge_connector,
-    )?;
-    let spec = repair_goal_spec(&domain.forge, env.limits.tasks.spec_bytes, &writes, &act.words, repairs.attempts)?;
-    let draft = GoalDraft { triager, root, repairs, writes, context, label, flags, spec, answered: act.answered, row };
+    let draft = RepairDraft {
+        triager,
+        root: standing.root,
+        deadline_ms: repairs.deadline_ms,
+        writes,
+        context: context.clone(),
+        member,
+        answered: act.answered,
+        row,
+    };
     super::super::seeds::finding(domain, env, decision, project, draft)
 }
 
-fn triager_terms(named: &[NamedTask], triager: u64) -> Option<(procedures::DelegationContext, u64)> {
+fn triager_terms(named: &[NamedTask], triager: u64) -> Option<(&procedures::DelegationContext, &tasks::RunContext)> {
     for fact in named {
         if fact.task == triager {
-            return Some((fact.handed_down.clone()?, fact.context.as_ref()?.root));
+            return Some((fact.handed_down.as_ref()?, fact.context.as_deref()?));
         }
     }
     None
@@ -95,7 +131,7 @@ fn decided(
     let (question, why_words) = match forge::findings::repair_title(&act.words) {
         Some((title, body)) => (bytes::concat(&[title, b"?"]), body),
         None => (
-            bytes::concat(&[b"Start a repair goal for findings ", &class::addresses(project, number, &act.more), b"?"]),
+            bytes::concat(&[b"Start a repair for findings ", &class::addresses(project, number, &act.more), b"?"]),
             act.words.as_ref(),
         ),
     };
@@ -103,7 +139,7 @@ fn decided(
     let end = bytes::find(why_words, b"\n").unwrap_or(why_words.len());
     let line = why_words.get(..end).expect("line of the repair words for why");
     row.why = bytes::utf8_prefix(line.strip_suffix(b"\r").unwrap_or(line), forge::DECIDED_WHY_BYTES).into();
-    row.options = Box::new([b"A repair goal".as_slice().into(), b"Ask you".as_slice().into()]);
+    row.options = Box::new([b"Start the repair".as_slice().into(), b"Ask you".as_slice().into()]);
     row.took = Some(0);
     row
 }
@@ -120,15 +156,13 @@ pub(super) fn funds_left(numbers: tasks::Numbers) -> u64 {
     numbers.budget.saturating_sub(numbers.spent).saturating_sub(numbers.spent_below).saturating_sub(numbers.reserved)
 }
 
-pub(in crate::route) struct GoalDraft {
+pub(in crate::route) struct RepairDraft {
     triager: u64,
     root: u64,
-    repairs: forge::settings::Repairs,
+    deadline_ms: u64,
     writes: Box<[forge::FindingWrite]>,
     context: procedures::DelegationContext,
-    label: u32,
-    flags: tasks::Flags,
-    spec: tasks::Spec,
+    member: work::Member,
     answered: Option<u64>,
     row: Option<forge::Decided>,
 }
@@ -137,49 +171,41 @@ pub(in crate::route) fn seeded(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    draft: GoalDraft,
+    draft: RepairDraft,
     seed: Option<Box<procedures::RepairSeed>>,
 ) -> Result<u64, FindingRefusal> {
-    let GoalDraft { triager, root, repairs, mut writes, context, label, flags, spec, answered, row } = draft;
+    let RepairDraft { triager, root, deadline_ms, mut writes, context, member, answered, row } = draft;
     let seed = seed.ok_or(FindingRefusal::NoGoal)?;
     let project = context.project;
     let goal = seed.number();
     let mut names = List::with_capacity(env.limits.tasks.holdings);
+    let work::Member { delegate, symbols, .. } = member;
+    let mut local = List::with_capacity(u32::try_from(symbols.len()).expect("bounded recipe symbols"));
+    for symbol in &symbols {
+        if symbol.connector == domain.config.forge_connector {
+            local.push(symbol.symbol).expect("bounded recipe symbols");
+        }
+    }
     let Ok(holdings) = forge_route::holdings_scope(domain, env).prepare(
         project,
         root,
         goal,
-        tasks::Executor::Agent { charter: repairs.goal.charter },
-        &spec,
+        delegate.executor,
+        &delegate.spec,
         &[triager],
-        true,
-        &[forge_route::GOAL_BRANCH_SYMBOL],
+        delegate.tracked.is_some(),
+        local.as_slice(),
         &mut names,
     ) else {
         return Err(refused(tasks::Refusal::Holds));
     };
-    let made = match seed.goal(
-        triager,
-        &context,
-        SeededGoal {
-            charter: repairs.goal.charter,
-            spec,
-            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-            authority: goal_authority(domain.config.forge_connector, &context, false, repairs.goal.budget),
-            llm: repairs.goal.llm,
-            budget: repairs.goal.budget,
-            tracked: Some(repairs.goal.priority),
-            label,
-            flags,
-            holdings,
-        },
-    ) {
+    let made = match seed.work(triager, &context, delegate, symbols, holdings, env.wall) {
         Ok(made) => made,
         Err(why) => return Err(refused(why)),
     };
     report_holdings(domain, env, decision, project, &names)?;
     make(domain, env, decision, made, goal)?;
-    stamp_repair(&mut writes, goal, env.wall, repairs.deadline_ms, answered.is_some());
+    stamp_repair(&mut writes, goal, env.wall, deadline_ms, answered.is_some());
     domain.work.push(Work::RepairFindings { writes, answered });
     if let Some(mut decided) = row {
         decided.goal = Some(goal);
@@ -195,7 +221,9 @@ fn make(
     mut made: procedures::Up,
     goal: u64,
 ) -> Result<(), FindingRefusal> {
-    let procedures::Up::Make { reply, .. } = &mut made else { unreachable!("a seeded repair makes one goal") };
+    let procedures::Up::MakeSameDecision { reply, .. } = &mut made else {
+        unreachable!("a seeded repair makes work in the same decision")
+    };
     let to = skein_lib::Token::new(goal);
     *reply = Some(skein_lib::ReplyTo::new(to));
     let connector = Connector(domain.config.forge_connector);

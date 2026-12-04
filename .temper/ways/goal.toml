@@ -1,6 +1,7 @@
 headline = "Goal"
 line = "Build one goal on its own branch and land it when done."
 start = "goal"
+takes = ["words", "documents"]
 
 [tasks.goal]
 contract = "report"
@@ -13,10 +14,11 @@ delegates = { change = {} }
 
 [tasks.goal.executor]
 agent = "goal"
-model = "claude-opus-5-5"
+model = "gpt-6.2-astra"
 effort = "xhigh"
+speed = "ultrafast"
 sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }]
-later = { model = "claude-opus-5-5", effort = "high", sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }] }
+later = { model = "gpt-6.2-astra", effort = "xhigh", speed = "ultrafast", sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }] }
 
 [tasks.change]
 executor = "change"

@@ -1,4 +1,4 @@
-offer = ["hand-it-over", "milestone"]
+offer = ["land", "change", "goal", "milestone"]
 
 [defaults]
 questions = "up"

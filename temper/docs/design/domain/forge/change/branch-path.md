@@ -400,11 +400,9 @@ stands then (`../../../draft/ways-recipes.md`, 5):
      words within `WHO`'s 128 bytes;
   8. "Standing role", "For each standing role": the charter each of the
      project's live standing roles runs under, its tasks labelled 3
-     (`../../agent/standing.md`, section 2), in charter number order;
-  9. "Follow's coding agent", "For each follow change": the charter each
-     of the project's follows names as its producer (kind 12's `producer`,
-     `../follows.md`, section 2), in follow number order; a follow naming
-     none runs the producer of 5, which holds its place.
+     (`../../agent/standing.md`, section 2), in charter number order.
+  A follow's changes run their way's agents (`../follows.md`, section
+  4), so no card is a follow's.
   Never the deployment's model trial; a charter the settings lack is
   left out. Each role is a card: `name` its name; `who` when it runs,
   then ": " and what it does, "For each chat: talks with you and asks

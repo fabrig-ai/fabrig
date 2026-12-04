@@ -6,8 +6,9 @@
     reason = "tests are ordinary Rust (programming-model.md, 10.2)"
 )]
 use super::fixtures;
-use crate::{Defaults, Directories, DocumentLimits, Path, Problems, Segment, What, members, read};
+use crate::{Defaults, Directories, DocumentLimits, Path, Problem, Problems, Segment, What, members, read};
 use alloc::collections::BTreeSet;
+use jig_domain_core_vocabulary::documents::summary::AgentKindMark;
 use skein_json::{Document, Token, document::Kind};
 
 const LIMITS: DocumentLimits = DocumentLimits { bytes: 65536, tokens: 16384, depth: 32 };
@@ -88,6 +89,93 @@ fn engine(document: &Document, defaults: Defaults) -> Problems {
     }
 }
 
+const KIND_MARKS: &str = "agent_kind_marks";
+const MAP_BOUND: usize = 256; // The configuration's entry limit.
+
+fn configuration_with_marks(value: Option<&[u8]>) -> Result<crate::Engine, Problems> {
+    let mut source = document(fixtures::ENGINE_SMALL);
+    if let Some(value) = value {
+        source = put(&source, "", KIND_MARKS, value);
+    }
+    crate::engine(&source, 0, &Directories::working(), Defaults::Document, &crate::Fixed::NONE)
+}
+
+fn mark_problem(key: Option<&[u8]>, what: What) -> Problem {
+    let map = Path::root().member(KIND_MARKS.as_bytes());
+    Problem { path: if let Some(key) = key { map.member(key) } else { map }, what }
+}
+
+fn marks_of_size(entries: usize) -> String {
+    let rows = (0..entries).map(|key| format!("\"agent-{key}\":1")).collect::<Vec<_>>();
+    format!("{{{}}}", rows.join(","))
+}
+
+#[test]
+fn an_explicit_empty_kind_map_is_distinct_from_omission() {
+    for (input, prescribed) in [(None, false), (Some(b"{}".as_slice()), true)] {
+        let engine = configuration_with_marks(input).unwrap();
+        let core = crate::core(&engine, [0; 16], 7);
+        assert_eq!(
+            (engine.agent_kind_marks.as_deref(), core.settings.agent_kind_marks.as_ref()),
+            (prescribed.then_some([].as_slice()), [].as_slice())
+        );
+    }
+}
+
+#[test]
+fn the_core_receives_configured_marks_at_both_value_limits() {
+    // The first key is exactly 32 bytes, the charter-name limit.
+    let engine = configuration_with_marks(Some(br#"{"a234567890123456789012345678901b":1,"guide-2":5}"#)).unwrap();
+    let core = crate::core(&engine, [0; 16], 7);
+    assert_eq!(
+        core.settings.agent_kind_marks.as_ref(),
+        [
+            AgentKindMark { name: b"a234567890123456789012345678901b".as_slice().into(), mark: 1 },
+            AgentKindMark { name: b"guide-2".as_slice().into(), mark: 5 },
+        ]
+    );
+}
+
+#[test]
+fn invalid_kind_marks_name_the_offending_config_path() {
+    type Case = (&'static [u8], Option<&'static [u8]>, What);
+    let cases: &[Case] = &[
+        (b"null", None, What::Kind),
+        (br#"{"":1}"#, Some(b""), What::Form),
+        (br#"{"Guide":1}"#, Some(b"Guide"), What::Form),
+        (br#"{"2guide":1}"#, Some(b"2guide"), What::Form),
+        (br#"{"guide_2":1}"#, Some(b"guide_2"), What::Form),
+        (br#"{"a2345678901234567890123456789012b":1}"#, Some(b"a2345678901234567890123456789012b"), What::Form),
+        (br#"{"job":1}"#, Some(b"job"), What::Form),
+        (br#"{"guide":1,"gu\u0069de":2}"#, Some(b"guide"), What::Duplicate),
+        (br#"{"guide":"4"}"#, Some(b"guide"), What::Kind),
+        (br#"{"guide":0}"#, Some(b"guide"), What::Bound),
+        (br#"{"guide":6}"#, Some(b"guide"), What::Bound),
+        (br#"{"guide":-1}"#, Some(b"guide"), What::Bound),
+        (br#"{"guide":1.0}"#, Some(b"guide"), What::Bound),
+    ];
+    for (input, key, what) in cases {
+        let problems = configuration_with_marks(Some(input)).err().unwrap_or_else(|| panic!("accepted {input:?}"));
+        assert_eq!(problems.problems.as_slice(), [mark_problem(*key, *what)], "{input:?}");
+    }
+}
+
+#[test]
+fn a_kind_map_accepts_256_entries() {
+    let input = marks_of_size(MAP_BOUND);
+    let engine = configuration_with_marks(Some(input.as_bytes())).unwrap();
+    assert_eq!(engine.agent_kind_marks.unwrap().len(), MAP_BOUND);
+}
+
+#[test]
+fn a_kind_map_refuses_a_257th_entry_at_its_path() {
+    let input = marks_of_size(MAP_BOUND + 1);
+    let Err(problems) = configuration_with_marks(Some(input.as_bytes())) else {
+        panic!("overfull map must be refused");
+    };
+    assert_eq!(problems.problems.as_slice(), [mark_problem(None, What::Bound)]);
+}
+
 fn worker(document: &Document) -> Problems {
     match crate::worker(document, 0, &Directories::working(), &crate::FixedWorker::NONE) {
         Ok(_) => Problems::empty(),
@@ -105,6 +193,7 @@ const EXTRAS: &[(&str, &str, &[u8])] = &[
     ("charters.0", "name", br#""chat""#),
     ("", "acts", br#"[{"connector":1,"may":["close","add_key","remove_account","adopt","make_project","remove_project"]}]"#),
     ("limits", "overrides", b"{}"),
+    ("", "agent_kind_marks", br#"{"guide":3}"#),
     ("llm.endpoints.0", "transport", br#""tls""#),
     ("llm.endpoints.0", "server_name", br#""issuer.example""#),
     ("llm.endpoints.0", "trust", br#""roots.pem""#),

@@ -50,7 +50,6 @@ pub fn prepare(
     let engine = compose_engine(engine, &agent, &engine_data);
     engine.agents.lay(&engine_data);
     support::limit_settings::remember(&engine_config, &engine.configuration);
-    cluster.bind("story.change_spend", &engine.change_spend().to_string());
     for name in ["forge", "llm"] {
         cluster.prepare(name);
     }
@@ -79,14 +78,6 @@ pub fn bind_addresses(cluster: &mut Cluster, addresses: &[std::net::SocketAddr; 
 pub struct Engine {
     pub configuration: temper_playground::documents::Configuration,
     pub agents: temper_agent_fixtures::Setting,
-    change_spend: u64,
-}
-impl Engine {
-    /// Two stock runs fund production and leave room for its scripted turns after the model-priced reserve.
-    #[must_use]
-    pub fn change_spend(&self) -> u64 {
-        self.change_spend
-    }
 }
 
 /// Compose the edits both cluster boundaries lay over the rendered engine.
@@ -103,14 +94,14 @@ pub fn compose_engine(mut engine: temper_playground::documents::Configuration, a
     // The unit-stop referee reads the parent chat with its whole instructions.
     let chat = stock.charters.iter().find(|charter| charter.number == 1).expect("stock chat charter");
     engine.jig_over("documents.text_bytes", chat.policy.instructions.len());
-    Engine { configuration: engine, agents, change_spend: 2 * stock.rules.maximum_run_spend }
+    Engine { configuration: engine, agents }
 }
 
 /// Keep the current charters, overriding their provider, documents and hosts.
 #[must_use]
-pub fn settings(root: &Path, calls: &[support::Ended]) -> Call {
+pub fn settings(root: &Path, calls: &[support::Ended], keep_slot: bool) -> Call {
     let providers = temper_agent_fixtures::providers::read(&root.join("engine/data"));
-    settings_with(root, calls, &providers, support::write_private)
+    settings_with(root, calls, &providers, keep_slot, support::write_private)
 }
 
 /// Compose the settings FILE from the captured replies and supplied provider copy.
@@ -118,15 +109,20 @@ pub fn settings_with(
     root: &Path,
     calls: &[support::Ended],
     providers: &Value,
+    keep_slot: bool,
     write: impl FnOnce(&Path, &[u8]),
 ) -> Call {
     let mut items = Vec::new();
-    for call in &calls[2..4] {
+    for call in &calls[2..] {
         let packet = ctl::json(call);
         let mut value = packet["value"].clone();
         support::provider_setup::use_provider(&mut value, 1);
         value["documents"] = json!([]);
         value["hosts"] = "workers".into();
+        if keep_slot && packet["setting"]["number"] == 17 {
+            // Keep the worker's channel observable until the engine-restart referee reads it.
+            value["waiting"] = 10_000_000_000_u64.into();
+        }
         items.push(json!({"setting":packet["setting"],"set":value}));
     }
     items.extend(support::provider_setup::items(providers));
@@ -135,7 +131,8 @@ pub fn settings_with(
     ctl::settings_change(&calls[1], &path, "turn-settings")
 }
 
-/// The first push is save's. Every later push waits while delivery.hold exists.
+/// Hold the change producer's checked delivery after its unchecked save to the same branch.
+/// Copy and offer pushes pass through.
 /// Only this worker invokes the wrapper; setup and the fake forge use fake git directly.
 /// Strip shell-added exports so fake git receives git.md section 5's whole environment.
 #[must_use]
@@ -143,15 +140,24 @@ pub fn wrapper(root: &Path, git: &Path) -> String {
     format!(
         r#"#!/bin/sh
 set -eu
+push=no
 for arg do
-  if [ "$arg" = push ] && [ -f '{root}/delivery.hold' ]; then
-    if mkdir '{root}/saved-push' 2>/dev/null; then
-      :
-    else
-      : > '{root}/delivery.entered'
-      while [ -f '{root}/delivery.hold' ]; do sleep 0.02; done
-    fi
-  fi
+  case "$arg" in
+    push) push=yes ;;
+    *:refs/heads/temper/*/c[0-9]*)
+      [ "$push" = yes ] || continue
+      destination=${{arg#*:}}
+      if [ ! -f '{root}/saved-push' ]; then
+        /usr/bin/env -u PWD -u SHLVL -u _ '{git}' "$@"
+        printf '%s\n' "$destination" > '{root}/saved-push'
+        exit 0
+      fi
+      IFS= read -r saved < '{root}/saved-push'
+      if [ "$destination" = "$saved" ] && [ -f '{root}/delivery.hold' ]; then
+        : > '{root}/delivery.entered'
+        while [ -f '{root}/delivery.hold' ]; do sleep 0.02; done
+      fi ;;
+  esac
 done
 exec /usr/bin/env -u PWD -u SHLVL -u _ '{git}' "$@"
 "#,

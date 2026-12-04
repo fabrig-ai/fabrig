@@ -70,7 +70,6 @@ struct Fixture {
     inbox: Token,
     chats: Token,
     changes: Token,
-    drafts: Token,
 }
 
 impl Fixture {
@@ -108,7 +107,6 @@ impl Fixture {
             inbox: inbox.expect("standing inbox watch"),
             chats: Token::new(0),
             changes: Token::new(0),
-            drafts: Token::new(0),
         };
         fixture.go(Address::Work { project: f::PROJECT, filter: WorkFilter::All });
         for request in &fixture.out {
@@ -129,10 +127,6 @@ impl Fixture {
                             == temper_client_domain::forge::changes::watch(f::PROJECT, &limits().forge)
                         {
                             fixture.changes = *watch;
-                        } else if Some(subject.clone())
-                            == temper_client_domain::forge::drafts::watch(f::PROJECT, &limits().forge)
-                        {
-                            fixture.drafts = *watch;
                         }
                     }
                     Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => fixture.needs = *watch,
@@ -196,7 +190,6 @@ impl Fixture {
         });
     }
     fn populate(&mut self, full: bool) {
-        self.drafts(&[]);
         let mut goal = line(GOAL, b"membership-handoff");
         goal.label = 8;
         goal.tracked = Some(1);
@@ -230,10 +223,6 @@ impl Fixture {
         }
         self.empty_needs();
         self.family(self.changes, wire::changes_panel(&work_changes(full)));
-    }
-    fn drafts(&mut self, rows: &[w::LandedDraft]) {
-        let panel = w::DraftsPanel { project: f::PROJECT, drafts: list(rows) };
-        self.family(self.drafts, wire::drafts_panel(&panel));
     }
     fn family(&mut self, watch: Token, bytes: Box<[u8]>) {
         let digest = skein_lib::sha256::digest(&bytes);
@@ -491,7 +480,7 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
         assert_eq!(skein_ui::outline::check(&tree), None);
         for value in [
             "Shop · Work",
-            "Three in flight, one draft, one landed this week.",
+            "Three in flight, one landed this week.",
             "3 queued",
             "main red",
             "In flight · 3",
@@ -515,13 +504,6 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
             "The comment is stale",
             "Comment rewritten",
             "queued 2nd",
-            "Drafts · 1",
-            "a goal starts from each",
-            "draft",
-            "read-barriers.md",
-            "a chat with you",
-            "Read barriers",
-            "Open the draft",
             "Landed this week · 1",
             "signed by Sam",
             "in Store shape",
@@ -529,7 +511,7 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
             assert!(has(&tree, value), "missing {value}");
         }
         assert!(!has(&tree, "milestone"));
-        assert_eq!(styled(&tree, look::WORK_SECTION).len(), 3);
+        assert_eq!(styled(&tree, look::WORK_SECTION).len(), 2);
         let mut addresses = List::uncapped();
         for node in tree.nodes() {
             if let Some(binding) = node.link {
@@ -540,7 +522,6 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
             Address::Task { task: GOAL },
             Address::Task { task: INDEPENDENT },
             Address::Chat { task: CHAT },
-            Address::Chat { task: DRAFT },
             Address::Task { task: QUEUED_GOAL },
             Address::Task { task: QUEUED_CHAT },
             Address::Task { task: LANDED },
@@ -552,14 +533,11 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
         let view_limits = crate::Limits::of(&limits(), &words).unwrap();
         let mut full_view = crate::View::new(&view_limits, &limits(), words.clone(), f::FORGE);
         crate::build(&mut full_view, &page.root, NOW, &mut Queue::uncapped());
-        assert!(has(full_view.tree(), "Three in flight, one draft, one landed this week."), "Work's root dispatch");
+        assert!(has(full_view.tree(), "Three in flight, one landed this week."), "Work's root dispatch");
         assert_eq!(skein_ui::outline::check(full_view.tree()), None);
-        page.go(Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts });
-        let (tree, _) = page.tree(&words);
-        assert_eq!(styled(&tree, look::WORK_SECTION).len(), 1);
-        assert_eq!(styled(&tree, look::WORK_CARD).len(), 1);
-        assert!(has(&tree, "Open the draft"));
-        assert!(!has(&tree, "In flight · 3"));
+        for retired in ["Drafts ·", "read-barriers.md", "Open the draft"] {
+            assert!(!has(full_view.tree(), retired), "retired Work affordance: {retired}");
+        }
     }
 }
 

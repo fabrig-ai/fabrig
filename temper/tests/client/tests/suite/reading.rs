@@ -461,8 +461,6 @@ fn an_agents_page_reads_long_lines_through_older() {
     read_long_messages(true);
 }
 
-// A stored line one byte beyond the reading client's 1,024-byte long_text.
-const UNREADABLE_BYTES: usize = 1025;
 // The readable lines together exceed the window, so Latest has to read again.
 const RETAINED_BYTES: usize = 720;
 const QUIET: skein_lib::Duration = skein_lib::Duration::from_secs(120);
@@ -478,9 +476,10 @@ fn ended_page(agent: bool) -> (ChatWorld, ClientId, u64) {
     let mut limits = world.front().engine.env.limits;
     // The sign-in stays live through the quiet interval and the acts after it.
     limits.people.sign_in_lifetime = QUIET.saturating_mul(2);
+    let client_limits = fixtures::roomy_reading_limits();
     let front = Joint::with_engine(
         seed,
-        &fixtures::roomy_reading_limits(),
+        &client_limits,
         Store::with_limits(&limits),
         [walking::config(seed), walking::config(seed)],
         &limits,
@@ -488,7 +487,9 @@ fn ended_page(agent: bool) -> (ChatWorld, ClientId, u64) {
     );
     *world.front() = front;
     let task = fixtures::long_messages_task(world.front(), agent, 0);
-    fixtures::long_message(world.front(), task, 1, &long_words(0, UNREADABLE_BYTES));
+    // The engine admits these words, but they alone put the page past the client's document bound.
+    let unreadable_bytes = usize::try_from(client_limits.client.domain.document_bytes).expect("document bytes") + 1;
+    fixtures::long_message(world.front(), task, 1, &long_words(0, unreadable_bytes));
     for number in 1..TURNS {
         fixtures::long_message(
             world.front(),

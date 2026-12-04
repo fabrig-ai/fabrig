@@ -20,7 +20,7 @@
   sent. The runner takes a call and gives back its result; the host
   interprets neither.
 - **A tool's name is its words:** a group, one of the map's nouns
-  (`task`, `chat`, `goal`, `change`,
+  (`task`, `chat`, `work`, `goal`, `change`,
   `proposal`, `settings`, `revision`, `account`, `model`, `forge`,
   `repository`, `playground`, `hold`, `landing`, `finding`, `qa`,
   `role`, `need`, and

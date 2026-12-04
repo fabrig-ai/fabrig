@@ -798,7 +798,7 @@ contract = 'change'
     let mut world = work::method_world(raw, METHOD);
     let run_spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, CHANNEL, 0, run_spend, Box::new([]));
-    let mut request = work::call(engine::WorkCommand::Goal, Some(WAY));
+    let mut request = work::call(Some(WAY));
     request.values.budget = Some(tasks::TemplateBudget::Amount(3 * run_spend));
     let (goal, _, _) = work::started(work::start(&mut world, GOAL_REQUEST, request), WAY);
     let run = reviews::next_assignment(&mut world, 0);

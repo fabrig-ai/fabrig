@@ -37,7 +37,7 @@ pub fn provider_byline_root(
 ) -> (d::Domain, Option<Token>) {
     let (mut root, me_watch, task_watch, _, accounts_watch) =
         fixtures::root_at_full(address, &fixtures::limits(), b"Shop");
-    let sample = fixtures::playground_root(Address::NewChat { draft: false }, fixtures::PROJECT, true);
+    let sample = fixtures::playground_root(Address::NewChat, fixtures::PROJECT, true);
     let mut me = fixtures::asking_me(sample.pages().me(sample.client()).unwrap().clone());
     me.providers = List::with_capacity(2);
     let mut doc = super::accounts::document(0);
@@ -134,7 +134,7 @@ pub fn line_fixture(
     task_page: bool,
 ) -> (d::Domain, Token, Option<Token>, Token) {
     let (mut root, me_watch, watch, _, accounts_watch) = fixtures::root_at_full(
-        if task_page { Address::Chat { task: 9 } } else { Address::NewChat { draft: false } },
+        if task_page { Address::Chat { task: 9 } } else { Address::NewChat },
         &fixtures::limits(),
         b"Shop",
     );
@@ -142,7 +142,7 @@ pub fn line_fixture(
     let models = line_models(task_page);
     me.projects.get_mut(0).unwrap().models = models;
     if !task_page {
-        let template = fixtures::playground_root(Address::NewChat { draft: false }, fixtures::PROJECT, true);
+        let template = fixtures::playground_root(Address::NewChat, fixtures::PROJECT, true);
         me.projects.get_mut(0).unwrap().templates =
             template.pages().me(template.client()).unwrap().projects.get(0).unwrap().templates.clone();
     }

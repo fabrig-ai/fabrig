@@ -87,7 +87,7 @@ fn wait_for(d: &Domain, finding: &Finding, row: Option<&TierRow>) -> Option<Repa
         for landing in log.landings.iter().rev() {
             let mut member = false;
             for change in &landing.changes {
-                member |= change.goal == Some(goal);
+                member |= change.goal == Some(goal) || change.task == goal;
             }
             if !member {
                 continue;
@@ -121,7 +121,7 @@ fn wait_for(d: &Domain, finding: &Finding, row: Option<&TierRow>) -> Option<Repa
     // A retained change can still witness a landing that has left the bounded log.
     for (_, change) in &d.changes {
         if change.repository == signature.repository
-            && change.goal == Some(goal)
+            && (change.goal == Some(goal) || change.task == goal)
             && crate::domain::landed_commit(&change.change.state).is_some()
         {
             return Some(RepairJudging::After(started(row)));
@@ -193,7 +193,7 @@ fn back(mut finding: Finding, why: Box<[u8]>, out: &mut Queue<Request>) {
     out.push(Request::ReturnFinding(finding));
 }
 fn goal_words(repair: &FindingRepair) -> Box<[u8]> {
-    joined(&[if repair.made { b"repair goal " } else { b"goal " }, Decimal::of(repair.goal).as_bytes()])
+    joined(&[if repair.made { b"repair task " } else { b"task " }, Decimal::of(repair.goal).as_bytes()])
 }
 fn joined(parts: &[&[u8]]) -> Box<[u8]> {
     let mut out = List::uncapped();
