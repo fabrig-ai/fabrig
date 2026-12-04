@@ -404,15 +404,50 @@ fn findings_reach_words_name_the_triager_and_the_work() {
         ),
     ] {
         let reach = Reach { under, ..reach };
-        assert_eq!(shared::object(&w, subject, under, Some(&classes)).as_ref(), object.as_bytes());
-        assert_eq!(shared::offer(&w, &classes, &reach, Offer::Decide(subject)).as_ref(), offer.as_bytes());
-        assert_eq!(shared::rule(&w, &classes, &reach, Offer::Decide(subject)).as_ref(), rule.as_bytes());
+        assert_eq!(
+            shared::object(&w, subject, under, Some(&classes), c::Budgets::On).as_deref(),
+            Some(object.as_bytes())
+        );
+        assert_eq!(
+            shared::offer(&w, &classes, &reach, Offer::Decide(subject), c::Budgets::On).as_deref(),
+            Some(offer.as_bytes())
+        );
+        assert_eq!(
+            shared::rule(&w, &classes, &reach, Offer::Decide(subject), c::Budgets::On).as_deref(),
+            Some(rule.as_bytes())
+        );
         for (class, away) in [(Class::Decide, false), (Class::Ask, true)] {
             assert_eq!(
-                shared::allowed(&w, &Reach { class, away, ..reach }, Some(&classes)).as_ref(),
-                allowed.as_bytes()
+                shared::allowed(&w, &Reach { class, away, ..reach }, Some(&classes), c::Budgets::On).as_deref(),
+                Some(allowed.as_bytes())
             );
         }
+    }
+}
+
+#[test]
+fn money_reach_words_disappear_when_budgets_are_off() {
+    use d::pages::needs::Why;
+    let mut root = f::root_in_project(Some(f::PROJECT));
+    let w = f::browser_words();
+    let reach = Reach { class: Class::Wait, ..kind_reach(Kind::Money, 0) };
+    let subject = Subject::Kind(Kind::Money);
+    for (budgets, object, reason, funds) in [
+        (
+            c::Budgets::On,
+            Some("spending past a budget"),
+            Some("Reached you because it spends money past a budget, which always waits for you."),
+            Some("Reached you because money past a budget always waits for you."),
+        ),
+        (c::Budgets::Off, None, None, None),
+    ] {
+        f::set_fixture_budgets(&mut root, budgets);
+        assert_eq!(shared::object(&w, subject, 0, None, budgets).as_deref(), object.map(str::as_bytes));
+        assert_eq!(
+            shared::why_words(&root, &w, &Why::Reach { project: f::PROJECT, reach }, false).as_deref(),
+            reason.map(str::as_bytes),
+        );
+        assert_eq!(shared::why_words(&root, &w, &Why::Funds, false).as_deref(), funds.map(str::as_bytes));
     }
 }
 
@@ -422,7 +457,10 @@ fn allowed_findings_without_item_words_names_the_subject() {
     let reach = Reach { class: Class::Decide, ..kind_reach(Kind::Findings, FIRST_REACH_ITEM) };
     let empty = reach_classes(Kind::Findings, b"");
     for classes in [Some(&empty), None] {
-        assert_eq!(shared::allowed(&w, &reach, classes).as_ref(), b"Allowed: starting work on findings.");
+        assert_eq!(
+            shared::allowed(&w, &reach, classes, c::Budgets::On).as_deref(),
+            Some(b"Allowed: starting work on findings.".as_slice())
+        );
     }
 }
 
@@ -432,8 +470,8 @@ fn allowed_other_kinds_keep_item_words_after_the_subject() {
     let reach = Reach { class: Class::Decide, ..kind_reach(Kind::Tests, FIRST_REACH_ITEM) };
     let classes = reach_classes(Kind::Tests, b"the parser");
     assert_eq!(
-        shared::allowed(&w, &reach, Some(&classes)).as_ref(),
-        "Allowed: test-only changes under “the parser”.".as_bytes()
+        shared::allowed(&w, &reach, Some(&classes), c::Budgets::On).as_deref(),
+        Some("Allowed: test-only changes under “the parser”.".as_bytes())
     );
 }
 

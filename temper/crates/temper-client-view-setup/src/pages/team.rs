@@ -343,7 +343,7 @@ fn card(
             paragraph(b, &since, look::SETTINGS_EMPTY);
         }
         if let Some(hold) = &facts.hold {
-            crate::cards::hold(b, facts.task, &hold.reason, w);
+            crate::cards::hold(b, facts.task, &hold.reason, w, budgets);
         }
     }
     b.close();

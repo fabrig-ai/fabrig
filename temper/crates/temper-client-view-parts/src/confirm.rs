@@ -8,7 +8,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::{
     Answered, Outcome,
-    contract::{ActKind, Admission, Answer, Effect, ReadValue, ReleaseEffect},
+    contract::{ActKind, Admission, Answer, Budgets, Effect, ReadValue, ReleaseEffect},
 };
 use skein_ui::{Builder, Role, Run};
 use temper_client_domain::{
@@ -42,7 +42,7 @@ pub fn card(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings
         return;
     }
     crate::cards::proposal_reason(b, page);
-    facts(b, page, words, rows);
+    facts(b, page, words, rows, crate::shared::budgets(root));
     let conversation = root.pages().chat().is_some() && words.shell == crate::words::Shell::Browser;
     if conversation {
         b.open(Role::Slot);
@@ -52,13 +52,20 @@ pub fn card(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings
         b.close();
     }
 }
-pub(crate) fn facts(b: &mut Builder, page: &ReadValue, words: &Words, rows: u32) {
-    facts_at(b, page, words, rows, crate::cards::Place::Chat);
+pub(crate) fn facts(b: &mut Builder, page: &ReadValue, words: &Words, rows: u32, budgets: Budgets) {
+    facts_at(b, page, words, rows, crate::cards::Place::Chat, budgets);
 }
-pub fn facts_at(b: &mut Builder, page: &ReadValue, words: &Words, rows: u32, place: crate::cards::Place) {
-    crate::cards::proposal_facts(b, page, words, rows, place);
+pub fn facts_at(
+    b: &mut Builder,
+    page: &ReadValue,
+    words: &Words,
+    rows: u32,
+    place: crate::cards::Place,
+    budgets: Budgets,
+) {
+    crate::cards::proposal_facts(b, page, words, rows, place, budgets);
     if !crate::cards::proposal_has_rows(page) {
-        crate::cards::decision(b, words, Some(page), ActKind::Accept);
+        crate::cards::decision(b, words, Some(page), ActKind::Accept, budgets);
     }
 }
 pub(crate) fn controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
@@ -362,9 +369,10 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         }
         let Some(page) = &card.page else { return };
         sheet_open(b, words, &words.say(sheet.title, &[]));
-        crate::cards::proposal_at(b, page, words, rows, crate::cards::Place::Confirmation);
+        let budgets = crate::shared::budgets(root);
+        crate::cards::proposal_at(b, page, words, rows, crate::cards::Place::Confirmation, budgets);
         if open.act != ActKind::Accept || !crate::cards::proposal_has_rows(page) {
-            crate::cards::decision(b, words, Some(page), open.act);
+            crate::cards::decision(b, words, Some(page), open.act, budgets);
         }
         if let Some(reason) = &card.words {
             b.open(Role::Paragraph);

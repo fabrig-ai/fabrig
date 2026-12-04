@@ -19,7 +19,14 @@ pub fn proposal(builder: &mut Builder) {
     }]);
     let page = c::ReadValue::Proposal(Box::new(proposal));
     let words = super::page_words();
-    temper_client_view::cards::proposal_at(builder, &page, &words, WINDOW, temper_client_view::cards::Place::Inbox);
+    temper_client_view::cards::proposal_at(
+        builder,
+        &page,
+        &words,
+        WINDOW,
+        temper_client_view::cards::Place::Inbox,
+        c::Budgets::On,
+    );
 }
 pub fn held(builder: &mut Builder) {
     let mut task = jig_client_kit::stories::task();
@@ -54,8 +61,8 @@ pub fn held(builder: &mut Builder) {
         .expect("release offer fits");
     let page = c::ReadValue::Task(Box::new(task));
     let words = super::page_words();
-    temper_client_view::cards::proposal(builder, &page, &words, WINDOW);
-    temper_client_view::cards::decision(builder, &words, Some(&page), c::ActKind::Release);
+    temper_client_view::cards::proposal(builder, &page, &words, WINDOW, c::Budgets::On);
+    temper_client_view::cards::decision(builder, &words, Some(&page), c::ActKind::Release, c::Budgets::On);
 }
 pub fn report(builder: &mut Builder, bytes: &[u8]) {
     let report = c::ResultValue::Report(c::DocumentText::complete(jig_client_kit::stories::text(bytes)));

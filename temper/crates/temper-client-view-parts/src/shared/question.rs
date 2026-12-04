@@ -24,15 +24,16 @@ pub fn question(root: &Domain, w: &Words) -> Option<Question> {
         return None;
     }
     let inbox = root.pages().inbox()?;
+    let budgets = super::budgets(root);
     for card in &root.pages().needs().open(inbox) {
-        if let Some(question) = for_card(card, w) {
+        if let Some(question) = for_card(card, w, budgets) {
             return Some(question);
         }
     }
     None
 }
 
-pub(super) fn for_card(card: &Card, w: &Words) -> Option<Question> {
+pub(super) fn for_card(card: &Card, w: &Words, budgets: c::Budgets) -> Option<Question> {
     if card.group != c::InboxGroup::Questions || card.key.is_some() || card.project.is_none() {
         return None;
     }
@@ -42,7 +43,7 @@ pub(super) fn for_card(card: &Card, w: &Words) -> Option<Question> {
     else {
         return None;
     };
-    let asked = crate::common::ask::read(card, w);
+    let asked = crate::common::ask::read(card, w, budgets);
     let parsed = asked.parsed?;
     let primary = parsed.primary();
     let mut choices = skein_lib::List::with_capacity(u32::try_from(parsed.choices.len()).expect("parsed choices fit"));

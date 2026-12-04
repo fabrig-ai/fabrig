@@ -71,7 +71,7 @@ pub fn main(
         }
         if open_mode(b, w, &facts, HomeMode::Dashboard) {
             let counts = temper_client_domain::pages::home::dashboard::facts(root, project, &facts.status, times.now);
-            tiles::draw(b, w, bindings, project, &facts.status, counts, times);
+            tiles::draw(b, w, bindings, project, &facts.status, counts, times, crate::shared::budgets(root));
             b.close();
         }
         b.close();

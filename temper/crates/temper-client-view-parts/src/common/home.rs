@@ -218,10 +218,14 @@ pub fn number_word(count: u32) -> Option<Word> {
 
 /// Home's need words (temper/docs/design/client/pages/README.md, Home, Needs you).
 #[must_use]
-pub fn need_words(need: &needs::Need<'_>, w: &Words) -> (Box<[u8]>, Box<[u8]>, crate::shared::NeedKind) {
+pub fn need_words(
+    need: &needs::Need<'_>,
+    w: &Words,
+    budgets: jig_client::contract::Budgets,
+) -> (Box<[u8]>, Box<[u8]>, crate::shared::NeedKind) {
     match need {
         needs::Need::Card(card) => {
-            let asked = super::ask::read(card, w);
+            let asked = super::ask::read(card, w, budgets);
             let title = if card.page.is_none() { super::ask::need_title(card, w) } else { asked.title };
             let kind = match asked.kind {
                 super::ask::Kind::Question => crate::shared::NeedKind::Question,

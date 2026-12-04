@@ -220,6 +220,10 @@ fn dependency(view: &Census<'_>, task: u64) -> Box<[u8]> {
 
 fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]> {
     let w = view.words;
+    let budgets = match view.me {
+        Some(me) => me.budgets,
+        None => c::Budgets::Off,
+    };
     if let Some(hold) = &chip.details.details.hold
         && &hold.reason == cause
     {
@@ -233,14 +237,16 @@ fn hold(view: &Census<'_>, chip: &c::Chip, cause: &c::HoldCategory) -> Box<[u8]>
             };
             return w.say(Word::TasksPausedBy, &[Hole::Name(by), Hole::Name(w.turn_clock(placed.placed_at))]);
         }
-        if let Some(words) = &hold.words {
+        if !crate::cards::hides_hold_reason(cause, budgets)
+            && let Some(words) = &hold.words
+        {
             let line = one_line(words.bytes());
             if !line.is_empty() {
                 return line;
             }
         }
     }
-    let why = crate::cards::hold_phrase(chip.task, cause, w);
+    let why = crate::cards::hold_phrase(chip.task, cause, w, budgets);
     if let c::HoldCategory::Dependency { task } = cause
         && let Some(known) = view.tasks.related_task(*task)
     {

@@ -297,7 +297,7 @@ pub(crate) fn card_view(
     let reason = match &card.attention {
         Some(attention) => {
             b.style(look::WORK_ATTENTION);
-            crate::shared::attention::reason(attention, words, times)
+            crate::shared::attention::reason(attention, words, times, crate::shared::budgets(root))
         }
         None => None,
     };

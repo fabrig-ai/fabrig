@@ -127,7 +127,7 @@ fn a_populated_board_and_its_goals_card_show_their_records_alone() {
         b"Work that ended before this project went public, or before temper last restarted, isn't shown.",
     ];
     let goal_title = [GOAL_LINK, b" ", cut_title];
-    let goal_facts = [b"running", SEP, b"for 14 minutes", SEP, b"126 spent"];
+    let goal_facts = [b"running", SEP, b"for 14 minutes"];
     let delegate_row = [DELEGATE_LINK, b" ", DELEGATE_TITLE, b"waiting", SEP, b"for 3 minutes"];
     let board_words = [top, &intro, &goal_title, &goal_facts, &delegate_row, &[b"2 lines folded"]].concat();
     let card_words = [top, &[GOAL_LINK], &goal_title, &[b"a procedure", SEP], &goal_facts, &delegate_row].concat();
@@ -181,7 +181,6 @@ fn the_view_shows_only_what_the_records_carry() {
         b"an agent",
         b"running",
         b"for under 1 minute",
-        b"12 spent",
         b"2 lines folded",
     ];
     only_words(&view, allowed);
@@ -225,7 +224,6 @@ fn the_task_and_forge_pages_use_public_links_and_mechanics() {
         b"an agent",
         b"running",
         b"for under 1 minute",
-        b"12 spent",
         b"checking",
         b"CI at its head",
         b"Passed",

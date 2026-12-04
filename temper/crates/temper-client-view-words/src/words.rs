@@ -47,6 +47,7 @@ pub fn shown(name: &[u8], w: &Words) -> Box<[u8]> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Word {
     AttentionHeld,
+    AttentionHeldOnly,
     AttentionFailedAt,
     AttentionFailed,
     AttentionOneRed,
@@ -1159,8 +1160,10 @@ pub enum Word {
     HomeWritingMinutes,
     HomeWorkNeedsYou,
     HomeWorkNeedsYouTitle,
+    HomeWorkNeedsYouTitleWithoutFunds,
     HomeWorkStuck,
     HomeWorkStuckTitle,
+    HomeWorkStuckTitleWithoutBudgets,
     HomeWorkFailed,
     HomeWorkFailedTitle,
     HomeWorkRedOnMain,
@@ -1278,6 +1281,7 @@ pub enum Word {
     HomeTileClosingTitle,
     HomeTilePausedTitle,
     HomeTileStuckTitle,
+    HomeTileStuckTitleWithoutBudgets,
     HomeTileMoved,
     HomeTileMovedNow,
     HomeTileBatchOne,
@@ -2612,7 +2616,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3185;
+const PHRASES: u32 = 3189;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2646,11 +2650,12 @@ const PHRASES: u32 = 3185;
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
-const SEGMENTS: u32 = 5984;
+const SEGMENTS: u32 = 5990;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73727;
-const ALL: [Word; 2426] = [
+const ENGLISH_BYTES: u32 = 74004;
+const ALL: [Word; 2430] = [
     Word::AttentionHeld,
+    Word::AttentionHeldOnly,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
     Word::AttentionOneRed,
@@ -3743,8 +3748,10 @@ const ALL: [Word; 2426] = [
     Word::HomeWritingMinutes,
     Word::HomeWorkNeedsYou,
     Word::HomeWorkNeedsYouTitle,
+    Word::HomeWorkNeedsYouTitleWithoutFunds,
     Word::HomeWorkStuck,
     Word::HomeWorkStuckTitle,
+    Word::HomeWorkStuckTitleWithoutBudgets,
     Word::HomeWorkFailed,
     Word::HomeWorkFailedTitle,
     Word::HomeWorkRedOnMain,
@@ -3862,6 +3869,7 @@ const ALL: [Word; 2426] = [
     Word::HomeTileClosingTitle,
     Word::HomeTilePausedTitle,
     Word::HomeTileStuckTitle,
+    Word::HomeTileStuckTitleWithoutBudgets,
     Word::HomeTileMoved,
     Word::HomeTileMovedNow,
     Word::HomeTileBatchOne,
@@ -5909,6 +5917,7 @@ impl Word {
             Self::GoalsMore => 3284,
             Self::Goals => 3252,
             Self::AttentionHeld => 9767,
+            Self::AttentionHeldOnly => 9780,
             Self::AttentionFailedAt => 9768,
             Self::AttentionFailed => 9769,
             Self::AttentionOneRed => 9770,
@@ -6222,8 +6231,10 @@ impl Word {
             Self::HomeWritingMinutes => 10262,
             Self::HomeWorkNeedsYou => 10351,
             Self::HomeWorkNeedsYouTitle => 10352,
+            Self::HomeWorkNeedsYouTitleWithoutFunds => 10380,
             Self::HomeWorkStuck => 10353,
             Self::HomeWorkStuckTitle => 10354,
+            Self::HomeWorkStuckTitleWithoutBudgets => 10381,
             Self::HomeWorkFailed => 10355,
             Self::HomeWorkFailedTitle => 10356,
             Self::HomeWorkRedOnMain => 10357,
@@ -6341,6 +6352,7 @@ impl Word {
             Self::HomeTileClosingTitle => 10348,
             Self::HomeTilePausedTitle => 10349,
             Self::HomeTileStuckTitle => 10350,
+            Self::HomeTileStuckTitleWithoutBudgets => 10382,
             Self::HomeTileMoved => 10248,
             Self::HomeTileMovedNow => 10281,
             Self::HomeTileBatchOne => 10269,
@@ -8741,6 +8753,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitInDescendant => (&[b"T", b": "], &[Number]),
         Word::MsBandGoal => (&[b"", b": "], &[Name]),
         Word::AttentionHeld => (&[b"Held ", b": ", b"."], &[Name, Name]),
+        Word::AttentionHeldOnly => (&[b"Held ", b"."], &[Name]),
         Word::AttentionFailedAt => (&[b"A goal failed at ", b"."], &[Name]),
         Word::AttentionFailed => (&[b"A goal failed."], &[]),
         Word::AttentionOneRed => (&[b"One red after landing owed."], &[]),
@@ -9160,8 +9173,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWritingMinutes => (&[b" \xc2\xb7 ", b" min"], &[Number]),
         Word::HomeWorkNeedsYou => (&[b"needs you"], &[]),
         Word::HomeWorkNeedsYouTitle => (&[b"a question, an approval or funds that only you can give."], &[]),
+        Word::HomeWorkNeedsYouTitleWithoutFunds => (&[b"a question or an approval that only you can give."], &[]),
         Word::HomeWorkStuck => (&[b"stuck"], &[]),
         Word::HomeWorkStuckTitle => (&[b"temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it."], &[]),
+        Word::HomeWorkStuckTitleWithoutBudgets => (&[b"temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it."], &[]),
         Word::HomeWorkFailed => (&[b"failed"], &[]),
         Word::HomeWorkFailedTitle => (&[b"one of its goals gave up and ended failed; someone decides whether to retry, drop or change it."], &[]),
         Word::HomeWorkRedOnMain => (&[b"red on main"], &[]),
@@ -9279,6 +9294,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeTileClosingTitle => (&[b"its work is over, and it is settling: its sub-tasks closing, its last effects going out."], &[]),
         Word::HomeTilePausedTitle => (&[b"a person paused it."], &[]),
         Word::HomeTileStuckTitle => (&[b"temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it."], &[]),
+        Word::HomeTileStuckTitleWithoutBudgets => (&[b"temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it."], &[]),
         Word::HomeTileMoved => (&[b"", b" moved ", b" ago"], &[Name, Name]),
         Word::HomeTileMovedNow => (&[b"", b" moved just now"], &[Name]),
         Word::HomeTileBatchOne => (&[b"batch of 1 change"], &[]),

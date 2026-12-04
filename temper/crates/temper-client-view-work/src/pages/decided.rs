@@ -113,14 +113,13 @@ pub(crate) fn decision(
     }
     if let Some(reach) = &row.reach
         && let Some(root) = root
+        && let Some(allowed) =
+            crate::shared::allowed(w, reach, root.forge().classes(row.project), crate::shared::budgets(root))
     {
-        let allowed = crate::shared::allowed(w, reach, root.forge().classes(row.project));
-        if !allowed.is_empty() {
-            if w.shell == Shell::Terminal {
-                b.text(Run::Plain, b" ");
-            }
-            text(b, Role::Text, &allowed, Some(look::DECISION_ALLOWED));
+        if w.shell == Shell::Terminal {
+            b.text(Run::Plain, b" ");
         }
+        text(b, Role::Text, &allowed, Some(look::DECISION_ALLOWED));
     }
     let late = match row.state {
         DecisionTask::Done(at) => {

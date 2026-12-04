@@ -70,10 +70,6 @@ impl Draw<'_> {
         } else {
             self.words.text(b, Word::PublicFor, &[Hole::Name(duration)]);
         }
-        if let Some(spent) = &line.spent {
-            self.text(b, Word::ToolSeparator);
-            self.words.text(b, Word::RowSpent, &[Hole::Number(*spent)]);
-        }
         b.close();
     }
 }

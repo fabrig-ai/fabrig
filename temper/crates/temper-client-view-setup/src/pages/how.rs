@@ -218,7 +218,14 @@ pub(crate) fn reaches(
         b.open(Role::Slot);
         b.style(look::HOW_REACHES);
         column(b, w, classes, &columns.decide, Word::HowReachDecide, &w.say(Word::HowReachDecideNote, &[]));
-        column(b, w, classes, &columns.ask, Word::HowReachAsk, &ask_note(w, classes, &columns.ask));
+        column(
+            b,
+            w,
+            classes,
+            &columns.ask,
+            Word::HowReachAsk,
+            &ask_note(w, classes, &columns.ask, crate::shared::budgets(root)),
+        );
         column(b, w, classes, &columns.wait, Word::HowReachWait, &w.say(Word::HowReachWaitNote, &[]));
         b.close();
     }
@@ -287,14 +294,16 @@ fn line_under(w: &Words, classes: &temper_protocol_reaches::Classes, item: u8, w
     words
 }
 
-fn ask_note(w: &Words, classes: &temper_protocol_reaches::Classes, lines: &[how::Line]) -> Box<[u8]> {
+fn ask_note(w: &Words, classes: &temper_protocol_reaches::Classes, lines: &[how::Line], budgets: Budgets) -> Box<[u8]> {
     use temper_protocol_reaches::Class;
     let mut objects = skein_lib::List::uncapped();
     let mut away = false;
     for line in lines {
         match line.class {
             Class::AskAway => {
-                objects.push(crate::shared::object(w, line.subject, line.item, Some(classes))).expect("subjects grow");
+                if let Some(object) = crate::shared::object(w, line.subject, line.item, Some(classes), budgets) {
+                    objects.push(object).expect("subjects grow");
+                }
             }
             Class::Ask => away = true,
             Class::Decide | Class::Wait => {}

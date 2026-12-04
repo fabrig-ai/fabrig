@@ -1,6 +1,7 @@
 //! What needs attention, in words (temper/docs/design/client/forge/parts.md, 5).
 use crate::words::{TimeForm, Times, Word, Words};
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_lib::{Decimal, Wall};
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
@@ -25,18 +26,22 @@ pub const fn word(attention: &Attention) -> Word {
 /// Word a decoded attention fact and track any clock or span it draws.
 /// An undecodable jig hold category has no line.
 #[must_use]
-pub fn reason(attention: &Attention, words: &Words, times: &mut Times) -> Option<Box<[u8]>> {
+pub fn reason(attention: &Attention, words: &Words, times: &mut Times, budgets: Budgets) -> Option<Box<[u8]>> {
     match attention {
-        Attention::Part(part) => part_reason(part, words, times),
+        Attention::Part(part) => part_reason(part, words, times, budgets),
         Attention::Waits(waits) => Some(waits_reason(waits, words)),
     }
 }
 
-fn part_reason(attention: &w::Attention, words: &Words, times: &mut Times) -> Option<Box<[u8]>> {
+fn part_reason(attention: &w::Attention, words: &Words, times: &mut Times, budgets: Budgets) -> Option<Box<[u8]>> {
     Some(match attention {
         w::Attention::Held(value) => {
             let category = decode_hold_category(&value.hold)?;
-            held(value.since, crate::cards::hold_phrase(value.task, &category, words), words, times)
+            if crate::cards::hides_hold_reason(&category, budgets) {
+                let span = times.say(words, TimeForm::Span, Wall::from_nanos(value.since));
+                return Some(words.say(Word::AttentionHeldOnly, &[Hole::Name(span)]));
+            }
+            held(value.since, crate::cards::hold_phrase(value.task, &category, words, budgets), words, times)
         }
         w::Attention::ForgeHeld(value) => {
             let (word, holes) = change::hold_cause(&value.hold);

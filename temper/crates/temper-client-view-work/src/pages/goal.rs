@@ -163,7 +163,8 @@ pub(crate) fn band_named(
     first: bool,
     title: Option<&[u8]>,
 ) {
-    let mut asked = if first { ask::read(card, w) } else { ask::bounded(card, w) };
+    let budgets = crate::shared::budgets(root);
+    let mut asked = if first { ask::read(card, w, budgets) } else { ask::bounded(card, w, budgets) };
     let kind = match asked.kind {
         Kind::Funds { .. } => Word::NeedsKindFunds,
         Kind::Words | Kind::Question | Kind::Proposal | Kind::Held | Kind::PersonTask => ask::card_kind(card),

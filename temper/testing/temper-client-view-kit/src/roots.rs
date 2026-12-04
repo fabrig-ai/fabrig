@@ -756,6 +756,23 @@ pub fn root_event(root: &mut temper_client_domain::Domain, event: temper_client_
     temper_client_domain::step(root, &Env { now: Time::ZERO, wall: NOW, limits }, event, &mut Queue::uncapped());
 }
 
+/// Change the signed-in fixture's deployment switch on its first watch (`me`).
+pub fn set_fixture_budgets(root: &mut temper_client_domain::Domain, budgets: c::Budgets) {
+    let mut me = root.pages().me(root.client()).expect("signed-in fixture").clone();
+    me.budgets = budgets;
+    root_event(
+        root,
+        temper_client_domain::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: Token::new(0),
+                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
+                },
+            },
+        },
+    );
+}
+
 /// A family delivery whose outer record exceeds the client's receiving bound.
 #[must_use]
 pub fn oversized_family(watch: Token, bound: u64) -> jig_client::Up {

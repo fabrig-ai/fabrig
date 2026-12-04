@@ -2,6 +2,7 @@
 use super::{Bindings, Shell, TimeForm, Times, Word, Words, look};
 use crate::accounts::words::join;
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_lib::{Decimal, List, Wall, bytes::copy_of};
 use skein_ui::{Builder, Fraction, Role, Run, phrases::Hole};
 use temper_client_domain::{
@@ -16,6 +17,7 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::v1::LandingStep;
 
+#[expect(clippy::too_many_arguments, reason = "the tiles read their own counts and the live budgets switch")]
 pub(super) fn draw(
     b: &mut Builder,
     w: &Words,
@@ -24,12 +26,13 @@ pub(super) fn draw(
     status: &Status,
     facts: Tiles,
     times: &mut Times,
+    budgets: Budgets,
 ) {
     b.open(Role::Slot);
     b.style(look::HOME_TILES);
 
-    work(b, w, bindings, project, facts.work);
-    tasks(b, w, bindings, project, facts.running, facts.running_too_large);
+    work(b, w, bindings, project, facts.work, budgets);
+    tasks(b, w, bindings, project, facts.running, facts.running_too_large, budgets);
 
     let status_too_large = match status {
         Status::TooLarge(refused) => Some(*refused),
@@ -83,6 +86,7 @@ fn work(
     bindings: &mut Bindings,
     project: u32,
     counts: Result<Option<WorkTile>, jig_client::TooLarge>,
+    budgets: Budgets,
 ) {
     let mut tile = Tile::new(w, Word::RailWork, Address::Work { project, filter: WorkFilter::All });
     let refused = match counts {
@@ -90,7 +94,7 @@ fn work(
             tile.number(u64::from(counts.count));
             tile.work_signal = counts.signal;
             for row in &counts.rows {
-                let (name, hint, style) = work_look(row.state);
+                let (name, hint, style) = work_look(row.state, budgets);
                 tile.add(
                     w.say(
                         Word::HomeTileNamedCount,
@@ -116,8 +120,14 @@ fn work(
     tile.draw(b, w, bindings, refused);
 }
 
-fn work_look(state: WorkState) -> (Word, Word, skein_ui::Style) {
+fn work_look(state: WorkState, budgets: Budgets) -> (Word, Word, skein_ui::Style) {
     match state {
+        WorkState::NeedsYou if budgets == Budgets::Off => {
+            (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitleWithoutFunds, look::HOME_TILE_WORK_SIGNAL)
+        }
+        WorkState::Stuck if budgets == Budgets::Off => {
+            (Word::HomeWorkStuck, Word::HomeWorkStuckTitleWithoutBudgets, look::HOME_TILE_WORK_SIGNAL)
+        }
         WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle, look::HOME_TILE_WORK_SIGNAL),
@@ -137,13 +147,14 @@ fn tasks(
     project: u32,
     counts: Option<Running>,
     refused: Option<jig_client::TooLarge>,
+    budgets: Budgets,
 ) {
     let mut tile = Tile::new(w, Word::HomeTasks, Address::Tasks { project, task: None });
     if refused.is_none()
         && let Some(counts) = counts
     {
         tile.number(counts.count);
-        tile.tasks = Some(Tasks::new(w, &counts));
+        tile.tasks = Some(Tasks::new(w, &counts, budgets));
         for row in counts.names.into_boxed() {
             let name = row.name;
             tile.add(
@@ -184,13 +195,15 @@ impl FootCell {
 }
 
 impl Tasks {
-    fn new(w: &Words, counts: &Running) -> Self {
+    fn new(w: &Words, counts: &Running, budgets: Budgets) -> Self {
+        let stuck =
+            if budgets == Budgets::On { Word::HomeTileStuckTitle } else { Word::HomeTileStuckTitleWithoutBudgets };
         let cells = [
             phase(counts.idle, Word::HomeTileIdle, Word::HomeTileIdleTitle, look::HOME_TILE_TASK_IDLE),
             phase(counts.queued, Word::HomeTileQueued, Word::HomeTileQueuedTitle, look::HOME_TILE_TASK_QUEUED),
             phase(counts.waiting, Word::HomeTileTaskWaiting, Word::HomeTileWaitingTitle, look::HOME_TILE_TASK_WAITING),
             phase(counts.closing, Word::HomeTileClosing, Word::HomeTileClosingTitle, look::HOME_TILE_TASK_CLOSING),
-            phase(counts.stuck, Word::HomeTileStuck, Word::HomeTileStuckTitle, look::HOME_TILE_TASK_STUCK),
+            phase(counts.stuck, Word::HomeTileStuck, stuck, look::HOME_TILE_TASK_STUCK),
             phase(counts.paused, Word::HomeTilePaused, Word::HomeTilePausedTitle, look::HOME_TILE_TASK_PAUSED),
         ];
         let mut not_running = 0_u64;
