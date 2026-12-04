@@ -51,6 +51,7 @@ mod status;
 mod stories;
 mod task;
 mod task_tree;
+mod tasks_census;
 mod team;
 mod terminal;
 mod terminal_approval;
