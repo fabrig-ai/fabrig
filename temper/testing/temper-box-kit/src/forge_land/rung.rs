@@ -1880,8 +1880,7 @@ pub mod twin_tests {
     pub fn the_twin_offers_only_after_the_answer_and_reports_after_the_result() {
         // Use the real walk's charter text and Smith's finite opening. The
         // brief is in the system text, not repeated in the opening input.
-        let stock_chat = include_bytes!("../../../../crates/temper-engine-service-stock/charters/chat.md");
-        let chat = open(stock_chat, REQUEST, true);
+        let chat = open(temper_service::stock::COPY_CHAT_INSTRUCTIONS, REQUEST, true);
         let planner_words = CHARTER.split_once("\n+++\n\n").expect("planner's charter front matter").1;
         let planner = open(planner_words.as_bytes(), &format!("{PLANNING_REQUEST}\n[Requested by task 43]"), false);
         let (tool, planning) = answer(&chat, None);
