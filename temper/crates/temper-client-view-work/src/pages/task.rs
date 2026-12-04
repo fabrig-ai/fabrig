@@ -146,31 +146,34 @@ pub(crate) fn refused_document(b: &mut Builder, page: &task::Task, words: &Words
 }
 
 pub fn reading(b: &mut Builder, page: &task::Task, client: &Client, words: &Words) {
-    use task::{DocumentRead, ReadEnd};
+    use task::DocumentRead;
     if let Some(refused) = document_refusal(page, client) {
         refused_document(b, page, words, refused);
         return;
     }
-    let word = match page.document_read {
-        DocumentRead::Ended { why: ReadEnd::TooLinked { joins }, .. } => {
-            text(b, Role::Status, &words.say(Word::TaskTooLinked, &[Hole::Number(u64::from(joins))]));
-            return;
-        }
-        DocumentRead::Ended { why: ReadEnd::Unknown, .. } => Word::TaskUnknown,
-        DocumentRead::Ended { why: ReadEnd::NotAllowed, .. } => Word::TaskNotAllowed,
-        DocumentRead::Ended { why: ReadEnd::SignedOut, .. } => Word::TaskSignedOut,
-        DocumentRead::Ended { why: ReadEnd::NotServed, .. } => Word::TaskNotServed,
-        DocumentRead::Ended { why: ReadEnd::Gone, .. } => Word::TaskGone,
-        DocumentRead::Ended { why: ReadEnd::TooLarge, .. } => Word::TaskTooLarge,
-        DocumentRead::Ended { why: ReadEnd::Malformed, .. } => Word::TaskMalformed,
-        DocumentRead::Reading
-        | DocumentRead::Ready
-        | DocumentRead::Ended {
-            why: ReadEnd::Busy | ReadEnd::Unreachable | ReadEnd::Limit | ReadEnd::SignIn, ..
-        } => Word::ReadingTask,
+    let said = match page.document_read {
+        DocumentRead::Ended { why, .. } => not_read(words, page.number, why),
+        DocumentRead::Reading | DocumentRead::Ready => words.say(Word::ReadingTask, &[Hole::Number(page.number)]),
     };
-    let holes = if word == Word::ReadingTask { &[Hole::Number(page.number)][..] } else { &[] };
-    text(b, Role::Status, &words.say(word, holes));
+    text(b, Role::Status, &said);
+}
+
+pub(super) fn not_read(words: &Words, number: u64, why: task::ReadEnd) -> Box<[u8]> {
+    use task::ReadEnd;
+    let word = match why {
+        ReadEnd::TooLinked { joins } => return words.say(Word::TaskTooLinked, &[Hole::Number(u64::from(joins))]),
+        ReadEnd::Unknown => Word::TaskUnknown,
+        ReadEnd::NotAllowed => Word::TaskNotAllowed,
+        ReadEnd::SignedOut => Word::TaskSignedOut,
+        ReadEnd::NotServed => Word::TaskNotServed,
+        ReadEnd::Gone => Word::TaskGone,
+        ReadEnd::TooLarge => Word::TaskTooLarge,
+        ReadEnd::Malformed => Word::TaskMalformed,
+        ReadEnd::Busy | ReadEnd::Unreachable | ReadEnd::Limit | ReadEnd::SignIn => {
+            return words.say(Word::ReadingTask, &[Hole::Number(number)]);
+        }
+    };
+    words.say(word, &[])
 }
 /// An offered act by its admission (client/pages/task.md, 4).
 pub(crate) fn act(

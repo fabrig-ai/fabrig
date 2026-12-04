@@ -405,7 +405,8 @@ pub fn hold(b: &mut Builder, task: u64, value: &c::HoldCategory, words: &Words) 
     text(b, Role::Paragraph, &hold_phrase(task, value, words));
 }
 
-pub(crate) fn hold_phrase(task: u64, value: &c::HoldCategory, words: &Words) -> Box<[u8]> {
+#[must_use]
+pub fn hold_phrase(task: u64, value: &c::HoldCategory, words: &Words) -> Box<[u8]> {
     let number = temper_client_domain::words::hold_number(task, value);
     words.say_word(jig_client::words::Word::hold(value), number.as_slice())
 }

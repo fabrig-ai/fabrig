@@ -347,6 +347,8 @@ fn state_attribute(e: &mut Element, role: Role, state: State) {
             if role.has_native_disabled() { "disabled" } else { "aria-disabled" },
             if role.has_native_disabled() { "" } else { "true" },
         ),
+        // A modal's light-dismiss requests the same cancel event as Escape.
+        State::FoldsAway if role == Role::Dialog => e.set("closedby", "any"),
         State::FoldsAway => e.set("data-folds-away", ""),
         State::ToLogEnd => e.set("data-to-log-end", ""),
         State::Expanded => e.set("aria-expanded", "true"),

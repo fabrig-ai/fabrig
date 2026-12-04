@@ -138,7 +138,7 @@ fn tasks(
     counts: Option<Running>,
     refused: Option<jig_client::TooLarge>,
 ) {
-    let mut tile = Tile::new(w, Word::HomeTasks, Address::Work { project, filter: WorkFilter::All });
+    let mut tile = Tile::new(w, Word::HomeTasks, Address::Tasks { project, task: None });
     if refused.is_none()
         && let Some(counts) = counts
     {

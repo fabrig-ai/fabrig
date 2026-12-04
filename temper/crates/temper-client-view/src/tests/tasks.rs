@@ -1,0 +1,437 @@
+//! The live list and selected sheet consume independent peer deliveries.
+use super::fixtures as f;
+use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
+use skein_lib::{Env, List, Queue, Time, Token, Wall};
+use skein_ui::{Act as Press, NodeId, Role, Tree};
+use temper_client_domain::{self as d, Address, Event, Place, Request};
+use temper_fixtures::first_run as run;
+
+const LIST: Address = Address::Tasks { project: f::PROJECT, task: None };
+const SELECTED: Address = Address::Tasks { project: f::PROJECT, task: Some(19) };
+const CLOSE: &[u8] = b"Close: settle the branch before it lands";
+const UNTITLED: &[u8] = b"Task 19, untitled";
+const STUCK: &[u8] = b"Two are stuck.";
+const SECOND: u64 = 1_000_000_000;
+
+struct World {
+    root: d::Domain,
+    env: Env<d::Limits>,
+}
+
+impl World {
+    fn new() -> Self {
+        let env = Env { now: Time::ZERO, wall: Wall::from_nanos(100 * SECOND), limits: f::domain_limits() };
+        Self { root: f::root_in_project(Some(f::PROJECT)), env }
+    }
+
+    fn step(&mut self, event: Event) -> Queue<Request> {
+        let mut out = Queue::uncapped();
+        d::step(&mut self.root, &self.env, event, &mut out);
+        out
+    }
+
+    fn go(&mut self, address: Address) -> Queue<Request> {
+        self.step(Event::Went { place: Place::Address(address) })
+    }
+
+    fn up(&mut self, up: Up) -> Queue<Request> {
+        self.step(Event::Client { event: jig_client::Event::Up { up } })
+    }
+
+    fn deliver(&mut self, watch: Token, value: c::Delivery) -> Queue<Request> {
+        self.up(Up::Watched { watch, event: c::WatchEvent::Delivered(value) })
+    }
+
+    fn window(&mut self, watch: Token, rows: &[c::TaskLine]) {
+        self.deliver(
+            watch,
+            c::Delivery::Tasks(Box::new(c::Tasks { rows: List::from_boxed(rows.into()), more: false, ended_mark: 0 })),
+        );
+    }
+
+    fn shown<'a>(&self, view: &'a mut crate::View) -> &'a Tree {
+        crate::build(view, &self.root, self.env.wall, &mut Queue::uncapped());
+        view.tree()
+    }
+
+    fn press(&mut self, view: &mut crate::View, role: Role, name: &[u8]) -> Queue<Request> {
+        let node = f::find(self.shown(view), role, name).expect("bound control");
+        let action = crate::act(view, node, Press::Press).expect("bound press");
+        self.step(Event::Act { action })
+    }
+
+    fn answer(&mut self, read: Token, result: c::ReadResult) {
+        self.up(Up::ReadDone { read, result: Readout::Jig(result) });
+    }
+}
+
+fn down(request: &Request) -> Option<&Down> {
+    if let Request::Unlinked { request: UnlinkedRequest::Down { down } } = request { Some(down) } else { None }
+}
+
+fn handles(out: &Queue<Request>) -> (Token, Token) {
+    let mut list = None;
+    let mut counts = None;
+    for request in out {
+        if let Some(Down::Open { watch, subject: Watchable::Jig(subject), .. }) = down(request) {
+            if let c::Subject::Tasks { query, .. } = subject
+                && query.label.is_none()
+            {
+                list = Some(*watch);
+            }
+            if let c::Subject::Summary { project: f::PROJECT } = subject {
+                counts = Some(*watch);
+            }
+        }
+    }
+    (list.expect("list watch"), counts.expect("counts watch"))
+}
+
+fn sheet_watch(out: &Queue<Request>) -> Token {
+    for request in out {
+        if let Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 19 }), .. }) = down(request) {
+            return *watch;
+        }
+    }
+    panic!("selected document watch");
+}
+
+fn take_read(out: &Queue<Request>, expected: &c::Read) -> Token {
+    let mut token = None;
+    for request in out {
+        if let Some(Down::Read { read, what: Readable::Jig(what) }) = down(request) {
+            assert_eq!(what, expected);
+            assert_eq!(token.replace(*read), None);
+        } else if let Some(Down::Open { subject: Watchable::Jig(c::Subject::Run { .. }), .. }) = down(request) {
+            panic!("the sheet never watches run output");
+        }
+    }
+    token.expect("selected read")
+}
+
+fn row(number: u64, name: &[u8], kind: &[u8], phase: c::ChipPhase) -> c::TaskLine {
+    let mut row = f::chats::line();
+    let (executor, owner) = if kind == b"job" {
+        (c::ChipExecutor::Job { kind: 4 }, c::Executor::Job { kind: 4 })
+    } else {
+        (c::ChipExecutor::Agent { charter: 1, scope: Some(kind.into()) }, c::Executor::Agent { charter: 1 })
+    };
+    row.chip.task = number;
+    row.chip.title = f::goal::text(name);
+    row.chip.executor = executor;
+    row.chip.phase = phase.compact();
+    row.chip.details.phase = phase;
+    row.chip.details.details.project = f::PROJECT;
+    row.chip.details.details.phase_since = Wall::from_nanos(60 * SECOND);
+    row.chip.details.details.executor = owner;
+    row.project = f::PROJECT;
+    row.label = 0;
+    row.requester = c::Requester::Person(7);
+    row
+}
+
+fn running() -> c::ChipPhase {
+    c::ChipPhase::Active(c::RunStage::Running { attempt: 1 })
+}
+fn stuck() -> c::ChipPhase {
+    c::ChipPhase::Held { reason: c::HoldCategory::Stalled, revision: 1 }
+}
+
+fn named_ids(tree: &Tree, role: Role, style: skein_ui::Style) -> List<(Box<[u8]>, NodeId)> {
+    let mut found = List::uncapped();
+    for node in tree.nodes() {
+        if node.role == role
+            && node.styles.as_slice().contains(&style)
+            && let Some(name) = &node.name
+        {
+            found.push((name.clone(), node.id)).unwrap();
+        }
+    }
+    found
+}
+
+fn order(found: &List<(Box<[u8]>, NodeId)>, expected: &[&[u8]]) {
+    assert_eq!(found.len(), u32::try_from(expected.len()).unwrap());
+    for ((name, _), expected) in found.iter().zip(expected) {
+        assert_eq!(name.as_ref(), *expected);
+    }
+}
+
+fn contains(tree: &Tree, words: &[u8]) -> bool {
+    skein_lib::bytes::find(&f::text(tree), words).is_some()
+}
+
+#[test]
+fn tasks_draws_a_keyed_job_last_census_and_reveals_stuck_through_a_filter() {
+    let mut w = World::new();
+    let (list, counts) = handles(&w.go(LIST));
+    let mut alpha = row(8, b"First agent", b"alpha", running());
+    let zebra = row(6, b"Other agent", b"zebra", running());
+    let job = row(4, b"", b"job", running());
+    let unnamed = row(19, b"", b"alpha", stuck());
+    let held = row(20, b"Bumped", b"alpha", stuck());
+    w.window(list, &[job.clone(), zebra.clone(), alpha.clone(), unnamed.clone(), held.clone()]);
+    w.deliver(
+        counts,
+        c::Delivery::Summary(c::ProjectSummary {
+            names: List::from_boxed(Box::new([
+                c::SummaryName { name: b"job".as_slice().into(), count: 1, mark: 0 },
+                c::SummaryName { name: b"zebra".as_slice().into(), count: 1, mark: 2 },
+                c::SummaryName { name: b"alpha".as_slice().into(), count: 1, mark: 1 },
+            ])),
+            queued: 0,
+            idle: 0,
+            waiting: 0,
+            closing: 0,
+            paused: 0,
+            stuck: 2,
+        }),
+    );
+    let mut view = f::view_of(f::browser_words());
+    let tree = w.shown(&mut view);
+    let style = crate::look::TASKS_ROW;
+    let before = named_ids(tree, Role::Link, style);
+    order(&before, &[b"First agent", b"Other agent", CLOSE, UNTITLED, b"Bumped"]);
+    order(&named_ids(tree, Role::Button, crate::look::WORK_CHIP), &[b"All 5", b"alpha 3", b"zebra 1", b"job 1"]);
+    assert!(f::find(tree, Role::Heading { level: 1 }, b"3 running, 2 not running.").is_some());
+    assert!(contains(tree, b"40 s"));
+    alpha.chip.details.details.observation = Some(c::ChipObservation {
+        channel: Token::new(1),
+        work: c::ChipWork::Writing,
+        since: w.env.wall,
+        reported_at: w.env.wall,
+        started: None,
+    });
+    w.window(list, &[job, zebra, alpha, unnamed, held]);
+    let tree = w.shown(&mut view);
+    assert_eq!(named_ids(tree, Role::Link, style), before);
+    assert!(contains(tree, b"writing"));
+    w.env.now = Time::from_nanos(60 * SECOND);
+    w.env.wall = Wall::from_nanos(9 * SECOND);
+    let mut out = Queue::uncapped();
+    d::fire(&mut w.root, &w.env, &mut out);
+    assert!(out.is_empty(), "clock ticks draw, not read");
+    assert!(contains(w.shown(&mut view), b"1 min"), "age advances after a backward wall step");
+    w.press(&mut view, Role::Button, b"zebra 1");
+    let tree = w.shown(&mut view);
+    assert_eq!(named_ids(tree, Role::Link, style).len(), 1);
+    assert!(f::find(tree, Role::Heading { level: 2 }, "Stuck · 2".as_bytes()).is_none());
+    w.press(&mut view, Role::Button, STUCK);
+    let tree = w.shown(&mut view);
+    let heading = f::find(tree, Role::Heading { level: 2 }, "Stuck · 2".as_bytes()).expect("revealed section");
+    let mut requested = None;
+    for node in tree.nodes() {
+        if node.id == heading {
+            requested = node.focus;
+        }
+    }
+    assert!(requested.is_some());
+    assert_eq!(w.root.pages().tasks().unwrap().filter(), None);
+    let mut terminal = f::view();
+    w.shown(&mut terminal);
+    let mut print = skein_ui_text::Print::new(&terminal.limits().tree).expect("terminal bounds");
+    skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
+    for said in [STUCK, UNTITLED, CLOSE, b"a worker runs it now"] {
+        assert!(skein_lib::bytes::find(print.text.as_slice(), said).is_some(), "terminal says {said:?}");
+    }
+}
+
+fn document(job: bool) -> c::Task {
+    let mut task = f::task::document();
+    let worker = row(19, b"Check release", if job { b"job" } else { b"alpha" }, running());
+    task.chip = worker.chip;
+    task.project = f::PROJECT;
+    task.requester = worker.requester;
+    task.result = None;
+    task.activity = 80;
+    if job {
+        task.result_contract = c::TaskContractDocument::Job { bytes: 32 };
+    }
+    task
+}
+
+fn activity(position: u64, title: &[u8], blocks: &[c::Block]) -> c::DecodedActivityLine {
+    let mut messages = List::with_capacity(2);
+    messages.push(run::message(c::Speaker::Assistant, blocks)).unwrap();
+    if !title.is_empty() {
+        messages
+            .push(run::message(
+                c::Speaker::Tool,
+                &[c::Block::Result { call: 2, summary: run::text(title), failed: true }],
+            ))
+            .unwrap();
+    }
+    let mut line = run::turn(position, 4, u32::try_from(position).unwrap(), messages.as_slice(), 512);
+    line.source.task = 19;
+    line.source.at = Wall::from_nanos(position.checked_mul(SECOND).unwrap());
+    line.decoded.as_mut().unwrap().task = 19;
+    line
+}
+
+fn page(rows: &[c::DecodedActivityLine], before: Option<c::Cursor>) -> c::ReadResult {
+    c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
+        rows: List::from_boxed(rows.into()),
+        before,
+        after: None,
+        cut: false,
+    })))
+}
+
+#[test]
+fn tasks_sheet_draws_only_committed_calls_in_order_and_keeps_its_log_on_earlier() {
+    let mut w = World::new();
+    let mut failure = run::call(2, b"read_file", b"guide.txt", Some(b"File not found."));
+    if let c::Block::Call(call) = &mut failure {
+        call.failed = true;
+    }
+    let middle = activity(
+        65,
+        b"only the tool output",
+        &[
+            c::Block::Text(run::text(b"private agent draft")),
+            failure,
+            run::call(1, b"report", b"changes", Some(b"Reported.")),
+        ],
+    );
+    let last = activity(80, b"", &[run::call(3, b"check", b"release", Some(b"Checked."))]);
+    let first = activity(30, b"", &[run::call(4, b"start", b"release", Some(b"Started."))]);
+    let oldest = activity(15, b"", &[run::call(5, b"plan", b"release", Some(b"Planned."))]);
+    // These three calls can coexist; paging one further turn drops the newer edge.
+    w.env.limits.window_bytes = Some(last.weight().saturating_add(middle.weight()).saturating_add(first.weight()));
+    let watch = sheet_watch(&w.go(SELECTED));
+    let read = take_read(
+        &w.deliver(watch, c::Delivery::Task(Box::new(document(false)))),
+        &c::Read::Activity { task: 19, before: None },
+    );
+    let earlier = c::Cursor::new(b"previous".as_slice().into(), 64).unwrap();
+    w.answer(read, page(&[last.clone(), middle], Some(earlier.clone())));
+    let mut view = f::view_of(f::browser_words());
+    let tree = w.shown(&mut view);
+    let open = f::find(tree, Role::Link, b"Open task").expect("full task link");
+    let log = log_id(tree);
+    let turns = call_ids(tree);
+    committed_words(tree);
+    assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/19".as_slice()));
+    let mut terminal = f::view();
+    assert!(contains(w.shown(&mut terminal), b"File not found."));
+    let earlier = take_read(
+        &w.press(&mut view, Role::Button, b"Earlier calls"),
+        &c::Read::Activity { task: 19, before: Some(earlier) },
+    );
+    assert_eq!(call_ids(w.shown(&mut view)), turns, "earlier read leaves the current calls drawn");
+    let more = c::Cursor::new(b"one more".as_slice().into(), 64).unwrap();
+    w.answer(earlier, page(&[first], Some(more.clone())));
+    let tree = w.shown(&mut view);
+    assert_eq!(log_id(tree), log);
+    assert_eq!(call_ids(tree).as_slice().get(1..), Some(turns.as_slice()));
+    assert!(contains(tree, b"Started."));
+    let earlier = take_read(
+        &w.press(&mut view, Role::Button, b"Earlier calls"),
+        &c::Read::Activity { task: 19, before: Some(more) },
+    );
+    w.answer(earlier, page(&[oldest], None));
+    let tree = w.shown(&mut view);
+    assert!(f::find(tree, Role::Button, b"Earlier calls").is_none());
+    assert!(!contains(tree, b"Checked."), "the tail is outside the bounded window");
+    let log = log_id(tree);
+    assert!(crate::act(&mut view, log, Press::Near { edge: skein_ui::LogEdge::Head }).is_none());
+    let action =
+        crate::act(&mut view, log, Press::Near { edge: skein_ui::LogEdge::Foot }).expect("later edge rejoins tail");
+    let newer = take_read(
+        &w.step(Event::Act { action }),
+        &c::Read::ActivityBeside { task: 19, position: 65, side: c::Side::Later },
+    );
+    w.answer(newer, page(&[last], None));
+    let tree = w.shown(&mut view);
+    assert_eq!(log_id(tree), log);
+    assert!(contains(tree, b"Checked."));
+    assert!(f::find(tree, Role::Button, b"Later calls").is_none());
+}
+
+fn committed_words(tree: &Tree) {
+    let text = f::text(tree);
+    let mut from = 0;
+    for words in [b"00:01:05".as_slice(), b"read_file", b"report", b"check"] {
+        let at = skein_lib::bytes::find_from(&text, words, from).expect("clock and calls in committed order");
+        from = at.saturating_add(words.len());
+    }
+    assert!(contains(tree, b"File not found."));
+    assert!(!contains(tree, b"only the tool output"));
+    assert!(!contains(tree, b"private agent draft"));
+    let mut signalled = false;
+    for node in tree.nodes() {
+        if node.role == Role::Paragraph
+            && node.styles.as_slice().contains(&crate::look::TASKS_CALL_OUTCOME)
+            && node.styles.as_slice().contains(&crate::look::TASKS_SIGNAL)
+        {
+            signalled = true;
+        }
+    }
+    assert!(signalled, "failed outcome takes signal ink");
+}
+
+fn call_ids(tree: &Tree) -> List<NodeId> {
+    let mut calls = List::uncapped();
+    for node in tree.nodes() {
+        if node.styles.as_slice().contains(&crate::look::TASKS_CALL_INPUT) {
+            calls.push(node.id).unwrap();
+        }
+    }
+    calls
+}
+
+fn log_id(tree: &Tree) -> NodeId {
+    let mut log = None;
+    let mut slot = None;
+    for node in tree.nodes() {
+        if node.role == Role::Log {
+            assert_eq!(log.replace(node.id), None);
+            assert_eq!(node.end_request, None, "activity doesn't command a page-wide log jump");
+        }
+        if node.styles.as_slice().contains(&crate::look::TASKS_LOG_SLOT) {
+            slot = node.key;
+        }
+    }
+    assert!(slot.is_some(), "keyed calls slot");
+    log.expect("calls log")
+}
+
+#[test]
+fn tasks_job_sheet_keeps_the_ending_when_its_row_leaves_and_never_guesses_a_result() {
+    for available in [true, false] {
+        let mut w = World::new();
+        let (list, _) = handles(&w.go(LIST));
+        w.window(list, &[row(19, b"", b"job", running())]);
+        let watch = sheet_watch(&w.go(SELECTED));
+        let mut task = document(true);
+        task.budget.deadline = Some(Wall::from_nanos(900 * SECOND));
+        let out = w.deliver(watch, c::Delivery::Task(Box::new(task.clone())));
+        assert!(out.is_empty(), "a job opens no activity or run read");
+        let mut view = f::view_of(f::browser_words());
+        let tree = w.shown(&mut view);
+        assert!(contains(tree, b"Once it ends: its result, or why it failed."));
+        assert!(contains(tree, b"Unavailable"));
+        assert!(!contains(tree, b"00:15"), "authority deadline is not the worker deadline");
+        w.window(list, &[]);
+        let out = w.up(Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded });
+        let read = take_read(&out, &c::Read::Task { task: 19 });
+        let tree = w.shown(&mut view);
+        let dialog = f::find(tree, Role::Dialog, CLOSE).expect("last authorized job facts stay");
+        assert!(contains(tree, "Ended · reading result…".as_bytes()));
+        let result = if available {
+            task.chip.phase = c::Phase::Ended;
+            task.chip.details.phase = c::ChipPhase::Ended;
+            task.chip.details.details.ending =
+                Some(c::ChipEnding::Failed(f::goal::text(b"The close command refused the branch.")));
+            c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))
+        } else {
+            c::ReadResult::None(c::ReadNone::Gone)
+        };
+        w.answer(read, result);
+        let tree = w.shown(&mut view);
+        assert_eq!(f::find(tree, Role::Dialog, CLOSE), Some(dialog));
+        assert!(!contains(tree, b"Once it ends"));
+        assert_eq!(contains(tree, b"The close command refused the branch."), available);
+        assert_eq!(contains(tree, b"result unavailable."), !available);
+    }
+}

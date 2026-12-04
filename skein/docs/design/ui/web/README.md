@@ -308,7 +308,11 @@ loop breaks them; the reference documents the rest.
   current one, as the step says. The history part keeps the scroll in
   each entry's state as the page leaves it. Back and forward are a place
   gone to, as a path: one step, then, after its patches, the scroll the
-  entry kept. A disclosure left open folds when the address moves
+  entry kept. When an application changes the address of the same view
+  in place without moving it, it can instead keep and checkpoint the
+  visible scroll in the destination entry, dropping that entry's
+  pending restore. The history write or traversal still takes place.
+  A disclosure left open folds when the address moves
   (`patches.md`, section 1). A path opened directly (a bookmark, an address typed, a
   link opened in a new tab) starts the application at it.
 - **A page the browser kept:** back or forward to an entry of a page the

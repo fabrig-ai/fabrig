@@ -105,6 +105,7 @@ impl Switcher {
             | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
+            | Address::Tasks { .. }
             | Address::Ask { .. }
             | Address::Chats { .. }
             | Address::NewChat

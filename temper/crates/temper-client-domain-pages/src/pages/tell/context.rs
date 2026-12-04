@@ -51,6 +51,7 @@ pub(in crate::pages) fn remember(pages: &mut Pages, client: &Client) {
         | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
+        | Address::Tasks { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
         | Address::NewChat

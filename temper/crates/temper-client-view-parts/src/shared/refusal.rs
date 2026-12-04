@@ -213,6 +213,7 @@ pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
             | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
+            | Address::Tasks { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }
