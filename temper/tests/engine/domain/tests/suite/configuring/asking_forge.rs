@@ -40,7 +40,7 @@ fn an_asking_chat_reads_the_forge() {
     bounds.journal.transcript_bytes = 65_536;
     let mut world = World::with_limits(config, &bounds);
     configuring_repository(&mut world);
-    let chat = world.chat(CHAT, world.owner, 20);
+    let chat = world.chat(CHAT_TEMPLATE, world.owner, 20);
     let (branch, error) =
         host_tool(&mut world.driver, &chat, 1, b"read_branch", br#"{"repository":"org/repo","branch":"main"}"#);
     assert!(!error, "{}", String::from_utf8_lossy(&branch));

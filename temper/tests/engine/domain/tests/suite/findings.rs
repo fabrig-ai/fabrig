@@ -14,7 +14,7 @@ use temper_engine_domain_forge::{self as forge, settings as s};
 use temper_engine_domain_world::{
     direct::Driver,
     fixtures::{report_delegate, tool_call},
-    kinds, protocol, walking,
+    kinds, protocol,
 };
 
 pub(super) fn limits() -> engine::Limits {
@@ -50,6 +50,46 @@ pub(crate) fn driver() -> (Driver, engine::Assignment) {
 pub(crate) fn driver_with_limits(limits: &engine::Limits) -> (Driver, engine::Assignment) {
     configured_driver(limits, configuration(), 0, 1)
 }
+const FINDING_WAY: &[u8] = br"
+headline = 'Handle a finding'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'fixture' }
+tracked = true
+";
+
+pub(crate) fn goal_driver() -> (Driver, engine::Assignment) {
+    goal_driver_with_limits(&limits())
+}
+
+pub(crate) fn goal_driver_with_limits(limits: &engine::Limits) -> (Driver, engine::Assignment) {
+    let mut limits = *limits;
+    limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(512);
+    limits.tasks.parameters = limits.tasks.parameters.max(2);
+    let mut config = configuration();
+    temper_engine_domain_world::fixtures::way_shapes(&mut config);
+    config.core.defaults.charters.iter_mut().find(|row| row.number == 1).expect("fixture charter").name =
+        Some(b"fixture".as_slice().into());
+    let (mut driver, run) = configured_driver(&limits, config, 0, 1);
+    driver.adopt_way_home(
+        79,
+        &[
+            (b".temper/ways.toml", b"offer = ['finding']\n"),
+            (b".temper/ways/finding.toml", FINDING_WAY),
+            (b".temper/charters/fixture.md", b"+++\nsettings = 'fixture'\n+++\nHandle findings.\n"),
+        ],
+        &[],
+    );
+    (driver, run)
+}
+
+pub(crate) fn start_goal(driver: &mut Driver, key: u8, words: &[u8]) -> u64 {
+    let mut work = temper_engine_domain_world::starting::call(Some(b"finding"));
+    work.words = words.into();
+    work.values.budget = Some(tasks::TemplateBudget::Amount(1));
+    driver.start_work(key, work)
+}
+
 fn configured_driver(
     limits: &engine::Limits,
     config: engine::Config,
@@ -215,7 +255,7 @@ pub(super) fn row(driver: &Driver, number: u32) -> &forge::Finding {
     row
 }
 pub(super) fn restart(driver: &mut Driver, run: &engine::Assignment) {
-    driver.reopen(configuration());
+    driver.reopen(driver.restart_configuration());
     driver.send(temper_engine_domain_world::protocol::hello(
         Token::new(7),
         Box::new([temper_engine_domain_world::protocol::hosting(
@@ -631,7 +671,7 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
 
 #[test]
 fn a_route_tells_a_live_goal_but_refuses_a_chat() {
-    let (mut driver, run) = driver();
+    let (mut driver, run) = goal_driver();
     application(&mut driver, Application::FileFinding(file(None)));
     let request =
         Application::TriageFinding(forge::TriageFinding { project: 1, number: 1, act: forge::Triage::Route(run.task) });
@@ -639,37 +679,7 @@ fn a_route_tells_a_live_goal_but_refuses_a_chat() {
         application(&mut driver, request),
         ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(forge::FindingRefusal::NoGoal))
     );
-    let ask = walking::goal_from(
-        driver.chat_ask(1, b"fix finding"),
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget: 1, deadline: None, priority: 1 },
-    );
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(800)),
-                    sign_in: driver.session(),
-                    key: [80; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::default(),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let goal = test_access::core(driver.root.test_engine())
-        .tasks
-        .view_tasks()
-        .iter()
-        .find(|task| task.number != run.task)
-        .unwrap_or_else(|| panic!("goal not created: {:?}", driver.delivered))
-        .number;
+    let goal = start_goal(&mut driver, 80, b"fix finding");
     assert_eq!(
         application(
             &mut driver,

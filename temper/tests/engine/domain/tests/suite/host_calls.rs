@@ -87,7 +87,7 @@ fn a_standing_run_files_reads_hands_on_and_triages_named_findings_once() {
     use temper_engine_domain_forge::{self as forge, settings::AreaOwner};
     let mut bounds = fixture::limits();
     bounds.call_records = 16;
-    let (mut driver, run) = fixture::driver_with_limits(&bounds);
+    let (mut driver, run) = fixture::goal_driver_with_limits(&bounds);
     assert_eq!(test_access::core(driver.root.test_engine()).tasks.task(run.task).unwrap().label, 3);
     fixture::settings(&mut driver, Some(fixture::area(AreaOwner::Party(1))), Some(AreaOwner::Task(run.task)));
     let file = br#"{"act":"file","kind":"red","severity":"high","title":"boot flake","body":"reproduce"}"#;
@@ -146,37 +146,7 @@ fn a_standing_run_files_reads_hands_on_and_triages_named_findings_once() {
     assert_eq!(decoded_task_call(&mut driver, &run, 31, b"finding", file), first);
     assert_eq!(driver.store.rows, settled, "settled replay files no second finding");
     decoded_task_call(&mut driver, &run, 39, b"finding", file);
-    let ask = temper_engine_domain_world::walking::goal_from(
-        driver.chat_ask(1, b"fix finding"),
-        jig_domain_people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget: 1, deadline: None, priority: 1 },
-    );
-    driver.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: skein_lib::ReplyTo::new(Token::new(800)),
-                    sign_in: driver.session(),
-                    key: [80; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::default(),
-        kinds: Box::new([]),
-    }));
-    driver.settle();
-    let goal = test_access::core(driver.root.test_engine())
-        .tasks
-        .view_tasks()
-        .iter()
-        .find(|task| task.number != run.task)
-        .expect("live goal")
-        .number;
+    let goal = fixture::start_goal(&mut driver, 80, b"fix finding");
     let input = format!(r#"{{"act":"route","number":3,"goal":{goal}}}"#);
     decoded_task_call(&mut driver, &run, 40, b"finding", input.as_bytes());
     assert_eq!(fixture::row(&driver, 3).goal, Some(goal));
@@ -1354,16 +1324,51 @@ fn reference_missing_role(defaults: &mut jig_domain_core::settings::Defaults, mi
     }
 }
 
+const PERSON_WAY: &[u8] = br"
+headline = 'Person choice'
+start = 'goal'
+[tasks.goal]
+executor = { agent = 'goal' }
+tracked = true
+delegates = { change = {} }
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+[tasks.build]
+executor = { agent = 'implementer' }
+contract = 'change'
+";
+
 fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
-    use temper_engine_domain_world::{forge_routes::Until, protocol};
+    use temper_engine_domain_world::{forge_routes::Until, protocol, starting};
     let mut defaults = reference_person_defaults();
     let configured = defaults.policies.get(&1).expect("policy").clone();
     reference_missing_role(&mut defaults, missing);
+    if missing != "none" && missing != "existing" {
+        let owner = &mut defaults.policies.get_mut(&1).expect("policy").policy.roles[0].authority;
+        owner.tools.0 &= !jig_domain_core::ToolFamilies::JIG.propose.0;
+    }
+    let goal_shape = defaults.templates.iter_mut().find(|row| row.number == 2).expect("goal shape");
+    goal_shape.contract = tasks::Contract::Report { words: 384 };
     // The stock goal's full policy and parts under the reference overlays.
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.journal.run_bytes = 65_536;
     let mut world = PersonWorld::configured_stock_limits(&defaults, &crate::stock::box_model(), &limits);
-    world.adopt();
+    world.fake_env.limits.limits.files = world.fake_env.limits.limits.files.max(4);
+    world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(512);
+    let mut world = starting::method_world(
+        world,
+        &[
+            (b".temper/ways.toml", b"offer = ['person-choice']\n"),
+            (b".temper/ways/person-choice.toml", PERSON_WAY),
+            (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nAsk the person when only they can decide.\n"),
+            (
+                b".temper/charters/implementer.md",
+                b"+++\nsettings = 'implementer'\n+++\nImplement the person's choice.\n",
+            ),
+        ],
+    );
     if missing == "existing" {
         reference_existing_policy(&mut world, configured);
     }
@@ -1378,42 +1383,14 @@ fn reference_person_world(missing: &str) -> (PersonWorld, engine::Assignment) {
     hello.bounds.endpoints =
         Box::new([EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output }]);
     world.send(event);
-    let intent = world.chat(1, b"Coordinate a person-only choice");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal")
-    };
-    let member = &mut batch[0];
-    member.executor = jig_domain_people::TaskExecutor::Agent { charter: 5 };
-    member.wake = None;
-    if missing != "none" && missing != "existing" {
-        member.authority.tools &= !jig_domain_core::ToolFamilies::JIG.propose.0;
-    }
-    member.contract = jig_domain_people::Contract::Report { words: 384 };
-    member.flags = jig_domain_people::Flags { listed: true, ..jig_domain_people::Flags::PLAIN };
-    member.tracked = Some(1);
-    member.authority.deadline = Some(skein_lib::Wall::from_nanos(1_000_000_000_000_000));
-    member.deadline = jig_domain_people::Deadline::Named;
-    person_ask(
-        &mut world,
-        201,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    assert!(
-        world.web_replies.iter().any(|reply| matches!(
-            reply,
-            jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Created { .. })
-        )),
-        "goal creation: {:?}",
-        world.web_replies
-    );
+    let mut work = starting::call(Some(b"person-choice"));
+    work.words = b"Coordinate a person-only choice".as_slice().into();
+    work.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    work.values.deadline = Some(engine::ways::WorkDeadline::At(skein_lib::Wall::from_nanos(1_000_000_000_000_000)));
+    let (task, _, _) = starting::started(starting::start(&mut world, 201, work), b"person-choice");
     world.until(Until::Assigned);
     let goal = world.assigned.last().expect("coordinator assigned").clone();
+    assert_eq!(goal.task, task);
     assert_eq!(goal.charter, 5);
     (world, goal)
 }

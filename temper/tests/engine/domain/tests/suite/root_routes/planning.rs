@@ -23,10 +23,12 @@ fn finish(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
 
 #[test]
 fn three_owners_end_with_their_own_reports() {
-    let (mut driver, director) = report_batch_fixture(3, 2);
-    let a = call_batch(&mut driver, &director, 950, Box::new([owner(b"A", 1, 30)]))[0];
+    let (mut driver, director) = work_batch_fixture(3, 2);
+    let a = driver.recipe_member(director.task, b"subowner", owner(b"A", 1, 30));
+    let a = call_batch(&mut driver, &director, 950, Box::new([a]))[0];
     let a = assigned_task(&driver, a);
-    let a1 = call_batch(&mut driver, &a, 951, Box::new([report_delegate(b"A1", Box::new([]))]))[0];
+    let a1 = driver.recipe_member(a.task, b"report", report_delegate(b"A1", Box::new([])));
+    let a1 = call_batch(&mut driver, &a, 951, Box::new([a1]))[0];
     let a1 = assigned_task(&driver, a1);
     for (run, parent, words) in [
         (&a1, Some(a.task), b"M1 reported".as_slice()),
@@ -52,17 +54,19 @@ fn three_owners_end_with_their_own_reports() {
 
 #[test]
 fn a_tracked_sub_owner_carries_an_earlier_deadline_than_its_owner() {
-    let (mut driver, director) = batch_fixture_with(3, 2);
+    let (mut driver, director) = work_batch_fixture(3, 2);
     let later = Wall::from_nanos(Duration::from_secs(60).as_nanos());
     let earlier = Wall::from_nanos(Duration::from_secs(30).as_nanos());
     let mut a = owner(b"A", 1, 30);
     a.tracked = Some(1);
     a.authority.budget.deadline = Some(later);
+    let a = driver.recipe_member(director.task, b"owner", a);
     let a = call_batch(&mut driver, &director, 950, Box::new([a]))[0];
     let a_run = assigned_task(&driver, a);
     let mut a1 = report_delegate(b"A1", Box::new([]));
     a1.tracked = Some(1);
     a1.authority.budget.deadline = Some(earlier);
+    let a1 = driver.recipe_member(a_run.task, b"helper", a1);
     let a1 = call_batch(&mut driver, &a_run, 951, Box::new([a1]))[0];
     for (task, deadline) in [(a, later), (a1, earlier)] {
         let row = live(&driver, task);
@@ -77,8 +81,9 @@ fn a_tracked_sub_owner_carries_an_earlier_deadline_than_its_owner() {
 fn a_zero_depth_delegate_is_refused_for_depth_alone_without_a_child() {
     // Both sides of the boundary keep task capacity, executor, and funding unchanged.
     for depth in [0, 1] {
-        let (mut driver, director) = batch_fixture_with(3, 2);
-        let a1 = call_batch(&mut driver, &director, 950, Box::new([owner(b"A1", depth, 30)]))[0];
+        let (mut driver, director) = work_batch_fixture(3, 2);
+        let a1 = driver.recipe_member(director.task, b"subowner", owner(b"A1", depth, 30));
+        let a1 = call_batch(&mut driver, &director, 950, Box::new([a1]))[0];
         let a1_run = assigned_task(&driver, a1);
         assert_eq!(live(&driver, a1).authority.delegation.depth, depth);
         let before = driver
@@ -87,12 +92,8 @@ fn a_zero_depth_delegate_is_refused_for_depth_alone_without_a_child() {
             .values()
             .filter(|row| matches!(row, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(_)))))
             .count();
-        tool_call(
-            &mut driver,
-            &a1_run,
-            951,
-            engine::Tool::Delegate { batch: Box::new([report_delegate(b"helper", Box::new([]))]) },
-        );
+        let helper = driver.recipe_member(a1, b"report", report_delegate(b"helper", Box::new([])));
+        tool_call(&mut driver, &a1_run, 951, engine::Tool::Delegate { batch: Box::new([helper]) });
         if depth == 0 {
             let lacks = authority::Lacks {
                 tools: false,
@@ -138,7 +139,9 @@ fn a_zero_depth_delegate_is_refused_for_depth_alone_without_a_child() {
 #[test]
 fn an_answer_starts_a_fresh_owner_that_recalls_its_plan_with_ordered_successful_attempts() {
     const PLAN: &[u8] = b"M1: build; M2: check; ask for B's files";
-    let (mut configs, bounds) = batch_settings(2, 1, 500, false, false, false);
+    let (mut configs, mut bounds) = batch_settings(2, 1, 500, false, false, false);
+    owner_way_settings(&mut configs, &mut bounds);
+    bounds.waits.question = Duration::from_secs(1);
     for config in &mut configs {
         config.core.defaults.charters[0].policy.resume = false;
         config.core.defaults.rules.ceiling.notes = authority::Scopes(7);
@@ -151,12 +154,12 @@ fn an_answer_starts_a_fresh_owner_that_recalls_its_plan_with_ordered_successful_
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
-    driver.settle();
-    let director = assigned(&driver);
+    let director = direct_work(&mut driver, 12, b"owners");
+    let director = assigned_task(&driver, director);
     let mut a = report_delegate(b"A", Box::new([]));
     a.authority.notes = tasks::Scopes(7);
     a.authority.budget.spend = 30;
+    let a = driver.recipe_member(director.task, b"report", a);
     let a = call_batch(&mut driver, &director, 950, Box::new([a]))[0];
     let first = assigned_task(&driver, a);
     tool_call(
@@ -184,12 +187,17 @@ fn an_answer_starts_a_fresh_owner_that_recalls_its_plan_with_ordered_successful_
     let before = attempts(&driver, a);
     assert_eq!(before.len(), 1);
     assert_eq!(before[0].end, Some(tasks::EndKind::Parked));
+    driver.send(protocol::turn(Token::new(7), director.task, director.attempt, 1, 0, Some(question), b"Question read"));
+    driver.settle();
+    let due = driver.env.now.as_nanos() + bounds.waits.question.as_nanos();
+    driver.fire_at(Duration::from_nanos(due));
+    driver.settle();
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Project(1),
                 jig_domain_contract::ops::Op::Message {
-                    task: director.task,
+                    task: a,
                     words: b"green light".as_slice().into(),
                     kind: jig_domain_contract::ops::MessageKind::Answer { question },
                 },
@@ -212,7 +220,11 @@ fn an_answer_starts_a_fresh_owner_that_recalls_its_plan_with_ordered_successful_
     driver.settle();
     let fresh = driver.last_assignment();
     assert_eq!(fresh.task, a);
-    assert!(fresh.attempt > first.attempt);
+    assert!(
+        fresh.attempt > first.attempt,
+        "answer delivery: {:?}",
+        driver.delivered.iter().rev().take(6).collect::<Vec<_>>()
+    );
     assert!(!fresh.run.policy.resume);
     assert!(fresh.transcript.is_empty());
     assert_eq!(fresh.messages.iter().filter(|word| word.kind == tasks::MessageKind::Answer { question }).count(), 1);

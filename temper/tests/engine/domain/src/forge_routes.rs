@@ -284,6 +284,9 @@ pub struct World {
     pub repository_writes: Vec<(skein_forge::api::Repository, skein_forge::api::Write)>,
     /// Hold decoded write answers after the independent forge has made the effect.
     pub hold_write_answers: Option<HoldWrite>,
+    /// Lose the indicated issue closure before it reaches the fake forge.
+    pub lose_issue_close: Option<u64>,
+    pub lost_issue_close: Option<skein_forge::api::Write>,
     pub held_write_answers: Vec<engine::Event>,
     /// Serve a lagging pull head while the branch reads remain current.
     pub lagging_pull_head: Option<skein_forge::api::Commit>,
@@ -2119,6 +2122,8 @@ impl World {
             held_comparisons: None,
             fail_comparisons: false,
             hold_write_answers: None,
+            lose_issue_close: None,
+            lost_issue_close: None,
             held_write_answers: Vec::new(),
             lagging_pull_head: None,
             hold_ancestry_answers: false,
@@ -3120,6 +3125,13 @@ impl World {
                     }
                 }
                 engine::Request::Forge { call, repository, op } => {
+                    if let skein_forge::api::Op::Write(write @ skein_forge::api::Write::Close { number }) = &op
+                        && self.lose_issue_close == Some(*number)
+                    {
+                        self.lose_issue_close = None;
+                        self.lost_issue_close = Some(write.clone());
+                        continue;
+                    }
                     if self.unavailable {
                         self.unavailable_calls.push(op);
                         self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::Client(

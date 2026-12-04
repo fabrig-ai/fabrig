@@ -75,6 +75,7 @@ fn configuration() -> engine::Config {
 
 fn limits() -> engine::Limits {
     let mut limits = stock_limits();
+    limits.waits.question = Duration::from_secs(1);
     limits.tasks.tasks = 16;
     limits.tasks.project_tasks = 16;
     limits.tasks.tree_tasks = 16;
@@ -109,6 +110,7 @@ fn limits() -> engine::Limits {
     limits.fleet.attempts = 4;
     limits.fleet.workstreams = 4;
     limits.forge.tasks = 16;
+    limits.forge.client.answer_bytes = 32_768; // The home includes the complete stock implementer instructions.
     limits.journal.deliveries = 128;
     limits.journal.held = 512;
     // Holds the stock goal agent's instructions, four parts and resolved model.
@@ -118,6 +120,7 @@ fn limits() -> engine::Limits {
     limits.loads.transcript_bytes = 32768;
     limits.loads.reply_bytes = 32768;
     limits.brief.sections = 8;
+    limits.brief.gather = Duration::from_secs(30); // Allow the review brief's rate-limited pull read.
     limits.brief.read_bytes = 512;
     limits.brief.budgets.task = 384;
     limits.brief.budgets.pull = 384;
@@ -154,13 +157,22 @@ fn child_run(driver: &mut Driver, parent: u64) -> engine::Assignment {
         driver.fire_at(Duration::from_nanos(driver.env.now.as_nanos() + 1_000_000_000));
         driver.pump();
     }
-    panic!("child of {parent} was not admitted; parent: {:?}", driver.task(parent));
+    let delegates = driver
+        .task(parent)
+        .into_iter()
+        .flat_map(|row| row.delegates.iter())
+        .filter_map(|task| driver.task(*task))
+        .map(|row| (row.number, &row.phase, row.executor(), &row.numbers))
+        .collect::<Vec<_>>();
+    panic!("child of {parent} was not admitted: {delegates:?}");
 }
 
 fn delegate(driver: &Driver, chat: u64, words: &[u8], descendants: u32, spend: u64) -> engine::Delegate {
     let mut value = fixtures::report_delegate(words, Box::new([]));
     value.contract = tasks::Contract::Report { words: 512 };
-    value.authority = driver.task(chat).expect("chat").authority.clone();
+    let parent = driver.task(chat).expect("director or coordinator");
+    value.executor = parent.executor();
+    value.authority = parent.authority.clone();
     value.authority.budget.spend = spend;
     value.authority.delegation.tasks = descendants;
     value.authority.delegation.depth = if descendants == 0 { 0 } else { 2 };
@@ -203,6 +215,40 @@ fn chat() -> (Driver, engine::Assignment) {
     chat_in([configuration(), configuration()])
 }
 
+const B2_WAY: &str = "headline = 'B2 work'\nstart = 'director'\n[tasks.director]\nexecutor = { agent = 'chat' }\ntracked = true\ndelegates = { advisor = {}, coordinator = {}, asking = {}, review = {} }\n[tasks.advisor]\nexecutor = { agent = 'chat' }\n[tasks.coordinator]\nexecutor = { agent = 'chat' }\ndelegates = { change = {} }\n[tasks.asking]\nexecutor = { agent = 'ask-temper' }\n[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
+
+type MethodFile = (Box<[u8]>, Box<[u8]>);
+
+fn method(config: &engine::Config) -> Vec<MethodFile> {
+    let mut way = B2_WAY.to_owned();
+    let mut files = Vec::new();
+    let coordinator = config.core.defaults.charters.iter().any(|row| row.number == SETTINGS_CHARTER);
+    let director = if coordinator { 5 } else { 17 };
+    for (number, name) in [
+        (director, "chat"),
+        (2, "implementer"),
+        (4, "reviewer"),
+        (11, "ask-temper"),
+        (SETTINGS_CHARTER, "settings-agent"),
+    ] {
+        let Some(charter) = config.core.defaults.charters.iter().find(|row| row.number == number) else { continue };
+        let path = format!(".temper/charters/{name}.md");
+        let settings = if number == 5 { "goal" } else { name };
+        let header = format!("+++\nsettings = '{settings}'\n+++\n");
+        let instructions =
+            if number == 2 { charter.policy.instructions.as_ref() } else { b"Follow the B2 fixture's script." };
+        files
+            .push((path.into_bytes().into_boxed_slice(), skein_lib::bytes::concat(&[header.as_bytes(), instructions])));
+        if number == SETTINGS_CHARTER {
+            way = way.replace("review = {} }", "review = {}, settings = {} }");
+            way.push_str("\n[tasks.settings]\nexecutor = { agent = 'settings-agent' }\n");
+        }
+    }
+    files.push((b".temper/ways.toml".as_slice().into(), b"offer = ['b2']\n".as_slice().into()));
+    files.push((b".temper/ways/b2.toml".as_slice().into(), way.into_bytes().into_boxed_slice()));
+    files
+}
+
 fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
     let mut limits = limits();
     limits.tasks.charters = u32::try_from(config[0].core.defaults.charters.len()).expect("fixture charters fit");
@@ -210,12 +256,10 @@ fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
         .expect("fixture executor kinds fit");
     limits.authority.executors = limits.tasks.executor_kinds;
     limits.documents.executors = limits.tasks.executor_kinds;
-    let template = config[0].core.defaults.templates[0].clone();
+    let files = method(&config[0]);
     let period_budget = config[0].core.defaults.rules.period_spend;
     let mut driver = Driver::configured(Store::with_limits(&limits), config, &limits);
     driver.period_sent = true;
-    driver.forge = Some(ForgeStand::with_checks(&[(b"org", b"repo", 2)], &[b"build"]));
-    driver.connect_forges();
     let mut greeting = protocol::hello_slots(CHANNEL, limits.fleet.slots, Box::new([]));
     let Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut greeting else {
         unreachable!("hello")
@@ -233,55 +277,15 @@ fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
     driver.settle();
     driver.send(Event::Party(PartyInput::Period { project: 1, period: 1, budget: period_budget, next: None }));
     driver.settle();
-    driver.send(Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(3600) });
     driver.sign_in();
     driver.settle();
-    driver.send(Event::Party(PartyInput::Application {
-        reply_to: ReplyTo::new(Token::new(40)),
-        sign_in: driver.session(),
-        key: [40; 16],
-        digest: [40; 32],
-        scope: people::ApplicationScope::Project(1),
-        carried: None,
-        request: engine::Application::Forge(forge::Ask::Adopt(fixtures::adoption(1))),
-    }));
-    driver.settle();
-    let mut ask = driver.chat_ask(1, b"Advise, then land two dependent changes");
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        ask.ops.get_mut(0)
-    else {
-        unreachable!("chat creation")
-    };
-    let tasks::Contract::Report { words } = template.contract else { unreachable!("stock chat report") };
-    batch[0].contract = people::Contract::Report { words };
-    batch[0].flags = people::Flags {
-        ended_by: people::EndedBy::Requester,
-        conversation: template.flags.conversation,
-        listed: template.flags.listed,
-        retention: people::Retention::Kept,
-    };
-    batch[0].label = template.label;
-    batch[0].llm = None;
-    driver.send(Event::Party(PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(41)),
-                    sign_in: driver.session(),
-                    key: [41; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
-    driver.pump();
-    let chat = assigned(&driver, 1).expect("stock chat assigned");
+    let files: Vec<_> = files.iter().map(|(path, words)| (path.as_ref(), words.as_ref())).collect();
+    driver.adopt_way_home(40, &files, &[b"build"]);
+    let mut work = temper_engine_domain_world::starting::call(Some(b"b2"));
+    work.words = b"Advise, then land two dependent changes".as_slice().into();
+    work.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    let task = driver.start_work(41, work);
+    let chat = assigned(&driver, task).expect("director assigned");
     assert_eq!(chat.run.policy.model, box_model());
     assert_eq!(chat.run.budget, K);
     assert_eq!(driver.task(chat.task).expect("chat").numbers.budget, 24 * K);
@@ -289,13 +293,13 @@ fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
 }
 
 fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: u64, restart: &engine::Config) {
+    let mut change = engine::ChangeCall::words(b"Repair twice, then land".as_slice().into(), None);
+    change.recipe = Some(b"change".as_slice().into());
     let answer = call(
         driver,
         coordinator,
         number,
-        engine::Tool::Change {
-            changes: Box::new([engine::ChangeCall::words(b"Repair twice, then land".as_slice().into(), None)]),
-        },
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
     );
     let engine::CallAnswer::Delegated(made) = answer else {
         panic!("change admitted: {answer:?}");
@@ -383,9 +387,8 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
         driver.pump();
     }
     panic!(
-        "the change lands after two repairs and its review: {:?}; task {:?}",
-        driver.store.rows.get(&Key::Forge(forge::Key::ChangeHot(change))),
-        driver.task(change)
+        "the change lands after two repairs and its review: {:?}",
+        driver.root.forge().change(change).map(|row| &row.change.state)
     );
 }
 
@@ -434,7 +437,7 @@ fn wait_retired(driver: &mut Driver, task: u64) {
         }
         driver.advance(true);
     }
-    panic!("the producer retires");
+    panic!("task {task} retires: {:?}", driver.task(task).map(|row| &row.phase));
 }
 
 fn restart_after_delegate(
@@ -484,7 +487,9 @@ fn restart_after_delegate(
             &driver.env.limits,
             driver.env.wall,
         );
-        let mut peer = ForgeStand::with_checks(&[(b"org", b"repo", 2)], &[b"build"]);
+        let files = method(config);
+        let files: Vec<_> = files.iter().map(|(path, words)| (2, path.as_ref(), words.as_ref())).collect();
+        let mut peer = ForgeStand::with_checks_and_files(&[(b"org", b"repo", 2)], &[b"build"], &files);
         // The peer survives the engine's crash: replay the already admitted push, not another worker ask.
         let (expected, commit) = peer.prepare_checked_push(2, branch, false);
         assert_eq!((expected, commit), (None, pushed), "the restarted engine sees the same prepared tip");
@@ -538,6 +543,7 @@ fn asking_declarations() {
         if !allowed {
             asking.authority.tools.0 &= !core::ToolFamilies::JIG.ask.0;
         }
+        let asking = driver.recipe_member(chat.task, b"asking", asking);
         let engine::CallAnswer::Delegated(made) =
             call(&mut driver, &chat, 40, engine::Tool::Delegate { batch: Box::new([asking]) })
         else {
@@ -576,25 +582,40 @@ pub(super) fn changes_without_settings_or_message() {
     let mut config = [configuration(), configuration()];
     for config in &mut config {
         temper_engine_domain_world::forge_routes::add_settings_charter(&mut config.core.defaults);
+        config
+            .core
+            .defaults
+            .charters
+            .iter_mut()
+            .find(|charter| charter.number == SETTINGS_CHARTER)
+            .expect("settings charter")
+            .name = Some(b"settings-agent".as_slice().into());
         config.core.seed_projects[0].policy =
             config.core.defaults.policies.get(&POLICY_NUMBER).expect("policy 1").clone();
-        config.core.defaults.rules.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
+        let families = core::ToolFamilies::JIG.settings;
+        config.core.defaults.rules.ceiling.tools.0 |= families;
         for project in &mut config.core.seed_projects {
-            project.policy.policy.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
+            project.policy.policy.ceiling.tools.0 |= families;
             for role in &mut project.policy.policy.roles {
-                role.authority.tools.0 |= core::ToolFamilies::JIG.settings;
+                role.authority.tools.0 |= families;
             }
         }
     }
     let restart = temper_engine_domain_world::oracle::config::copy(&config[1]);
     let (mut driver, chat) = chat_in(config);
     assert_ne!(chat.run.authority.tools.0 & core::ToolFamilies::JIG.settings, 0);
-    assert!(temper_engine_smith::charter(&chat).grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"finding"));
+    assert!(
+        temper_engine_smith::charter(&chat).grants.host_tools.iter().any(|tool| tool.name.as_ref() == b"finding"),
+        "director tool families: policy {:?}, authority {:?}",
+        chat.run.policy.tools,
+        chat.run.authority.tools
+    );
     for tool in &temper_engine_smith::charter(&chat).grants.host_tools {
         assert!(tool.name.as_ref() != b"settings" && tool.name.as_ref() != b"propose_settings");
     }
     let mut settings = delegate(&driver, chat.task, b"Read settings", 0, K);
     settings.executor = tasks::Executor::Agent { charter: SETTINGS_CHARTER };
+    let settings = driver.recipe_member(chat.task, b"settings", settings);
     let engine::CallAnswer::Delegated(made) =
         call(&mut driver, &chat, 40, engine::Tool::Delegate { batch: Box::new([settings]) })
     else {
@@ -610,6 +631,7 @@ pub(super) fn changes_without_settings_or_message() {
     finish(&mut driver, &settings, tasks::TaskResult::Report { words: b"Settings read".as_slice().into() });
     assert_ne!(chat.run.authority.tools.0 & core::ToolFamilies::JIG.message.0, 0);
     let coordinator = delegate(&driver, chat.task, b"Land a change", 5, 11 * K);
+    let coordinator = driver.recipe_member(chat.task, b"coordinator", coordinator);
     let engine::CallAnswer::Delegated(made) =
         call(&mut driver, &chat, 42, engine::Tool::Delegate { batch: Box::new([coordinator]) })
     else {
@@ -629,17 +651,23 @@ pub(super) fn changes_without_settings_or_message() {
 
 pub(super) fn story() {
     let (mut driver, chat) = chat();
-    let advisor = delegate(&driver, chat.task, b"Advise", 0, K);
+    let start = engine::StartCall {
+        call: engine::ChangeCall::words(b"Advise".as_slice().into(), None),
+        advisor: Some(true),
+        agree: None,
+    };
     let engine::CallAnswer::Delegated(made) =
-        call(&mut driver, &chat, 42, engine::Tool::Delegate { batch: Box::new([advisor]) })
+        call(&mut driver, &chat, 42, engine::Tool::Start { batch: Box::new([start]) })
     else {
         panic!("advisor admitted");
     };
     let advisor = assigned(&driver, made[0].task).expect("advisor run");
     let report = [b'a'; 512];
     finish(&mut driver, &advisor, tasks::TaskResult::Report { words: report.as_slice().into() });
+    wait_retired(&mut driver, advisor.task);
     assert!(inbox(&driver, chat.task, advisor.task, &tasks::MessageKind::Result(tasks::ResultKind::Report), &report));
     let first = delegate(&driver, chat.task, b"D1", 5, 11 * K);
+    let first = driver.recipe_member(chat.task, b"coordinator", first);
     let engine::CallAnswer::Delegated(made) =
         call(&mut driver, &chat, 43, engine::Tool::Delegate { batch: Box::new([first]) })
     else {
@@ -659,12 +687,17 @@ pub(super) fn story() {
         panic!("question admitted");
     };
     assert!(inbox(&driver, chat.task, first.task, &tasks::MessageKind::Question, b"Green light?"));
+    driver.send(protocol::turn(CHANNEL, chat.task, chat.attempt, 1, 0, Some(question), b"Question read"));
+    driver.settle();
+    let due = driver.env.now.as_nanos() + driver.env.limits.waits.question.as_nanos();
+    driver.fire_at(Duration::from_nanos(due));
+    driver.settle();
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Project(1),
                 jig_domain_contract::ops::Op::Message {
-                    task: chat.task,
+                    task: first.task,
                     words: b"Go ahead".as_slice().into(),
                     kind: jig_domain_contract::ops::MessageKind::Answer { question },
                 },
@@ -685,14 +718,10 @@ pub(super) fn story() {
         kinds: Box::new([]),
     }));
     driver.settle();
-    assert!(
-        driver
-            .task(chat.task)
-            .expect("chat remains open")
-            .inbox
-            .iter()
-            .any(|word| word.kind == tasks::MessageKind::QuestionAnswered { question })
-    );
+    assert!(driver.delivered.iter().any(|entry| matches!(entry,
+        Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::QuestionAnswered { task, question: answered, .. }) }
+            if *to == ReplyTo::new(Token::new(45)) && *task == first.task && *answered == question
+    )), "the person answered the forwarded question");
     assert!(inbox(&driver, first.task, chat.task, &tasks::MessageKind::Answer { question }, b"Go ahead"));
     repair_change(&mut driver, &first, 46, &configuration());
     finish(&mut driver, &first, tasks::TaskResult::Report { words: b"D1 landed".as_slice().into() });
@@ -730,6 +759,7 @@ pub(super) fn reviewer() {
     };
     review.authority.tools = tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0);
     review.authority.delegation.kinds = Box::new([]);
+    let review = driver.recipe_member(chat.task, b"review", review);
     let answer = call(&mut driver, &chat, 42, engine::Tool::Delegate { batch: Box::new([review]) });
     let engine::CallAnswer::Delegated(made) = answer else { panic!("review admitted: {answer:?}") };
     let review = assigned(&driver, made[0].task).expect("stock charter 4 offered and assigned");

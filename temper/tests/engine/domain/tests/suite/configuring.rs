@@ -346,7 +346,7 @@ fn an_inventory_names_its_own_projects_people() {
     }
     let repository_end = inventory.find("project people:").expect("people heading");
     assert!(inventory[..repository_end].contains("project repositories:\n"));
-    for (completion, input) in [(10, "settings charter 1"), (11, "revision 1"), (12, "revisions")] {
+    for (completion, input) in [(10, "settings charter 17"), (11, "revision 1"), (12, "revisions")] {
         let (text, _) = see_whole(&mut world.driver, &run, completion, input);
         assert!(!text.contains("project people:") && !text.contains("forge people:"), "{text}");
     }
@@ -643,7 +643,7 @@ fn an_asking_chat_discovers_the_forge_host_for_charter_documents() {
     let proposal = propose(&mut world.driver, &run, 20, 1, &items);
     world.decide(&run, proposal, 21, people::ProposalDecision::Accept, people::Running::Stays);
     assert_eq!(world.head().number, 2);
-    let chat = world.chat(CHAT, world.owner, 22);
+    let chat = world.chat(CHAT_TEMPLATE, world.owner, 22);
     let section = chat
         .sections
         .iter()
@@ -1021,7 +1021,7 @@ fn a_rejected_proposal_is_revised() {
 #[test]
 fn an_accepted_proposal_moves_running_work() {
     let mut world = World::new(moving_config());
-    let chat = world.chat(CHAT, world.owner, 20);
+    let chat = world.chat(CHAT_TEMPLATE, world.owner, 20);
     let removed = world.chat(REMOVED, world.owner, 21);
     world.park(&chat);
     world.park(&removed);
@@ -1199,7 +1199,7 @@ fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
     });
     // The producer also defaults to 2. First replace the stock, then read the
     // final edit as changed rather than accepting a fallback to the stock.
-    world.change(1, 21, Box::new([item(3, 0, 1, &Value::Charter(1))]));
+    world.change(1, 21, Box::new([item(3, 0, 1, &Value::Charter(CHAT))]));
     world.change(2, 22, Box::new([item(2, PROJECT, 1, &no_review), item(3, 0, 1, &Value::Charter(2))]));
     let mut expected = stock.clone();
     expected["gates"] = json!([]);
@@ -1238,7 +1238,7 @@ fn the_asking_chat_reads_each_kind() {
     let mut completion = 10;
     for (input, heading, content) in [
         ("settings", "newest revision 2\n", "held revisions:\n  revision 1,"),
-        ("settings charter 1", "charter 1, revision 2\n", "The newest chat instructions."),
+        ("settings charter 17", "charter 17, revision 2\n", "The newest chat instructions."),
         ("settings template 1", "template 1, revision 2\n", "\"shown\":\"chat\""),
         ("settings policy 1", "policy 1, revision 2\n", "\"roles\":"),
         ("settings rules", "rules, revision 2\n", "\"ceiling\":"),
@@ -1299,7 +1299,7 @@ fn an_asking_chat_reads_each_address() {
     let mut completion = 1;
     for (address, heading, content, expected_error) in [
         ("settings", "newest revision 2", "held revisions:", false),
-        ("settings charter 1", "charter 1, revision 2", "The newest chat instructions.", false),
+        ("settings charter 17", "charter 17, revision 2", "The newest chat instructions.", false),
         ("settings template 5", "template 5, revision 2", "ask", false),
         ("settings model 1", "model 1, revision 2", "scripted", false),
         ("settings rules", "rules, revision 2", "\"ceiling\":", false),
@@ -1353,7 +1353,7 @@ fn an_asking_chat_reads_each_address() {
             "landing-rule:",
             false,
         ),
-        ("ways", "You approve", "You may change this project's settings.", false),
+        ("ways", "Yours · now", "You may change this project's settings.", false),
         ("bogus", "see: no address bogus; addresses:", temper_engine_smith::ADDRESSES, true),
         (
             "settings charter 99",
@@ -1606,7 +1606,7 @@ fn a_chat_is_offered_no_settings_tools() {
     let policy = &config.core.defaults.policies.get(&1).expect("stock policy 1").policy;
     assert_ne!(policy.roles[0].authority.tools.0 & core::ToolFamilies::JIG.settings, 0);
     let mut world = World::new(config);
-    let run = world.chat(CHAT, world.owner, 20);
+    let run = world.chat(CHAT_TEMPLATE, world.owner, 20);
     assert_eq!(run.charter, CHAT);
     let task = world.driver.task(run.task).expect("stock chat task");
     assert_ne!(task.authority.tools.0 & core::ToolFamilies::JIG.settings, 0);
@@ -1621,9 +1621,15 @@ fn a_chat_is_offered_no_settings_tools() {
     else {
         panic!("chat creation")
     };
+    batch[0].executor = people::TaskExecutor::Agent { charter: CHAT };
     batch[0].authority.tools &= !core::ToolFamilies::JIG.settings;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(128) };
     world.ask(world.owner, 21, ask);
+    assert!(
+        matches!(world.reply(21), people::Reply::Outcome(people::Outcome::Created { .. })),
+        "{:?}",
+        world.reply(21)
+    );
     let run = world.driver.last_assignment();
     assert_eq!(run.charter, CHAT);
     assert_eq!(run.run.authority.tools.0 & core::ToolFamilies::JIG.settings, 0);
@@ -2361,7 +2367,7 @@ fn an_asking_chat_proposes_a_large_set_in_parts() {
     bounds.call_records = 8; // Eight proposing calls across two runs, including jig's refusal.
     let mut world = World::with_limits(settings_config(), &bounds);
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
-    let changes: Vec<_> = [1, 2, 4]
+    let changes: Vec<_> = [CHAT, 2, 4]
         .into_iter()
         .map(|number| {
             let mut value = see_charter(&mut world.driver, &run, 100 * number, number);
@@ -2378,8 +2384,8 @@ fn an_asking_chat_proposes_a_large_set_in_parts() {
             "propose_settings: holding 1 item for revision 1, 1 in all; nothing is proposed until a call without more.",
             false,
         ),
-        (2, 1, true, "propose_settings: charter 1 is held already, from an earlier part; nothing was added.", true),
-        (6, 1, false, "propose_settings: charter 1 is held already, from an earlier part; nothing was added.", true),
+        (2, 1, true, "propose_settings: charter 17 is held already, from an earlier part; nothing was added.", true),
+        (6, 1, false, "propose_settings: charter 17 is held already, from an earlier part; nothing was added.", true),
         (
             3,
             2,
@@ -2408,7 +2414,7 @@ fn an_asking_chat_proposes_a_large_set_in_parts() {
     let core::documents::ProposalAction::Settings { items, .. } = review.action else { panic!("settings review") };
     assert_eq!(
         items.iter().map(|item| item.setting).collect::<Vec<_>>(),
-        [s::Setting::Charter(1), s::Setting::Charter(2), s::Setting::Charter(4)]
+        [s::Setting::Charter(CHAT), s::Setting::Charter(2), s::Setting::Charter(4)]
     );
     let proposal = propose(&mut world.driver, &run, 5, 1, &own);
     let core::documents::ProposalAction::Settings { items, .. } = world.review(&run, proposal).action else {
@@ -2449,7 +2455,7 @@ fn an_asking_chat_proposes_a_large_set_in_parts() {
         )
     );
     let proposal = propose(&mut world.driver, &next, 6, 2, &second);
-    assert_review_settings(&mut world, &next, proposal, &[s::Setting::Charter(1), s::Setting::Charter(2)]);
+    assert_review_settings(&mut world, &next, proposal, &[s::Setting::Charter(CHAT), s::Setting::Charter(2)]);
     let other = world.chat(SETTINGS_TEMPLATE, world.owner, 22);
     assert_eq!(
         parts_call(&mut world, &other, 1, 2, &first, true),
@@ -2788,7 +2794,9 @@ fn an_owner_can_change_and_reset_welcome_through_the_runs_named_tools() {
 fn an_owners_follow_proposal_is_accepted_kept_and_read_after_restart() {
     use serde_json::json;
     use temper_engine_domain_forge as forge;
-    let mut world = World::stock();
+    let mut bounds = limits();
+    bounds.tasks.spec_bytes = 4096; // Resolve the followed way along with its change rule.
+    let mut world = World::with_limits(config(), &bounds);
     world.driver.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with(&[
         (b"org", b"source", 12),
         (b"org", b"target", 13),

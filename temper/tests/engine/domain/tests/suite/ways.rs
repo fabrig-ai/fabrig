@@ -529,7 +529,7 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
     let proposal_address = format!("proposal t{task}/{proposal}");
     let newest = kinds::revision(&driver.store.rows);
     for (address, session, accept, expected) in [
-        ("roles".to_owned(), owner, false, Picture::Roles(vec![("Chat".into(), "For each chat: talks with you and asks for the changes".into()), ("Coding agent".into(), "For each change: makes each change, repairs it and resolves its conflicts".into()), ("Reviewer".into(), "For each change: reviews each change at its head, and holds it until it approves".into())])),
+        ("roles".to_owned(), owner, false, Picture::Roles(vec![("Chat".into(), "For each chat: Complete the task within its authority.".into()), ("Coding agent".into(), "For each change: makes each change, repairs it and resolves its conflicts".into()), ("Reviewer".into(), "For each change: reviews each change at its head, and holds it until it approves".into())])),
         ("path org/repo".to_owned(), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "main".into(), words: strings(VIEW_MAIN) }),
         ("path org/repo other".to_owned(), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "other".into(), words: strings(VIEW_OTHER) }),
         ("path org/repo @revision 1".to_owned(), owner, false, Picture::NotDrawn(format!("revision 1 isn't drawn yet; views draw the newest settings, revision {newest}."))),

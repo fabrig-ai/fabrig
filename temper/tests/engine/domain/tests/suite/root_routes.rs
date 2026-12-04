@@ -1426,6 +1426,73 @@ fn create_report(driver: &mut Driver, key: u8) {
     create_root(driver, key, temper_engine_domain_world::walking::as_report(driver.chat_ask(1, QUESTION)));
 }
 
+const OWNER_GRAPH: &[u8] = br"
+headline = 'Direct the fixture'
+start = 'director'
+[tasks.director]
+executor = { agent = 'fixture' }
+delegates = { owner = {}, subowner = {}, helper = {}, report = {}, priority-three = {} }
+[tasks.owner]
+executor = { agent = 'fixture' }
+tracked = true
+priority = 1
+delegates = { helper = {}, report = {} }
+[tasks.subowner]
+executor = { agent = 'fixture' }
+delegates = { helper = {}, owner = {}, report = {} }
+[tasks.helper]
+executor = { agent = 'fixture' }
+tracked = true
+priority = 1
+[tasks.report]
+executor = { agent = 'fixture' }
+[tasks.priority-three]
+executor = { agent = 'fixture' }
+tracked = true
+priority = 3
+";
+
+fn owner_way_settings(configs: &mut [engine::Config; 2], bounds: &mut engine::Limits) {
+    bounds.tasks.spec_bytes = bounds.tasks.spec_bytes.max(512); // The recipes keep the work's classes and landing values.
+    bounds.tasks.parameters = bounds.tasks.parameters.max(2);
+    for config in configs {
+        temper_engine_domain_world::fixtures::way_shapes(config);
+        config.core.defaults.charters[0].name = Some(b"fixture".as_slice().into());
+    }
+}
+
+fn direct_work(driver: &mut Driver, key: u8, way: &[u8]) -> u64 {
+    driver.adopt_way_home(
+        key - 1,
+        &[
+            (b".temper/ways.toml", b"offer = ['owners']\n"),
+            (b".temper/ways/owners.toml", OWNER_GRAPH),
+            (
+                b".temper/charters/fixture.md",
+                b"+++\nsettings = 'fixture'\n+++\nComplete the task within its authority.\n",
+            ),
+        ],
+        &[],
+    );
+    let mut work = temper_engine_domain_world::starting::call(Some(way));
+    work.words = QUESTION.into();
+    work.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    driver.start_work(key, work)
+}
+
+fn work_batch_fixture(slots: u32, depth: u32) -> (Driver, engine::Assignment) {
+    let (mut configs, mut bounds) = batch_settings(slots, depth, 500, false, false, false);
+    owner_way_settings(&mut configs, &mut bounds);
+    let mut driver = Driver::configured(Store::with_limits(&bounds), configs, &bounds);
+    driver.send(hello_with(Token::new(7), slots, Duration::from_secs(1), Box::new([])));
+    driver.settle();
+    driver.sign_in();
+    driver.settle();
+    let task = direct_work(&mut driver, 12, b"owners");
+    let director = assigned_task(&driver, task);
+    (driver, director)
+}
+
 fn create_root(driver: &mut Driver, key: u8, ask: people::PartyIntent) {
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
@@ -2653,15 +2720,17 @@ fn a_proposal_reaches_its_covering_task_and_is_accepted() {
 
 #[test]
 fn an_amend_proposal_without_authority_keeps_the_targets_whole_authority() {
-    let (mut driver, root) = batch_fixture_with(3, 3);
+    let (mut driver, root) = work_batch_fixture(3, 3);
     let mut target = report_delegate(b"original plan", Box::new([]));
     target.authority.budget.spend = 50;
     target.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
     target.authority.delegation.tasks = 1;
     target.authority.delegation.depth = 1;
+    let target = driver.recipe_member(root.task, b"subowner", target);
     let target = call_batch(&mut driver, &root, 904, Box::new([target]))[0];
     let target_run = assigned_task(&driver, target);
-    let proposer = call_batch(&mut driver, &target_run, 905, Box::new([report_delegate(b"delegate", Box::new([]))]))[0];
+    let member = driver.recipe_member(target_run.task, b"report", report_delegate(b"delegate", Box::new([])));
+    let proposer = call_batch(&mut driver, &target_run, 905, Box::new([member]))[0];
     let proposer_run = assigned_task(&driver, proposer);
     let before = live(&driver, target).clone();
     let amendment = task_amendment(Some(b"revised plan"), None, b"plan needs revision");
@@ -2760,46 +2829,39 @@ fn a_chats_goal_accepted_as_its_persons_outlives_the_chat() {
 
 #[test]
 fn a_proposal_routed_past_a_procedure_to_a_person_is_accepted() {
-    let (mut driver, root) = batch_fixture_custom(3, 3, 500, false, true, false);
-    let mut procedure = report_delegate(b"procedure", Box::new([]));
-    procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
-    procedure.authority.budget.spend = 50;
-    procedure.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
-    procedure.authority.delegation.tasks = 1;
-    procedure.authority.delegation.depth = 1;
-    let parent = call_batch(&mut driver, &root, 601, Box::new([procedure]))[0];
-    assert!(driver.delivered.iter().any(|item| matches!(item,
-        Delivery::Procedure { task, step: 1, connector: 1, code: 1 } if *task == parent
-    )));
-    driver.send(engine::Event::Party(engine::PartyInput::ProcedureStep {
-        task: parent,
-        step: 1,
-        connector: 1,
-        code: 1,
-        decision: engine::ProcedureStep {
-            ops: Box::new([jig_domain_contract::ops::Op::Create {
-                batch: jig_domain_contract::ops::Batch::Tasks(Box::new([report_delegate(b"child", Box::new([]))])),
-            }]),
-            ..engine::ProcedureStep::new(engine::StepEnd::Wait)
-        },
-    }));
+    let (mut configs, mut bounds) = milestones::settings();
+    owner_way_settings(&mut configs, &mut bounds);
+    let mut driver = Driver::configured(Store::with_limits(&bounds), configs, &bounds);
+    driver.hello(Token::new(7));
     driver.settle();
-    let child = driver
-        .store
-        .rows
-        .values()
-        .find_map(|value| {
-            if let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) = value
-                && row.requester == tasks::Party::Task(parent)
-            {
-                Some(row.number)
-            } else {
-                None
-            }
-        })
-        .expect("procedure delegate committed");
+    driver.sign_in();
+    driver.settle();
+    milestones::adopt_method(&mut driver, 79);
+    let mut work = temper_engine_domain_world::starting::call(Some(b"store-shape"));
+    work.words = b"Procedure".as_slice().into();
+    work.values.budget = Some(tasks::TemplateBudget::Amount(50));
+    let parent = driver.start_work(80, work);
+    assert!(tasks::gathering::executor(live(&driver, parent).executor()));
+    let mut work = temper_engine_domain_world::starting::call(None);
+    work.words = b"Child".as_slice().into();
+    work.into = Some(parent);
+    work.values.budget = Some(tasks::TemplateBudget::Amount(10));
+    let child = driver.start_work(81, work);
+    assert_eq!(live(&driver, child).requester, tasks::Party::Task(parent));
     let child_run = assigned_task(&driver, child);
-    tool_call(&mut driver, &child_run, 602, propose(b"larger goal", 150, b"needs person funding", false));
+    let mut member = report_delegate(b"larger goal", Box::new([]));
+    member.authority.budget.spend = 150;
+    let member = driver.recipe_member(child, b"report", member);
+    tool_call(
+        &mut driver,
+        &child_run,
+        602,
+        engine::Tool::Propose {
+            action: engine::ProposedAction::Batch(Box::new([member])),
+            reason: b"needs person funding".as_slice().into(),
+            as_holder: false,
+        },
+    );
     let proposal = proposal_of(&driver, 602);
     let person = signed_in(&driver, 101).0;
     assert!(proposal_waits_at(&driver, child, tasks::ProposalHolder::Person(person)));
@@ -2959,15 +3021,17 @@ fn a_recurring_procedure_uses_the_root_period_route() {
 
 #[test]
 fn a_stalled_proposal_passes_up() {
-    let (mut driver, root) = batch_fixture_with(3, 4);
+    let (mut driver, root) = work_batch_fixture(3, 4);
     let mut holder = report_delegate(b"holder", Box::new([]));
     holder.authority.budget.spend = 50;
     holder.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
     holder.authority.delegation.tasks = 2;
     holder.authority.delegation.depth = 3;
+    let holder = driver.recipe_member(root.task, b"subowner", holder);
     let middle = call_batch(&mut driver, &root, 68, Box::new([holder]))[0];
     let middle_run = assigned_task(&driver, middle);
-    let leaf = call_batch(&mut driver, &middle_run, 69, Box::new([report_delegate(b"leaf", Box::new([]))]))[0];
+    let member = driver.recipe_member(middle_run.task, b"report", report_delegate(b"leaf", Box::new([])));
+    let leaf = call_batch(&mut driver, &middle_run, 69, Box::new([member]))[0];
     let leaf_run = assigned_task(&driver, leaf);
     tool_call(&mut driver, &leaf_run, 70, propose(b"needed", 10, b"need helper", false));
     assert!(proposal_waits_at(&driver, leaf, tasks::ProposalHolder::Task(middle)), "{:?}", driver.delivered.last());
@@ -3079,7 +3143,8 @@ fn finish_amend_render(driver: &mut Driver, call: u64) {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one live-run story covers four controls and both replay cuts")]
 fn an_agent_changes_a_live_delegates_controls_and_replays_the_answer() {
-    let (configuration, mut bounds) = batch_settings(2, 1, 200, false, false, false);
+    let (mut configuration, mut bounds) = batch_settings(2, 1, 200, false, false, false);
+    owner_way_settings(&mut configuration, &mut bounds);
     bounds.call_records = 8;
     bounds.fleet.calls = 4;
     bounds.journal.writes = EXTENDED_BATCH_WRITES;
@@ -3088,13 +3153,13 @@ fn an_agent_changes_a_live_delegates_controls_and_replays_the_answer() {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
-    driver.settle();
-    let parent = assigned(&driver);
+    let task = direct_work(&mut driver, 12, b"owners");
+    let parent = assigned_task(&driver, task);
     let mut member = report_delegate(b"goal", Box::new([]));
     member.tracked = Some(3);
     // Extend an existing deadline so the same run stays live throughout.
     member.authority.budget.deadline = Some(Wall::from_nanos(Duration::from_secs(60).as_nanos()));
+    let member = driver.recipe_member(parent.task, b"priority-three", member);
     let child = call_batch(&mut driver, &parent, 90, Box::new([member]))[0];
     let running = assigned_task(&driver, child);
     assert_eq!(live(&driver, child).tracked, Some(3));
@@ -3182,8 +3247,9 @@ fn an_agent_changes_a_live_delegates_controls_and_replays_the_answer() {
     assert!(downs(&driver).iter().any(|down| matches!(down,
         host::LinkDown::Relayed { call, answer: host::Relayed::Answer { error: false, text: replayed }, .. }
             if call.as_ref() == 99_u64.to_be_bytes() && replayed == &text)));
-    let (configuration, _) = batch_settings(2, 1, 200, false, false, false);
-    let mut restarted = Driver::configured(store, configuration, &bounds);
+    let mut restarted = Driver::from_store_at(store, driver.restart_configuration(), &bounds, driver.env.wall);
+    restarted.forge = driver.forge.take();
+    restarted.connect_forges();
     let hosting = Box::new([
         protocol::hosting(parent.task, parent.attempt, jig_domain_link::Phase::Active),
         protocol::hosting(child, running.attempt, jig_domain_link::Phase::Active),
@@ -3200,6 +3266,8 @@ fn an_agent_changes_a_live_delegates_controls_and_replays_the_answer() {
     assert!(downs(&restarted).iter().any(|down| matches!(down,
         host::LinkDown::Relayed { call, answer: host::Relayed::Answer { error: false, text: replayed }, .. }
             if call.as_ref() == 98_u64.to_be_bytes() && replayed == &text)));
+    restarted.close();
+    driver.forge = restarted.forge.take();
 }
 
 #[test]
@@ -3258,16 +3326,17 @@ fn tracking_an_untracked_delegate_requires_its_current_revision() {
 
 #[test]
 fn an_ancestor_amends_a_live_grandchild() {
-    let (mut driver, root) = batch_fixture_with(3, 2);
+    let (mut driver, root) = work_batch_fixture(3, 2);
     let mut middle = report_delegate(b"middle", Box::new([]));
     middle.authority.budget.spend = 50;
     middle.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
     middle.authority.delegation.tasks = 1;
     middle.authority.delegation.depth = 1;
+    let middle = driver.recipe_member(root.task, b"subowner", middle);
     let child = call_batch(&mut driver, &root, 901, Box::new([middle]))[0];
     let child_run = assigned_task(&driver, child);
-    let grandchild =
-        call_batch(&mut driver, &child_run, 902, Box::new([report_delegate(b"grandchild", Box::new([]))]))[0];
+    let member = driver.recipe_member(child_run.task, b"report", report_delegate(b"grandchild", Box::new([])));
+    let grandchild = call_batch(&mut driver, &child_run, 902, Box::new([member]))[0];
     let grandchild_run = assigned_task(&driver, grandchild);
     let amendment = task_amendment(Some(b"revised by ancestor"), None, b"tree plan changed");
     let revision = live(&driver, grandchild).revisions.spec;
@@ -3336,15 +3405,16 @@ fn a_narrowing_stops_the_old_run_and_offers_the_amendment_to_the_next() {
 
 #[test]
 fn a_cancel_closes_three_levels_with_runs_live_deepest_first() {
-    let (mut driver, parent) = batch_fixture_with(3, 2);
+    let (mut driver, parent) = work_batch_fixture(3, 2);
     let mut child_spec = report_delegate(b"child", Box::new([]));
     child_spec.authority.budget.spend = 20;
     child_spec.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
+    let child_spec = driver.recipe_member(parent.task, b"subowner", child_spec);
     let child = call_batch(&mut driver, &parent, 90, Box::new([child_spec]))[0];
     let child_run = assigned_task(&driver, child);
-    let grandchild =
-        call_batch(&mut driver, &child_run, 91, Box::new([report_delegate(b"grandchild", Box::new([]))]))[0];
+    let member = driver.recipe_member(child_run.task, b"report", report_delegate(b"grandchild", Box::new([])));
+    let grandchild = call_batch(&mut driver, &child_run, 91, Box::new([member]))[0];
     let grandchild_run = assigned_task(&driver, grandchild);
     let reason = b"goal withdrawn".as_slice().into();
     tool_call(&mut driver, &parent, 92, engine::Tool::Cancel { target: child, reason });
@@ -3507,7 +3577,8 @@ fn a_delegate_batch_and_its_named_answer_commit_together() {
     const MODEL: &[u8] = b"owner";
     const EFFORT: &[u8] = b"xhigh";
     const SPEC: &[u8] = b"docs/drafts/export.md@0000000000000000000000000000000000000001";
-    let (mut configuration, bounds) = batch_settings(1, 1, 500, false, false, false);
+    let (mut configuration, mut bounds) = batch_settings(1, 1, 500, false, false, false);
+    owner_way_settings(&mut configuration, &mut bounds);
     for config in &mut configuration {
         let mut owner = config.core.settings.models[0].clone();
         owner.name = MODEL.into();
@@ -3515,7 +3586,13 @@ fn a_delegate_batch_and_its_named_answer_commit_together() {
         config.core.defaults.charters[0].policy.alternatives = Box::new([owner.clone()]);
         config.core.settings.models = Box::new([config.core.settings.models[0].clone(), owner]);
     }
-    let (mut driver, parent) = Driver::configured_chat(configuration, &bounds);
+    let mut driver = Driver::configured(Store::new(), configuration, &bounds);
+    driver.hello(Token::new(7));
+    driver.settle();
+    driver.sign_in();
+    driver.settle();
+    let task = direct_work(&mut driver, 12, b"owners");
+    let parent = assigned_task(&driver, task);
     let mut delegate = plain_delegate(SPEC);
     delegate.tracked = Some(1);
     delegate.llm = Some(tasks::LlmChoice {
@@ -3524,6 +3601,7 @@ fn a_delegate_batch_and_its_named_answer_commit_together() {
         account: None,
         subagents: Box::new([]),
     });
+    let delegate = driver.recipe_member(parent.task, b"helper", delegate);
     let tool = engine::Tool::Delegate { batch: Box::new([delegate]) };
     driver.call(Token::new(7), parent.task, parent.attempt, 99, engine::Call { completion: 1, position: 0, tool });
     assert_eq!(driver.answered(99), None);
@@ -5149,15 +5227,17 @@ fn a_run_failing_transiently_is_retried_then_held_past_its_tries() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "the one end-to-end story checks each routing stage")]
 fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_and_finished() {
-    let (mut driver, root) = batch_fixture_with(3, 4);
+    let (mut driver, root) = work_batch_fixture(3, 4);
     let mut holder = report_delegate(b"middle", Box::new([]));
     holder.authority.budget.spend = 50;
     holder.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
     holder.authority.delegation.tasks = 2;
     holder.authority.delegation.depth = 3;
+    let holder = driver.recipe_member(root.task, b"subowner", holder);
     let middle = call_batch(&mut driver, &root, 601, Box::new([holder]))[0];
     let middle_run = assigned_task(&driver, middle);
-    let leaf = call_batch(&mut driver, &middle_run, 602, Box::new([report_delegate(b"leaf", Box::new([]))]))[0];
+    let member = driver.recipe_member(middle_run.task, b"report", report_delegate(b"leaf", Box::new([])));
+    let leaf = call_batch(&mut driver, &middle_run, 602, Box::new([member]))[0];
     let first = assigned_task(&driver, leaf);
     driver.answer(
         Token::new(7),
@@ -5291,15 +5371,17 @@ fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_a
 
 #[test]
 fn a_moved_task_is_funded_anew_by_its_new_requester() {
-    let (mut driver, root) = batch_fixture_with(3, 2);
+    let (mut driver, root) = work_batch_fixture(3, 2);
     let mut child_spec = report_delegate(b"long goal", Box::new([]));
     child_spec.authority.budget.spend = 50;
     child_spec.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(1)]);
     child_spec.authority.delegation.tasks = 1;
     child_spec.authority.delegation.depth = 1;
+    let child_spec = driver.recipe_member(root.task, b"subowner", child_spec);
     let child = call_batch(&mut driver, &root, 620, Box::new([child_spec]))[0];
     let child_run = assigned_task(&driver, child);
-    let grandchild = call_batch(&mut driver, &child_run, 621, Box::new([report_delegate(b"subgoal", Box::new([]))]))[0];
+    let member = driver.recipe_member(child_run.task, b"report", report_delegate(b"subgoal", Box::new([])));
+    let grandchild = call_batch(&mut driver, &child_run, 621, Box::new([member]))[0];
     driver.send(protocol::turn(Token::new(7), child, child_run.attempt, 1, 5, None, b"worked"));
     driver.settle();
     let person = signed_in(&driver, 101).0;

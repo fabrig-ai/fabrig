@@ -17,7 +17,8 @@ fn kit_grant(last: tasks::Last) -> tasks::Grant {
 }
 
 fn subtree() -> (Driver, engine::Assignment, engine::Assignment, engine::Assignment) {
-    let (mut configuration, bounds) = batch_settings(SLOTS, DEPTH, POOL, false, false, false);
+    let (mut configuration, mut bounds) = batch_settings(SLOTS, DEPTH, POOL, false, false, false);
+    owner_way_settings(&mut configuration, &mut bounds);
     for config in &mut configuration {
         let grants: Box<[authority::Grant]> = Box::new([authority::Grant {
             connector: 0,
@@ -37,9 +38,8 @@ fn subtree() -> (Driver, engine::Assignment, engine::Assignment, engine::Assignm
     driver.settle();
     driver.sign_in();
     driver.settle();
-    create_report(&mut driver, 12);
-    driver.settle();
-    let director = assigned(&driver);
+    let director = direct_work(&mut driver, 12, b"owners");
+    let director = assigned_task(&driver, director);
     let mut owner = report_delegate(b"owner", Box::new([]));
     owner.tracked = Some(1);
     owner.authority.budget.spend = 20;
@@ -47,11 +47,13 @@ fn subtree() -> (Driver, engine::Assignment, engine::Assignment, engine::Assignm
     owner.authority.grants = Box::new([kit_grant(tasks::Last::Open(b"doc".as_slice().into()))]);
     owner.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
+    let owner = driver.recipe_member(director.task, b"owner", owner);
     let owner = call_batch(&mut driver, &director, 90, Box::new([owner]))[0];
     let owner = assigned_task(&driver, owner);
     let mut delegate = report_delegate(b"delegate", Box::new([]));
     delegate.authority.tools = tasks::Tools(2);
     delegate.authority.grants = Box::new([kit_grant(tasks::Last::Exact(b"docs.md".as_slice().into()))]);
+    let delegate = driver.recipe_member(owner.task, b"report", delegate);
     let delegate = call_batch(&mut driver, &owner, 91, Box::new([delegate]))[0];
     let delegate = assigned_task(&driver, delegate);
     (driver, director, owner, delegate)

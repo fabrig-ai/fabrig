@@ -44,34 +44,6 @@ pub(super) fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyInt
     assert!(driver.delivered.iter().any(|d| matches!(d, Delivery::WebReply { to, reply: people::Reply::Outcome(_), .. } if *to == ReplyTo::new(Token::new(u64::from(key))))), "{:?}", driver.delivered);
 }
 
-pub(super) fn member(driver: &Driver, words: &[u8], spend: u64) -> people::Member {
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        driver.chat_ask(1, words).ops.into_boxed().into_iter().next()
-    else {
-        panic!("create fixture")
-    };
-    let mut member = batch[0].clone();
-    member.budget = people::Budget::Named;
-    member.authority.notes = 1;
-    member.authority.spend = spend;
-    member.authority.delegation =
-        people::Delegation { kinds: Box::new([people::Executor::Charter(1)]), tasks: 1, depth: 1 };
-    member.contract = people::Contract::Report { words: 128 };
-    member.flags = people::Flags::PLAIN;
-    member.tracked = Some(0);
-    member.label = 2;
-    member.wake = Some(people::WakePolicy {
-        words: people::WakeRule::Immediate,
-        notices: people::WakeRule::Immediate,
-        news: people::WakeRule::Immediate,
-        results: people::ResultsWake::LastOrFailure,
-        questions: true,
-        answers: true,
-        timers: true,
-    });
-    member
-}
-
 pub(super) fn settings() -> ([engine::Config; 2], engine::Limits) {
     let (mut configs, mut bounds) = batch_settings(1, 2, 500, false, true, false);
     bounds.tasks.tree_tasks = 6;
@@ -113,19 +85,39 @@ pub(super) fn settings() -> ([engine::Config; 2], engine::Limits) {
     (configs, bounds)
 }
 
-pub(super) fn gathering(driver: &Driver, words: &[u8]) -> people::Member {
-    let mut gathering = member(driver, words, 100);
-    gathering.executor =
-        people::TaskExecutor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
-    gathering.authority.delegation.tasks = 4;
-    gathering.authority.delegation.depth = 2;
-    gathering.flags.ended_by = people::EndedBy::Requester;
-    gathering.label = 8;
-    gathering
+const MILESTONE_WAY: &[u8] = br"
+headline = 'Store shape'
+start = 'gathering'
+[tasks.gathering]
+executor = 'gathering'
+priority = 0
+gathers = 'goal'
+[tasks.goal]
+executor = { agent = 'fixture' }
+tracked = true
+priority = 0
+delegates = { report = {} }
+[tasks.report]
+executor = { agent = 'fixture' }
+";
+
+pub(super) fn adopt_method(driver: &mut Driver, key: u8) {
+    driver.adopt_way_home(
+        key,
+        &[
+            (b".temper/ways.toml", b"offer = ['store-shape']\n"),
+            (b".temper/ways/store-shape.toml", MILESTONE_WAY),
+            (b".temper/charters/fixture.md", b"+++\nsettings = 'fixture'\n+++\nReport in the fixture.\n"),
+        ],
+        &[],
+    );
 }
 
 fn fixture() -> Driver {
-    let (configs, bounds) = settings();
+    let (mut configs, mut bounds) = settings();
+    owner_way_settings(&mut configs, &mut bounds);
+    bounds.people.people = bounds.people.people.max(4);
+    bounds.people.sign_ins = bounds.people.sign_ins.max(4);
     let restart = temper_engine_domain_world::oracle::config::copy(&configs[0]);
     let mut driver = Driver::configured(Store::new(), configs, &bounds);
     // A kept forge row supplies a last landing independently of jig's task records.
@@ -147,30 +139,19 @@ fn fixture() -> Driver {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    let gathering = gathering(&driver, b"Store shape");
-    ask(
-        &mut driver,
-        80,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Create {
-                batch: jig_domain_contract::ops::Batch::People(Box::new([gathering])),
-            },
-        ),
-    );
-    assert!(tasks::gathering::executor(driver.task(1).expect("party made gathering").executor()));
-    let mut goals = [b"done".as_slice(), b"failed", b"live"].map(|words| member(&driver, words, 20));
-    for goal in &mut goals[..2] {
-        goal.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    adopt_method(&mut driver, 79);
+    let mut work = temper_engine_domain_world::starting::call(Some(b"store-shape"));
+    work.words = b"Store shape".as_slice().into();
+    let gathering = driver.start_work(80, work);
+    assert_eq!(gathering, 1);
+    assert!(tasks::gathering::executor(driver.task(gathering).expect("party made gathering").executor()));
+    for (key, words) in [(161, b"done".as_slice()), (162, b"failed"), (163, b"live")] {
+        let mut work = temper_engine_domain_world::starting::call(None);
+        work.words = words.into();
+        work.into = Some(gathering);
+        work.values.budget = Some(tasks::TemplateBudget::Amount(20));
+        driver.start_work(key, work);
     }
-    ask(
-        &mut driver,
-        81,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Delegate { task: 1, batch: Box::new(goals) },
-        ),
-    );
     assert_eq!(driver.task(1).expect("gathering").delegates.as_ref(), &[2, 3, 4], "{:?}", driver.delivered);
     driver
 }
@@ -400,6 +381,7 @@ fn milestone_totals_sum_settled_and_live_spend_then_keep_the_ended_row() {
     let live = assigned_task(&driver, 4);
     let mut child = plain_delegate(b"settled below live goal");
     child.authority.budget.spend = 5;
+    let child = driver.recipe_member(live.task, b"report", child);
     tool_call(&mut driver, &live, 100, engine::Tool::Delegate { batch: Box::new([child]) });
     assert!(matches!(driver.answered(100), Some(engine::CallAnswer::Delegated(_))), "{:?}", driver.answered(100));
     driver.answer(Token::new(7), 4, live.attempt, 2, tasks::End::Parked, engine::Parts::none());

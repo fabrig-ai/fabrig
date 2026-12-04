@@ -158,6 +158,24 @@ pub fn revision_delegate() -> (Driver, engine::Assignment, u64) {
     (driver, parent, child)
 }
 
+/// Give a synthetic deployment the gathering shape used by way resolution.
+/// Its existing chat and goal shapes, and all executor grants, stay as supplied.
+pub fn way_shapes(config: &mut engine::Config) {
+    if config.core.defaults.templates.iter().any(|shape| shape.number == 8) {
+        return;
+    }
+    let mut shapes = std::mem::take(&mut config.core.defaults.templates).into_vec();
+    let mut gathering = shapes.iter().find(|shape| shape.number == 2).expect("goal shape").clone();
+    gathering.number = 8;
+    gathering.name = Some(b"milestone".as_slice().into());
+    gathering.shown = b"milestone".as_slice().into();
+    gathering.flags.ended_by = jig_domain_tasks::EndedBy::Requester;
+    gathering.deadline = jig_domain_people::TemplateDeadline::None;
+    gathering.label = 8;
+    shapes.push(gathering);
+    config.core.defaults.templates = shapes.into_boxed_slice();
+}
+
 /// jig's two default templates, the walking chat ended by its result.
 #[must_use]
 pub fn templates() -> Box<[jig_domain_core::Template]> {

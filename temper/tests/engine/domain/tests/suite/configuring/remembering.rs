@@ -98,7 +98,7 @@ fn a_kept_line_reaches_the_next_chat_and_leaves_with_its_person() {
     remember(&mut world, &first, "add");
     let entry = kept(&world);
     assert_eq!(entry.references.as_slice(), &[first.task]);
-    let ordinary = world.chat(CHAT, world.owner, 24);
+    let ordinary = world.chat(CHAT_TEMPLATE, world.owner, 24);
     assert_ne!(first.task, ordinary.task);
     assert!(
         ordinary

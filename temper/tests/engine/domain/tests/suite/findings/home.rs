@@ -24,9 +24,15 @@ pub(crate) fn change_file(driver: &mut Driver, body: &[u8]) {
         hint: api::Hint { repository: REPO, change: api::Change::Branch(b"main".as_slice().into()), key: None },
     })));
     driver.settle();
-    let at = driver.env.now.saturating_add(driver.env.limits.forge.client.hinted);
-    driver.fire_at(skein_lib::Duration::from_nanos(at.as_nanos()));
-    driver.settle();
+    // A home with a method can take several reads, including a rate-limited read.
+    for _ in 0..200 {
+        if driver.root.project_temper_revision(1).is_some_and(|row| row.commit == Some(commit)) {
+            return;
+        }
+        let at = driver.env.now.saturating_add(driver.env.limits.forge.client.hinted);
+        driver.fire_at(skein_lib::Duration::from_nanos(at.as_nanos()));
+        driver.settle();
+    }
     assert_eq!(driver.root.project_temper_revision(1).expect("adopted home revision").commit, Some(commit));
 }
 

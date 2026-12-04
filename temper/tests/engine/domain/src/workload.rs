@@ -17,6 +17,7 @@ use temper_workload::parties::{self, Act, Action};
 
 #[path = "workload/people.rs"]
 mod acts_driver;
+use temper_engine_domain::ways::{WorkDeadline, WorkValues};
 use temper_engine_domain::{self as engine, Key, Record};
 use temper_engine_domain_forge as forge;
 use temper_workload::{
@@ -29,6 +30,34 @@ use crate::{
     forge_routes::{StoryLimits, World},
     protocol,
 };
+
+const GOAL_WAY: &[u8] = include_bytes!("../../../../crates/temper-protocol-ways/src/stock/goal.toml");
+const MILESTONE_WAY: &str = include_str!("../../../../crates/temper-protocol-ways/src/stock/milestone.toml");
+const TRAIN_MEMBER: &str = "\n[tasks.train-member]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n";
+const TRAIN_START: &str = "headline = 'Train'\nstart = 'train'\n[tasks.train]\nexecutor = { agent = 'goal' }\ntracked = true\ndelegates = { train-member = {} }\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
+const METHOD_FILES: u32 = 6;
+
+fn adopt_with_ways(mut world: World) -> World {
+    world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(2048);
+    // The branch-holding goals use stock edges. A train's changes share the
+    // repository's landing branch, whether its coordinator was gathered or not.
+    let mut milestone =
+        MILESTONE_WAY.replace("delegates = { change = {} }", "delegates = { change = {}, train-member = {} }");
+    milestone.push_str(TRAIN_MEMBER);
+    let train = [TRAIN_START, TRAIN_MEMBER].concat();
+    crate::starting::put_files(
+        &mut world,
+        &[
+            (b".temper/ways.toml", b"offer = ['goal', 'milestone', 'train']\n"),
+            (b".temper/ways/goal.toml", GOAL_WAY),
+            (b".temper/ways/milestone.toml", milestone.as_bytes()),
+            (b".temper/ways/train.toml", train.as_bytes()),
+            (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nCoordinate the workload.\n"),
+            (b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nProduce the drawn changes.\n"),
+        ],
+    );
+    crate::starting::adopted(world)
+}
 
 const CHANNEL: Token = Token::new(7);
 // Includes three bounded CI rounds, the after-landing tier and all four goals.
@@ -448,42 +477,53 @@ impl Driver {
         self.world.scripted_call(run, self.next_call, tool)
     }
 
-    #[expect(clippy::too_many_lines, reason = "the workload starts its chats, gathering and goals together")]
-    fn start_goals(&mut self, sweep: &Sweep) -> Result<(), String> {
-        let mut chats = BTreeMap::new();
-        for party in [Party::First, Party::Second] {
-            let mut ask = self.world.chat(1, b"Run the workload");
-            if let Some(jig_domain_contract::ops::Op::Create {
-                batch: jig_domain_contract::ops::Batch::People(batch),
-            }) = ask.ops.get_mut(0)
+    fn start_work(&mut self, party: Party, work: engine::StartWork) -> Result<u64, String> {
+        let restarts = self.world.restarts.take();
+        let result = self.start_work_request(party, work);
+        self.world.restarts = restarts;
+        result
+    }
+
+    fn start_work_request(&mut self, party: Party, work: engine::StartWork) -> Result<u64, String> {
+        self.next_request += 1;
+        let id = self.next_request;
+        let into = work.into;
+        let mut key = [0; 16];
+        key[..8].copy_from_slice(&id.to_be_bytes());
+        let mut digest = [0; 32];
+        digest[..8].copy_from_slice(&id.to_be_bytes());
+        self.world.send(engine::Event::Party(engine::PartyInput::Application {
+            scope: people::ApplicationScope::Project(work.project),
+            reply_to: ReplyTo::new(Token::new(id)),
+            sign_in: self.sessions[&party],
+            key,
+            digest,
+            carried: None,
+            request: engine::Application::StartWork(Box::new(work)),
+        }));
+        for _ in 0..BOUND.steps {
+            if let Some((_, answer)) =
+                self.world.work_answers.as_ref().expect("work answers").iter().find(|(reply, _)| reply.raw() == id)
             {
-                batch[0].budget = people::Budget::AsAllowed { cap: None };
+                return match answer {
+                    engine::ApplicationAnswer::Work(forge::WorkOutcome::Started { task, .. }) => Ok(*task),
+                    answer => Err(format!("work start {id} by {party:?} into {into:?}: {answer:?}")),
+                };
             }
-            let task = created(&self.request(party, ask)).map_err(|error| format!("{party:?} chat: {error}"))?;
-            let run = self.await_run(task);
-            chats.insert(party, run);
+            self.world.tick();
         }
-        // The gathering owns the chain; the later goal carries the earlier task as its dependency.
+        Err(format!("work start {id} unanswered"))
+    }
+
+    fn start_goals(&mut self, sweep: &Sweep) -> Result<(), String> {
+        // The gathering owns the chain; the later goal names the earlier one at its start.
         let milestone = if self.workload.goals.iter().any(|goal| goal.after.is_some()) {
-            let intent = self.world.chat(1, b"Workload milestone");
-            let project = intent.project();
-            let Some(jig_domain_contract::ops::Op::Create {
-                batch: jig_domain_contract::ops::Batch::People(mut batch),
-            }) = intent.ops.into_boxed().into_iter().next()
-            else {
-                unreachable!()
-            };
-            batch[0].executor = people::TaskExecutor::Procedure { connector: core::RECURRING, code: core::GATHERING };
-            batch[0].flags = people::Flags { ended_by: people::EndedBy::Requester, ..people::Flags::PLAIN };
-            batch[0].tracked = Some(1);
-            batch[0].budget = people::Budget::AsAllowed { cap: None };
-            Some(created(&self.request(
-                Party::First,
-                jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Project(project),
-                    jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-                ),
-            ))?)
+            let mut work = crate::starting::call(Some(b"milestone"));
+            work.words = b"Workload milestone".as_slice().into();
+            work.values.budget = Some(tasks::TemplateBudget::Amount(6144));
+            work.values.ci = Some(false);
+            work.values.up_to_date = Some(false);
+            Some(self.start_work(Party::First, work)?)
         } else {
             None
         };
@@ -499,83 +539,32 @@ impl Driver {
             if !admitted {
                 return Err("goal load remained excluded through the workload bound".into());
             }
-            let chat = &chats[&goal.party];
             let in_chain = goal.after.is_some()
                 || self.workload.goals.iter().any(|later| later.after.as_deref() == Some(&goal.name));
-            let task = if goal.train && !in_chain {
-                let tool = engine::Tool::Goal {
-                    work: engine::RoleWork::default(),
-                    recipe: None,
-                    words: goal.name.as_bytes().into(),
-                    advisor: false,
-                    agree: false,
-                };
-                delegated(self.call(chat, tool))?
-            } else {
-                let mut ask = self.world.chat(1, goal.name.as_bytes());
-                let Some(jig_domain_contract::ops::Op::Create {
-                    batch: jig_domain_contract::ops::Batch::People(batch),
-                }) = ask.ops.get_mut(0)
-                else {
-                    unreachable!()
-                };
-                batch[0].tracked = Some(0);
-                batch[0].flags = people::Flags {
-                    listed: true,
-                    ended_by: people::EndedBy::Closer(people::Closer { connector: 1, code: 6 }),
-                    ..people::Flags::PLAIN
-                };
-                batch[0].symbols = Box::new([people::Symbol { connector: 1, symbol: 1 }]);
-                if goal.train {
-                    batch[0].flags.ended_by = people::EndedBy::Result;
-                    batch[0].symbols = Box::new([]);
-                }
-                batch[0].budget = people::Budget::AsAllowed {
-                    cap: Some(task(&self.world, chat.task).expect("chat").numbers.budget / 4),
-                };
-                if let Some(after) = &goal.after {
-                    batch[0].dependencies =
-                        Box::new([people::Dependency::Existing(self.names.task(after).expect("earlier goal"))]);
-                }
-                let intent = ask;
-                let project = intent.project();
-                let Some(jig_domain_contract::ops::Op::Create {
-                    batch: jig_domain_contract::ops::Batch::People(mut batch),
-                }) = intent.ops.into_boxed().into_iter().next()
-                else {
-                    unreachable!()
-                };
-                let parent = if in_chain { milestone.expect("chain") } else { chat.task };
-                let parent_authority = &task(&self.world, parent).expect("parent").authority;
-                batch[0].authority.delegation.depth = parent_authority.delegation.depth.saturating_sub(1);
-                batch[0].authority.delegation.tasks = parent_authority.delegation.tasks / 2;
-                if self
+            let name = if goal.train { b"train".as_slice() } else { b"goal" };
+            let mut work = crate::starting::call((!in_chain).then_some(name));
+            work.words = goal.name.as_bytes().into();
+            work.into = in_chain.then(|| milestone.expect("chain"));
+            if let Some(after) = &goal.after {
+                work.after = Box::new([self.names.task(after).expect("earlier goal")]);
+            }
+            work.values = WorkValues {
+                budget: Some(tasks::TemplateBudget::Amount(if goal.train { 3072 } else { 1536 })),
+                deadline: self
                     .actions
                     .iter()
                     .any(|action| action.target == goal.name && action.act == Act::AmendPassedDeadline)
-                {
-                    batch[0].authority.deadline = Some(skein_lib::Wall::from_nanos(
-                        self.world.env.wall.as_nanos() + Duration::from_secs(1).as_nanos(),
-                    ));
-                    batch[0].deadline = people::Deadline::Named;
-                }
-                created(&self.request(
-                    goal.party,
-                    jig_domain_people::PartyIntent::one(
-                        jig_domain_contract::requests::ApplicationScope::Project(project),
-                        jig_domain_contract::ops::Op::Delegate { task: parent, batch },
-                    ),
-                ))
-                .map_err(|error| format!("{} under {parent}: {error}", goal.name))?
+                    .then_some(WorkDeadline::Span(Duration::from_secs(1))),
+                ci: Some(false),
+                up_to_date: Some(false),
+                ..WorkValues::EMPTY
             };
+            let task = self.start_work(goal.party, work).map_err(|error| format!("{}: {error}", goal.name))?;
             self.names.name(&goal.name, task)?;
             if goal.train && !in_chain && shared_dependency(&goal).is_none() {
                 self.authorize_latch(&goal, task);
             }
             self.goals.insert(goal.name, Goal::default());
-        }
-        for chat in chats.values() {
-            self.finish(chat, tasks::TaskResult::Report { words: b"Goals started".as_slice().into() });
         }
         if let Some(task) = milestone {
             let outcome = self.request(
@@ -627,32 +616,6 @@ impl Driver {
             ),
         );
         assert!(!matches!(outcome, people::Outcome::Refused(_)), "train latch authority: {outcome:?}");
-    }
-
-    fn delegate(&self, parent: &engine::Assignment, words: &[u8]) -> engine::Delegate {
-        let mut delegate = crate::fixtures::report_delegate(words, Box::new([]));
-        delegate.executor = tasks::Executor::Agent { charter: parent.charter };
-        delegate.authority = task(&self.world, parent.task).expect("parent").authority.clone();
-        delegate.authority.budget.spend /= 2;
-        delegate.authority.delegation.tasks /= 2;
-        delegate.authority.delegation.depth = delegate.authority.delegation.depth.saturating_sub(1);
-        delegate.tracked = None;
-        delegate.flags = tasks::Flags::PLAIN;
-        delegate
-    }
-
-    fn await_run(&mut self, task: u64) -> engine::Assignment {
-        for _ in 0..2000 {
-            if let Some(run) = running(&self.world, task) {
-                return run;
-            }
-            self.world.tick();
-        }
-        panic!(
-            "task {task} never assigned: {:?}; assignments {}",
-            task_row(&self.world, task).map(|row| &row.phase),
-            self.world.assigned.len()
-        );
     }
 
     fn finish(&mut self, run: &engine::Assignment, result: tasks::TaskResult) {
@@ -739,7 +702,17 @@ impl Driver {
             self.prepare_jobs();
             self.latch_trains();
             self.release_trains();
-            self.run_due_assignments(sweep, step)?;
+            for (name, goal) in &mut self.goals {
+                if let Some(row) = self.names.task(name).and_then(|task| task_row(&self.world, task)) {
+                    goal.closer_task = row.closer;
+                }
+            }
+            // Drive each scripted worker turn to its durable boundary. The restart
+            // draw is applied by the outer loop, not inside a synchronous call.
+            let restarts = self.world.restarts.take();
+            let assigned = self.run_due_assignments(sweep, step);
+            self.world.restarts = restarts;
+            assigned?;
             self.judge_goals()?;
             if self.finished() {
                 self.finish_restarts()?;
@@ -869,7 +842,11 @@ impl Driver {
                     engine::ChangeCall::words(next.name.as_bytes().into(), self.repository.map(Into::into));
                 change.after = after;
                 change.questions = Some(engine::ChangeQuestions::Up);
-                let task = delegated(self.call(run, engine::Tool::Change { changes: Box::new([change]) }))?;
+                change.recipe = Some(if goal.train { b"train-member".as_slice() } else { b"change" }.into());
+                let tool = engine::Tool::Start {
+                    batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]),
+                };
+                let task = delegated(self.call(run, tool))?;
                 self.names.name(&next.name, task)?;
                 // For a cohort, latch_trains adds the shared dependency once the
                 // producers have started, so they can do their work before it lands.
@@ -913,30 +890,13 @@ impl Driver {
                 .changes
                 .iter()
                 .all(|change| self.names.task(&change.name).is_some_and(|task| ended(&self.world, task)))
-            && goal.train
         {
-            self.finish(run, tasks::TaskResult::Report { words: b"Train landed".as_slice().into() });
-            return Ok(());
-        }
-        if progress.closer_task.is_none()
-            && progress.changes == goal.changes.len()
-            && goal
-                .changes
-                .iter()
-                .all(|change| self.names.task(&change.name).is_some_and(|task| ended(&self.world, task)))
-        {
-            if !self.load_allowed(sweep, 1, &format!("{name}.closer")) {
+            if progress.closer_task.is_none() && !goal.train && !self.load_allowed(sweep, 1, &format!("{name}.closer"))
+            {
                 return Ok(());
             }
-            let mut closer = self.delegate(run, b"Close the workload goal");
-            closer.executor = tasks::Executor::Procedure { connector: 1, code: 6 };
-            closer.authority.budget.spend = task(&self.world, run.task).expect("goal").numbers.budget / 2;
-            let closer = delegated(self.call(run, engine::Tool::Delegate { batch: Box::new([closer]) }))?;
-            let progress = self.goals.get_mut(name).expect("goal");
-            progress.closer_task = Some(closer);
-        }
-        if self.goals[name].closer_task.is_some() {
-            self.park(run);
+            // Reporting asks the goal recipe's closer to land its branch.
+            self.finish(run, tasks::TaskResult::Report { words: b"Workload goal complete".as_slice().into() });
         }
         Ok(())
     }
@@ -1370,7 +1330,8 @@ fn setup(
                         .map(|change| change.files.len())
                         .sum::<usize>(),
                 )
-                .expect("small workload"),
+                .expect("small workload")
+                    + METHOD_FILES,
             ),
             forge_commits: Some(
                 u32::try_from(
@@ -1381,7 +1342,8 @@ fn setup(
                         .sum::<usize>()
                         * 3,
                 )
-                .expect("bounded commits"),
+                .expect("bounded commits")
+                    + METHOD_FILES,
             ),
             batch: workload
                 .goals
@@ -1421,7 +1383,7 @@ fn setup(
         world.workload_deadlines = Some(crate::outcome::Deadlines::default());
         world.inject_restarts(injector);
     }
-    world.adopt();
+    world = adopt_with_ways(world);
     if bounds.is_some_and(|story| story.revisions) {
         fill_repository_revisions(&mut world)?;
     }
@@ -1452,17 +1414,9 @@ fn ended(world: &World, number: u64) -> bool {
     task(world, number).is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(_)))
 }
 fn running(world: &World, number: u64) -> Option<engine::Assignment> {
-    let tasks::Phase::Active(tasks::Active::Running { attempt }) = task(world, number)?.phase else { return None };
-    world.assigned.iter().rev().find(|run| run.task == number && run.attempt == attempt).cloned()
+    world.assigned.iter().rev().find(|run| run.task == number).cloned()
 }
-fn created(outcome: &people::Outcome) -> Result<u64, String> {
-    if let people::Outcome::Created { first, last, .. } = outcome {
-        assert_eq!(first, last);
-        Ok(*first)
-    } else {
-        Err(format!("creation: {outcome:?}"))
-    }
-}
+
 fn delegated(answer: engine::CallAnswer) -> Result<u64, String> {
     if let engine::CallAnswer::Delegated(made) = answer {
         Ok(made.first().expect("one delegate").task)

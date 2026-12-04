@@ -126,7 +126,7 @@ fn an_asking_chat_reads_a_proposal() {
             };
             assert!(text.starts_with(&format!("{address} of settings, {outcome}\n")), "{text}");
             assert!(text.contains("reason:\n  Explain running work\n"), "{text}");
-            assert!(text.contains("items:\n  charter 1: set\n"), "{text}");
+            assert!(text.contains("items:\n  charter 17: set\n"), "{text}");
             if state.ends_with("waiting") {
                 let (revision, instructions) = if state == "waiting" {
                     (1, "Push each complete change.")

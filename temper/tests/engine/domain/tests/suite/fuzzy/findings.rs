@@ -189,7 +189,7 @@ struct Replay {
     delivery: Vec<forge::FindingHolding>,
 }
 pub(super) fn scenario() -> (Driver, engine::Assignment, u64, u64) {
-    let (mut driver, run) = f::driver();
+    let (mut driver, run) = f::goal_driver();
     driver.send(engine::Event::Party(engine::PartyInput::SignedIn {
         until: None,
         held: None,
@@ -214,19 +214,7 @@ pub(super) fn scenario() -> (Driver, engine::Assignment, u64, u64) {
         })
         .expect("second party");
     roles(&mut driver, party, true);
-    let goal_ask = temper_engine_domain_world::walking::goal_from(
-        driver.chat_ask(1, b"fix findings"),
-        people::TaskExecutor::Agent { charter: 1 },
-        jig_test_profile::fixtures::Goal { budget: 1, deadline: None, priority: 1 },
-    );
-    ask(&mut driver, goal_ask);
-    let goal = test_access::core(driver.root.test_engine())
-        .tasks
-        .view_tasks()
-        .iter()
-        .find(|task| task.number != run.task)
-        .expect("goal")
-        .number;
+    let goal = f::start_goal(&mut driver, 80, b"fix findings");
     (driver, run, goal, party)
 }
 fn move_areas(driver: &mut Driver, has_tests: &mut bool) {
@@ -250,7 +238,7 @@ fn run(seed: u64) -> Replay {
     f::application(&mut driver, Application::FileFinding(f::file(Some(b"tests"))));
     check(&driver, &mut heard, &mut sent, None);
     evidence.check(&driver, seed, "setup");
-    home::adopt(&mut driver, home::TESTS);
+    home::change_file(&mut driver, home::TESTS);
     check(&driver, &mut heard, &mut sent, None);
     evidence.check(&driver, seed, "setup");
     let mut ended = false;
