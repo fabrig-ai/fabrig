@@ -70,6 +70,10 @@ mistake rarer, but cannot keep a bad call from stranding the run.
 
 ## 4. Checks and the rule to reuse
 
+Build the guard and the wording in one goal. The wording can be checked
+separately, but the goal is complete only when the guard protects the
+transition and the recovery is tested.
+
 - **Run policy:** with local jobs held and no message, ordinary `wait`
   returns error feedback without a host wait; text reply does not go idle.
   With a queued message, it still gets through. Check zero and nonzero
@@ -97,7 +101,4 @@ shell jobs.
 
 ## Open questions
 
-- Take the guard, tool wording, and stock charter together, or change the
-  wording first and leave the guard for later? Recommend one goal with
-  separately checkable changes: the wording can be reviewed on its own,
-  but the goal is not done until the state transition is safe.
+None.
