@@ -2924,6 +2924,13 @@ fn home_progress_draws_four_pieces_in_works_order() {
         &part[1..],
         &terminal,
         &[
+            (
+                "membership-handoff",
+                "waits on you",
+                "Six of nine tasks landed.",
+                Some((6, 7, 9)),
+                "membership-handoff · waits on you · Six of nine tasks landed.",
+            ),
             ("Witness rejoin test", "held", "", Some((0, 1, 1)), "Witness rejoin test · held"),
             (
                 "Store shape",
@@ -2933,13 +2940,6 @@ fn home_progress_draws_four_pieces_in_works_order() {
                 "Store shape · 2 of 3 goals · Keep the old shape: Old records stay readable.",
             ),
             ("The comment is stale", "", "", Some((0, 1, 1)), "The comment is stale"),
-            (
-                "membership-handoff",
-                "6 of 9 changes",
-                "Six of nine tasks landed.",
-                Some((6, 7, 9)),
-                "membership-handoff · 6 of 9 changes · Six of nine tasks landed.",
-            ),
         ],
     );
 }
