@@ -57,8 +57,8 @@ This document holds the store's records and version changes, split from [`store.
   the registry, fixed at version 1. Family 12 is reserved, outside the
   family's keys. The application's jobs at open are, in this order,
   `test-ids-landing`, `test-ids-receipt`, `test-ids-tier`,
-  `test-ids-verification`, `deleted-repository-forge-rows` and
-  `landed-drafts` (below), dispatched by
+  `test-ids-verification`, `deleted-repository-forge-rows`,
+  `landed-drafts` and `away-dial` (below), dispatched by
   `temper_protocol_store::jobs::page`; a name it does not know is its
   refusal.
 - **The jobs `test-ids-*`** bring a store written while a failing
@@ -198,6 +198,30 @@ This document holds the store's records and version changes, split from [`store.
     value type 36 retired with its range (jig's
     `protocol/store/layouts.md`, 2), and drops the job's code, its
     name staying reserved.
+- **The job `away-dial`** makes each row of the Away switch a dial's
+  (`../domain/forge/attention.md`, 4; `../draft/autonomy-dial.md`, 4),
+  family 38 (`store.md`, section 2):
+  - **What it converts:** value type 33, `Row`'s variant for family 38,
+    its unplanned layouts (`Layouts::Unplanned`, jig's
+    `protocol/store/jobs.md`, 4), over `[38]` to `[39]`. The record
+    `Dial` keeps none of Away's fields and no tombstone of them, so no
+    plan derives from an Away layout and every one of them is the job's.
+  - **Its written converter,** temper's store crate's, reads each value
+    at its page's `JobLayout` and puts a `Dial` at the same key, the
+    same `party` and `project`, and `position` `hands_off` where both
+    `off` and `until` are none, a spell turned on with no end of its
+    own and never turned off; `as_set` otherwise. A job has no wall, so
+    a spell with an end, running or past, is `as_set`, the side that
+    asks: the dial has no end, and a spell meant to end at 08:00 would
+    otherwise decide for its person after it. A value that does not
+    decode refuses the page, naming its key.
+  - **Its answers** fit `room` as `landed-drafts`'s do, naming
+    `through` where a page can't be answered whole.
+  - **Its count:** `hands_off`, the rows made `hands_off`.
+  - **It runs last,** after `landed-drafts`; an empty store's first
+    commit marks it done, as every declared job.
+  - **Once dev.fabrig.ai has run it,** its code goes, its name staying
+    reserved (`floor.md`, 8).
 - **A repository's tag** is its forge's number and its id, packed
   (`../domain/forge/adoption.md`): the tasks' resource parameters and
   saved resources jig keeps name the pair.

@@ -487,8 +487,8 @@ whole.
 - Signed commits required: `adoption.md`, section 14.
 - Connecting a forge as another user: `adoption.md`, section 14.
 - Which checks are CI on GitHub, without required checks: `keeping-up.md`, section 6.
-- What ends the Away switch: `attention.md`, section 8.
 - The classes per person: `attention.md`, section 8.
+- When Away's upgrade job goes: `attention.md`, section 8.
 - What code decides, listed: `attention.md`, section 8.
 - A refused `message` keeps no record: `change/questions.md`, section 3.
 - A passed-up question whose asker ends: `change/questions.md`, section 3.

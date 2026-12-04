@@ -162,7 +162,7 @@ an open need on it, whether it has a report, and its direct delegates' total.
   - **How it runs,** `p.facts`: the way, "Plan, tasks, land whole" with a goal
     branch, "Task by task" without, then " · always asks you" when the
     goal’s words hold the exact line `Asks: always`, otherwise " · asks as the
-    project says", by its classes, Away included (`../../domain/forge/attention.md`, 6).
+    project says", by its classes and the person's dial (`../../domain/forge/attention.md`, 6).
     One pure domain function, `goal::always_asks(words) -> bool`,
     reads that line; a phrase inside a sentence does not count.
   - **Decided by the goal,** only with a report's `Decided:` line: `p.facts`,

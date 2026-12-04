@@ -6,7 +6,7 @@ This document holds decided for you, split from [`home.md`](home.md).
 
 - **Decided for you** (`../../draft/what-reaches-you.md`, section 6;
   `../../domain/forge/attention.md`, 5): what agents decided for the person, any task's,
-  a goal's, a chat's or a delegate's, whether or not the person was away.
+  a goal's, a chat's or a delegate's, by the classes or by the person's dial.
   Each row shows for 24 hours from its `at` on *Needs you* and on Home on All projects,
   then lives only in its task's history, where its call keeps its answer.
   - *Its documents:* the subject `decided` (`../forge/records.md`) of each project the open
@@ -64,44 +64,32 @@ This document holds decided for you, split from [`home.md`](home.md).
     (`../../draft/steady-pages.md`, section 5); "landed" is an ending
     `done`, "ended" any other, by its `at`.
   - *What allowed it,* one sentence from the row's reach, the object
-    alone: "Allowed: OBJECT." for a reach of class `decide`, and for `ask`
-    with `away`, OBJECT the reason's subject's object
+    alone: "Allowed: OBJECT." for a reach of class `decide` or `ask`,
+    OBJECT the reason's subject's object
     (`needs-you.md`, 1, *A subject's object*): so "Allowed: test-only changes." and "Allowed:
-    wording choices." But starting work on findings whose reach carries
+    wording choices." Where the reach says the dial moved it
+    (`../../domain/forge/attention.md`, 6, `Reach::moved`), " Your dial
+    is hands-off." follows: "Allowed: implementation choices. Your dial
+    is hands-off." A reach kept from before the dial reads `as_set`, so
+    a row Away decided reads "Allowed: OBJECT." alone.
+    But starting work on findings whose reach carries
     an item's words (`../../domain/forge/attention.md`, 6) names those
     words alone, the rule as its person set it: "Allowed: routine
     repairs after landing.", not "Allowed: starting work on findings
     under “routine repairs after landing”."; with none, "Allowed:
     starting work on findings." Any other subject keeps the reach's
-    words after it. The kicker and the headline of an Away spell say
-    that the person was away, so the row doesn't. A set's name is the
+    words after it. A set's name is the
     one its reach carries (`../../domain/forge/attention.md`, 6), "a path
     set" where it carries none. A reach that
     does not decode draws no sentence.
   - *The same row everywhere:* these parts are the row's, one function's
     (`decided::decision`), on Home on All projects and Needs you.
-  - *An Away spell on Home* (`home.md`, 1, *Home on any project*): a
-    project's Home draws no Decided for you; its rows stay on Needs you
-    and on Home on All projects, and a row that started a goal is one of
-    Latest's starts (`home.md`, 1, *Latest*). While the party's Away row
-    there is on, or its spell ended less than 24 hours before the wall,
-    Brief's top line and headline take the spell's form, in one function,
-    whether or not a row shows:
-    - *the top line:* "While you were away · 23:10 to now", or "· 23:10
-      to 08:03" once off, by `../view.md`, 6's *clock*: `since`, then
-      `off`, or `until` once past; the switch at its right as ever;
-    - *the headline:* "57 pieces of work landed." where the status
-      document's `main` less the row's `main`, the pieces of work landed
-      into main (`../forge/records.md`, 11), is above 0, "One piece of
-      work landed." for 1, nothing for 0; then "Four things were decided
-      for you." in number words to "Nine", digits after, or "One thing
-      was decided for you."; with no row showing, the landed part alone,
-      or Brief's headline (`home.md`, 1, *The headline*) where nothing
-      landed. The points and the byline as `home.md`, 1, *The brief* has
-      them.
-
-    With no such spell, the row undelivered or the `away` watch refused or
-    ended among them, the top line and the headline are `home.md`'s.
+  - *On a project's Home* (`home.md`, 1, *Home on any project*): none.
+    Its rows stay on Needs you and on Home on All projects, and a row
+    that started a goal is one of Latest's starts (`home.md`, 1,
+    *Latest*). Brief's top line and headline are `home.md`'s alone: Home
+    has no form for a spell away, since the dial has none
+    (`../../draft/autonomy-dial.md`, 6).
   - *On Needs you,* after the card's `.next-up` and its *Answered*, and in
     the done state after the answered lines, before "Home"
     (`needs-you.md`, 1).

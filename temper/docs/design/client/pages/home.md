@@ -50,8 +50,8 @@
     in Work's budget, `temper_client_domain::pages::work::BUDGET`, as
     `work.md`, 1, *Its budget* counts it, whatever the project's size: the
     stream, then one batch carrying every read and watch the frame and
-    the page open, the project's needs watch, `status`, `decided` and
-    `away` among them; the goals', milestones' and chats' lists, from
+    the page open, the project's needs watch, `status` and `decided`
+    among them; the goals', milestones' and chats' lists, from
     which Progress finds its pieces and Chats is chosen, no narrower twin
     beside them (`milestone.md`, 1, *`Domain::has_goals`*); the changes'
     watch, which Progress, Latest, Work and Landing queue read
@@ -171,9 +171,7 @@
     SPAN is the page's own word, not `../view.md`, 6's short span: "a
     minute", "2 minutes", "an hour", "9 hours", "a day", "3 days", each
     rounded down. Narrow, the top line wraps to two lines, Refresh
-    inline, the switch at its right. While an Away spell holds, the top
-    line and the headline take its form (`home-decisions.md`, 1, *An Away
-    spell on Home*).
+    inline, the switch at its right.
   - *Refresh* sends `Looked { project, act: refresh }`: a new sitting
     now, counted from the read. The page takes it at the press, as the
     engine makes it: its kept `previous` becomes `read` and its kept
@@ -653,7 +651,7 @@
   result needs its own protocol decision.
 - **A project's only goal ending while Home is open** (`README.md`, `../view-navigation.md`, 1):
   Home reads `Domain::has_goals` to draw Chats once To begin is
-  gone, and Away's *Shown* reads it too. The fact reads the ended group
+  gone. The fact reads the ended group
   once, so once the live watch holds no row it says false of a project
   with a goal, and Home shows Chats until the project is opened again.
   Default: one read, as `../view-navigation.md`, 1 has it.

@@ -598,7 +598,7 @@ each a whole line from its first byte:
   `start = "land"` and `takes = ["diff"]`; its one recipe, `land`, a
   change `into = "base"`, `producer = "handed"`, `gates = []` and
   `landing = { ci = true, up_to_date = true }`; its `[reaches]` present
-  and empty, so that every decision asks, even when away. `change`,
+  and empty, so that every decision asks, whatever the dial. `change`,
   `goal` and `milestone` take `["words", "documents"]`
   (`../draft/one-door.md`, 4.2), so all three are a chat's delegate
   exits, offered in that order after `land`, and started directly too;
