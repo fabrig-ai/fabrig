@@ -163,6 +163,8 @@ fn own_ways_name_only_the_newest_written_change() {
     const SOURCE: &[u8] = b"docs/x";
     let mut world = own_home();
     world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 }));
+    // One stock run's allowance clears the model-priced minimum for opening a change.
+    let amount = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     let ordinary = w::Requesting {
         request: w::Request::OpenChange(w::OpenChange {
             project: PROJECT,
@@ -172,7 +174,7 @@ fn own_ways_name_only_the_newest_written_change() {
             into: None,
             title: b"Ordinary change".as_slice().into(),
             body: None,
-            budget: w::OpenBudget::Amount(w::OpenAmount { amount: 5_000 }),
+            budget: w::OpenBudget::Amount(w::OpenAmount { amount }),
         }),
     };
     let ordinary = open(&apply(&mut world, 104, &ordinary));
