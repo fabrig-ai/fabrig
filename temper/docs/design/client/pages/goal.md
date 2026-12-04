@@ -260,7 +260,8 @@ A plan on the other pages, an agent's task's (`task.md`, 2) and a change's or a 
   was cut (its `cut`), a last item, with no key: "More dependencies
   not shown." The browser shows the list's name before its items. In a
   row's tree item come the row, its dependency line, its held task's
-  card (`../root.md`, 1.6), then its children.
+  card (`../root.md`, 1.6), a held job's ending with the link "Its
+  output" (`task-output.md`, 6), then its children.
 - **An added dependency's mark:** in its item of the dependency line,
   after its link and its state, read only, for a dependency an
   amendment added (the row's chip's `dependencies`, jig's

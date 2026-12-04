@@ -2,10 +2,12 @@ use std::collections::BTreeSet;
 use temper_client_view_words::look::NAMES;
 
 const CSS: &str = include_str!("../../temper.css");
+const TASK_PAGES_CSS: &str = include_str!("../../task-pages.css");
 
 #[test]
 fn every_class_the_stylesheet_selects_is_a_look_name() {
-    let mut source = CSS;
+    let stylesheets = [CSS, TASK_PAGES_CSS].join("\n");
+    let mut source = stylesheets.as_str();
     let mut css = String::new();
     while let Some((before, comment)) = source.split_once("/*") {
         css.push_str(before);

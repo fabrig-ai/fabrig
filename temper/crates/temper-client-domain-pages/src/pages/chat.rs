@@ -1534,6 +1534,7 @@ impl Chat {
             | Act::StartOver
             | Act::DelegateFate { .. }
             | Act::LeaveTalk
+            | Act::ShowProcess { .. }
             | Act::Pause
             | Act::Amend
             | Act::AmendWords { .. }

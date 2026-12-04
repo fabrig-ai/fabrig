@@ -187,6 +187,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
 }
 
 fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option<Rgb>) -> Box<[StyleLook]> {
+    use temper_client_view_words::look as job;
     let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
     Box::new([
@@ -248,5 +249,8 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option
             ..style(look::PICKED, Paint { back, ..fore(accent) })
         },
         StyleLook { align: Align::End, ..style(look::RULE_TITLE, Paint::NONE) },
+        style(job::OUTPUT_STDERR, Paint { underline: true, ..fore(alarm) }),
+        style(job::OUTPUT_GAP, fore(dim)),
+        style(job::OUTPUT_END, fore(dim)),
     ])
 }

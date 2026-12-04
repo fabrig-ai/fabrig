@@ -3,6 +3,7 @@
 2026-12-04. Where the tree's code lags or departs from [shared-behaviour.md](shared-behaviour.md).
 
 
+
 - **Not yet:** 1, *A task's title on a line* and *A task's words after its
   title*: a goal's and a task's rows and the lineage bar draw titles
   whole, and an agent's task's brief repeats one-line words [in flight:

@@ -1227,6 +1227,27 @@ pub enum Word {
     TasksJobHead,
     TasksJobWrite,
     TasksJobNumber,
+    ItsOutput,
+    Output,
+    OutputAttempt,
+    OutputOf,
+    OutputExit,
+    OutputSignal,
+    OutputDeadline,
+    OutputCancelled,
+    OutputRunningSince,
+    OutputNoEnd,
+    OutputSeconds,
+    OutputMinutesSeconds,
+    OutputRow,
+    OutputGap,
+    OutputEnd,
+    OutputReading,
+    OutputEmpty,
+    OutputNotKept,
+    OutputGone,
+    OutputFailed,
+    OutputCut,
     TasksLoading,
     TasksCatchingUp,
     TasksUnavailable,
@@ -2588,7 +2609,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
-const PHRASES: u32 = 3165;
+const PHRASES: u32 = 3186;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2623,10 +2644,10 @@ const PHRASES: u32 = 3165;
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
-const SEGMENTS: u32 = 5918;
+const SEGMENTS: u32 = 5965;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73434;
-const ALL: [Word; 2401] = [
+const ENGLISH_BYTES: u32 = 73725;
+const ALL: [Word; 2422] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3788,6 +3809,27 @@ const ALL: [Word; 2401] = [
     Word::TasksJobHead,
     Word::TasksJobWrite,
     Word::TasksJobNumber,
+    Word::ItsOutput,
+    Word::Output,
+    Word::OutputAttempt,
+    Word::OutputOf,
+    Word::OutputExit,
+    Word::OutputSignal,
+    Word::OutputDeadline,
+    Word::OutputCancelled,
+    Word::OutputRunningSince,
+    Word::OutputNoEnd,
+    Word::OutputSeconds,
+    Word::OutputMinutesSeconds,
+    Word::OutputRow,
+    Word::OutputGap,
+    Word::OutputEnd,
+    Word::OutputReading,
+    Word::OutputEmpty,
+    Word::OutputNotKept,
+    Word::OutputGone,
+    Word::OutputFailed,
+    Word::OutputCut,
     Word::TasksLoading,
     Word::TasksCatchingUp,
     Word::TasksUnavailable,
@@ -6243,6 +6285,27 @@ impl Word {
             Self::TasksJobHead => 11053,
             Self::TasksJobWrite => 11054,
             Self::TasksJobNumber => 11055,
+            Self::ItsOutput => 11200,
+            Self::Output => 11220,
+            Self::OutputAttempt => 11221,
+            Self::OutputOf => 11222,
+            Self::OutputExit => 11223,
+            Self::OutputSignal => 11224,
+            Self::OutputDeadline => 11225,
+            Self::OutputCancelled => 11226,
+            Self::OutputRunningSince => 11227,
+            Self::OutputNoEnd => 11228,
+            Self::OutputSeconds => 11229,
+            Self::OutputMinutesSeconds => 11230,
+            Self::OutputRow => 11231,
+            Self::OutputGap => 11232,
+            Self::OutputEnd => 11233,
+            Self::OutputReading => 11234,
+            Self::OutputEmpty => 11235,
+            Self::OutputNotKept => 11236,
+            Self::OutputGone => 11237,
+            Self::OutputFailed => 11238,
+            Self::OutputCut => 11239,
             Self::TasksLoading => 11056,
             Self::TasksCatchingUp => 11057,
             Self::TasksUnavailable => 11058,
@@ -7539,6 +7602,15 @@ const FOLLOW_WORDS: [Word; 12] = [
 ];
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    // Output process labels keep the wire's 256-byte bound independently of receiving.text.
+    if kind == HoleKind::Name && (word == Word::OutputOf || (word == Word::OutputRow && !last)) {
+        return Ok(256);
+    }
+    if kind == HoleKind::Name
+        && [Word::OutputRow, Word::OutputEnd, Word::OutputGap, Word::OutputRunningSince].contains(&word)
+    {
+        return Ok(64);
+    }
     // The field is a schema path, not limited by the client's display-name setting.
     if word == Word::PartTooLargeReason && kind == HoleKind::Name {
         return Ok(joined.max(256));
@@ -9166,6 +9238,27 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksJobHead => (&[b"Head: prepare the landing head"], &[]),
         Word::TasksJobWrite => (&[b"Write: commit the changed files"], &[]),
         Word::TasksJobNumber => (&[b"Job ", b""], &[Number]),
+        Word::ItsOutput => (&[b"Its output"], &[]),
+        Word::Output => (&[b"Output"], &[]),
+        Word::OutputAttempt => (&[b"Attempt ", b""], &[Number]),
+        Word::OutputOf => (&[b"Output of ", b""], &[Name]),
+        Word::OutputExit => (&[b"exit ", b""], &[Number]),
+        Word::OutputSignal => (&[b"signal ", b""], &[Number]),
+        Word::OutputDeadline => (&[b"past its deadline"], &[]),
+        Word::OutputCancelled => (&[b"cancelled"], &[]),
+        Word::OutputRunningSince => (&[b"running since ", b""], &[Name]),
+        Word::OutputNoEnd => (&[b"no end kept"], &[]),
+        Word::OutputSeconds => (&[b"", b" s"], &[Number]),
+        Word::OutputMinutesSeconds => (&[b"", b" min ", b" s"], &[Number, Number]),
+        Word::OutputRow => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
+        Word::OutputGap => (&[b"", b" bytes not kept here."], &[Name]),
+        Word::OutputEnd => (&[b"Ended: ", b" after ", b"."], &[Name, Name]),
+        Word::OutputReading => (&[b"Reading its output."], &[]),
+        Word::OutputEmpty => (&[b"No output yet."], &[]),
+        Word::OutputNotKept => (&[b"No output was kept."], &[]),
+        Word::OutputGone => (&[b"Its output was dropped with its turns."], &[]),
+        Word::OutputFailed => (&[b"Its output cannot be read."], &[]),
+        Word::OutputCut => (&[b"More processes are not shown."], &[]),
         Word::TasksLoading => (&[b"Reading tasks\xe2\x80\xa6"], &[]),
         Word::TasksCatchingUp => (&[b"Catching up on tasks\xe2\x80\xa6"], &[]),
         Word::TasksUnavailable => (&[b"Tasks are unavailable."], &[]),

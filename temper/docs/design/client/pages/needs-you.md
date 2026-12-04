@@ -182,7 +182,8 @@
     then its words, then Release (primary) and Leave held (plain, its
     reason's textarea as Reject's). Its title is its from line's, and
     its words are those past their first line (*Its title once*,
-    below). A task held because a task it waits on failed or
+    below). A held job's card ends with the link "Its output" to its
+    task's page (`task-output.md`, 6). A task held because a task it waits on failed or
     was cancelled (jig's `HoldReason::Dependency { task, how }`) says which
     and what releasing needs as its question (`../../draft/milestones.md`,
     5.3): "S6 is held: S5, which it waits on, failed. Drop or replace that

@@ -1,12 +1,13 @@
 //! Shared chat items (temper/docs/design/client/view-crates.md, 3.3).
+use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract as c;
+use skein_ui::phrases::Hole;
 use temper_client_domain::Domain;
 
 /// The line under a composer past what one message holds (temper/docs/design/client/view.md, 4).
-pub fn composer_over(b: &mut skein_ui::Builder, words: &crate::words::Words, characters: u64) {
-    use crate::words::Word;
-    use skein_ui::{Role, phrases::Hole};
+pub fn composer_over(b: &mut skein_ui::Builder, words: &Words, characters: u64) {
+    use skein_ui::Role;
     if characters == 0 {
         return;
     }
@@ -66,6 +67,34 @@ pub const ROW_TITLE: usize = 80;
 #[must_use]
 pub fn row_title(title: &[u8]) -> Box<[u8]> {
     cut_title(title, ROW_TITLE, false)
+}
+
+/// A task's title on a line, including jobs whose spec has no words.
+/// temper/docs/design/client/pages/shared-behaviour.md, 1.
+#[must_use]
+pub fn task_row_title(chip: &c::Chip, words: &Words) -> Box<[u8]> {
+    match chip.executor {
+        c::ChipExecutor::Job { kind } => row_title(&job_title(kind, words)),
+        c::ChipExecutor::Agent { .. }
+        | c::ChipExecutor::Procedure { .. }
+        | c::ChipExecutor::Party { .. }
+        | c::ChipExecutor::Role { .. } => row_title(chip.title.bytes()),
+    }
+}
+
+// The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
+fn job_title(kind: u32, words: &Words) -> Box<[u8]> {
+    let word = match kind {
+        1 => Word::TasksJobPrepare,
+        2 => Word::TasksJobKey,
+        3 => Word::TasksJobMerge,
+        4 => Word::TasksJobClose,
+        5 => Word::TasksJobFinish,
+        6 => Word::TasksJobHead,
+        7 => Word::TasksJobWrite,
+        0 | 8..=u32::MAX => return words.say(Word::TasksJobNumber, &[Hole::Number(u64::from(kind))]),
+    };
+    words.say(word, &[])
 }
 
 /// Whether complete words contain only their title and trailing blanks (client/pages/shared-behaviour.md, 1).

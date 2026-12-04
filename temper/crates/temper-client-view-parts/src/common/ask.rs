@@ -254,7 +254,12 @@ fn title_for(card: &Card, w: &Words, numbered: Word) -> Box<[u8]> {
             Requester::Person(_) | Requester::Deployment { .. } => {}
         }
     }
-    if let Some(page) = &card.page
+    if let Some(ReadValue::Escalation(held)) = &card.page {
+        let title = super::chat::task_row_title(&held.task.chip, w);
+        if !title.is_empty() {
+            return title;
+        }
+    } else if let Some(page) = &card.page
         && let Some(title) = super::inbox::task_title(page)
         && !title.is_empty()
     {

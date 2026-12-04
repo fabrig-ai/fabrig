@@ -69,7 +69,8 @@ impl Limits {
         // Builders draws each admitted host name whole, as name and text (client/pages/README.md).
         let builder_name = jig_client::contract::PROGRAM_HOST_NAME.checked_mul(2)?;
         let markdown = skein_ui::markdown::max_nodes(receiving.text)?;
-        let cards = card_nodes(receiving, markdown)?;
+        let card = card_nodes(receiving, markdown)?;
+        let inbox_cards = card.checked_mul(temper_client_domain::pages::inbox::card_capacity(receiving.reads))?;
         // Each watched task has one card at its first anchor: sixteen structural
         // nodes plus the result's markdown, and one region for live delegates.
         let delegations = temper_client_domain::pages::delegation::bound(domain);
@@ -178,7 +179,10 @@ impl Limits {
             .checked_add(16_u32.checked_mul(2)?)?
             .checked_add(receiving.rows.checked_mul(2)?)?
             .checked_add(64)?;
-        let structural = cards
+        // Inbox's full cards and Chat's anchored delegate cards are on different
+        // pages. Keep the extra standalone card on either page.
+        let structural = card
+            .checked_add(inbox_cards.max(delegated))?
             // Limits' bounded page: heading, definition, figures, unit, timing and held bytes per row.
             .checked_add(
                 temper_client_protocol_wire::v1::CEILINGS.limits_answer_rows.checked_mul(26)?.checked_add(14)?,
@@ -191,7 +195,6 @@ impl Limits {
             .checked_add(follows_nodes)?
             .checked_add(file_nodes)?
             .checked_add(turns)?
-            .checked_add(delegated)?
             .checked_add(goal)?
             .checked_add(agent)?
             .checked_add(receiving.rows.checked_mul(32)?)?
@@ -246,11 +249,17 @@ impl Limits {
             // The toast holds a refusal, its Look again sentence and button (six nodes),
             // or a proposal's lead and at most rows role recipients (two nodes each).
             .checked_add(receiving.rows.checked_mul(2)?.checked_add(3)?.max(6))?;
+        // A job's output and a conversation never share a page. Price the
+        // larger window, including the job's process list and a whole page
+        // that exceeds its window.
+        let output_window = u32::try_from(domain.window_bytes.unwrap_or(draw_bytes)).ok()?;
+        let (output_nodes, output_text) =
+            job_output(output_window, u32::try_from(receiving.document_bytes).ok()?, phrase)?;
+        let window_text = window_text.checked_add(live_text)?.max(output_text);
         let text_bytes = choices
             .checked_mul(crate::words::MODEL_SHOWN.checked_mul(2)?.checked_add(128)?)?
             .checked_add(structural.checked_mul(text)?)?
             .checked_add(window_text)?
-            .checked_add(live_text)?
             .checked_add(offers.checked_mul(offer_prompt)?)?
             .checked_add(offer_answer.checked_mul(2)?)?
             .checked_add(skein_ui::markdown::max_text_bytes(receiving.long_text)?)?
@@ -275,8 +284,7 @@ impl Limits {
         let nodes = choices
             .checked_add(structural)?
             .checked_add(request_nodes)?
-            .checked_add(window_nodes)?
-            .checked_add(live_nodes)?
+            .checked_add(window_nodes.checked_add(live_nodes)?.max(output_nodes))?
             .checked_add(document)?
             .checked_add(home_nodes)?;
         let tree = skein_ui::Limits {
@@ -314,6 +322,26 @@ impl Limits {
         valid_edges(&limits, domain, words).then_some(limits)
     }
 }
+// A job's output replaces the conversation, but can stand over a task plan
+// (temper/docs/design/client/pages/task-output.md, 1–3, 5). A whole page can
+// exceed the window and has at most the receiving owned record's bytes.
+fn job_output(window: u32, page: u32, phrase: u32) -> Option<(u32, u32)> {
+    // A heading with its text and a keyed button slot with its button and
+    // text, for up to 256 processes. The log, status and acts share 16 nodes.
+    let rows = 256_u32;
+    let nodes = rows.checked_mul(5)?.checked_add(16)?;
+    let labels = rows.checked_mul(3)?.checked_add(10)?.checked_mul(phrase)?;
+    // A line has a keyed slot and paragraph, and each span uses a source
+    // byte. The blank line and gap each have three nodes. Begin and end
+    // spend no stream bytes.
+    let nodes = nodes.checked_add(window.max(page).checked_mul(3)?)?.checked_add(3)?;
+    // Six bytes for an escape. A gap uses at most 22 times its missing byte
+    // count. A single oversized page instead pays for gap text from its 32
+    // possible records (jig/docs/design/client/domain/contract/output.md, 4).
+    let text = window.checked_mul(22)?.max(page.checked_mul(6)?.checked_add(32 * 48)?);
+    Some((nodes, labels.checked_add(text)?))
+}
+
 fn card_nodes(receiving: &jig_client::DomainLimits, markdown: u32) -> Option<u32> {
     // Each grant and note scope has a bounded sequence of pattern segments.
     let pattern = receiving.segments.checked_add(2)?.checked_mul(2)?;
@@ -325,9 +353,7 @@ fn card_nodes(receiving: &jig_client::DomainLimits, markdown: u32) -> Option<u32
         .checked_add(receiving.rows.checked_mul(20)?)?
         .checked_add(32)?;
     // Conversation controls share one slot.
-    let card = proposed.checked_mul(receiving.rows)?.checked_add(129)?;
-    let cards = card.checked_mul(temper_client_domain::pages::inbox::card_capacity(receiving.reads).checked_add(1)?)?;
-    Some(cards)
+    proposed.checked_mul(receiving.rows)?.checked_add(129)
 }
 /// Refuses unrepresentable UI limits, account row counts and phrase capacity.
 #[must_use]
