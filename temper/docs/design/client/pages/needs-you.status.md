@@ -16,3 +16,6 @@
   hold's facts raw under it: its specification's parameters, its
   reason's phrase, its account whole with the acts it names, and its
   revision [in flight: change 7579].
+- **Not yet:** 1, *Its path*, and *Why it reached you*'s row for a
+  question from a chat's work: no card draws a question's path, and the
+  why line never takes the chat's asked row [in flight: change 33891].
