@@ -4,14 +4,21 @@ use alloc::boxed::Box;
 
 #[must_use]
 pub fn turn_bytes(write: &Write) -> u64 {
-    if let Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Part(part)))) = write {
-        skein_lib::len_u64(part.body.len())
-    } else if let Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(turn)))) =
-        write
-    {
-        skein_lib::len_u64(turn.transcript.len())
-    } else {
-        0
+    match write {
+        Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Part(part)))) => {
+            skein_lib::len_u64(part.body.len())
+        }
+        Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(turn)))) => {
+            skein_lib::len_u64(turn.transcript.len())
+        }
+        Write::Output { record, .. } => record.part.owned_bytes(),
+        Write::Save(_)
+        | Write::Erase(_)
+        | Write::DropTranscript { .. }
+        | Write::DropHistory { .. }
+        | Write::Wires
+        | Write::Opening(_)
+        | Write::CopySettingsRevision(_) => 0,
     }
 }
 

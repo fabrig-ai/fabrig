@@ -868,6 +868,7 @@ impl Clients {
                     }
                 }
                 root::Write::DropHistory { .. }
+                | root::Write::Output { .. }
                 | root::Write::DropTranscript { .. }
                 | root::Write::Wires
                 | root::Write::Opening(_)

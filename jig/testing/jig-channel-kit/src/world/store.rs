@@ -260,7 +260,7 @@ impl Store {
                         }
                     });
                 }
-                root::Write::DropHistory { .. } | root::Write::Wires => {}
+                root::Write::Output { .. } | root::Write::DropHistory { .. } | root::Write::Wires => {}
                 root::Write::CopySettingsRevision(number) => {
                     let key =
                         root::Key::Core(core::Key::Core(core::CoreKey::Settings(core::settings::Key::Held(*number))));

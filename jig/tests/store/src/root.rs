@@ -441,6 +441,7 @@ pub fn live_task(number: u64) -> core::Record {
 pub fn run_proof(task: u64) -> core::Record {
     core::Record::Core(core::CoreRecord::RunProof(core::RunProof {
         kept_part: 0,
+        output: None,
         worker: None,
         accounts: Box::new([]),
         placement: None,

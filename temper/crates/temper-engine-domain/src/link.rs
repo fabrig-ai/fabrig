@@ -138,6 +138,7 @@ pub(crate) fn now(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>, chan
         | port::Down::Relayed { .. }
         | port::Down::ModelGiven(_)
         | port::Down::TurnBusy { .. }
+        | port::Down::OutputBusy { .. }
         | port::Down::PartBusy { .. }
         | port::Down::Refuse { .. }) => {
             let delivery = delivery(domain, env, channel, down);
@@ -270,6 +271,9 @@ pub(crate) fn delivery(
         }
         port::Down::TurnBusy { run, attempt, turn } => {
             crate::Delivery::TurnBusy { channel, task: run.raw(), attempt: attempt.raw(), turn }
+        }
+        port::Down::OutputBusy { run, attempt, output } => {
+            crate::Delivery::OutputBusy { channel, task: run.raw(), attempt: attempt.raw(), output }
         }
         port::Down::PartBusy { run, attempt, part } => {
             crate::Delivery::PartBusy { channel, task: run.raw(), attempt: attempt.raw(), part }

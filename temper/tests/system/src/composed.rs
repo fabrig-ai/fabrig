@@ -1721,6 +1721,7 @@ impl World {
         true
     }
 
+    #[expect(clippy::too_many_lines, reason = "the fixture observes each typed root delivery")]
     fn delivery(&mut self, delivery: Delivery) {
         match delivery {
             // A run watch first supplies its current document, then streams
@@ -1817,6 +1818,7 @@ impl World {
             | Delivery::Hosting(_)
             | Delivery::PartLoad { .. }
             | Delivery::PartBusy { .. }
+            | Delivery::OutputBusy { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
             | Delivery::Restarting { .. }

@@ -1816,6 +1816,7 @@ fn released_into(
         | Delivery::Drained
         | Delivery::Refuse { .. }
         | Delivery::PartBusy { .. }
+        | Delivery::OutputBusy { .. }
         | Delivery::TurnBusy { .. }
         | Delivery::SourceSignedOut { .. }
         | Delivery::Result { .. }) => out.push(crate::boundary::delivery_output(delivery)),

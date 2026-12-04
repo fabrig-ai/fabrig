@@ -179,6 +179,7 @@ record TurnProof = d::TurnProof
 record Window = d::CurrentWindow
 record Credential stands for value
 record AccountBinding = a::AccountBinding
+record OutputProof = d::OutputProof
 record RunProof = d::RunProof { accounts slice, placement via s::token, credentials slice, outstanding slice, terminal boxed, holding_offers slice }
 record TurnRecord = d::TurnRecord { at via s::wall }
 record OutputBegin = d::OutputBegin { started via h::output_wall }

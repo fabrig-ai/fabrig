@@ -529,6 +529,7 @@ fn first_claim_host(world: &World) -> jig_domain_fleet::HostKind {
             }
             root::Write::Save(_)
             | root::Write::DropHistory { .. }
+            | root::Write::Output { .. }
             | root::Write::DropTranscript { .. }
             | root::Write::Wires
             | root::Write::Erase(_)

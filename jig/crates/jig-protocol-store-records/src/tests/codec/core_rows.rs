@@ -17,6 +17,41 @@ fn run_proofs_preserve_their_worker_setting_number() {
     }
 }
 
+#[test]
+fn a_run_proof_round_trips_its_output_position() {
+    let mut run = fixtures::run();
+    run.output = Some(core::OutputProof { number: 9, process: 2, length: 10, ended: true });
+    core_round_trip(core::CoreRecord::RunProof(run));
+}
+
+#[test]
+fn an_earlier_run_proof_has_no_output_position() {
+    use skein_codec::{layout, schema};
+    use skein_lib::Buffer;
+
+    let current = jig_protocol_store_core::SCHEMA;
+    let (before, after) = current.split_once(" output: option OutputProof = none").unwrap();
+    let mut older = skein_lib::Writer::new(before.len() + after.len());
+    older.put(before.as_bytes()).unwrap();
+    older.put(after.as_bytes()).unwrap();
+    let old = schema::parse(&older.finish()).unwrap();
+    let new = schema::parse(current.as_bytes()).unwrap();
+    let plan =
+        layout::Plan::derive(&old, old.root(b"Row", None).unwrap(), &[], &new, new.root(b"Row", None).unwrap(), &[])
+            .unwrap();
+
+    let row = core::CoreRecord::RunProof(fixtures::run());
+    let limits = call_limits();
+    let encoded = codec::encode(&row, &limits).unwrap();
+    // The earlier proof stops before the last field's absent-option byte.
+    let [old_bytes @ .., 0] = encoded.as_ref() else { panic!("the final option is absent") };
+    let mut converted = Buffer::with_capacity(u32::try_from(encoded.len()).unwrap());
+    let mut work = layout::Workspace::new();
+    assert!(work.fit(&plan));
+    plan.convert(old_bytes, &mut converted, &mut work).expect("output proof defaults to none");
+    assert_eq!(codec::decode(converted.as_slice(), &limits), Ok(row));
+}
+
 fn a_run_proof_with_its_terminal_reads_back() {
     core_round_trip(core::CoreRecord::RunProof(fixtures::run()));
 }

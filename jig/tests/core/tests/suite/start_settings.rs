@@ -172,6 +172,7 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
                 }
                 core::Write::Save(_)
                 | core::Write::DropHistory { .. }
+                | core::Write::Output { .. }
                 | core::Write::DropTranscript { .. }
                 | core::Write::Wires => {
                     panic!("unexpected release write")

@@ -393,7 +393,6 @@ impl Workers {
                 let asking = root::wire::Asking { channel, run, attempt, number };
                 events.push(root::Event::Worker(crate::translate::incoming_ask(asking, &bytes, &self.encoding.limits)));
             }
-            kit::host::Output::Up { up: host::LinkUp::Output { .. }, .. } => {}
             kit::host::Output::Up { channel, up, parts } => self.received(channel, up, &parts, events),
             kit::host::Output::Lost { channel } => {
                 events.push(root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Lost }));

@@ -98,6 +98,7 @@ impl Referee {
                         self.rows.remove(key);
                     }
                     root::Write::DropHistory { .. }
+                    | root::Write::Output { .. }
                     | root::Write::DropTranscript { .. }
                     | root::Write::CopySettingsRevision(_)
                     | root::Write::Wires => {}

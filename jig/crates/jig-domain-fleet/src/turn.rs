@@ -1,4 +1,4 @@
-//! A stray's turn or part waits by value for adoption. A live attempt
+//! A stray's turn, part or output record waits by value for adoption. A live attempt
 //! transfers the value and keeps only its admission until commitment.
 
 use skein_lib::{Id, Queue, Token};
@@ -13,6 +13,7 @@ use crate::facts::Fact;
 pub(crate) enum Kind {
     Turn,
     Part,
+    Output,
 }
 
 impl Kind {
@@ -20,6 +21,7 @@ impl Kind {
         match self {
             Self::Turn => entry.kept,
             Self::Part => entry.kept_part,
+            Self::Output => entry.kept_output,
         }
     }
 }
@@ -28,6 +30,7 @@ impl Kind {
 pub(crate) enum Piece {
     Turn(jig_domain_link::Turn),
     Part(jig_domain_link::Part),
+    Output(jig_domain_link::Output),
 }
 
 impl Piece {
@@ -35,6 +38,7 @@ impl Piece {
         match self {
             Self::Turn(turn) => (Kind::Turn, turn.turn),
             Self::Part(part) => (Kind::Part, part.number),
+            Self::Output(output) => (Kind::Output, output.number),
         }
     }
 
@@ -42,6 +46,7 @@ impl Piece {
         match self {
             Self::Turn(turn) => skein_lib::length::len_u64(turn.body.len()),
             Self::Part(part) => skein_lib::length::len_u64(part.body.len()),
+            Self::Output(output) => output.part.owned_bytes(),
         }
     }
 
@@ -49,6 +54,7 @@ impl Piece {
         match self {
             Self::Turn(turn) => Request::Turned { run, attempt, turn },
             Self::Part(part) => Request::Parted { run, attempt, part },
+            Self::Output(output) => Request::Outputted { run, attempt, output },
         }
     }
 }
@@ -85,8 +91,11 @@ fn contact(domain: &Domain, at: Where) -> Option<Token> {
     }
 }
 
-fn face(domain: &Domain, entry: &Attempt) -> Face {
+fn face(domain: &Domain, entry: &Attempt, kind: Kind) -> Face {
     match &entry.state {
+        State::Handed { at } | State::Kept { at, .. } if kind == Kind::Output => {
+            Face::Fenced { channel: contact(domain, *at) }
+        }
         State::Claimed { at, .. } | State::Handed { at } => Face::Live { channel: contact(domain, *at) },
         State::Stray { at, .. } | State::Kept { at, .. } => Face::Stray { channel: contact(domain, *at) },
         State::Cancelled { at, .. } | State::Crossed { at, .. } | State::Fenced { at } => {
@@ -101,6 +110,7 @@ fn acknowledged(kind: Kind, channel: Token, run: Token, attempt: Token, turn: u3
     out.push(match kind {
         Kind::Turn => Request::AcknowledgeTurn { channel, run, attempt, turn },
         Kind::Part => Request::AcknowledgePart { channel, run, attempt, part: turn },
+        Kind::Output => Request::AcknowledgeOutput { channel, run, attempt, output: turn },
     });
 }
 
@@ -108,6 +118,7 @@ fn blocked(kind: Kind, channel: Token, run: Token, attempt: Token, turn: u32) ->
     match kind {
         Kind::Turn => Request::TurnBusy { channel, run, attempt, turn },
         Kind::Part => Request::PartBusy { channel, run, attempt, part: turn },
+        Kind::Output => Request::OutputBusy { channel, run, attempt, output: turn },
     }
 }
 
@@ -130,14 +141,14 @@ pub(crate) fn received(
         return;
     };
     let entry = domain.attempts.get(id).expect("a named attempt is tracked");
-    if entry.job.is_some() {
+    if entry.job.is_some() && kind != Kind::Output {
         domain.facts.push(Fact::Dropped);
         return;
     }
-    let stray = match face(domain, entry) {
+    let stray = match face(domain, entry, kind) {
         Face::Live { channel: Some(owned) } if owned == channel => false,
         Face::Stray { channel: Some(owned) } if owned == channel => true,
-        Face::Fenced { channel: Some(owned) } if owned == channel => {
+        Face::Fenced { channel: owned } if kind == Kind::Output || owned == Some(channel) => {
             acknowledged(kind, channel, run, attempt, number, out);
             domain.facts.push(Fact::Dropped);
             return;
@@ -190,7 +201,7 @@ fn hand(
 pub(crate) fn kept(domain: &mut Domain, kind: Kind, run: Token, attempt: Token, turn: u32, out: &mut Queue<Request>) {
     let Some(&id) = domain.names.get(&(run, attempt)) else { return };
     let entry = domain.attempts.get_mut(id).expect("a named attempt is tracked");
-    if entry.job.is_some() || turn <= kind.prefix(entry) {
+    if (entry.job.is_some() && kind != Kind::Output) || turn <= kind.prefix(entry) {
         return;
     }
     match kind {
@@ -202,6 +213,10 @@ pub(crate) fn kept(domain: &mut Domain, kind: Kind, run: Token, attempt: Token, 
             assert!(entry.kept_part.checked_add(1) == Some(turn), "the parent keeps parts consecutively");
             entry.kept_part = turn;
         }
+        Kind::Output => {
+            assert!(entry.kept_output.checked_add(1) == Some(turn), "the parent settles output consecutively");
+            entry.kept_output = turn;
+        }
     }
     // Handed metadata owns no payload. Held bodies are dropped by resume.
     match domain.turns.get(&(id, kind, turn)) {
@@ -212,7 +227,7 @@ pub(crate) fn kept(domain: &mut Domain, kind: Kind, run: Token, attempt: Token, 
         None => {}
     }
     let entry = domain.attempts.get(id).expect("a named attempt is tracked");
-    match face(domain, entry) {
+    match face(domain, entry, kind) {
         Face::Live { channel: Some(channel) }
         | Face::Stray { channel: Some(channel) }
         | Face::Fenced { channel: Some(channel) } => acknowledged(kind, channel, run, attempt, turn, out),
@@ -232,7 +247,7 @@ pub(crate) fn busy(domain: &mut Domain, kind: Kind, run: Token, attempt: Token, 
         Some(Pending::Held(_)) | None => return,
     }
     let entry = domain.attempts.get(id).expect("a named attempt is tracked");
-    match face(domain, entry) {
+    match face(domain, entry, kind) {
         Face::Live { channel: Some(channel) } => out.push(blocked(kind, channel, run, attempt, turn)),
         Face::Live { channel: None } | Face::Stray { .. } | Face::Fenced { .. } | Face::Unplaced => {}
     }
@@ -246,8 +261,8 @@ pub(crate) fn resume(domain: &mut Domain, out: &mut Queue<Request>) {
     for (&key, pending) in &domain.turns {
         let action = match domain.attempts.get(key.0) {
             None => true,
-            Some(entry) if entry.job.is_some() => true,
-            Some(entry) => match face(domain, entry) {
+            Some(entry) if entry.job.is_some() && key.1 != Kind::Output => true,
+            Some(entry) => match face(domain, entry, key.1) {
                 Face::Fenced { .. } => true,
                 Face::Live { .. } => match pending {
                     Pending::Held(_) => true,
@@ -274,14 +289,14 @@ pub(crate) fn resume(domain: &mut Domain, out: &mut Queue<Request>) {
                 domain.facts.push(Fact::Dropped);
                 return;
             };
-            if entry.job.is_some() {
+            let kind = key.1;
+            if entry.job.is_some() && kind != Kind::Output {
                 domain.facts.push(Fact::Dropped);
                 return;
             }
             let (run, attempt, turn) = (entry.run, entry.token, key.2);
-            let kind = key.1;
             let kept = turn <= kind.prefix(entry);
-            match face(domain, entry) {
+            match face(domain, entry, kind) {
                 Face::Live { .. } if !kept => {
                     hand(domain, key, piece, run, attempt, out);
                 }

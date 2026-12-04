@@ -540,6 +540,7 @@ fn save(mut saves: Map<Key, Record>, before_link: u32, out: &mut Queue<Output>) 
                 Request::Write(
                     Write::Save(_)
                     | Write::Erase(_)
+                    | Write::Output { .. }
                     | Write::DropTranscript { .. }
                     | Write::DropHistory { .. }
                     | Write::CopySettingsRevision(_)

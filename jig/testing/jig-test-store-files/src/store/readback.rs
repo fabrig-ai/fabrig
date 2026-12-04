@@ -3,7 +3,9 @@ use super::{Store, protocol, root};
 use jig_domain_core as core;
 use jig_domain_core::engine::store as engine_store;
 use jig_protocol_store::core_v6::Record as _;
-use protocol::{Event, Get, Request, codec, keys};
+use protocol::{Event, Get, OutputAnswer, OutputRead, Request, codec, keys};
+
+mod output;
 use skein_lib::{Queue, Reader, Token};
 use std::collections::BTreeMap;
 
@@ -168,6 +170,9 @@ impl Store {
         let mut attempts = Vec::new();
         let mut log_transcripts = BTreeMap::new();
         let mut windows = Vec::new();
+        let mut output_extents = BTreeMap::new();
+        let mut output_places = Vec::new();
+        let output_base = protocol::logs::output(0).expect("first output log number");
         let installation = keys::installation(self.checked.limits().store.key).expect("installation key");
         for (key, value) in rows {
             if let Some(decoded) = keys::decode(key) {
@@ -216,7 +221,11 @@ impl Store {
                 }
                 let length = Reader::new(value).u64().ok_or_else(|| inventory(key, "log extent"))?;
                 let log = Reader::new(&key[2..]).u64().ok_or_else(|| inventory(key, "log name"))?;
-                if log % 2 == 1 {
+                if let Some(task) = log.checked_sub(output_base)
+                    && protocol::logs::output(task) == Some(log)
+                {
+                    output_extents.insert(task, length);
+                } else if log % 2 == 1 {
                     log_transcripts.insert(log / 2, codec::component::Transcript { length, window: length });
                 }
             } else if keys::decode_order(key).is_some() {
@@ -244,8 +253,17 @@ impl Store {
                             .map_err(|failure| inventory(key, format!("log attempt: {failure:?}")))?;
                         attempts.push((key, task, attempt, row.first, true));
                     }
-                    keys::Own::OutputPlace { .. } => {
-                        return Err(inventory(key, "output is not read back by this mirror"));
+                    keys::Own::OutputPlace { task, attempt, process } => {
+                        let place = codec::component::OutputPlace::decode(value)
+                            .map_err(|failure| inventory(key, format!("output place: {failure:?}")))?;
+                        output_places.push(output::Place {
+                            key,
+                            task,
+                            attempt,
+                            process,
+                            first: place.first,
+                            end: place.end,
+                        });
                     }
                     keys::Own::Format => {
                         codec::component::Format::decode(value)
@@ -346,6 +364,7 @@ impl Store {
                 }
             }
         }
+        output::readback(self, &output_extents, &output_places)?;
         Ok(found)
     }
 

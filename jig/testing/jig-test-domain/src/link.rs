@@ -50,9 +50,11 @@ pub(super) fn delivery(Channel(channel): Channel, down: Down, writes: bool) -> D
             Some(call) => Delivery::CallAnswer { channel, task: run.raw(), attempt: attempt.raw(), name, call, writes },
             None => Delivery::CallBusy { channel, task: run.raw(), attempt: attempt.raw(), name },
         },
-        notice @ (Down::ModelGiven(_) | Down::TurnBusy { .. } | Down::PartBusy { .. } | Down::Refuse { .. }) => {
-            Delivery::Host { channel: Channel(channel), down: notice }
-        }
+        notice @ (Down::ModelGiven(_)
+        | Down::TurnBusy { .. }
+        | Down::PartBusy { .. }
+        | Down::OutputBusy { .. }
+        | Down::Refuse { .. }) => Delivery::Host { channel: Channel(channel), down: notice },
     }
 }
 

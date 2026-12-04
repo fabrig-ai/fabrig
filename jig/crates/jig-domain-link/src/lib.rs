@@ -86,6 +86,20 @@ pub enum OutputPart {
     End(OutputEnd),
 }
 
+impl OutputPart {
+    /// Bytes owned out of line, for the fleet's and root journal's held bodies.
+    #[must_use]
+    pub fn owned_bytes(&self) -> u64 {
+        match self {
+            Self::Begin(begin) => skein_lib::len_u64(begin.label.len()),
+            Self::Chunk(chunk) => skein_lib::len_u64(chunk.bytes.len())
+                .checked_add(skein_lib::len_u64(size_of_val(chunk.runs.as_ref())))
+                .expect("owned output fits u64"),
+            Self::Gap(_) | Self::End(_) => 0,
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OutputBegin {
     pub label: Box<[u8]>,

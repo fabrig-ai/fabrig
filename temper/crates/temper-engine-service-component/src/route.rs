@@ -352,6 +352,7 @@ fn worker(engine: &mut Engine, request: root::WorkerRequest) {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "each worker delivery translates at its own boundary")]
 fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
     match delivery {
         root::Delivery::AssignedJob { channel, job, workspace } => {
@@ -388,6 +389,16 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
             // Includes addressed retryable capacity refusals, without a retained call flight.
             engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.worker_inputs);
         }
+        root::Delivery::OutputBusy { channel, task, attempt, output } => engine.workers.down(
+            engine.env.now,
+            jig_protocol_engine_workers::Event::OutputBusy {
+                channel,
+                run: skein_lib::Token::new(task),
+                attempt: skein_lib::Token::new(attempt),
+                output,
+            },
+            &mut engine.worker_inputs,
+        ),
         root::Delivery::PartBusy { channel, task, attempt, part } => engine.workers.down(
             engine.env.now,
             jig_protocol_engine_workers::Event::PartBusy {

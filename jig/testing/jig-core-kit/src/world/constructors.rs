@@ -301,6 +301,7 @@ impl World {
             assignment_transcripts: Vec::new(),
             cancellations: Vec::new(),
             busy_turns: Vec::new(),
+            output_kept: Vec::new(),
             busy_calls: Vec::new(),
             busy_events: Vec::new(),
             stop_deliveries: Vec::new(),

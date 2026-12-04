@@ -85,8 +85,8 @@ pub use crate::{
     stored::{
         CallKey, CallPart, CallRecord, CallReplay, CoreKey, CoreRecord, CurrentWindow, EscalationDecisionRecord, Key,
         Made, MessagePass, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe,
-        OutputRecord, OutputRun, PartKey, PartRecord, ProposalDecisionRecord, Record, RunProof, TerminalRecord,
-        TurnProof, TurnRecord,
+        OutputProof, OutputRecord, OutputRun, PartKey, PartRecord, ProposalDecisionRecord, Record, RunProof,
+        TerminalRecord, TurnProof, TurnRecord,
     },
     translate::{authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority},
     vocabulary::{

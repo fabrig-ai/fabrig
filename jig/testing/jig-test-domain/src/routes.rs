@@ -243,6 +243,7 @@ fn application_now(domain: &mut Domain, report: application::Out) {
 fn store_write(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, stored: store::Write) {
     match stored {
         store::Write::Wires => write(domain, decision, Write::Wires),
+        store::Write::Output { task, record } => write(domain, decision, Write::Output { task, record }),
         store::Write::DropHistory { task } => {
             write(domain, decision, Write::DropHistory { task });
         }

@@ -417,6 +417,7 @@ fn a_new_binding_answers_only_after_its_commit_is_durable() {
             assert!(writes.iter().any(|write| match write {
                 engine::Write::Save(engine::Record::Forge { row }) => row.as_ref() == &binding,
                 engine::Write::DropHistory { .. }
+                | engine::Write::Output { .. }
                 | engine::Write::DropTranscript { .. }
                 | engine::Write::Wires
                 | engine::Write::Opening(_)

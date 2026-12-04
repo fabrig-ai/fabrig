@@ -238,6 +238,10 @@ impl Core {
             Some(number) => number.checked_sub(1),
             None => None,
         };
+        let kept_output = match proof.output {
+            Some(output) => output.number,
+            None => 0,
+        };
         let mut worked = kept > 0;
         for (key, _) in self.calls.decisions() {
             if key.task == task && key.attempt == attempt {
@@ -292,6 +296,7 @@ impl Core {
             attempt: Token::new(attempt),
             kept,
             kept_part: self.last_part(task, attempt),
+            kept_output,
         });
     }
 

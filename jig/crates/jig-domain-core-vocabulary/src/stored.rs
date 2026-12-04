@@ -531,6 +531,16 @@ pub struct TurnProof {
     pub read: Option<u64>,
 }
 
+/// Last settled output number and the last process's committed shape
+/// (jig/docs/design/protocol/channel/output.md, 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct OutputProof {
+    pub number: u32,
+    pub process: u32,
+    pub length: u64,
+    pub ended: bool,
+}
+
 /// Root's current claim evidence, store to root on paged startup. At most
 /// tasks.tasks rows are kept; each has one latest turn and one terminal.
 /// Claim reserves map room before child mutation and replaces this row. Ending
@@ -582,6 +592,7 @@ pub struct RunProof {
     pub worker: Option<u32>,
     /// Highest part acknowledged for this attempt, including parts a turn retired.
     pub kept_part: u32,
+    pub output: Option<OutputProof>,
 }
 
 /// Durable current-window position (protocol/store/transcripts.md 6).
@@ -660,6 +671,7 @@ impl RunProof {
             terminal: None,
             worker: None,
             kept_part: 0,
+            output: None,
         }
     }
 }
