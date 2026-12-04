@@ -33,11 +33,15 @@ impl Scene {
         let mut scene = Self { root: d::unlinked(&f::limits(), f::SEED), down: Vec::new() };
         scene.event(Event::Start { address, kept: List::uncapped(), with: Some(jig_client::With::Transport) });
         scene.up(Up::Served { served: true });
+        scene.budgets(c::Budgets::On);
+        scene
+    }
+    fn budgets(&mut self, budgets: c::Budgets) {
         let mut me = kit::fixture_me(b"Shop");
         me.deployment_role = Some(c::HeldRole::Owner);
+        me.budgets = budgets;
         assert_eq!(me.party.number, READER);
-        scene.document(Token::new(0), c::Delivery::Me(Box::new(me)));
-        scene
+        self.document(Token::new(0), c::Delivery::Me(Box::new(me)));
     }
     fn event(&mut self, event: Event) {
         let mut out = Queue::uncapped();
@@ -92,6 +96,9 @@ impl Scene {
         });
     }
     fn read_project(&mut self) {
+        self.read_project_with_period(None);
+    }
+    fn read_project_with_period(&mut self, current_period: Option<c::PoolLedger>) {
         let read = self
             .down
             .iter()
@@ -134,7 +141,7 @@ impl Scene {
                 resources: List::uncapped(),
                 policy,
                 members: List::from_boxed(Box::new([member(READER, b"Pat"), member(SAM, b"Sam")])),
-                current_period: None,
+                current_period,
                 pools: List::uncapped(),
                 configured_period: 0,
                 configured_pools: List::uncapped(),
@@ -191,7 +198,7 @@ fn accounts_bindings() -> crate::accounts::Bindings {
     crate::accounts::Bindings::new(f::limits().client.domain.accounts, 4, 8)
 }
 #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture only draws the setup pages under test")]
-fn shown(root: &Domain, words: &Words) -> Tree {
+pub(super) fn shown(root: &Domain, words: &Words) -> Tree {
     let mut b = Builder::new(&f::tree_limits());
     let mut bindings = bindings();
     let mut times = Times::new(f::NOW);
@@ -261,11 +268,25 @@ fn healed(scene: &Scene, text: &str) {
     assert!(contains(&tree, text), "healed: {text}");
 }
 fn tasks(rows: &[c::TaskLine]) -> c::Delivery {
-    c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::from_boxed(rows.into()), more: false }))
+    c::Delivery::Tasks(Box::new(c::Tasks {
+        live_tail: None,
+        ended_mark: 0,
+        rows: List::from_boxed(rows.into()),
+        more: false,
+    }))
 }
 fn standing(scene: &Scene) -> Token {
     scene.watching(|subject| {
         if let Watchable::Jig(c::Subject::Tasks { query, .. }) = subject { query.label == Some(3) } else { false }
+    })
+}
+fn how_standing(scene: &Scene) -> Token {
+    scene.watching(|subject| {
+        if let Watchable::Jig(c::Subject::Tasks { query, window }) = subject {
+            query.label == Some(3) && *window == f::limits().client.domain.rows
+        } else {
+            false
+        }
     })
 }
 fn role() -> c::TaskLine {
@@ -472,18 +493,98 @@ fn team_replaces_each_refused_watch_without_hiding_its_neighbors() {
 }
 
 #[test]
+fn team_removes_the_standing_figure_and_areas_column_live() {
+    use super::how::{children, styled};
+    use crate::look;
+    // Prover owns the tests area; Porter stands apart from the areas table.
+    const PORTER: u64 = 522;
+    let mut scene = Scene::new(Address::Team { project: PROJECT, role: Some(ROLE) });
+    scene.read_project();
+    let watch = scene
+        .watch(&d::forge::findings::watching(PROJECT, Some(w::FindingState::New), false, &f::limits().forge).unwrap());
+    let owner = kit::team::holder_task(ROLE);
+    scene.family(
+        watch,
+        wire::findings(&w::Findings {
+            project: PROJECT,
+            rows: List::uncapped(),
+            areas: List::from_boxed(Box::new([w::AreaRow {
+                name: b"tests".as_slice().into(),
+                words: b"Checks and their tiers".as_slice().into(),
+                owner: Some(kit::team::owner_task(ROLE)),
+                holder: Some(owner.clone()),
+            }])),
+            triager: Some(kit::team::owner_task(ROLE)),
+            holder: owner,
+            cut: false,
+            areas_from: None,
+        }),
+    );
+    let mut prover = role();
+    prover.budget.numbers.spent = 21;
+    prover.budget.numbers.budget = 40;
+    let mut porter = prover.clone();
+    porter.chip.task = PORTER;
+    porter.chip.title = text(b"Porter");
+    porter.budget.numbers.spent = 8;
+    porter.budget.numbers.budget = 60;
+    scene.document(standing(&scene), tasks(&[prover, porter]));
+
+    for (budgets, columns, visible) in [(c::Budgets::On, 5, true), (c::Budgets::Off, 4, false)] {
+        scene.budgets(budgets);
+        for words in [f::browser_words(), f::words()] {
+            let tree = shown(&scene.root, &words);
+            for row in children(styled(&tree, look::HOW_TABLE)) {
+                assert_eq!(children(super::how::subtree(&tree, row)).len(), columns);
+            }
+            for words in ["This week", "21 of 40", "8 of 60", "in Prover list row's"] {
+                assert_eq!(contains(&tree, words), visible, "{words}");
+            }
+            assert!(contains(&tree, "Checks and their tiers"));
+            assert!(contains(&tree, "Porter"));
+            assert!(f::find(&tree, Role::Heading { level: 2 }, b"Prover list row").is_some());
+        }
+    }
+}
+
+#[test]
+fn how_removes_the_budget_section_when_me_turns_it_off() {
+    // A period from the epoch to the next Thursday is one week long.
+    const WEEK: u64 = 604_800_000_000_000;
+    let mut scene = Scene::new(Address::Settings { project: PROJECT });
+    scene.read_project_with_period(Some(c::PoolLedger {
+        source: c::Funder::Period { project: PROJECT, period: 1 },
+        parent: None,
+        numbers: c::Numbers { budget: 200, spent: 12, spent_below: 0, reserved: 0 },
+        left: 188,
+        closed: false,
+        began: Some(skein_lib::Wall::EPOCH),
+        next: Some(skein_lib::Wall::from_nanos(WEEK)),
+    }));
+    let mut role = role();
+    role.budget.left = 28;
+    role.budget.numbers.budget = 40;
+    scene.document(how_standing(&scene), tasks(&[role]));
+    for (budgets, visible) in [(c::Budgets::On, true), (c::Budgets::Off, false)] {
+        scene.budgets(budgets);
+        for words in [f::browser_words(), f::words()] {
+            let tree = shown(&scene.root, &words);
+            for words in ["Budgets", "a week · renews Thursday", "Prover list row", "a standing role · 28 left"] {
+                assert_eq!(contains(&tree, words), visible, "{words}");
+            }
+            assert_eq!(f::find(&tree, Role::Text, b"40").is_some(), visible);
+            assert!(contains(&tree, "What reaches you"));
+        }
+    }
+}
+
+#[test]
 fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
     let mut s = how();
     let limits = f::limits().forge;
     let path_watch = s.watch(&d::pages::project_ways::watch(PROJECT, &limits).unwrap());
     let follow_watch = s.watch(&d::forge::follows::watch(PROJECT, &limits).unwrap());
-    let roles_watch = s.watching(|subject| {
-        if let Watchable::Jig(c::Subject::Tasks { query, window }) = subject {
-            query.label == Some(3) && *window == f::limits().client.domain.rows
-        } else {
-            false
-        }
-    });
+    let roles_watch = how_standing(&s);
     let path = wire::ways_panel(&w::WaysPanel {
         project: PROJECT,
         own: w::BranchPath {

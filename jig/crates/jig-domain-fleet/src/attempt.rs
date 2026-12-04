@@ -131,6 +131,7 @@ pub(crate) struct Attempt {
     /// The contiguous committed turn prefix, restored atomically on adoption.
     pub(crate) kept: u32,
     pub(crate) kept_part: u32,
+    pub(crate) kept_output: u32,
     /// Last lost channel, if this engine observed it; restored adoptions do not invent one.
     pub(crate) lost_host: Option<Token>,
     /// Worker position retained across channel loss or restored from the claim's proof.
@@ -384,7 +385,7 @@ pub(crate) fn start_job(
 ) {
     let Names { run, attempt } = names;
     let accepted = if restoring {
-        adopt(domain, env, to, run, attempt, (0, 0, None), out)
+        adopt(domain, env, to, run, attempt, (0, 0, 0, None), out)
     } else {
         start(
             domain,
@@ -410,7 +411,7 @@ pub(crate) fn adopt(
     to: ReplyTo,
     run: Token,
     attempt: Token,
-    (kept, kept_part, worker): (u32, u32, Option<u32>),
+    (kept, kept_part, kept_output, worker): (u32, u32, u32, Option<u32>),
     out: &mut Queue<Request>,
 ) -> bool {
     let names = Names { run, attempt };
@@ -433,6 +434,7 @@ pub(crate) fn adopt(
         let entry = domain.attempts.get_mut(id).expect("inserted above");
         entry.kept = kept;
         entry.kept_part = kept_part;
+        entry.kept_output = kept_output;
         entry.worker = worker;
         hold(domain, env, run, attempt);
         return true;
@@ -462,6 +464,7 @@ pub(crate) fn adopt(
     let entry = domain.attempts.get_mut(id).expect("looked up above");
     entry.kept = kept;
     entry.kept_part = kept_part;
+    entry.kept_output = kept_output;
     let before = implied(&entry.state);
     let state = mem::replace(&mut entry.state, State::Closed);
     entry.state = match state {
@@ -1430,6 +1433,7 @@ fn insert(domain: &mut Domain, run: Token, attempt: Token, listed: bool, assignm
         listed,
         kept: 0,
         kept_part: 0,
+        kept_output: 0,
         lost_host: None,
         worker: None,
         progress: None,

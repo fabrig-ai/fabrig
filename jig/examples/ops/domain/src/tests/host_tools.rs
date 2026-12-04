@@ -154,6 +154,7 @@ fn subscription_writes(mut writes: Queue<crate::Write>) {
             }
             crate::Write::Save(crate::Record::Core(core::Record::Tasks(_))) => task = true,
             crate::Write::DropHistory { .. }
+            | crate::Write::Output { .. }
             | crate::Write::DropTranscript { .. }
             | crate::Write::Wires
             | crate::Write::Save(_)

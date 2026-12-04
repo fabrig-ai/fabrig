@@ -608,7 +608,7 @@ pub static PAGES: [Page; 84] = [
         name: "ctl-deployment",
         kind: Kind::Reference,
         title: "temper ctl deployment",
-        summary: "Read the deployment's store census or take a checkpoint.",
+        summary: "Read the deployment's store census, take a checkpoint, or turn budgets on or off.",
         text: include_str!("../help/reference/ctl-deployment.md"),
     },
     Page {

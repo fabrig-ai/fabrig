@@ -429,8 +429,10 @@ task had made it.
 - **Who makes it:** the application, with a number allocated as a
   connector's repair's is (`Core::repair_seed`, else
   `Core::procedure_seed`), then `RepairSeed::goal(self, task: u64,
-  context: &tasks::DelegationContext, goal: SeededGoal) ->
-  Result<tasks::Event, tasks::Refusal>`, the `tasks::Event::Make` it
+  context: &tasks::DelegationContext, goal: SeededGoal, budgets:
+  Budgets) -> Result<tasks::Event, tasks::Refusal>`, `budgets` the
+  deployment's switch as the application read it in that decision
+  (`authority-budgets.md`, 2), the `tasks::Event::Make` it
   returns sent in the same decision as the application's own writes.
   `SeededGoal { charter: u32, spec: tasks::Spec, contract:
   tasks::Contract, authority: tasks::Authority, llm:
@@ -450,13 +452,17 @@ task had made it.
   (`tasks/recipes.md`, 3), admitted as one: made from its recipe,
   along no edge of anything above it. With none, it is the goal above,
   of no work. `RepairSeed::work(self, task: u64, context:
-  &DelegationContext, delegate: Delegate, …) -> Result<Up, TaskRefusal>`
+  &DelegationContext, delegate: Delegate, …, budgets: Budgets) ->
+  Result<Up, TaskRefusal>`
   makes it from the `Delegate` a start prepares, with the symbols and
   holdings its template's resources resolve to, its `budget` a `Named`
   one, checked as `goal`'s is; `goal` stays for a goal of no work.
 - **Its money and room:** its spend `budget`, refused `Funding` where
   the task's numbers leave less (budget less spent, spent below and
-  reserved), never cut to fit; refused `Tree` where the task has no
+  reserved) while budgets are on, never cut to fit; while they are off
+  it is not refused for spend, its budget kept as asked and its
+  reservation recorded as any delegate's (`authority-budgets.md`, 2);
+  refused `Tree` where the task has no
   task left to make, and `Depth` where its delegation has no level left.
   `authority` is the application's narrowing of the task's own, one
   level shallower; the tasks child checks it within the task's, the

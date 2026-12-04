@@ -142,5 +142,12 @@ fn a_project_that_left_me_closes_without_sending() {
     update(&mut f, me);
     act(&mut f, Act::Confirm);
     assert!(f.pages.deleting_project().is_none());
-    assert!(f.out.is_empty());
+    // Losing the project closes Settings' chat handles, but sends no removal.
+    for slot in ["live chats", "closed chats", "chat goals"] {
+        let request = f.out.pop();
+        let Some(Request::Client(jig_client::Event::Unwatch { .. })) = request else {
+            panic!("{slot}: expected Unwatch, got {request:?}");
+        };
+    }
+    assert_eq!(f.out.pop(), None);
 }

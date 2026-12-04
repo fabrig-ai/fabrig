@@ -286,3 +286,76 @@ fn landed_rows_keep_provenance_and_signer_names_at_their_bounds() {
         bound(v1::paths::CHANGES_SIGNED_NAME)
     );
 }
+
+#[test]
+fn close_attention_appends_a_tag_refused_by_the_previous_layout() {
+    use skein_codec::{
+        layout::{Misconverted, Mode, Plan, Refused, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+    use v1::Attention as A;
+
+    const ADDED: &str = ", close_repairing: boxed AttentionClose";
+    const CLOSE_TAG: u8 = 5;
+    let source = crate::CLIENT_SCHEMA;
+    let before = source.replace(ADDED, "");
+    let prior = schema::parse(before.as_bytes()).expect("previous Attention layout");
+    let current = schema::parse(source.as_bytes()).expect("current Attention layout");
+    let old = prior.root(b"Attention", None).unwrap();
+    let new = current.root(b"Attention", None).unwrap();
+    assert_eq!(crate::CLIENT_VERSION, 47);
+    let up = Plan::between(Mode::Read, &prior, old, &[], &current, new, &[]).expect("keep prior variants");
+    let down = Plan::between(Mode::Read, &current, new, &[], &prior, old, &[]).expect("downgrade per value");
+    let mut work = Workspace::new();
+    let mut converted = Buffer::with_capacity(crate::GOAL_PART_BYTES);
+    for (tag, fact) in [
+        (0, A::Held(v1::AttentionHeld { task: 23, since: 31, hold: bytes(HOLD_CATEGORY_BYTES) })),
+        (1, authority_hold(PANEL_AUTHORITY_BYTES)),
+        (2, A::Failed(v1::AttentionFailed { at: Some(31) })),
+        (3, A::Repairing(v1::AttentionRepairing { why: v1::Reason::Ci })),
+        (4, A::Reds(v1::AttentionReds { owed: 2 })),
+    ] {
+        let encoded = fact.encode(&v1::CEILINGS).expect("known tag");
+        assert_eq!(encoded.first(), Some(&tag));
+        for plan in [&down, &up] {
+            assert!(work.fit(plan));
+            plan.convert(&encoded, &mut converted, &mut work).expect("old tags unchanged in both directions");
+            assert_eq!(converted.as_slice(), encoded.as_ref());
+        }
+    }
+    assert!(work.fit(&down));
+    for refusal in [None, Some(v1::CloseFailures { names: List::with_capacity(0), more: 0 })] {
+        let fact = A::CloseRepairing(Box::new(v1::AttentionClose { refusal }));
+        let encoded = fact.encode(&v1::CEILINGS).unwrap();
+        assert_eq!(encoded.first(), Some(&CLOSE_TAG));
+        assert_eq!(A::decode(&v1::CEILINGS, &mut Reader::new(&encoded)), Ok(fact));
+        let Err(Misconverted::Refused(index)) = down.convert(&encoded, &mut converted, &mut work) else {
+            panic!("the older target cannot represent the close repair");
+        };
+        assert_eq!(down.refusal(index), Some((Refused::Variant, "Attention", "close_repairing")));
+    }
+}
+
+#[test]
+fn the_largest_fitted_refusal_and_goal_headline_share_a_part() {
+    // One-byte names separated by ", " give the largest wire overhead per
+    // byte of the fitted 256-byte line. 70 names fill the whole line.
+    const NAMES: u32 = 70; // (256 - 48 + 2) / 3
+    let mut names = List::with_capacity(NAMES);
+    for _ in 0..NAMES {
+        names.push(bytes(1)).unwrap();
+    }
+    let part = v1::GoalPart {
+        report: Some(v1::GoalReport { headline: bytes(HEADLINE_BYTES), at: 37 }),
+        milestone: Some(12),
+        own_branch: true,
+        attention: Some(v1::Attention::CloseRepairing(Box::new(v1::AttentionClose {
+            refusal: Some(v1::CloseFailures { names, more: 0 }),
+        }))),
+        closing: v1::GoalClosing::Closing,
+    };
+    let encoded = part.encode(&v1::CEILINGS).expect("bounded goal part");
+    assert!(encoded.len() <= usize::try_from(crate::GOAL_PART_BYTES).unwrap());
+    assert_eq!(crate::decode_goal_part(&encoded, &fixtures::limits()), Some(part));
+}

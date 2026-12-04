@@ -6,6 +6,7 @@
 //! a delegate or effect. The top reports Pending while a write is outstanding.
 //! This policy never reads the forge or commits an outbox entry itself.
 use alloc::boxed::Box;
+use jig_domain_contract::settings::Budgets;
 use skein_lib::{Decimal, Duration, List, Wall, bytes::copy_of};
 
 use crate::{
@@ -19,7 +20,7 @@ use crate::{
 pub fn step(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: &Limits) -> Stepped {
     let mut stepped = advance(change, facts, standing, now, limits);
     if let Decision::Delegate(delegate) = &stepped.decision
-        && let Some(why) = missing(standing, delegate, facts.written)
+        && let Some(why) = missing(standing, delegate, facts.written, facts.budgets)
     {
         // Keep the unrequested phase and its counters: no delegate was made.
         stepped = hold(change.clone(), Cause::Authority(why), now);
@@ -823,7 +824,7 @@ fn reenter(
     };
     if !(ci_state(&change.state) && green_head(facts).is_some())
         && let Cause::Authority(prior) = why
-        && let Some(current) = missing(standing, &delegate, facts.written)
+        && let Some(current) = missing(standing, &delegate, facts.written, facts.budgets)
         && current.lack == prior.lack
     {
         return hold(change, Cause::Authority(AuthorityHold { released: true, ..current }), now);
@@ -2671,7 +2672,7 @@ fn put(words: &mut List<u8>, bytes: &[u8]) {
     }
 }
 
-fn missing(standing: &Heard, delegate: &Delegate, written: bool) -> Option<AuthorityHold> {
+fn missing(standing: &Heard, delegate: &Delegate, written: bool, budgets: Budgets) -> Option<AuthorityHold> {
     match delegate {
         Delegate::Gate { number: crate::FOLLOW_CHECK_GATE, .. } => return None,
         Delegate::Gate { .. }
@@ -2685,13 +2686,14 @@ fn missing(standing: &Heard, delegate: &Delegate, written: bool) -> Option<Autho
     }
 
     let writes = written && *delegate == Delegate::Produce;
+    let judges_spend = !writes && budgets == Budgets::On;
     if let Some(why) = standing.lacking
-        && (!writes || why.lack != AuthorityLack::Spend)
+        && (judges_spend || why.lack != AuthorityLack::Spend)
     {
         return Some(why);
     }
     // The write kind has no charter and reserves no model spend.
-    if writes {
+    if !judges_spend {
         return None;
     }
     let spend = standing.spend?;

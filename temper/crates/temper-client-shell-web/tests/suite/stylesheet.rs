@@ -444,13 +444,22 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
     for (property, value) in [
         ("display", "flex"),
         ("flex-direction", "column"),
-        ("padding", "14px 14px 12px"),
+        ("padding", "13px 14px 12px"),
+        ("box-sizing", "border-box"),
         ("border", "1px solid var(--gf-line)"),
         ("border-radius", "10px"),
         ("background", "var(--gf-surface)"),
     ] {
         assert_eq!(property_values(tile, property), [value]);
     }
+    assert_eq!(property_values(tile, "padding-block-start"), ["14px"]);
+    let narrow_rules = media_blocks("@media (max-width: 760px)");
+    assert!(narrow_rules.iter().any(|body| property_values_in(body, tile, "padding-block-start") == ["14px"]));
+    assert!(
+        narrow_rules
+            .iter()
+            .any(|body| property_values_in(body, "#app > .temper-home", "padding") == ["8px 20px 112px"])
+    );
     let label = ".temper-home-tile-label";
     let number = ".temper-home-tile-number";
     let line = ".temper-home-tile-line";
@@ -503,7 +512,6 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
     dashboard_tiles_use_semantic_selectors();
     assert_eq!(property_values(".temper-home-tile-red", "color"), ["var(--gf-signal)"]);
     assert_eq!(property_values(".temper-home-tile-number.temper-home-tile-landed-number", "color"), ["var(--gf-good)"]);
-    assert_eq!(property_values(".temper-home-tile-hours", "block-size"), ["36px"]);
     assert_eq!(property_values(".temper-home-tile-hour", "color"), ["var(--gf-line-2)"]);
     assert_eq!(property_values(".temper-home-tile-after-read", "color"), ["var(--gf-good)"]);
 }
@@ -582,31 +590,28 @@ fn dashboard_work_styles_its_states_without_borrowing_kind_marks_or_geometry() {
 }
 
 #[test]
-fn tasks_fits_both_full_cuts_in_the_stock_tiles() {
-    // The grid, padding, border and headline fonts are held by dashboard_tiles_keep_their_grid_type_and_signals.
+fn dashboard_fits_both_full_cuts_in_the_stock_tiles() {
+    // Home §1.1 at 1366 × 745 and 485 px; the grid, padding, border and type are held above.
     const LABEL_BLOCK: f64 = 12.5 * 1.5;
-    const TILE_INSETS: f64 = 14.0 + 12.0 + 2.0;
-    const WIDE_TILE: f64 = 205.0;
-    const NARROW_TILE: f64 = (302.0 - 8.0) / 2.0;
-    const ROW_FONT: f64 = 13.5;
+    const WIDE_INSETS: f64 = 13.0 + 12.0 + 2.0;
+    const NARROW_INSETS: f64 = 14.0 + 12.0 + 2.0;
     const WIDE_HEADLINE: f64 = 34.0 * 1.2;
     const NARROW_HEADLINE: f64 = 28.0 * 1.2;
-    let row_leading = |container: &str| {
-        let selector = format!("{container} > .temper-home-tile-line");
-        let values = property_values(&selector, "line-height");
-        let [leading] = values.as_slice() else { panic!("one Tasks line-height for {selector}") };
-        let leading: f64 = leading.strip_suffix("px").unwrap().parse().unwrap();
-        assert_eq!(leading, 14.5, "the {container} rows keep their leading");
-        assert!(leading >= ROW_FONT, "the {container} rows must not clip their font");
-        assert_eq!(property_values(&selector, "overflow"), ["visible"], "leave descenders whole in {container}");
-        assert_eq!(property_values(&selector, "overflow-x"), ["clip"], "clip only sideways in {container}");
-        leading
-    };
+    const WIDE_TILE: f64 = 205.0;
+    const NARROW_TILE: f64 = (302.0 - 8.0) / 2.0;
+    const LINE: f64 = 13.5 * 1.2;
+    const TASK_ROW: f64 = 14.5;
+    const NAME_GAP: f64 = 6.0;
+    const WIDE_BRANCH_GAP: f64 = 8.0;
+    const BASELINE_INSET: f64 = 3.0;
+    const WIDE_CHART: f64 = 56.0;
+    const NARROW_CHART: f64 = 36.0;
     let running = ".temper-home-tile-running";
     assert_eq!(property_values(running, "display"), ["flex"]);
     assert_eq!(property_values(running, "flex-direction"), ["column"]);
-    assert!(property_values(running, "margin-block-start").is_empty(), "the names start under the number");
-    let name = row_leading(running);
+    for selector in [running, ".temper-home-tile-work-lines"] {
+        assert_eq!(property_values(selector, "margin-block-start"), ["6px"]);
+    }
     let phases = ".temper-home-tile-task-phases";
     assert_eq!(property_values(phases, "display"), ["grid"]);
     assert_eq!(property_values(phases, "grid-template-columns"), ["repeat(2, minmax(0, 1fr))"]);
@@ -619,28 +624,47 @@ fn tasks_fits_both_full_cuts_in_the_stock_tiles() {
     for phase in ["idle", "queued", "waiting", "closing", "stuck", "paused"] {
         assert_eq!(property_values(&format!(".temper-home-tile-task-{phase}"), "grid-area"), [phase]);
     }
-    let wide_foot = row_leading(phases);
-    let narrow_foot = row_leading(".temper-home-tile-tasks-foot");
+    let tasks_foot = ".temper-home-tile-tasks-foot";
+    let running_line = format!("{running} > .temper-home-tile-line");
+    for container in [running, phases, tasks_foot] {
+        let selector = format!("{container} > .temper-home-tile-line");
+        assert_eq!(property_values(&selector, "line-height"), ["14.5px"]);
+        assert_eq!(property_values(&selector, "overflow"), ["visible"], "leave descenders whole in {container}");
+        assert_eq!(property_values(&selector, "overflow-x"), ["clip"], "clip only sideways in {container}");
+    }
     let compact = ".temper-home-tile-tasks-foot > .temper-home-tile-narrow-only";
     assert_eq!(property_values(compact, "inline-size"), ["100%"]);
-    let wide_only = ".temper-home-tile-wide-only";
-    let narrow_only = ".temper-home-tile-narrow-only";
-    assert_eq!(property_values(narrow_only, "display"), ["none", "block"]);
+    let branch = ".temper-home-tile-branch";
+    let chart = ".temper-home-tile-hours";
+    let branch_gap = "--temper-home-branch-gap";
+    let tiles = ".temper-home-tiles";
+    assert_eq!(property_values(tiles, branch_gap), ["8px", "0px"]);
+    assert_eq!(property_values(branch, "margin-block-start"), ["var(--temper-home-branch-gap)"]);
+    assert_eq!(property_values(chart, "block-size"), ["56px", "36px"]);
+    assert_eq!(property_values(chart, "margin-block-end"), ["calc(var(--temper-home-branch-gap) + 3px)"]);
+    assert_eq!(property_values(".temper-home-tile-caption", "min-block-size"), ["1lh"]);
     assert!(media_blocks("@media (max-width: 760px)").into_iter().any(|body| {
-        property_values_in(body, wide_only, "display") == ["none"]
-            && property_values_in(body, narrow_only, "display") == ["block"]
+        property_values_in(body, &running_line, "line-height") == ["14.5px"]
+            && property_values_in(body, tiles, branch_gap) == ["0px"]
+            && property_values_in(body, chart, "block-size") == ["36px"]
     }));
     let suffix = ".temper-home-tile-tasks-suffix";
     assert_eq!(property_values(suffix, "font"), ["13.5px/1.2 var(--gf-sans)"]);
     assert_eq!(property_values(suffix, "color"), ["var(--gf-muted)"]);
     assert_eq!(property_values(suffix, "margin-inline-start"), ["6px"]);
     assert!(property_values(suffix, "display").is_empty(), "the suffix stays inline with the number");
-    for (tile, headline, names, footer) in
-        [(WIDE_TILE, WIDE_HEADLINE, 5.0, 3.0 * wide_foot), (NARROW_TILE, NARROW_HEADLINE, 3.0, narrow_foot)]
-    {
-        let used = TILE_INSETS + LABEL_BLOCK + headline + names * name + footer;
-        assert!(used <= tile, "Tasks needs {used}px in the stock {tile}px tile");
+    let wide_room = WIDE_TILE - WIDE_INSETS - LABEL_BLOCK - WIDE_HEADLINE;
+    let narrow_room = NARROW_TILE - NARROW_INSETS - LABEL_BLOCK - NARROW_HEADLINE;
+    let tasks = NAME_GAP + 4.0 * LINE + 3.0 * TASK_ROW;
+    assert!(wide_room - tasks >= 4.0, "wide Tasks clears the fixed foot");
+    assert!(NAME_GAP + 6.0 * LINE <= wide_room, "six wide Work lines fit");
+    assert!(NAME_GAP + 7.0 * LINE > wide_room, "seven wide Work lines do not fit");
+    for (room, branch_gap, chart) in [(wide_room, WIDE_BRANCH_GAP, WIDE_CHART), (narrow_room, 0.0, NARROW_CHART)] {
+        assert!(4.0 * LINE + branch_gap <= room, "three train lines and the branch line");
+        assert!(chart + branch_gap + BASELINE_INSET + LINE <= room, "chart aligned with train and a caption row");
     }
+    assert!(NAME_GAP + 3.0 * LINE <= narrow_room, "three narrow Work lines fit");
+    assert!(NAME_GAP + 3.0 * TASK_ROW + TASK_ROW <= narrow_room, "three narrow names and the total fit");
 }
 
 #[test]

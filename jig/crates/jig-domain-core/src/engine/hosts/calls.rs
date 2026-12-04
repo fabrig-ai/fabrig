@@ -304,7 +304,7 @@ fn question_asker(core: &Core, chat: u64, question: u64) -> Option<Box<jig_domai
     let row = core.tasks.task(chat)?;
     let person = core.conversation_requester(row)?;
     let ticket = core.tasks.question_ticket(chat, question)?;
-    if ticket.asked == chat && ticket.by.is_none() && core.people.question_person(chat, question) == Some(person) {
+    if ticket.asked == chat && ticket.by.is_none() && core.question_person(chat, question) == Some(person) {
         core.tasks.task_context(ticket.asker)
     } else {
         None

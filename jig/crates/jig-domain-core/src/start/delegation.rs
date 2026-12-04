@@ -358,12 +358,13 @@ impl Core {
             return Ok(None);
         }
         let item = settings::Item { setting, edit: Edit::Set(value) };
-        settings::check_change(
+        settings::check::check_change_with_budgets(
             self.settings.current(),
             core::slice::from_ref(&item),
             self.settings.configured(),
             self.config.connectors(),
             &env.limits,
+            self.counters.deployment.budgets,
         )?;
         match item.edit {
             Edit::Set(value) => Ok(Some(value)),
@@ -540,6 +541,7 @@ fn save(mut saves: Map<Key, Record>, before_link: u32, out: &mut Queue<Output>) 
                 Request::Write(
                     Write::Save(_)
                     | Write::Erase(_)
+                    | Write::Output { .. }
                     | Write::DropTranscript { .. }
                     | Write::DropHistory { .. }
                     | Write::CopySettingsRevision(_)

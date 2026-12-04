@@ -31,7 +31,8 @@
 use jig_domain_host::FromAgent;
 use jig_domain_host::LinkUp;
 use jig_domain_host::ToAgent;
-use std::collections::{BTreeMap, BTreeSet};
+use jig_domain_link::OutputPart;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use jig_domain_host::{
     AgentFailure, Ask, Delivery, DeliveryOutcome, Event, Finish, Limits, Preparation, Request, RunFailure, Workspace,
@@ -101,6 +102,8 @@ pub struct Fates {
 pub enum Out {
     /// An event for the host, `after` from now.
     Host { after: Duration, event: Event },
+    /// A process ending independently of the output credit along the parent lane.
+    JobTimer { after: Duration, event: jig_domain_host::FromJob },
     /// Wake the agent `agent` for its wake `wake`, `after` from now.
     Wake { after: Duration, agent: Token, wake: u64 },
 }
@@ -190,6 +193,14 @@ struct Space {
 }
 
 #[derive(Debug)]
+struct Job {
+    workspace: Option<Token>,
+    gone: bool,
+    waiting_credit: bool,
+    output: VecDeque<(u32, u64, OutputPart)>,
+}
+
+#[derive(Debug)]
 pub struct Parent {
     script: Script,
     limits: Limits,
@@ -205,7 +216,8 @@ pub struct Parent {
     /// workspaces.
     delivering: BTreeMap<Token, Token>,
     tally: Tally,
-    jobs: BTreeMap<Token, (Option<Token>, bool)>,
+    jobs: BTreeMap<Token, Job>,
+    pub(crate) job_output: VecDeque<(u32, u64, OutputPart)>,
     pub(crate) job_end: Option<jig_domain_host::JobEnd>,
 }
 
@@ -223,6 +235,7 @@ impl Parent {
             delivering: BTreeMap::new(),
             tally: Tally::default(),
             jobs: BTreeMap::new(),
+            job_output: VecDeque::new(),
             job_end: None,
         }
     }
@@ -250,7 +263,7 @@ impl Parent {
                 return false;
             }
         }
-        self.jobs.get(&owner).is_none_or(|(_, gone)| *gone)
+        self.jobs.get(&owner).is_none_or(|job| job.gone)
     }
 
     /// Checks that nothing is left: every workspace released, every agent
@@ -261,7 +274,7 @@ impl Parent {
 
     /// Returns the first job, request, workspace or agent left unsettled.
     pub fn check_settled(&self) -> Result<(), String> {
-        if !self.jobs.values().all(|(_, gone)| *gone) {
+        if !self.jobs.values().all(|job| job.gone && !job.waiting_credit) {
             return Err("every job is gone".into());
         }
         if !self.preparing.is_empty() {
@@ -292,6 +305,12 @@ impl Parent {
                 unreachable!("the script does not make application asks")
             }
             Request::Job(jig_domain_host::ToJob::Run { owner, workspace, .. }) => self.run_job(owner, workspace),
+            Request::Job(jig_domain_host::ToJob::OutputTaken { owner }) => {
+                let job = self.jobs.get_mut(&owner).expect("output credit is for a known job");
+                assert!(job.waiting_credit, "one credit per output told");
+                job.waiting_credit = false;
+                Self::next_output(owner, job, Duration::ZERO).into_iter().collect()
+            }
             Request::Job(jig_domain_host::ToJob::Stop { owner }) => {
                 assert!(self.jobs.contains_key(&owner), "only a running job is stopped");
                 self.tally.stops += 1;
@@ -344,6 +363,7 @@ impl Parent {
                 | LinkUp::Limited { .. }
                 | LinkUp::AccountRefused { .. }
                 | LinkUp::Turn { .. }
+                | LinkUp::Output { .. }
                 | LinkUp::JobAnswer { .. }
                 | LinkUp::Answer { .. }
                 | LinkUp::Call { .. }
@@ -638,8 +658,8 @@ impl Parent {
         assert!(!space.released, "nothing is {what} after its release");
         assert_eq!(space.deliveries, 0, "nothing is {what} while a delivery is in flight");
         assert!(!space.saving, "nothing is {what} while a save is in flight");
-        for (job_space, gone) in self.jobs.values() {
-            assert!(*job_space != Some(workspace) || *gone, "nothing is {what} while a job may be running");
+        for job in self.jobs.values() {
+            assert!(job.workspace != Some(workspace) || job.gone, "nothing is {what} while a job may be running");
         }
         if let Some(agent) = space.agent {
             let phase = self.agents.get(&agent).expect("an agent is kept once made").phase;
@@ -744,25 +764,44 @@ impl Parent {
             let space = self.spaces.get(&workspace).expect("a job uses a prepared workspace");
             assert!(space.owner == owner && !space.released && space.agent.is_none());
         }
-        assert!(self.jobs.insert(owner, (workspace, false)).is_none(), "one job per owner");
+        let mut job =
+            Job { workspace, gone: false, waiting_credit: false, output: std::mem::take(&mut self.job_output) };
         self.tally.starts += 1;
         let end =
             self.job_end.take().unwrap_or_else(|| JobEnd::Finished { result: Box::from(&b"r"[..]), delivery: None });
         let start = self.script.start.draw(&mut self.rng);
         let end_at = start.saturating_add(self.script.step.draw(&mut self.rng));
         let gone = end_at.saturating_add(self.script.exit.draw(&mut self.rng));
-        vec![
-            host(start, Event::Job(FromJob::Started { owner })),
-            host(end_at, Event::Job(FromJob::Ended { owner, end })),
-            host(gone, Event::Job(FromJob::Gone { owner, detail: Box::new([]) })),
-        ]
+        let mut out = vec![host(start, Event::Job(FromJob::Started { owner }))];
+        let end = FromJob::Ended { owner, end };
+        let terminal = FromJob::Gone { owner, detail: Box::new([]) };
+        if let Some(output) = Self::next_output(owner, &mut job, start) {
+            out.push(output);
+            out.push(Out::JobTimer { after: end_at, event: end });
+            out.push(Out::JobTimer { after: gone, event: terminal });
+        } else {
+            out.push(host(end_at, Event::Job(end)));
+            out.push(host(gone, Event::Job(terminal)));
+        }
+        assert!(self.jobs.insert(owner, job).is_none(), "one job per owner");
+        out
+    }
+
+    fn next_output(owner: Token, job: &mut Job, after: Duration) -> Option<Out> {
+        if job.gone {
+            return None;
+        }
+        let (process, at, part) = job.output.pop_front()?;
+        job.waiting_credit = true;
+        Some(host(after, Event::Job(jig_domain_host::FromJob::Output { owner, process, at, part })))
     }
 
     pub(crate) fn job_event(&mut self, event: &jig_domain_host::FromJob) {
         if let jig_domain_host::FromJob::Gone { owner, .. } = event {
-            let (_, gone) = self.jobs.get_mut(owner).expect("a job was run");
-            assert!(!*gone, "Gone is terminal once");
-            *gone = true;
+            let job = self.jobs.get_mut(owner).expect("a job was run");
+            assert!(!job.gone, "Gone is terminal once");
+            job.gone = true;
+            job.output.clear();
         }
     }
 }

@@ -57,11 +57,21 @@ pub(crate) fn main(
         } else {
             None
         };
-        decision(b, w, bindings, row, times, name.as_deref(), root.pages().overturn_busy());
+        decision(
+            b,
+            w,
+            bindings,
+            row,
+            times,
+            name.as_deref(),
+            root.pages().overturn_busy(),
+            crate::shared::budgets(root),
+        );
     }
     b.close();
     b.close();
 }
+#[expect(clippy::too_many_arguments, reason = "a decision row keeps its view context and budget visibility")]
 pub(crate) fn decision(
     b: &mut Builder,
     w: &Words,
@@ -70,6 +80,7 @@ pub(crate) fn decision(
     times: &mut Times,
     name: Option<&[u8]>,
     busy: bool,
+    budgets: jig_client::contract::Budgets,
 ) {
     b.open(Role::Slot);
     b.style(look::DECISION);
@@ -109,14 +120,13 @@ pub(crate) fn decision(
         let label = skein_lib::bytes::concat(&[&w.say(Word::ChatRowGoal, &[]), number.as_bytes()]);
         text(b, Role::Text, &label, None);
     }
-    if let Some(reach) = &row.reach {
-        let allowed = crate::shared::allowed(w, reach);
-        if !allowed.is_empty() {
-            if w.shell == Shell::Terminal {
-                b.text(Run::Plain, b" ");
-            }
-            text(b, Role::Text, &allowed, Some(look::DECISION_ALLOWED));
+    if let Some(reach) = &row.reach
+        && let Some(allowed) = crate::shared::allowed(w, reach, budgets)
+    {
+        if w.shell == Shell::Terminal {
+            b.text(Run::Plain, b" ");
         }
+        text(b, Role::Text, &allowed, Some(look::DECISION_ALLOWED));
     }
     let late = match row.state {
         DecisionTask::Done(at) => {

@@ -384,6 +384,7 @@ impl Core {
                 | people::Outcome::ProjectMade { .. }
                 | people::Outcome::SettingsChanged { .. }
                 | people::Outcome::MovedToNewest { .. }
+                | people::Outcome::BudgetsSet { .. }
                 | people::Outcome::PoolSet { .. }
                 | people::Outcome::AccountSignInStarted { .. }
                 | people::Outcome::AccountProgramDeclared { .. }

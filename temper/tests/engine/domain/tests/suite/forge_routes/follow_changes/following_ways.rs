@@ -35,7 +35,7 @@ fn files(offers: &[u8]) -> Box<[raw::File]> {
 }
 
 fn project_with_ways(offers: &[u8]) -> World {
-    unaccepted_follow_with_files(1000, Gate::default(), false, true, false, None, &files(offers))
+    unaccepted_follow_with_files(1000, Gate::default(), false, true, FollowTables::default(), &files(offers))
 }
 
 fn publish(world: &mut World, offers: &[u8]) {
@@ -160,8 +160,7 @@ fn a_follow_setting_refuses_unoffered_agent_landing_and_agent_default_ways() {
         Gate::default(),
         true,
         true,
-        false,
-        None,
+        FollowTables::default(),
         &files(b"offer = ['port', 'goal']\ndefault = 'goal'\n"),
     );
     refused(&mut world, 113, None, agent);

@@ -77,6 +77,7 @@ pub fn down(routes: &mut Routes, out: StoreOut, generation_pending: bool, into: 
             let mut translated = List::with_capacity(u32::try_from(writes.len()).ok()?);
             for write in writes {
                 let write = match write {
+                    root::Write::Output { task, record } => store::Write::Output { task, record },
                     root::Write::DropHistory { task } => store::Write::DropHistory { task },
                     root::Write::DropTranscript { task } => store::Write::DropTranscript { task },
                     root::Write::Wires => store::Write::Wires,

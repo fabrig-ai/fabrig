@@ -153,6 +153,7 @@ fn messages_to(driver: &Driver, run: &engine::Assignment) -> Vec<(u64, Box<[u8]>
             | host::LinkDown::AssignJob { .. }
             | host::LinkDown::Asked { .. }
             | host::LinkDown::PartKept { .. }
+            | host::LinkDown::OutputKept { .. }
             | host::LinkDown::Grant { .. } => None,
         })
         .collect()
@@ -1687,6 +1688,9 @@ fn static_authority_waits_are_durable_holds_and_do_not_spin_the_ready_pass() {
             configuration
         });
         let mut driver = Driver::configured(Store::new(), configuration, &limits());
+        if !deadline {
+            driver = driver.with_budgets_on();
+        }
         driver.env.wall = Wall::from_nanos(1);
         hello(&mut driver);
         driver.settle();
@@ -1951,16 +1955,17 @@ fn batch_driver(
     bounds: &engine::Limits,
     slots: u32,
 ) -> (Driver, engine::Assignment) {
-    batch_root(configuration, bounds, slots, chat)
+    let driver = Driver::configured(Store::new(), configuration, bounds);
+    batch_root(driver, slots, chat)
 }
 
-fn batch_root(
-    configuration: [engine::Config; 2],
-    bounds: &engine::Limits,
-    slots: u32,
-    create: fn(&mut Driver, u8),
-) -> (Driver, engine::Assignment) {
-    let mut driver = Driver::configured(Store::new(), configuration, bounds);
+fn batch_fixture_with_budgets_on(slots: u32, depth: u32, pool: u64) -> (Driver, engine::Assignment) {
+    let (configuration, bounds) = batch_settings(slots, depth, pool, false, false, false);
+    let driver = Driver::configured(Store::new(), configuration, &bounds).with_budgets_on();
+    batch_root(driver, slots, chat)
+}
+
+fn batch_root(mut driver: Driver, slots: u32, create: fn(&mut Driver, u8)) -> (Driver, engine::Assignment) {
     driver.send(hello_with(Token::new(7), slots, Duration::from_secs(1), Box::new([])));
     driver.settle();
     driver.sign_in();
@@ -2800,7 +2805,7 @@ fn an_amend_proposal_without_authority_keeps_the_targets_whole_authority() {
 
 #[test]
 fn a_chats_goal_accepted_as_its_persons_outlives_the_chat() {
-    let (mut driver, parent) = batch_fixture_with(3, 2);
+    let (mut driver, parent) = batch_fixture_with_budgets_on(3, 2, 500);
     let child = call_batch(&mut driver, &parent, 64, Box::new([report_delegate(b"chat work", Box::new([]))]))[0];
     let child_run = assigned_task(&driver, child);
     tool_call(&mut driver, &child_run, 65, propose(b"long goal", 150, b"goal outlives chat", true));
@@ -3746,7 +3751,7 @@ fn a_plan_of_spikes_a_choice_and_changes_runs_in_dependency_order() {
 
 #[test]
 fn a_batch_beyond_authority_is_refused_whole() {
-    let (mut driver, parent) = batch_fixture();
+    let (mut driver, parent) = batch_fixture_with_budgets_on(2, 1, 500);
     let allowed = report_delegate(b"small", Box::new([]));
     let mut excessive = report_delegate(b"large", Box::new([]));
     excessive.authority.budget.spend = 200;
@@ -4715,7 +4720,8 @@ fn a_policy_change_applies_to_later_decisions_only() {
 #[test]
 fn a_policy_change_beyond_the_deployments_rules_is_refused() {
     let mut driver =
-        Driver::configured(Store::new(), [administration_config(9411), administration_config(9411)], &limits());
+        Driver::configured(Store::new(), [administration_config(9411), administration_config(9411)], &limits())
+            .with_budgets_on();
     driver.settle();
     driver.sign_in();
     driver.settle();
@@ -4912,7 +4918,8 @@ fn held_cohort() -> (Driver, [u64; 2], [u64; 2], Vec<tasks::TaskRecord>) {
     configured.people.sign_ins = 8;
     configured.journal.writes = HELD_COHORT_WRITES;
     let mut driver =
-        Driver::configured(prior.store, [administration_config(9310), administration_config(9310)], &configured);
+        Driver::configured(prior.store, [administration_config(9310), administration_config(9310)], &configured)
+            .with_budgets_on();
     driver.settle();
     // The held chat took its person's whole pool, so a second chat of theirs
     // is held at its start and waits at them too.
@@ -5030,6 +5037,7 @@ fn multiple_waiting_recipients_preflight_together_and_a_full_journal_hands_the_a
                     Some(actual)
                 }
                 Write::DropHistory { .. }
+                | Write::Output { .. }
                 | Write::DropTranscript { .. }
                 | Write::Opening(_)
                 | Write::Wires
@@ -5473,7 +5481,7 @@ fn a_moved_task_is_funded_anew_by_its_new_requester() {
 
 #[test]
 fn a_move_the_new_funder_cannot_cover_is_refused_whole() {
-    let (mut driver, root) = batch_fixture_with_pool(2, 1, 100);
+    let (mut driver, root) = batch_fixture_with_budgets_on(2, 1, 100);
     let child = call_batch(&mut driver, &root, 630, Box::new([report_delegate(b"child", Box::new([]))]))[0];
     let before_parent =
         driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(root.task)))).cloned();

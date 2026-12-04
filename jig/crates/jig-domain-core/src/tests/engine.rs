@@ -1103,6 +1103,7 @@ fn question_in_needs(role: Option<crate::people::Role>) -> (Engine, Env<Limits>)
         line: holder.activity,
         answer: None,
         resolution: None,
+        held_until: None,
         holding: None,
     };
     holder.question_lines = Box::new([

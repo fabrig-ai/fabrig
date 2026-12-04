@@ -721,6 +721,19 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
         }
         Work::Tasks(event) => dispatch_tasks(core, env, work, event),
+        Work::RecheckBudgetsOff => {
+            let mut out = Queue::uncapped();
+            for view in core.tasks.view_tasks() {
+                // Rerouting can wake another proposer and advance its row revision.
+                if let Some(event) = core.proposal_recheck(&env.limits, view.number, env.wall, true) {
+                    let mut routed = route_tasks(core, env, work, event);
+                    while let Some(output) = routed.pop() {
+                        out.push(output);
+                    }
+                }
+            }
+            out
+        }
         Work::People(event) => dispatch_people(core, env, work, event),
         Work::Fleet(event) => dispatch_fleet(core, env, work, event),
         Work::Account(event) => route_account(core, env, work, event),
@@ -930,7 +943,9 @@ fn route_application(
             core.lifecycle.begin_settling();
             stopping::empty()
         }
-        In::StartRecurring { .. } | In::Period { .. } if core.settling() => stopping::empty(),
+        In::StartRecurring { .. } | In::Period { .. } | In::ReleaseQuestion { .. } if core.settling() => {
+            stopping::empty()
+        }
         In::Stopping => stopping::start(core, env, work),
         In::Act { act, carrying, models } => match act.by {
             Actor::Deployment { reply: Some(_), .. } => {
@@ -948,6 +963,10 @@ fn route_application(
             route_person_task(core, work, seed, executor, llm, spec, contract)
         }
         In::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
+        In::ReleaseQuestion { conversation, question } => {
+            work.push(Work::Tasks(tasks::Event::ReleaseQuestion { conversation, question }));
+            stopping::empty()
+        }
         In::Index { owner, scopes, most } => route_notes(core, env, work, notes::Event::Index { owner, scopes, most }),
         In::Recall { owner, by, page } => route_notes(core, env, work, notes::Event::Recall { owner, by, page }),
         In::EraseCharterNotes { owner, charter } => effect::note::charter::start(core, env, work, owner, charter),

@@ -2365,7 +2365,7 @@ pub(super) fn goal_window(w: World, window: u32, name: Option<&str>) -> c::Tasks
             }
         }
     }
-    c::Tasks { rows, more, ended_mark: 0 }
+    c::Tasks { live_tail: None, rows, more, ended_mark: 0 }
 }
 fn goal_page(w: World, name: Option<&str>) -> c::TaskPage {
     let mut rows = List::with_capacity(limits().client.domain.rows);
@@ -4300,6 +4300,7 @@ fn base_frame(person: &str, project: &str) -> c::Me {
         redirect_bytes: 4096,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: jig_client::contract::Budgets::On,
     }
 }
 #[expect(clippy::too_many_lines, reason = "the gallery's base task spells out every specification field")]
@@ -4430,7 +4431,7 @@ fn task_window(w: World, window: u32) -> c::Tasks {
             rows.push(row.clone()).expect("window");
         }
     }
-    c::Tasks { more: all.len() > rows.len(), rows, ended_mark: 0 }
+    c::Tasks { live_tail: None, more: all.len() > rows.len(), rows, ended_mark: 0 }
 }
 fn ended_rows(w: World) -> List<c::TaskLine> {
     let all = chat_rows(w, true);

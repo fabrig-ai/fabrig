@@ -124,22 +124,33 @@ fn tracked(task: u64, priority: u32) -> Ask {
 const CREATE: Key = Key { asker: Asker::JIG, number: 84 };
 const FIRST: u64 = fixtures::FIRST_QUERY_TASK;
 const SECOND: u64 = fixtures::SECOND_QUERY_TASK;
+const HEAD: u32 = 1;
+const BATCH_ROWS: u32 = 2;
 
-fn query_story(with_parts: bool, two_rows: bool) -> Story {
-    let mut story =
+fn query_watch(order: c::QueryOrder, window: u32, with_parts: bool) -> Watchable {
+    let mut query = fixtures::task_query(fixtures::PROJECT);
+    query.order = order;
+    if with_parts {
+        query.parts = skein_lib::List::from_boxed(Box::new([c::PartAsk { owner: 7, kind: 1, version: 12 }]));
+    }
+    Watchable::Jig(c::Subject::Tasks { query, window })
+}
+
+fn query_story(with_parts: bool, two_rows: bool, order: c::QueryOrder, window: u32) -> Story {
+    let story =
         if with_parts { Story::live_batch_parts(fixtures::SEED) } else { Story::live_batch(fixtures::SEED, true) };
+    watch_batch(story, two_rows, order, window, with_parts)
+}
+
+fn watch_batch(mut story: Story, two_rows: bool, order: c::QueryOrder, window: u32, with_parts: bool) -> Story {
     let mut tasks = fixtures::tracked_tasks();
     if two_rows {
         tasks.get_mut(1).expect("second task").tracked = Some(2);
     }
     story.send(CREATE, Ask::Jig(Box::new(c::Ask::Create { project: fixtures::PROJECT, tasks })));
     assert!(story.run_until(|s| !s.answered(CREATE).is_empty(), WAIT));
-    let mut query = fixtures::task_query(fixtures::PROJECT);
-    if with_parts {
-        query.parts = skein_lib::List::from_boxed(Box::new([c::PartAsk { owner: 7, kind: 1, version: 12 }]));
-    }
     story.observe_watch_records();
-    story.watch(WATCH, Watchable::Jig(c::Subject::Tasks { query, window: 2 }));
+    story.watch(WATCH, query_watch(order, window, with_parts));
     story
 }
 
@@ -162,7 +173,7 @@ fn other_amendment(task: u64) -> Ask {
 
 #[test]
 fn a_mark_made_during_equal_construction_delivers_the_next_document() {
-    let mut story = query_story(true, false);
+    let mut story = query_story(true, false, c::QueryOrder::Priority, BATCH_ROWS);
     first_parts(&mut story);
     let held = tasks(&story).clone();
     story.send(CHANGE, other_amendment(SECOND));
@@ -192,7 +203,7 @@ fn busy_first(ask: &jig_domain_core::PartsAsk) -> skein_lib::List<jig_domain_cor
 
 #[test]
 fn a_busy_part_is_compared_and_kept_by_row_when_the_order_changes() {
-    let mut story = query_story(true, true);
+    let mut story = query_story(true, true, c::QueryOrder::Priority, BATCH_ROWS);
     first_parts(&mut story);
     let held = tasks(&story).clone();
     assert_eq!(held.rows.len(), 2);
@@ -206,6 +217,67 @@ fn a_busy_part_is_compared_and_kept_by_row_when_the_order_changes() {
     let now = tasks(&story);
     assert_ne!(now.rows.get(0).expect("top row").chip.task, held.rows.get(0).expect("former top row").chip.task);
     assert_eq!(now.rows.iter().find(|r| r.chip.task == FIRST).expect("first row still visible").parts, parts);
+}
+
+fn tail_story(with_parts: bool) -> Story {
+    query_story(with_parts, true, c::QueryOrder::Number, HEAD)
+}
+
+fn tail_changed(before: &c::Tasks, after: &c::Tasks) {
+    assert!(before.more && after.more);
+    assert_eq!(after.rows, before.rows);
+    assert_eq!(after.ended_mark, before.ended_mark);
+    assert_ne!(after.live_tail.expect("changed tail"), before.live_tail.expect("original tail"));
+}
+
+#[test]
+fn a_cut_project_query_delivers_when_its_tail_grows() {
+    const WITHOUT_PARTS: Handle = Handle { number: 86, ..WATCH };
+    const BOTH_WATCHES_TWICE: u32 = 4;
+    const ROOTS: u32 = BATCH_ROWS + 1; // The initial batch and one added goal.
+    let story = Story::live_batch_parts_with(fixtures::SEED, |limits| {
+        limits.engine.tasks.tasks = ROOTS;
+        limits.engine.tasks.project_tasks = ROOTS;
+        limits.engine.tasks.project_goals = ROOTS;
+    });
+    let mut story = watch_batch(story, true, c::QueryOrder::Number, HEAD, true);
+    story.watch(WITHOUT_PARTS, query_watch(c::QueryOrder::Number, HEAD, false));
+    first_parts(&mut story);
+    assert!(story.run_until(|s| fixtures::task_lines(s, WITHOUT_PARTS).is_some(), WAIT));
+    let with_parts = tasks(&story).clone();
+    let plain = fixtures::task_lines(&story, WITHOUT_PARTS).expect("first plain document").clone();
+
+    let new_tail = fixtures::tracked_tasks().get(0).expect("independent tracked root").clone();
+    let batch = skein_lib::List::from_boxed(Box::new([new_tail]));
+    story.send(CHANGE, Ask::Jig(Box::new(c::Ask::Create { project: fixtures::PROJECT, tasks: batch })));
+    let (connector, ask) = story.part_ask(WAIT).unwrap_or_else(|| panic!("remake after {:?}", story.answered(CHANGE)));
+    assert_eq!(ask.rows.iter().map(|row| row.chip.number).collect::<Vec<_>>(), [FIRST]);
+    story.answer_parts(connector, ask.token, jig_test_domain::parts::make(&ask));
+    assert!(story.run_until(|s| s.watch_records().whole == BOTH_WATCHES_TWICE, WAIT));
+    tail_changed(&with_parts, tasks(&story));
+    tail_changed(&plain, fixtures::task_lines(&story, WITHOUT_PARTS).expect("changed plain document"));
+}
+
+#[test]
+fn changing_only_an_omitted_priority_does_not_deliver() {
+    const NEW_PRIORITY: u32 = 81;
+    let mut story = tail_story(false);
+    assert!(story.run_until(live, WAIT));
+    let offered = story.offered_documents();
+    story.send(CHANGE, tracked(SECOND, NEW_PRIORITY));
+    assert!(story.run_until(|s| s.offered_documents() > offered && s.deliveries_taken(), WAIT));
+    assert_eq!(story.watch_records(), &WatchRecords { whole: 1, unchanged: 0 });
+}
+
+#[test]
+fn reopening_a_cut_query_with_the_same_tail_is_unchanged() {
+    let mut story = tail_story(false);
+    assert!(story.run_until(live, WAIT));
+    let held = tasks(&story).clone();
+    cut(&mut story);
+    assert!(story.run_until(live, WAIT));
+    assert_eq!(story.watch_records(), &WatchRecords { whole: 1, unchanged: 1 });
+    assert_eq!(tasks(&story), &held);
 }
 
 fn inbox_story(parts: Box<[c::PartAsk]>) -> Story {

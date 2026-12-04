@@ -46,7 +46,9 @@ pub(super) fn start(
         forge::OpenBudget::Amount(amount) => Some(amount),
         forge::OpenBudget::AsAllowed => None,
     };
-    if let Some(words) = short_budget(call, &offer.offer.goals) {
+    if domain.deployment().budgets == jig_domain_contract::settings::Budgets::On
+        && let Some(words) = short_budget(call, &offer.offer.goals)
+    {
         domain.forge.opening(
             &judge,
             request,

@@ -107,7 +107,10 @@ fn home_cards_and_shared_need_lines_cut_titles_before_their_prefixes() {
         assert_eq!(links.len(), 3);
         assert!(links.iter().all(|n| n.name.as_deref() == Some(cut.as_bytes())));
         assert_eq!(text(styled_nodes(&tree, look::ASK_QUESTION)), "The Ready page waits for this decision.");
-        assert_eq!(crate::shared::need_line(&need, &w).words.as_ref(), format!("{cut}: {cut}").as_bytes());
+        assert_eq!(
+            crate::shared::need_line(&need, &w, c::Budgets::On).words.as_ref(),
+            format!("{cut}: {cut}").as_bytes()
+        );
         let open = [d::pages::findings::Need::Existing(need); 4];
         let (tree, _) = draw_all(&root, &open, &w);
         assert!(text(styled_nodes(&tree, look::HOME_MORE)).contains(&cut));
@@ -165,7 +168,11 @@ fn home_held_cards_say_why_and_person_cards_name_the_title_only_in_from() {
         for (need, title) in needs.iter().zip(["Release the runner", "Review the plan"]) {
             let (more, _) = draw_all(&root, &[d::pages::findings::Need::Existing(*need); 4], &w);
             assert!(text(styled_nodes(&more, look::HOME_MORE)).contains(title));
-            assert!(core::str::from_utf8(&crate::shared::need_line(need, &w).words).unwrap().contains(title));
+            assert!(
+                core::str::from_utf8(&crate::shared::need_line(need, &w, c::Budgets::On).words)
+                    .unwrap()
+                    .contains(title)
+            );
         }
     }
 }
@@ -193,7 +200,16 @@ fn decided_rows_cut_task_and_milestone_titles_not_the_question() {
     for w in [f::browser_words(), f::words()] {
         let mut builder = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(256);
-        crate::pages::decided::decision(&mut builder, &w, &mut bindings, &row, &mut Times::new(f::NOW), None, false);
+        crate::pages::decided::decision(
+            &mut builder,
+            &w,
+            &mut bindings,
+            &row,
+            &mut Times::new(f::NOW),
+            None,
+            false,
+            c::Budgets::On,
+        );
         let tree = builder.finish();
         let drawn = text(tree.nodes());
         assert!(drawn.starts_with(&format!("{cut} › {cut} · ")));
@@ -236,7 +252,16 @@ fn a_decided_set_names_the_set_as_judged() {
         };
         let mut builder = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(256);
-        crate::pages::decided::decision(&mut builder, &w, &mut bindings, &row, &mut Times::new(f::NOW), None, false);
+        crate::pages::decided::decision(
+            &mut builder,
+            &w,
+            &mut bindings,
+            &row,
+            &mut Times::new(f::NOW),
+            None,
+            false,
+            c::Budgets::On,
+        );
         let drawn = text(builder.finish().nodes());
         assert!(drawn.contains(allowed), "{drawn:?}");
     }
@@ -556,6 +581,34 @@ fn proposals_held_tasks_and_approvals_keep_their_acts() {
                 object: c::ObjectKey::Task(approval.task)
             }))
         );
+    }
+}
+
+#[test]
+fn home_shows_a_hold_in_place_of_its_funds_card() {
+    let held = f::needs::held(Some(c::HoldCategory::Budget));
+    let task = held.task.chip.task;
+    let mut root = f::needs::kinds(&[(
+        c::ObjectKey::Escalation(task),
+        c::Read::Escalation { task },
+        c::ReadValue::Escalation(Box::new(held)),
+    )]);
+    for (budgets, question, funds) in
+        [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is held.", false)]
+    {
+        f::set_fixture_budgets(&mut root, budgets);
+        let card = root.pages().inbox().unwrap().cards.iter().find(|c| c.group == c::InboxGroup::Escalations).unwrap();
+        for w in [f::words(), f::browser_words()] {
+            let (tree, _) = draw(&root, &[Need::Card(card)], true, &w);
+            let said = f::text(&tree);
+            assert!(f::find(&tree, Role::Paragraph, question).is_some());
+            for fact in [b"31 of 40 used.".as_slice(), b"money past a budget always waits for you.", b"funds"] {
+                assert_eq!(skein_lib::bytes::find(&said, fact).is_some(), funds, "{fact:?}");
+            }
+            for act in [b"Release".as_slice(), b"Leave held"] {
+                assert!(f::find(&tree, Role::Button, act).is_some());
+            }
+        }
     }
 }
 

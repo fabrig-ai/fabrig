@@ -57,6 +57,7 @@ fn message(ask: &Ask, task: u64) -> Option<(&Text, u32)> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::DeleteNote { .. }

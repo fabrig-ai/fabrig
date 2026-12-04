@@ -38,7 +38,7 @@ impl<'a> Names<'a> {
         names.goals = root.pages().goals();
         if let Some(page) = names.goals {
             if let Some(live) = page.live(root.client()) {
-                for line in &live.rows {
+                for line in live {
                     names.add(line);
                 }
             }
@@ -148,7 +148,7 @@ fn intro(b: &mut Builder, root: &Domain, words: &Words, project: u32) {
         && let Some(page) = page
     {
         let live = match page.live(root.client()) {
-            Some(live) => live.rows.as_slice(),
+            Some(live) => live.as_slice(),
             None => &[],
         };
         let mut underway = 0_u32;
@@ -172,7 +172,7 @@ fn intro(b: &mut Builder, root: &Domain, words: &Words, project: u32) {
             }
         }
         let count = page.count(root.client());
-        let word = if page.unread(root.client()) {
+        let word = if page.unread() {
             if count == 1 { Word::GoalsMoreOne } else { Word::GoalsMoreMany }
         } else if count == 0 {
             Word::GoalsNone
@@ -239,7 +239,7 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
     let ready = ready(root);
     if ready || goals_refused.is_some() || milestones_refused.is_some() {
         let live = match page.live(root.client()) {
-            Some(live) => live.rows.as_slice(),
+            Some(live) => live.as_slice(),
             None => &[],
         };
         b.open(Role::Slot);
@@ -253,11 +253,17 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
             return;
         }
         let names = Names::of(root);
+        let budgets = super::budgets(root.pages().me(root.client()));
         let mut shown = List::uncapped();
         for line in live.iter().chain(page.ended()) {
             let report = page.report(line.chip.task);
-            let state =
-                goals::state(&line.chip, page.needs_person(line.chip.task), report.is_some(), line.delegates_total);
+            let state = visible_state(
+                budgets,
+                &line.chip,
+                page.needs_person(line.chip.task),
+                report.is_some(),
+                line.delegates_total,
+            );
             if goals::shown(page.filter, state) {
                 shown.push(line.clone()).expect("held goals fit");
             }
@@ -274,7 +280,7 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
                 match *group {
                     goals::GroupRow::Goal(task) => {
                         if let Some(line) = goals::goal(shown.as_slice(), &[], task) {
-                            held_row(b, words, bindings, times, page, line, &names);
+                            held_row(b, words, bindings, times, page, line, &names, budgets);
                         }
                     }
                     goals::GroupRow::Milestone(task) => {
@@ -289,7 +295,7 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
                             b.style(look::GOALS_GROUP_ROWS);
                             for goal in &shown {
                                 if milestones.of(goal, page) == Some(task) {
-                                    held_row(b, words, bindings, times, page, goal, &names);
+                                    held_row(b, words, bindings, times, page, goal, &names, budgets);
                                 }
                             }
                             b.close();
@@ -342,6 +348,7 @@ fn text(b: &mut Builder, role: Role, style: skein_ui::Style, value: &[u8]) {
 }
 
 /// A held goal uses the shared read's report and needs.
+#[expect(clippy::too_many_arguments, reason = "the row reads both the goal and its page's display facts")]
 pub(crate) fn held_row(
     b: &mut Builder,
     words: &Words,
@@ -350,10 +357,22 @@ pub(crate) fn held_row(
     page: &Goals,
     line: &c::TaskLine,
     names: &Names<'_>,
+    budgets: c::Budgets,
 ) {
     let report = page.report(line.chip.task);
-    let state = goals::state(&line.chip, page.needs_person(line.chip.task), report.is_some(), line.delegates_total);
+    let state =
+        visible_state(budgets, &line.chip, page.needs_person(line.chip.task), report.is_some(), line.delegates_total);
     row(b, words, bindings, times, line, state, report, names);
+}
+
+/// Suppress a funds-only need before selecting or naming the row's state.
+pub(crate) fn visible_state(budgets: c::Budgets, chip: &c::Chip, needs: bool, report: bool, delegates: u32) -> State {
+    let state = goals::state(chip, needs, report, delegates);
+    if budgets == c::Budgets::Off && state == (State::Needs { funds: true }) {
+        goals::state(chip, false, report, delegates)
+    } else {
+        state
+    }
 }
 
 /// A goal's state word and token (client/pages/README.md, client/pages/goal.md, 2).

@@ -76,7 +76,14 @@ fn assigned_chat(ticket: &Ticket, inbox_person: u64) -> (Engine, Env<Limits>, To
     chat.requester = tasks::Party::Person(REQUESTER);
     let first = tasks::QuestionAnswerer::Person(REQUESTER);
     let line = chat.activity;
-    let heard = tasks::QuestionLine { message: QUESTION, line, answer: None, resolution: None, holding: None };
+    let heard = tasks::QuestionLine {
+        message: QUESTION,
+        line,
+        answer: None,
+        resolution: None,
+        held_until: None,
+        holding: None,
+    };
     let credit = tasks::QuestionCredit {
         number: QUESTION,
         asked: tasks::Party::Task(RUN.raw()),

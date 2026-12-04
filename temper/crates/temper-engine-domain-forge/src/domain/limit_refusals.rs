@@ -40,6 +40,7 @@ fn finishing(follow: bool) -> Queue<Request> {
     env.limits.change_policy.gates = 1;
     let mut out = Queue::uncapped();
     finish_step(&mut d, &env, pending, &mut out);
+    crate::tests::judge_ready(&mut d, &env, &mut out);
     out
 }
 fn named(out: &Queue<Request>) {

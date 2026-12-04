@@ -5095,13 +5095,8 @@ fn a_flake_terminal_and_hold_round_trip_in_the_hot_part() {
     }
 }
 
-fn close_attempt_round_trips(
-    state: temper_engine_domain_forge_change::State,
-    at: temper_engine_domain_forge_change::CloseAt,
-) {
+fn close_attempt_round_trips(row: forge::ChangeRow) {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture limits fit");
-    let mut row = fixtures::change_row(state);
-    row.close_at = Some(at);
     let (cold, hot) = row.clone().split();
     let stored = forge::Stored::ChangeHot(Box::new(hot));
     let decoded = records::decode(&records::encode(&stored), &bounds).expect("current change record");
@@ -5110,25 +5105,25 @@ fn close_attempt_round_trips(
 }
 
 #[test]
-fn a_close_refusal_round_trips_in_the_hot_part() {
-    use temper_engine_domain_forge_change::{CloseAt, CloseRefused, State};
-    let at = CloseAt {
-        branch: [3; 32],
-        landing: [4; 32],
-        asked: true,
-        refused: Some(CloseRefused { counts: Some([5; 32]) }),
-        outdated: None,
-    };
-    close_attempt_round_trips(State::Producing { requested: true }, at);
+fn close_failure_evidence_round_trips_in_the_hot_part() {
+    const OMITTED: u64 = 3; // The same worker count, with and without retained names.
+    for names in
+        [Box::<[Box<[u8]>]>::from(["échec".as_bytes().into(), b"test::second".as_slice().into()]), Box::new([])]
+    {
+        let mut row = fixtures::refused_close_row();
+        row.close_failures = Some(forge::CloseFailures { names, more: OMITTED });
+        close_attempt_round_trips(row);
+    }
 }
 
 #[test]
 fn an_outdated_close_round_trips_in_the_hot_part() {
     use temper_engine_domain_forge_change::{CloseAt, CloseOutdated, State};
     for finding in [CloseOutdated::Window, CloseOutdated::Ancestry] {
-        let at = CloseAt { branch: [3; 32], landing: [4; 32], asked: true, refused: None, outdated: Some(finding) };
-        let state = State::NoChange { words: b"Catch up from main.".as_slice().into() };
-        close_attempt_round_trips(state, at);
+        let mut row = fixtures::change_row(State::NoChange { words: b"Catch up from main.".as_slice().into() });
+        row.close_at =
+            Some(CloseAt { branch: [3; 32], landing: [4; 32], asked: true, refused: None, outdated: Some(finding) });
+        close_attempt_round_trips(row);
     }
 }
 
@@ -5589,4 +5584,13 @@ fn a_repository_revision_refuses_a_byte_over_its_body_limit() {
         refused: None,
     });
     assert_eq!(records::decode(&records::encode(&row), &bounds).err(), Some(crate::Undecodable::Malformed));
+}
+
+#[test]
+fn close_projection_fences_round_trip_in_the_hot_part() {
+    for refresh in [forge::CloseRefresh::Moved, forge::CloseRefresh::Preparing { since: Wall::from_nanos(31) }] {
+        let mut row = fixtures::refused_close_row();
+        row.close_refresh = Some(refresh);
+        close_attempt_round_trips(row);
+    }
 }

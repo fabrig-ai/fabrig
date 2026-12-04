@@ -406,6 +406,7 @@ fn read_home(
                 Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows,
                         more: false,
@@ -2583,6 +2584,41 @@ fn named_launchpad_places_and_open_pages_follow_the_origin() {
         let view = build(&chat, &tui);
         let url = skein_lib::bytes::concat(&[origin, b"/chats/9"]);
         assert_eq!(crate::focus(&view), Some(url.as_ref()));
+    }
+}
+
+#[test]
+fn a_launchpad_budget_hold_changes_from_money_to_an_ordinary_mark() {
+    const HOLD_ENTRY: u32 = 1; // `entries` supplies the hold after the question.
+    const SINGLE_HOLD: u32 = 1;
+    const SPENT: u64 = 31;
+    const LIMIT: u64 = 40;
+    let mut rows = entries();
+    let esc = rows.get_mut(HOLD_ENTRY).unwrap();
+    let Some(c::Card::Escalation(held)) = &mut esc.card else { panic!("hold fixture") };
+    held.task.hold = temper_client_view_kit::needs::held(Some(c::HoldCategory::Budget)).task.hold;
+    held.task.budget.numbers.spent = SPENT;
+    held.task.budget.numbers.budget = LIMIT;
+    let mut root =
+        home_team(Some(false), &[], &[], &rows, None, Address::Home { project: PROJECT }, LEDE.as_bytes(), false, None);
+    let tui = Tui::new(f::ADDRESS);
+    for (budgets, mark, funds) in [(c::Budgets::On, "$", true), (c::Budgets::Off, "•", false)] {
+        temper_client_view_kit::set_fixture_budgets(&mut root, budgets);
+        let view = build(&root, &tui);
+        let tree = view.tree();
+        let mut holds = 0_u32;
+        let mut money = false;
+        for node in tree.nodes() {
+            let said = f::text(tree, node);
+            if node.role == Role::Item && skein_lib::bytes::find(&said, b"Held task").is_some() {
+                holds += 1;
+                assert!(said.starts_with(mark.as_bytes()), "{said:?}");
+                assert_eq!(skein_lib::bytes::find(&said, b"31 of 40").is_some(), funds);
+            }
+            money |= node.styles.as_slice() == [look::SIGNAL] && said.as_ref() == b"$";
+        }
+        assert_eq!(holds, SINGLE_HOLD);
+        assert_eq!(money, funds);
     }
 }
 

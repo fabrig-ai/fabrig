@@ -427,7 +427,7 @@ fn goal_and_chat_queries_keep_live_and_ended_rows_separate() {
     for world in [World::Solo, World::Reference] {
         let (chats, _) = worlds::world(world, Address::Chats { filter: ChatsFilter::All }, Then::Shown);
         let page = chats.pages().chats().expect("chats page");
-        let live = &page.live(chats.client()).expect("live chats").rows;
+        let live = page.live(chats.client()).expect("live chats");
         let jig_client::contract::EndedGroup::Rows { rows: ended, .. } =
             &page.page.as_ref().expect("closed chats").ended
         else {
@@ -439,7 +439,7 @@ fn goal_and_chat_queries_keep_live_and_ended_rows_separate() {
         }
         let (goals, _) = worlds::world(world, Address::Goals { project: 1, filter: GoalsFilter::All }, Then::Shown);
         let page = goals.pages().goals().expect("goals page");
-        let live = &page.live(goals.client()).expect("live goals").rows;
+        let live = page.live(goals.client()).expect("live goals");
         assert!(!live.is_empty() && !page.ended().is_empty(), "both goal sources have rows");
         for row in live.iter().chain(page.ended()) {
             assert!(!row.flags.conversation && row.tracked.is_some(), "{world:?}: goals contain only tracked tasks");

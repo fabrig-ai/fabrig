@@ -184,7 +184,13 @@ impl Story {
     /// A two-root world whose test connector hands its part asks to the story.
     #[must_use]
     pub fn live_batch_parts(seed: u64) -> Self {
-        let mut story = Self::parts(seed, crate::fixtures::batch_config(seed), |_| {});
+        Self::live_batch_parts_with(seed, |_| {})
+    }
+
+    /// The batch parts fixture with a story's engine limits.
+    #[must_use]
+    pub fn live_batch_parts_with(seed: u64, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
+        let mut story = Self::parts(seed, crate::fixtures::batch_config(seed), edit);
         story.sign_in_ready();
         story
     }

@@ -18,7 +18,7 @@ const STATES: [WorkState; 9] = [
     WorkState::Waiting,
     WorkState::Paused,
 ];
-const WIDE: u32 = 7;
+const WIDE: u32 = 6;
 const NARROW: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -249,7 +249,7 @@ fn classify(root: &dyn Root, facts: &work::Facts, card: &work::Card) -> WorkStat
             }
             w::Attention::ForgeHeld(_) => return WorkState::Stuck,
             w::Attention::Failed(_) => return WorkState::Failed,
-            w::Attention::Repairing(_) => return WorkState::Repairing,
+            w::Attention::Repairing(_) | w::Attention::CloseRepairing(_) => return WorkState::Repairing,
             w::Attention::Reds(_) => return WorkState::RedOnMain,
         },
         None => {}
@@ -315,7 +315,7 @@ fn placed_hold(chip: &c::Chip) -> bool {
 fn live_goal(root: &dyn Root, task: u64) -> Option<&c::TaskLine> {
     if let Some(goals) = root.pages().goals()
         && let Some(live) = goals.live(root.client())
-        && let Some(line) = goals::goal(live.rows.as_slice(), &[], task)
+        && let Some(line) = goals::goal(live.as_slice(), &[], task)
         && !chats::ended(&line.chip)
     {
         return Some(line);

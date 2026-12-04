@@ -670,7 +670,7 @@ fn check_amend_fields(
         && let Some(authority) = &mut amendment.authority
     {
         let spent = crate::funders::total(old.numbers).expect("refunding checked spend");
-        authority.budget.spend = budget.checked_sub(spent).expect("refunding checked budget");
+        authority.budget.spend = budget.saturating_sub(spent);
     }
     Ok(AmendPlan {
         funding,
@@ -1231,7 +1231,16 @@ fn check_release_with_authority(
         }
         None
     };
-    let next = match &task.phase {
+    let next = released_phase(&task, env.wall, authority)?;
+    Ok(ReleasePlan { why: crate::Why::Released, placed, number, entry, again, notice, next })
+}
+
+fn released_phase(
+    task: &crate::compound::CompoundTask<'_>,
+    wall: skein_lib::Wall,
+    authority: Option<&Authority>,
+) -> Result<Phase, Refusal> {
+    Ok(match &task.phase {
         Phase::Held { was: Was::Waiting, .. } => Phase::Waiting,
         Phase::Held { was: Was::Active(Active::Idle), why: crate::Hold::Waited, source: Some(source) }
             if let crate::HoldSource::Wait { .. } | crate::HoldSource::Account { .. } = source.as_ref() =>
@@ -1244,8 +1253,8 @@ fn check_release_with_authority(
             if let crate::HoldSource::Wait { .. } = source.as_ref() =>
         {
             let authority = authority.unwrap_or(task.authority);
-            match crate::domain::moved_deadline(task.base, authority.budget.deadline, env.wall) {
-                Some(at) if at <= env.wall => Phase::Active(Active::Idle),
+            match crate::domain::moved_deadline(task.base, authority.budget.deadline, wall) {
+                Some(at) if at <= wall => Phase::Active(Active::Idle),
                 Some(_) | None => Phase::Active(Active::Due),
             }
         }
@@ -1260,8 +1269,47 @@ fn check_release_with_authority(
         Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => {
             return Err(Refusal::State);
         }
-    };
-    Ok(ReleasePlan { why: crate::Why::Released, placed, number, entry, again, notice, next })
+    })
+}
+
+pub(crate) fn release_budget_holds(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let mut held = skein_lib::List::with_capacity(domain.names.len());
+    for (number, _) in &domain.names {
+        let task = record(domain, *number).expect("live name");
+        if let Phase::Held { why: crate::Hold::Budget, .. } = task.phase {
+            held.push(*number).expect("bounded live tasks");
+        }
+    }
+    let staged = Staged::new(0);
+    for &number in &held {
+        let Some(row) = staged.record(domain, number) else { continue };
+        if row.revision == u64::MAX || !matches_budget(&row.phase) {
+            continue;
+        }
+        let next = released_phase(&row, env.wall, None).expect("held task can be released");
+        apply_release(
+            domain,
+            env,
+            Party::Deployment { project: row.project },
+            ReleasePlan {
+                why: crate::Why::Released,
+                placed: None,
+                number,
+                entry: None,
+                again: None,
+                notice: None,
+                next,
+            },
+            out,
+        );
+    }
+}
+
+fn matches_budget(phase: &Phase) -> bool {
+    match phase {
+        Phase::Held { why: crate::Hold::Budget, .. } => true,
+        Phase::Held { .. } | Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => false,
+    }
 }
 
 pub(crate) fn apply_release(

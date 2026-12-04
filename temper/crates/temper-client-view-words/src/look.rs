@@ -1727,9 +1727,9 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-branch-clip",
         b"temper-home-tile-landed-number",
         b"temper-home-tile-tasks-suffix",
-        b"temper-reserved-917",
-        b"temper-reserved-918",
-        b"temper-reserved-919",
+        b"temper-home-tile-work-lines",
+        b"temper-home-tile-branch",
+        b"temper-home-tile-caption",
         b"temper-need-nav",
         b"temper-need-close",
         b"temper-ask-pager",
@@ -2373,6 +2373,9 @@ pub const HOME_TILE_KIND_MARKS: [Style; 5] = [
 ];
 pub const HOME_TILE_FADED: Style = Style { owner: owner(), token: 913 };
 pub const HOME_TILE_BRANCH_CLIP: Style = Style { owner: owner(), token: 914 };
+pub const HOME_TILE_WORK_LINES: Style = Style { owner: owner(), token: 917 };
+pub const HOME_TILE_BRANCH: Style = Style { owner: owner(), token: 918 };
+pub const HOME_TILE_CAPTION: Style = Style { owner: owner(), token: 919 };
 pub const HOME_TILE_WORK_ACCENT: Style = Style { owner: owner(), token: 923 };
 pub const HOME_TILE_WORK_STATE: Style = Style { owner: owner(), token: 924 };
 pub const HOME_TILE_WORK_SIGNAL: Style = Style { owner: owner(), token: 925 };

@@ -204,6 +204,12 @@ impl Worker {
         self.workspace_directories = directories;
         self.workspace_delivery = delivery;
     }
+    /// Enable the test application's job capability before the first hello.
+    pub fn enable_scripted_jobs(&mut self) {
+        assert!(!self.started, "jobs configured before startup");
+        self.root.enable_scripted_jobs(&self.env.limits);
+    }
+
     /// Ask through the hosted attempt's application port.
     pub fn ask(&mut self, run: Token, attempt: Token, bytes: Box<[u8]>) {
         self.events.push(root::Event::Source(Box::new(jig_domain_host::Event::Ask { run, attempt, bytes })));
@@ -354,6 +360,10 @@ impl Worker {
                 link::Request::RelayCancelled { run, attempt, call } => {
                     self.events.push(root::Event::RelayCancelled { run, attempt, call });
                 }
+                link::Request::Figures { .. }
+                | link::Request::Refused { .. }
+                | link::Request::Fact { .. }
+                | link::Request::Restarting { .. } => {}
                 link::Request::Down { mut down, parts } => {
                     drop(parts);
                     if !self.workspace_directories.is_empty()
@@ -407,13 +417,12 @@ impl Worker {
                     }
                 }
                 link::Request::Closed => self.closed = true,
+                link::Request::ResendOutput { run, attempt, output } => {
+                    self.events.push(root::Event::ResendOutput { run, attempt, output });
+                }
                 link::Request::ResendPart { run, attempt, part } => {
                     self.events.push(root::Event::ResendPart { run, attempt, part });
                 }
-                link::Request::Figures { .. }
-                | link::Request::Refused { .. }
-                | link::Request::Fact { .. }
-                | link::Request::Restarting { .. } => {}
             }
         }
         self.values.expire(now);

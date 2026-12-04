@@ -2,12 +2,16 @@
 //! temper/docs/design/client/pages/home-decisions.md, 1).
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_ui::phrases::Hole;
 use temper_protocol_reaches::{Class, Classes, Kind, Reach, Reason, Subject};
 
 /// A subject's plural in a table drawn on How work runs or a proposal card.
 #[must_use]
-pub fn object(w: &Words, subject: Subject, under: u8, classes: &Classes) -> Box<[u8]> {
+pub fn object(w: &Words, subject: Subject, under: u8, classes: &Classes, budgets: Budgets) -> Option<Box<[u8]>> {
+    if subject == Subject::Kind(Kind::Money) && budgets == Budgets::Off {
+        return None;
+    }
     let words = match subject {
         Subject::Kind(kind) => w.say(kind_object(kind), &[]),
         Subject::Set(number) => match classes.set(number) {
@@ -15,7 +19,7 @@ pub fn object(w: &Words, subject: Subject, under: u8, classes: &Classes) -> Box<
             None => set_object(w, None),
         },
     };
-    under_words(w, words, under_item_words(under, classes))
+    Some(under_words(w, words, under_item_words(under, classes)))
 }
 fn kind_object(kind: Kind) -> Word {
     match kind {
@@ -52,21 +56,22 @@ fn reach_words(reach: &Reach) -> Option<&[u8]> {
     Some(reach.words.as_ref()?.as_bytes())
 }
 
-/// What allowed a decided reach; empty for a reach that asked.
+/// What allowed a decided reach, if its reason is visible.
 #[must_use]
-pub fn allowed(w: &Words, reach: &Reach) -> Box<[u8]> {
+pub fn allowed(w: &Words, reach: &Reach, budgets: Budgets) -> Option<Box<[u8]>> {
     let word = match reach.class {
         Class::Decide => Word::AllowedDecide,
         Class::Ask if reach.away => Word::AllowedAway,
-        Class::Ask | Class::MustAsk | Class::Wait => return Box::default(),
+        Class::Ask | Class::MustAsk | Class::Wait => return None,
     };
     let words = reach_words(reach);
     let object = match reach.reason {
+        Reason::Kind if reach.kind == Kind::Money && budgets == Budgets::Off => return None,
         Reason::Kind => {
             if reach.kind == Kind::Findings
                 && let Some(words) = words
             {
-                return w.say(word, &[Hole::Name(words.into())]);
+                return Some(w.say(word, &[Hole::Name(words.into())]));
             }
             w.say(kind_object(reach.kind), &[])
         }
@@ -74,9 +79,9 @@ pub fn allowed(w: &Words, reach: &Reach) -> Box<[u8]> {
             Some(name) => set_object(w, Some(name.as_bytes())),
             None => set_object(w, None),
         },
-        Reason::Always => return Box::default(),
+        Reason::Always => return None,
     };
-    w.say(word, &[Hole::Name(under_words(w, object, words))])
+    Some(w.say(word, &[Hole::Name(under_words(w, object, words))]))
 }
 
 /// A need's reason line, every shell's (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
@@ -120,11 +125,10 @@ pub fn why_words(
             }
         }
         Why::Funds => {
-            if plural {
-                Word::WhyPluralFunds
-            } else {
-                Word::WhyFunds
+            if super::budgets(root) == Budgets::Off {
+                return None;
             }
+            if plural { Word::WhyPluralFunds } else { Word::WhyFunds }
         }
         Why::Finding { project, holds } => {
             let (one, many, hole) = match holds {
@@ -160,6 +164,7 @@ fn why_reach(
     plural: bool,
 ) -> Option<Box<[u8]>> {
     let clause = match reach.reason {
+        Reason::Kind if reach.kind == Kind::Money && super::budgets(root) == Budgets::Off => return None,
         Reason::Kind => w.say(why_kind(reach.kind, plural), &[]),
         Reason::Set { name, .. } => {
             let name = match name {

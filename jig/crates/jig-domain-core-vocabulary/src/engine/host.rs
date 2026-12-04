@@ -457,6 +457,11 @@ pub enum Down {
         attempt: Token,
         turn: u32,
     },
+    OutputBusy {
+        run: Token,
+        attempt: Token,
+        output: u32,
+    },
     PartBusy {
         run: Token,
         attempt: Token,

@@ -179,6 +179,7 @@ impl Fetch {
                 | link::Request::Restarting { .. }
                 | link::Request::RelayCancelled { .. }
                 | link::Request::ResendPart { .. }
+                | link::Request::ResendOutput { .. }
                 | link::Request::Resend { .. }
                 | link::Request::Lost
                 | link::Request::GracePassed

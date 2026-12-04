@@ -5,7 +5,7 @@ use crate::{
     words::{TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::contract::{EndedGroup, TaskLine};
+use jig_client::contract::{Budgets, TaskLine};
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 pub(crate) use temper_client_domain::pages::chats::ended;
 use temper_client_domain::{Address, ChatsFilter, Domain, pages::Act};
@@ -146,24 +146,19 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
         crate::common::too_large::part(b, words, &words.say(Word::YourChats, &[]), refused);
     }
     let live = match chats.live(root.client()) {
-        Some(live) if chats.filter != ChatsFilter::Closed => live.rows.as_slice(),
+        Some(live) if chats.filter != ChatsFilter::Closed => live.as_slice(),
         _ => &[],
     };
-    let (closed, more) = match &chats.page {
-        Some(page) if chats.filter != ChatsFilter::Live => match &page.ended {
-            EndedGroup::Rows { rows, after, .. } => (rows.as_slice(), after.is_some()),
-            EndedGroup::None => (&[][..], false),
-        },
-        _ => (&[][..], false),
-    };
+    let (closed, more) =
+        if chats.filter == ChatsFilter::Live { (&[][..], false) } else { (chats.closed_rows(), chats.more_closed()) };
     if !live.is_empty() || !closed.is_empty() {
         b.open(Role::List);
         b.name(&words.say(Word::YourChats, &[]));
         b.style(crate::look::CHATS_ROWS);
-        // Select from the two bounded windows without allocating scratch or
-        // cloning documents. Only the previous key survives each selection.
+        // Merge the display order across the live list and the closed page,
+        // without cloning documents. Only the previous key survives each selection.
         let mut previous = None;
-        for _ in 0..live.len().checked_add(closed.len()).expect("two bounded windows fit") {
+        for _ in 0..live.len().checked_add(closed.len()).expect("chat rows fit") {
             let mut next: Option<&TaskLine> = None;
             for rows in [live, closed] {
                 for line in rows {
@@ -219,7 +214,8 @@ pub fn row(b: &mut Builder, root: &Domain, line: &TaskLine, words: &Words, bindi
     b.style(crate::look::CHATS_TOP);
     // A slot keeps the number's command available in the terminal (client/pages/README.md).
     b.open(Role::Slot);
-    let asking = match root.pages().me(root.client()) {
+    let me = root.pages().me(root.client());
+    let asking = match me {
         Some(me) => temper_client_domain::pages::chats::asking(me, line.project, &line.chip.executor),
         None => false,
     };
@@ -261,7 +257,7 @@ pub fn row(b: &mut Builder, root: &Domain, line: &TaskLine, words: &Words, bindi
         crate::words::Shell::Terminal => Role::Paragraph,
         crate::words::Shell::Browser => Role::Slot,
     });
-    if let Some(me) = root.pages().me(root.client()) {
+    if let Some(me) = me {
         let (token, name) = if line.ended_at.is_some() {
             (crate::look::STATUS_QUIET, words.say(Word::ChatClosed, &[]))
         } else {
@@ -297,17 +293,34 @@ pub fn row(b: &mut Builder, root: &Domain, line: &TaskLine, words: &Words, bindi
         b.text(Run::Plain, &kept);
         b.close();
     }
-    b.open(Role::Paragraph);
-    b.style(crate::look::DETAILS);
-    let spend = words.say(Word::ChatRowSpend, &[Hole::Number(line.budget.numbers.spent)]);
-    b.name(&spend);
-    b.text(Run::Plain, &spend);
-    if line.ended_at.is_none() && !ended(&line.chip) && line.chip.details.details.live_delegates > 0 {
-        words.text(b, Word::ToolSeparator, &[]);
-        words.text(b, Word::ChatDelegates, &[Hole::Number(u64::from(line.chip.details.details.live_delegates))]);
+    row_details(b, line, words, super::budgets(me));
+    b.close();
+}
+
+fn row_details(b: &mut Builder, line: &TaskLine, words: &Words, budgets: Budgets) {
+    let spend = budgets == Budgets::On;
+    let delegates = line.chip.details.details.live_delegates;
+    let show_delegates = line.ended_at.is_none() && !ended(&line.chip) && delegates > 0;
+    if spend || show_delegates {
+        b.open(Role::Paragraph);
+        b.style(crate::look::DETAILS);
+        if spend {
+            let said = words.say(Word::ChatRowSpend, &[Hole::Number(line.budget.numbers.spent)]);
+            b.name(&said);
+            b.text(Run::Plain, &said);
+        }
+        if show_delegates {
+            if spend {
+                words.text(b, Word::ToolSeparator, &[]);
+            }
+            let said = words.say(Word::ChatDelegates, &[Hole::Number(u64::from(delegates))]);
+            if !spend {
+                b.name(&said);
+            }
+            b.text(Run::Plain, &said);
+        }
+        b.close();
     }
-    b.close();
-    b.close();
 }
 
 /// A successful start/message is already represented by the conversation.

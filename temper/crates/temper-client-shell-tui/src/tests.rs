@@ -1345,6 +1345,7 @@ pub(crate) fn me_bytes(_duties: &Duties) -> Box<[u8]> {
         redirect_bytes: 256,
         words_bytes: 8192,
         sign_in_expires: 86_400_000_000_000,
+        budgets: jig_client_protocol_wire::Budgets::On,
     };
     let value = w::DeliveryValue::Me(me);
     let mut writer = Writer::new(
@@ -1728,7 +1729,7 @@ fn goal_tasks() -> w::Tasks {
         usize::try_from(row.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).expect("goal size"),
     );
     row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("goal fits");
-    w::Tasks { ended_mark: 0, rows: pieces(&[writer.finish()]), more: false }
+    w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[writer.finish()]), more: false }
 }
 
 fn goal_host() -> Host {
@@ -3982,7 +3983,7 @@ pub(crate) fn home_tasks(running: bool) -> w::Tasks {
         row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("chat fits");
         rows.push(writer.finish());
     }
-    w::Tasks { ended_mark: 0, rows: pieces(&rows), more: false }
+    w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&rows), more: false }
 }
 
 fn tasks_with_parts(tasks: &w::Tasks, count: u32) -> w::Tasks {

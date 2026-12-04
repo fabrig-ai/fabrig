@@ -996,7 +996,12 @@ fn chats_delivery(watch: u64, task: u8) -> Report {
     row.parts = List::from_boxed(Box::new([w::RowPart::Unknown, w::RowPart::Unknown]));
     let mut rows = Vec::new();
     wire_piece(&mut rows, &row.encode(&w::CEILINGS).expect("chat row"));
-    let document = w::DeliveryValue::Tasks(w::Tasks { ended_mark: 0, rows: rows.into_boxed_slice(), more: false });
+    let document = w::DeliveryValue::Tasks(w::Tasks {
+        live_tail: None,
+        ended_mark: 0,
+        rows: rows.into_boxed_slice(),
+        more: false,
+    });
     let delivered = w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: owned(document.encode(&w::CEILINGS).expect("chat list")),
@@ -1034,7 +1039,7 @@ fn a_hidden_tab_takes_each_delivery_and_draws_the_latest_when_shown() {
     for task in NEXT_CHATS {
         host.report(chats_delivery(watch, task));
         let latest = host.root.pages().chats().and_then(|chats| chats.live(host.root.client())).expect("live chats");
-        assert!(matches!(latest.rows.as_slice(), [row] if row.chip.task == u64::from(task)));
+        assert!(matches!(latest.as_slice(), [row] if row.chip.task == u64::from(task)));
         assert!(!host.draws_turn(), "delivery of T{task} does not draw while hidden");
         assert_eq!(host.tree().nodes(), before);
     }

@@ -136,7 +136,7 @@ fn a_wait_names_what_each_kind_waits_for() {
         ),
     ] {
         let wait = wait(kind, object, NO_DEADLINE, None);
-        let said = words.wait(&wait, &mut Times::new(NOW), Some(READER), &members, false, false);
+        let said = words.wait(&wait, &mut Times::new(NOW), Some(READER), &members, (false, c::Budgets::On), false);
         assert_eq!(said.strip_suffix(" · waiting 2 h · no deadline".as_bytes()), Some(expected.as_bytes()));
     }
 }
@@ -152,7 +152,7 @@ fn a_wait_names_the_projects_owner_sign_off() {
         }])),
     };
     let wait = wait(Kind::SignOff, object, Bound::At { at: TIMER, then: AtBound::Overdue }, None);
-    let said = f::words().wait(&wait, &mut Times::new(NOW), Some(READER), &[], false, false);
+    let said = f::words().wait(&wait, &mut Times::new(NOW), Some(READER), &[], (false, c::Budgets::On), false);
     assert!(said.starts_with(b"gating: the owners' sign-off of project 2's .temper/"), "{said:?}");
 }
 
@@ -177,7 +177,7 @@ fn a_wait_names_formation_refusals_and_the_retry_time() {
         ),
     ] {
         let wait = wait(kind, Object::Procedure { step: waits::CHANGE_READY, things }, NO_DEADLINE, None);
-        let said = words.wait(&wait, &mut Times::new(NOW), Some(READER), &[], false, false);
+        let said = words.wait(&wait, &mut Times::new(NOW), Some(READER), &[], (false, c::Budgets::On), false);
         assert_eq!(said.strip_suffix(" · waiting 2 h · no deadline".as_bytes()), Some(expected.as_bytes()));
     }
 }
@@ -210,7 +210,7 @@ fn a_wait_says_its_age_and_own_bound() {
     ] {
         let wait = wait(Kind::Dependency, Object::Task(ANSWERER), bound, None);
         let mut times = Times::new(NOW);
-        let said = words.wait(&wait, &mut times, None, &[], false, false);
+        let said = words.wait(&wait, &mut times, None, &[], (false, c::Budgets::On), false);
         assert_eq!(said.strip_prefix("task 812 · waiting 2 h · ".as_bytes()), Some(expected.as_bytes()));
         assert_eq!(times.next, Some(next));
     }
@@ -243,7 +243,7 @@ fn a_deferred_wait_ends_with_its_age_and_reason() {
             since: DEFERRED_SINCE,
         });
         for (hearer, hears) in [(true, " · then task 812 hears"), (false, "")] {
-            let said = words.wait(&wait, &mut Times::new(NOW), None, &[], false, hearer);
+            let said = words.wait(&wait, &mut Times::new(NOW), None, &[], (false, c::Budgets::On), hearer);
             let expected = skein_lib::bytes::concat(&[
                 BEFORE.as_bytes(),
                 hears.as_bytes(),
@@ -270,7 +270,7 @@ fn a_wait_includes_its_hearer_only_where_asked() {
         (None, true, ""),
     ] {
         let wait = wait(Kind::Party, question(Holder::Person(SAM)), NO_DEADLINE, hears);
-        let said = words.wait(&wait, &mut Times::new(NOW), Some(READER), &members, false, include);
+        let said = words.wait(&wait, &mut Times::new(NOW), Some(READER), &members, (false, c::Budgets::On), include);
         assert_eq!(
             said.strip_prefix("question 3 at Sam · waiting 2 h · no deadline".as_bytes()),
             Some(expected.as_bytes())

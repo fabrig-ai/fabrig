@@ -362,7 +362,10 @@ impl Store {
                     self.lengths.remove(task);
                     super::restart::apply(&mut self.rows, write);
                 }
-                root::Write::DropHistory { .. } | root::Write::Opening(_) | root::Write::Wires => {}
+                root::Write::Output { .. }
+                | root::Write::DropHistory { .. }
+                | root::Write::Opening(_)
+                | root::Write::Wires => {}
                 root::Write::CopySettingsRevision(_) => super::restart::apply(&mut self.rows, write),
                 root::Write::Save(row) => {
                     self.rows.insert(row.key(), row.clone());

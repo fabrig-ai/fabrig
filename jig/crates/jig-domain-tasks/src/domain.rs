@@ -76,6 +76,7 @@ pub(crate) enum Startup {
 /// transport receipt, connector state or mutable root shadow ledger. (domain/tasks/README.md, sections 2 and 4 and domain/tasks/lifecycle.md and domain/tasks/README.md, section 5).
 #[derive(Hash, Debug)]
 pub struct Domain {
+    pub(crate) budgets: jig_domain_contract::settings::Budgets,
     pub(crate) startup: Startup,
     pub(crate) subscription_capacity: u32,
     pub(crate) restore_failure: Option<crate::RestoreFailure>,
@@ -98,6 +99,7 @@ pub struct Domain {
     pub(crate) stubs: Map<u64, crate::Stub>,
     pub(crate) alarms: Deadlines<u64>,
     pub(crate) grace_alarms: Deadlines<u64>,
+    pub(crate) question_hold_alarms: Deadlines<(u64, u64)>,
     pub(crate) holding_alarms: Deadlines<u64>,
     pub(crate) holding_changes: skein_lib::Set<u64>,
     pub(crate) timers: Deadlines<u64>,
@@ -180,6 +182,7 @@ impl Domain {
         for at in [
             self.alarms.next(),
             self.grace_alarms.next(),
+            self.question_hold_alarms.next(),
             self.holding_alarms.next(),
             self.timers.next(),
             self.wakes.next(),
@@ -311,6 +314,7 @@ impl Domain {
         validate_charters(limits, kept, &charters, &efforts);
         let timer_capacity = crate::limits::timer_capacity(limits).expect("timer room");
         Domain {
+            budgets: jig_domain_contract::settings::Budgets::On,
             startup: Startup::Restoring,
             subscription_capacity: crate::subscriptions::kept_capacity(limits).expect("validated subscriptions"),
             restore_failure: None,
@@ -333,6 +337,9 @@ impl Domain {
             stubs: Map::with_capacity(crate::limits::stub_capacity(limits).expect("valid stub bound")),
             alarms: Deadlines::with_capacity(limits.tasks),
             grace_alarms: Deadlines::with_capacity(limits.tasks),
+            question_hold_alarms: Deadlines::with_capacity(
+                crate::limits::question_hold_capacity(limits).expect("question room"),
+            ),
             holding_alarms: Deadlines::with_capacity(limits.tasks),
             holding_changes: skein_lib::Set::with_capacity(limits.tasks),
             timers: Deadlines::with_capacity(timer_capacity),
@@ -500,6 +507,11 @@ impl Domain {
     #[must_use]
     pub fn suspension(&self, task: u64) -> Option<crate::Suspension> {
         record(self, task)?.suspension()
+    }
+
+    /// Apply the deployment's committed enforcement mode; ledger rows are unchanged.
+    pub fn set_budgets(&mut self, budgets: jig_domain_contract::settings::Budgets) {
+        self.budgets = budgets;
     }
 
     /// Reservation a new requester must fund, including this task's live reservations
@@ -1173,8 +1185,11 @@ fn step_with_facts(
         Event::Message { reply_to, project, operation } => {
             crate::inbox::message(domain, env, reply_to, project, operation, false, out);
         }
-        Event::PersonQuestion { reply_to, project, task, person, word } => {
-            crate::questions::person_question(domain, env, reply_to, (project, person), task, word, out);
+        Event::PersonQuestion { reply_to, project, task, person, word, held_until } => {
+            crate::questions::person_question(domain, env, reply_to, (project, person), task, (word, held_until), out);
+        }
+        Event::ReleaseQuestion { conversation, question } => {
+            crate::questions::holds::release(domain, conversation, question);
         }
         Event::PassQuestion { asker, question, offer } => {
             crate::questions::pass(domain, env, asker, question, offer, out);
@@ -1371,6 +1386,7 @@ fn step_with_facts(
             crate::placed::Lift { by, number: hold, revision, with_tasks },
             out,
         ),
+        Event::ReleaseBudgetHolds => crate::control::release_budget_holds(domain, env, out),
         Event::HoldTask { task, why } => crate::run::hold(domain, env, task, why, out),
         Event::HoldFrom { task, why, source } => crate::run::hold_from(domain, env, task, why, Some(source), out),
         Event::EffectsSettled { task } => crate::closing::effects_settled(domain, env, task, out),
@@ -1481,6 +1497,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::escalation::fire(domain, env, out);
     crate::questions::holdings::pace::fire(domain, env, out);
     crate::grace::fire(domain, env, out);
+    crate::questions::holds::fire(domain, env);
     crate::subscriptions::timer_due(domain, env, out);
     crate::wake::fire(domain, env, out);
     crate::holds::expire(domain, env, out);
@@ -1632,6 +1649,23 @@ impl Domain {
         Some(last)
     }
 
+    /// Whether this maximum can be recorded and eventually posted to the period.
+    /// Funding permission is a separate check, including when there is no spend enforcement.
+    #[must_use]
+    pub fn effect_charge_fits(&self, funder: crate::Funder, maximum: u64) -> bool {
+        if maximum == 0 {
+            return true;
+        }
+        match funder {
+            crate::Funder::Task(number) => crate::funders::representable(self, number, maximum),
+            crate::Funder::Pool { project, period, .. }
+            | crate::Funder::Period { project, period }
+            | crate::Funder::Recurring { project, period, .. } => {
+                crate::funders::period_charge_fits(self, crate::funders::Period { project, period }, maximum)
+            }
+        }
+    }
+
     /// Financial numbers a run can claim (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
     /// Before a run, a closer funded by this task yields its unused reservation on claim;
     /// this projects that release and returns `None` if the balance cannot be read.
@@ -1744,6 +1778,9 @@ pub(crate) fn publish_claim(
     out: &mut Queue<Request>,
 ) {
     crate::questions::published(domain, number);
+    if let Phase::Closing(_) = record(domain, number).expect("published task live").phase {
+        crate::questions::holds::clear(domain, number);
+    }
     crate::placed::enforce(&mut task_mut(domain, number).expect("published task live").record);
     crate::room::refresh(domain, number);
     crate::settings::publish(domain, number);

@@ -145,7 +145,7 @@ fn observe_pull(d: &mut Domain) {
         retry_at: None,
         read: None,
     };
-    decide_step(d, &env(), pending, &mut Queue::uncapped());
+    decide_step(d, &env(), pending, Budgets::On, &mut Queue::uncapped());
 }
 
 #[test]

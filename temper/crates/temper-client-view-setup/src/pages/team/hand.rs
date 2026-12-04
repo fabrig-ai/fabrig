@@ -6,6 +6,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
     Domain,
@@ -49,7 +50,10 @@ pub fn sheet(b: &mut Builder, root: &Domain, open: &Open, w: &Words, bindings: &
     } else {
         areas(b, root, open, w, bindings);
         roles(b, open, w, bindings);
-        if open.stock.is_some() {
+        if open.stock.is_some()
+            && let Some(me) = root.pages().me(root.client())
+            && me.budgets == Budgets::On
+        {
             budget(b, root, open, w, bindings);
         }
     }

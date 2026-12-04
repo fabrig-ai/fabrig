@@ -171,6 +171,7 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::Drained
         | root::Delivery::Refuse { .. }
         | root::Delivery::PartBusy { .. }
+        | root::Delivery::OutputBusy { .. }
         | root::Delivery::TurnBusy { .. }
         | root::Delivery::Resume(_)
         | root::Delivery::Load { .. } => None,

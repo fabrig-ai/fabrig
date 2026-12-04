@@ -151,6 +151,12 @@ pub(crate) fn tag_fleet(
                 Channel(channel),
                 Down::Link(LinkDown::Acknowledge { run, attempt }, None),
             ))),
+            fleet::Request::AcknowledgeOutput { channel, run, attempt, output } => Output::Port(Request::Held(
+                Peer::Host(Channel(channel), Down::Link(LinkDown::OutputKept { run, attempt, output }, None)),
+            )),
+            fleet::Request::OutputBusy { channel, run, attempt, output } => {
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::OutputBusy { run, attempt, output })))
+            }
             fleet::Request::AcknowledgePart { channel, run, attempt, part } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
                 Down::Link(LinkDown::PartKept { run, attempt, part }, None),
@@ -449,6 +455,13 @@ pub(crate) fn tag_fleet(
                 Channel(channel),
                 Down::Link(LinkDown::Grant { run, attempt, grant }, None),
             ))),
+            fleet::Request::Outputted { run, attempt, output } => {
+                let mut kept = core.keep_output(run.raw(), attempt.raw(), output);
+                for _ in 0..kept.len() {
+                    out.push(kept.pop().expect("kept output count"));
+                }
+                continue;
+            }
             fleet::Request::Parted { run, attempt, part } => {
                 let mut kept = core.keep_part(crate::PartRecord {
                     key: crate::PartKey { task: run.raw(), attempt: attempt.raw(), number: part.number },
@@ -915,6 +928,9 @@ pub(crate) fn route_fleet(
         | fleet::Event::UsageRead { .. }
         | fleet::Event::Limited { .. }
         | fleet::Event::AccountRefused { .. }
+        | fleet::Event::Output { .. }
+        | fleet::Event::OutputKept { .. }
+        | fleet::Event::OutputBusy { .. }
         | fleet::Event::Part { .. }
         | fleet::Event::PartKept { .. }
         | fleet::Event::PartBusy { .. }
@@ -1022,6 +1038,9 @@ fn host_shape(event: &fleet::Event) -> bool {
         | fleet::Event::UsageRead { .. }
         | fleet::Event::Limited { .. }
         | fleet::Event::AccountRefused { .. }
+        | fleet::Event::Output { .. }
+        | fleet::Event::OutputKept { .. }
+        | fleet::Event::OutputBusy { .. }
         | fleet::Event::Part { .. }
         | fleet::Event::PartKept { .. }
         | fleet::Event::PartBusy { .. }

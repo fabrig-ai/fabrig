@@ -198,14 +198,7 @@ fn action(
     })
 }
 pub(super) fn left(value: tasks::Numbers) -> u64 {
-    value
-        .budget
-        .checked_sub(value.spent)
-        .expect("spend fits budget")
-        .checked_sub(value.spent_below)
-        .expect("settled spend fits")
-        .checked_sub(value.reserved)
-        .expect("reserved fits")
+    jig_domain_authority::left(crate::translate::authority_numbers(value))
 }
 fn funding(core: &Core, source: tasks::Funder, needed: u64) -> FundingOffer {
     let balance = match source {

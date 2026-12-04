@@ -391,7 +391,7 @@ fn findings_reach_words_name_the_work() {
     for (under, object) in
         [(0, "starting work on findings"), (FIRST_REACH_ITEM, "starting work on findings under “small repairs”")]
     {
-        assert_eq!(shared::object(&w, subject, under, &classes).as_ref(), object.as_bytes());
+        assert_eq!(shared::object(&w, subject, under, &classes, c::Budgets::On).as_deref(), Some(object.as_bytes()));
     }
 }
 
@@ -438,7 +438,7 @@ fn what_allowed_it_uses_the_reachs_words_as_the_findings_rule_or_a_suffix() {
     ] {
         for (class, away) in [(Class::Decide, false), (Class::Ask, true)] {
             let reach = Reach { class, away, words, ..kind_reach(kind, under) };
-            assert_eq!(shared::allowed(&w, &reach).as_ref(), expected.as_bytes());
+            assert_eq!(shared::allowed(&w, &reach, c::Budgets::On).as_deref(), Some(expected.as_bytes()));
         }
     }
 }
@@ -459,6 +459,33 @@ fn a_sets_reason_uses_its_recorded_name_or_the_project_fallback() {
             Reach { reason: Reason::Set { number: 1, name }, class: Class::MustAsk, ..kind_reach(Kind::Tests, 0) };
         let why = Why::Reach { project: f::PROJECT, reach };
         assert_eq!(shared::why_words(&root, &w, &why, false).as_deref(), Some(expected.as_bytes()));
+    }
+}
+
+#[test]
+fn money_reach_words_disappear_when_budgets_are_off() {
+    use d::pages::needs::Why;
+    let mut root = f::root_in_project(Some(f::PROJECT));
+    let w = f::browser_words();
+    let reach = Reach { class: Class::Wait, ..kind_reach(Kind::Money, 0) };
+    let subject = Subject::Kind(Kind::Money);
+    let classes = Classes::stock();
+    for (budgets, object, reason, funds) in [
+        (
+            c::Budgets::On,
+            Some("spending past a budget"),
+            Some("Reached you because it spends money past a budget, which always waits for you."),
+            Some("Reached you because money past a budget always waits for you."),
+        ),
+        (c::Budgets::Off, None, None, None),
+    ] {
+        f::set_fixture_budgets(&mut root, budgets);
+        assert_eq!(shared::object(&w, subject, 0, &classes, budgets).as_deref(), object.map(str::as_bytes));
+        assert_eq!(
+            shared::why_words(&root, &w, &Why::Reach { project: f::PROJECT, reach }, false).as_deref(),
+            reason.map(str::as_bytes),
+        );
+        assert_eq!(shared::why_words(&root, &w, &Why::Funds, false).as_deref(), funds.map(str::as_bytes));
     }
 }
 

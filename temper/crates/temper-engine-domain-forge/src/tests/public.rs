@@ -521,15 +521,64 @@ fn each_repair_reason_projects_to_the_public_step() {
 }
 
 #[test]
-fn a_judged_hold_projects_to_the_public_failed_hold() {
+fn a_public_change_hold_names_its_kind_without_its_account() {
     let mut d = setup();
-    for (cause, was) in [
-        (c::Cause::RedStands, c::State::Repairing { requested: false, why: c::Repair::Landing { gate: 0 } }),
-        (c::Cause::CloseRefused, c::State::Producing { requested: true }),
+    let public = handed();
+    for (cause, kind, was, step, account) in [
+        (
+            c::Cause::Failed,
+            w::PublicHold::Failed,
+            c::State::Producing { requested: true },
+            w::PublicStep::Producing,
+            b"private delegate failure".as_slice(),
+        ),
+        (
+            c::Cause::Runner,
+            w::PublicHold::Runner,
+            c::State::Checking { head: HEAD },
+            w::PublicStep::Checking,
+            b"private runner and job diagnosis".as_slice(),
+        ),
+        (
+            c::Cause::RedStands,
+            w::PublicHold::RedStands,
+            c::State::Repairing { requested: false, why: c::Repair::Landing { gate: 0 } },
+            w::PublicStep::Repairing,
+            b"private failing check name".as_slice(),
+        ),
+        (
+            c::Cause::CloseRefused,
+            w::PublicHold::CloseRefused,
+            c::State::Producing { requested: true },
+            w::PublicStep::Producing,
+            b"the close check refused; test private::close_failure".as_slice(),
+        ),
+        (
+            c::Cause::Copy { holder: 91 },
+            w::PublicHold::Copy,
+            c::State::Repairing { requested: false, why: c::Repair::Ci },
+            w::PublicStep::Repairing,
+            b"private copy holder and path".as_slice(),
+        ),
+        (
+            c::Cause::GoalBase,
+            w::PublicHold::GoalBase,
+            c::State::Checking { head: HEAD },
+            w::PublicStep::Checking,
+            b"private goal name and base ref".as_slice(),
+        ),
     ] {
         let row = d.changes.get_mut(&CHANGE).expect("change");
-        row.change.state = c::State::Held { was: Box::new(was), hold: c::Hold::new(cause, Wall::EPOCH) };
-        assert_eq!(change(&d, &handed()).hold, Some(w::PublicHold::Failed));
+        row.change.state = c::State::Held { was: Box::new(was.clone()), hold: c::Hold::new(cause, Wall::EPOCH) };
+        let without_account = made(&d, w::PUBLIC_CHANGE, Some(CHANGE), &public);
+
+        let mut hold = c::Hold::new(cause, Wall::EPOCH);
+        hold.words = account.into();
+        d.changes.get_mut(&CHANGE).expect("change").change.state = c::State::Held { was: Box::new(was), hold };
+        let with_account = made(&d, w::PUBLIC_CHANGE, Some(CHANGE), &public);
+        assert_eq!(with_account.record, without_account.record, "{cause:?} must not expose the account");
+        let got = w::PublicChange::decode(&w::CEILINGS, &mut Reader::new(&with_account.record)).expect("change");
+        assert_eq!((got.hold, got.step), (Some(kind), step), "{cause:?}");
     }
 }
 

@@ -5,6 +5,7 @@ use forge::change_words::{
     CONTEXT_OPENING, change_context, delegate_words, parameter_word_room, repair_flake, repair_no_test,
 };
 use forge::routing::{child_authority, gate_executor};
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core::Delegate;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
@@ -36,7 +37,9 @@ impl Inputs<'_> {
                 .saturating_sub(context.numbers.spent)
                 .saturating_sub(context.numbers.spent_below)
                 .saturating_sub(context.numbers.reserved);
-            if available > self.core.authority.rules().minimum_run_spend {
+            if self.core.counters.deployment().budgets == Budgets::Off
+                || available > self.core.authority.rules().minimum_run_spend
+            {
                 return None;
             }
             (AuthorityLack::Spend, available)
@@ -105,8 +108,11 @@ impl Inputs<'_> {
                 close_authority(&context),
             ));
         }
-        let mut authority =
-            if kind == forge_change::Delegate::Close { close_authority(&context) } else { child_authority(&context)? };
+        let mut authority = if kind == forge_change::Delegate::Close {
+            close_authority(&context)
+        } else {
+            child_authority(&context, self.core.counters.deployment().budgets)?
+        };
         // domain/agent/agents.md: only producing, repairs and resolutions may ask.
         authority.tools.0 &= !self.core.settings.configured().tools.settings;
         let asking = match kind {

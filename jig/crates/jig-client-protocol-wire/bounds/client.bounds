@@ -169,6 +169,7 @@ BoundsAmend: ceilings encoded=84411514 decoded=84413120; at_most(3) encoded=227 
 BoundsCreate: ceilings encoded=33817415 decoded=33818240; at_most(3) encoded=175 decoded=123
 Budget: ceilings encoded=70 decoded=0; at_most(3) encoded=70 decoded=0
 BudgetAsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+Budgets: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Call: ceilings encoded=16974430 decoded=16974592; at_most(3) encoded=96 decoded=84
 CallIdentity: ceilings encoded=65556 decoded=65536; at_most(3) encoded=23 decoded=3
 Cancel: ceilings encoded=65561 decoded=65536; at_most(3) encoded=28 decoded=3
@@ -468,7 +469,7 @@ MakeService: ceilings encoded=65549 decoded=65536; at_most(3) encoded=16 decoded
 Malformed: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
 MalformedName: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 MalformedSettings: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
-Me: ceilings encoded=33688168 decoded=33689088; at_most(3) encoded=149 decoded=93
+Me: ceilings encoded=33688169 decoded=33689088; at_most(3) encoded=150 decoded=93
 MeCharter: ceilings encoded=40 decoded=32; at_most(3) encoded=11 decoded=3
 MeDefault: ceilings encoded=542638 decoded=546944; at_most(3) encoded=202 decoded=360
 MeModel: ceilings encoded=7210 decoded=7584; at_most(3) encoded=324 decoded=471
@@ -557,6 +558,7 @@ OutcomeAccountSignInStarted: ceilings encoded=2056 decoded=2048; at_most(3) enco
 OutcomeAccountSignedOut: ceilings encoded=524933 decoded=527360; at_most(3) encoded=29 decoded=81
 OutcomeAdopted: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 OutcomeAmended: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+OutcomeBudgetsSet: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 OutcomeCancelled: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OutcomeCompound: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 OutcomeConcluded: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -919,6 +921,7 @@ SeenWords: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Served: ceilings encoded=11 decoded=0; at_most(3) encoded=11 decoded=0
 Session: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 SessionEnd: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+SetBudgets: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SetPool: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 SetRoles: ceilings encoded=424 decoded=512; at_most(3) encoded=47 decoded=48
 SetVisibility: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
@@ -1070,7 +1073,7 @@ TaskWaitSource: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 TaskWaitUntooled: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TaskWaitWhy: ceilings encoded=11 decoded=0; at_most(3) encoded=11 decoded=0
 TaskWaitWorker: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
-Tasks: ceilings encoded=16777229 decoded=16777216; at_most(3) encoded=16 decoded=3
+Tasks: ceilings encoded=16777262 decoded=16777216; at_most(3) encoded=49 decoded=3
 Template: ceilings encoded=17385627 decoded=17389856; at_most(3) encoded=328 decoded=438
 TemplateAmount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TemplateAsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0

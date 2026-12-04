@@ -439,7 +439,7 @@ fn check_reaches(classes: &Classes, seed: u64, step: u32, coverage: &mut Reaches
         .filter(|kind| kind.fixed())
         .map(|kind| Line { subject: Subject::Kind(kind), item: 0, class: Class::Wait })
         .collect();
-    let shown = how::reaches(classes);
+    let shown = how::reaches(classes, jig_client::contract::Budgets::On);
     assert_eq!(shown.decide.as_ref(), decide, "seed {seed}, step {step}, {classes:?}: Decide in settings order");
     assert_eq!(shown.ask.as_ref(), ask, "seed {seed}, step {step}, {classes:?}: MustAsk then Ask in settings order");
     assert_eq!(shown.wait.as_ref(), wait, "seed {seed}, step {step}, {classes:?}: fixed kinds alone, in kit order");

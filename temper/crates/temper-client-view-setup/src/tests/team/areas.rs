@@ -23,6 +23,7 @@ fn subtree(nodes: &[Node], style: skein_ui::Style) -> &[Node] {
 fn named(nodes: &[Node], role: Role, name: &str) -> bool {
     nodes.iter().any(|n| n.role == role && n.name.as_deref() == Some(name.as_bytes()))
 }
+// This checks Team's areas and assigned owners with people loaded, with people unread, and with no areas.
 #[test]
 fn team_draws_areas_owners_and_card_links() {
     for words in [f::browser_words(), f::words()] {

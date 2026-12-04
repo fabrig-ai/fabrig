@@ -80,6 +80,7 @@ impl Settings {
                 told: 8,
                 turns: 0,
                 turn_queue_bytes: 0,
+                output_room_bytes: 1_000,
                 drain_grace: Duration::from_secs(10),
                 piece_bytes: 4096,
             },
@@ -223,14 +224,21 @@ pub struct Stats {
 enum Delivery {
     /// An event reaching the host: `stale` when it names an attempt never
     /// assigned, so it must change nothing.
-    Host { event: Event, stale: bool },
+    Host {
+        event: Event,
+        stale: bool,
+    },
     /// A request of the host's reaching the engine.
     Engine(Request),
     /// The engine's own plan.
     Plan(Plan),
     /// An agent's wake.
-    Wake { agent: Token, wake: u64 },
+    Wake {
+        agent: Token,
+        wake: u64,
+    },
     /// Contact with the engine comes back.
+    JobTimer(host::FromJob),
     Back,
     /// The worker shuts down.
     Shutdown,
@@ -357,6 +365,8 @@ pub struct World {
     job_keys: BTreeSet<(Token, Token)>,
     job_answers: BTreeMap<(Token, Token), host::JobEnding>,
     job_kinds: Box<[JobBound]>,
+    link_keeps_output_locally: bool,
+    job_output_seen: BTreeMap<(Token, Token), Vec<u32>>,
 }
 
 impl World {
@@ -403,6 +413,8 @@ impl World {
             job_keys: BTreeSet::new(),
             job_answers: BTreeMap::new(),
             job_kinds: Box::new([]),
+            link_keeps_output_locally: false,
+            job_output_seen: BTreeMap::new(),
         };
         if let Some(outage) = settings.outage {
             let lost = Time::ZERO.saturating_add(outage.at.draw(&mut rng));
@@ -715,6 +727,7 @@ impl World {
                 | LinkDown::Relayed { .. }
                 | LinkDown::ModelGiven { .. }
                 | LinkDown::PartKept { .. }
+                | LinkDown::OutputKept { .. }
                 | LinkDown::TurnKept { .. },
             )
             | Event::Agent(
@@ -858,6 +871,7 @@ impl World {
                 | LinkUp::Call { .. }
                 | LinkUp::Model { .. }
                 | LinkUp::Turn { .. }
+                | LinkUp::Output { .. }
                 | LinkUp::JobAnswer { .. },
             )
             | Request::CancelRelay { .. }
@@ -897,6 +911,9 @@ impl World {
         assert_eq!(hosting, admitted, "the hello lists every run whose answer is not acknowledged");
         let acts = self.engine.reconnected(&hello.hosting);
         self.acts(acts);
+        for index in 0..self.host.retained_outputs() {
+            self.job_output(self.host.output_at(index).expect("retained output"));
+        }
         for index in 0..self.host.kept_answers() {
             self.send_engine(Request::Up(self.host.answer_at(index).expect("kept answer")));
         }
@@ -910,6 +927,7 @@ impl World {
         match request {
             Request::Agent(ToAgent::AcknowledgePart { .. }) => panic!("scripted agent sends no parts"),
             Request::Up(LinkUp::Part { .. }) => panic!("parts are not relayed by this hub"),
+            Request::Up(up @ LinkUp::Output { .. }) => self.job_output(up),
             Request::Paused { state } => self.pause = state,
             Request::Asked { .. } | Request::Up(LinkUp::Ask { .. }) => {
                 unreachable!("the script does not make application asks")
@@ -1066,6 +1084,9 @@ impl World {
                     let at = self.lane_after(Lane::ParentToHost, self.settings.hop, after);
                     self.wire.send(at, Delivery::Host { event, stale: false });
                 }
+                Out::JobTimer { after, event } => {
+                    self.wire.send(self.now.saturating_add(after), Delivery::JobTimer(event));
+                }
                 Out::Wake { after, agent, wake } => {
                     self.wire.send(self.now.saturating_add(after), Delivery::Wake { agent, wake });
                 }
@@ -1112,6 +1133,9 @@ impl World {
                     {
                         continue;
                     }
+                    if let Request::Up(LinkUp::Output { run, attempt, output }) = &request {
+                        self.job_output_seen.entry((*run, *attempt)).or_default().push(output.number);
+                    }
                     let acts = self.engine.take(request);
                     self.acts(acts);
                 }
@@ -1122,6 +1146,10 @@ impl World {
                 Delivery::Wake { agent, wake } => {
                     let outs = self.parent.wake(agent, wake);
                     self.outs(outs);
+                }
+                Delivery::JobTimer(event) => {
+                    let at = self.lane(Lane::ParentToHost, self.settings.hop);
+                    self.wire.send(at, Delivery::Host { event: Event::Job(event), stale: false });
                 }
                 Delivery::Back => {
                     let event = self.job_opened();

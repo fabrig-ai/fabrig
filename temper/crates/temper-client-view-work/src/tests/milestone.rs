@@ -106,6 +106,7 @@ fn totals(reds: u32) -> Readout {
 }
 struct Harness {
     root: Domain,
+    me: skein_lib::Token,
     task: c::Task,
     rows: Vec<c::TaskLine>,
     cards: Vec<(c::ObjectKey, c::ReadValue)>,
@@ -122,7 +123,7 @@ impl Harness {
                 Some(TASK),
             )]));
         }
-        let (root, _, watch, _, _, _, inbox) = f::root_at_with_dismissals_and_needs(
+        let (root, me, watch, _, _, _, inbox) = f::root_at_with_dismissals_and_needs(
             Address::Task { task: TASK },
             &f::domain_limits(),
             b"Shop",
@@ -131,8 +132,17 @@ impl Harness {
             None,
             Some(&[]),
         );
-        let mut h =
-            Self { root, task, rows, cards: Vec::new(), more: false, totals: true, reds: 0, out: Queue::uncapped() };
+        let mut h = Self {
+            root,
+            me,
+            task,
+            rows,
+            cards: Vec::new(),
+            more: false,
+            totals: true,
+            reds: 0,
+            out: Queue::uncapped(),
+        };
         h.up(Up::Watched {
             watch: watch.unwrap(),
             event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(h.task.clone()))),
@@ -269,6 +279,7 @@ impl Harness {
                     Some(Up::Watched {
                         watch,
                         event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                            live_tail: None,
                             ended_mark: 0,
                             rows: List::from_boxed(rows.into_boxed_slice()),
                             more: false,
@@ -382,6 +393,26 @@ fn the_meta_says_title_state_count_spend_and_since() {
     let mut h = Harness::new(task, goals());
     h.settle();
     assert!(!contains(&draw(&h.root, &f::words()).0, b"spent of"));
+}
+
+#[test]
+fn a_milestones_header_closes_over_spend_with_budgets_off() {
+    let mut h = Harness::new(document(), goals());
+    h.settle();
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        f::set_budgets(&mut h.root, h.me, budgets);
+        for words in [f::browser_words(), f::words()] {
+            let tree = draw(&h.root, &words).0;
+            let (sep, spend) = match (words.shell, budgets) {
+                (Shell::Browser, c::Budgets::On) => ("·", "·212 spent of 400"),
+                (Shell::Terminal, c::Budgets::On) => (" · ", " · 212 spent of 400"),
+                (Shell::Browser, c::Budgets::Off) => ("·", ""),
+                (Shell::Terminal, c::Budgets::Off) => (" · ", ""),
+            };
+            let expected = format!("Store shape{sep}running{sep}7 of 8 goals done{spend}{sep}since 05:40");
+            assert_eq!(styled_text(&tree, look::GOAL_META).as_ref(), expected.as_bytes());
+        }
+    }
 }
 
 #[test]
@@ -509,6 +540,37 @@ fn ended_goals_fold_newest_first_and_live_goals_keep_their_order() {
                 assert!(at >= previous, "{part}: {print}");
                 previous = at;
             }
+        }
+    }
+}
+
+#[test]
+fn a_milestones_goal_wait_leaves_out_its_spend_cause_with_budgets_off() {
+    let mut goal = line(819, b"Wire the layout");
+    let refusal =
+        c::TaskWaitRefused::Bounds { kind: c::HostKind::Engine, why: Some(c::AgentShortfall::Spend), figures: None };
+    goal.wait = Some(c::Wait {
+        task: goal.chip.task,
+        kind: c::WaitKind::Host,
+        object: c::WaitObject::Run(c::TaskRunWait::Refused(refusal)),
+        since: Wall::from_nanos(NOW.as_nanos() - 2 * MINUTE),
+        bound: c::waits::Bound::None(c::Unbounded::NoDeadline),
+        hears: None,
+        deferral: None,
+    });
+    let mut h = Harness::new(document(), vec![goal]);
+    h.settle();
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        f::set_budgets(&mut h.root, h.me, budgets);
+        for words in [f::browser_words(), f::words()] {
+            let tree = draw(&h.root, &words).0;
+            let expected = match budgets {
+                c::Budgets::On => {
+                    "The engine's own host can't take this. Agent spend too small. · waiting 2 min · no deadline"
+                }
+                c::Budgets::Off => "The engine's own host can't take this. · waiting 2 min · no deadline",
+            };
+            assert_eq!(styled_text(&tree, look::GOAL_WAIT).as_ref(), expected.as_bytes());
         }
     }
 }

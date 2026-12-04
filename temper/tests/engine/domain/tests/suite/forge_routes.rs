@@ -19,6 +19,31 @@ use temper_engine_domain_world::{protocol, walking};
 
 use temper_engine_forge_world::{self as forge_world, translate};
 
+fn budgets_off(world: &mut World, key: u8) {
+    use jig_domain_contract::{
+        ops::{Act, Actor, Op},
+        settings::Budgets,
+    };
+    let budgets = Budgets::Off;
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(Act::one(
+            Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(key))),
+                sign_in: world.signed_in.expect("deployment owner signed in"),
+                key: [key; 16],
+            },
+            people::ApplicationScope::Deployment,
+            Op::SetBudgets { budgets },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    world.until(Until::Ready);
+    assert_eq!(world.web_replies.last(), Some(&people::Reply::Outcome(people::Outcome::BudgetsSet { budgets })));
+    assert_eq!(world.root.deployment().budgets, budgets);
+}
+
 const CANCEL_TICKS: u32 = 1000; // The forge world's bound for cancellation and hold release.
 
 #[test]

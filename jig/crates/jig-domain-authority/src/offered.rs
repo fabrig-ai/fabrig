@@ -30,6 +30,7 @@ pub fn offered(by: &Actor, op: &Op) -> bool {
             | Op::Stop { .. }
             | Op::Move { .. }
             | Op::MoveToNewest { .. }
+            | Op::SetBudgets { .. }
             | Op::Lift { .. }
             | Op::MarkRead { .. }
             | Op::Seen { .. }
@@ -101,6 +102,7 @@ fn procedure(op: &Op) -> bool {
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::MarkRead { .. }
         | Op::Seen { .. }
@@ -172,6 +174,7 @@ fn party(op: &Op) -> bool {
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::Seen { .. }
         | Op::PauseWorker { .. }
@@ -257,6 +260,7 @@ fn run(op: &Op) -> bool {
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::Seen { .. }
         | Op::PauseWorker { .. }

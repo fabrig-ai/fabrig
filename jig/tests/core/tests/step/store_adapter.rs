@@ -27,6 +27,7 @@ fn header(commits: u64) -> root::Write {
         projects: 0,
         restart_wait_ms: None,
         wait_floors: None,
+        budgets: jig_domain_core::settings::Budgets::On,
         applications: 0,
         commits,
     }))
@@ -61,6 +62,7 @@ fn turn_commit(task: u64, turn: u32, bytes: &[u8]) -> Box<[root::Write]> {
         })),
         save(core::CoreRecord::RunProof(core::RunProof {
             kept_part: 0,
+            output: None,
             worker: None,
             accounts: Box::new([]),
             placement: None,

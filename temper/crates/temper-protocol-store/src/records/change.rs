@@ -563,6 +563,14 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
             Some(value) => Some(map::close_at_to_record(value)),
             None => None,
         },
+        close_failures: match &value.close_failures {
+            Some(failures) => Some(map::close_failures_to_record(failures).expect(FITS)),
+            None => None,
+        },
+        close_refresh: match value.close_refresh {
+            Some(refresh) => Some(map::close_refresh_to_record(&refresh)),
+            None => None,
+        },
         room: value.room,
         delegate_head: value.delegate_head,
         delegate_flake: value.delegate_flake,
@@ -701,6 +709,14 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         settling: value.settling,
         close_at: match value.close_at {
             Some(value) => Some(map::close_at_to_domain(value)),
+            None => None,
+        },
+        close_failures: match value.close_failures {
+            Some(failures) => Some(map::close_failures_to_domain(failures)),
+            None => None,
+        },
+        close_refresh: match value.close_refresh {
+            Some(refresh) => Some(map::close_refresh_to_domain(refresh)),
             None => None,
         },
         room: value.room,

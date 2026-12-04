@@ -277,7 +277,7 @@ impl Sources<'_> {
     fn goal(&self, task: u64) -> Option<&c::TaskLine> {
         let page = self.root.pages().goals()?;
         let live = match page.live(self.root.client()) {
-            Some(live) => live.rows.as_slice(),
+            Some(live) => live.as_slice(),
             None => &[],
         };
         if let Some(line) = goals::goal(live, page.ended(), task) {
@@ -289,7 +289,7 @@ impl Sources<'_> {
     fn live_goal(&self, task: u64) -> Option<&c::TaskLine> {
         if let Some(page) = self.root.pages().goals()
             && let Some(live) = page.live(self.root.client())
-            && let Some(line) = goals::goal(live.rows.as_slice(), &[], task)
+            && let Some(line) = goals::goal(live.as_slice(), &[], task)
             && !chats::ended(&line.chip)
         {
             return Some(line);
@@ -412,15 +412,11 @@ impl Sources<'_> {
     fn chat(&self, task: u64) -> Option<&c::TaskLine> {
         let chats = self.root.pages().chats()?;
         if let Some(live) = chats.live(self.root.client())
-            && let Some(chat) = goals::goal(live.rows.as_slice(), &[], task)
+            && let Some(chat) = goals::goal(live.as_slice(), &[], task)
         {
             return Some(chat);
         }
         let page = chats.page.as_ref()?;
-        let ended = match &page.ended {
-            c::EndedGroup::Rows { rows, .. } => rows.as_slice(),
-            c::EndedGroup::None => &[],
-        };
-        goals::goal(page.live.as_slice(), ended, task)
+        goals::goal(page.live.as_slice(), chats.closed_rows(), task)
     }
 }

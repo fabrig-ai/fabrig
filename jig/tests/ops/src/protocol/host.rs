@@ -86,6 +86,7 @@ impl Encoder {
                 HostOutput::Link(link::LinkDown::ModelGiven { run, attempt, call, answer })
             }
             Down::TurnBusy { run, attempt, turn } => HostOutput::TurnBusy { run, attempt, turn },
+            Down::OutputBusy { .. } => unreachable!("these scripted hosts do not tell process output"),
             Down::PartBusy { run, attempt, part } => HostOutput::PartBusy { run, attempt, part },
             Down::Refuse { hello } => HostOutput::Refuse { hello },
         };

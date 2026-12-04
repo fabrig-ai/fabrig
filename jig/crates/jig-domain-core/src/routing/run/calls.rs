@@ -569,7 +569,7 @@ fn application_question(
     if let Some(by) = ticket.by {
         return Err(tasks::Refusal::QuestionAnswered { question, by });
     }
-    if core.people.question_person(conversation, question) != Some(person) {
+    if core.question_person(conversation, question) != Some(person) {
         return Err(tasks::Refusal::Reference);
     }
     Ok(Some(question))
@@ -650,7 +650,7 @@ fn decide_act(
             {
                 let admission = if application_answer {
                     application_question(core, key.task, target, question)
-                } else if core.people.question_person(key.task, question).is_some() {
+                } else if core.question_person(key.task, question).is_some() {
                     Err(tasks::Refusal::PersonAnswers { question })
                 } else {
                     Ok(None)
@@ -1046,6 +1046,7 @@ fn decide_act(
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::Seen { .. }
         | Op::PauseWorker { .. }
@@ -1145,6 +1146,7 @@ fn op_tool_kind(op: &Op) -> ToolKind {
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::Seen { .. }
         | Op::PauseWorker { .. }

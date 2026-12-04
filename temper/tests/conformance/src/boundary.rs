@@ -60,6 +60,9 @@ fn host_output(delivery: Delivery) -> Played<Temper> {
         // Temper's root has already consumed the worker admission.
         Delivery::ModelGiven { channel, given } => (channel, host::Down::ModelGiven(given)),
         Delivery::Link { channel, down } => (channel, host::Down::Link(down, None)),
+        Delivery::OutputBusy { channel, task, attempt, output } => {
+            (channel, host::Down::OutputBusy { run: Token::new(task), attempt: Token::new(attempt), output })
+        }
         Delivery::PartBusy { channel, task, attempt, part } => {
             (channel, host::Down::PartBusy { run: Token::new(task), attempt: Token::new(attempt), part })
         }

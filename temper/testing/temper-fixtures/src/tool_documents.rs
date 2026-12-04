@@ -59,6 +59,7 @@ pub fn me(party: u64, long_words: u32) -> c::Me {
         redirect_bytes: 256,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(1_800_000_000_000_000_000),
+        budgets: jig_client::contract::Budgets::On,
         party: c::MeParty {
             number: party,
             kind: c::PartyKind::Service,

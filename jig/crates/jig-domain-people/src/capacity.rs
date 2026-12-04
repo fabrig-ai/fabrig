@@ -71,6 +71,7 @@ pub(crate) fn action(intent: &PartyIntent, person: u64) -> CapacityAction {
         Op::ChangeSettings { .. }
         | Op::PauseWorker { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::ChangePolicy { .. }
         | Op::RemoveProject { .. }
         | Op::SetVisibility { .. }

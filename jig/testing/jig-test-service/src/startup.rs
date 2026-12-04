@@ -28,6 +28,7 @@ pub(super) struct Parsed {
     listener: skein_io::Addr,
     bundle: Option<Box<[u8]>>,
     worker_defaults: Box<[jig_domain_core::settings::WorkerSetting]>,
+    jobs: Box<[jig_domain_link::JobBound]>,
 }
 
 fn problem(path: Path, what: What) -> Problems {
@@ -211,6 +212,7 @@ fn parse_in(document: &Document) -> Result<Parsed, Problems> {
         listener,
         bundle,
         worker_defaults: Box::default(),
+        jobs: Box::default(),
     })
 }
 
@@ -480,8 +482,7 @@ pub(super) fn engine_startup(
     };
     let mut core = config::core(&parsed.engine, seeds.deployment, seeds.seed);
     core.defaults.workers = parsed.worker_defaults;
-    let root =
-        root::Config { core, first: parsed.first, second: parsed.second, resource_kinds: [Box::new([]), Box::new([])] };
+    let root = root_config(core, parsed.first, parsed.second, parsed.jobs);
     let mut first_periods = List::with_capacity(parsed.limits.root.engine.authority.projects);
     for project in &root.core.seed_projects {
         first_periods.push((project.number, project.policy.policy.period_spend)).expect("seed project bound");
@@ -514,6 +515,16 @@ pub(super) fn engine_startup(
     // configuration.md, 5: the smallest source opens only an empty deployment.
     engine.first_periods = first_periods;
     Ok((engine, parsed.limits.io))
+}
+
+fn root_config(
+    mut core: jig_domain_core::Config,
+    first: connector::Config,
+    second: connector::Config,
+    jobs: Box<[jig_domain_link::JobBound]>,
+) -> root::Config {
+    core.jobs = jobs;
+    root::Config { core, first, second, resource_kinds: [Box::new([]), Box::new([])] }
 }
 
 fn check_charter_room(engine: &config::Engine, room: &jig_protocol_charter::Room) -> Result<(), Problems> {
@@ -736,6 +747,24 @@ pub fn prepare(document: &[u8]) -> Result<Prepared, Problems> {
 }
 
 impl Prepared {
+    /// Program the first test connector's procedure to delegate one scripted job.
+    #[must_use]
+    pub fn with_scripted_job(mut self, spec: Box<[u8]>) -> Self {
+        let parsed = self.engine.as_mut().expect("scripted job engine");
+        let bound = jig_test_worker::SCRIPTED_JOB;
+        parsed.jobs = Box::new([bound]);
+        parsed.first.procedures = Box::new([connector::ProcedureSpec {
+            number: 1,
+            actions: Box::new([
+                connector::ProcedureAction::Job { kind: bound.kind.0, spec, deadline: bound.deadline },
+                connector::ProcedureAction::Finish { result: connector::ProcedureResult::Succeeded },
+            ]),
+            max_steps: 2,
+            stall: bound.deadline,
+        }]);
+        self
+    }
+
     #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
     fn fresh(&self) -> Self {
         let worker_host = match &self.worker_host {

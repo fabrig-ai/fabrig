@@ -718,6 +718,7 @@ fn assert_releases_durable(driver: &Driver, assignment: &engine::Assignment) {
             | host::LinkDown::AssignJob { .. }
             | host::LinkDown::Asked { .. }
             | host::LinkDown::PartKept { .. }
+            | host::LinkDown::OutputKept { .. }
             | host::LinkDown::Grant { .. }) => panic!("worker_notices returned an unrelated notice: {other:?}"),
         };
         assert!(

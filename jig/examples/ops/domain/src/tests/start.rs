@@ -459,7 +459,7 @@ fn drive_start(
                                 let _previous = rows.remove(&key);
                             }
                             Write::Wires => wires = true,
-                            Write::DropHistory { .. } | Write::DropTranscript { .. } => {
+                            Write::DropHistory { .. } | Write::Output { .. } | Write::DropTranscript { .. } => {
                                 panic!("start preserves transcripts")
                             }
                             Write::CopySettingsRevision(_) => panic!("unchanged settings"),

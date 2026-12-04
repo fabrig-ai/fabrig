@@ -163,11 +163,49 @@ impl Fixture {
         self.up(Up::Watched {
             watch,
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark: 0,
                 rows: list(rows),
                 more: false,
             }))),
         });
+    }
+    fn cut_list(&mut self, watch: Token, label: u32, head: &[c::TaskLine], tail: &[c::TaskLine]) {
+        self.up(Up::Watched {
+            watch,
+            event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: Some([1; 32]),
+                ended_mark: 0,
+                rows: list(head),
+                more: true,
+            }))),
+        });
+        for (phase, rows) in [
+            (c::PhaseClass::Working, head),
+            (c::PhaseClass::Waiting, tail),
+            (c::PhaseClass::Held, &[]),
+            (c::PhaseClass::Closing, &[]),
+        ] {
+            let reads = self.reads();
+            let mut found = None;
+            for (read, what) in &reads {
+                if let c::Read::Tasks { query, .. } = what
+                    && query.label == Some(label)
+                    && query.phase == Some(phase)
+                {
+                    assert!(found.replace(*read).is_none());
+                }
+            }
+            self.answer(
+                found.expect("live read for cut watch"),
+                c::ReadValue::Tasks(Box::new(c::TaskPage {
+                    ended_mark: 0,
+                    live: list(rows),
+                    live_after: None,
+                    ended: c::EndedGroup::None,
+                })),
+            );
+        }
     }
     fn reads(&mut self) -> Box<[(Token, c::Read)]> {
         let mut reads = List::uncapped();
@@ -1219,6 +1257,35 @@ fn a_milestone_card_names_only_the_metadata_its_part_brings() {
 }
 
 #[test]
+fn work_rows_close_over_spend_with_budgets_off() {
+    let mut page = Fixture::new();
+    page.populate(true);
+    let _: Token = page.open_milestones();
+    let own = milestone_line();
+    page.serve_milestone(&own, &[], &[], true, Some(&milestone_totals(5, 0, 3)));
+    for budgets in [c::Budgets::On, c::Budgets::Off, c::Budgets::On] {
+        f::set_budgets(&mut page.root, page.me, budgets);
+        for words in [f::browser_words(), f::words()] {
+            let (tree, _) = page.tree(&words);
+            let visible = budgets == c::Budgets::On;
+            assert_eq!(has(&tree, "31 of 50 spent"), visible);
+            assert_eq!(has(&tree, "212 spent of 400"), visible);
+            let expected = if visible { "5 of 8 goals · whole · 212 spent of 400" } else { "5 of 8 goals · whole" };
+            let mut saw_milestone = false;
+            for from in styled(&tree, look::WORK_FROM) {
+                let text = subtree_text(&tree, from);
+                let from = from.name.as_deref().unwrap_or(&text);
+                if skein_lib::bytes::find(from, b"Store shape").is_some() {
+                    assert!(from.ends_with(expected.as_bytes()));
+                    saw_milestone = true;
+                }
+            }
+            assert!(saw_milestone);
+        }
+    }
+}
+
+#[test]
 fn a_milestones_quote_only_says_what_the_count_does_not() {
     const FAILED: u64 = 3;
     const WAITING: u64 = 5;
@@ -1577,4 +1644,56 @@ fn sections_wait_for_their_reads_in_both_shells() {
             assert!(has(&tree, "Goals · 1"));
         }
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture inspects card subtrees and the selected Work placement")]
+fn work_places_changes_and_goals_under_cards_beyond_the_watch_heads() {
+    let mut page = Fixture::new();
+    let listed = page.open_milestones();
+    page.populate(false);
+    page.live(listed, &[]);
+
+    let chat = line(CHAT, b"The chat beyond the head");
+    page.cut_list(page.chats, 7, &[line(DRAFT, b"The visible chat")], core::slice::from_ref(&chat));
+    let mut change = queued_change(QUEUED_CHAT);
+    change.goal = None;
+    change.milestone = None;
+    change.chat = Some(origin(CHAT, b"The chat beyond the head"));
+    send_panel(&mut page, &[change], &[]);
+
+    let goal = milestone_goal(GOAL, b"An off-window milestone's goal");
+    page.live(page.goals, core::slice::from_ref(&goal));
+    let mut own = milestone_line();
+    own.parts = list(&[f::milestones::part(None, milestone_totals(0, 0, 1), &[(goal, None)], 0)]);
+    let mut head = List::with_capacity(16);
+    for i in 1..=16 {
+        let mut row = milestone_line();
+        row.chip.task = M + i;
+        row.last_activity = Wall::from_nanos(RECENT - i);
+        head.push(row).unwrap();
+    }
+    page.cut_list(listed, 9, head.as_slice(), core::slice::from_ref(&own));
+    let facts = temper_client_domain::pages::work::facts(&page.root, f::PROJECT).unwrap();
+    let placed = temper_client_domain::pages::work::place(&facts, NOW);
+    let chat = placed.in_flight.iter().find(|card| card.item == Item::Chat(CHAT)).expect("the tail chat's card");
+    assert_eq!(chat.changes.get(0).expect("nested change").task, QUEUED_CHAT);
+    assert!(!placed.in_flight.iter().any(|card| card.item == Item::Change(QUEUED_CHAT)));
+    let milestone =
+        placed.in_flight.iter().find(|card| card.item == Item::Milestone(M)).expect("the tail milestone's card");
+    assert_eq!(milestone.goals.get(0).expect("nested goal").task, GOAL);
+    assert!(!placed.in_flight.iter().any(|card| card.item == Item::Goal(GOAL)));
+    assert_eq!(facts.milestones.len(), 16, "select from all live rows before the draw limit");
+
+    let (tree, _) = page.tree(&f::browser_words());
+    assert!(styled(&tree, look::WORK_CARD).iter().any(|node| {
+        let text = subtree_text(&tree, node);
+        skein_lib::bytes::find(&text, b"The chat beyond the head").is_some()
+            && skein_lib::bytes::find(&text, b"Move the reader").is_some()
+    }));
+    assert!(styled(&tree, look::MS_CARD).iter().any(|node| {
+        let text = subtree_text(&tree, node);
+        skein_lib::bytes::find(&text, b"Store shape").is_some()
+            && skein_lib::bytes::find(&text, b"An off-window milestone's goal").is_some()
+    }));
 }

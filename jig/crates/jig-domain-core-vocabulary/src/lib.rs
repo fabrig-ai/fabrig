@@ -85,8 +85,8 @@ pub use crate::{
     stored::{
         CallKey, CallPart, CallRecord, CallReplay, CoreKey, CoreRecord, CurrentWindow, EscalationDecisionRecord, Key,
         Made, MessagePass, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe,
-        OutputRecord, OutputRun, PartKey, PartRecord, ProposalDecisionRecord, Record, RunProof, TerminalRecord,
-        TurnProof, TurnRecord,
+        OutputProof, OutputRecord, OutputRun, PartKey, PartRecord, ProposalDecisionRecord, Record, RunProof,
+        TerminalRecord, TurnProof, TurnRecord,
     },
     translate::{authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority},
     vocabulary::{
@@ -127,6 +127,8 @@ pub struct Config {
     pub build: Box<str>,
     /// Identity committed with the first decision.
     pub deployment: [u8; 16],
+    /// A fresh deployment starts with this switch; a restored row keeps its own.
+    pub budgets: jig_domain_contract::settings::Budgets,
     /// Deterministic task scheduling seed.
     pub seed: u64,
     /// Workers share this engine's process and cannot outlive it.
@@ -164,8 +166,17 @@ pub struct Config {
     pub procedure_takes: Box<[jig_domain_tasks::ProcedureTakes]>,
     /// Whether people answer directly in their inbox.
     pub person_answers: bool,
+    /// Per-charter bounds for judging questions before they enter the requester's inbox.
+    pub question_holds: Box<[QuestionHold]>,
     /// Application task-row parts (domain/engine/views.md, 2).
     pub parts: Box<[PartKind]>,
+}
+
+/// A charter's question judgement bound (jig/docs/design/domain/people/held-questions.md, 2).
+#[derive(Clone, Copy, Hash, Debug)]
+pub struct QuestionHold {
+    pub charter: u32,
+    pub bound: skein_lib::Duration,
 }
 
 /// Deployment and current catalogue settings used by core decisions.

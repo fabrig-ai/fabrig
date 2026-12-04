@@ -44,7 +44,12 @@ fn period(domain: &mut core::engine::Engine, env: &Env<core::Limits>, period: u6
 }
 
 fn seeded_core() -> (core::engine::Engine, Env<core::Limits>) {
-    let (config, limits) = fixture(1900, false);
+    seeded_with_budgets(core::settings::Budgets::On)
+}
+
+fn seeded_with_budgets(budgets: core::settings::Budgets) -> (core::engine::Engine, Env<core::Limits>) {
+    let (mut config, limits) = fixture(1900, false);
+    config.core.budgets = budgets;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let domain = with_effects(config.core, &env.limits, &[effect_kind(EFFECT_KIND, false)]);
     let domain = open_first(domain, &env);
@@ -52,7 +57,11 @@ fn seeded_core() -> (core::engine::Engine, Env<core::Limits>) {
 }
 
 fn reserved_period(pool: u64) -> (core::engine::Engine, Env<core::Limits>) {
-    let (mut domain, env) = seeded_core();
+    reserved_with_budgets(pool, core::settings::Budgets::On)
+}
+
+fn reserved_with_budgets(pool: u64, budgets: core::settings::Budgets) -> (core::engine::Engine, Env<core::Limits>) {
+    let (mut domain, env) = seeded_with_budgets(budgets);
     period(&mut domain, &env, PERIOD, PERIOD_BUDGET);
     tasks::step(
         &mut test_access::core_mut(&mut domain).tasks,
@@ -353,6 +362,45 @@ fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_
         )),
         "the effect's decision saves its period charge"
     );
+}
+
+#[test]
+fn budgets_off_charges_a_zero_budget_procedures_effect_to_a_fully_reserved_period() {
+    let (mut domain, env) = reserved_with_budgets(PERIOD_BUDGET, core::settings::Budgets::Off);
+    let task = procedure(&mut domain, &env);
+    let made = effect(&mut domain, &env, task);
+    assert!(
+        made.iter()
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. })))),
+        "{made:?}"
+    );
+    assert_eq!(
+        numbers(test_access::core(&domain), PERIOD_FUNDER),
+        tasks::Numbers { budget: PERIOD_BUDGET, spent: EFFECT_PRICE, spent_below: 0, reserved: PERIOD_BUDGET }
+    );
+    assert_eq!(
+        numbers(test_access::core(&domain), POOL_FUNDER),
+        tasks::Numbers { budget: PERIOD_BUDGET, spent: 0, spent_below: 0, reserved: 0 }
+    );
+}
+
+#[test]
+fn budgets_off_charges_a_priced_effect_past_the_tasks_budget() {
+    let short = EFFECT_PRICE - 1;
+    let (mut domain, env) = reserved_with_budgets(PERIOD_BUDGET - short, core::settings::Budgets::Off);
+    let seed = request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Repair { project: PROJECT })
+        .expect("the repair still takes the unreserved amount");
+    let task = admit(&mut domain, &env, seed, EXECUTOR);
+    let before = numbers(test_access::core(&domain), PERIOD_FUNDER);
+    let made = effect(&mut domain, &env, task);
+    assert!(
+        made.iter()
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. })))),
+        "{made:?}"
+    );
+    let row = test_access::core(&domain).tasks.task(task).expect("repair");
+    assert_eq!(row.numbers, tasks::Numbers { budget: short, spent: EFFECT_PRICE, spent_below: 0, reserved: 0 });
+    assert_eq!(numbers(test_access::core(&domain), PERIOD_FUNDER), before);
 }
 
 #[test]

@@ -625,6 +625,7 @@ impl Driver {
             | Delivery::Drained
             | Delivery::Refuse { .. }
             | Delivery::PartBusy { .. }
+            | Delivery::OutputBusy { .. }
             | Delivery::TurnBusy { .. }
             | Delivery::Load { .. }
             | Delivery::Result { .. } => None,

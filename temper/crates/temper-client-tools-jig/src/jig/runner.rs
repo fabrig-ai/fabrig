@@ -1,10 +1,7 @@
 //! Calls share an asker and partition their local numbers (tools contract, 4).
 use crate::jig::{call::Call, render, rows, wait};
 use alloc::{boxed::Box, collections::BTreeMap};
-use jig_client::{
-    Asker, Client, Event, Handle, Latest, State, Told, Watchable,
-    contract::{Delivery, Subject},
-};
+use jig_client::{Asker, Client, Event, Handle, State, Told, Watchable, contract::Subject};
 use skein_lib::{Deadlines, Env, Queue};
 mod accounts;
 pub mod acts;
@@ -195,11 +192,14 @@ fn run(runner: &mut Runner, client: &Client, env: &Env<crate::jig::Limits>, call
         return;
     }
     match called.call.tool {
-        rows::ME_AT => {
-            let Some(document) = client.document(runner.me()) else { return };
-            let Some(Latest::Jig(Delivery::Me(me))) = document.latest else { return };
-            let printed =
-                render::me(me, called.json, &env.limits, runner.parts.expect("host supplies part vocabulary"));
+        rows::ME_AT | rows::DEPLOYMENT_BUDGETS_AT => {
+            let Some(me) = acts::me(runner, client) else { return };
+            let parts = runner.parts.expect("host supplies part vocabulary");
+            let printed = if called.call.tool == rows::ME_AT {
+                render::me(me, called.json, &env.limits, parts)
+            } else {
+                render::budgets(me.budgets, called.json, &env.limits, parts)
+            };
             finish(called, printed, out);
         }
         rows::INBOX_AT..=rows::RUN_AT
@@ -245,6 +245,7 @@ fn run(runner: &mut Runner, client: &Client, env: &Env<crate::jig::Limits>, call
         | rows::CHANGE_SETTINGS_AT
         | rows::PROPOSE_SETTINGS_AT
         | rows::MOVE_TO_NEWEST_AT
+        | rows::SET_BUDGETS_AT
         | rows::RESTORE_AT
         | rows::PROJECT_MAKE_AT
         | rows::PARTY_MAKE_AT

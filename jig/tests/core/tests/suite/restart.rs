@@ -938,6 +938,61 @@ fn restart_header(world: &World) -> core::Deployment {
         .expect("durable deployment")
 }
 
+#[test]
+fn a_fresh_budgets_switch_survives_restart_under_the_opposite_default() {
+    use core::settings::Budgets;
+    use jig_core_world::{client_peer::ClientPeer, fixtures};
+    use skein_lib::ReplyTo;
+
+    const SEED: u64 = 2410;
+    for (initial, replacement) in [(Budgets::Off, Budgets::On), (Budgets::On, Budgets::Off)] {
+        let mut config = jig_test_profile::config(SEED);
+        config.core.budgets = initial;
+        let mut world = World::new(Setup {
+            seed: SEED,
+            configuration: Some(config),
+            boot: jig_core_world::world::Boot::Empty,
+            ..Setup::default()
+        });
+        world.client_peer = Some(ClientPeer::default());
+        world.send(fixtures::sign_in(Token::new(SEED), 0, &7_u64.to_be_bytes(), b"owner", b"Owner"));
+        let Some((
+            _,
+            root::Delivery::Party(core::engine::party::Out::Reply {
+                reply: core::people::Reply::SignedIn { sign_in, .. },
+                ..
+            }),
+        )) = world.client_peer.as_mut().expect("client").delivered.pop()
+        else {
+            panic!("signed in")
+        };
+        for restart in [false, true] {
+            if restart {
+                let mut config = jig_test_profile::config(SEED);
+                config.core.budgets = replacement;
+                world.restart_with(config);
+            }
+            assert_eq!(restart_header(&world).budgets, initial);
+            world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
+                reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in },
+                read: core::reads::Read::Frame,
+            })));
+            let Some((
+                _,
+                root::Delivery::Party(core::engine::party::Out::Read {
+                    answer: core::reads::Answer::Document(document),
+                    ..
+                }),
+            )) = world.client_peer.as_mut().expect("client").delivered.pop()
+            else {
+                panic!("me read")
+            };
+            let core::documents::Document::Frame(frame) = *document else { panic!("me document") };
+            assert_eq!(frame.budgets, initial);
+        }
+    }
+}
+
 fn held_restart_world(seed: u64) -> World {
     let mut setup = Setup { seed, ..Setup::default() };
     setup.limits.engine.fleet.grace = Duration::from_secs(360);

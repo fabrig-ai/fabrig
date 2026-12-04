@@ -99,6 +99,7 @@ fn hosted_calling(requester: tasks::Party, flags: tasks::Flags) -> (Engine, Env<
             worker: Some(0),
             kept: 0,
             kept_part: 0,
+            kept_output: 0,
             kind: fleet::HostKind::Worker,
             worked: false,
             holds: Box::new([]),

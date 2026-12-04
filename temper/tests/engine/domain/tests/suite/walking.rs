@@ -96,6 +96,7 @@ fn walking_referee_rejects_duplicate_transaction_keys_and_transcripts() {
     let proof = Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(
         temper_engine_domain::RunProof {
             kept_part: 0,
+            output: None,
             worker: None,
             conversation: task.attempt,
             endpoint: None,
@@ -359,25 +360,15 @@ fn walking_referee_rejects_missing_or_split_current_claim_turn_and_terminal_proo
     live.agent_mut().expect("agent fixture").run_spent = 0;
     let initial = Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(
         temper_engine_domain::RunProof {
-            kept_part: 0,
-            worker: None,
-            conversation: task.attempt,
-            endpoint: None,
-            credentials: Box::new([]),
             accounts: Box::new([jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 }]),
             placement: Some(skein_lib::Token::new(7)),
-            account_failure: None,
-            account_terminal: false,
-            window: None,
-            crossed: false,
-            host: fleet::HostKind::Worker,
-            task: task.number,
-            attempt: task.attempt,
-            offered: None,
-            outstanding: Box::new([]),
-            holding_offers: Box::new([]),
-            turn: None,
-            terminal: None,
+            ..temper_engine_domain::RunProof::claimed(
+                task.number,
+                task.attempt,
+                task.attempt,
+                None,
+                fleet::HostKind::Worker,
+            )
         },
     )));
     let claim = Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(live.clone())))));
@@ -538,6 +529,7 @@ fn independent_terminal_cut_referee_rejects_missing_or_altered_evidence() {
         Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(
             temper_engine_domain::RunProof {
                 kept_part: 0,
+                output: None,
                 worker: None,
                 conversation: task.attempt,
                 endpoint: None,

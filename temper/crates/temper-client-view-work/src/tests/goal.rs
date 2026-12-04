@@ -1658,6 +1658,35 @@ fn a_funds_band_offers_release_and_leave_held() {
 }
 
 #[test]
+fn a_goals_header_and_bands_leave_out_budget_facts_with_budgets_off() {
+    let mut side = Side::empty();
+    side.cards.push(funds_row(&[c::ActKind::Release, c::ActKind::LeaveHeld])).unwrap();
+    let (mut root, me) = fixtures::goal::root_with_side_and_me(document(), DONE, TOTAL, None, true, side);
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        fixtures::set_budgets(&mut root, me, budgets);
+        for words in [fixtures::browser_words(), fixtures::words()] {
+            let (tree, _, _) = draw(&root, &words);
+            let meta = styled_text(&tree, look::GOAL_META);
+            if budgets == c::Budgets::On {
+                assert!(skein_lib::bytes::find(&meta, b"31 of 40 spent").is_some());
+                let at = bands(&tree)[0];
+                assert_eq!(control_names(&tree, at), row_words(&[b"Release", b"Leave held"]));
+                assert!(skein_lib::bytes::find(&fixtures::node_text(&tree, at), b"31 of 40 used.").is_some());
+            } else {
+                assert!(bands(&tree).is_empty());
+                assert_eq!(node_end(&tree, styled(&tree, look::GOAL_HEAD)), styled(&tree, look::GOAL_TWO));
+                let expected = if words.shell == crate::words::Shell::Browser {
+                    "Away mode·running·6 of 9 tasks·since 05:40"
+                } else {
+                    "Away mode · running · 6 of 9 tasks · since 05:40"
+                };
+                assert_eq!(meta.as_ref(), expected.as_bytes());
+            }
+        }
+    }
+}
+
+#[test]
 fn a_need_makes_the_state_needs() {
     for card in [question_row(FIRST_MESSAGE, CHOICES), funds_row(&[])] {
         let root = bands_root(&[card]);

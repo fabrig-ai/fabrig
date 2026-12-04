@@ -226,6 +226,7 @@ fn down(record: jig_domain_host::LinkDown) -> translate::Down {
         | LinkDown::Acknowledge { .. }
         | LinkDown::AssignJob { .. }
         | LinkDown::Cancel { .. } => translate::down(record, &[], Box::new([]), &codec()),
+        LinkDown::OutputKept { .. } => unreachable!("no encoded output receipt"),
     };
     translated.expect("complete output")
 }

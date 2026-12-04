@@ -94,8 +94,8 @@ pub struct NeedLine {
 }
 /// Home's need sentence (temper/docs/design/client/pages/README.md, Home, Needs you).
 #[must_use]
-pub fn need_line(need: &Need<'_>, w: &Words) -> NeedLine {
-    let (title, short, kind) = crate::common::home::need_words(need, w);
+pub fn need_line(need: &Need<'_>, w: &Words, budgets: c::Budgets) -> NeedLine {
+    let (title, short, kind) = crate::common::home::need_words(need, w, budgets);
     NeedLine { kind, words: crate::common::home::need_sentence(&title, &short, w) }
 }
 /// A run's line (temper/docs/design/client/pages/README.md, its calls).
@@ -186,8 +186,8 @@ pub fn after_title(words: &c::DocumentText) -> &[u8] {
 }
 /// Why a task is held, as one sentence (client/pages/needs-you.md, 1).
 #[must_use]
-pub fn hold_sentence(task: Option<&c::Task>, w: &Words) -> Box<[u8]> {
-    crate::common::ask::hold_sentence(task, w)
+pub fn hold_sentence(task: Option<&c::Task>, w: &Words, budgets: c::Budgets) -> Box<[u8]> {
+    crate::common::ask::hold_sentence(task, w, budgets)
 }
 /// A command's words (temper/docs/design/client/pages/README.md, Commands).
 #[must_use]

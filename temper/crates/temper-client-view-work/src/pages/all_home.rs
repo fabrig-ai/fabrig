@@ -351,6 +351,10 @@ fn decided(
         Some(root) => root.pages().overturn_busy(),
         None => false,
     };
+    let budgets = match root {
+        Some(root) => crate::shared::budgets(root),
+        None => jig_client::contract::Budgets::Off,
+    };
     for row in facts.decided.iter().take(7) {
         let mut name = None;
         for project in &facts.projects {
@@ -359,7 +363,7 @@ fn decided(
                 break;
             }
         }
-        super::decided::decision(b, w, bindings, &row.line, times, name, busy);
+        super::decided::decision(b, w, bindings, &row.line, times, name, busy, budgets);
         let expires = skein_lib::Wall::from_nanos(row.line.at.as_nanos().saturating_add(86_400_000_000_000));
         if expires > times.now {
             times.next = [times.next, Some(expires)].into_iter().flatten().min();

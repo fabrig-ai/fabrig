@@ -1068,6 +1068,8 @@ pub enum Accepted {
     expect(clippy::large_enum_variant, reason = "proposed operations stay inline and are priced by size_of")
 )]
 pub enum Event {
+    /// Release tasks held for budget when the deployment stops enforcing spend.
+    ReleaseBudgetHolds,
     /// Record a live task's kept words. Root checks that the caller is its run
     /// (jig/docs/design/domain/tasks/messages.md, 2).
     RecordWords {
@@ -1381,6 +1383,12 @@ pub enum Event {
         task: u64,
         person: u64,
         word: Word,
+        held_until: Option<Wall>,
+    },
+    /// Release a conversation's question to its requester, if held.
+    ReleaseQuestion {
+        conversation: u64,
+        question: u64,
     },
     /// Deliver an authenticated inbox answer and its notice in one decision.
     PassQuestion {

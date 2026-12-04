@@ -28,6 +28,7 @@ pub const HEADER: Deployment = Deployment {
     id: [31; 16],
     restart_wait_ms: None,
     wait_floors: None,
+    budgets: jig_domain_core::settings::Budgets::On,
     tasks: 0,
     people: 0,
     sign_ins: 0,
@@ -245,6 +246,7 @@ impl jig_conformance::Durable for Store {
                     Write::Save(Record::Forge { .. })
                     | Write::Erase(Key::Forge(_) | Key::Opening(_) | Key::Wires)
                     | Write::Opening(_)
+                    | Write::Output { .. }
                     | Write::Wires => Fact::Other,
                 })
             })
@@ -603,6 +605,15 @@ impl Store {
                 self.sets = sets;
                 self.reopen_directory();
             }
+        }
+    }
+
+    /// Give a fixture a kept deployment that judges spend before the root opens it.
+    pub fn seed_budgets_on(&mut self) {
+        let mut header = self.header();
+        if header.budgets != jig_domain_core::settings::Budgets::On {
+            header.budgets = jig_domain_core::settings::Budgets::On;
+            self.seed(Box::new([Record::Core(jig::Record::Core(jig::CoreRecord::Deployment(header)))]), Box::new([]));
         }
     }
 
@@ -1025,7 +1036,7 @@ impl Store {
                 for write in writes {
                     match write {
                         Write::DropTranscript { task } => self.drop_transcript(task),
-                        Write::DropHistory { .. } | Write::Opening(_) | Write::Wires => {}
+                        Write::Output { .. } | Write::DropHistory { .. } | Write::Opening(_) | Write::Wires => {}
                         Write::CopySettingsRevision(number) => {
                             let held = Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Settings(
                                 jig_domain_core::settings::Key::Held(number),

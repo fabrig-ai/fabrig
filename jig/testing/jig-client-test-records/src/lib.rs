@@ -112,6 +112,7 @@ pub fn frame_record() -> w::Me {
         redirect_bytes: 4096,
         words_bytes: 8192,
         sign_in_expires: 86_400_000_000_000,
+        budgets: jig_client_protocol_wire::Budgets::On,
         party: w::MeParty {
             number: 7,
             kind: w::PartyKind::Person,

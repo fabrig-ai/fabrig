@@ -4475,6 +4475,22 @@ pub fn me_charter_to_domain(record: jig_client_protocol_wire::v44::MeCharter) ->
     }
 }
 
+#[must_use]
+pub fn budgets_to_record(value: &jig_client_domain::contract::Budgets) -> jig_client_protocol_wire::v44::Budgets {
+    match value {
+        jig_client_domain::contract::Budgets::On => jig_client_protocol_wire::v44::Budgets::On,
+        jig_client_domain::contract::Budgets::Off => jig_client_protocol_wire::v44::Budgets::Off,
+    }
+}
+
+#[must_use]
+pub fn budgets_to_domain(record: jig_client_protocol_wire::v44::Budgets) -> jig_client_domain::contract::Budgets {
+    match record {
+        jig_client_protocol_wire::v44::Budgets::On => jig_client_domain::contract::Budgets::On,
+        jig_client_protocol_wire::v44::Budgets::Off => jig_client_domain::contract::Budgets::Off,
+    }
+}
+
 pub fn live_delegate_to_domain(record: jig_client_protocol_wire::v44::LiveDelegate, context: &crate::Limits) -> Result<jig_client_domain::contract::LiveDelegate, jig_client_protocol_wire::v44::Problem> {
     let jig_client_protocol_wire::v44::LiveDelegate { chip: field_000000, takeover_budget: field_000001 } = record;
     Ok(jig_client_domain::contract::LiveDelegate {
@@ -7478,6 +7494,14 @@ pub fn revisions_page_to_domain(record: jig_client_protocol_wire::v44::Revisions
 }
 
 #[must_use]
+pub fn outcome_budgets_set_to_domain(record: jig_client_protocol_wire::v44::OutcomeBudgetsSet) -> jig_client_domain::contract::OutcomeBudgetsSet {
+    let jig_client_protocol_wire::v44::OutcomeBudgetsSet { budgets: field_000000 } = record;
+    jig_client_domain::contract::OutcomeBudgetsSet {
+        budgets: budgets_to_domain(field_000000)
+    }
+}
+
+#[must_use]
 pub fn outcome_moved_to_newest_to_domain(record: jig_client_protocol_wire::v44::OutcomeMovedToNewest) -> jig_client_domain::contract::OutcomeMovedToNewest {
     let jig_client_protocol_wire::v44::OutcomeMovedToNewest { newest: field_000000, moved: field_000001, stayed: field_000002 } = record;
     jig_client_domain::contract::OutcomeMovedToNewest {
@@ -7540,6 +7564,7 @@ pub fn outcome_to_domain(record: jig_client_protocol_wire::v44::Outcome, context
                 worker: field_000000
             }
         },
+        jig_client_protocol_wire::v44::Outcome::BudgetsSet(held) => jig_client_domain::contract::Outcome::BudgetsSet(outcome_budgets_set_to_domain(held)),
     })
 }
 
@@ -7852,6 +7877,22 @@ pub fn creating_bounds_to_domain(record: jig_client_protocol_wire::v44::Creating
         within: crate::translate::client::bounds_create_to_domain(field_000000, context)?,
         beyond: beyond_to_domain(field_000001, context)?
     })
+}
+
+#[must_use]
+pub fn set_budgets_to_record(value: &jig_client_domain::contract::SetBudgets) -> jig_client_protocol_wire::v44::SetBudgets {
+    let jig_client_domain::contract::SetBudgets { budgets: field_000000 } = value;
+    jig_client_protocol_wire::v44::SetBudgets {
+        budgets: budgets_to_record(field_000000)
+    }
+}
+
+#[must_use]
+pub fn set_budgets_to_domain(record: jig_client_protocol_wire::v44::SetBudgets) -> jig_client_domain::contract::SetBudgets {
+    let jig_client_protocol_wire::v44::SetBudgets { budgets: field_000000 } = record;
+    jig_client_domain::contract::SetBudgets {
+        budgets: budgets_to_domain(field_000000)
+    }
 }
 
 #[must_use]

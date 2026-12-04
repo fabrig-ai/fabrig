@@ -334,6 +334,7 @@ const DIRECT_CALLS: &[&[&str]] = &[
     &["playground", "end", "--key", "end"],
     &["forge", "remove", "3", "--key", "remove"],
     &["deployment", "checkpoint", "--key", "checkpoint"],
+    &["deployment", "budgets", "off", "--key", "budgets"],
     &["forge", "setup", "--key", "new-setup"],
     &["forge", "connect", "github", "--key", "new-github"],
     &["push", "add", "subscription.json", "--key", "push-add"],
@@ -408,6 +409,9 @@ fn direct(argv: &[&str]) {
                     number,
                     c::Outcome::Document(c::DocumentOutcome::RolesSet { project: project_role::PROJECT }),
                 );
+                0
+            } else if parsed.tool == rows::SET_BUDGETS_AT {
+                root.done(number, c::Outcome::BudgetsSet(c::OutcomeBudgetsSet { budgets: c::Budgets::Off }));
                 0
             } else {
                 root.answered(number, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });

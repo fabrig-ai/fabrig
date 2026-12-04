@@ -276,10 +276,17 @@ impl Core {
             return Err(people::Refusal::Limit { which: people::LimitKind::Policy });
         }
         let before = self.authority.policy(project).ok_or(people::Refusal::Unknown)?;
-        if let Some(ceiling) = authority::policy_ceiling(rules, before, policy) {
+        if let Some(ceiling) = authority::policy_ceiling(rules, before, policy, self.counters.deployment.budgets) {
             return Err(ceiling_refusal(ceiling));
         }
-        if authority::policy_refusal(rules, self.authority.limits(), policy).is_some() {
+        if authority::policy_refusal_with_budgets(
+            rules,
+            self.authority.limits(),
+            policy,
+            self.counters.deployment.budgets,
+        )
+        .is_some()
+        {
             return Err(people::Refusal::Authority { proposable: None, lacking: people::Lack::Shape });
         }
         let resize = self.resize(project, before, policy, limits)?;

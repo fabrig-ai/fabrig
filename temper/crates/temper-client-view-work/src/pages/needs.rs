@@ -286,9 +286,10 @@ fn closed_row(
     from_all(b, root, need, w, bindings, times);
     let question = match need {
         temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
-            let asked = ask::bounded(card, w);
+            let budgets = crate::shared::budgets(root);
+            let asked = ask::bounded(card, w, budgets);
             match asked.kind {
-                ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w)),
+                ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w, budgets)),
                 ask::Kind::PersonTask => None,
                 ask::Kind::Question if ask::title_in_from(card) => None,
                 ask::Kind::Words | ask::Kind::Question | ask::Kind::Funds { .. } | ask::Kind::Proposal => {
@@ -427,11 +428,12 @@ fn card_main(
     corner: Option<Corner<'_>>,
 ) {
     let session = root.pages().needs();
-    let mut asked = ask::read(card, w);
+    let budgets = crate::shared::budgets(root);
+    let mut asked = ask::read(card, w, budgets);
     ask::primary_first(&mut asked);
     let group =
         session.findings().group(temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)));
-    let question = ask::question(&asked, w);
+    let question = ask::question(&asked, w, budgets);
     let name = match question.as_deref() {
         Some(line) if !line.is_empty() => line,
         Some(_) | None => &asked.title,
@@ -608,6 +610,7 @@ fn from(
     times: &mut Times,
     linked: bool,
 ) {
+    let budgets = crate::shared::budgets(root);
     let (row, overdue) = match need {
         needs::Need::Card(card) => {
             let row = super::inbox::need_row(root, card.object);
@@ -635,7 +638,7 @@ fn from(
             overdue_text(b, &overdue);
         }
         if let needs::Need::Card(card) = need {
-            let asked = ask::read(card, w);
+            let asked = ask::read(card, w, budgets);
             b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
             if let Some(task) = asked.source {
                 ask::link(b, bindings, &asked.title, Address::Task { task });
@@ -651,8 +654,8 @@ fn from(
     }
     let (title, source, project, when) = match need {
         needs::Need::Card(card) => {
-            let asked = ask::read(card, w);
-            (asked.title, asked.source, card.project, ask::need_when_at(card, row, w, times))
+            let asked = ask::read(card, w, budgets);
+            (asked.title, asked.source, card.project, ask::need_when_at(card, row, w, times, budgets))
         }
         needs::Need::Approval(row) => {
             (row.title.clone(), Some(row.task), Some(row.project), super::approval::when(row, w, times))
@@ -853,11 +856,12 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
     }
     b.open(Role::Slot);
     b.style(look::ASK_CONTEXT);
+    let budgets = crate::shared::budgets(root);
     if let jig_client::contract::ReadValue::Escalation(held) = page {
         crate::cards::specification_words(b, &held.task.spec, w, ask::title_in_from(asked.card));
         match asked.kind {
             ask::Kind::Funds { .. } => {
-                crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, w);
+                crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, w, budgets);
             }
             ask::Kind::Question | ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => {}
         }
@@ -872,7 +876,7 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
     }
     match asked.kind {
         ask::Kind::Proposal => {
-            crate::confirm::facts_at(b, page, w, rows, crate::cards::Place::Inbox);
+            crate::confirm::facts_at(b, page, w, rows, crate::cards::Place::Inbox, budgets);
             if let jig_client::contract::ObjectKey::Proposal(key) = asked.card.object {
                 crate::cards::proposal::owned_approval(b, root, key.number, w);
             }

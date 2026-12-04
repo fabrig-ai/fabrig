@@ -113,6 +113,7 @@ fn fill_named(root: &mut d::Domain, mut out: Queue<Request>, title: &[u8]) {
                     root,
                     watch,
                     c::Delivery::Tasks(Box::new(c::Tasks {
+                        live_tail: None,
                         ended_mark: 0,
                         rows: List::from_boxed(Box::new([line])),
                         more: false,

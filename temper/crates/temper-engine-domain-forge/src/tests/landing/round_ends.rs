@@ -883,7 +883,7 @@ fn a_read_queued_for_room_holds_without_an_answer() {
 }
 
 fn accepted(d: &mut Domain, env: &Env<Limits>, mut out: Queue<Request>) -> Queue<Request> {
-    accept_landings(d, env, &mut out);
+    judge_ready(d, env, &mut out);
     out
 }
 

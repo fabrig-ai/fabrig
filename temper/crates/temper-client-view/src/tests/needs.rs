@@ -290,7 +290,10 @@ fn example_parts_are_in_order_and_choices_keep_their_names_and_acts() {
             panic!("inbox card")
         };
         if card.whole.is_some() {
-            assert_eq!(crate::pages::ask::read(card, &f::words()).short.as_ref(), b"Fix the dropped watch");
+            assert_eq!(
+                crate::pages::ask::read(card, &f::words(), c::Budgets::On).short.as_ref(),
+                b"Fix the dropped watch"
+            );
         }
         let mut view = f::browser_page_view(&root);
         let styles = [
@@ -559,7 +562,7 @@ fn plain_and_cut_words_have_no_choices_or_saw() {
             let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
             let message = card.group == c::InboxGroup::Questions;
             assert_eq!(
-                crate::pages::ask::read(card, &f::words()).short.as_ref(),
+                crate::pages::ask::read(card, &f::words(), c::Budgets::On).short.as_ref(),
                 words.lines().next().unwrap().as_bytes()
             );
             assert_eq!(has(&view, b"This question is cut here."), short);
@@ -1773,7 +1776,7 @@ fn proposal_short_stops_at_sentence_or_first_line_and_batch_uses_heading() {
         else {
             panic!("inbox card")
         };
-        assert_eq!(crate::pages::ask::read(card, &f::words()).short.as_ref(), expected.as_bytes());
+        assert_eq!(crate::pages::ask::read(card, &f::words(), c::Budgets::On).short.as_ref(), expected.as_bytes());
     }
     let mut p = proposal(c::Proposer::Task(9));
     p.reason = words("");
@@ -1813,7 +1816,7 @@ fn a_proposal_s_question_line_leaves_off_a_heading_s_marks() {
         else {
             panic!("inbox card")
         };
-        let asked = crate::pages::ask::read(card, &f::words());
+        let asked = crate::pages::ask::read(card, &f::words(), c::Budgets::On);
         assert_eq!(asked.short.as_ref(), expected.map_or(asked.title.as_ref(), str::as_bytes), "{reason}");
         assert_eq!(styled(&f::browser_page_view(&root), look::FLOW_Q).name.as_deref(), Some(asked.short.as_ref()));
     }
@@ -2043,6 +2046,37 @@ fn funds_use_budget_reason_plain_numbers_and_held_acts() {
 }
 
 #[test]
+fn a_budget_escalation_is_an_ordinary_hold_when_budgets_are_off() {
+    let mut escalation = held(Some(c::HoldCategory::Budget));
+    escalation.task.spec.specification.words = words("first-run-projects\nBoth halves of the store task run.");
+    let mut root = kinds(&[held_row(escalation)]);
+    for (budgets, question, funds) in
+        [(c::Budgets::On, b"31 of 40 used.".as_slice(), true), (c::Budgets::Off, b"This task is held.", false)]
+    {
+        f::set_fixture_budgets(&mut root, budgets);
+        for (view, release) in
+            [(f::page_view(&root), b"Release task".as_slice()), (f::browser_page_view(&root), b"Release")]
+        {
+            assert!(has(&view, question));
+            for fact in [
+                b"31 of 40 used.".as_slice(),
+                b"money past a budget always waits for you.",
+                b"Insufficient activation budget.",
+            ] {
+                assert_eq!(has(&view, fact), funds, "{fact:?}");
+            }
+            assert!(!has(&view, b"The Ready page waits for this decision."));
+            assert!(has(&view, b"Both halves of the store task run."));
+            assert!(f::find(view.tree(), Role::Button, release).is_some());
+            assert!(
+                f::find(view.tree(), Role::Button, b"Leave held").is_some()
+                    || f::find(view.tree(), Role::Disclosure, b"Leave held").is_some()
+            );
+        }
+    }
+}
+
+#[test]
 fn person_spec_and_plain_acts() {
     let person = person();
     let object = c::ObjectKey::PersonTask(person.task.task);
@@ -2089,7 +2123,7 @@ fn mixed_kinds_keep_each_short_and_later_order() {
         else {
             panic!("inbox card")
         };
-        assert_eq!(crate::pages::ask::read(card, &f::words()).short.as_ref(), short.as_bytes());
+        assert_eq!(crate::pages::ask::read(card, &f::words(), c::Budgets::On).short.as_ref(), short.as_bytes());
         let view = f::browser_page_view(&root);
         assert!(!has(&view, b"Next:"));
         act(&mut root, needs::Act::Later { object: row.0 });

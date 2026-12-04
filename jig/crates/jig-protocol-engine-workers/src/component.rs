@@ -288,6 +288,16 @@ impl Component {
                     self.send(now, connection, Some(record), Reply::Drop, out);
                 }
             }
+            Event::OutputBusy { channel, run, attempt, output } => {
+                if let Some(connection) = self.target(channel) {
+                    let record = crate::translate::Down::OutputBusy(wire::v22::OutputBusy {
+                        task: run.raw(),
+                        attempt: attempt.raw(),
+                        number: output,
+                    });
+                    self.send(now, connection, Some(record), Reply::Drop, out);
+                }
+            }
             Event::TurnBusy { channel, run, attempt, turn } => {
                 if let Some(connection) = self.target(channel) {
                     let record = crate::translate::turn_busy(run, attempt, turn);
@@ -396,6 +406,7 @@ impl Component {
                     | jig_domain_host::LinkDown::Relayed { .. }
                     | jig_domain_host::LinkDown::ModelGiven { .. }
                     | jig_domain_host::LinkDown::PartKept { .. }
+                    | jig_domain_host::LinkDown::OutputKept { .. }
                     | jig_domain_host::LinkDown::TurnKept { .. }
                     | jig_domain_host::LinkDown::Acknowledge { .. }
                     | jig_domain_host::LinkDown::Cancel { .. }
@@ -555,6 +566,8 @@ impl Component {
             | crate::translate::Down::ModelGiven(_)
             | crate::translate::Down::PartKept(_)
             | crate::translate::Down::PartBusy(_)
+            | crate::translate::Down::OutputKept(_)
+            | crate::translate::Down::OutputBusy(_)
             | crate::translate::Down::TurnKept(_)
             | crate::translate::Down::TurnBusy(_)
             | crate::translate::Down::Acknowledge(_)

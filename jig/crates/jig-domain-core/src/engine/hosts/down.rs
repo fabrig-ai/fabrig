@@ -22,9 +22,11 @@ pub(crate) enum HostWork {
     TaskTerminalAcknowledged { task: u64, attempt: u64 },
     TaskTurnKept { task: u64, attempt: u64, turn: u32 },
     TaskPartKept { key: PartKey },
+    TaskOutputKept { task: u64, attempt: u64, output: u32 },
     StopRun { task: u64, attempt: u64 },
     CallBusy { to: ReplyTo },
     PartBusy { key: PartKey },
+    OutputBusy { task: u64, attempt: u64, output: u32 },
     Send { channel: Token, down: wire::LinkDown },
     DropAssignment { task: u64 },
 }
@@ -32,13 +34,18 @@ pub(crate) enum HostWork {
 impl HostWork {
     pub(crate) fn is_now(&self) -> bool {
         match self {
-            Self::CallBusy { .. } | Self::PartBusy { .. } | Self::Send { .. } | Self::DropAssignment { .. } => true,
+            Self::CallBusy { .. }
+            | Self::PartBusy { .. }
+            | Self::OutputBusy { .. }
+            | Self::Send { .. }
+            | Self::DropAssignment { .. } => true,
             Self::Assign { .. }
             | Self::Refuse { .. }
             | Self::Relay { .. }
             | Self::TaskTerminalAcknowledged { .. }
             | Self::TaskTurnKept { .. }
             | Self::TaskPartKept { .. }
+            | Self::TaskOutputKept { .. }
             | Self::StopRun { .. } => false,
         }
     }
@@ -181,17 +188,7 @@ fn finish_delegate_moves(core: &Core, output_start: u32, moved: &Set<(u64, u16)>
 fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Work>, out: &mut Queue<Request>) {
     let link = &mut core.hosting.port;
     let (channel, down) = match work {
-        HostWork::Assign { channel, run, attempt } => {
-            let down = if let Some(job) = link.jobs.get(&run.raw()) {
-                assert_eq!(job.attempt, attempt.raw(), "current job assignment fence");
-                Down::AssignJob(job.clone())
-            } else {
-                let assignment = link.runs.remove(&run.raw()).expect("placed claim has an assembled assignment");
-                assert_eq!(assignment.attempt, attempt.raw(), "current run assignment fence");
-                Down::Assign(assignment)
-            };
-            (channel, down)
-        }
+        HostWork::Assign { channel, run, attempt } => (channel, assignment(link, run, attempt)),
         HostWork::Relay { task, attempt, word } => {
             let bytes = skein_lib::length::len_u64(word.words.len());
             super::hold_counted(
@@ -215,6 +212,14 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Work>, out: &m
             super::hold(
                 core,
                 fleet::Event::TurnKept { run: Token::new(task), attempt: Token::new(attempt), turn },
+                out,
+            );
+            return;
+        }
+        HostWork::TaskOutputKept { task, attempt, output } => {
+            super::hold(
+                core,
+                fleet::Event::OutputKept { run: Token::new(task), attempt: Token::new(attempt), output },
                 out,
             );
             return;
@@ -245,6 +250,14 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Work>, out: &m
             }
             return;
         }
+        HostWork::OutputBusy { task, attempt, output } => {
+            pending.push(Work::Fleet(fleet::Event::OutputBusy {
+                run: Token::new(task),
+                attempt: Token::new(attempt),
+                output,
+            }));
+            return;
+        }
         HostWork::PartBusy { key } => {
             pending.push(Work::Fleet(fleet::Event::PartBusy {
                 run: Token::new(key.task),
@@ -266,4 +279,15 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Work>, out: &m
         }
     };
     out.push(Request::Held(Peer::Host(Channel(channel), down)));
+}
+
+fn assignment(link: &mut super::Link, run: Token, attempt: Token) -> Down {
+    if let Some(job) = link.jobs.get(&run.raw()) {
+        assert_eq!(job.attempt, attempt.raw(), "current job assignment fence");
+        Down::AssignJob(job.clone())
+    } else {
+        let assignment = link.runs.remove(&run.raw()).expect("placed claim has an assembled assignment");
+        assert_eq!(assignment.attempt, attempt.raw(), "current run assignment fence");
+        Down::Assign(assignment)
+    }
 }

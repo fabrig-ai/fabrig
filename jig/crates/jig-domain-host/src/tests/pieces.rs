@@ -23,6 +23,7 @@ fn assert_activity(record: LinkUp) {
         | LinkUp::Limited { .. }
         | LinkUp::AccountRefused { .. }
         | LinkUp::Part { .. }
+        | LinkUp::Output { .. }
             | LinkUp::Turn { .. }
         | LinkUp::Call { .. }
         | LinkUp::Model { .. }

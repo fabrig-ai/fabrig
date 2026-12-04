@@ -63,7 +63,7 @@ fn roles_fixture() -> (Host, Duties) {
         usize::try_from(line.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
     );
     line.write(&jig_client_protocol_wire::CEILINGS, &mut writer).unwrap();
-    let tasks = w::Tasks { ended_mark: 0, rows: pieces(&[writer.finish()]), more: false };
+    let tasks = w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[writer.finish()]), more: false };
     let arrived = delivery(&mut host, watched.expect("roles watch"), &w::DeliveryValue::Tasks(tasks));
     duties.asked.extend(admit(&mut host, arrived).asked);
     (host, duties)

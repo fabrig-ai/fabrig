@@ -55,6 +55,8 @@ pub struct Limits {
     pub turns: u32,
     /// Normal retained body bytes per attempt, with the same stopping reserve.
     pub turn_queue_bytes: u64,
+    /// Retained output room per job, not counting one waiting record.
+    pub output_room_bytes: u64,
 }
 
 /// Calls in flight across slots, reserving one delivery per job even when
@@ -71,7 +73,10 @@ pub fn valid_hub(limits: &Limits) -> bool {
     if limits.turns > 0 && (limits.turn_bytes == 0 || limits.turn_queue_bytes < limits.turn_bytes) {
         return false;
     }
-    calls(limits).is_some() && turn_capacity(limits).is_some() && crate::sources::valid(limits)
+    limits.output_room_bytes > 0
+        && calls(limits).is_some()
+        && turn_capacity(limits).is_some()
+        && crate::sources::valid(limits)
 }
 
 fn turn_capacity(limits: &Limits) -> Option<u32> {

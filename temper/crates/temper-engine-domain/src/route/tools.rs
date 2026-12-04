@@ -557,7 +557,7 @@ fn running_start(
     let inputs = super::work::members::inputs(domain);
     let edges = start_work::edges(inputs.connector, task, context.authority.tools, starts)?;
     let count = u32::try_from(edges.len()).expect("bounded start batch");
-    let spend = start_work::spend(inputs.settings, context, count)?;
+    let spend = start_work::spend(inputs.settings, context, count, domain.deployment().budgets)?;
     let mut changes = skein_lib::List::with_capacity(count);
     let mut change_edges = skein_lib::List::with_capacity(count);
     for (start, edge) in starts.iter().zip(&edges) {

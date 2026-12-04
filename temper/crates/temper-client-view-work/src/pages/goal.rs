@@ -45,7 +45,15 @@ pub(crate) fn main(
                         None => None,
                     };
                     let bands = open_bands(root, words.shell);
-                    let state = goal.state(task, ended, !bands.is_empty());
+                    let me = root.pages().me(root.client());
+                    let counts = goal.counts(task, ended);
+                    let state = super::goals::visible_state(
+                        super::budgets(me),
+                        &task.chip,
+                        !bands.is_empty(),
+                        goal.report.is_some(),
+                        counts.total,
+                    );
                     let planning_draft = if state == State::Planning {
                         goal::draft_of(task.spec.specification.words.bytes.bytes()).0
                     } else {
@@ -53,12 +61,13 @@ pub(crate) fn main(
                     };
                     let shown = Page {
                         task,
-                        names: super::goals::Names::dependencies(task, root.pages().me(root.client())),
+                        names: super::goals::Names::dependencies(task, me),
+                        me,
                         report: goal.report.as_ref(),
                         draft: &goal.draft,
                         planning_draft,
-                        chat: goal.requester_chat(root.pages().me(root.client())),
-                        counts: goal.counts(task, ended),
+                        chat: goal.requester_chat(me),
+                        counts,
                         own_branch: goal.holds_branch(),
                         state,
                         reds: &goal.reds,
@@ -102,10 +111,19 @@ pub(crate) fn main(
 
 pub(crate) fn open_bands(root: &Domain, shell: Shell) -> Box<[needs::Need<'_>]> {
     let mut bands = List::uncapped();
+    let budgets = super::budgets(root.pages().me(root.client()));
     if let Some(inbox) = root.pages().inbox() {
         for need in &root.pages().needs().needs(inbox, root.forge().approvals()) {
             match need {
                 needs::Need::Card(card) => {
+                    // Decide from the document, not its display kind: a budget hold can draw as an ordinary hold elsewhere.
+                    if budgets == c::Budgets::Off
+                        && let Some(c::ReadValue::Escalation(held)) = &card.page
+                        && let Some(hold) = &held.task.hold
+                        && hold.reason == c::HoldCategory::Budget
+                    {
+                        continue;
+                    }
                     if card.group != c::InboxGroup::Questions || card.page.is_some() {
                         bands.push(*need).expect("open inbox cards fit");
                     }
@@ -145,7 +163,8 @@ pub(crate) fn band_named(
     first: bool,
     title: Option<&[u8]>,
 ) {
-    let mut asked = if first { ask::read(card, w) } else { ask::bounded(card, w) };
+    let budgets = crate::shared::budgets(root);
+    let mut asked = if first { ask::read(card, w, budgets) } else { ask::bounded(card, w, budgets) };
     let kind = match asked.kind {
         Kind::Funds { .. } => Word::NeedsKindFunds,
         Kind::Words | Kind::Question | Kind::Proposal | Kind::Held | Kind::PersonTask => ask::card_kind(card),
@@ -255,6 +274,7 @@ fn funds_offered(asked: &ask::Asked<'_>) -> bool {
 struct Page<'a> {
     task: &'a c::Task,
     names: super::goals::Names<'a>,
+    me: Option<&'a c::Me>,
     report: Option<&'a Report>,
     draft: &'a (Option<Box<[u8]>>, Option<u64>),
     planning_draft: Option<Box<[u8]>>,
@@ -344,10 +364,12 @@ impl Page<'_> {
                 ))
                 .expect("five meta items");
         }
-        let numbers = self.task.budget.numbers;
-        items
-            .push(words.say(Word::GoalSpent, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]))
-            .expect("five meta items");
+        if super::budgets(self.me) == c::Budgets::On {
+            let numbers = self.task.budget.numbers;
+            items
+                .push(words.say(Word::GoalSpent, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]))
+                .expect("five meta items");
+        }
         items
             .push(words.say(Word::GoalSince, &[Hole::Name(times.say(words, TimeForm::Clock, self.task.made))]))
             .expect("five meta items");

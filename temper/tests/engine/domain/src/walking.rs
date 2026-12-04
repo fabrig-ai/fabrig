@@ -340,9 +340,11 @@ pub fn config(seed: u64) -> engine::Config {
             charter_capabilities: None,
             charter_room: None,
             charter_admission: None,
+            budgets: jig_domain_core::settings::Budgets::On,
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,
+            question_holds: Box::new([]),
 
             hub_turns: HUB_TURNS,
             owners: Box::new([people::InitialOwner {
@@ -1195,7 +1197,9 @@ impl World {
             Delivery::Providers(..)
             | Delivery::WorkerFigures { .. }
             | Delivery::Link { down: host::LinkDown::Grant { .. }, .. } => {}
-            Delivery::PartBusy { .. } => unreachable!("this caller sends no parts"),
+            Delivery::PartBusy { .. } | Delivery::OutputBusy { .. } => {
+                unreachable!("this caller sends no parts or output")
+            }
             Delivery::TurnBusy { turn, .. } => self.turn(turn),
             Delivery::Result { person, task, words } => {
                 if let Err(why) = self.referee.result(&self.store.rows, person, task, &words) {

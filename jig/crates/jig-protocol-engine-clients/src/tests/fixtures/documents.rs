@@ -45,6 +45,7 @@ pub fn frame_two_projects() -> d::Frame {
         projects,
         needs: 7,
         need_counts: jig_domain_people::Needs { questions: 7, proposals: 7, escalations: 7, person_tasks: 7, words: 0 },
+        budgets: jig_domain_core_vocabulary::settings::Budgets::On,
         updates: d::Count::Known(7),
         results_seen: 7,
         retention: Duration::from_nanos(19),

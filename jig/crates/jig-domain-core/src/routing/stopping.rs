@@ -213,6 +213,7 @@ pub(super) fn gate_work(core: &Core, work: Work) -> Result<Work, Queue<Output>> 
         work @ (Work::People(_)
         | Work::Fleet(_)
         | Work::Tasks(_)
+        | Work::RecheckBudgetsOff
         | Work::Account(_)
         | Work::Notes(_)
         | Work::EffectStart { .. }
@@ -254,7 +255,7 @@ fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> 
             set.revision,
             crate::ProjectChartersFault::Stopping,
         )),
-        In::Stopping | In::StartRecurring { .. } | In::Period { .. } => Err(empty()),
+        In::Stopping | In::StartRecurring { .. } | In::Period { .. } | In::ReleaseQuestion { .. } => Err(empty()),
         input @ (In::Settling
         | In::Act { .. }
         | In::PersonTask { .. }
@@ -282,6 +283,7 @@ fn people_gate(event: people::Event) -> Result<people::Event, Queue<Output>> {
         | people::Event::ApplyRoles { .. }
         | people::Event::SignedIn { .. }
         | people::Event::Roles { .. }
+        | people::Event::BudgetsUnchanged { .. }
         | people::Event::Decided { .. }
         | people::Event::Restore { .. }) => Ok(event),
     }

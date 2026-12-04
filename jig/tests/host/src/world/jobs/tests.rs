@@ -5,8 +5,10 @@ use crate::world::{Arrival, Engine, Limits, Parent, Settings, engine, parent};
 use host::{JobAssignment, JobEnd, JobEnding, JobFailure, JobInvalid, JobRefusal};
 use jig_domain_host::{LinkDown, Reason};
 use jig_domain_link::{Form, Grant, Scheme};
-use jig_domain_link::{JobBound, JobKind, Phase};
-use skein_lib::Duration;
+use jig_domain_link::{
+    JobBound, JobKind, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputPart, OutputPipe, OutputRun, Phase,
+};
+use skein_lib::{Duration, Wall};
 
 const RUN: Token = Token::new(900);
 const ATTEMPT: Token = Token::new(901);
@@ -255,4 +257,73 @@ fn a_seeded_world_mixes_a_run_and_a_job_and_replays() {
     assert_eq!(first.stats().peak, 2);
     assert_eq!(first.engine.tally().assignments, 1);
     assert!(matches!(result(&first), JobEnding::Finished { .. }));
+}
+
+fn printing_job(local_receipts: bool) -> World {
+    const PROCESS: u32 = 1;
+    const BYTES: &[u8] = b"printed words";
+    let length = u32::try_from(BYTES.len()).expect("chunk length");
+    let mut w = world(17);
+    w.link_keeps_output_locally = local_receipts;
+    w.parent.job_output.extend([
+        (PROCESS, 0, OutputPart::Begin(OutputBegin { label: b"job".as_slice().into(), started: Wall::EPOCH })),
+        (
+            PROCESS,
+            0,
+            OutputPart::Chunk(OutputChunk {
+                bytes: BYTES.into(),
+                runs: Box::new([OutputRun { pipe: OutputPipe::Stdout, length }]),
+            }),
+        ),
+        (
+            PROCESS,
+            u64::from(length),
+            OutputPart::End(OutputEnd {
+                ending: OutputEnding::Exited { code: 0 },
+                ended: Wall::EPOCH,
+                read: u64::from(length),
+                dropped: 0,
+            }),
+        ),
+    ]);
+    assign(&mut w, assignment());
+    w
+}
+
+fn output_seen(world: &World) -> &[u32] {
+    world.job_output_seen.get(&(RUN, ATTEMPT)).map_or(&[], Vec::as_slice)
+}
+
+fn keep_output(world: &mut World, number: u32) {
+    send(world, Event::Down(LinkDown::OutputKept { run: RUN, attempt: ATTEMPT, output: number }));
+}
+
+#[test]
+fn a_redial_replays_unkept_output_before_the_job_answers() {
+    let mut w = printing_job(false);
+    advance(&mut w, |w| {
+        w.admitted.get(&(RUN, ATTEMPT)).is_some_and(|owner| w.parent.settled(*owner)) && output_seen(w) == [1, 2, 3]
+    });
+    keep_output(&mut w, 1);
+    send(&mut w, Event::LinkLost);
+    let hello = w.job_opened();
+    send(&mut w, hello);
+    advance(&mut w, |w| !w.has_work_now() && w.wire.next_time().is_none());
+    assert_eq!(output_seen(&w), [1, 2, 3, 2, 3]);
+    assert!(!w.job_answers.contains_key(&(RUN, ATTEMPT)));
+    let owner = w.admitted[&(RUN, ATTEMPT)];
+    assert_eq!(w.host.hosting(owner).expect("job still hosted").phase, Phase::Ending);
+
+    keep_output(&mut w, 3);
+    w.run(ITERATIONS);
+    assert!(matches!(result(&w), JobEnding::Finished { .. }));
+}
+
+#[test]
+fn a_link_without_output_settles_each_record_locally() {
+    let mut w = printing_job(true);
+    w.run(ITERATIONS);
+    assert!(matches!(result(&w), JobEnding::Finished { .. }));
+    assert_eq!(output_seen(&w), []);
+    assert!(w.trace().iter().any(|line| line.contains("OutputKept") && line.contains("output: 3")));
 }

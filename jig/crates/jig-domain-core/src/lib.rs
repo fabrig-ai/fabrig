@@ -106,8 +106,8 @@ pub use crate::{
     start::{Census, HeldLimit, Linked, ReadResults, Restore, RestoreRange, restore_cursor},
     stored::{
         CallKey, CallPart, CallRecord, CallRefusal, CallReplay, CoreKey, CoreRecord, CurrentWindow,
-        EscalationDecisionRecord, Key, Made, MessagePass, PartKey, PartRecord, ProposalDecisionRecord, Record,
-        RefusalContext, Restored, RunProof, TerminalRecord, TurnProof, TurnRecord,
+        EscalationDecisionRecord, Key, Made, MessagePass, OutputProof, OutputRecord, PartKey, PartRecord,
+        ProposalDecisionRecord, Record, RefusalContext, Restored, RunProof, TerminalRecord, TurnProof, TurnRecord,
     },
     translate::{
         authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority,
@@ -126,9 +126,9 @@ use vocabulary::{CoreEvent, Output};
 
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,
-    PartFailure, PartInputs, PartsAsk, RECURRING, ReportRefusal, Reported, ReportedBound, RowPart, RunSources,
-    SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject, Waits, accounts,
-    authority, brief, fleet, notes, people, tasks, views,
+    PartFailure, PartInputs, PartsAsk, QuestionHold, RECURRING, ReportRefusal, Reported, ReportedBound, RowPart,
+    RunSources, SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject, Waits,
+    accounts, authority, brief, fleet, notes, people, tasks, views,
 };
 
 /// The engine's children, routing and durable live state (domain/engine/README.md,
@@ -312,7 +312,7 @@ impl Core {
             effects: effects::Effects::new(limits),
             watches: reads::watches::Watches::new(limits),
             hosting: engine::hosts::State::new(limits),
-            counters: Counters::bootstrap(config.deployment),
+            counters: Counters::bootstrap(config.deployment, config.budgets),
             loads: loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks),
             flights: flight::Flights::new(limits),
             projects: Projects::new(limits),
@@ -360,6 +360,7 @@ impl Core {
             settings,
             config: configured,
         };
+        core.tell_budgets();
         declarations::install(&mut core.tasks, &limits.tasks, core.config.declarations());
         Ok(core)
     }

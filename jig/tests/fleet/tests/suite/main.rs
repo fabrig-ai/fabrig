@@ -6,6 +6,7 @@ mod jobs;
 mod memory;
 mod models;
 mod notices;
+mod output;
 mod ownership_capacity;
 mod program_sources;
 mod reads;

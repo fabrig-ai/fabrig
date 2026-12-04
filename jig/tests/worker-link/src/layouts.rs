@@ -62,7 +62,9 @@ fn derived(profile: Profile) -> &'static Texts {
         let frames = match profile {
             Profile::Derived => frames,
             Profile::MissingKinds => {
-                edit(&edit(&edit(&frames, ", part: Part", ""), ", part_busy: PartBusy", ""), ", guides: Guides", "")
+                let frames = edit(&edit(&frames, ", part: Part", ""), ", part_busy: PartBusy", "");
+                let frames = edit(&edit(&frames, ", guides: Guides", ""), ", output: Output", "");
+                edit(&frames, ", output_kept: OutputKept, output_busy: OutputBusy", "")
             }
             Profile::Written => unreachable!("written profiles use both real codecs"),
         };

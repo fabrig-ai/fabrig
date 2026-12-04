@@ -33,7 +33,8 @@ AreaRow: ceilings encoded=568 decoded=544; at_most(3) encoded=34 decoded=9
 AreaTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Asked: ceilings encoded=1428 decoded=1432; at_most(3) encoded=101 decoded=69
 Attend: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-Attention: ceilings encoded=526 decoded=512; at_most(3) encoded=24 decoded=3
+Attention: ceilings encoded=20814 decoded=21800; at_most(3) encoded=35 decoded=97
+AttentionClose: ceilings encoded=20813 decoded=21760; at_most(3) encoded=34 decoded=57
 AttentionFailed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AttentionForgeHeld: ceilings encoded=525 decoded=512; at_most(3) encoded=16 decoded=3
 AttentionHeld: ceilings encoded=276 decoded=256; at_most(3) encoded=23 decoded=3
@@ -52,12 +53,12 @@ Card: ceilings encoded=1289 decoded=1368; at_most(3) encoded=68 decoded=123
 CatchingUp: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 ChangeFrom: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
 ChangePanel: ceilings encoded=84401705 decoded=84699136; at_most(3) encoded=1201 decoded=1224
-ChangePart: ceilings encoded=529 decoded=512; at_most(3) encoded=27 decoded=3
+ChangePart: ceilings encoded=20817 decoded=21800; at_most(3) encoded=38 decoded=97
 ChangeSubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ChangeWait: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ChangesAttending: ceilings encoded=802 decoded=768; at_most(3) encoded=47 decoded=6
+ChangesAttending: ceilings encoded=21090 decoded=22056; at_most(3) encoded=58 decoded=100
 ChangesLanded: ceilings encoded=3592 decoded=3584; at_most(3) encoded=276 decoded=213
-ChangesPanel: ceilings encoded=1510183 decoded=1578496; at_most(3) encoded=3044 decoded=4509
+ChangesPanel: ceilings encoded=2159399 decoded=2259712; at_most(3) encoded=3077 decoded=4791
 ChangesQueue: ceilings encoded=39173 decoded=40704; at_most(3) encoded=391 decoded=414
 ChangesQueued: ceilings encoded=1092 decoded=1024; at_most(3) encoded=80 decoded=12
 ChangesSigned: ceilings encoded=309 decoded=256; at_most(3) encoded=56 decoded=3
@@ -80,6 +81,7 @@ ClassAct: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ClassItem: ceilings encoded=165 decoded=152; at_most(3) encoded=19 decoded=6
 ClassSubject: ceilings encoded=38 decoded=32; at_most(3) encoded=9 decoded=3
 Cleared: ceilings encoded=262309 decoded=262656; at_most(3) encoded=58 decoded=57
+CloseFailures: ceilings encoded=20812 decoded=21760; at_most(3) encoded=33 decoded=57
 Combined: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Connect: ceilings encoded=10855 decoded=10814; at_most(3) encoded=65 decoded=24
 ConnectRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
@@ -251,7 +253,7 @@ GitHubApp: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 GitHubManifest: ceilings encoded=517 decoded=512; at_most(3) encoded=8 decoded=3
 GoalClosing: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 GoalFrom: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
-GoalPart: ceilings encoded=1065 decoded=1024; at_most(3) encoded=54 decoded=6
+GoalPart: ceilings encoded=21353 decoded=22312; at_most(3) encoded=65 decoded=100
 GoalReport: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 GroupFailed: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 HandFinding: ceilings encoded=248 decoded=232; at_most(3) encoded=22 decoded=6
@@ -411,7 +413,7 @@ MilestoneAnswer: ceilings encoded=73 decoded=0; at_most(3) encoded=73 decoded=0
 MilestoneGoal: ceilings encoded=16905 decoded=16896; at_most(3) encoded=15 decoded=6
 MilestoneLanding: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
 MilestoneLiveGoals: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-MilestonePart: ceilings encoded=271098 decoded=271360; at_most(3) encoded=161 decoded=117
+MilestonePart: ceilings encoded=291386 decoded=292648; at_most(3) encoded=172 decoded=211
 MilestoneRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 MilestoneResult: ceilings encoded=71 decoded=0; at_most(3) encoded=71 decoded=0
 MilestoneTotals: ceilings encoded=70 decoded=0; at_most(3) encoded=70 decoded=0

@@ -2,6 +2,7 @@
 use super::{Bindings, Shell, TimeForm, Times, Word, Words, look};
 use crate::accounts::words::join;
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_lib::{Decimal, List, Wall, bytes::copy_of};
 use skein_ui::{Builder, Fraction, Role, Run, phrases::Hole};
 use temper_client_domain::{
@@ -16,6 +17,7 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::v1::LandingStep;
 
+#[expect(clippy::too_many_arguments, reason = "the tiles read their own counts and the live budgets switch")]
 pub(super) fn draw(
     b: &mut Builder,
     w: &Words,
@@ -24,12 +26,13 @@ pub(super) fn draw(
     status: &Status,
     facts: Tiles,
     times: &mut Times,
+    budgets: Budgets,
 ) {
     b.open(Role::Slot);
     b.style(look::HOME_TILES);
 
-    work(b, w, bindings, project, facts.work);
-    tasks(b, w, bindings, project, facts.running, facts.running_too_large);
+    work(b, w, bindings, project, facts.work, budgets);
+    tasks(b, w, bindings, project, facts.running, facts.running_too_large, budgets);
 
     let status_too_large = match status {
         Status::TooLarge(refused) => Some(*refused),
@@ -56,7 +59,7 @@ pub(super) fn draw(
                 };
                 queue.add(words, LineLook::Branch { red: false, clip });
             } else {
-                queue.line(w.say(Word::ChangesNothingLanded, &[]));
+                queue.add(w.say(Word::ChangesNothingLanded, &[]), LineLook::Branch { red: false, clip: false });
             }
         }
     }
@@ -66,7 +69,9 @@ pub(super) fn draw(
     if let Some(today) = facts.today {
         landed.number(u64::from(today.count));
         if let Some(read) = &today.read {
-            landed.line(w.say(Word::HomeTileSinceRead, &[Hole::Number(u64::from(read.since))]));
+            landed.add(w.say(Word::HomeTileSinceRead, &[Hole::Number(u64::from(read.since))]), LineLook::Caption);
+        } else if w.shell == Shell::Browser {
+            landed.add(Box::default(), LineLook::Caption);
         }
         times.next = [times.next, today.midnight].into_iter().flatten().min();
         if w.shell == Shell::Browser {
@@ -83,6 +88,7 @@ fn work(
     bindings: &mut Bindings,
     project: u32,
     counts: Result<Option<WorkTile>, jig_client::TooLarge>,
+    budgets: Budgets,
 ) {
     let mut tile = Tile::new(w, Word::RailWork, Address::Work { project, filter: WorkFilter::All });
     let refused = match counts {
@@ -90,7 +96,7 @@ fn work(
             tile.number(u64::from(counts.count));
             tile.work_signal = counts.signal;
             for row in &counts.rows {
-                let (name, hint, style) = work_look(row.state);
+                let (name, hint, style) = work_look(row.state, budgets);
                 tile.add(
                     w.say(
                         Word::HomeTileNamedCount,
@@ -116,8 +122,14 @@ fn work(
     tile.draw(b, w, bindings, refused);
 }
 
-fn work_look(state: WorkState) -> (Word, Word, skein_ui::Style) {
+fn work_look(state: WorkState, budgets: Budgets) -> (Word, Word, skein_ui::Style) {
     match state {
+        WorkState::NeedsYou if budgets == Budgets::Off => {
+            (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitleWithoutFunds, look::HOME_TILE_WORK_SIGNAL)
+        }
+        WorkState::Stuck if budgets == Budgets::Off => {
+            (Word::HomeWorkStuck, Word::HomeWorkStuckTitleWithoutBudgets, look::HOME_TILE_WORK_SIGNAL)
+        }
         WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle, look::HOME_TILE_WORK_SIGNAL),
@@ -137,13 +149,14 @@ fn tasks(
     project: u32,
     counts: Option<Running>,
     refused: Option<jig_client::TooLarge>,
+    budgets: Budgets,
 ) {
     let mut tile = Tile::new(w, Word::HomeTasks, Address::Tasks { project, task: None });
     if refused.is_none()
         && let Some(counts) = counts
     {
         tile.number(counts.count);
-        tile.tasks = Some(Tasks::new(w, &counts));
+        tile.tasks = Some(Tasks::new(w, &counts, budgets));
         for row in counts.names.into_boxed() {
             let name = row.name;
             tile.add(
@@ -184,13 +197,15 @@ impl FootCell {
 }
 
 impl Tasks {
-    fn new(w: &Words, counts: &Running) -> Self {
+    fn new(w: &Words, counts: &Running, budgets: Budgets) -> Self {
+        let stuck =
+            if budgets == Budgets::On { Word::HomeTileStuckTitle } else { Word::HomeTileStuckTitleWithoutBudgets };
         let cells = [
             phase(counts.idle, Word::HomeTileIdle, Word::HomeTileIdleTitle, look::HOME_TILE_TASK_IDLE),
             phase(counts.queued, Word::HomeTileQueued, Word::HomeTileQueuedTitle, look::HOME_TILE_TASK_QUEUED),
             phase(counts.waiting, Word::HomeTileTaskWaiting, Word::HomeTileWaitingTitle, look::HOME_TILE_TASK_WAITING),
             phase(counts.closing, Word::HomeTileClosing, Word::HomeTileClosingTitle, look::HOME_TILE_TASK_CLOSING),
-            phase(counts.stuck, Word::HomeTileStuck, Word::HomeTileStuckTitle, look::HOME_TILE_TASK_STUCK),
+            phase(counts.stuck, Word::HomeTileStuck, stuck, look::HOME_TILE_TASK_STUCK),
             phase(counts.paused, Word::HomeTilePaused, Word::HomeTilePausedTitle, look::HOME_TILE_TASK_PAUSED),
         ];
         let mut not_running = 0_u64;
@@ -310,17 +325,17 @@ fn landing_step(tile: &mut Tile, w: &Words, step: LandingStep, since: Option<Wal
     tile.add(line, look);
 }
 
-// A wide cut has five rows; the browser can hold the sixth, narrow overflow row.
-const RUNNING_LINES: u32 = 6;
-// Seven wide lines, plus the narrow overflow alternative.
-const WORK_LINES: u32 = 8;
+// Four wide rows, plus the narrow overflow alternative.
+const RUNNING_LINES: u32 = 5;
+// Six wide rows, plus the narrow overflow alternative.
+const WORK_LINES: u32 = 7;
 
 struct Tile {
     address: Address,
     label: Box<[u8]>,
     number: Box<[u8]>,
     lines: List<Line>,
-    lines_style: Option<skein_ui::Style>,
+    lines_style: skein_ui::Style,
     landed: bool,
     work_signal: bool,
     tasks: Option<Tasks>,
@@ -338,6 +353,7 @@ enum LineLook {
     Plain,
     Signal,
     Branch { red: bool, clip: bool },
+    Caption,
     Name { mark: u8, faded: bool, wide_only: bool },
     Work { title: Word, style: skein_ui::Style, faded: bool, wide_only: bool },
     Phase { slot: skein_ui::Style, faded: bool },
@@ -348,13 +364,13 @@ enum LineLook {
 impl Tile {
     fn new(w: &Words, word: Word, address: Address) -> Self {
         let (slots, lines_style) = if word == Word::HomeTasks {
-            (RUNNING_LINES, Some(look::HOME_TILE_RUNNING))
+            (RUNNING_LINES, look::HOME_TILE_RUNNING)
         } else if word == Word::RailWork {
-            (WORK_LINES, None)
+            (WORK_LINES, look::HOME_TILE_WORK_LINES)
         } else if word == Word::HomeLandingQueue {
-            (4, Some(look::HOME_TILE_FOOT))
+            (4, look::HOME_TILE_FOOT)
         } else {
-            (3, Some(look::HOME_TILE_FOOT))
+            (3, look::HOME_TILE_FOOT)
         };
         Self {
             address,
@@ -416,9 +432,7 @@ impl Tile {
         }
         b.close();
         b.open(Role::Slot);
-        if let Some(style) = self.lines_style {
-            b.style(style);
-        }
+        b.style(self.lines_style);
         if let Some(today) = &self.hours {
             hours(b, w, today);
         }
@@ -465,6 +479,7 @@ fn browser_line(b: &mut Builder, words: &[u8], line: LineLook, title: Option<&[u
         LineLook::Plain => {}
         LineLook::Signal => b.style(look::HOME_TILE_RED),
         LineLook::Branch { red, clip } => {
+            b.style(look::HOME_TILE_BRANCH);
             if red {
                 b.style(look::HOME_TILE_RED);
             }
@@ -472,6 +487,7 @@ fn browser_line(b: &mut Builder, words: &[u8], line: LineLook, title: Option<&[u
                 b.style(look::HOME_TILE_BRANCH_CLIP);
             }
         }
+        LineLook::Caption => b.style(look::HOME_TILE_CAPTION),
         LineLook::Name { mark, faded, wide_only } => {
             b.style(look::HOME_TILE_KIND);
             if let Some(index) = mark.checked_sub(1)
@@ -508,7 +524,9 @@ fn browser_line(b: &mut Builder, words: &[u8], line: LineLook, title: Option<&[u
     if let Some(title) = title {
         b.hint(title);
     }
-    b.run(Run::Plain, words);
+    if !words.is_empty() {
+        b.run(Run::Plain, words);
+    }
     b.close();
 }
 

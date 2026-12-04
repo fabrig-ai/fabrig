@@ -115,6 +115,7 @@ pub fn me_document(needs: u32) -> jig_domain_core::documents::Document {
         projects: List::with_capacity(0),
         needs,
         need_counts: jig_domain_people::Needs { questions: 7, proposals: 7, escalations: 7, person_tasks: 7, words: 0 },
+        budgets: jig_domain_core::settings::Budgets::On,
         updates: d::Count::Known(7),
         results_seen: 7,
         retention: Duration::from_nanos(19),

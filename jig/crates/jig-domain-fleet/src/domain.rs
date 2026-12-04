@@ -624,20 +624,23 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             attempt::start_job(domain, env, reply_to, attempt::Names { run, attempt }, workstream, (job, adopt), out);
         }
         Event::Inbound { run, attempt, message } => call::inbound(domain, run, attempt, message, out),
-        Event::Adopt { reply_to, run, attempt, kept, kept_part, kind, worked, holds, grants, worker } => match kind {
-            HostKind::Engine => {
-                if worked {
-                    out.push(Request::Lost { to: reply_to, run, attempt });
-                } else {
-                    out.push(Request::NotStarted { to: reply_to, run, attempt });
+        Event::Adopt { reply_to, run, attempt, kept, kept_part, kept_output, kind, worked, holds, grants, worker } => {
+            match kind {
+                HostKind::Engine => {
+                    if worked {
+                        out.push(Request::Lost { to: reply_to, run, attempt });
+                    } else {
+                        out.push(Request::NotStarted { to: reply_to, run, attempt });
+                    }
+                }
+                HostKind::Worker => {
+                    if attempt::adopt(domain, env, reply_to, run, attempt, (kept, kept_part, kept_output, worker), out)
+                    {
+                        crate::grants::keep(domain, env, run, attempt, &holds, &grants, out);
+                    }
                 }
             }
-            HostKind::Worker => {
-                if attempt::adopt(domain, env, reply_to, run, attempt, (kept, kept_part, worker), out) {
-                    crate::grants::keep(domain, env, run, attempt, &holds, &grants, out);
-                }
-            }
-        },
+        }
         Event::Cross { reply_to, run, attempt, worked, worker } => {
             attempt::cross(domain, env, reply_to, run, attempt, (worked, worker), out);
         }
@@ -689,6 +692,11 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::Answer { channel, run, attempt, answer, terminal } => {
             attempt::answer(domain, channel, run, attempt, answer, terminal, out);
         }
+        Event::Output { channel, run, attempt, output } => {
+            turn::received(domain, channel, run, attempt, turn::Piece::Output(output), out);
+        }
+        Event::OutputKept { run, attempt, output } => turn::kept(domain, turn::Kind::Output, run, attempt, output, out),
+        Event::OutputBusy { run, attempt, output } => turn::busy(domain, turn::Kind::Output, run, attempt, output, out),
         Event::Part { channel, run, attempt, part } => {
             turn::received(domain, channel, run, attempt, turn::Piece::Part(part), out);
         }

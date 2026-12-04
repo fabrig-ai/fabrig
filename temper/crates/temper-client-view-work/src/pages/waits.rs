@@ -134,7 +134,8 @@ fn draw_row(
         Some(deployment) => deployment.owned,
         None => false,
     };
-    b.text(Run::Plain, &words.wait(&row.wait, times, reader, members, on_box, true));
+    let budgets = super::budgets(root.pages().me(root.client()));
+    b.text(Run::Plain, &words.wait(&row.wait, times, reader, members, (on_box, budgets), true));
     b.text(Run::Plain, &separator);
     let kind = row.wait.kind;
     let filter = WaitsFilter { kind: Some(kind), ..WaitsFilter::ALL };

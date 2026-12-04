@@ -75,7 +75,7 @@ pub(super) fn world(name: &str) -> Domain {
                 deliver(
                     &mut root,
                     watch,
-                    c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false })),
+                    c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
                     &mut out,
                 );
             }
@@ -355,7 +355,7 @@ fn sams_tasks() -> c::Tasks {
     task.requester = c::Requester::Person(SAM);
     task.waits_on =
         c::WaitsOn::Party { whom: c::Whom::Person(SAM), entries: 1, task: SAM_CHAT, kind: c::WaitedFor::Question };
-    c::Tasks { ended_mark: 0, rows: List::from_boxed(Box::new([super::task_line(task)])), more: false }
+    c::Tasks { live_tail: None, ended_mark: 0, rows: List::from_boxed(Box::new([super::task_line(task)])), more: false }
 }
 
 fn approvals(alone: bool) -> w::Approvals {

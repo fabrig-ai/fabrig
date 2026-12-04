@@ -115,7 +115,9 @@ record OutputSignalled { signal: u8 }
   stream order, then its end; a task's processes' records may lie
   between one another's, each process's in its own order.
 - **The core's vocabulary** names them as the codec does, a type per
-  declaration (`jig_domain_core_vocabulary`): `OutputRecord { attempt,
+  declaration (`jig_domain_core_vocabulary`), each but `OutputRecord`
+  declared in `jig-domain-link`, which the channel's records carry too
+  (`../channel/output.md`, 2): `OutputRecord { attempt,
   process, at, part }`; `OutputPart` with `Begin(OutputBegin)`,
   `Chunk(OutputChunk)`, `Gap(OutputGap)` and `End(OutputEnd)`;
   `OutputBegin { label, started }`; `OutputChunk { bytes, runs }`;
@@ -170,7 +172,7 @@ pub enum CommitCheck {
   another offset than its `length`; a chunk with no bytes, a run of
   length 0, or runs whose lengths don't add up to its bytes'; a gap of
   0. The engine keeps only what lands at a process's committed length
-  (temper's `draft/hook-output.md`, 4.2), so it never writes one.
+  (`../channel/output.md`, 5), so it never writes one.
 - **Refused while switching:** an output record during a rehearsal or
   while an upgrade's switch is pending fails `Check(Switching)`, as a
   turn does (`commits.md`, section 1).

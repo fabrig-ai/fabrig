@@ -7,6 +7,7 @@ use skein_lib::Duration;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Link {
     pub chunk: u32,
+    pub output_chunk_bytes: u32,
     pub name: u32,
     pub secret: u32,
     pub names: u32,
@@ -48,6 +49,14 @@ pub struct Limits {
     pub clients: jig_protocol_engine_clients::Limits,
     pub clients_http: jig_protocol_engine_clients_http::Limits,
 }
+impl Limits {
+    /// A job's output room as counted by the channel caps (protocol/channel/output.md, 4).
+    #[must_use]
+    pub fn link_output_room(&self) -> Option<u32> {
+        u32::try_from(self.hub.output_room_bytes).ok()
+    }
+}
+
 /// Jig's one stock of consistent limits (protocol/limits.md, the stock).
 #[must_use]
 pub fn stock() -> Limits {

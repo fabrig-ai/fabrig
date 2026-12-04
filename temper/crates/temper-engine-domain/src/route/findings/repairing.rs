@@ -84,13 +84,14 @@ pub(super) fn repair(
     if act.answered.is_none() {
         domain.forge.check_repair_cap(project, repairs.goals)?;
     }
-    member.delegate = match work::repair::funded(member.delegate, context) {
+    let budgets = domain.deployment().budgets;
+    member.delegate = match work::repair::funded(member.delegate, context, budgets) {
         Ok(delegate) => delegate,
         Err(why) => return Err(FindingRefusal::Words(why)),
     };
     let left = funds_left(context.numbers);
     let budget = member.delegate.authority.budget.spend;
-    if left < budget {
+    if budgets == jig_domain_contract::settings::Budgets::On && left < budget {
         return Err(words(&[
             b"the triager's period has ",
             Decimal::of(left).as_bytes(),
@@ -200,7 +201,7 @@ pub(in crate::route) fn seeded(
     ) else {
         return Err(refused(tasks::Refusal::Holds));
     };
-    let made = match seed.work(triager, &context, delegate, symbols, holdings, env.wall) {
+    let made = match seed.work(triager, &context, delegate, symbols, holdings, env.wall, domain.deployment().budgets) {
         Ok(made) => made,
         Err(why) => return Err(refused(why)),
     };

@@ -72,6 +72,7 @@ impl World {
                         self.pending.push(Up::Watched {
                             watch: *watch,
                             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                                live_tail: None,
                                 ended_mark: 0,
                                 rows: List::with_capacity(0),
                                 more: false,
@@ -1152,6 +1153,7 @@ fn frame(projects: u32) -> c::Me {
         redirect_bytes: 256,
         words_bytes: 512,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: jig_client::contract::Budgets::On,
         party: c::MeParty { number: 1, kind: c::PartyKind::Person, login: text(b"person"), name: text(b"Person") },
         projects: List::from_boxed(projects.into_boxed_slice()),
         needs: c::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },

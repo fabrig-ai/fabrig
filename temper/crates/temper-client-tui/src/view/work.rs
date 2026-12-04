@@ -32,7 +32,7 @@ pub(crate) fn running(root: &Domain) -> Running {
         None => None,
     };
     let rows = match home {
-        Some(tasks) => tasks.rows.len(),
+        Some(tasks) => tasks.len(),
         None => 0,
     };
     let capacity = rows.checked_add(1).expect("read rows and one open chat fit");
@@ -50,7 +50,7 @@ pub(crate) fn running(root: &Domain) -> Running {
     let open_works = found.count > 0;
     let mut newest = None;
     if let Some(tasks) = home {
-        for line in &tasks.rows {
+        for line in tasks {
             if line.project != project || !seen.insert(line.chip.task).expect("one entry per read row") {
                 continue;
             }

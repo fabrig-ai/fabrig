@@ -261,6 +261,7 @@ fn me_prints_the_live_frame() {
     use jig_client::contract as c;
     use skein_lib::List;
     let mut me = fixtures::chat_me(fixtures::CHAT_BUDGET);
+    me.budgets = c::Budgets::Off;
     let project = me.projects.get_mut(0).expect("project");
     project.creating = None;
     let ask = project.templates.get(0).expect("Ask temper").clone();

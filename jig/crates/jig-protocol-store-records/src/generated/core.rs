@@ -1624,8 +1624,24 @@ pub fn wait_kind_to_domain(record: crate::core_v6::WaitKind) -> jig_domain_core_
 }
 
 #[must_use]
+pub fn budgets_to_record(value: &jig_domain_core_vocabulary::settings::Budgets) -> crate::core_v6::Budgets {
+    match value {
+        jig_domain_core_vocabulary::settings::Budgets::On => crate::core_v6::Budgets::On,
+        jig_domain_core_vocabulary::settings::Budgets::Off => crate::core_v6::Budgets::Off,
+    }
+}
+
+#[must_use]
+pub fn budgets_to_domain(record: crate::core_v6::Budgets) -> jig_domain_core_vocabulary::settings::Budgets {
+    match record {
+        crate::core_v6::Budgets::On => jig_domain_core_vocabulary::settings::Budgets::On,
+        crate::core_v6::Budgets::Off => jig_domain_core_vocabulary::settings::Budgets::Off,
+    }
+}
+
+#[must_use]
 pub fn deployment_to_record(value: &jig_domain_core_vocabulary::Deployment) -> crate::core_v6::Deployment {
-    let jig_domain_core_vocabulary::Deployment { id: field_000000, tasks: field_000001, people: field_000002, sign_ins: field_000003, messages: field_000004, runs: field_000005, calls: field_000006, connector_rows: field_000007, applications: field_000008, commits: field_000009, projects: field_000010, restart_wait_ms: field_000011, wait_floors: field_000012 } = value;
+    let jig_domain_core_vocabulary::Deployment { id: field_000000, tasks: field_000001, people: field_000002, sign_ins: field_000003, messages: field_000004, runs: field_000005, calls: field_000006, connector_rows: field_000007, applications: field_000008, commits: field_000009, projects: field_000010, restart_wait_ms: field_000011, wait_floors: field_000012, budgets: field_000013 } = value;
     crate::core_v6::Deployment {
         id: *field_000000,
         tasks: *field_000001,
@@ -1651,12 +1667,13 @@ pub fn deployment_to_record(value: &jig_domain_core_vocabulary::Deployment) -> c
                 Some(converted)
             }
             None => None,
-        }
+        },
+        budgets: budgets_to_record(field_000013)
     }
 }
 
 pub fn deployment_to_domain(record: crate::core_v6::Deployment) -> Result<jig_domain_core_vocabulary::Deployment, crate::core_v6::Problem> {
-    let crate::core_v6::Deployment { id: field_000000, tasks: field_000001, people: field_000002, sign_ins: field_000003, messages: field_000004, runs: field_000005, calls: field_000006, connector_rows: field_000007, applications: field_000008, commits: field_000009, projects: field_000010, restart_wait_ms: field_000011, wait_floors: field_000012 } = record;
+    let crate::core_v6::Deployment { id: field_000000, tasks: field_000001, people: field_000002, sign_ins: field_000003, messages: field_000004, runs: field_000005, calls: field_000006, connector_rows: field_000007, applications: field_000008, commits: field_000009, projects: field_000010, restart_wait_ms: field_000011, wait_floors: field_000012, budgets: field_000013 } = record;
     Ok(jig_domain_core_vocabulary::Deployment {
         id: field_000000,
         tasks: field_000001,
@@ -1682,7 +1699,8 @@ pub fn deployment_to_domain(record: crate::core_v6::Deployment) -> Result<jig_do
                 Some(converted)
             }
             None => None,
-        }
+        },
+        budgets: budgets_to_domain(field_000013)
     })
 }
 
@@ -1856,9 +1874,31 @@ pub fn account_binding_to_domain(record: crate::core_v6::AccountBinding) -> jig_
     }
 }
 
+#[must_use]
+pub fn output_proof_to_record(value: &jig_domain_core_vocabulary::OutputProof) -> crate::core_v6::OutputProof {
+    let jig_domain_core_vocabulary::OutputProof { number: field_000000, process: field_000001, length: field_000002, ended: field_000003 } = value;
+    crate::core_v6::OutputProof {
+        number: *field_000000,
+        process: *field_000001,
+        length: *field_000002,
+        ended: *field_000003
+    }
+}
+
+#[must_use]
+pub fn output_proof_to_domain(record: crate::core_v6::OutputProof) -> jig_domain_core_vocabulary::OutputProof {
+    let crate::core_v6::OutputProof { number: field_000000, process: field_000001, length: field_000002, ended: field_000003 } = record;
+    jig_domain_core_vocabulary::OutputProof {
+        number: field_000000,
+        process: field_000001,
+        length: field_000002,
+        ended: field_000003
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context: &mut crate::codec::core::Context<'_>) -> Result<crate::core_v6::RunProof, crate::core_v6::Problem> {
-    let jig_domain_core_vocabulary::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018 } = value;
+    let jig_domain_core_vocabulary::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018, output: field_000019 } = value;
     Ok(crate::core_v6::RunProof {
         task: *field_000000,
         attempt: *field_000001,
@@ -1962,13 +2002,20 @@ pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        output: match field_000019 {
+            Some(item) => {
+                let converted = output_proof_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &mut crate::codec::core::Context<'_>) -> Result<jig_domain_core_vocabulary::RunProof, crate::core_v6::Problem> {
-    let crate::core_v6::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018 } = record;
+    let crate::core_v6::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018, output: field_000019 } = record;
     Ok(jig_domain_core_vocabulary::RunProof {
         task: field_000000,
         attempt: field_000001,
@@ -2081,6 +2128,13 @@ pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &mut crate
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        output: match field_000019 {
+            Some(item) => {
+                let converted = output_proof_to_domain(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }

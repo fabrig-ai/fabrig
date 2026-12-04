@@ -53,6 +53,12 @@ pub enum Request {
         attempt: Token,
         part: u32,
     },
+    /// The link's backoff for an `output busy` fired: send that record again.
+    ResendOutput {
+        run: Token,
+        attempt: Token,
+        output: u32,
+    },
     Resend {
         run: Token,
         attempt: Token,

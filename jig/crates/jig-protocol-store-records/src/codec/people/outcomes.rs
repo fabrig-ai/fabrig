@@ -136,6 +136,9 @@ pub(super) fn encode(outcome: &Outcome) -> Result<wire::Outcome, wire::Problem> 
         Outcome::AccountFinishing { source } => {
             wire::Outcome::AccountFinishing(wire::OutcomeAccountFinishing { source: *source })
         }
+        Outcome::BudgetsSet { budgets } => {
+            wire::Outcome::BudgetsSet(wire::OutcomeBudgetsSet { budgets: mapped::budgets_to_record(budgets) })
+        }
         Outcome::MovedToNewest { newest, moved, stayed } => {
             wire::Outcome::MovedToNewest(wire::OutcomeMovedToNewest { newest: *newest, moved: *moved, stayed: *stayed })
         }
@@ -265,6 +268,9 @@ pub(super) fn decode(outcome: wire::Outcome) -> Outcome {
         }
         wire::Outcome::AccountFinishing(wire::OutcomeAccountFinishing { source }) => {
             Outcome::AccountFinishing { source }
+        }
+        wire::Outcome::BudgetsSet(wire::OutcomeBudgetsSet { budgets }) => {
+            Outcome::BudgetsSet { budgets: mapped::budgets_to_domain(budgets) }
         }
         wire::Outcome::MovedToNewest(wire::OutcomeMovedToNewest { newest, moved, stayed }) => {
             Outcome::MovedToNewest { newest, moved, stayed }

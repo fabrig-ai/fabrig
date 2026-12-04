@@ -1270,6 +1270,7 @@ fn cut_saved(hub: &host::Hub, items: Token) -> bool {
             | host::LinkUp::Limited { .. }
             | host::LinkUp::AccountRefused { .. }
             | host::LinkUp::Part { .. }
+            | host::LinkUp::Output { .. }
             | host::LinkUp::Turn { .. }
             | host::LinkUp::Guides { .. }
             | host::LinkUp::Call { .. }

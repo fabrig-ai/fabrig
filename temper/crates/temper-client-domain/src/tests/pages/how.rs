@@ -541,7 +541,7 @@ fn parts_and_facts_follow_the_project_rules() {
     ];
     for (name, classes, decide, ask) in reaches_rows {
         assert_eq!(
-            how::reaches(&classes),
+            how::reaches(&classes, c::Budgets::On),
             Reaches {
                 decide,
                 ask,

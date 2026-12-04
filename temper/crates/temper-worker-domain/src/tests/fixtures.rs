@@ -15,6 +15,7 @@ pub const ACCOUNT_RESET: Duration = Duration::from_millis(5);
 
 /// Two runs of up to two repositories each, two turns and two calls in flight
 /// at a time, with smith's limits around the hub's.
+#[expect(clippy::too_many_lines, reason = "the fixture names each worker and child limit")]
 pub fn limits() -> Limits {
     Limits {
         tooling: crate::tooling::Limits {
@@ -49,6 +50,7 @@ pub fn limits() -> Limits {
             told: 16,
             turns: 2,
             turn_queue_bytes: 128,
+            output_room_bytes: 65_536,
         },
         checkout: checkout::Limits {
             workspaces: 4,

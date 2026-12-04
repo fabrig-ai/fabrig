@@ -297,6 +297,9 @@ impl World {
             root::Delivery::Party(core::engine::party::Out::NeedArrived { party, project, task, needs, .. }) => {
                 self.need_arrivals.push((party, project, task, needs));
             }
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::OutputKept { run, attempt, output } } => {
+                self.output_kept.push((channel, run, attempt, output));
+            }
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }

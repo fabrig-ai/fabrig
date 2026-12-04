@@ -12,6 +12,15 @@
   that names their title, not only those past their first line [in
   flight: change 7579].
 
+- **Design departs:** 1, *Budgets off*, from the request for a budgets
+  switch of 2026-12-04, decided by its goal's designer: the switch
+  reaches pages through jig's `me`, where the request asked that
+  temper's deployment read carry it as it carries the welcome, because
+  the switch is jig's, every party reads `me`, and a watched `me` moves
+  live when it changes, where the deployment read is read once a link
+  goes live and moves with no change; so the request's "without a
+  reload" holds.
+
 - **Design departs:** `README.md`, *Away*, `goal.md`, 2, and `../view.md`, 6, and `settings.md`, 2, from the request `ui-away`
   of 2026-11-05, each decided by its plan's cut, for the user to see:
   -  every clock in the browser reads in the person's zone, where the request

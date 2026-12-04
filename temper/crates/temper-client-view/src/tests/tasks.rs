@@ -20,8 +20,13 @@ struct World {
 
 impl World {
     fn new() -> Self {
+        Self::with_me().0
+    }
+
+    fn with_me() -> (Self, Token) {
         let env = Env { now: Time::ZERO, wall: Wall::from_nanos(100 * SECOND), limits: f::domain_limits() };
-        Self { root: f::root_in_project(Some(f::PROJECT)), env }
+        let (root, me) = f::root_with_watch(Some(f::PROJECT));
+        (Self { root, env }, me)
     }
 
     fn step(&mut self, event: Event) -> Queue<Request> {
@@ -45,7 +50,12 @@ impl World {
     fn window(&mut self, watch: Token, rows: &[c::TaskLine]) {
         self.deliver(
             watch,
-            c::Delivery::Tasks(Box::new(c::Tasks { rows: List::from_boxed(rows.into()), more: false, ended_mark: 0 })),
+            c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
+                rows: List::from_boxed(rows.into()),
+                more: false,
+                ended_mark: 0,
+            })),
         );
     }
 
@@ -275,6 +285,32 @@ fn page(rows: &[c::DecodedActivityLine], before: Option<c::Cursor>) -> c::ReadRe
         after: None,
         cut: false,
     })))
+}
+
+#[test]
+fn tasks_census_and_sheet_leave_out_spend_with_budgets_off() {
+    let (mut w, me) = World::with_me();
+    let opened = w.go(SELECTED);
+    let (list, _) = handles(&opened);
+    let watch = sheet_watch(&opened);
+    let mut line = row(19, b"Check release", b"job", running());
+    line.budget.numbers.spent = 71;
+    w.window(list, &[line]);
+    let mut task = document(true);
+    task.budget.numbers.spent = 932_847;
+    w.deliver(watch, c::Delivery::Task(Box::new(task)));
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        f::set_budgets(&mut w.root, me, budgets);
+        for view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
+            let tree = view.tree();
+            assert!(f::find(tree, Role::Link, CLOSE).is_some());
+            assert!(f::find(tree, Role::Link, b"Open task").is_some());
+            let visible = budgets == c::Budgets::On;
+            assert_eq!(contains(tree, b"71 spent"), visible);
+            assert_eq!(contains(tree, b"Spent"), visible);
+            assert_eq!(contains(tree, b"932847"), visible);
+        }
+    }
 }
 
 #[test]

@@ -314,7 +314,12 @@ fn a_live_standing_role_alone_puts_team_in_the_rail() {
     deliver(
         &mut root,
         watch,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::from_boxed(Box::new([role])), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::from_boxed(Box::new([role])),
+            more: false,
+        })),
     );
     let facts = rail::facts(&root, OTHER, f::env(&f::limits()).wall);
     assert_eq!(facts.members, Some(1));
@@ -323,7 +328,12 @@ fn a_live_standing_role_alone_puts_team_in_the_rail() {
     deliver(
         &mut root,
         watch,
-        c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::with_capacity(0), more: false })),
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::with_capacity(0),
+            more: false,
+        })),
     );
     assert!(!rail::parts(&rail::facts(&root, OTHER, f::env(&f::limits()).wall)).team);
     up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });

@@ -135,6 +135,7 @@ pub(crate) fn decode(kind: u16, body: &[u8], limits: &wire::v22::Limits) -> Opti
         }
         wire::Kind::Guides => Some(Up::Guides(wire::v22::Guides::decode(&wire::sizes::guides(limits), reader).ok()?)),
         wire::Kind::Part => Some(Up::Part(wire::v22::Part::decode(limits, reader).ok()?)),
+        wire::Kind::Output => decode_output(limits, reader),
         wire::Kind::Turn => Some(Up::Turn(wire::Turn::decode(limits, reader).ok()?)),
         wire::Kind::Model => {
             let record = wire::Model::decode(limits, reader).ok()?;
@@ -164,6 +165,8 @@ pub(crate) fn decode(kind: u16, body: &[u8], limits: &wire::v22::Limits) -> Opti
         | wire::Kind::TurnKept
         | wire::Kind::PartKept
         | wire::Kind::PartBusy
+        | wire::Kind::OutputKept
+        | wire::Kind::OutputBusy
         | wire::Kind::TurnBusy
         | wire::Kind::Acknowledge
         | wire::Kind::Cancel
@@ -171,6 +174,16 @@ pub(crate) fn decode(kind: u16, body: &[u8], limits: &wire::v22::Limits) -> Opti
         | wire::Kind::Grant => None,
     }
 }
+fn decode_output(limits: &wire::v22::Limits, reader: &mut Reader<'_>) -> Option<Up> {
+    let record = wire::v22::Output::decode(limits, reader).ok()?;
+    let part = mapped::output_part_to_domain(record.part).ok()?;
+    Some(Up::Source(host::LinkUp::Output {
+        run: token_to_domain(record.task),
+        attempt: token_to_domain(record.attempt),
+        output: jig_domain_link::Output { number: record.number, process: record.process, at: record.at, part },
+    }))
+}
+
 pub(crate) fn up(record: Up, parts: &mut Parts) -> host::LinkUp {
     match record {
         Up::Guides(record) => host::LinkUp::Guides {
@@ -470,6 +483,8 @@ pub(crate) enum Down {
     ModelGiven(wire::ModelGiven),
     PartKept(wire::PartKept),
     PartBusy(wire::PartBusy),
+    OutputKept(wire::v22::OutputKept),
+    OutputBusy(wire::v22::OutputBusy),
     TurnKept(wire::TurnKept),
     TurnBusy(wire::TurnBusy),
     Acknowledge(wire::Acknowledge),
@@ -494,6 +509,8 @@ impl Down {
             Self::ModelGiven(_) => wire::Kind::ModelGiven,
             Self::PartKept(_) => wire::Kind::PartKept,
             Self::PartBusy(_) => wire::Kind::PartBusy,
+            Self::OutputKept(_) => wire::Kind::OutputKept,
+            Self::OutputBusy(_) => wire::Kind::OutputBusy,
             Self::TurnKept(_) => wire::Kind::TurnKept,
             Self::TurnBusy(_) => wire::Kind::TurnBusy,
             Self::Acknowledge(_) => wire::Kind::Acknowledge,
@@ -518,6 +535,8 @@ impl Down {
             Self::ModelGiven(record) => (wire::Kind::ModelGiven.number(), record.measure(limits)),
             Self::PartKept(record) => (wire::Kind::PartKept.number(), record.measure(limits)),
             Self::PartBusy(record) => (wire::Kind::PartBusy.number(), record.measure(limits)),
+            Self::OutputKept(record) => (wire::Kind::OutputKept.number(), record.measure(limits)),
+            Self::OutputBusy(record) => (wire::Kind::OutputBusy.number(), record.measure(limits)),
             Self::TurnKept(record) => (0x0183, record.measure(limits)),
             Self::TurnBusy(record) => (0x0184, record.measure(limits)),
             Self::Acknowledge(record) => (0x0185, record.measure(limits)),
@@ -546,6 +565,8 @@ impl Down {
             Self::ModelGiven(record) => record.write(limits, &mut body),
             Self::PartKept(record) => record.write(limits, &mut body),
             Self::PartBusy(record) => record.write(limits, &mut body),
+            Self::OutputKept(record) => record.write(limits, &mut body),
+            Self::OutputBusy(record) => record.write(limits, &mut body),
             Self::TurnKept(record) => record.write(limits, &mut body),
             Self::TurnBusy(record) => record.write(limits, &mut body),
             Self::Acknowledge(record) => record.write(limits, &mut body),
@@ -650,6 +671,9 @@ pub(crate) fn down(
             attempt: token_to_record(&attempt),
             number: part,
         })),
+        host::LinkDown::OutputKept { run, attempt, output } => {
+            Ok(Down::OutputKept(wire::v22::OutputKept { task: run.raw(), attempt: attempt.raw(), number: output }))
+        }
         host::LinkDown::TurnKept { run, attempt, turn } => Ok(Down::TurnKept(wire::TurnKept {
             task: token_to_record(&run),
             attempt: token_to_record(&attempt),
@@ -911,4 +935,9 @@ pub(super) fn usage_windows_to_domain(
 
 fn reset_wall(reset: Option<u64>) -> Option<skein_lib::Wall> {
     Some(wall_to_domain(reset?))
+}
+
+// The output log and the link use wall milliseconds (protocol/channel/output.md, 2).
+pub(crate) fn output_wall_to_domain(millis: u64) -> Result<skein_lib::Wall, skein_codec::Reason> {
+    Ok(skein_lib::Wall::from_nanos(millis.checked_mul(1_000_000).ok_or(skein_codec::Reason::Bound)?))
 }

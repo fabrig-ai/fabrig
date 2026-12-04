@@ -1,5 +1,5 @@
 //! Milestone rows, page reads and words (temper/docs/design/client/pages/milestone.md, 1 and 2).
-use super::Request;
+use super::{Request, live_tasks::LiveList};
 use crate::{Limits, forge, owner::Owner};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
@@ -375,7 +375,6 @@ impl Milestone {
 }
 #[derive(Debug)]
 struct Projection {
-    live: usize,
     wall: Wall,
     limits: jig_client::Limits,
 }
@@ -385,7 +384,8 @@ struct Projection {
 pub struct Milestones {
     pub live: Handle,
     pub ended: Handle,
-    query: Option<c::TaskQuery>,
+    pub(super) live_list: LiveList,
+    reader: Option<u64>,
     answered: bool,
     ended_rows: List<c::TaskLine>,
     ended_read: super::ended::EndedRead,
@@ -401,7 +401,8 @@ impl Milestones {
         Self {
             live: allocate(next),
             ended: allocate(next),
-            query: None,
+            live_list: LiveList::new(None),
+            reader: None,
             answered: false,
             ended_rows: List::uncapped(),
             ended_read: super::ended::EndedRead::new(),
@@ -424,9 +425,14 @@ impl Milestones {
             Some(me) => query(me, project),
             None => None,
         };
-        if self.query != query {
+        let reader = match me {
+            Some(me) => Some(me.party.number),
+            None => None,
+        };
+        if self.live_list.query != query || self.reader != reader {
             self.leave(out);
-            self.query.clone_from(&query);
+            self.reader = reader;
+            self.live_list = LiveList::new(query.clone());
             self.answered = false;
             self.lines.clear();
             self.projection = None;
@@ -442,24 +448,16 @@ impl Milestones {
                 self.read_ended(out);
             }
         }
-        if self.query.is_none() {
+        if self.live_list.query.is_none() {
             return;
         }
-        let rows = if let Some(doc) = client.document(self.live)
-            && doc.too_large.is_none()
-            && let Some(Latest::Jig(c::Delivery::Tasks(tasks))) = doc.latest
-        {
-            tasks.rows.as_slice()
-        } else {
-            &[]
-        };
-        self.project(rows, &limits.client, wall);
+        if self.live_list.take_reprojection() || !self.same_projection(&limits.client, wall) {
+            self.project(&limits.client, wall, client);
+        }
     }
 
-    fn project(&mut self, rows: &[c::TaskLine], limits: &jig_client::Limits, wall: Wall) {
-        if self.same_projection(rows, limits, wall) {
-            return;
-        }
+    fn project(&mut self, limits: &jig_client::Limits, wall: Wall, client: &Client) {
+        let rows = self.live_list.lines(client, self.live);
         self.lines.clear();
         let mut live = Map::uncapped();
         for line in rows {
@@ -508,12 +506,12 @@ impl Milestones {
         }
         self.undrawn = held;
         self.drawn = drawn;
-        self.projection = Some(Projection { live: rows.len(), wall, limits: *limits });
+        self.projection = Some(Projection { wall, limits: *limits });
     }
 
-    fn same_projection(&self, rows: &[c::TaskLine], limits: &jig_client::Limits, wall: Wall) -> bool {
+    fn same_projection(&self, limits: &jig_client::Limits, wall: Wall) -> bool {
         let Some(held) = &self.projection else { return false };
-        if held.limits != *limits || held.live != rows.len() || self.lines.as_slice().get(..held.live) != Some(rows) {
+        if held.limits != *limits {
             return false;
         }
         // With the same source rows, only an ended row entering or leaving the
@@ -531,7 +529,7 @@ impl Milestones {
     }
 
     fn read_ended(&mut self, out: &mut Queue<Request>) {
-        if let Some(query) = &self.query {
+        if let Some(query) = &self.live_list.query {
             self.ended_read.start();
             out.push(Request::Client(jig_client::Event::Read {
                 handle: self.ended,
@@ -550,6 +548,7 @@ impl Milestones {
     pub fn told(&mut self, told: &Told, client: &Client, out: &mut Queue<Request>) -> bool {
         match told {
             Told::Changed { handle } if *handle == self.live => {
+                self.live_list.changed(client, self.live, out);
                 if self.ended_read.changed(client, self.live) {
                     self.read_ended(out);
                 }
@@ -576,7 +575,10 @@ impl Milestones {
                 self.ended_read.answered(None);
                 return true;
             }
-            Told::Ended { handle, .. } if *handle == self.live => return true,
+            Told::Ended { handle, .. } if *handle == self.live => {
+                self.live_list.end(out);
+                return true;
+            }
             Told::Page { .. }
             | Told::Changed { .. }
             | Told::Ended { .. }
@@ -589,8 +591,9 @@ impl Milestones {
         }
         false
     }
-    pub fn leave(&self, out: &mut Queue<Request>) {
-        if self.query.is_some() {
+    pub fn leave(&mut self, out: &mut Queue<Request>) {
+        self.live_list.end(out);
+        if self.live_list.query.is_some() {
             unwatch(self.live, out);
             unwatch(self.ended, out);
         }
@@ -607,18 +610,19 @@ impl Milestones {
         if self.answered { Some(false) } else { None }
     }
     pub(super) fn usable(&self, client: &Client) -> bool {
-        self.query.is_none() || self.ended_read.usable(client, self.live)
+        self.live_list.query.is_none()
+            || (self.live_list.rows(client, self.live).is_some() && self.ended_read.usable(client, self.live))
     }
     /// The project's milestone list has answered; a project without its template has none.
     #[must_use]
     pub fn known(&self, client: &Client) -> bool {
-        if self.query.is_none() {
+        if self.live_list.query.is_none() {
             return true;
         }
         if !self.answered {
             return false;
         }
-        self.too_large(client).is_some() || super::home::delivered(client, self.live)
+        self.too_large(client).is_some() || self.live_list.answered()
     }
     #[must_use]
     pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {

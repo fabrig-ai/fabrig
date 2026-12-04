@@ -186,7 +186,14 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             return;
         }
     };
-    let plan = match follow::plan(&domain.forge, domain.config.forge_connector, env, context, &resolved) {
+    let plan = match follow::plan(
+        &domain.forge,
+        domain.config.forge_connector,
+        env,
+        context,
+        &resolved,
+        domain.deployment().budgets,
+    ) {
         Ok(Some(plan)) => plan,
         Ok(None) => return,
         Err(words) => {

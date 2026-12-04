@@ -297,7 +297,10 @@ impl Standing {
                 if let Some(tasks) = tasks {
                     self.update(tasks, out);
                 } else {
-                    self.update(&c::Tasks { ended_mark: 0, rows: List::with_capacity(0), more: false }, out);
+                    self.update(
+                        &c::Tasks { live_tail: None, ended_mark: 0, rows: List::with_capacity(0), more: false },
+                        out,
+                    );
                 }
                 true
             }

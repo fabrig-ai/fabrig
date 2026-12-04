@@ -125,9 +125,21 @@ impl Side {
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one fixture settles the goal and its side reads together")]
 #[must_use]
 pub fn root_with_side(task: c::Task, done: u32, total: u32, note: Option<c::Note>, needs: bool, side: Side) -> Domain {
+    root_with_side_and_me(task, done, total, note, needs, side).0
+}
+
+#[expect(clippy::too_many_lines, reason = "one fixture settles the goal and its side reads together")]
+#[must_use]
+pub fn root_with_side_and_me(
+    task: c::Task,
+    done: u32,
+    total: u32,
+    note: Option<c::Note>,
+    needs: bool,
+    side: Side,
+) -> (Domain, skein_lib::Token) {
     let mut limits = fixtures::domain_limits();
     if let Some(whole) = &side.specification {
         limits.client.domain.long_text = limits.client.domain.long_text.max(u32::try_from(whole.len()).unwrap());
@@ -281,7 +293,7 @@ pub fn root_with_side(task: c::Task, done: u32, total: u32, note: Option<c::Note
     }
     assert_eq!(root.pages().inbox().unwrap().needs().next().is_some(), needs, "goal inbox: {:?}", root.pages().inbox());
     assert!(root.pages().task().unwrap().goal.as_ref().unwrap().line.is_some(), "own line delivered");
-    root
+    (root, me_watch)
 }
 
 #[must_use]

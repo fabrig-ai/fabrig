@@ -6,6 +6,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
+use jig_client::contract::Budgets;
 use skein_lib::bytes::{concat, copy_of};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
@@ -151,7 +152,11 @@ pub(crate) fn roles(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bi
     b.close();
 }
 pub(crate) fn budgets(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
-    draw_budgets(b, w, &how::parts(&how::facts(root, project)));
+    if let Some(me) = root.pages().me(root.client())
+        && me.budgets == Budgets::On
+    {
+        draw_budgets(b, w, &how::parts(&how::facts(root, project)));
+    }
 }
 pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
     if parts.standing.is_empty() && parts.standing_too_large.is_none() {
@@ -210,11 +215,12 @@ pub(crate) fn reaches(
             .expect("parts names the shown read")
             .classes()
             .expect("parts names its classes");
-        let columns = how::reaches(classes);
+        let budgets = crate::shared::budgets(root);
+        let columns = how::reaches(classes, budgets);
         b.open(Role::Slot);
         b.style(look::HOW_REACHES);
         column(b, w, classes, &columns.decide, Word::HowReachDecide, &w.say(Word::HowReachDecideNote, &[]));
-        column(b, w, classes, &columns.ask, Word::HowReachAsk, &ask_note(w, classes, &columns.ask));
+        column(b, w, classes, &columns.ask, Word::HowReachAsk, &ask_note(w, classes, &columns.ask, budgets));
         column(b, w, classes, &columns.wait, Word::HowReachWait, &w.say(Word::HowReachWaitNote, &[]));
         b.close();
         text(b, Role::Paragraph, &w.say(Word::HowReachWritten, &[]), look::HOW_REACH_NOTE);
@@ -284,14 +290,16 @@ fn line_under(w: &Words, classes: &temper_protocol_reaches::Classes, item: u8, w
     words
 }
 
-fn ask_note(w: &Words, classes: &temper_protocol_reaches::Classes, lines: &[how::Line]) -> Box<[u8]> {
+fn ask_note(w: &Words, classes: &temper_protocol_reaches::Classes, lines: &[how::Line], budgets: Budgets) -> Box<[u8]> {
     use temper_protocol_reaches::Class;
     let mut objects = skein_lib::List::uncapped();
     let mut away = false;
     for line in lines {
         match line.class {
             Class::MustAsk => {
-                objects.push(crate::shared::object(w, line.subject, line.item, classes)).expect("subjects grow");
+                if let Some(object) = crate::shared::object(w, line.subject, line.item, classes, budgets) {
+                    objects.push(object).expect("subjects grow");
+                }
             }
             Class::Ask => away = true,
             Class::Decide | Class::Wait => {}

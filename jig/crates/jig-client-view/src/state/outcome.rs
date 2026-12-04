@@ -75,7 +75,8 @@ pub(crate) fn route(outcome: &Outcome) -> Route {
         Outcome::WorkerPauseAsked { .. }
         | Outcome::Account(_)
         | Outcome::SettingsChanged(_)
-        | Outcome::MovedToNewest(_) => Route::Other,
+        | Outcome::MovedToNewest(_)
+        | Outcome::BudgetsSet(_) => Route::Other,
         Outcome::Restored { .. } => Route::Proposed,
     }
 }

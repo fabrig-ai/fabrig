@@ -165,7 +165,9 @@ pub(crate) fn start_closer_step(
             default_attempts: crate::LANDING_ATTEMPTS,
         },
     );
+    let budgets = domain.deployment().budgets;
     let input = closer_steps::StepInputs {
+        budgets,
         forge: &mut domain.forge,
         connector: domain.config.forge_connector,
         minimum: domain.work_settings.rules().minimum_run_spend,

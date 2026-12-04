@@ -19,6 +19,7 @@ pub fn deployment() -> core::Deployment {
         projects: 20,
         restart_wait_ms: None,
         wait_floors: None,
+        budgets: jig_domain_core_vocabulary::settings::Budgets::On,
         applications: 18,
         commits: 19,
     }
@@ -39,6 +40,7 @@ pub fn terminal() -> core::TerminalRecord {
 pub fn run() -> core::RunProof {
     core::RunProof {
         kept_part: 0,
+        output: None,
         worker: None,
         accounts: Box::new([
             jig_domain_authority::AccountBinding { provider: 2, account: 5, source: 7 },

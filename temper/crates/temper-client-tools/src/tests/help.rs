@@ -551,6 +551,19 @@ fn the_forge_reference_is_what_the_table_renders() {
     reference_matches(b"forge", b"ctl-forge");
 }
 #[test]
+fn help_deployment_budgets_lists_both_forms_and_their_keys() {
+    let call = fixtures::call(&["help", "deployment", "budgets"]);
+    let help = fixtures::selected_help(crate::help::selection(&call).expect("budgets help selection"));
+    for line in [
+        b"deployment budgets on|off --key KEY\n".as_slice(),
+        b"Key: --key KEY, required.\n",
+        b"deployment budgets\n",
+        b"Key: none.\n",
+    ] {
+        assert!(skein_lib::bytes::find(&help, line).is_some(), "missing help line: {line:?}");
+    }
+}
+#[test]
 fn the_playground_push_and_deployment_references_are_what_the_table_renders() {
     reference_matches(b"playground", b"ctl-playground");
     reference_matches(b"push", b"ctl-push");

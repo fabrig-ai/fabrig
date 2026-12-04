@@ -220,6 +220,7 @@ for what it receives. Its kind is skein's `Refused`: `variant`, `field`,
 
 - **Everything sent to a run already on a worker:** `message`,
   `relayed`, `turn_kept`, `turn_busy`, `part_kept`, `part_busy`,
+  `output_kept`, `output_busy` (`output.md`, 6),
   `acknowledge`, `cancel`, `grant` and `asked`, with the host's own
   `sources`, `check`, `sign_out` and `read_list`, which cannot wait. One
   whose conversion refuses is discarded, the engine logs `cannot send

@@ -2,6 +2,7 @@
 use crate::{
     Encodable, Encoded, Event, Limits, Request,
     hand_out::{Finish, Pending},
+    jobs::{self, Jobs},
     translate,
     workspace::Workspace,
 };
@@ -60,6 +61,7 @@ pub struct Domain {
     hub_out: Queue<host::Request>,
     agent_out: Queue<smith::Output>,
     workspace: Workspace,
+    jobs: Option<Jobs>,
     stopping: bool,
     drain_deadline: Option<Time>,
 }
@@ -78,9 +80,19 @@ impl Domain {
             hub_out: Queue::uncapped(),
             agent_out: Queue::uncapped(),
             workspace: Workspace::new(limits.hub.slots),
+            jobs: None,
             stopping: false,
             drain_deadline: None,
         }
+    }
+
+    /// Enable the test application's scripted job before opening the link.
+    pub fn enable_scripted_jobs(&mut self, limits: &Limits) {
+        self.jobs = Some(Jobs::new(limits.hub.slots));
+    }
+
+    fn ready_job(&self) -> Option<Token> {
+        self.jobs.as_ref()?.ready()
     }
 
     #[must_use]
@@ -113,7 +125,11 @@ impl Domain {
 
     #[must_use]
     pub fn work_pending(&self) -> bool {
-        self.hub.is_ready() || !self.hub_out.is_empty() || !self.agent_out.is_empty() || self.stopping_ready()
+        self.hub.is_ready()
+            || !self.hub_out.is_empty()
+            || !self.agent_out.is_empty()
+            || self.ready_job().is_some()
+            || self.stopping_ready()
     }
 
     /// Whether source checks are due; they wait independently of admitted timer work.
@@ -155,7 +171,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             domain,
             env,
             HubEvent::Opened {
-                jobs: Box::default(),
+                jobs: if domain.jobs.is_some() { Box::new([jobs::BOUND]) } else { Box::default() },
                 stop_bound: env.limits.stop_bound,
                 workstreams: env.limits.workstreams.clone(),
                 bounds: env.limits.bounds.clone(),
@@ -183,6 +199,11 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::Resend { run, attempt, turn } => {
             if let Some(up) = domain.hub.turn(run, attempt, turn) {
                 out.push(Request::Link(host::LinkUp::Turn { run, attempt, turn: up }));
+            }
+        }
+        Event::ResendOutput { run, attempt, output } => {
+            if let Some(output) = domain.hub.output(run, attempt, output) {
+                out.push(Request::Link(host::LinkUp::Output { run, attempt, output }));
             }
         }
         Event::ResendPart { run, attempt, part } => {
@@ -236,9 +257,20 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             }
             host::resume_runs(&mut domain.hub, &hub_env(env), &mut domain.hub_out);
             smith::fire(&mut domain.agent, &agent_env(env), &mut domain.agent_out);
+            tell_job(domain, env);
         }
     }
     route(domain, env, out);
+}
+
+fn tell_job(domain: &mut Domain, env: &Env<Limits>) {
+    let Some(owner) = domain.ready_job() else { return };
+    if let Some(output) = domain.jobs.as_mut().expect("ready jobs").tell(owner) {
+        hub(domain, env, HubEvent::Job(output));
+    } else {
+        hub(domain, env, HubEvent::Job(jobs::finished(owner)));
+        hub(domain, env, HubEvent::Job(host::FromJob::Gone { owner, detail: Box::new([]) }));
+    }
 }
 
 pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -335,7 +367,15 @@ fn down(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out: &mu
         host::Request::ReadUsage { read, source } => out.push(Request::ReadUsage { read, source }),
         host::Request::ReadList { read, endpoint, grant } => out.push(Request::ReadList { read, endpoint, grant }),
         host::Request::CancelRead { read } => out.push(Request::CancelRead { read }),
-        host::Request::Job(job) => hub(domain, env, host::Event::Job(job.refused())),
+        host::Request::Job(job) => {
+            let answer = match &mut domain.jobs {
+                Some(jobs) => jobs.receive(job),
+                None => job.refused(),
+            };
+            if let Some(answer) = answer {
+                hub(domain, env, HubEvent::Job(answer));
+            }
+        }
         host::Request::DeliverJob { owner, .. } => hub(
             domain,
             env,
@@ -362,6 +402,11 @@ fn down(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out: &mu
             for index in 0..domain.hub.retained_turns() {
                 if let Some(turn) = domain.hub.turn_at(index) {
                     out.push(Request::Link(turn));
+                }
+            }
+            for index in 0..domain.hub.retained_outputs() {
+                if let Some(output) = domain.hub.output_at(index) {
+                    out.push(Request::Link(output));
                 }
             }
             for index in 0..domain.hub.kept_answers() {

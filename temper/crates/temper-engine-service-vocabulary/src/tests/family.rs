@@ -1040,9 +1040,11 @@ fn every_hold_and_ci_verdict_keeps_its_meaning_on_the_wire() {
         (Some(change::Cause::PullClosed), Some(w::Hold::Closed)),
         (Some(change::Cause::Retargeted), Some(w::Hold::Retargeted)),
         (Some(change::Cause::Failed), Some(w::Hold::Failed)),
-        (Some(change::Cause::Runner), Some(w::Hold::Failed)),
-        (Some(change::Cause::RedStands), Some(w::Hold::Failed)),
-        (Some(change::Cause::CloseRefused), Some(w::Hold::Failed)),
+        (Some(change::Cause::Runner), Some(w::Hold::Runner)),
+        (Some(change::Cause::RedStands), Some(w::Hold::RedStands)),
+        (Some(change::Cause::CloseRefused), Some(w::Hold::CloseRefused)),
+        (Some(change::Cause::Copy { holder: 9 }), Some(w::Hold::Copy)),
+        (Some(change::Cause::GoalBase), Some(w::Hold::GoalBase)),
         (Some(change::Cause::Rejected), Some(w::Hold::Rejected)),
     ] {
         let mut value = panel();

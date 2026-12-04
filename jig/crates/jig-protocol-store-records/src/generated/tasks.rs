@@ -4437,7 +4437,7 @@ pub fn question_resolution_to_domain(record: crate::tasks_v13::QuestionResolutio
 
 #[must_use]
 pub fn question_line_to_record(value: &jig_domain_core_vocabulary::tasks::QuestionLine) -> crate::tasks_v13::QuestionLine {
-    let jig_domain_core_vocabulary::tasks::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004 } = value;
+    let jig_domain_core_vocabulary::tasks::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004, held_until: field_000005 } = value;
     crate::tasks_v13::QuestionLine {
         message: *field_000000,
         line: *field_000001,
@@ -4461,13 +4461,20 @@ pub fn question_line_to_record(value: &jig_domain_core_vocabulary::tasks::Questi
                 Some(converted)
             }
             None => None,
+        },
+        held_until: match field_000005 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn question_line_to_domain(record: crate::tasks_v13::QuestionLine) -> jig_domain_core_vocabulary::tasks::QuestionLine {
-    let crate::tasks_v13::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004 } = record;
+    let crate::tasks_v13::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004, held_until: field_000005 } = record;
     jig_domain_core_vocabulary::tasks::QuestionLine {
         message: field_000000,
         line: field_000001,
@@ -4488,6 +4495,13 @@ pub fn question_line_to_domain(record: crate::tasks_v13::QuestionLine) -> jig_do
         holding: match field_000004 {
             Some(item) => {
                 let converted = crate::codec::tasks::holding_state_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        held_until: match field_000005 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_domain(item);
                 Some(converted)
             }
             None => None,

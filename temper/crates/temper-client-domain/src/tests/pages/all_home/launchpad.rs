@@ -70,7 +70,12 @@ fn tasks(fixture: &mut Across, watch: Token, project: u32, tracked: Option<bool>
     rows.push(task_line(project, tracked)).expect("fixture rows grow");
     fixture.up(Up::Watched {
         watch,
-        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks { rows, more, ended_mark: 0 }))),
+        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            rows,
+            more,
+            ended_mark: 0,
+        }))),
     });
 }
 
@@ -474,6 +479,7 @@ fn launchpad_home_reads_roles_nows_one_at_a_time_and_leaves_them() {
         let out = fixture.up(Up::Watched {
             watch,
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark: 0,
                 rows: rows.clone(),
                 more: false,
@@ -504,6 +510,7 @@ fn launchpad_home_reads_roles_nows_one_at_a_time_and_leaves_them() {
             let out = fixture.up(Up::Watched {
                 watch,
                 event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                    live_tail: None,
                     ended_mark: 0,
                     rows,
                     more: false,
@@ -732,7 +739,12 @@ fn family_frame(watch: Token, bytes: Box<[u8]>) -> Up {
 fn tasks_frame(watch: Token, rows: List<c::TaskLine>) -> Up {
     Up::Watched {
         watch,
-        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false }))),
+        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows,
+            more: false,
+        }))),
     }
 }
 fn value(read: Token, value: c::ReadValue) -> Up {

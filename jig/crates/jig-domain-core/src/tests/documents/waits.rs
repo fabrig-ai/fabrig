@@ -43,6 +43,7 @@ fn an_askers_credit_keeps_question_words_while_it_closes() {
         line: parent.activity,
         answer: None,
         resolution: None,
+        held_until: None,
         holding: None,
     }]);
     let mut child = core.tasks.task(2).unwrap().clone();
@@ -164,6 +165,7 @@ fn a_question_to_the_requester_names_that_party_and_one_entry() {
         line: parent.activity,
         answer: None,
         resolution: None,
+        held_until: None,
         holding: None,
     }]);
     let child = core.tasks.task(2).unwrap().clone();
@@ -204,6 +206,7 @@ fn the_oldest_of_two_waiting_entries_names_whom() {
         line: parent.activity,
         answer: None,
         resolution: None,
+        held_until: None,
         holding: None,
     }]);
     let mut child = core.tasks.task(2).unwrap().clone();
@@ -472,6 +475,7 @@ fn party_question_uses_asking_time_and_distinguishes_pass_up_from_overdue() {
         line: row.activity,
         answer: None,
         resolution: None,
+        held_until: None,
         holding: None,
     }]);
     remember(&mut core, row.number, row.activity, 7);
@@ -831,6 +835,7 @@ fn a_goal_keeps_its_descendants_question_and_the_earliest_bound() {
         line: leaf.activity,
         answer: None,
         resolution: None,
+        held_until: None,
         holding: None,
     }]);
     remember(&mut core, leaf.number, leaf.activity, 7);

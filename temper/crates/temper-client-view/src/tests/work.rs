@@ -157,6 +157,7 @@ impl Fixture {
         self.up(Up::Watched {
             watch,
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                live_tail: None,
                 ended_mark: 0,
                 rows: list(rows),
                 more: false,
@@ -406,9 +407,13 @@ fn lone_attending(attention: w::Attention) -> w::ChangesPanel {
 }
 
 fn assert_lone_work_card(page: &Fixture, reason: Option<&str>) {
+    assert_work_card(page, "Budget figures", reason);
+}
+
+fn assert_work_card(page: &Fixture, title: &str, reason: Option<&str>) {
     for words in [f::browser_words(), f::words()] {
         let (tree, _) = page.tree(&words);
-        assert!(has(&tree, "Budget figures"));
+        assert!(has(&tree, title));
         assert_eq!(styled(&tree, look::WORK_CARD).len(), 1);
         assert_eq!(styled(&tree, look::WORK_ATTENTION).len(), usize::from(reason.is_some()));
         assert_eq!(styled(&tree, look::WORK_ATTENTION_LINE).len(), usize::from(reason.is_some()));
@@ -824,4 +829,25 @@ fn assert_needs_goal(tree: &Tree, title: &str, needs_person: bool) {
 
 fn origin(task: u64) -> w::ChangeFrom {
     w::ChangeFrom { task, title: b"membership-handoff".as_slice().into() }
+}
+
+#[test]
+fn work_shows_the_current_close_reason_on_the_goal_card() {
+    use temper_fixtures::client_documents::{close_attention, goal_part_with_closing};
+    const TITLE: &str = "A goal repairing its close check";
+    let mut page = Fixture::new();
+    page.populate(false);
+    let mut goal = line(GOAL, TITLE.as_bytes());
+    goal.label = 8;
+    goal.tracked = Some(1);
+    for (fact, reason) in [
+        (Some(close_attention(true)), Some("Repairing: the close check refused the branch: F1, F2 and 3 more.")),
+        (Some(close_attention(false)), Some("Repairing: preparing to check the branch again.")),
+        (None, None),
+    ] {
+        goal.parts = list(&[goal_part_with_closing(None, None, true, fact, w::GoalClosing::Closing)]);
+        page.live(page.goals, core::slice::from_ref(&goal));
+        assert!(page.reads().is_empty(), "the close figure needs no row reads");
+        assert_work_card(&page, TITLE, reason);
+    }
 }

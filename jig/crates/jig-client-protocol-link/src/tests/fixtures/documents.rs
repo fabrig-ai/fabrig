@@ -39,6 +39,7 @@ pub fn frame() -> c::Me {
         redirect_bytes: 4096,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: c::Budgets::On,
         party: c::MeParty {
             number: 7,
             kind: c::PartyKind::Person,
@@ -195,7 +196,7 @@ pub fn tasks_record() -> w::Tasks {
     jig_client_test_records::tasks_record()
 }
 pub fn tasks() -> c::Tasks {
-    c::Tasks { ended_mark: 0, rows: List::with_capacity(0), more: false }
+    c::Tasks { live_tail: None, ended_mark: 0, rows: List::with_capacity(0), more: false }
 }
 pub fn task_with_lineage(count: u32) -> w::Task {
     let mut parts = task_record();

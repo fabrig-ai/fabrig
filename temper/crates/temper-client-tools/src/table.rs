@@ -63,7 +63,10 @@ pub const GROUPS: &[Group] = &[
     },
     Group { name: b"push", line: b"Push devices: list, add or remove your subscriptions" },
     Group { name: b"playground", line: b"The playground: start it, or end it and set up temper" },
-    Group { name: b"deployment", line: b"Read the deployment's store census or take a checkpoint" },
+    Group {
+        name: b"deployment",
+        line: b"Read the deployment's store census, take a checkpoint, or turn budgets on or off",
+    },
     Group { name: b"worker", line: b"Workers: list, add, change places, remove, pause, drain or resume" },
 ];
 pub const TOOLS: &[&Tool] = &[
@@ -203,6 +206,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::attention::OFFERS,
     &crate::decided::LIST,
     &crate::decided::OVERTURN,
+    &rows::SET_BUDGETS,
+    &rows::DEPLOYMENT_BUDGETS,
 ];
 
 /// The work start row in the tools table.

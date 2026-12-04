@@ -419,7 +419,7 @@ fn route_batch(
         Ok(event) => event,
         Err(requests) => return requests,
     };
-    let event = match question_event(core, &env.limits, event) {
+    let event = match question_event(core, env, event) {
         Ok(event) => event,
         Err(refused) => {
             out.push(refused);
@@ -458,9 +458,9 @@ fn defer_creation(
 // Route before admission. A question reaching a conversation keeps its pass
 // mark, but the direct-answer policy lets the requesting person answer it.
 #[expect(clippy::result_large_err, reason = "a refused entrance reports the addressed task")]
-fn question_event(core: &Core, limits: &Limits, event: tasks::Event) -> Result<tasks::Event, tasks::Request> {
+fn question_event(core: &Core, env: &Env<Limits>, event: tasks::Event) -> Result<tasks::Event, tasks::Request> {
     let tasks::Event::Message { reply_to, project, mut operation } = event else { return Ok(event) };
-    if let Err(why) = crate::admission::messages::route(core, limits.tasks.depth, project, &mut operation) {
+    if let Err(why) = crate::admission::messages::route(core, env.limits.tasks.depth, project, &mut operation) {
         return Err(tasks::Request::Refused { reply_to, problem: tasks::Problem::new(Some(operation.task), why) });
     }
     if core.config.person_answers()
@@ -468,12 +468,20 @@ fn question_event(core: &Core, limits: &Limits, event: tasks::Event) -> Result<t
         && let Some(row) = core.tasks.task(operation.task)
         && let Some(person) = core.conversation_requester(row)
     {
+        let held_until = match row.executor() {
+            tasks::Executor::Agent { charter, .. } => match core.config.question_hold(charter) {
+                Some(bound) => Some(skein_lib::Wall::from_nanos(env.wall.as_nanos().saturating_add(bound.as_nanos()))),
+                None => None,
+            },
+            tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => None,
+        };
         return Ok(tasks::Event::PersonQuestion {
             reply_to,
             project,
             task: operation.task,
             person,
             word: operation.word,
+            held_until,
         });
     }
     Ok(tasks::Event::Message { reply_to, project, operation })

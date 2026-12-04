@@ -20,7 +20,7 @@ fn call(front: &mut Joint, root: &mut Root, number: u32, words: &[&[u8]]) -> tem
 }
 #[test]
 fn a_milestone_admits_two_goals_with_delegation_room() {
-    let (mut front, mut root) = accounts::goal_choice_fixture(fixtures::SEED);
+    let (mut front, mut root) = accounts::goal_choice_fixture_with_budgets_on(fixtures::SEED);
     let made = call(
         &mut front,
         &mut root,
@@ -111,7 +111,7 @@ fn a_milestone_admits_two_goals_with_delegation_room() {
 
 #[test]
 fn a_second_as_allowed_goal_cannot_use_an_empty_gathering_budget() {
-    let (mut front, mut root) = accounts::goal_choice_fixture(fixtures::SEED);
+    let (mut front, mut root) = accounts::goal_choice_fixture_with_budgets_on(fixtures::SEED);
     let made = call(
         &mut front,
         &mut root,
@@ -175,7 +175,7 @@ fn a_second_as_allowed_goal_cannot_use_an_empty_gathering_budget() {
 
 #[test]
 fn a_person_fills_and_concludes_a_milestone_with_a_waiting_goal() {
-    let (mut front, mut root) = accounts::goal_choice_fixture(fixtures::SEED);
+    let (mut front, mut root) = accounts::goal_choice_fixture_with_budgets_on(fixtures::SEED);
     let made = call(
         &mut front,
         &mut root,

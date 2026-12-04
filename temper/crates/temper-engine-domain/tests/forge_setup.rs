@@ -43,7 +43,7 @@ fn start(config: engine::Config, sign_in: SignIn) -> (Domain, Env<Limits>) {
     use jig_domain_core::{self as core, CoreRecord, Record};
     let mut store = StartStore::new();
     if let SignIn::Held(role) = sign_in {
-        let mut deployment = core::Counters::bootstrap(config.core.deployment).deployment();
+        let mut deployment = core::Counters::bootstrap(config.core.deployment, config.core.budgets).deployment();
         deployment.people = 1;
         deployment.sign_ins = SIGN_IN;
         for project in &config.core.seed_projects {
@@ -417,6 +417,7 @@ fn a_new_binding_answers_only_after_its_commit_is_durable() {
             assert!(writes.iter().any(|write| match write {
                 engine::Write::Save(engine::Record::Forge { row }) => row.as_ref() == &binding,
                 engine::Write::DropHistory { .. }
+                | engine::Write::Output { .. }
                 | engine::Write::DropTranscript { .. }
                 | engine::Write::Wires
                 | engine::Write::Opening(_)

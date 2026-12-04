@@ -637,3 +637,93 @@ pub fn pause_state_to_domain(record: jig_protocol_worker_wire::v22::PauseState) 
     }
 }
 
+pub fn output_begin_to_domain(record: jig_protocol_worker_wire::v22::OutputBegin) -> Result<jig_domain_link::OutputBegin, jig_protocol_worker_wire::v22::Problem> {
+    let jig_protocol_worker_wire::v22::OutputBegin { label: field_000000, started: field_000001 } = record;
+    Ok(jig_domain_link::OutputBegin {
+        label: field_000000,
+        started: match crate::translate::output_wall_to_domain(field_000001) { Ok(value) => value, Err(reason) => return Err(jig_protocol_worker_wire::v22::paths::OUTPUT_BEGIN_STARTED.problem(reason)) }
+    })
+}
+
+#[must_use]
+pub fn output_pipe_to_domain(record: jig_protocol_worker_wire::v22::OutputPipe) -> jig_domain_link::OutputPipe {
+    match record {
+        jig_protocol_worker_wire::v22::OutputPipe::Stdout => jig_domain_link::OutputPipe::Stdout,
+        jig_protocol_worker_wire::v22::OutputPipe::Stderr => jig_domain_link::OutputPipe::Stderr,
+    }
+}
+
+#[must_use]
+pub fn output_run_to_domain(record: jig_protocol_worker_wire::v22::OutputRun) -> jig_domain_link::OutputRun {
+    let jig_protocol_worker_wire::v22::OutputRun { pipe: field_000000, length: field_000001 } = record;
+    jig_domain_link::OutputRun {
+        pipe: output_pipe_to_domain(field_000000),
+        length: field_000001
+    }
+}
+
+#[must_use]
+pub fn output_chunk_to_domain(record: jig_protocol_worker_wire::v22::OutputChunk) -> jig_domain_link::OutputChunk {
+    let jig_protocol_worker_wire::v22::OutputChunk { bytes: field_000000, runs: field_000001 } = record;
+    jig_domain_link::OutputChunk {
+        bytes: field_000000,
+        runs: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = output_run_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
+pub fn output_gap_to_domain(record: jig_protocol_worker_wire::v22::OutputGap) -> jig_domain_link::OutputGap {
+    let jig_protocol_worker_wire::v22::OutputGap { bytes: field_000000 } = record;
+    jig_domain_link::OutputGap {
+        bytes: field_000000
+    }
+}
+
+#[must_use]
+pub fn output_ending_to_domain(record: jig_protocol_worker_wire::v22::OutputEnding) -> jig_domain_link::OutputEnding {
+    match record {
+        jig_protocol_worker_wire::v22::OutputEnding::Exited(held) => {
+            let jig_protocol_worker_wire::v22::OutputExited { code: field_000000 } = held;
+            jig_domain_link::OutputEnding::Exited {
+                code: field_000000
+            }
+        },
+        jig_protocol_worker_wire::v22::OutputEnding::Signalled(held) => {
+            let jig_protocol_worker_wire::v22::OutputSignalled { signal: field_000000 } = held;
+            jig_domain_link::OutputEnding::Signalled {
+                signal: field_000000
+            }
+        },
+        jig_protocol_worker_wire::v22::OutputEnding::Deadline => jig_domain_link::OutputEnding::Deadline,
+        jig_protocol_worker_wire::v22::OutputEnding::Cancelled => jig_domain_link::OutputEnding::Cancelled,
+    }
+}
+
+pub fn output_end_to_domain(record: jig_protocol_worker_wire::v22::OutputEnd) -> Result<jig_domain_link::OutputEnd, jig_protocol_worker_wire::v22::Problem> {
+    let jig_protocol_worker_wire::v22::OutputEnd { ending: field_000000, ended: field_000001, read: field_000002, dropped: field_000003 } = record;
+    Ok(jig_domain_link::OutputEnd {
+        ending: output_ending_to_domain(field_000000),
+        ended: match crate::translate::output_wall_to_domain(field_000001) { Ok(value) => value, Err(reason) => return Err(jig_protocol_worker_wire::v22::paths::OUTPUT_END_ENDED.problem(reason)) },
+        read: field_000002,
+        dropped: field_000003
+    })
+}
+
+pub fn output_part_to_domain(record: jig_protocol_worker_wire::v22::OutputPart) -> Result<jig_domain_link::OutputPart, jig_protocol_worker_wire::v22::Problem> {
+    Ok(match record {
+        jig_protocol_worker_wire::v22::OutputPart::Begin(held) => jig_domain_link::OutputPart::Begin(output_begin_to_domain(held)?),
+        jig_protocol_worker_wire::v22::OutputPart::Chunk(held) => jig_domain_link::OutputPart::Chunk(output_chunk_to_domain(held)),
+        jig_protocol_worker_wire::v22::OutputPart::Gap(held) => jig_domain_link::OutputPart::Gap(output_gap_to_domain(held)),
+        jig_protocol_worker_wire::v22::OutputPart::End(held) => jig_domain_link::OutputPart::End(output_end_to_domain(held)?),
+    })
+}
+

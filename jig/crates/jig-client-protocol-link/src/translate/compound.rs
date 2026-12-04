@@ -52,6 +52,7 @@ fn operation(value: &c::Operation, limits: &w::Limits) -> Result<w::Operation, w
         | w::Ask::ChangeSettings(_)
         | w::Ask::PauseWorker(_)
         | w::Ask::MoveToNewest(_)
+        | w::Ask::SetBudgets(_)
         | w::Ask::Restore(_)
         | w::Ask::Propose(_)
         | w::Ask::Withdraw(_)
@@ -117,6 +118,7 @@ pub(super) fn restore(value: w::Compound, limits: &Limits) -> Result<c::Ask, w::
             | c::Ask::ChangeSettings(_)
             | c::Ask::PauseWorker { .. }
             | c::Ask::MoveToNewest(_)
+            | c::Ask::SetBudgets(_)
             | c::Ask::Restore { .. }
             | c::Ask::Propose { .. }
             | c::Ask::Withdraw { .. }

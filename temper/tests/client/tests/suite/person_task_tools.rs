@@ -273,7 +273,7 @@ fn role_configuration() -> engine::Config {
 
 pub(super) const ROLE_NOW: &str = "Tests are green.\nWaiting for a change, then check its tests.";
 fn start_standing_role() -> (Ctl, u64) {
-    let mut ctl = standing_ctl();
+    let mut ctl = standing_ctl(false);
     let started = ctl.call(
         &[b"role", b"start", b"--project", b"1", b"--budget", b"0.50", b"Owns the tests", b"--key", b"tests-role"],
         None,
@@ -853,7 +853,7 @@ fn a_person_choice_code_reaches_the_asker_and_ctl() {
     result_projections(&mut ctl, goal, child);
 }
 
-fn standing_ctl() -> Ctl {
+fn standing_ctl(budgets_on: bool) -> Ctl {
     use temper_client_world::front::engine_limits;
     use temper_engine_domain_world::{protocol, store::Store};
     let mut bounds = engine_limits();
@@ -864,7 +864,8 @@ fn standing_ctl() -> Ctl {
     // Keep room for the talk's unread words and its proposal's decision reservation.
     bounds.tasks.inbox_bytes = bounds.tasks.message_bytes * bounds.tasks.inbox_messages;
     bounds.journal.run_bytes = 16_384;
-    let front = Joint::with_engine(
+    let make = if budgets_on { Joint::with_engine_budgets_on } else { Joint::with_engine };
+    let front = make(
         fixtures::SEED,
         &fixtures::domain_limits(),
         Store::with_limits(&bounds),
@@ -888,7 +889,7 @@ fn standing_ctl() -> Ctl {
 }
 #[test]
 fn a_started_standing_role_has_its_budget_on_how_work_runs() {
-    let mut ctl = standing_ctl();
+    let mut ctl = standing_ctl(true);
     let started = ctl.call(
         &[b"role", b"start", b"--project", b"1", b"--budget", b"0.50", b"Owns the tests", b"--key", b"tests-role"],
         None,

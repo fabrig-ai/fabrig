@@ -1104,6 +1104,9 @@ impl World {
             Request::Turned { .. }
             | Request::AcknowledgeTurn { .. }
             | Request::TurnBusy { .. }
+            | Request::Outputted { .. }
+            | Request::AcknowledgeOutput { .. }
+            | Request::OutputBusy { .. }
             | Request::Parted { .. }
             | Request::AcknowledgePart { .. }
             | Request::PartBusy { .. } => {
@@ -1443,6 +1446,7 @@ impl World {
                     },
                     None => Event::Adopt {
                         kept_part: 0,
+                        kept_output: 0,
                         worker: None,
                         holds: Box::new([]),
                         grants: Box::new([]),
@@ -1504,6 +1508,9 @@ fn describe(event: &Event) -> String {
         | Event::Turn { .. }
         | Event::TurnKept { .. }
         | Event::TurnBusy { .. }
+        | Event::Output { .. }
+        | Event::OutputBusy { .. }
+        | Event::OutputKept { .. }
         | Event::Part { .. }
         | Event::PartKept { .. }
         | Event::PartBusy { .. }

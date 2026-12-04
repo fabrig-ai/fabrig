@@ -68,6 +68,83 @@ pub struct KeptPart {
     pub body: Box<[u8]>,
 }
 
+/// An output record numbered within its attempt (jig/docs/design/protocol/channel/output.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Output {
+    pub number: u32,
+    pub process: u32,
+    pub at: u64,
+    pub part: OutputPart,
+}
+
+/// A record's part, shared with the output log (jig/docs/design/protocol/store/output.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum OutputPart {
+    Begin(OutputBegin),
+    Chunk(OutputChunk),
+    Gap(OutputGap),
+    End(OutputEnd),
+}
+
+impl OutputPart {
+    /// Bytes owned out of line, for the fleet's and root journal's held bodies.
+    #[must_use]
+    pub fn owned_bytes(&self) -> u64 {
+        match self {
+            Self::Begin(begin) => skein_lib::len_u64(begin.label.len()),
+            Self::Chunk(chunk) => skein_lib::len_u64(chunk.bytes.len())
+                .checked_add(skein_lib::len_u64(size_of_val(chunk.runs.as_ref())))
+                .expect("owned output fits u64"),
+            Self::Gap(_) | Self::End(_) => 0,
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputBegin {
+    pub label: Box<[u8]>,
+    pub started: Wall,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputChunk {
+    pub bytes: Box<[u8]>,
+    pub runs: Box<[OutputRun]>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct OutputRun {
+    pub pipe: OutputPipe,
+    pub length: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum OutputPipe {
+    Stdout,
+    Stderr,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputGap {
+    pub bytes: u64,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OutputEnd {
+    pub ending: OutputEnding,
+    pub ended: Wall,
+    pub read: u64,
+    pub dropped: u64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum OutputEnding {
+    Exited { code: u8 },
+    Signalled { signal: u8 },
+    Deadline,
+    Cancelled,
+}
+
 /// A configuration-directory name (domain/accounts-sources.md, 1), never an account number.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct SourceName(skein_lib::Name<32>);

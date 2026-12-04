@@ -42,6 +42,7 @@ fn a_catch_up_change_uses_the_outdated_closes_pinned_main() {
             &close,
             subject,
             HALF_SPEND,
+            domain.deployment().budgets,
         )
         .unwrap();
         assert_eq!(step.spec.words.as_ref(), words);

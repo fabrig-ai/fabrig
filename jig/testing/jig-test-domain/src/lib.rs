@@ -54,10 +54,18 @@ impl Record {
 /// One mutation in an atomic decision.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Write {
+    Output {
+        task: u64,
+        record: core::OutputRecord,
+    },
     /// Drop a task transcript whole (jig/docs/design/domain/people/acts.md, 2; jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1).
-    DropTranscript { task: u64 },
+    DropTranscript {
+        task: u64,
+    },
     /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
-    DropHistory { task: u64 },
+    DropHistory {
+        task: u64,
+    },
     /// Copy the old settings revision into history atomically.
     CopySettingsRevision(u32),
     /// The shell-supplied wires, in the start’s own decision.
@@ -753,6 +761,7 @@ impl Domain {
                 | application::In::StartRecurring { .. }
                 | application::In::PersonTask { .. }
                 | application::In::Period { .. }
+                | application::In::ReleaseQuestion { .. }
                 | application::In::Index { .. }
                 | application::In::Recall { .. }
                 | application::In::EraseCharterNotes { .. }

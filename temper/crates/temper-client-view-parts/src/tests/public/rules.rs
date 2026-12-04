@@ -56,8 +56,8 @@ fn line(goal: bool, phase: j::PublicPhase, ended: Option<u64>) -> j::PublicLine 
     parts.phase = phase;
     parts.changed = 60;
     parts.ended = ended;
-    parts.spent = if goal { Some(126) } else { None };
-    // Priority is deliberately present and must never reach the row.
+    // Spend and priority are deliberately present and must never reach the row.
+    parts.spent = Some(126);
     parts.priority = Some(99);
     parts
 }
@@ -77,23 +77,21 @@ fn empty_board() -> Box<[u8]> {
     writer.finish()
 }
 #[test]
-fn a_goals_row_shows_phase_time_and_spend_and_a_tasks_no_spend() {
-    for (goal, expected) in
-        [(true, "an agent · running · for 14 minutes · 126 spent"), (false, "an agent · running · for 14 minutes")]
-    {
+fn public_goal_and_task_rows_show_phase_and_time_but_no_spend() {
+    for goal in [true, false] {
         let page = card(line(goal, j::PublicPhase::Running, None), 900);
-        assert_eq!(facts(&page)[0], expected);
+        assert_eq!(facts(&page)[0], "an agent · running · for 14 minutes");
         assert!(!text(page.tree().nodes()).contains("99"), "priority is not drawn");
     }
     let board = render(Public::Board { project: PROJECT }, &[(Doc::JigBoard, board())], 840);
-    assert_eq!(facts(&board), ["running · for 14 minutes · 12 spent", "running · for 14 minutes", "2 lines folded"]);
+    assert_eq!(facts(&board), ["running · for 14 minutes", "running · for 14 minutes", "2 lines folded"]);
 }
 #[test]
 fn an_ended_goal_reads_landed_failed_or_ended_and_a_task_done_failed_or_ended() {
     for (goal, phase, expected) in [
-        (true, j::PublicPhase::Done, "an agent · landed · 2 hours ago · 126 spent"),
-        (true, j::PublicPhase::Failed, "an agent · failed · 2 hours ago · 126 spent"),
-        (true, j::PublicPhase::Cancelled, "an agent · ended · 2 hours ago · 126 spent"),
+        (true, j::PublicPhase::Done, "an agent · landed · 2 hours ago"),
+        (true, j::PublicPhase::Failed, "an agent · failed · 2 hours ago"),
+        (true, j::PublicPhase::Cancelled, "an agent · ended · 2 hours ago"),
         (false, j::PublicPhase::Done, "an agent · done · 2 hours ago"),
         (false, j::PublicPhase::Failed, "an agent · failed · 2 hours ago"),
         (false, j::PublicPhase::Cancelled, "an agent · ended · 2 hours ago"),
@@ -105,10 +103,9 @@ fn an_ended_goal_reads_landed_failed_or_ended_and_a_task_done_failed_or_ended() 
 }
 #[test]
 fn an_ended_row_says_how_long_ago() {
-    for (ended, expected) in [
-        (Some(600), "an agent · landed · 2 hours ago · 126 spent"),
-        (None, "an agent · landed · 2 hours 9 minutes ago · 126 spent"),
-    ] {
+    for (ended, expected) in
+        [(Some(600), "an agent · landed · 2 hours ago"), (None, "an agent · landed · 2 hours 9 minutes ago")]
+    {
         assert_eq!(facts(&card(line(true, j::PublicPhase::Done, ended), 7800))[0], expected);
     }
 }
@@ -160,10 +157,7 @@ fn each_rows_phase_and_time_read_at_fixed_clocks() {
                 .push((Doc::ForgeChange, records::change_with_step(f::PublicStep::Landed, None, Some(records::HEAD))));
         }
         let page = render(Public::Task { project: PROJECT, task: TASK }, &documents, NOW);
-        assert_eq!(
-            facts(&page),
-            [format!("an agent · {task_word} · {time}"), format!("{goal_word} · {time} · 126 spent")]
-        );
+        assert_eq!(facts(&page), [format!("an agent · {task_word} · {time}"), format!("{goal_word} · {time}")]);
         // The landed change is visible as its own paragraph, not as the task's phase.
         assert_eq!(paragraphs(&page).iter().any(|paragraph| paragraph == "landed"), merged);
     }

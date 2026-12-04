@@ -778,6 +778,7 @@ impl Domain {
         let declarations = [forge_declaration(forge_connector, limits.forge.tasks)];
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         config.core.person_answers = true;
+        config.core.budgets = jig_domain_core::settings::Budgets::Off;
         config.core.charter_admission = Some(crate::room::engine_terms(&config.host_part));
         let model_catalogue = if config.core.defaults.models.is_empty() {
             catalogue::defaults(&config.core.settings)
@@ -1816,6 +1817,7 @@ fn released_into(
         | Delivery::Drained
         | Delivery::Refuse { .. }
         | Delivery::PartBusy { .. }
+        | Delivery::OutputBusy { .. }
         | Delivery::TurnBusy { .. }
         | Delivery::SourceSignedOut { .. }
         | Delivery::Result { .. }) => out.push(crate::boundary::delivery_output(delivery)),

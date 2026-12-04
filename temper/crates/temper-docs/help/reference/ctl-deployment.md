@@ -2,7 +2,7 @@
 
 Kind: reference
 
-Read the deployment's store census or take a checkpoint.
+Read the deployment's store census, take a checkpoint, or turn budgets on or off.
 
 ## deployment census
 
@@ -29,4 +29,23 @@ Prints: The checkpoint's name, commit, secrets position and file figures; --json
 Key: --key KEY, optional.
 Only a deployment owner takes one. A refusal exits 2. Past the wait,
 it exits 3; the checkpoint goes on in the engine.
+```
+
+## deployment budgets
+
+```
+deployment budgets on|off --key KEY
+  on|off (budgets): one of on or off; required. The switch's new state
+Turn the deployment's budgets on or off
+Prints: `budgets on` or `budgets off`
+--json: the record budgets.
+Key: --key KEY, required.
+Only an owner of the deployment can set the switch.
+deployment budgets
+Read whether the deployment's budgets are on
+Prints: `budgets on` or `budgets off`
+--json: the record budgets.
+Key: none.
+Any signed-in party can read the switch. Other ctl reads still show
+budgets, pools and spend when it is off.
 ```

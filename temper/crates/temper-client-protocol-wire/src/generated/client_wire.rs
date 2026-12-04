@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xc3, 0x87, 0x52, 0x69, 0xb1, 0x81, 0x09, 0xed, 0x11, 0xde, 0xed, 0x94, 0xa1, 0x9e, 0xc0, 0x3e, 0x13, 0x46, 0x3d,
-    0x43, 0x13, 0x39, 0x39, 0xbc, 0x33, 0x40, 0x42, 0x1d, 0xfc, 0x46, 0xcb, 0xa1,
+    0x51, 0xf2, 0x7f, 0x4e, 0xc0, 0x65, 0x20, 0x4a, 0x57, 0x93, 0xf0, 0xe4, 0xef, 0xb5, 0x2b, 0x6f, 0xc8, 0xe6, 0xa0,
+    0xbc, 0x5e, 0x2c, 0xf1, 0x44, 0x9a, 0xa1, 0x8a, 0x4e, 0xde, 0x56, 0xe9, 0xc5,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -393,6 +393,8 @@ pub struct Limits {
     pub authority_hold_reason: u32,
     pub goal_report_headline: u32,
     pub attention_held_hold: u32,
+    pub close_failures_names: u32,
+    pub close_failures_names_item: u32,
     pub chat_part_document_some: u32,
     pub milestone_goal_line: u32,
     pub milestone_goal_headline_some: u32,
@@ -872,6 +874,8 @@ pub const CEILINGS: Limits = Limits {
     authority_hold_reason: 512,
     goal_report_headline: 512,
     attention_held_hold: 256,
+    close_failures_names: 80,
+    close_failures_names_item: 256,
     chat_part_document_some: 512,
     milestone_goal_line: 16_384,
     milestone_goal_headline_some: 512,
@@ -1351,6 +1355,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "authority_hold_reason",
     "goal_report_headline",
     "attention_held_hold",
+    "close_failures_names",
+    "close_failures_names_item",
     "chat_part_document_some",
     "milestone_goal_line",
     "milestone_goal_headline_some",
@@ -1834,6 +1840,8 @@ impl Limits {
             self.authority_hold_reason,
             self.goal_report_headline,
             self.attention_held_hold,
+            self.close_failures_names,
+            self.close_failures_names_item,
             self.chat_part_document_some,
             self.milestone_goal_line,
             self.milestone_goal_headline_some,
@@ -2318,6 +2326,8 @@ impl Limits {
             authority_hold_reason: self.authority_hold_reason.min(most),
             goal_report_headline: self.goal_report_headline.min(most),
             attention_held_hold: self.attention_held_hold.min(most),
+            close_failures_names: self.close_failures_names.min(most),
+            close_failures_names_item: self.close_failures_names_item.min(most),
             chat_part_document_some: self.chat_part_document_some.min(most),
             milestone_goal_line: self.milestone_goal_line.min(most),
             milestone_goal_headline_some: self.milestone_goal_headline_some.min(most),
@@ -2810,6 +2820,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AUTHORITY_HOLD_REASON,
     paths::GOAL_REPORT_HEADLINE,
     paths::ATTENTION_HELD_HOLD,
+    paths::CLOSE_FAILURES_NAMES,
+    paths::CLOSE_FAILURES_NAMES,
     paths::CHAT_PART_DOCUMENT,
     paths::MILESTONE_GOAL_LINE,
     paths::MILESTONE_GOAL_HEADLINE,
@@ -4604,6 +4616,11 @@ pub mod paths {
     pub const ATTENTION_REPAIRING_TAIL: Path = Path::new("AttentionRepairing (tail)");
     pub const ATTENTION_REDS_OWED: Path = Path::new("AttentionReds.owed");
     pub const ATTENTION_REDS_TAIL: Path = Path::new("AttentionReds (tail)");
+    pub const CLOSE_FAILURES_NAMES: Path = Path::new("CloseFailures.names");
+    pub const CLOSE_FAILURES_MORE: Path = Path::new("CloseFailures.more");
+    pub const CLOSE_FAILURES_TAIL: Path = Path::new("CloseFailures (tail)");
+    pub const ATTENTION_CLOSE_REFUSAL: Path = Path::new("AttentionClose.refusal");
+    pub const ATTENTION_CLOSE_TAIL: Path = Path::new("AttentionClose (tail)");
     pub const ATTENTION_TAG: Path = Path::new("Attention (tag)");
     pub const GOAL_CLOSING_TAG: Path = Path::new("GoalClosing (tag)");
     pub const GOAL_PART_REPORT: Path = Path::new("GoalPart.report");
@@ -36559,6 +36576,11 @@ pub enum Hold {
     Questions,
     Flake,
     NoTest,
+    Runner,
+    RedStands,
+    CloseRefused,
+    Copy,
+    GoalBase,
 }
 
 // Record: Hold.
@@ -36578,7 +36600,12 @@ impl Hold {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -36622,6 +36649,11 @@ impl Record for Hold {
             Self::Questions => field::put(out, &[11], paths::HOLD_TAG),
             Self::Flake => field::put(out, &[12], paths::HOLD_TAG),
             Self::NoTest => field::put(out, &[13], paths::HOLD_TAG),
+            Self::Runner => field::put(out, &[14], paths::HOLD_TAG),
+            Self::RedStands => field::put(out, &[15], paths::HOLD_TAG),
+            Self::CloseRefused => field::put(out, &[16], paths::HOLD_TAG),
+            Self::Copy => field::put(out, &[17], paths::HOLD_TAG),
+            Self::GoalBase => field::put(out, &[18], paths::HOLD_TAG),
         }
     }
 
@@ -36642,7 +36674,12 @@ impl Record for Hold {
             11 => Ok(Self::Questions),
             12 => Ok(Self::Flake),
             13 => Ok(Self::NoTest),
-            14..=u8::MAX => Err(Problem { path: paths::HOLD_TAG, reason: skein_codec::Reason::Tag }),
+            14 => Ok(Self::Runner),
+            15 => Ok(Self::RedStands),
+            16 => Ok(Self::CloseRefused),
+            17 => Ok(Self::Copy),
+            18 => Ok(Self::GoalBase),
+            19..=u8::MAX => Err(Problem { path: paths::HOLD_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -36964,6 +37001,112 @@ impl Record for AttentionReds {
     }
 }
 
+// Type: CloseFailures.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CloseFailures {
+    pub names: List<Box<[u8]>>,
+    pub more: u64,
+}
+
+// Record: CloseFailures.
+impl CloseFailures {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, close_failures_names_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, close_failures_names), item: 0, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for CloseFailures {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLOSE_FAILURES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CloseFailures")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CloseFailures")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.close_failures_names.min(CEILINGS.close_failures_names), minimum: 4, item: field::Text { limit: limits.close_failures_names_item.min(CEILINGS.close_failures_names_item) } }, &self.names, limits, out, paths::CLOSE_FAILURES_NAMES)?;
+        field::write(field::U64, &self.more, limits, out, paths::CLOSE_FAILURES_MORE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            names: field::read(field::Sequence { limit: limits.close_failures_names.min(CEILINGS.close_failures_names), minimum: 4, item: field::Text { limit: limits.close_failures_names_item.min(CEILINGS.close_failures_names_item) } }, limits, reader, paths::CLOSE_FAILURES_NAMES)?,
+            more: field::read(field::U64, limits, reader, paths::CLOSE_FAILURES_MORE)?,
+        })
+    }
+}
+
+// Type: AttentionClose.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AttentionClose {
+    pub refusal: Option<CloseFailures>,
+}
+
+// Record: AttentionClose.
+impl AttentionClose {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("CloseFailures"),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 13;
+}
+
+impl Record for AttentionClose {
+    type Limits = Limits;
+    const TAIL: Path = paths::ATTENTION_CLOSE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AttentionClose")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AttentionClose")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.refusal, limits, out, paths::ATTENTION_CLOSE_REFUSAL)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            refusal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ATTENTION_CLOSE_REFUSAL)?,
+        })
+    }
+}
+
 // Type: Attention.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Attention {
@@ -36972,6 +37115,7 @@ pub enum Attention {
     Failed(AttentionFailed),
     Repairing(AttentionRepairing),
     Reds(AttentionReds),
+    CloseRepairing(Box<AttentionClose>),
 }
 
 // Record: Attention.
@@ -36982,7 +37126,9 @@ impl Attention {
         skein_codec::bounds::Node::Named("AttentionFailed"),
         skein_codec::bounds::Node::Named("AttentionRepairing"),
         skein_codec::bounds::Node::Named("AttentionReds"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Named("AttentionClose"),
+        skein_codec::bounds::Node::Boxed { item: 5, size: size_of::<AttentionClose>() },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -37017,6 +37163,7 @@ impl Record for Attention {
             Self::Failed(value) => { field::put(out, &[2], paths::ATTENTION_TAG)?; value.write(limits, out) },
             Self::Repairing(value) => { field::put(out, &[3], paths::ATTENTION_TAG)?; value.write(limits, out) },
             Self::Reds(value) => { field::put(out, &[4], paths::ATTENTION_TAG)?; value.write(limits, out) },
+            Self::CloseRepairing(value) => { field::put(out, &[5], paths::ATTENTION_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -37028,7 +37175,8 @@ impl Record for Attention {
             2 => Ok(Self::Failed(AttentionFailed::read(limits, reader)?)),
             3 => Ok(Self::Repairing(AttentionRepairing::read(limits, reader)?)),
             4 => Ok(Self::Reds(AttentionReds::read(limits, reader)?)),
-            5..=u8::MAX => Err(Problem { path: paths::ATTENTION_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::CloseRepairing(Box::new(AttentionClose::read(limits, reader)?))),
+            6..=u8::MAX => Err(Problem { path: paths::ATTENTION_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -44781,6 +44929,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Asked", nodes: Asked::SHAPE },
     skein_codec::bounds::Declaration { name: "Attend", nodes: Attend::SHAPE },
     skein_codec::bounds::Declaration { name: "Attention", nodes: Attention::SHAPE },
+    skein_codec::bounds::Declaration { name: "AttentionClose", nodes: AttentionClose::SHAPE },
     skein_codec::bounds::Declaration { name: "AttentionFailed", nodes: AttentionFailed::SHAPE },
     skein_codec::bounds::Declaration { name: "AttentionForgeHeld", nodes: AttentionForgeHeld::SHAPE },
     skein_codec::bounds::Declaration { name: "AttentionHeld", nodes: AttentionHeld::SHAPE },
@@ -44827,6 +44976,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ClassItem", nodes: ClassItem::SHAPE },
     skein_codec::bounds::Declaration { name: "ClassSubject", nodes: ClassSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "Cleared", nodes: Cleared::SHAPE },
+    skein_codec::bounds::Declaration { name: "CloseFailures", nodes: CloseFailures::SHAPE },
     skein_codec::bounds::Declaration { name: "Combined", nodes: Combined::SHAPE },
     skein_codec::bounds::Declaration { name: "Connect", nodes: Connect::SHAPE },
     skein_codec::bounds::Declaration { name: "ConnectRefused", nodes: ConnectRefused::SHAPE },
@@ -45768,6 +45918,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.authority_hold_reason,
     CEILINGS.goal_report_headline,
     CEILINGS.attention_held_hold,
+    CEILINGS.close_failures_names,
+    CEILINGS.close_failures_names_item,
     CEILINGS.chat_part_document_some,
     CEILINGS.milestone_goal_line,
     CEILINGS.milestone_goal_headline_some,

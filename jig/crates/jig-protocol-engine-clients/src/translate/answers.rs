@@ -28,6 +28,9 @@ pub(crate) fn answer(
             let outcome = w::Outcome::Restored(w::OutcomeRestored { proposal: *proposal, to: *to, left_out: settings });
             w::Final::Done(w::Done { outcome })
         }
+        p::Reply::Outcome(p::Outcome::BudgetsSet { budgets }) => w::Final::Done(w::Done {
+            outcome: w::Outcome::BudgetsSet(w::OutcomeBudgetsSet { budgets: mapped::budgets_to_record(budgets) }),
+        }),
         p::Reply::Outcome(p::Outcome::MovedToNewest { newest, moved, stayed }) => w::Final::Done(w::Done {
             outcome: w::Outcome::MovedToNewest(w::OutcomeMovedToNewest {
                 newest: *newest,
@@ -261,6 +264,7 @@ fn owner(value: &p::Outcome) -> Result<w::DocumentOutcome, w::Problem> {
         p::Outcome::Restored { .. }
         | p::Outcome::SettingsChanged { .. }
         | p::Outcome::MovedToNewest { .. }
+        | p::Outcome::BudgetsSet { .. }
         | p::Outcome::WorkerPauseAsked { .. }
         | p::Outcome::ServiceReissued { .. }
         | p::Outcome::AccountReading { .. }
