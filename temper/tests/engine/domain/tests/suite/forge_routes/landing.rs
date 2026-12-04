@@ -187,11 +187,21 @@ pub(super) fn turn_world(limits: &StoryLimits, held: bool) -> World {
 }
 
 pub(super) fn produced_with_worker(world: World, hello: engine::Event) -> (World, u64) {
-    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    produced_with_worker_and_files(world, hello, &[], None)
+}
+
+pub(super) fn produced_with_worker_and_files(
+    world: World,
+    hello: engine::Event,
+    files: &[(&[u8], &[u8])],
+    owner_budget: Option<u64>,
+) -> (World, u64) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method_with, start_change_owner};
     let bound = world.env.limits.tasks.result_bytes;
-    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
+    let mut world = change_method_with(world, ChangeOwner::Untracked, false, bound, files);
     world.send(hello);
-    let owner = start_change_owner(&mut world, 92, b"Make a change", tasks::TemplateBudget::AsAllowed { cap: None });
+    let owner =
+        start_change_owner(&mut world, 92, b"Make a change", tasks::TemplateBudget::AsAllowed { cap: owner_budget });
     let engine::CallAnswer::Delegated(made) =
         change_tool::change(&mut world, &owner, 93, None, b"Small fix. Keep the full detail.")
     else {

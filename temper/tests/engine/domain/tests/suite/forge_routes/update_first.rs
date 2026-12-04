@@ -1,6 +1,6 @@
 //! A head already behind takes its base before CI (temper/docs/design/domain/forge/change/README.md, 2, step 3).
 use super::early_start::{make, observe_push, push, stop};
-use super::goal_branch::{branch_tip, goal_request};
+use super::goal_branch::branch_tip;
 use super::light_rules::change_row;
 use super::reviews::next_assignment;
 use super::*;
@@ -17,14 +17,14 @@ pub(super) fn goal_world_stall(
     up_to_date: bool,
     stall: Option<Duration>,
 ) -> (World, engine::Assignment, Box<[u8]>, u64) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
         STEPS,
         Gate::default(),
         None,
-        StoryLimits { slots: Some(4), stall, ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits { slots: Some(4), stall, ..StoryLimits::default() }),
     )
     .with_landing_deployment(Box::new([engine::LandingRule {
         sets: Box::new([]),
@@ -40,24 +40,9 @@ pub(super) fn goal_world_stall(
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));
-    world.adopt();
+    let mut world = goal_branch::method(world);
     world.send(protocol::hello_slots(Token::new(7), 4, Box::new([])));
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let main = branch_tip(&mut world, &branch);

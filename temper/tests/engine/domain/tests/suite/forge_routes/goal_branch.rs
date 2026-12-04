@@ -3,6 +3,7 @@
 //! jig/docs/design/domain/tasks/holds.md, 1–3).
 use super::*;
 use jig_domain_link::EndpointBound;
+use temper_engine_domain_world::starting;
 pub(crate) use temper_engine_domain_world::starting::stock_defaults;
 
 #[path = "goal_branch/room.rs"]
@@ -11,7 +12,6 @@ mod room;
 pub(crate) use room::passed_making;
 
 const FORGE_CONNECTOR: u16 = 0;
-const OWN_GOAL_BRANCH: u16 = 1; // temper/docs/design/domain/forge/README.md, 2, Symbols.
 const GOAL_REQUEST: u8 = 92;
 const CHAT_REQUEST: u8 = 93;
 const CHANGE_CALL: u64 = 94;
@@ -26,52 +26,20 @@ const STOCK_GOAL_BUDGET: u64 = 148_632;
 pub(super) const GOAL_PLAN_LINE: &str = "The goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
                                         delivered as design, left out of what lands and kept on the goal's record.";
 
-pub(super) fn stock_request(world: &World, template: &jig_domain_core::Template) -> jig_domain_people::PartyIntent {
-    let intent = world.chat(1, b"TEXT");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal batch")
-    };
-    let people::TemplateExecutor::Charter(charter) = template.executor else { panic!("coordinator charter") };
-    let tasks::Contract::Report { words } = template.contract else { panic!("goal report") };
-    assert_eq!(template.budget, people::TemplateBudget::Given);
-    assert_eq!(template.deadline, people::TemplateDeadline::Given);
-    let member = &mut batch[0];
-    member.executor = people::TaskExecutor::Agent { charter };
-    member.contract = people::Contract::Report { words };
-    member.budget = people::Budget::Named;
-    member.authority.spend = STOCK_GOAL_BUDGET;
+pub(super) fn stock_request() -> engine::StartWork {
+    let mut call = starting::call(Some(b"goal"));
+    call.words = b"TEXT".as_slice().into();
+    call.values.budget = Some(tasks::TemplateBudget::Amount(STOCK_GOAL_BUDGET));
     // 2026-11-04T13:00Z, the reference walk's deadline.
-    member.authority.deadline = Some(skein_lib::Wall::from_nanos(1_793_797_200_000_000_000));
-    member.deadline = people::Deadline::Named;
-    member.tracked = template.tracked;
-    member.label = template.label;
-    member.flags = people::Flags {
-        conversation: template.flags.conversation,
-        listed: template.flags.listed,
-        retention: people::Retention::Kept,
-        ended_by: people::EndedBy::Result,
-    };
-    assert!(template.llm.is_none());
-    member.llm = None;
-    member.symbols = template
-        .resources
-        .iter()
-        .map(|symbol| people::Symbol { connector: symbol.connector, symbol: symbol.symbol })
-        .collect();
-    jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-    )
+    call.values.deadline = Some(engine::ways::WorkDeadline::At(skein_lib::Wall::from_nanos(1_793_797_200_000_000_000)));
+    call
 }
 
-pub(super) fn stock_goal_world() -> (World, jig_domain_people::PartyIntent) {
+pub(super) fn stock_goal_world() -> (World, engine::StartWork) {
     stock_goal_world_with_inbox(None)
 }
 
-fn stock_goal_world_with_inbox(inbox: Option<u32>) -> (World, jig_domain_people::PartyIntent) {
+fn stock_goal_world_with_inbox(inbox: Option<u32>) -> (World, engine::StartWork) {
     let defaults = stock_defaults();
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.documents.lines = 8;
@@ -81,13 +49,13 @@ fn stock_goal_world_with_inbox(inbox: Option<u32>) -> (World, jig_domain_people:
         limits.tasks.run_inbox = inbox;
         limits.people.inbox_entries = inbox;
     }
-    let mut world = World::configured_stock_limits_with(
+    let world = World::configured_stock_limits_with(
         &defaults,
         &stock::box_model(),
         &limits,
         StoryLimits { settings_owner: Some(forge_top::user_key(1, 7)), ..StoryLimits::default() },
     );
-    world.adopt();
+    let mut world = starting::adopted(world);
     let mut event = protocol::hello_slots(Token::new(7), 3, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -100,12 +68,10 @@ fn stock_goal_world_with_inbox(inbox: Option<u32>) -> (World, jig_domain_people:
     hello.bounds.endpoints =
         Box::new([EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output }]);
     world.send(event);
-    let template = defaults.templates.iter().find(|template| template.number == 4).expect("template 4");
-    let request = stock_request(&world, template);
-    (world, request)
+    (world, stock_request())
 }
 
-/// Start the stock draft-goal template with its held branch.
+/// Start the stock goal way with its held branch.
 pub(super) fn running_stock_goal() -> (World, engine::Assignment, Box<[u8]>) {
     running_stock_goal_after(|_| {})
 }
@@ -121,61 +87,190 @@ pub(super) fn running_stock_goal_with_inbox(room: u32) -> (World, engine::Assign
     run_stock_goal(world, request)
 }
 
-fn run_stock_goal(mut world: World, request: jig_domain_people::PartyIntent) -> (World, engine::Assignment, Box<[u8]>) {
-    let outcome = ask(&mut world, GOAL_REQUEST, request);
-    let people::Outcome::Created { first: goal, last, .. } = outcome else {
-        panic!("stock goal must be admitted: {outcome:?}")
-    };
-    assert_eq!(goal, last);
-    world.until(Until::ForgeReplies);
-    let assigned = world.assigned.iter().find(|run| run.task == goal).expect("stock coordinator starts").clone();
-    let branch = format!("temper/{goal}/g{goal}").into_bytes().into_boxed_slice();
-    (world, assigned, branch)
+fn run_stock_goal(mut world: World, request: engine::StartWork) -> (World, engine::Assignment, Box<[u8]>) {
+    let goal = assign_goal(&mut world, GOAL_REQUEST, request);
+    let branch = goal_branch(goal.task);
+    (world, goal, branch)
 }
 
-#[test]
-fn the_stock_template_four_starts_on_the_configured_forge() {
-    let (mut world, assigned, branch) = running_stock_goal();
-    let goal = assigned.task;
-    assert_eq!(assigned.charter, 5);
-    let mut held = resource(&branch);
-    held.connector = 1;
-    assert!(live_task(&world, goal).holdings.contains(&tasks::Holding::Write {
-        resource: held,
-        kind: 1,
-        idle_bound: None
-    }));
-    assert_eq!(forge_hold(&world, &branch).expect("exclusive forge hold").task, goal);
-    assert_eq!(branch_tip(&mut world, &branch), branch_tip(&mut world, b"main"));
-    world.close();
+/// Shape a procedure fixture along the goal's change edge while retaining
+/// the request parameters the procedure story is meant to exercise.
+pub(super) fn change_recipe(world: &World, goal: u64, delegate: &mut engine::Delegate) {
+    let core = jig_domain_core::test_access::core(world.root.test_engine());
+    let recipe = core.work(goal).expect("goal recipes").named(b"change").expect("goal's change recipe");
+    delegate.recipe = Some(recipe.name.clone());
+    delegate.contract = recipe.template.contract.clone();
+    delegate.flags = recipe.template.flags;
+    delegate.label = recipe.template.label;
+    delegate.tracked = recipe.template.tracked;
+    delegate.wake = recipe.template.wake;
+}
+
+pub(super) fn goal_branch(goal: u64) -> Box<[u8]> {
+    format!("temper/{goal}/g{goal}").into_bytes().into_boxed_slice()
+}
+
+pub(crate) fn assign_goal(world: &mut World, key: u8, call: engine::StartWork) -> engine::Assignment {
+    let task = start_goal(world, key, call);
+    for _ in 0..STEPS {
+        if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
+            return run.clone();
+        }
+        world.tick();
+    }
+    panic!("started task {task} did not run: {:?}", live_task(world, task).phase);
+}
+
+pub(super) fn start_goal(world: &mut World, key: u8, call: engine::StartWork) -> u64 {
+    let way = call.way.clone().expect("name the goal's way");
+    starting::task(world, key, call, &way)
+}
+
+pub(super) const SCRIPTED_GOAL: &[u8] = br#"
+headline = "Scripted goal"
+start = "goal"
+[tasks.goal]
+executor = { agent = "coordinator" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "base"
+gates = []
+landing = { ci = false, up_to_date = false }
+delegates = { change = {} }
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+landing = { ci = false, up_to_date = false }
+[tasks.build]
+executor = { agent = "builder" }
+contract = "change"
+"#;
+
+pub(super) const COORDINATOR: (&[u8], &[u8]) =
+    (b".temper/charters/coordinator.md", b"+++\nsettings = 'goal'\n+++\nCoordinate the goal.\n");
+pub(super) const BUILDER: (&[u8], &[u8]) =
+    (b".temper/charters/builder.md", b"+++\nsettings = 'implementer'\n+++\nBuild the change.\n");
+const SCRIPTED_FILES: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['goal']\n[defaults]\nquestions = 'up'\n"),
+    (b".temper/ways/goal.toml", SCRIPTED_GOAL),
+    COORDINATOR,
+    BUILDER,
+];
+
+pub(super) fn method_room(world: &mut World) {
+    // The tiny scripted peer normally holds only source files and their edits.
+    let limits = &mut world.fake_env.limits.limits;
+    limits.files = limits.files.max(16);
+    limits.content_bytes = limits.content_bytes.max(2048);
+}
+
+const DIRECT_GOAL: &[u8] = br#"
+headline = "Scripted goal landing each change"
+start = "goal"
+[tasks.goal]
+executor = { agent = "coordinator" }
+contract = "report"
+tracked = true
+delegates = { change = {} }
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+[tasks.build]
+executor = { agent = "builder" }
+contract = "change"
+"#;
+
+pub(super) fn direct_method(mut world: World, coordinator: &[u8]) -> World {
+    method_room(&mut world);
+    let charter = super::ways::charter(coordinator, b"Coordinate the goal.");
+    starting::method_world(
+        world,
+        &[
+            (b".temper/ways.toml", b"offer = ['goal']\n[defaults]\nquestions = 'up'\n"),
+            (b".temper/ways/goal.toml", DIRECT_GOAL),
+            (COORDINATOR.0, &charter),
+            BUILDER,
+        ],
+    )
+}
+
+pub(crate) fn method(world: World) -> World {
+    let mut world = world;
+    method_room(&mut world);
+    starting::method_world(world, SCRIPTED_FILES)
+}
+
+pub(crate) fn repository_method(mut world: World) -> World {
+    method_room(&mut world);
+    let way = core::str::from_utf8(SCRIPTED_GOAL).expect("scripted way").replacen(
+        "delegates = { change = {} }",
+        r#"delegates = { change = {}, external = {} }
+[tasks.external]
+executor = "change"
+into = "base"
+producer = "build"
+gates = []
+landing = { ci = false, up_to_date = false }"#,
+        1,
+    );
+    let mut files = SCRIPTED_FILES.to_vec();
+    files[1].1 = way.as_bytes();
+    starting::method_world(world, &files)
+}
+
+pub(super) fn nested_method(mut world: World) -> World {
+    method_room(&mut world);
+    let way = core::str::from_utf8(SCRIPTED_GOAL).expect("scripted way").replacen(
+        "delegates = { change = {} }",
+        r#"delegates = { change = {}, child = {} }
+[tasks.child]
+executor = { agent = "coordinator" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "parent"
+gates = []
+landing = { ci = false, up_to_date = false }
+delegates = { change = {} }"#,
+        1,
+    );
+    let mut files = SCRIPTED_FILES.to_vec();
+    files[1].1 = way.as_bytes();
+    starting::method_world(world, &files)
+}
+
+pub(crate) fn seed_method(world: &mut World) {
+    method_room(world);
+    starting::put_files(world, SCRIPTED_FILES);
+    world.declare_settings_kinds();
+}
+
+pub(crate) fn goal_request(words: &[u8]) -> engine::StartWork {
+    let mut call = starting::call(Some(b"goal"));
+    call.words = words.into();
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(GOAL_BUDGET) });
+    call.values.priority = Some(0);
+    call
+}
+
+pub(super) const CONTROL: u64 = jig_domain_core::ToolFamilies::JIG.control.0;
+pub(crate) const DEFAULT_WORDS: &[u8] = b"Make a small fix on my branch";
+
+pub(crate) fn with_goals(limits: StoryLimits) -> StoryLimits {
+    StoryLimits { scripted_ways: true, goal_closer: true, ..limits }
+}
+
+pub(super) fn unadopted_world() -> World {
+    World::configured_limits(true, true, false, STEPS, Gate::default(), None, with_goals(StoryLimits::default()))
 }
 
 pub(super) fn adopted_world() -> World {
-    let mut world = World::configured(true, true);
-    world.adopt();
+    let mut world = method(unadopted_world());
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world
-}
-
-pub(crate) fn goal_request(world: &World, tracked: bool) -> jig_domain_people::PartyIntent {
-    let intent = world.chat(1, b"Make a small fix on my branch");
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        unreachable!("chat template creates a batch")
-    };
-    let member = &mut batch[0];
-    member.tracked = tracked.then_some(0);
-    member.label = 2;
-    member.flags = people::Flags { listed: true, ..people::Flags::PLAIN };
-    member.contract = people::Contract::Report { words: 128 };
-    member.budget = people::Budget::AsAllowed { cap: Some(GOAL_BUDGET) };
-    member.symbols = Box::new([people::Symbol { connector: FORGE_CONNECTOR, symbol: OWN_GOAL_BRANCH }]);
-    jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(project),
-        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-    )
 }
 
 pub(super) fn running_goal() -> (World, engine::Assignment, Box<[u8]>) {
@@ -183,8 +278,7 @@ pub(super) fn running_goal() -> (World, engine::Assignment, Box<[u8]>) {
 }
 
 pub(crate) fn running_goal_in(mut world: World) -> (World, engine::Assignment, Box<[u8]>) {
-    let ask = goal_request(&world, true);
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, ask);
+    let goal = assign_goal(&mut world, GOAL_REQUEST, goal_request(DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     (world, goal, branch)
@@ -294,13 +388,11 @@ pub(crate) fn forge_hold<'a>(world: &'a World, branch: &[u8]) -> Option<&'a forg
 /// Start a goal as if its branch's creation were committed on the previous build.
 pub(super) fn assigned_goal_with_ownership(
     world: &mut World,
-    request: jig_domain_people::PartyIntent,
+    request: engine::StartWork,
     ownership: forge_top::DotGoal,
 ) -> engine::Assignment {
     world.hold_write_answers = Some(HoldWrite::All);
-    let people::Outcome::Created { first: task, .. } = ask(world, GOAL_REQUEST, request) else {
-        panic!("the goal starts taking its branch")
-    };
+    let task = start_goal(world, GOAL_REQUEST, request);
     let branch = format!("temper/{task}/g{task}");
     for _ in 0..STEPS {
         if world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::CreateBranch { branch: made, .. } if made.as_ref() == branch.as_bytes())) {
@@ -360,10 +452,7 @@ fn a_tracked_goal_naming_its_own_goal_branch_holds_it_made_at_mains_tip() {
 fn a_modifying_goals_first_run_waits_for_making_and_writes_design() {
     let (mut world, request) = stock_goal_world();
     world.hold_write_answers = Some(HoldWrite::All);
-    let people::Outcome::Created { first: task, last, .. } = ask(&mut world, GOAL_REQUEST, request) else {
-        panic!("goal admitted")
-    };
-    assert_eq!(task, last);
+    let task = start_goal(&mut world, GOAL_REQUEST, request);
     let branch = format!("temper/{task}/g{task}").into_bytes().into_boxed_slice();
     for _ in 0..STEPS {
         world.tick();
@@ -422,10 +511,7 @@ pub(super) fn assert_design_home(goal: &engine::Assignment, plan: &str) {
 fn releasing_a_goals_failed_making_reads_and_makes_its_branch_again() {
     for (failed_write, present) in [(false, false), (false, true), (true, false), (true, true)] {
         let mut world = adopted_world();
-        let request = goal_request(&world, true);
-        let people::Outcome::Created { first: goal, .. } = ask(&mut world, GOAL_REQUEST, request) else {
-            panic!("goal created")
-        };
+        let goal = start_goal(&mut world, GOAL_REQUEST, goal_request(DEFAULT_WORDS));
         let mut refused = false;
         for _ in 0..STEPS {
             for event in &mut world.events {
@@ -477,23 +563,18 @@ fn releasing_a_goals_failed_making_reads_and_makes_its_branch_again() {
 
 #[test]
 fn a_goal_without_push_authority_inspects_g_without_a_delivery_or_writer() {
-    let mut world = adopted_world();
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal batch")
-    };
-    batch[0].authority.grants = batch[0].authority.grants.iter().filter(|grant| grant.kind != 2).cloned().collect();
-    let goal = assigned_chat(
-        &mut world,
-        GOAL_REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
+    let world = World::configured_limits(
+        true,
+        true,
+        false,
+        STEPS,
+        Gate::default(),
+        None,
+        with_goals(StoryLimits { omit_landing_grant: Some(2), ..StoryLimits::default() }),
     );
+    let mut world = method(world);
+    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
+    let goal = assign_goal(&mut world, GOAL_REQUEST, goal_request(DEFAULT_WORDS));
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task);
     let run_branch = format!("temper/{}/r{}", goal.task, goal.task);
@@ -516,17 +597,25 @@ fn a_goal_without_push_authority_inspects_g_without_a_delivery_or_writer() {
     world.close();
 }
 
+fn repository_branches(world: &mut World) -> Vec<Box<[u8]>> {
+    let raw::Answer::Cloned { branches, .. } = world.external(1, raw::Op::Git(raw::Git::Clone)) else {
+        panic!("the repository's branches")
+    };
+    branches.into_iter().map(|branch| branch.branch).collect()
+}
+
 #[test]
 fn an_untracked_task_naming_its_own_goal_branch_is_refused() {
     let mut world = adopted_world();
-    let before = world.external(1, raw::Op::Git(raw::Git::Clone));
-    let request = goal_request(&world, false);
-    assert_eq!(
-        ask(&mut world, GOAL_REQUEST, request),
-        people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::HoldKind })
-    );
+    let before = repository_branches(&mut world);
+    let invalid = core::str::from_utf8(SCRIPTED_GOAL)
+        .expect("scripted goal")
+        .replace("holds = [\"branch\"]", "holds = [\"branch\"]\ntracked = false");
+    let revision = starting::publish(&mut world, &[(b".temper/ways/goal.toml", invalid.as_bytes())], true);
+    let refused = revision.refused.expect("untracked held recipe refused");
+    assert!(core::str::from_utf8(&refused.words).unwrap().contains("an agent holding a branch is tracked"));
     world.until(Until::Ready);
-    assert_eq!(world.external(1, raw::Op::Git(raw::Git::Clone)), before, "no branch is made");
+    assert_eq!(repository_branches(&mut world), before, "no branch is made");
     assert_eq!(world.assigned.len(), 0);
     world.close();
 }
@@ -534,12 +623,15 @@ fn an_untracked_task_naming_its_own_goal_branch_is_refused() {
 #[test]
 fn a_change_into_a_goal_branch_from_outside_its_goal_is_refused_naming_it() {
     let (mut world, goal, branch) = running_goal();
-    let request = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, CHAT_REQUEST, request);
-    let answer = change(&mut world, &chat, engine::ChangeLanding::Branch(branch.clone()));
-    let engine::CallAnswer::DelegationRefused(problem) = answer else { panic!("refused change: {answer:?}") };
-    assert_eq!(problem.why, tasks::Refusal::HoldTaken);
-    assert_eq!(problem.blocked_by.as_deref(), Some([goal.task].as_slice()));
+    let other = assign_goal(&mut world, CHAT_REQUEST, goal_request(b"Coordinate another goal"));
+    let input = format!(r#"{{"words":"Small fix","landing":"{}"}}"#, core::str::from_utf8(&branch).unwrap());
+    let answer = super::goal_landing::mine(&mut world, &other, CHANGE_CALL, input.as_bytes());
+    assert_eq!(answer, None);
+    assert_eq!(
+        world.call_errors.last().expect("landing refusal").text.as_ref(),
+        b"landing: the recipe decides where this change lands; omit landing or name that branch",
+    );
+    assert_ne!(other.task, goal.task, "the recipe does not let another goal make a change into this hold");
     assert!(live_task(&world, goal.task).holdings.contains(&tasks::Holding::Write {
         resource: resource(&branch),
         kind: 1,
@@ -632,14 +724,14 @@ fn a_change_by_the_goal_into_its_own_branch_lands_there_taking_its_writer_slot()
 }
 
 fn seeded_goal() -> (World, engine::Assignment, Box<[u8]>) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
         1000,
         Gate::default(),
         None,
-        StoryLimits {
+        with_goals(StoryLimits {
             slots: Some(3),
             result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES),
             stall: Some(Duration::from_secs(300)),
@@ -649,12 +741,11 @@ fn seeded_goal() -> (World, engine::Assignment, Box<[u8]>) {
                 dependencies: None,
             }),
             ..StoryLimits::default()
-        },
+        }),
     );
-    world.adopt();
+    let mut world = method(world);
     world.send(protocol::hello_slots(Token::new(7), 3, Box::new([])));
-    let request = goal_request(&world, true);
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, request);
+    let goal = assign_goal(&mut world, GOAL_REQUEST, goal_request(DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     let engine::CallAnswer::Delegated(warmup) = change_tool::change_landing(

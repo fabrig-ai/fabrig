@@ -1,10 +1,8 @@
 //! A goal's landing exhausts its repairs, stays held through a change into g,
 //! then checks and lands g's released head (temper/docs/design/domain/forge/change/README.md, 1 and temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/change/drift.md, 1
 //! ; temper/docs/design/draft/archive/reference-landing.md, 3 and 9).
-use super::goal_branch::{branch_tip, goal_request, writer};
-use super::goal_landing::{
-    assert_goal_holds, ended, finish_run, land_into_goal, mine, producing_into_goal, row, status,
-};
+use super::goal_branch::{branch_tip, writer};
+use super::goal_landing::{assert_goal_holds, ended, finish_run, land_into_goal, producing_into_goal, row, status};
 use super::*;
 use temper_engine_domain_forge_change::{Cause, Delegate, Repair, State};
 
@@ -19,7 +17,8 @@ fn world() -> World {
 }
 
 fn world_with_settings(limits: StoryLimits) -> World {
-    let mut world = World::configured_limits(true, true, true, STEPS, Gate::default(), None, limits);
+    let mut world =
+        World::configured_limits(true, true, true, STEPS, Gate::default(), None, goal_branch::with_goals(limits));
     world.env.limits.forge.change_policy.repairs = REPAIRS;
     let segments = [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"].map(Box::from);
     world = world.with_landing_deployment(Box::new([
@@ -52,7 +51,7 @@ fn world_with_settings(limits: StoryLimits) -> World {
             approvals: Box::new([]),
         },
     ]));
-    world.adopt();
+    let mut world = goal_branch::method(world);
     super::goal_landing::project_plan(&mut world);
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world
@@ -229,22 +228,7 @@ fn saving_repair_rebriefs(reported: bool) {
         inbox_bytes: Some(REPAIR_QUESTION_INBOX_BYTES),
         ..StoryLimits::default()
     });
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     let head = land_into_goal(&mut world, &goal, &branch, LANDING_CALL + 1, b"plan");
@@ -253,10 +237,7 @@ fn saving_repair_rebriefs(reported: bool) {
     world.send(protocol::turn(Token::new(7), goal.task, goal.attempt, 1, 0, read, b"The plan landed."));
     world.until(Until::Ready);
     status(&mut world, head, raw::Check::Pending);
-    let answer =
-        mine(&mut world, &goal, LANDING_CALL, br#"{"words":"Land the goal","branch":"mine","questions":"up"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing admitted: {answer:?}") };
-    let landing = made[0].task;
+    let landing = super::goal_closer::start_landing(&mut world, &goal);
     checking(&mut world, landing, head);
     let assigned = world.assigned.len();
     status(&mut world, head, raw::Check::Failed);
@@ -371,22 +352,7 @@ fn a_goal_landing_repair_whose_save_is_not_reported_rebriefs_at_the_reread_head(
 fn a_goals_landing_held_past_its_repairs_lands_after_a_change_into_its_branch() {
     // The reference's main asks CI and up to date, with no gates; g asks neither.
     let mut world = world();
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     assert_goal_holds(&world, goal.task, &branch);
@@ -396,9 +362,8 @@ fn a_goals_landing_held_past_its_repairs_lands_after_a_change_into_its_branch() 
     world.send(protocol::turn(Token::new(7), goal.task, goal.attempt, 1, 0, read, b"The plan landed."));
     world.until(Until::Ready);
     status(&mut world, head, raw::Check::Pending);
-    let answer = mine(&mut world, &goal, LANDING_CALL, br#"{"words":"Land the goal","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing admitted: {answer:?}") };
-    let landing = made[0].task;
+    let landing = super::goal_closer::start_landing(&mut world, &goal);
+    let goal = super::goal_closer::wake_goal(&mut world, goal.task, 104);
     checking(&mut world, landing, head);
     assert_eq!(world.merges, 1, "the plan landed into g; L still checks");
     assert_goal_holds(&world, goal.task, &branch);

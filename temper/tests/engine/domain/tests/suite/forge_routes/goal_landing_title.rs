@@ -1,30 +1,27 @@
 //! A goal's landing uses its words' first line as the pull title
 //! (temper/docs/design/domain/forge/change/README.md, 1).
-use super::goal_branch::goal_request;
 use super::*;
 
 const CHILD_CALL: u64 = 94;
-const LANDING_CALL: u64 = 95;
 const STEPS: u32 = 1000; // The forge world's bound for opening a landing.
 const TITLE_BYTES: usize = 256; // temper/docs/design/domain/forge/change/README.md, 1.
 const SPEC_BYTES: u32 = 1024; // Holds the longest words, their title parameter, and branch names.
 const GOAL_REQUEST: u8 = 92;
 
-fn landing_world() -> (World, engine::Assignment, Box<[u8]>) {
-    let mut world = World::configured_limits(
+fn landing_world(words: &[u8]) -> (World, engine::Assignment, Box<[u8]>) {
+    let world = World::configured_limits(
         true,
         true,
         true,
         STEPS,
         Gate::default(),
         None,
-        StoryLimits { spec_bytes: Some(SPEC_BYTES), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits { spec_bytes: Some(SPEC_BYTES), ..StoryLimits::default() }),
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     super::goal_landing::project_plan(&mut world);
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let ask = goal_request(&world, true);
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, ask);
+    let goal = goal_branch::assign_goal(&mut world, GOAL_REQUEST, goal_branch::goal_request(words));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     (world, goal, branch)
@@ -35,48 +32,12 @@ fn change_row(world: &World, task: u64) -> forge_top::ChangeRow {
 }
 
 fn assert_landing_title(words: &str, first_line: Option<&[u8]>, title: &[u8]) {
-    let (mut world, goal, branch) = landing_world();
-    super::goal_landing::land_into_goal(&mut world, &goal, &branch, CHILD_CALL, b"feature.rs");
+    let (mut world, goal, branch) = landing_world(words.as_bytes());
+    let head = super::goal_landing::land_into_goal(&mut world, &goal, &branch, CHILD_CALL, b"feature.rs");
+    super::goal_landing::status(&mut world, head, raw::Check::Pending);
     world.fake_env.limits.limits.title_bytes = u32::try_from(TITLE_BYTES).expect("title bound");
-    let input = serde_json::to_vec(&serde_json::json!({ "words": words, "branch": "mine" })).expect("change input");
-    let input = smith_domain_run::HostInput::attested(input.into_boxed_slice()).expect("bounded change input");
-    let temper_engine_smith::Decoded::Call(decoded) = temper_engine_smith::call(
-        smith_domain_run::CallName {
-            activation: goal.attempt,
-            completion: u32::try_from(LANDING_CALL).expect("call"),
-            position: 1,
-        },
-        b"change",
-        &input,
-    )
-    .expect("change decodes") else {
-        panic!("change call")
-    };
-    let before = world.answers.len();
-    let event = world.protocol.call(Token::new(7), goal.task, goal.attempt, LANDING_CALL, decoded);
-    world.send(event);
-    world.until(Until::Ready);
-    let Some(engine::CallAnswer::Delegated(made)) = world.answers.get(before) else {
-        panic!("goal landing admitted: {:?}", world.call_errors)
-    };
-    assert_eq!(made.len(), 1);
-    let landing = made[0].task;
-    let mut parameters = vec![
-        tasks::Parameter::Resource {
-            name: 1,
-            connector: 0,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-        },
-        tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-        tasks::Parameter::Bytes { name: 3, value: branch },
-        tasks::Parameter::Number { name: 11, value: 1 },
-    ];
-    if let Some(first_line) = first_line {
-        parameters.push(tasks::Parameter::Bytes { name: 10, value: first_line.into() });
-    }
-    let task = super::goal_landing::ended(&world, landing).unwrap_or_else(|| live_task(&world, landing));
-    assert_eq!(task.spec.parameters.as_ref(), parameters);
-    assert_eq!(task.spec.words.as_ref(), words.as_bytes());
+    let landing = super::goal_closer::start_landing(&mut world, &goal);
+    assert_closer_landing(&world, &goal, landing, &branch, first_line.unwrap_or(b"\n\nDraft: test.md"));
     for _ in 0..STEPS {
         world.tick();
         if change_row(&world, landing).pull.is_some() {
@@ -108,7 +69,7 @@ fn a_goals_landing_is_titled_by_its_words_first_line() {
 
 #[test]
 fn an_empty_first_line_uses_the_handed_branch_default_title() {
-    for words in ["\nWhat it built: ...", "\r\nWhat it built: ..."] {
+    for words in ["\nWhat it built.\nDraft: test.md", "\r\nWhat it built.\nDraft: test.md"] {
         assert_landing_title(words, None, b"Update repository");
     }
 }
@@ -127,31 +88,41 @@ fn a_goals_landing_fits_its_title_only_when_opening_the_pull() {
 
 #[test]
 fn a_goals_landing_keeps_its_branch_title_and_questions_up() {
-    let (mut world, goal, branch) = landing_world();
-    let answer = super::goal_landing::mine(
-        &mut world,
-        &goal,
-        LANDING_CALL,
-        br#"{"words":"Land the goal\r\nWhat it built: ...","branch":"mine","questions":"up"}"#,
-    );
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing admitted") };
-    assert_eq!(made.len(), 1);
-    let landing = made[0].task;
-    assert_eq!(
-        live_task(&world, landing).spec.parameters.as_ref(),
-        &[
-            tasks::Parameter::Resource {
-                name: 1,
-                connector: 0,
-                resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-            },
-            tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-            tasks::Parameter::Bytes { name: 3, value: branch },
-            tasks::Parameter::Number { name: 11, value: 1 },
-            tasks::Parameter::Bytes { name: 10, value: b"Land the goal".as_slice().into() },
-            tasks::Parameter::Number { name: 14, value: 2 },
-        ]
-    );
+    let (mut world, goal, branch) = landing_world(b"Land the goal\r\nWhat it built: ...");
+    let head = super::goal_landing::land_into_goal(&mut world, &goal, &branch, CHILD_CALL, b"feature.rs");
+    super::goal_landing::status(&mut world, head, raw::Check::Pending);
+    let landing = super::goal_closer::start_landing(&mut world, &goal);
+    assert_closer_landing(&world, &goal, landing, &branch, b"Land the goal");
     assert_eq!(change_row(&world, landing).questions.route, temper_engine_domain_forge_change::Route::Up);
     world.close();
+}
+
+fn assert_closer_landing(world: &World, goal: &engine::Assignment, landing: u64, branch: &[u8], words: &[u8]) {
+    let closer = live_task(world, goal.task).closer.expect("linked closer");
+    assert_eq!(super::goal_closer::closer_row(world, closer).expect("closer row").landing_changes.as_ref(), &[landing]);
+    let task = live_task(world, landing);
+    assert_eq!(task.requester, tasks::Party::Task(closer));
+    let core = jig_domain_core::test_access::core(world.root.test_engine());
+    let recipe = core.work(goal.task).expect("retained goal way").named(b"goal").expect("goal recipe");
+    let text = recipe
+        .parameters
+        .iter()
+        .find_map(|parameter| match parameter {
+            tasks::Parameter::Bytes { name, value } if *name == engine::ways::RECIPE_CHANGE => Some(value.clone()),
+            _ => None,
+        })
+        .expect("held landing rule");
+    for parameter in [
+        tasks::Parameter::Resource {
+            name: 1,
+            connector: 0,
+            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
+        },
+        tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
+        tasks::Parameter::Bytes { name: 3, value: branch.into() },
+        tasks::Parameter::Bytes { name: forge_top::WAY_CHANGE, value: text },
+    ] {
+        assert!(task.spec.parameters.contains(&parameter), "retained landing parameter {parameter:?}");
+    }
+    assert_eq!(task.spec.words.as_ref(), words);
 }

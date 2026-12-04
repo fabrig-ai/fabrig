@@ -478,7 +478,7 @@ fn new_goals_record_documents_with_or_without_dot_goal_but_make_no_empty_ref() {
             goal_landing::project_plan(&mut world);
         }
         world.forge_reads = Some(Vec::new());
-        let designer = assigned_chat(&mut world, 92, request);
+        let designer = goal_branch::assign_goal(&mut world, 92, request);
         let branch = format!("temper/{}/g{}", designer.task, designer.task);
         assert_eq!(forge_hold(&world, branch.as_bytes()).unwrap().dot_goal, forge_top::DotGoal::Documents);
         assert!(
@@ -518,20 +518,20 @@ const PIN_TEXT: &[u8] = b"10:1a2b3c4d5e6f00112233445566778899aabbccdd";
 const HANDED_LINE: &str = "The documents you were handed are the read-only directory documents in your workspace, at 1a2b3c4d5e6f as task 10 saved them when it offered this work.";
 
 fn handed_world(gate: Gate) -> (World, engine::Assignment, Box<[u8]>) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
         1000,
         gate,
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             brief: Some(temper_limits_fixtures::small().root.brief),
             result_bytes: Some(512),
             ..StoryLimits::default()
-        },
+        }),
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     goal_branch::running_goal_in(world)
 }

@@ -1,7 +1,7 @@
 //! A party's release retires a failed resolution and reads the goal anew
 //! (temper/docs/design/domain/forge/change/repairs.md, A release).
 use super::goal_branch::{branch_tip, running_goal_in};
-use super::goal_landing::{ended, finish_run, land_into_goal, mine, row, status};
+use super::goal_landing::{ended, finish_run, land_into_goal, row, status};
 use super::*;
 use temper_engine_domain_forge_change::{Cause, Delegate, State};
 
@@ -9,16 +9,20 @@ const STEPS: u32 = 1000;
 const CHANNEL: Token = Token::new(7);
 
 fn goal_world(merge_job: bool) -> (World, engine::Assignment, Box<[u8]>) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
         1000,
         Gate { agent: true, ..Gate::default() },
         None,
-        StoryLimits { merge_kind: merge_job, merge_authority: merge_job, ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits {
+            merge_kind: merge_job,
+            merge_authority: merge_job,
+            ..StoryLimits::default()
+        }),
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     super::goal_landing::project_plan(&mut world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     running_goal_in(world)
@@ -257,9 +261,8 @@ fn a_released_goal_landing_uses_fresh_facts_once_including_after_restart() {
         let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"plan", b"main differs", 1)
             .expect("main conflicts");
         status(&mut world, base, raw::Check::Passed);
-        let answer = mine(&mut world, &goal, 94, br#"{"words":"Land the goal whole","branch":"mine"}"#);
-        let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing admitted: {answer:?}") };
-        let task = made[0].task;
+        let task = super::goal_closer::start_landing(&mut world, &goal);
+        let goal = super::goal_closer::wake_goal(&mut world, goal.task, 104);
         let (old, saved) = fail_delegate(&mut world, task, merge_job, head, base);
         let fresh = land_into_goal(&mut world, &goal, &branch, 95, b"fix");
         assert_ne!(fresh, saved);

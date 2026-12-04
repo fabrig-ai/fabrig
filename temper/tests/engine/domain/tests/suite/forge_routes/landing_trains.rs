@@ -11,13 +11,14 @@ fn goal_world_with(limits: &StoryLimits) -> (World, engine::Assignment, Box<[u8]
 }
 
 fn goal_world_with_gate(limits: &StoryLimits, gate: Gate) -> (World, engine::Assignment, Box<[u8]>) {
-    let mut world = World::configured_limits(true, true, false, 1000, gate, None, limits.clone());
+    let mut world =
+        World::configured_limits(true, true, false, 1000, gate, None, goal_branch::with_goals(limits.clone()));
     if gate.agent {
         world.env.limits.brief.budgets.task = 512;
         let client = world.env.limits.forge.client;
         world = world.with_forge_client(client);
     }
-    world.adopt();
+    let mut world = goal_branch::method(world);
     super::goal_landing::project_plan(&mut world);
     let mut hello = hello_prepare(limits.slots.unwrap_or(3));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
@@ -27,16 +28,11 @@ fn goal_world_with_gate(limits: &StoryLimits, gate: Gate) -> (World, engine::Ass
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let mut ask = goal_branch::goal_request(&world, true);
+    let mut call = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
     if gate.agent {
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-            ask.ops.get_mut(0)
-        else {
-            panic!("goal request")
-        };
-        batch[0].budget = people::Budget::AsAllowed { cap: Some(500) };
+        call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(500) });
     }
-    let goal = assigned_chat(&mut world, 92, ask);
+    let goal = goal_branch::assign_goal(&mut world, 92, call);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     (world, goal, branch)
@@ -411,9 +407,7 @@ fn drill_15_an_owner_widens_its_own_project_roles_for_template_four_goal_trains(
         output: model.output,
     }]);
     world.send(hello);
-    let template = broad.templates.iter().find(|template| template.number == 4).expect("goal template");
-    let request = goal_branch::stock_request(&world, template);
-    let goal = assigned_chat(&mut world, 92, request);
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::stock_request());
     assert_eq!(goal.charter, 5);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let prior = settings_revision(&world);

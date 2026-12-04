@@ -5,7 +5,7 @@ mod triager;
 
 use super::approval_identity::{post_approval_read, settle};
 use super::goal_closer::{wait_ended, wait_landing};
-use super::goal_closes::{hello_goal_worker, stock_goal_ask};
+use super::goal_closes::{hello_goal_worker, legacy_goal_ask};
 use super::goal_landing::{finish_run, status};
 use super::light_rules::change_row;
 use super::reviews::{next_assignment, producer_for};
@@ -404,7 +404,7 @@ fn home(mut world: World) -> World {
 }
 
 fn legacy_goal(world: &mut World) -> engine::Assignment {
-    let ask = stock_goal_ask(world, 2, b"Adopt the repository's ways");
+    let ask = legacy_goal_ask(world, 2, b"Adopt the repository's ways");
     let (ask, _) = crate::root_routes::open_chat::client_request_with_models(&ask, Box::new([]));
     let goal = assigned_chat(world, 100, ask);
     let row = live_task(world, goal.task);

@@ -2,7 +2,7 @@
 //! (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/change/drift.md, 1, and temper/docs/design/domain/forge/change/questions.md, 1, and temper/docs/design/domain/forge/branches.md, 1;
 //! temper/docs/design/domain/agent/tools.md;
 //! temper/docs/design/protocol/configuration/reference.md).
-use super::goal_branch::{assert_design_home, branch_tip, forge_hold, goal_request, writer};
+use super::goal_branch::{assert_design_home, branch_tip, forge_hold, writer};
 use super::goal_landing::{assert_goal_holds, ended, finish_run, land_into_goal, row, status};
 use super::*;
 use jig_domain_core::test_access;
@@ -36,7 +36,7 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
         STEPS,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             turn,
             slots: Some(WORKER_SLOTS),
             result_bytes: Some(RESULT_BYTES),
@@ -44,7 +44,7 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
             // Two goal trains, their producer branches and their round branches can coexist.
             forge_branches: turn.then_some(8),
             ..StoryLimits::default()
-        },
+        }),
     )
     .with_landing_deployment(Box::new([engine::LandingRule {
         sets: Box::new([]),
@@ -68,7 +68,7 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
         client.write_attempts = 2;
         world = world.with_forge_client(client).with_forge_holds(12);
     }
-    world.adopt();
+    let mut world = goal_branch::method(world);
     if project_plan {
         super::goal_landing::project_plan(&mut world);
     }
@@ -77,22 +77,8 @@ fn goal_with_plan_owner(turn: bool, project_plan: bool) -> (World, engine::Assig
     } else {
         protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([]))
     });
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        GOAL_REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal =
+        goal_branch::assign_goal(&mut world, GOAL_REQUEST, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     (world, goal, branch)

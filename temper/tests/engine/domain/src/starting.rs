@@ -122,6 +122,14 @@ pub fn publish(world: &mut World, files: &[(&[u8], &[u8])], refused: bool) -> fo
     panic!("revision wasn't read at {tip}: {:?}", world.root.project_temper_revision(PROJECT));
 }
 
+/// Start work on an already adopted project, waiting only for its initial home read.
+#[must_use]
+pub fn task(world: &mut World, key: u8, call: StartWork, way: &[u8]) -> u64 {
+    wait_home(world);
+    world.work_answers.get_or_insert_with(Vec::new);
+    started(start(world, key, call), way).0
+}
+
 pub fn call(way: Option<&[u8]>) -> StartWork {
     StartWork {
         project: PROJECT,

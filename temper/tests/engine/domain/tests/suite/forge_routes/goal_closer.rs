@@ -1,5 +1,5 @@
 //! Goal closer procedure stories (temper/docs/design/domain/forge/branches-closer.md, 1).
-use super::goal_branch::{branch_tip, forge_hold, goal_request};
+use super::goal_branch::{self, branch_tip, forge_hold};
 use super::goal_landing::{ended, finish_run, mine, row, status};
 use super::*;
 use jig_domain_core::test_access;
@@ -150,6 +150,7 @@ fn prepared_world(
         Gate::default(),
         None,
         StoryLimits {
+            scripted_ways: true,
             inbox_messages: Some(16),
             inbox_bytes: Some(16_384),
             tier,
@@ -176,7 +177,7 @@ fn prepared_world(
     if stall.is_some() {
         world.tick_interval = Duration::from_millis(10);
     }
-    world.adopt();
+    let mut world = goal_branch::method(world);
     // The far-diverged containment story uses the project-plan path,
     // which still needs no comparison even when ancestry is paginated.
     if commits.is_some() {
@@ -198,33 +199,10 @@ fn prepared_world(
 }
 
 pub(super) fn start_goal_in(world: &mut World, key: u8, branch: bool, words: &[u8]) -> (engine::Assignment, Box<[u8]>) {
-    let intent = goal_request(world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal request")
-    };
-    batch[0].words = words.into();
-    batch[0].contract = people::Contract::Report { words: 4096 };
-    batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
-    if !branch {
-        batch[0].symbols = Box::new([]);
-    }
-    let goal = assigned_chat(
-        world,
-        key,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    assert!(branch, "the closer's goal holds its branch");
+    let goal = goal_branch::assign_goal(world, key, goal_branch::goal_request(words));
     world.until(Until::Ready);
-    let branch = if branch {
-        format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()
-    } else {
-        b"main".as_slice().into()
-    };
+    let branch = goal_branch::goal_branch(goal.task);
     (goal, branch)
 }
 
@@ -237,21 +215,60 @@ pub(super) fn goal_world_for_words(
     (world, goal, branch)
 }
 
-pub(super) fn make_closer(world: &mut World, goal: &engine::Assignment, call: u64) -> u64 {
-    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(
-        b"Close your requester: nothing more will come.",
-        Box::new([]),
-    );
-    delegate.executor = tasks::Executor::Procedure { connector: 0, code: 6 };
-    delegate.contract = live_task(world, goal.task).contract.clone();
-    delegate.authority = live_task(world, goal.task).authority.clone();
-    delegate.authority.delegation.depth = delegate.authority.delegation.depth.saturating_sub(1);
-    delegate.authority.delegation.tasks = 32;
-    delegate.authority.budget.spend = 120;
-    let answer = world.scripted_call(goal, call, engine::Tool::Delegate { batch: Box::new([delegate]) });
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("closer admitted: {answer:?}") };
-    made[0].task
+pub(super) fn make_closer(world: &mut World, goal: &engine::Assignment, _call: u64) -> u64 {
+    // Parking a held goal asks jig to start its declared closer. A run cannot
+    // delegate an arbitrary procedure in a way.
+    super::goal_closes::park_goal(world, goal);
+    super::goal_closes::closer_of(world, goal.task)
 }
+/// A held goal's whole landing is made by its declared closer.
+pub(super) fn start_landing(world: &mut World, goal: &engine::Assignment) -> u64 {
+    super::goal_closes::park_goal(world, goal);
+    let closer = super::goal_closes::closer_of(world, goal.task);
+    wait_landing(world, closer)
+}
+
+/// Continue a story in which the goal acts while its closer awaits a landing.
+pub(super) fn wake_goal(world: &mut World, goal: u64, key: u8) -> engine::Assignment {
+    let answer = super::milestones::ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            people::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal,
+                words: b"Continue working while the landing waits.".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
+    assert!(matches!(answer, people::Outcome::Said { task, .. } if task == goal));
+    for _ in 0..STEPS {
+        if let Some(assignment) = current_goal(world, goal) {
+            let run = live_task(world, goal).run().expect("hosted goal");
+            assert!(run.reasons.contains(tasks::Reasons::WORDS));
+            return assignment;
+        }
+        world.tick();
+    }
+    panic!("the parked goal did not wake for words");
+}
+
+fn current_goal(world: &World, goal: u64) -> Option<engine::Assignment> {
+    let tasks::Phase::Active(tasks::Active::Running { attempt }) = live_task(world, goal).phase else { return None };
+    world.assigned.iter().rev().find(|assigned| assigned.task == goal && assigned.attempt == attempt).cloned()
+}
+
+fn controlling_goal(world: &mut World, goal: &engine::Assignment) -> engine::Assignment {
+    world.until(Until::Ready);
+    current_goal(world, goal.task).unwrap_or_else(|| wake_goal(world, goal.task, 230))
+}
+
+fn goal_control(world: &mut World, goal: &engine::Assignment, call: u64, tool: engine::Tool) -> engine::CallAnswer {
+    let run = controlling_goal(world, goal);
+    world.scripted_call(&run, call, tool)
+}
+
 pub(super) fn closer_row(world: &World, task: u64) -> Option<&forge_top::CloserRow> {
     match world.store.rows.get(&Key::Forge(forge_top::Key::Closer(task))) {
         Some(Record::Forge { row }) => match row.as_ref() {
@@ -702,23 +719,6 @@ fn a_closer_skips_close_when_kind_four_is_undeclared() {
     world.close();
 }
 
-#[test]
-fn a_closer_of_a_goal_with_no_goal_branch_only_reports() {
-    let (mut world, goal, branch) = goal_world(true, false);
-    add_change(&mut world, &goal, &branch, 93, b"First", b"done");
-    let closer = make_closer(&mut world, &goal, 94);
-    wait_ended(&mut world, closer);
-    let row = closer_row(&world, closer).expect("closer row");
-    assert!(row.close_changes.is_empty());
-    assert!(row.landing_changes.is_empty());
-    let output = core::str::from_utf8(result_words(&world, closer)).expect("report UTF-8");
-    assert!(output.contains("into main\n"), "{output}");
-    assert!(output.contains("The landing: none, no goal branch."), "{output}");
-    assert!(output.ends_with(": unknown\n"), "{output}");
-    world.advance_ticks(300);
-    world.close();
-}
-
 pub(super) fn wait_held(world: &mut World, task: u64, goal: u64) {
     for _ in 0..STEPS {
         if matches!(live_task(world, task).phase, tasks::Phase::Held { .. })
@@ -764,7 +764,8 @@ fn a_closers_failed_close_change_holds_it_and_its_release_retries() {
         change::State::Held { hold: change::Hold { cause: change::Cause::Failed, .. }, .. }
     ));
     assert!(matches!(
-        world.scripted_call(
+        goal_control(
+            &mut world,
             &goal,
             94,
             engine::Tool::Cancel { target: close, reason: b"retry the close step".as_slice().into() }
@@ -783,7 +784,7 @@ fn a_closers_failed_close_change_holds_it_and_its_release_retries() {
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("close account") };
     assert!(words.starts_with(format!("the close step's change T{close} ended cancelled").as_bytes()));
     let revision = live_task(&world, closer).revisions.hold;
-    let answer = world.scripted_call(&goal, 95, engine::Tool::Release { target: closer, revision, again: None });
+    let answer = goal_control(&mut world, &goal, 95, engine::Tool::Release { target: closer, revision, again: None });
     assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
     let job = close_job(&mut world);
     let tasks::Party::Task(second) = live_task(&world, job.run.raw()).requester else { panic!("second close") };
@@ -968,7 +969,8 @@ fn pending_landing_with_attempts(attempts: u8) -> (World, engine::Assignment, Bo
 }
 
 fn cancel_landing(world: &mut World, goal: &engine::Assignment, landing: u64) {
-    let answer = world.scripted_call(
+    let answer = goal_control(
+        world,
         goal,
         95,
         engine::Tool::Cancel { target: landing, reason: b"end this landing".as_slice().into() },
@@ -1025,7 +1027,7 @@ fn cancelled_landings_retry_to_the_project_bound_and_release_adds_one_attempt() 
         &format!("the landing T{landing} ended cancelled; attempts ended without landing: 3, the project's bound 3"),
     );
     let revision = live_task(&world, closer).revisions.hold;
-    let answer = world.scripted_call(&goal, 96, engine::Tool::Release { target: closer, revision, again: None });
+    let answer = goal_control(&mut world, &goal, 96, engine::Tool::Release { target: closer, revision, again: None });
     assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
     landing = next_landing(&mut world, closer, 4);
     cancel_landing(&mut world, &goal, landing);
@@ -1119,7 +1121,7 @@ fn release_ended_landing(base_holds: bool, restart: bool) {
     world.fake_env.limits.latency_min = Duration::from_secs(1);
     world.fake_env.limits.latency_max = Duration::from_secs(1);
     let revision = live_task(&world, closer).revisions.hold;
-    let answer = world.scripted_call(&goal, 96, engine::Tool::Release { target: closer, revision, again: None });
+    let answer = goal_control(&mut world, &goal, 96, engine::Tool::Release { target: closer, revision, again: None });
     assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
     for _ in 0..STEPS {
         if closer_row(&world, closer).expect("released closer").closer.retry == Some(closer::Step::Land) {
@@ -1181,7 +1183,7 @@ fn a_cancelled_landing_release_makes_its_new_landing_at_the_moved_head() {
         },
     })));
     let revision = live_task(&world, closer).revisions.hold;
-    let answer = world.scripted_call(&goal, 96, engine::Tool::Release { target: closer, revision, again: None });
+    let answer = goal_control(&mut world, &goal, 96, engine::Tool::Release { target: closer, revision, again: None });
     assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
     for _ in 0..STEPS {
         world.tick();
@@ -1221,7 +1223,8 @@ fn a_failed_landing_reports_without_holding_if_main_holds_the_goal() {
     base_holds_goal(&mut world, &branch);
     world.fake_env.limits.latency_min = Duration::from_secs(1);
     world.fake_env.limits.latency_max = Duration::from_secs(1);
-    let answer = world.scripted_call(
+    let answer = goal_control(
+        &mut world,
         &goal,
         95,
         engine::Tool::Cancel { target: landing, reason: b"stop the failed landing".as_slice().into() },
@@ -1285,7 +1288,7 @@ fn a_closer_survives_restart() {
 
 fn new_work(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, engine::Assignment) {
     let change = engine::ChangeCall::words(b"New work".as_slice().into(), None);
-    let answer = world.scripted_call(goal, call, engine::Tool::Change { changes: Box::new([change]) });
+    let answer = goal_control(world, goal, call, engine::Tool::Change { changes: Box::new([change]) });
     let engine::CallAnswer::Delegated(made) = answer else {
         panic!("new work: {answer:?}; errors {:?}", world.call_errors)
     };
@@ -1297,7 +1300,8 @@ fn closer_waits_for(world: &mut World, goal: &engine::Assignment, closer: u64, w
     let mut amendment = temper_engine_domain_world::fixtures::task_amendment(None, None, b"Wait for new work");
     amendment.dependencies = Some(Box::new([work]));
     let revision = live_task(world, closer).revisions.spec;
-    let answer = world.scripted_call(
+    let answer = goal_control(
+        world,
         goal,
         call,
         engine::Tool::Amend { target: closer, revision, amendment, keep_parameters: false },

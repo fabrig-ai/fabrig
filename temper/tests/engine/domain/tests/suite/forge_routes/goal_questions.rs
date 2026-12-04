@@ -1,7 +1,7 @@
 //! A goal's changes ask, settle their questions and land into its held branch
 //! (temper/docs/design/domain/forge/change/questions.md, 1, and temper/docs/design/domain/forge/branches.md, 1;
 //! temper/docs/design/draft/reference-code-production.md, 8).
-use super::goal_branch::{branch_tip, forge_hold, goal_request};
+use super::goal_branch::{branch_tip, forge_hold};
 use super::questions::{replies, row};
 use super::*;
 use temper_engine_domain_forge_change::{Route, Stands};
@@ -27,7 +27,8 @@ const C_REPORT: &[u8] = b"Done: clarified the design.\n## Left\n- none";
 // A goal plus three changes, each with its six delegates.
 const STORY_TASKS: u32 = 1 + 3 * (1 + 6);
 // Each result retains the producer's report before the check evidence is cut.
-const RESULT_BYTES: u32 = 256;
+// The way's change contract holds the full report beside the retained landing account.
+const RESULT_BYTES: u32 = 384;
 // Three change results, two topic notices, core news, a question and a hold escalation.
 const INBOX_BYTES: u32 = 8 * RESULT_BYTES;
 // One slot beyond the usual eight for the released question's procedure notice beside the
@@ -86,10 +87,6 @@ fn landing_rules() -> Box<[engine::LandingRule]> {
     ])
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the same story checks admission, effects and replay through the scoped acts"
-)]
 fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>) -> Story {
     use temper_engine_domain_world::forge_routes::GoalQuestionRoom;
     let mut world = World::configured_limits(
@@ -99,7 +96,7 @@ fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>
         STEPS,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             slots: Some(WORKER_SLOTS),
             result_bytes: Some(RESULT_BYTES),
             questions: bound,
@@ -111,26 +108,11 @@ fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>
             }),
             landing_deployment: Some(landing_rules()),
             ..StoryLimits::default()
-        },
+        }),
     );
     adopt_fresh(&mut world);
     world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     // Keep the goal's inbox credit distinct from its producer's question credit.
     world.send(engine::Event::Party(engine::PartyInput::Act {
@@ -192,7 +174,7 @@ fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>
     }
     assert_eq!(row(&world, a).base, branch);
     assert_eq!(row(&world, a).questions.route, Route::Up);
-    assert!(live_task(&world, b).spec.parameters.contains(&tasks::Parameter::Number { name: 14, value: 2 }));
+    assert_eq!(row(&world, b).questions.route, Route::Up);
     Story { world, goal, a, b, branch, main, producer }
 }
 
@@ -452,12 +434,7 @@ pub(super) fn finish_story(story: &mut Story) {
     };
     answer.turns = turns;
     story.world.send(event);
-    for _ in 0..STEPS {
-        story.world.tick();
-        if ended(&story.world, story.goal.task).is_some() && story.world.store.pending.is_empty() {
-            break;
-        }
-    }
+    super::goal_landing::wait_finished_goal(&mut story.world, story.goal.task);
     assert!(matches!(
         ended(&story.world, story.goal.task).expect("goal ended").phase,
         tasks::Phase::Ended(tasks::Ending::Done(_))
@@ -1019,8 +996,10 @@ fn a_fresh_goal_run_recovers_and_answers_an_escalated_question() {
 
 fn adopt_fresh(world: &mut World) {
     use jig_domain_core::settings as s;
+    goal_branch::seed_method(world);
     world.adopt();
     let mut charter = walking::charter();
+    charter.name = Some(b"goal".as_slice().into());
     charter.policy.resume = false;
     let against = temper_engine_domain_world::kinds::revision(&world.store.rows);
     world.send(engine::Event::Party({

@@ -21,6 +21,7 @@ struct ProvingGoal {
 }
 
 fn proving_goal() -> ProvingGoal {
+    use super::super::goal_branch;
     let mut world = World::configured_limits(
         true,
         true,
@@ -28,14 +29,14 @@ fn proving_goal() -> ProvingGoal {
         1000,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             turn: true,
             slots: Some(3),
             inbox_messages: Some(16),
             inbox_bytes: Some(4096),
             stall: Some(Duration::from_secs(3600)),
             ..StoryLimits::default()
-        },
+        }),
     );
     // Main, the goal, the proving round and a second child's preparation coexist.
     world.fake_env.limits.limits.branches = 6;
@@ -85,7 +86,7 @@ fn proving_goal() -> ProvingGoal {
         b"org/repo",
         raw::ManualMerges { allow_manual_merge: true, autodetect_manual_merge: true },
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     super::goal_landing::project_plan(&mut world);
     world.send(hello_prepare(3));
     let (mut world, goal, branch) = running_goal_in(world);

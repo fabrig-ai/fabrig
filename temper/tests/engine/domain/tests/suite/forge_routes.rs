@@ -2979,25 +2979,9 @@ fn stock_subscription_goal() -> (World, engine::Assignment) {
     hello.bounds.message_bytes = limits.tasks.message_bytes.max(limits.tasks.result_bytes);
     hello.bounds.inbox = limits.tasks.run_inbox;
     world.send(event);
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal")
-    };
-    batch[0].authority.tools = 1967;
-    batch[0].budget = people::Budget::AsAllowed { cap: None };
-    batch[0].tracked = Some(1);
-    batch[0].symbols[0].connector = 1;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let mut call = goal_branch::stock_request();
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    let goal = goal_branch::assign_goal(&mut world, 92, call);
     world.until(Until::Ready);
     (world, goal)
 }
@@ -3285,7 +3269,7 @@ fn subscription_goal_bound(bound: &str) -> (World, engine::Assignment, Box<[u8]>
         1000,
         Gate::default(),
         None,
-        StoryLimits { tools: Some(1967), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits { tools: Some(1967), ..StoryLimits::default() }),
     );
     match bound {
         "forge" => world.env.limits.forge.subscriptions = 1,
@@ -3296,24 +3280,9 @@ fn subscription_goal_bound(bound: &str) -> (World, engine::Assignment, Box<[u8]>
     }
     let client = world.env.limits.forge.client;
     world = world.with_forge_client(client);
-    world.adopt();
+    let mut world = goal_branch::method(world);
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal")
-    };
-    batch[0].authority.tools = 1967;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     assert_eq!(live_task(&world, goal.task).authority.tools.0, 1967);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into();
     world.until(Until::Ready);
@@ -4127,25 +4096,13 @@ fn a_stop_with_a_committed_forge_effect_only_commits_the_restart_word_and_makes_
 fn goal_branch_survives_cut(cut: u8) {
     let mut world = goal_branch::adopted_world();
     world.until(Until::ForgeReplies);
-    let request = goal_branch::goal_request(&world, true);
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = request;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(92)),
-                    sign_in: world.signed_in.expect("owner"),
-                    key: [92; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
+    let request = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
+    temper_engine_domain_world::starting::send_application(
+        &mut world,
+        92,
+        92,
+        engine::Application::StartWork(Box::new(request)),
+    );
     let mut making = None;
     for _ in 0..1000 {
         // Deliver the tip and the pinned .goal answer outside tick: tick also

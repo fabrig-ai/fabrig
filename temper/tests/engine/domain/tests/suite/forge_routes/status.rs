@@ -482,22 +482,7 @@ fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_th
     const CHILD_TITLE: &[u8] = b"Prepare the widget on the goal branch";
     let mut world = open_status_world(status_world(true, true));
     goal_landing::project_plan(&mut world);
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal request")
-    };
-    batch[0].symbols[0].connector = 1; // The stock forge connector.
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::stock_request());
     let branch = format!("temper/{}/g{}", goal.task, goal.task);
     let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, branch.as_bytes(), 101, b"goal.txt");
     let tasks::Contract::Change { connector, .. } = live_task(&world, producer.task).contract else {
@@ -517,12 +502,7 @@ fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_th
     goal_landing::await_landed(&mut world, child);
     assert_eq!((facts(&world).landed, facts(&world).main), (1, 0));
 
-    let Some(engine::CallAnswer::Delegated(made)) =
-        goal_landing::mine(&mut world, &goal, 102, br#"{"words":"Land the widget whole","branch":"mine"}"#)
-    else {
-        panic!("whole goal landing admitted")
-    };
-    let landing = made[0].task;
+    let landing = super::goal_closer::start_landing(&mut world, &goal);
     let head = goal_branch::branch_tip(&mut world, branch.as_bytes());
     goal_landing::status(&mut world, head, raw::Check::Passed);
     goal_landing::await_landed(&mut world, landing);

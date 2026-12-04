@@ -1,5 +1,5 @@
 //! Early producers, their once rule and kept landings (temper/docs/design/domain/forge/change/questions.md, 1).
-use super::goal_branch::{branch_tip, goal_request};
+use super::goal_branch::branch_tip;
 use super::*;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
@@ -34,14 +34,14 @@ fn world_with_limits(across: bool, inbox_bytes: Option<u32>, spec_bytes: Option<
         STEPS,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             across,
             inbox_bytes,
             spec_bytes,
             slots: Some(WORKER_SLOTS),
             result_bytes: Some(RESULT_BYTES),
             ..StoryLimits::default()
-        },
+        }),
     );
     world.env.limits.tasks.batch = 2;
     world.env.limits.tasks.dependencies = dependencies;
@@ -76,7 +76,7 @@ fn world_with_limits(across: bool, inbox_bytes: Option<u32>, spec_bytes: Option<
             approvals: Box::new([]),
         },
     ]));
-    world.adopt();
+    let mut world = if across { goal_branch::repository_method(world) } else { goal_branch::method(world) };
     world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
     world
 }
@@ -216,22 +216,7 @@ pub(super) fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
 }
 
 fn goal_world_in(mut world: World) -> (World, engine::Assignment, Box<[u8]>, u64) {
-    let intent = goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal template")
-    };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let main = branch_tip(&mut world, &branch);
@@ -967,7 +952,18 @@ fn a_dependency_into_another_repository_does_not_wait_for_a_push() {
     let mut world = world_with(true);
     adopt_library(&mut world);
     let (mut world, goal, _, _) = goal_world_in(world);
-    let upstream = make(&mut world, &goal, b"Change repo", &[]);
+    let upstream = call(
+        &mut world,
+        &goal,
+        engine::Tool::Change {
+            changes: Box::new([engine::ChangeCall {
+                recipe: Some(b"change".as_slice().into()),
+                ..engine::ChangeCall::words(b"Change repo".as_slice().into(), Some(b"org/repo".as_slice().into()))
+            }]),
+        },
+    );
+    let engine::CallAnswer::Delegated(made) = upstream else { panic!("prerequisite admitted: {upstream:?}") };
+    let upstream = made[0].task;
     reviews::next_assignment(&mut world, 1);
     let answer = call(
         &mut world,
@@ -975,6 +971,7 @@ fn a_dependency_into_another_repository_does_not_wait_for_a_push() {
         engine::Tool::Change {
             changes: Box::new([engine::ChangeCall {
                 after: Box::new([engine::ChangeAfter::Task(upstream)]),
+                recipe: Some(b"external".as_slice().into()),
                 ..engine::ChangeCall::words(b"Change lib".as_slice().into(), Some(b"org/lib".as_slice().into()))
             }]),
         },

@@ -19,31 +19,37 @@ const FORGES: Token = Token::new(810);
 const CHANGES: Token = Token::new(811);
 
 fn fixture() -> (World, u64, u64) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
         1000,
         Gate::default(),
         None,
-        StoryLimits { second_project: true, kinds: true, slots: Some(3), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits {
+            second_project: true,
+            kinds: true,
+            slots: Some(3),
+            ..StoryLimits::default()
+        }),
     );
-    world.adopt();
+    let mut world = goal_branch::repository_method(world);
     world.until(Until::Ready);
     extra_repository(&mut world);
     world.send(temper_engine_domain_world::protocol::hello_slots(Token::new(7), 3, Box::new([])));
     let (mut world, goal, branch) = goal_branch::running_goal_in(world);
     assert!(goal_branch::forge_hold(&world, &branch).is_some(), "goal owns its branch");
-    let engine::CallAnswer::Delegated(made) = change_tool::change_landing(
-        &mut world,
+    let answer = world.scripted_call(
         &goal,
         94,
-        Some(b"org/repo"),
-        b"Small fix",
-        Some(engine::ChangeLanding::Goal),
-    ) else {
-        panic!("goal's change admitted")
-    };
+        engine::Tool::Change {
+            changes: Box::new([engine::ChangeCall {
+                recipe: Some(b"change".as_slice().into()),
+                ..engine::ChangeCall::words(b"Small fix".as_slice().into(), Some(b"org/repo".as_slice().into()))
+            }]),
+        },
+    );
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("goal's change admitted: {answer:?}") };
     let task = made[0].task;
     world.until(Until::SecondAssignment);
     let producer = world.assigned[1].clone();
@@ -233,10 +239,17 @@ fn extra_repository(world: &mut World) {
 
 fn second_change(world: &mut World) -> (u64, engine::Assignment, Box<[u8]>) {
     let goal = world.assigned[0].clone();
-    let engine::CallAnswer::Delegated(made) = change_tool::change(world, &goal, 116, Some(b"org/extra"), b"Other fix")
-    else {
-        panic!("second change admitted")
-    };
+    let answer = world.scripted_call(
+        &goal,
+        116,
+        engine::Tool::Change {
+            changes: Box::new([engine::ChangeCall {
+                recipe: Some(b"external".as_slice().into()),
+                ..engine::ChangeCall::words(b"Other fix".as_slice().into(), Some(b"org/extra".as_slice().into()))
+            }]),
+        },
+    );
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("second change admitted: {answer:?}") };
     let task = made[0].task;
     for _ in 0..STEPS {
         world.tick();

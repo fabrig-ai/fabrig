@@ -29,31 +29,22 @@ fn red_range() -> (World, engine::Assignment, [u64; 3]) {
 }
 
 fn red_landings(edits: &[(u64, &[u8], &[u8])], red: usize) -> (World, engine::Assignment, Vec<u64>) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
     let mut world = tier_runs::world(false, Tier::default());
     world.env.limits.tasks.inbox_messages = GOAL_INBOX_MESSAGES;
     world.env.limits.tasks.inbox_bytes = GOAL_INBOX_MESSAGES * world.env.limits.tasks.message_bytes;
     world.env.limits.people.inbox_recipients = GOAL_INBOX_MESSAGES * 2 + world.env.limits.authority.roles + 4;
     let client = world.env.limits.forge.client;
     world = world.with_forge_client(client);
-    world.adopt();
-    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        unreachable!("goal template creates a batch")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(GOAL_BUDGET) };
     // Red landings are observed on main, so this goal lands task by task.
-    batch[0].symbols = Box::new([]);
-    let goal = assigned_chat(
+    let result_words = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Goal, false, result_words);
+    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
+    let goal = start_change_owner(
         &mut world,
         GOAL_REQUEST,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
+        goal_branch::DEFAULT_WORDS,
+        tasks::TemplateBudget::AsAllowed { cap: Some(GOAL_BUDGET) },
     );
     let mut landings = Vec::new();
     // The red range's documentation, failing, and unrelated landings use the tiers world's content cues.

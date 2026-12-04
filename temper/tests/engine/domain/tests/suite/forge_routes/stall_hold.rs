@@ -24,26 +24,19 @@ fn ci_world(rows: Option<u32>) -> World {
 }
 fn preparing_rows(goal: bool, rows: Option<u32>) -> (World, engine::Assignment, u64, engine::Assignment) {
     let (mut world, owner) = if goal {
-        let mut world = ci_world(rows);
-        world.adopt();
-        world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-        let intent = goal_branch::goal_request(&world, true);
-        let project = intent.project();
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-            intent.ops.into_boxed().into_iter().next()
-        else {
-            panic!("goal template")
-        };
-        // This stall waits for main's CI rule on a task-by-task goal.
-        batch[0].symbols = Box::new([]);
-        let goal = assigned_chat(
-            &mut world,
-            92,
-            jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-            ),
+        let world = World::configured_limits(
+            true,
+            true,
+            true,
+            STEPS,
+            Gate::default(),
+            None,
+            goal_branch::with_goals(StoryLimits { forge_rows: rows, ..StoryLimits::default() }),
         );
+        // This stall waits for main's CI rule on a task-by-task goal.
+        let mut world = goal_branch::direct_method(world, b"goal");
+        world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+        let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
         (world, goal)
     } else {
         let mut world = ci_world(rows);

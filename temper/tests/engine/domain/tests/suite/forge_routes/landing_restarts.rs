@@ -703,9 +703,7 @@ fn a_goals_held_landing_prepares_after_start_brings_its_job() {
     let spend = old.rules.maximum_run_spend;
     super::super::goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([prepare_bound()]));
     world.manual_prepare_jobs();
-    let template = old.templates.iter().find(|template| template.number == 4).expect("goal template");
-    let ask = goal_branch::stock_request(&world, template);
-    let goal = assigned_chat(&mut world, 92, ask);
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::stock_request());
     let branch = format!("temper/{0}/g{0}", goal.task);
     let main = goal_branch::branch_tip(&mut world, b"main");
     world.run_push_edit(&goal, branch.as_bytes(), b"fixed", b"fixed in the goal", 1);

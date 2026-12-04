@@ -9,7 +9,7 @@ fn a_finite_goal_ends_within_its_bound_across_a_restart() {
     let (mut world, goal, branch) = goal_world(4);
     world.ends.expect(goal.task, Expect::Ends, BOUND).expect("nonzero bound");
     world.ends.faults_stop(world.env.now);
-    let (change, producer) = make_change(&mut world, &goal, 93);
+    let (change, producer) = make_change(&mut world, &goal, 93, "Finite change");
     park_goal(&mut world, &goal);
     produce(&mut world, change, &branch, &producer, b"Finite change");
     let (closer, landing) = finish_closing(&mut world, goal.task, &branch);
@@ -33,7 +33,7 @@ fn the_same_finite_goal_cannot_end_in_one_step() {
 #[test]
 fn a_permanently_refused_forge_holds_with_words_naming_the_fault() {
     let (mut world, goal, branch) = goal_world(4);
-    let (change, producer) = make_change(&mut world, &goal, 93);
+    let (change, producer) = make_change(&mut world, &goal, 93, "Refused change");
     world.fail_open_writes = true;
     world.ends.faults_stop(world.env.now);
     world.ends.expect(change, Expect::Held("permission"), BOUND).expect("nonzero bound");

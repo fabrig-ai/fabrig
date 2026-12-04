@@ -1,8 +1,8 @@
-//! Stock template goals close without an agent's judgement after their work lands
+//! Stock way goals close without an agent's judgement after their work lands
 //! (temper/docs/design/protocol/configuration/stock.md;
 //! temper/docs/design/domain/forge/branches-closer.md, 1; jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 use super::close_change::{CLOSE_COUNTS, CLOSE_FAILURE, finish_with, refusal_with};
-use super::goal_branch::{branch_tip, stock_defaults};
+use super::goal_branch::{self, branch_tip, stock_defaults};
 use super::goal_closer::{
     assert_hold_words, close_job, closer_row, finish_close as push_close, producer_for, result_words, wait_ended,
     wait_held, wait_landing,
@@ -23,6 +23,7 @@ mod ends;
 
 const CHANNEL: Token = Token::new(7);
 const WORKER_POSITION: u32 = 0;
+const GOAL_BUDGET: u64 = 148_632;
 const WORKER_SLOTS: u32 = 4;
 const STEPS: u32 = 4000;
 const WORDS: &[u8] = b"Build the draft\n\nDraft: PATH";
@@ -58,14 +59,14 @@ fn goal_world_on_landing(
 ) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
     let defaults = stock_defaults();
     let mut world = closer_world(landing, attempts, &defaults, None);
-    hello_goal_worker(
-        &mut world,
-        CHANNEL,
-        WORKER_POSITION,
-        defaults.rules.maximum_run_spend,
-        Box::new([JobBound { result: 8192, ..close_bound() }]),
-    );
+    if room.is_none() {
+        start_closer_worker(&mut world, defaults.rules.maximum_run_spend);
+    }
     start_goal(world, template, branch, spend, room, landing)
+}
+
+fn start_closer_worker(world: &mut World, spend: u64) {
+    hello_goal_worker(world, CHANNEL, WORKER_POSITION, spend, Box::new([JobBound { result: 8192, ..close_bound() }]));
 }
 
 fn closer_world(
@@ -126,6 +127,7 @@ fn closer_world_with_merge(
             ..StoryLimits::default()
         },
     );
+    world.declare_settings_kinds();
     world.adopt_landing(landing);
     if landing != b"main" {
         fake::advance(&mut world.fake, &world.fake_env, b"org/repo", landing, b"Prepare landing", b"landing", 1)
@@ -178,39 +180,70 @@ fn start_goal(
     branch: bool,
     spend: Option<u64>,
     room: Option<u32>,
-    landing: &[u8],
+    _landing: &[u8],
 ) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
-    let ask = stock_goal_ask(&mut world, template, WORDS);
-    let c::Ask::Create { project, tasks } = ask else { panic!("goal creation") };
-    let mut member = member(tasks.as_slice().first().expect("one goal"));
-    let full = member.authority.clone();
+    assert_eq!(template, 4, "this fixture starts stock held goals");
+    assert!(branch);
+    let mut call = stock_goal_ask(WORDS);
     if let Some(spend) = spend {
-        member.budget = people::Budget::AsAllowed { cap: Some(spend) };
+        call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(spend) });
     }
-    if let Some(tasks) = room {
-        member.authority.delegation.tasks = tasks;
-    }
-    if !branch {
-        member.symbols = Box::new([]);
-    }
-    let goal = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
-        ),
-    );
+    let task = goal_branch::start_goal(&mut world, 92, call);
     world.until(Until::Ready);
-    let branch = if template == 4 && branch {
-        format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()
-    } else {
-        landing.into()
-    };
+    let row = live_task(&world, task);
+    let mut full = jig_domain_core::authority_to_people(&jig_domain_core::tasks_authority(&row.authority))
+        .expect("a person's grant");
+    if let Some(room) = room {
+        let mut authority = full.clone();
+        authority.delegation.tasks = room;
+        let revision = row.revisions.spec;
+        let reply = super::milestones::ask(
+            &mut world,
+            90,
+            people::PartyIntent::one(
+                people::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(people::Amendment {
+                            name: None,
+                            tracked: None,
+                            addressed: None,
+                            instructions: None,
+                            spec: None,
+                            wake: None,
+                            dependencies: None,
+                            authority: Some(authority),
+                            llm: None,
+                            reason: b"Set the goal's delegation room".as_slice().into(),
+                        }),
+                        release: None,
+                    },
+                },
+            ),
+        );
+        assert_eq!(reply, people::Outcome::Amended { task, released: false });
+        assert_eq!(live_task(&world, task).authority.delegation.tasks, room);
+        start_closer_worker(&mut world, stock_defaults().rules.maximum_run_spend);
+    }
+    full.spend = GOAL_BUDGET;
+    let goal = reviews::next_assignment(&mut world, 0);
+    assert_eq!(goal.task, task);
+    let branch = goal_branch::goal_branch(task);
     (world, goal, branch, full)
 }
 
-pub(super) fn stock_goal_ask(world: &mut World, template: u32, words: &[u8]) -> c::Ask {
+fn stock_goal_ask(words: &[u8]) -> engine::StartWork {
+    let mut call = work::call(Some(b"goal"));
+    call.words = words.into();
+    call.values.budget = Some(tasks::TemplateBudget::Amount(GOAL_BUDGET));
+    call.values.priority = Some(1);
+    call.values.up_to_date = Some(false);
+    call
+}
+
+pub(super) fn legacy_goal_ask(world: &mut World, template: u32, words: &[u8]) -> c::Ask {
     let model = stock::box_model();
     let jig_domain_core::reads::Answer::Document(document) = world.party_read(jig_domain_core::reads::Read::Frame)
     else {
@@ -271,102 +304,19 @@ pub(super) fn stock_goal_ask(world: &mut World, template: u32, words: &[u8]) -> 
 }
 
 pub(crate) fn goal_world(template: u32) -> (World, engine::Assignment, Box<[u8]>) {
+    if template == 2 {
+        let mut world = goal_branch::direct_method(temper_engine_domain_world::starting::unadopted(), b"implementer");
+        let spend = stock_defaults().rules.maximum_run_spend;
+        hello_goal_worker(&mut world, CHANNEL, WORKER_POSITION, spend, Box::new([]));
+        let goal = goal_branch::assign_goal(&mut world, 92, stock_goal_ask(WORDS));
+        return (world, goal, b"main".as_slice().into());
+    }
     goal_world_in(template, true)
 }
 
-// Only the shape this fixture asks set_goal_from for crosses the domain world's worker boundary.
-fn member(task: &c::NewTask) -> people::Member {
-    assert!(
-        task.spec.parameters.is_empty()
-            && task.spec.inputs.is_empty()
-            && task.dependencies.is_empty()
-            && task.named.is_empty()
-    );
-    assert!(task.llm.is_none() && task.wake.is_none());
-    assert_eq!(task.authority.models, Some(c::AuthorityModels::All));
-    assert_eq!(task.deadline, c::NewDeadline::Named);
-    assert_eq!(task.budget, c::NewBudget::Named);
-    let c::Executor::Agent { charter } = task.executor else { panic!("agent goal") };
-    let c::NewContract::Report { words } = task.contract else { panic!("goal report") };
-    let mut member = jig_test_profile::fixtures::people_member(task.spec.words.bytes(), task.authority.spend);
-    member.executor = people::TaskExecutor::Agent { charter };
-    member.contract = people::Contract::Report { words };
-    member.authority = people::Authority {
-        tools: task.authority.tools,
-        models: Some(people::Models::All),
-        grants: task
-            .authority
-            .grants
-            .iter()
-            .map(|grant| people::Grant {
-                connector: grant.connector,
-                kind: grant.kind,
-                pattern: pattern(&grant.pattern),
-            })
-            .collect(),
-        delegation: people::Delegation {
-            kinds: task
-                .authority
-                .delegation
-                .kinds
-                .iter()
-                .map(|kind| match kind {
-                    c::AuthorityExecutor::Charter(n) => people::Executor::Charter(*n),
-                    c::AuthorityExecutor::Procedure(n) => people::Executor::Procedure(*n),
-                    c::AuthorityExecutor::Role(n) => people::Executor::Role(*n),
-                    c::AuthorityExecutor::Job(n) => people::Executor::Job(*n),
-                })
-                .collect(),
-            tasks: task.authority.delegation.tasks,
-            depth: task.authority.delegation.depth,
-        },
-        spend: task.authority.spend,
-        deadline: task.authority.deadline,
-        notes: task.authority.notes,
-        note_resources: task
-            .authority
-            .note_resources
-            .iter()
-            .map(|scope| people::ResourceScope { connector: scope.connector, pattern: pattern(&scope.pattern) })
-            .collect(),
-    };
-    member.wake = None;
-    member.symbols = task
-        .symbols
-        .iter()
-        .map(|symbol| people::Symbol { connector: symbol.connector, symbol: symbol.symbol })
-        .collect();
-    member.tracked = task.tracked;
-    member.label = task.label;
-    member.flags = people::Flags {
-        ended_by: match task.flags.ended_by {
-            c::EndedBy::Result => people::EndedBy::Result,
-            c::EndedBy::Requester => people::EndedBy::Requester,
-            c::EndedBy::Standing => people::EndedBy::Standing,
-            c::EndedBy::Closer(closer) => {
-                people::EndedBy::Closer(people::Closer { connector: closer.connector, code: closer.code })
-            }
-        },
-        conversation: task.flags.conversation,
-        listed: task.flags.listed,
-        retention: match task.flags.retention {
-            c::Retention::Kept => people::Retention::Kept,
-            c::Retention::ForgottenOnceRead => people::Retention::ForgottenOnceRead,
-        },
-    };
-    member
-}
-fn pattern(value: &c::Pattern) -> people::Pattern {
-    people::Pattern {
-        segments: value.segments.iter().cloned().collect(),
-        last: match &value.last {
-            c::PatternEnd::Exact(bytes) => people::Last::Exact(bytes.clone()),
-            c::PatternEnd::Open(bytes) => people::Last::Open(bytes.clone()),
-        },
-    }
-}
-fn make_change(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, engine::Assignment) {
-    let answer = mine(world, goal, call, br#"{"words":"Build part of the draft","landing":"goal"}"#);
+fn make_change(world: &mut World, goal: &engine::Assignment, call: u64, title: &str) -> (u64, engine::Assignment) {
+    let input = format!(r#"{{"words":"{title}","landing":"goal"}}"#);
+    let answer = mine(world, goal, call, input.as_bytes());
     let Some(engine::CallAnswer::Delegated(made)) = answer else {
         panic!("change admitted: {answer:?}; {:?}", world.call_errors)
     };
@@ -512,7 +462,7 @@ fn awaiting_close_with_merge(attempts: u8) -> (World, u64, Box<[u8]>, u64, u64, 
         Box::new([protocol::merge_bound(), close_bound()]),
     );
     let (mut world, run, branch, _) = start_goal(world, 4, true, None, None, b"main");
-    let (work, producer) = make_change(&mut world, &run, 93);
+    let (work, producer) = make_change(&mut world, &run, 93, "Parser");
     produce(&mut world, work, &branch, &producer, b"Parser");
     let main = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"main", b"main work", 1)
         .expect("main advanced after the goal branched");
@@ -793,7 +743,7 @@ struct ReportStory {
 fn goal_with_report(body: &[u8]) -> ReportStory {
     let (mut world, goal, branch) = goal_world(4);
     let note = write_goal_report(&mut world, &goal, 93, body, None);
-    let (change, producer) = make_change(&mut world, &goal, 94);
+    let (change, producer) = make_change(&mut world, &goal, 94, "Parser");
     park_goal(&mut world, &goal);
     produce(&mut world, change, &branch, &producer, b"Parser");
     ReportStory { world, goal: goal.task, branch, change, note }
@@ -880,7 +830,7 @@ fn a_released_closer_waits_for_the_work_cut_instead() {
     let closer = wait_report_held(&mut world, goal);
     let run = awakened(&mut world, goal);
     let _ = write_goal_report(&mut world, &run, 95, b"The parser landed and I cut the switch.", Some(note));
-    let (switch, producer) = make_change(&mut world, &run, 96);
+    let (switch, producer) = make_change(&mut world, &run, 96, "Switch");
     release(&mut world, &run, closer, 97);
     park_goal(&mut world, &run);
     world.advance_ticks(100);
@@ -926,8 +876,8 @@ fn a_goal_whose_report_answers_nothing_ends_as_before() {
 #[test]
 fn a_goal_whose_last_change_lands_closes_with_no_agent_run() {
     let (mut world, goal, branch) = goal_world(4);
-    let (first, first_run) = make_change(&mut world, &goal, 93);
-    let (second, second_run) = make_change(&mut world, &goal, 94);
+    let (first, first_run) = make_change(&mut world, &goal, 93, "First");
+    let (second, second_run) = make_change(&mut world, &goal, 94, "Second");
     park_goal(&mut world, &goal);
     assert_eq!(live_task(&world, goal.task).phase, tasks::Phase::Active(tasks::Active::Idle));
     produce(&mut world, first, &branch, &first_run, b"First");
@@ -945,8 +895,8 @@ fn a_goal_lands_its_changes_into_its_branch_then_into_the_adopted_landing() {
     let staging = branch_tip(&mut world, b"staging");
     assert_ne!(staging, branch_tip(&mut world, b"main"));
     assert_eq!(branch_tip(&mut world, &branch), staging, "the goal starts at the landing tip");
-    let (first, first_run) = make_change(&mut world, &goal, 93);
-    let (second, second_run) = make_change(&mut world, &goal, 94);
+    let (first, first_run) = make_change(&mut world, &goal, 93, "First");
+    let (second, second_run) = make_change(&mut world, &goal, 94, "Second");
     assert_eq!(row(&world, first).base, branch);
     assert_eq!(row(&world, second).base, branch);
     park_goal(&mut world, &goal);
@@ -981,31 +931,7 @@ fn a_goal_lands_its_changes_into_its_branch_then_into_the_adopted_landing() {
 }
 
 #[test]
-fn a_closer_ended_goal_without_a_goal_branch_creates_no_main_subscription() {
-    let (mut world, goal, _) = goal_world_in(4, false);
-    let answer = mine(&mut world, &goal, 93, br#"{"words":"Build on main","landing":"main"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else {
-        panic!("change admitted: {answer:?}; {:?}", world.call_errors)
-    };
-    let task = made[0].task;
-    producer_for(&mut world, task);
-    assert_eq!(row(&world, task).base.as_ref(), b"main");
-    assert!(
-        !world.store.rows.values().any(|row| matches!(row,
-            Record::Forge { row } if matches!(row.as_ref(),
-                forge_top::Stored::Subscription(sub) if sub.task == goal.task
-                    && sub.topic == forge_top::Topic::Landings {
-                        repository: forge_world::REPO, branch: b"main".as_slice().into()
-                    }
-            )
-        )),
-        "a closer-ended goal must not subscribe to main"
-    );
-    world.close();
-}
-
-#[test]
-fn a_goal_from_template_2_keeps_the_nothing_awaited_notice() {
+fn a_result_ended_goal_keeps_the_nothing_awaited_notice() {
     let (mut world, goal, _) = goal_world(2);
     park_goal(&mut world, &goal);
     for _ in 0..STEPS {
@@ -1219,7 +1145,7 @@ fn goal_with_failed_close() -> (World, engine::Assignment, Box<[u8]>, u64, u64) 
 #[test]
 fn a_released_close_waits_until_its_repair_lands() {
     let (mut world, run, branch, closer, first) = goal_with_failed_close();
-    let (work, producer) = make_change(&mut world, &run, 93);
+    let (work, producer) = make_change(&mut world, &run, 93, "Build part of the draft");
     release(&mut world, &run, first, 94);
     world.advance_ticks(100);
     assert!(world.jobs.is_empty(), "a fresh close job was assigned while the repair runs");
@@ -1490,7 +1416,7 @@ fn a_released_close_wakes_when_its_repair_changes_nothing() {
     let RefusedClose { mut world, run, closer, close, at, .. } =
         goal_with_refused_close(&[CLOSE_FAILURE], 0, Some(CLOSE_COUNTS));
     let words = replay_words(at);
-    let (work, producer) = make_change(&mut world, &run, 93);
+    let (work, producer) = make_change(&mut world, &run, 93, "Build part of the draft");
     release(&mut world, &run, close, 94);
     world.advance_ticks(100);
     assert_eq!(live_task(&world, close).phase, tasks::Phase::Active(tasks::Active::Idle));
@@ -1510,7 +1436,7 @@ fn land_work_during_held_close(world: &mut World, goal: &engine::Assignment, bra
     let first = fail_close(world);
     wait_held(world, first, goal.task);
     let run = awakened(world, goal.task);
-    let (work, producer) = make_change(world, &run, 93);
+    let (work, producer) = make_change(world, &run, 93, "Build part of the draft");
     park_escalation_reminder(world, &run, first);
     land_close_repair(world, &run, branch, work, &producer, first);
     (closer, first, work)
@@ -2017,7 +1943,7 @@ fn a_short_closer_names_its_lack_and_release_uses_the_goals_new_authority() {
 }
 
 fn work_after_escalation(world: &mut World, run: &engine::Assignment, branch: &[u8], closer: u64, landing: u64) -> u64 {
-    let (work, producer) = make_change(world, run, 93);
+    let (work, producer) = make_change(world, run, 93, "New work");
     assert_eq!(live_task(world, closer).waiting_on.as_ref(), &[work]);
     assert_eq!(live_task(world, closer).phase, tasks::Phase::Active(tasks::Active::Idle));
     let before = closer_row(world, closer).expect("closer row").close_changes.clone();

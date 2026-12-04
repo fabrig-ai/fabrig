@@ -38,6 +38,7 @@ struct Delegated {
 }
 
 fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bool) -> Delegated {
+    use super::super::goal_branch;
     let world = World::configured_limits(
         true,
         true,
@@ -47,13 +48,13 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         None,
         // The two descriptions and the goal-branch upstream need more than the
         // world's 512-byte empty-description prepare carrier.
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             turn: true,
             spec_bytes: Some(1024),
             forge_rows: long_history.then_some(PAGE_ROWS),
             forge_commits: long_history.then_some(48),
             ..StoryLimits::default()
-        },
+        }),
     );
     let (mut world, goal, producer, change) = if into_main {
         let (mut world, goal, producer, _) = change_world_in(world, Change { tracked: true, ..Change::default() });
@@ -63,11 +64,9 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         push_change(&mut world, &producer, b"org/repo");
         (world, goal, producer, change)
     } else {
-        let mut world = world;
-        world.adopt();
+        let mut world = goal_branch::method(world);
         world.send(hello_prepare(2));
-        let ask = super::super::goal_branch::goal_request(&world, true);
-        let goal = assigned_chat(&mut world, 92, ask);
+        let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
         let branch = format!("temper/{}/g{}", goal.task, goal.task);
         world.until(Until::Ready);
         let (change, producer) =

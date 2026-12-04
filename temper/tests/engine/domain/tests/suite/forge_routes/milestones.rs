@@ -37,40 +37,31 @@ pub(super) fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyInten
         })
         .expect("party request answered")
 }
-fn created(outcome: &people::Outcome) -> u64 {
-    let people::Outcome::Created { first, last, .. } = outcome else { panic!("created: {outcome:?}") };
-    assert_eq!(first, last);
-    *first
-}
+const MILESTONE: &[u8] = b"milestone";
+const WIDE_MILESTONE: &[u8] = b"branch-milestone";
+
 pub(crate) fn milestone(world: &mut World, words: &[u8]) -> u64 {
     milestone_with_budget(world, 180, words, 400)
 }
+
 pub(super) fn milestone_with_budget(world: &mut World, key: u8, words: &[u8], budget: u64) -> u64 {
-    let intent = world.chat(1, words);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("creation")
-    };
-    let member = &mut batch[0];
-    member.executor =
-        people::TaskExecutor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
-    member.contract = people::Contract::Report { words: 128 };
-    member.flags = people::Flags { listed: true, ended_by: people::EndedBy::Requester, ..people::Flags::PLAIN };
-    member.tracked = Some(1);
-    member.label = 4;
-    member.authority.delegation.depth = 3;
-    member.budget = people::Budget::AsAllowed { cap: Some(budget) };
-    created(&ask(
-        world,
-        key,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    ))
+    start_milestone(world, key, words, budget, MILESTONE)
 }
+
+pub(crate) fn branch_milestone(world: &mut World, words: &[u8]) -> u64 {
+    start_milestone(world, 180, words, 400, WIDE_MILESTONE)
+}
+
+fn start_milestone(world: &mut World, key: u8, words: &[u8], budget: u64, way: &[u8]) -> u64 {
+    let mut call = work::call(Some(way));
+    call.words = words.into();
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(budget) });
+    call.values.priority = Some(1);
+    let task = goal_branch::start_goal(world, key, call);
+    world.until(Until::Ready);
+    task
+}
+
 pub(super) fn stored(world: &World, task: u64) -> &forge_top::MilestoneRow {
     let Some(Record::Forge { row }) = world.store.rows.get(&Key::Forge(forge_top::Key::Milestone(task))) else {
         panic!("milestone {task} stored")
@@ -119,45 +110,110 @@ pub(super) fn goal_with_room(
     budget: u64,
     room: u32,
 ) -> engine::Assignment {
-    let intent = goal_branch::goal_request(world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal")
-    };
-    if !own_branch {
-        batch[0].symbols = Box::new([]);
-    }
-    batch[0].words = words.into();
-    batch[0].authority.delegation.depth = 2;
-    batch[0].authority.delegation.tasks = room;
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(budget) };
-    let task = created(&ask(
+    let mut call = gathered_goal(milestone, words, budget, Box::new([]));
+    call.values.priority = Some(0);
+    let task = temper_engine_domain_world::starting::task(
         world,
         key,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Delegate { task: milestone, batch },
-        ),
-    ));
+        call,
+        if own_branch { WIDE_MILESTONE } else { MILESTONE },
+    );
     world.until(Until::ForgeReplies);
-    world.assigned.iter().find(|run| run.task == task).expect("goal assigned").clone()
+    let run = world.assigned.iter().find(|run| run.task == task).expect("goal assigned").clone();
+    assert!(live_task(world, task).authority.delegation.tasks >= room, "room for the story's children");
+    run
 }
+
+fn gathered_goal(milestone: u64, words: &[u8], budget: u64, after: Box<[u64]>) -> engine::StartWork {
+    let mut call = work::call(None);
+    call.into = Some(milestone);
+    call.words = words.into();
+    call.after = after;
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(budget) });
+    call
+}
+
 pub(crate) fn world() -> World {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         true,
         STEPS,
         Gate::default(),
         None,
-        StoryLimits { slots: Some(2), spec_bytes: Some(1024), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits {
+            slots: Some(2),
+            spec_bytes: Some(1024),
+            delegation_depth: Some(5),
+            ..StoryLimits::default()
+        }),
     );
-    world.adopt();
+    let mut world = method(world);
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world
 }
+
+pub(super) fn method(mut world: World) -> World {
+    goal_branch::method_room(&mut world);
+    let held = milestone_way(true);
+    let direct = milestone_way(false);
+    work::method_world(world, &[
+        (b".temper/ways.toml", b"offer = ['milestone', 'branch-milestone', 'untracked']\n[defaults]\ngates = { base = [], held = [] }\n"),
+        (b".temper/ways/milestone.toml", direct.as_bytes()),
+        (b".temper/ways/branch-milestone.toml", held.as_bytes()),
+        (b".temper/ways/untracked.toml", UNTRACKED),
+        goal_branch::COORDINATOR,
+        goal_branch::BUILDER,
+    ])
+}
+
+const UNTRACKED: &[u8] = br#"
+headline = "Untracked coordinator"
+start = "goal"
+[tasks.goal]
+executor = { agent = "coordinator" }
+contract = "report"
+tracked = false
+delegates = { change = {} }
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = []
+[tasks.build]
+executor = { agent = "builder" }
+contract = "change"
+"#;
+
+fn milestone_way(held: bool) -> String {
+    let holds = if held { "holds = ['branch']\nlands = 'whole'\ninto = 'base'\ngates = []" } else { "" };
+    let into = if held { "parent" } else { "base" };
+    format!(
+        r#"
+headline = "Milestone"
+start = "milestone"
+[tasks.milestone]
+executor = "gathering"
+gathers = "goal"
+[tasks.goal]
+executor = {{ agent = "coordinator" }}
+contract = "report"
+tracked = true
+priority = 0
+{holds}
+delegates = {{ change = {{}} }}
+[tasks.change]
+executor = "change"
+into = "{into}"
+producer = "build"
+gates = []
+[tasks.build]
+executor = {{ agent = "builder" }}
+contract = "change"
+"#
+    )
+}
+
 fn registered(world: &mut World, goal: &engine::Assignment) -> forge_top::ChangeRow {
     let before = world.assigned.len();
     let Some(engine::CallAnswer::Delegated(made)) = mine(world, goal, 101, br#"{"words":"Small fix"}"#) else {
@@ -191,7 +247,7 @@ fn a_milestones_change_keeps_its_goals_person_title_and_draft() {
     let goal = goal_with_words(
         &mut world,
         milestone,
-        true,
+        false,
         b"R2 Reds blamed\n\nDraft: temper/docs/design/draft/after-landing-repairs.md \t\r\nDraft: ignored\nmore",
     );
     let row = registered(&mut world, &goal);
@@ -217,22 +273,10 @@ fn a_direct_goals_change_keeps_its_person_without_a_draft() {
 #[test]
 fn an_untracked_changes_row_keeps_no_goal_facts() {
     let mut world = world();
-    let intent = goal_branch::goal_request(&world, false);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("untracked task")
-    };
-    batch[0].symbols = Box::new([]);
-    let goal = assigned_chat(
-        &mut world,
-        181,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let mut call = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
+    call.way = Some(b"untracked".as_slice().into());
+    call.values.priority = None;
+    let goal = goal_branch::assign_goal(&mut world, 181, call);
     let row = registered(&mut world, &goal);
     assert_eq!((row.goal, row.milestone, row.person), (None, None, None));
     assert_eq!(row.goal_title, None);
@@ -248,7 +292,7 @@ fn a_changes_goal_words_keep_the_first_draft_trimmed_and_fit_at_utf8_boundaries(
     let title = "é".repeat(130);
     let path = "€".repeat(87);
     let words = format!("{title}\nnot Draft: ignored\nDraft: {path} \t\r\nDraft: ignored");
-    let goal = goal_with_words(&mut world, milestone, true, words.as_bytes());
+    let goal = goal_with_words(&mut world, milestone, false, words.as_bytes());
     let row = registered(&mut world, &goal);
     assert_eq!(row.goal_title.as_deref(), Some(format!("{}…", "é".repeat(126)).as_bytes()));
     assert_eq!(row.draft.as_deref(), Some(format!("{}…", "€".repeat(84)).as_bytes()));
@@ -266,7 +310,7 @@ fn a_milestones_dependent_goal_starts_when_the_first_ends_at_its_landing() {
         STEPS,
         Gate::default(),
         None,
-        StoryLimits {
+        goal_branch::with_goals(StoryLimits {
             tier: Some(Tier { wait: temper_engine_domain_forge_change::Wait::Landed, ..Tier::default() }),
             slots: Some(4),
             tasks: Some(32),
@@ -275,61 +319,43 @@ fn a_milestones_dependent_goal_starts_when_the_first_ends_at_its_landing() {
             authority_batch: Some(8),
             tasks_batch: Some(8),
             result_bytes: Some(1024),
+            delegation_depth: Some(5),
             ..StoryLimits::default()
-        },
+        }),
     )
     .with_goal_closer();
     world.env.limits.tasks.project_goals = 3; // The milestone and its two goals coexist.
     let client = world.env.limits.forge.client;
-    let mut world = world.with_forge_client(client);
-    world.adopt();
+    let mut world = method(world.with_forge_client(client));
     world.send(protocol::hello_slots(Token::new(7), 4, Box::new([])));
-    let milestone = milestone(&mut world, b"Two goals");
-    let intent = goal_branch::goal_request(&world, true);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("goal")
-    };
-    batch[0].symbols = Box::new([]);
-    batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
-    batch[0].authority.delegation.depth = 2;
-    batch[0].authority.delegation.tasks = 16;
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(200) };
-    let first = created(&ask(
+    let milestone = branch_milestone(&mut world, b"Two goals");
+    let first = temper_engine_domain_world::starting::task(
         &mut world,
         181,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Delegate { task: milestone, batch: batch.clone() },
-        ),
-    ));
-    batch[0].dependencies = Box::new([people::Dependency::Existing(first)]);
-    batch[0].words = b"Wait for the first goal".as_slice().into();
-    let second = created(&ask(
+        gathered_goal(milestone, goal_branch::DEFAULT_WORDS, 200, Box::new([])),
+        WIDE_MILESTONE,
+    );
+    let second = temper_engine_domain_world::starting::task(
         &mut world,
         182,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Delegate { task: milestone, batch },
-        ),
-    ));
+        gathered_goal(milestone, b"Wait for the first goal", 200, Box::new([first])),
+        WIDE_MILESTONE,
+    );
     assert_eq!(task(&world, first).requester, tasks::Party::Task(milestone));
     assert_eq!(task(&world, second).requester, tasks::Party::Task(milestone));
     assert_eq!(task(&world, second).dependencies.as_ref(), &[first]);
     assert!(!world.assigned.iter().any(|run| run.task == second));
-    let goal = world.assigned.iter().find(|run| run.task == first).unwrap().clone();
+    let goal = reviews::next_assignment(&mut world, 0);
+    assert_eq!(goal.task, first);
     let change = tiers::produce(&mut world, &goal, 93, b"file", b"first goal's work");
-    let event =
-        world.protocol.answer(Token::new(7), goal.task, goal.attempt, 0, tasks::End::Parked, engine::Parts::none());
-    world.send(event);
+    await_landed(&mut world, change);
+    let (landing, _) = land_goal_branch(&mut world, milestone, &goal);
     until(&mut world, LANDING_TICKS, "dependent starts at the first goal's landing", |world| {
         world.assigned.iter().any(|run| run.task == second)
     });
     assert!(matches!(task(&world, first).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
     assert!(matches!(task(&world, change).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
-    assert!(tiers::result(&world, change).contains("Ended at landing; after landing judges it later."));
+    assert!(tiers::result(&world, landing).contains("Ended at landing; after landing judges it later."));
     assert_eq!(tier(&world).record.sequence, 0, "no tier judgement releases the dependent");
     assert_eq!(tier_runs::red_news(&world, second).len(), 0);
 }
@@ -399,7 +425,7 @@ fn await_landed(world: &mut World, task: u64) {
 fn a_milestones_goal_lands_its_changes_on_its_tree_branch_then_lands_it_whole() {
     let mut world = world();
     goal_landing::project_plan(&mut world);
-    let milestone = milestone(&mut world, b"Store shape");
+    let milestone = branch_milestone(&mut world, b"Store shape");
     let main = goal_branch::branch_tip(&mut world, b"main");
     let goal = goal(&mut world, milestone, true);
     let branch = format!("temper/{milestone}/g{}", goal.task).into_bytes();
@@ -424,9 +450,7 @@ fn a_milestones_goal_lands_its_changes_on_its_tree_branch_then_lands_it_whole() 
     assert_eq!(stored(&world, milestone).last_landing, None);
 
     let assigned = world.assigned.len();
-    let answer = mine(&mut world, &goal, 103, br#"{"words":"Land the goal","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing: {answer:?}") };
-    let landing = made[0].task;
+    let landing = super::goal_closer::start_landing(&mut world, &goal);
     assert_eq!(row(&world, landing).branch.as_ref(), branch);
     assert_eq!(row(&world, landing).base.as_ref(), b"main");
     assert_eq!(world.assigned.len(), assigned, "landing the whole branch needs no producer");
@@ -497,13 +521,24 @@ fn the_changes_subject_enriches_landed_rows_after_the_forge_makes_them() {
     world.close();
 }
 
+fn land_goal_branch(world: &mut World, milestone: u64, goal: &engine::Assignment) -> (u64, u64) {
+    let branch = format!("temper/{milestone}/g{}", goal.task);
+    let head = goal_branch::branch_tip(world, branch.as_bytes());
+    let landing = super::goal_closer::start_landing(world, goal);
+    goal_landing::status(world, head, raw::Check::Passed);
+    await_landed(world, landing);
+    super::goal_closer::wait_ended(world, goal.task);
+    (landing, head)
+}
+
 #[test]
 fn only_a_goals_default_branch_landings_replace_its_milestones_landing_across_restart() {
     let mut world = world();
-    let milestone = milestone(&mut world, b"Store shape");
-    let goal = goal(&mut world, milestone, false);
+    let milestone = branch_milestone(&mut world, b"Store shape");
+    let goal = goal(&mut world, milestone, true);
     assert!(world.store.rows.contains_key(&Key::Forge(forge_top::Key::Issue(goal.task))), "the goal has its issue");
-    let first = land(&mut world, &goal, 101, Some("main"));
+    land(&mut world, &goal, 101, Some("goal"));
+    let (first, _) = land_goal_branch(&mut world, milestone, &goal);
     assert_eq!((row(&world, first).goal, row(&world, first).milestone), (Some(goal.task), Some(milestone)));
     let landing = stored(&world, milestone).last_landing.clone().expect("first landing");
     let temper_engine_domain_forge_change::State::Landed { since, .. } = row(&world, first).change.state else {
@@ -523,16 +558,15 @@ fn only_a_goals_default_branch_landings_replace_its_milestones_landing_across_re
     for (key, expected) in keys.iter().zip(&rows) {
         assert_eq!(world.store.rows.get(key), Some(expected), "restart keeps {key:?}");
     }
-    let second = land(&mut world, &goal, 102, Some("main"));
+    world.sign_in();
+    let next = goal_with_budget(&mut world, 184, milestone, true, b"Second goal", 300);
+    land(&mut world, &next, 102, Some("goal"));
+    let (second, _) = land_goal_branch(&mut world, milestone, &next);
     let later = stored(&world, milestone).last_landing.clone().expect("later landing");
     assert!(later.at > landing.at);
-    assert_eq!((later.goal, later.change), (goal.task, second));
-    let tip = goal_branch::branch_tip(&mut world, b"main");
-    assert_eq!(
-        world.external(1, raw::Op::Git(raw::Git::Create { branch: b"side".as_slice().into(), commit: tip })),
-        raw::Answer::Branch(raw::Created::Created)
-    );
-    let other = land(&mut world, &goal, 103, Some("side"));
+    assert_eq!((later.goal, later.change), (next.task, second));
+    let last = goal_with_budget(&mut world, 185, milestone, true, b"Third goal", 300);
+    let other = land(&mut world, &last, 103, Some("goal"));
     assert_eq!(row(&world, other).milestone, Some(milestone));
     assert_eq!(stored(&world, milestone).last_landing, Some(later));
     world.signed_in = None;
@@ -545,7 +579,7 @@ fn only_a_goals_default_branch_landings_replace_its_milestones_landing_across_re
             jig_domain_contract::ops::Op::Conclude { task: milestone },
         ),
     );
-    finish_goal(&mut world, &goal);
+    finish_goal(&mut world, &last);
     no_issue(&world, milestone);
     world.close();
 }

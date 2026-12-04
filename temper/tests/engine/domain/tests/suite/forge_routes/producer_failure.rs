@@ -451,19 +451,21 @@ fn answer_reads(world: &mut World, reads: Vec<engine::Event>) {
 }
 
 fn producing_goal() -> (World, engine::Assignment, engine::Assignment, u64) {
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
         1000,
         Gate::default(),
         None,
-        StoryLimits { result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES), ..StoryLimits::default() },
+        goal_branch::with_goals(StoryLimits {
+            result_bytes: Some(tasks::HOLD_ACCOUNT_BYTES),
+            ..StoryLimits::default()
+        }),
     );
-    world.adopt();
+    let mut world = goal_branch::method(world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let ask = super::goal_branch::goal_request(&world, true);
-    let goal = assigned_chat(&mut world, 92, ask);
+    let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     let mut call = engine::ChangeCall::words(b"Small fix".as_slice().into(), None);
     call.producer = Some(2);
     call.landing = Some(engine::ChangeLanding::Goal);
