@@ -1,14 +1,16 @@
 //! Job output reaches the store's log through both roots of the world.
-use super::{jobs, retention};
-use jig_core_world::{Fault, world::World};
+use super::{jobs, retention, row_parts};
+use jig_core_world::{Fault, fixtures, reads as party_reads, watches, world::World};
 use jig_domain_core::{
     self as core,
+    documents::{Document, OutputFrontier, Watched},
     engine::host::{Channel, In},
+    reads::{Answer, Cursor, OutputFrom, OutputPage, ProcessPage, Read, Why},
 };
 use jig_domain_link::{
-    self as link, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputPart, OutputPipe, OutputRun,
+    self as link, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe, OutputRun,
 };
-use jig_protocol_store::{self as store, OutputAnswer, OutputRead, OwnerSets};
+use jig_protocol_store::{self as store, OutputAnswer, OutputProcess, OutputRead, OwnerSets};
 use jig_test_domain as root;
 use skein_lib::{Token, Wall};
 
@@ -47,8 +49,9 @@ fn assigned(world: &World) -> JobHost {
     JobHost { channel: *channel, run: job.run, attempt: job.attempt }
 }
 
-fn running(seed: u64) -> (World, u64, JobHost) {
-    let (mut world, procedure, _) = jobs::start_with_store(seed, SETS);
+fn running(seed: u64, rows: Option<u32>) -> (World, u64, JobHost) {
+    let (mut world, procedure, _) = jobs::start_with_store(seed, SETS, rows);
+    world.reads = Some(party_reads::Parties::new(world.store.applied));
     world.job_hello(JOB_CHANNEL, 1, Box::new([jobs::bound(7)]));
     let attempt = assigned(&world);
     (world, procedure, attempt)
@@ -107,7 +110,7 @@ fn output_log(world: &mut World, who: JobHost) -> Vec<core::OutputRecord> {
     let mut after = None;
     let mut whole = Vec::new();
     loop {
-        let OutputAnswer::Records { records, next } = world.store.output(page(who, after)) else {
+        let OutputAnswer::Records { records, next, .. } = world.store.output(page(who, after)) else {
             panic!("the job has an output log");
         };
         whole.extend(records);
@@ -125,7 +128,7 @@ fn finish(world: &mut World, procedure: u64, who: JobHost) {
 #[test]
 fn a_jobs_output_is_kept_once_across_redial_and_restart() {
     const SEED: u64 = 920;
-    let (mut world, procedure, first) = running(SEED);
+    let (mut world, procedure, first) = running(SEED, None);
     let redial = JobHost { channel: REDIALED, ..first };
     let restarted = JobHost { channel: RESTARTED, ..first };
     let output = fixture();
@@ -160,7 +163,7 @@ fn a_jobs_output_is_kept_once_across_redial_and_restart() {
 
 #[test]
 fn a_copy_below_committed_length_waits_for_preceding_commit() {
-    let (mut world, procedure, job) = running(921);
+    let (mut world, procedure, job) = running(921, None);
     let [begin, chunk, end] = fixture();
     send(&mut world, job, begin);
     send(&mut world, job, chunk.clone());
@@ -180,7 +183,7 @@ fn a_copy_below_committed_length_waits_for_preceding_commit() {
 
 #[test]
 fn output_from_a_jobs_previous_attempt_is_only_acknowledged() {
-    let (mut world, procedure, previous) = running(922);
+    let (mut world, procedure, previous) = running(922, None);
     let backoff = world.env().limits.engine.tasks.retries.run.max;
     jobs::answer(&mut world, jobs::failed(link::JobFailure::Deadline));
     world.advance(backoff);
@@ -193,28 +196,305 @@ fn output_from_a_jobs_previous_attempt_is_only_acknowledged() {
     finish(&mut world, procedure, live);
 }
 
+fn sign_back_in(world: &mut World) {
+    world.send(fixtures::sign_in(Token::new(89), 0, &7_u64.to_be_bytes(), b"person", b"Person"));
+    assert!(matches!(
+        world.people_answers.last(),
+        Some(jig_domain_people::Reply::SignedIn { person: fixtures::PARTY, .. })
+    ));
+}
+
 #[test]
 fn turns_retention_drops_job_output_but_lists_its_process() {
     const TURNS_STAGE_DAY: u64 = 15;
     const RECORD_STAGE_DAY: u64 = 31;
-    let (mut world, procedure, job) = running(923);
-    for output in fixture() {
-        send(&mut world, job, output);
+    let (mut world, procedure, job) = running(923, Some(4));
+    let records = with_gap();
+    for record in &records {
+        send(&mut world, job, record.clone());
     }
+    let live_list = process_page(&mut world, 1, job, None);
+    let live_page = output_page(&mut world, 2, job, OutputFrom::Start);
+    assert_eq!(live_page.before, None);
+    assert_eq!(live_page.records.as_slice(), &records.each_ref().map(|record| kept(job, record)));
+    assert_eq!(Some(&live_page.process), live_list.processes.get(0));
     finish(&mut world, procedure, job);
+    assert_eq!(process_page(&mut world, 3, job, None), live_list);
+    assert_eq!(output_page(&mut world, 4, job, OutputFrom::Start), live_page);
     let task = job.run.raw();
     let ended = jobs::ended(&world, task).clone();
     retention::at(&mut world, &ended, TURNS_STAGE_DAY);
     retention::pass(&mut world);
-    assert!(matches!(world.store.output(page(job, None)), OutputAnswer::Gone));
-    let listed = OutputRead::Processes { task, after: None };
-    let OutputAnswer::Processes { processes, gone: true, next: None } = world.store.output(listed) else {
-        panic!("the dropped log's processes are listed as gone");
-    };
-    let [process] = processes.as_ref() else { panic!("one process was kept: {processes:?}") };
-    assert_eq!((process.attempt, process.process, process.label.as_bytes()), (job.attempt.raw(), PROCESS, LABEL));
+    sign_back_in(&mut world);
+    assert_eq!(ask(&mut world, 5, read_page(job, PROCESS, OutputFrom::Start)), Answer::None(Why::Gone));
+    let listed = process_page(&mut world, 6, job, None);
+    assert_eq!(listed.processes, live_list.processes);
+    assert_eq!(listed.after, None);
+    assert!(listed.gone);
     assert!(retention::has(&world, task));
     retention::at(&mut world, &ended, RECORD_STAGE_DAY);
     retention::pass(&mut world);
+    sign_back_in(&mut world);
     assert!(!retention::has(&world, task));
+    assert_eq!(ask(&mut world, 7, read_processes(job, None)), Answer::None(Why::Unknown));
+}
+
+const SHORT: &[u8; 5] = b"hello";
+const SHORT_LENGTH: u64 = 5;
+const LOST: u64 = 7;
+const SPAN_LENGTH: u64 = SHORT_LENGTH + LOST;
+const SECOND_PROCESS: u32 = 2;
+const SECOND_LABEL: &[u8] = b"check";
+const SECOND_STARTED_MS: u64 = 26;
+const WATCHER: u64 = 80;
+
+fn short_chunk(number: u32, at: u64) -> link::Output {
+    link::Output {
+        number,
+        process: PROCESS,
+        at,
+        part: OutputPart::Chunk(OutputChunk {
+            bytes: SHORT.as_slice().into(),
+            runs: Box::new([OutputRun {
+                pipe: OutputPipe::Stdout,
+                length: u32::try_from(SHORT_LENGTH).expect("short run"),
+            }]),
+        }),
+    }
+}
+
+fn with_gap() -> [link::Output; 4] {
+    let [begin, _, end] = fixture();
+    let gap = link::Output {
+        number: 3,
+        process: PROCESS,
+        at: SHORT_LENGTH,
+        part: OutputPart::Gap(OutputGap { bytes: LOST }),
+    };
+    let end = link::Output {
+        number: 4,
+        at: SPAN_LENGTH,
+        part: OutputPart::End(OutputEnd {
+            ending: OutputEnding::Exited { code: 0 },
+            ended: Wall::EPOCH,
+            read: SPAN_LENGTH,
+            dropped: LOST,
+        }),
+        ..end
+    };
+    [begin, short_chunk(CHUNK, 0), gap, end]
+}
+
+fn kept(job: JobHost, record: &link::Output) -> core::OutputRecord {
+    core::OutputRecord { attempt: job.attempt.raw(), process: record.process, at: record.at, part: record.part.clone() }
+}
+
+fn receipt_count(world: &World) -> usize {
+    world.reads.as_ref().expect("party read referee").receipts.len()
+}
+
+fn ask(world: &mut World, number: u64, read: Read) -> Answer {
+    let before = receipt_count(world);
+    party_reads::ask(world, number, read);
+    assert_eq!(receipt_count(world), before + 1);
+    party_reads::latest(world).clone()
+}
+
+fn read_page(job: JobHost, process: u32, from: OutputFrom) -> Read {
+    Read::Output { task: job.run.raw(), attempt: job.attempt.raw(), process, from }
+}
+
+fn read_processes(job: JobHost, after: Option<Cursor>) -> Read {
+    Read::Processes { task: job.run.raw(), after }
+}
+
+fn output_page(world: &mut World, number: u64, job: JobHost, from: OutputFrom) -> Box<OutputPage> {
+    let answer = ask(world, number, read_page(job, PROCESS, from));
+    let Answer::Output(page) = answer else { panic!("output page: {answer:?}") };
+    page
+}
+
+fn process_page(world: &mut World, number: u64, job: JobHost, after: Option<Cursor>) -> Box<ProcessPage> {
+    let answer = ask(world, number, read_processes(job, after));
+    let Answer::Processes(page) = answer else { panic!("process page: {answer:?}") };
+    page
+}
+
+fn deliveries(world: &World) -> usize {
+    world.watches.as_ref().expect("party watch referee").deliveries.len()
+}
+
+#[test]
+fn a_task_watch_follows_each_written_frontier_but_not_a_copy() {
+    const SEED: u64 = 924;
+    let (mut world, procedure, job) = running(SEED, None);
+    world.watches = Some(watches::Parties::new(SEED, world.store.applied, false, world.session()));
+    let task = job.run.raw();
+    watches::open(&mut world, WATCHER, Watched::Task { task });
+    let Document::Task(initial) = watches::latest(&world, WATCHER) else { panic!("task document") };
+    assert_eq!(initial.output, None);
+    row_parts::ack(&mut world, WATCHER);
+    let records = with_gap();
+    for (record, (length, ended)) in
+        records.iter().zip([(0, false), (SHORT_LENGTH, false), (SPAN_LENGTH, false), (SPAN_LENGTH, true)])
+    {
+        let count = deliveries(&world);
+        send(&mut world, job, record.clone());
+        assert_eq!(deliveries(&world), count + 1);
+        let Document::Task(current) = watches::latest(&world, WATCHER) else { panic!("task document") };
+        assert_eq!(
+            current.output,
+            Some(OutputFrontier { attempt: job.attempt.raw(), process: PROCESS, length, ended })
+        );
+        row_parts::ack(&mut world, WATCHER);
+    }
+    let current = watches::latest(&world, WATCHER).clone();
+    let read = Read::Task { task };
+    let before = ask(&mut world, 1, read.clone());
+    assert_eq!(before, Answer::Document(Box::new(current)));
+    let count = deliveries(&world);
+    send(&mut world, job, records[1].clone());
+    assert_eq!(deliveries(&world), count);
+    assert_eq!(ask(&mut world, 2, read), before);
+    row_parts::close(&mut world, WATCHER);
+    finish(&mut world, procedure, job);
+}
+
+#[test]
+fn process_pages_list_places_in_number_order_with_a_cursor_only_for_more() {
+    let (mut world, procedure, job) = running(925, Some(1));
+    let empty = process_page(&mut world, 1, job, None);
+    assert!(empty.processes.is_empty() && empty.after.is_none() && !empty.gone);
+    let records = with_gap();
+    for record in &records {
+        send(&mut world, job, record.clone());
+    }
+    let second = link::Output {
+        number: 5,
+        process: SECOND_PROCESS,
+        at: 0,
+        part: OutputPart::Begin(OutputBegin {
+            label: SECOND_LABEL.into(),
+            started: Wall::from_nanos(SECOND_STARTED_MS * 1_000_000),
+        }),
+    };
+    send(&mut world, job, second);
+    let task = job.run.raw();
+    let attempt = job.attempt.raw();
+    let OutputPart::End(end) = &records[3].part else { panic!("process end") };
+    let first = process_page(&mut world, 2, job, None);
+    assert_eq!(
+        first.processes.as_slice(),
+        &[OutputProcess {
+            attempt,
+            process: PROCESS,
+            label: "build".into(),
+            started: 0,
+            length: SPAN_LENGTH,
+            gaps: LOST,
+            end: Some(end.clone()),
+        }]
+    );
+    assert!(!first.gone);
+    assert_eq!(first.after, Some(Cursor::Processes { task, attempt, process: PROCESS }));
+    let last = process_page(&mut world, 3, job, first.after.clone());
+    assert_eq!(
+        last.processes.as_slice(),
+        &[OutputProcess {
+            attempt,
+            process: SECOND_PROCESS,
+            label: "check".into(),
+            started: SECOND_STARTED_MS,
+            length: 0,
+            gaps: 0,
+            end: None,
+        }]
+    );
+    assert_eq!(last.after, None);
+    assert!(!last.gone);
+    let page = output_page(&mut world, 4, job, OutputFrom::Start);
+    assert_eq!(
+        ask(&mut world, 5, read_page(job, SECOND_PROCESS, OutputFrom::After(page.after))),
+        Answer::None(Why::Malformed)
+    );
+    let wrong = first.after.expect("a genuine process-list cursor");
+    assert_eq!(ask(&mut world, 6, read_page(job, PROCESS, OutputFrom::After(wrong))), Answer::None(Why::Malformed));
+    finish(&mut world, procedure, job);
+}
+
+#[test]
+fn end_and_before_cover_output_once_in_stream_order() {
+    let (mut world, procedure, job) = running(927, Some(2));
+    let records = with_gap();
+    for record in &records {
+        send(&mut world, job, record.clone());
+    }
+    let [begin, chunk, gap, end] = records.each_ref().map(|record| kept(job, record));
+    let last = output_page(&mut world, 1, job, OutputFrom::End);
+    assert_eq!(last.records.as_slice(), &[gap, end]);
+    let before = last.before.clone().expect("there are earlier records");
+    let first = output_page(&mut world, 2, job, OutputFrom::Before(before.clone()));
+    assert_eq!(first.records.as_slice(), &[begin, chunk]);
+    assert_eq!(first.before, None);
+    assert_eq!(first.after, before);
+    assert_eq!(first.process, last.process);
+    finish(&mut world, procedure, job);
+}
+
+#[test]
+fn a_running_end_cursor_is_stable_until_a_new_chunk_even_across_restart() {
+    const SEED: u64 = 928;
+    let (mut world, procedure, job) = running(SEED, None);
+    let [begin, _, _] = fixture();
+    send(&mut world, job, begin.clone());
+    let start = output_page(&mut world, 1, job, OutputFrom::Start);
+    assert_eq!(start.records.as_slice(), &[kept(job, &begin)]);
+    let from = OutputFrom::After(start.after.clone());
+    let empty = output_page(&mut world, 2, job, from.clone());
+    assert!(empty.records.is_empty());
+    assert_eq!(empty.after, start.after);
+    let chunk = short_chunk(CHUNK, 0);
+    world.store.fault(Fault::Hold { commits: 1 });
+    send(&mut world, job, chunk.clone());
+    let count = receipt_count(&world);
+    party_reads::ask(&mut world, 3, read_page(job, PROCESS, from.clone()));
+    assert_eq!(receipt_count(&world), count);
+    world.release_commits();
+    assert_eq!(receipt_count(&world), count + 1);
+    let Answer::Output(added) = party_reads::latest(&world) else { panic!("the held output page") };
+    assert_eq!(added.records.as_slice(), &[kept(job, &chunk)]);
+    let added = added.clone();
+    jobs::restart(&mut world, SEED);
+    let job = JobHost { channel: RESTARTED, ..job };
+    jobs::hello_hosting_on(&mut world, job.channel, job.run.raw(), job.attempt.raw());
+    assert_eq!(output_page(&mut world, 4, job, from), added);
+    finish(&mut world, procedure, job);
+}
+
+#[test]
+fn output_reads_hide_live_and_retained_tasks_from_a_party_without_a_project_role() {
+    let (mut world, procedure, job) = running(929, None);
+    let [begin, _, _] = fixture();
+    send(&mut world, job, begin);
+    let owner = world.session();
+    world.send(fixtures::sign_in(Token::new(89), 0, b"other-reader", b"other", b"Other Reader"));
+    let Some(jig_domain_people::Reply::SignedIn { sign_in, person, .. }) = world.people_answers.last() else {
+        panic!("second party signed in");
+    };
+    let guest = *sign_in;
+    assert_eq!(world.domain.core().people.role(*person, fixtures::PROJECT), None);
+    let reads = [read_processes(job, None), read_page(job, PROCESS, OutputFrom::Start)];
+    for (stage, ended) in [(0, false), (1, true)] {
+        world.sign_in = Some(owner);
+        if ended {
+            finish(&mut world, procedure, job);
+        }
+        world.sign_in = Some(guest);
+        for (index, read) in reads.iter().cloned().enumerate() {
+            assert_eq!(
+                ask(&mut world, stage * 2 + u64::try_from(index).expect("two reads"), read),
+                Answer::None(Why::Unknown)
+            );
+        }
+    }
 }

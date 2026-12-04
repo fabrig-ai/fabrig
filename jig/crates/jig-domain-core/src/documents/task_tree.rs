@@ -264,6 +264,19 @@ pub(crate) fn task_for_load(
     task_with_lineage(core, limits, party, row, decision, false)
 }
 
+fn output_frontier(core: &Core, row: &tasks::TaskRecord) -> Option<OutputFrontier> {
+    match row.phase {
+        tasks::Phase::Ended(_) => return None,
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {}
+    }
+    let proof = core.runs.proof(row.number)?;
+    let output = proof.output?;
+    if output.process == 0 {
+        return None;
+    }
+    Some(OutputFrontier { attempt: proof.attempt, process: output.process, length: output.length, ended: output.ended })
+}
+
 #[expect(clippy::too_many_lines, reason = "the task page gathers one bounded overview without changing child state")]
 fn task_with_lineage(
     core: &Core,
@@ -475,7 +488,7 @@ fn task_with_lineage(
         hold: hold_for(core, limits, party, row)?,
         proposals,
         cut,
-        output: None,
+        output: output_frontier(core, row),
     })
 }
 

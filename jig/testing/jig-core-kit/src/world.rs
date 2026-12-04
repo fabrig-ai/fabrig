@@ -57,6 +57,7 @@ pub struct Setup {
     pub disk_store: bool,
     /// Reuse checked payload records in the world's memory stores (default on).
     pub keep_reads: bool,
+    pub store_page_rows: Option<u32>,
     pub peers: Option<crate::peers::Peers>,
     pub cut: Option<Cut>,
     /// Fork these cuts during the real first start and the following story.
@@ -89,6 +90,7 @@ impl Default for Setup {
             owner_sets: jig_protocol_store::OwnerSets::NONE,
             disk_store: false,
             keep_reads: true,
+            store_page_rows: None,
             peers: None,
             cut: None,
             sweep: Vec::new(),

@@ -113,7 +113,7 @@ impl Store {
         models: &[jig_domain_core::Model],
         sets: protocol::OwnerSets,
     ) -> Store {
-        Self::starting_with_read_reuse(limits, models, sets, true)
+        Self::starting_with_read_reuse(limits, models, sets, true, None)
     }
     /// Open the real store with typed start pages (protocol/store/loads.md, 1).
     #[must_use]
@@ -132,7 +132,7 @@ impl Store {
     /// Use the directory-backed component even without owner sets.
     #[must_use]
     pub fn on_disk(limits: &root::Limits, models: &[jig_domain_core::Model]) -> Store {
-        Self::build(limits, models, protocol::OwnerSets::NONE, true, true)
+        Self::build(limits, models, protocol::OwnerSets::NONE, true, true, None)
     }
     /// Select whether memory stores reuse checked payload records. Directory stores never keep reads.
     #[must_use]
@@ -141,8 +141,9 @@ impl Store {
         models: &[jig_domain_core::Model],
         sets: protocol::OwnerSets,
         keep_reads: bool,
+        page_rows: Option<u32>,
     ) -> Store {
-        Self::build(limits, models, sets, false, keep_reads)
+        Self::build(limits, models, sets, false, keep_reads, page_rows)
     }
     fn build(
         limits: &root::Limits,
@@ -150,13 +151,18 @@ impl Store {
         sets: protocol::OwnerSets,
         on_disk: bool,
         keep_reads: bool,
+        page_rows: Option<u32>,
     ) -> Store {
+        let mut component = component_limits(limits);
+        if let Some(rows) = page_rows {
+            component.store.page.rows = rows;
+        }
         Self::prepared(
             limits,
             models,
             sets,
             on_disk,
-            &component_limits(limits),
+            &component,
             jig_test_store::application(&limits.connector),
             keep_reads,
         )

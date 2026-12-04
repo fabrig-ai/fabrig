@@ -58,7 +58,8 @@ pub(super) fn advance(
         }
         Destination::Read(reply) => reply.refusal(core, env, pending.sign_in, pending.party).is_none(),
         Destination::Person { key, project, .. } => super::super::person::valid(core, *key, *project, pending.party),
-        Destination::RevisionMetadata { .. }
+        Destination::Output { .. }
+        | Destination::RevisionMetadata { .. }
         | Destination::ProjectProposal { .. }
         | Destination::Erase
         | Destination::Restore

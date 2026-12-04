@@ -142,6 +142,7 @@ pub(super) fn proposal_loaded(
             engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
+        | engine_store::Answer::Output(_)
         | engine_store::Answer::Failed(
             engine_store::Failure::Busy
             | engine_store::Failure::Failed
@@ -328,7 +329,8 @@ pub(super) fn answer(core: &Core, destination: super::Destination, value: Answer
             super::Destination::Read(reply)
             | super::Destination::RevisionMetadata { reply, .. }
             | super::Destination::ProjectProposal { reply, .. } => reply,
-            super::Destination::Watch(_)
+            super::Destination::Output { .. }
+            | super::Destination::Watch(_)
             | super::Destination::Erase
             | super::Destination::Restore
             | super::Destination::Proposal { .. }
@@ -373,6 +375,7 @@ pub(super) fn run_loaded(
             engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
+        | engine_store::Answer::Output(_)
         | engine_store::Answer::Failed(
             engine_store::Failure::TooLinked { .. }
             | engine_store::Failure::Busy
@@ -836,6 +839,7 @@ pub(super) fn project_proposal_loaded(
                 | engine_store::Rows::Start { .. },
             )
             | engine_store::Answer::Cut { .. }
+            | engine_store::Answer::Output(_)
             | engine_store::Answer::Failed(
                 engine_store::Failure::Busy
                 | engine_store::Failure::Failed
@@ -881,6 +885,7 @@ pub(super) fn metadata_loaded(
                 | engine_store::Rows::Start { .. },
             )
             | engine_store::Answer::Cut { .. }
+            | engine_store::Answer::Output(_)
             | engine_store::Answer::Failed(
                 engine_store::Failure::TooLinked { .. }
                 | engine_store::Failure::Busy

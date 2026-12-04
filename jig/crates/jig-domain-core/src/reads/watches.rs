@@ -68,18 +68,18 @@ impl Watches {
         Some(&self.view_names.get(name)?.subject)
     }
 
-    pub(crate) fn bind_subject(&mut self, subject: Subject) -> Result<Id<WatchedSubject>, Subject> {
-        let mut existing = None;
-        // Retired slots still iterate until reclaim; they cannot take another watch.
+    fn named_subject(&self, subject: &Subject) -> Option<Id<WatchedSubject>> {
         for (name, bound) in &self.view_names {
-            // Iteration includes slots retired in this pass. A subject with
-            // no watchers is already on its way to reclaim.
-            if bound.watchers != 0 && bound.subject == subject {
-                existing = Some(name);
-                break;
+            // Iteration includes slots retired in this pass.
+            if bound.watchers != 0 && &bound.subject == subject {
+                return Some(name);
             }
         }
-        if let Some(name) = existing {
+        None
+    }
+
+    pub(crate) fn bind_subject(&mut self, subject: Subject) -> Result<Id<WatchedSubject>, Subject> {
+        if let Some(name) = self.named_subject(&subject) {
             let shared = self.view_names.get_mut(name).expect("shared watched subject");
             shared.watchers = shared.watchers.checked_add(1).expect("bounded subject watchers");
             Ok(name)
@@ -164,6 +164,12 @@ impl Watches {
 
     pub(crate) fn reclaim(&mut self) {
         self.view_names.reclaim();
+    }
+
+    pub(crate) fn mark_task_output(&mut self, task: u64) {
+        if let Some(name) = self.named_subject(&Subject::Task { task }) {
+            self.mark_subject(name);
+        }
     }
 
     pub(crate) fn mark_subject(&mut self, name: Id<WatchedSubject>) {
@@ -488,7 +494,10 @@ fn from_store(
 ) -> Result<Document, views::End> {
     let (raw, next) = match result {
         engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => (rows, next),
-        engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } | engine_store::Answer::Failed(_) => {
+        engine_store::Answer::Rows(_)
+        | engine_store::Answer::Cut { .. }
+        | engine_store::Answer::Output(_)
+        | engine_store::Answer::Failed(_) => {
             return Err(views::End::Gone);
         }
     };

@@ -425,6 +425,7 @@ fn without_read_reuse() -> Store {
         &[],
         super::protocol::OwnerSets::NONE,
         false,
+        None,
     )))
 }
 

@@ -11,20 +11,45 @@ use skein_lib::{List, Queue, Token};
 pub(crate) const OWNER: Token = Token::new(0x5458);
 
 pub(crate) fn ask(store: &mut Store, owner: Token, read: OutputRead, rows: u32, bytes: u64, above: &mut Queue<Event>) {
-    let rows = rows.min(store.limits.store.page.rows);
-    let result = match read {
-        OutputRead::Processes { task, after } => processes(store, task, after, rows),
-        OutputRead::Page { task, attempt, process, backwards, after } => {
-            match page(store, task, attempt, process, backwards, after) {
-                Ok(page) => {
-                    view::ask(store, view::Ask::Output { owner, page, rows, bytes }, above);
-                    return;
-                }
-                Err(answer) => Ok(answer),
-            }
+    match read {
+        OutputRead::Processes { task, after } => {
+            let rows = rows.min(store.limits.store.page.rows);
+            let answer = processes(store, task, after, rows).unwrap_or(OutputAnswer::Unread);
+            above.push(Event::Output { owner, answer });
         }
+        OutputRead::Page { .. } => view::ask(store, view::Ask::Output { owner, read, rows, bytes }, above),
+    }
+}
+
+pub(crate) fn start(
+    store: &mut Store,
+    owner: Token,
+    read: OutputRead,
+    rows: u32,
+    bytes: u64,
+    above: &mut Queue<Event>,
+) {
+    let found = match read {
+        OutputRead::Page { task, attempt, process, backwards, after } => {
+            page(store, task, attempt, process, backwards, after)
+        }
+        OutputRead::Processes { .. } => unreachable!("process lists look only at the map"),
     };
-    above.push(Event::Output { owner, answer: result.unwrap_or(OutputAnswer::Unread) });
+    match found {
+        Ok(page) => {
+            let rows = rows.min(store.limits.store.page.rows);
+            let bytes = bytes.min(u64::from(store.limits.store.page.bytes));
+            store.view.output = Some(Read::new(owner, page, rows, bytes));
+        }
+        Err(error) => {
+            let answer = match error {
+                PageError::Gone => OutputAnswer::Gone,
+                PageError::Missing => OutputAnswer::Missing,
+                PageError::Unread => OutputAnswer::Unread,
+            };
+            above.push(Event::Output { owner, answer });
+        }
+    }
 }
 
 fn extent(store: &mut Store, log: u64) -> Result<Option<u64>, ()> {
@@ -54,18 +79,8 @@ fn processes(store: &mut Store, task: u64, after: Option<(u64, u32)>, rows: u32)
                 return Err(());
             }
             let place = OutputPlace::decode(&row.value).or(Err(()))?;
-            let label = skein_codec::convert::text_to_domain(place.label).or(Err(()))?;
-            processes
-                .push(OutputProcess {
-                    attempt,
-                    process,
-                    label,
-                    started: place.started,
-                    length: place.length,
-                    gaps: place.gaps,
-                    end: place.ended,
-                })
-                .or(Err(()))?;
+            let process = describe(attempt, process, place)?;
+            processes.push(process).or(Err(()))?;
         }
         if more && let Some(last) = processes.last() {
             next = Some((last.attempt, last.process));
@@ -77,15 +92,33 @@ fn processes(store: &mut Store, task: u64, after: Option<(u64, u32)>, rows: u32)
     Ok(OutputAnswer::Processes { processes: processes.into_boxed(), next, gone })
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Page {
+fn describe(attempt: u64, process: u32, place: OutputPlace) -> Result<OutputProcess, ()> {
+    let label = skein_codec::convert::text_to_domain(place.label).or(Err(()))?;
+    Ok(OutputProcess {
+        attempt,
+        process,
+        label,
+        started: place.started,
+        length: place.length,
+        gaps: place.gaps,
+        end: place.ended,
+    })
+}
+
+#[derive(Debug)]
+struct Page {
     log: u64,
-    attempt: u64,
-    process: u32,
+    process: OutputProcess,
     first: u64,
     end: u64,
     at: u64,
     backwards: bool,
+}
+
+enum PageError {
+    Gone,
+    Missing,
+    Unread,
 }
 
 fn page(
@@ -95,17 +128,20 @@ fn page(
     process: u32,
     backwards: bool,
     after: Option<u64>,
-) -> Result<Page, OutputAnswer> {
-    let log = logs::output(task).ok_or(OutputAnswer::Gone)?;
-    let extent = extent(store, log).or(Err(OutputAnswer::Unread))?.ok_or(OutputAnswer::Gone)?;
-    let key = place_key(store, task, attempt, process).ok_or(OutputAnswer::Unread)?;
-    let value = view::raw_get(store, key).or(Err(OutputAnswer::Unread))?.ok_or(OutputAnswer::Missing)?;
-    let place = OutputPlace::decode(&value).or(Err(OutputAnswer::Unread))?;
+) -> Result<Page, PageError> {
+    let log = logs::output(task).ok_or(PageError::Gone)?;
+    let extent = extent(store, log).or(Err(PageError::Unread))?.ok_or(PageError::Gone)?;
+    let key = place_key(store, task, attempt, process).ok_or(PageError::Unread)?;
+    let value = view::raw_get(store, key).or(Err(PageError::Unread))?.ok_or(PageError::Missing)?;
+    let place = OutputPlace::decode(&value).or(Err(PageError::Unread))?;
     let at = after.unwrap_or(if backwards { place.end } else { place.first });
     if place.first >= place.end || place.end > extent || at < place.first || at > place.end {
-        return Err(OutputAnswer::Unread);
+        return Err(PageError::Unread);
     }
-    Ok(Page { log, attempt, process, first: place.first, end: place.end, at, backwards })
+    let first = place.first;
+    let end = place.end;
+    let process = describe(attempt, process, place).or(Err(PageError::Unread))?;
+    Ok(Page { log, process, first, end, at, backwards })
 }
 
 #[derive(Debug)]
@@ -113,12 +149,14 @@ pub(crate) struct Read {
     owner: Token,
     page: Page,
     remaining: u64,
+    start: u64,
     waiting: bool,
     records: List<OutputRecord>,
 }
 impl Read {
-    pub(crate) fn new(owner: Token, page: Page, rows: u32, bytes: u64) -> Self {
-        Self { owner, page, remaining: bytes, waiting: false, records: List::with_capacity(rows) }
+    fn new(owner: Token, page: Page, rows: u32, bytes: u64) -> Self {
+        let start = page.at;
+        Self { owner, page, remaining: bytes, start, waiting: false, records: List::with_capacity(rows) }
     }
 
     fn bound(&self) -> u64 {
@@ -127,7 +165,10 @@ impl Read {
 
     fn answer(self) -> Event {
         let next = if self.page.at == self.bound() || self.records.is_empty() { None } else { Some(self.page.at) };
-        Event::Output { owner: self.owner, answer: OutputAnswer::Records { records: self.records.into_boxed(), next } }
+        let span = if self.page.backwards { (self.page.at, self.start) } else { (self.start, self.page.at) };
+        let answer =
+            OutputAnswer::Records { records: self.records.into_boxed(), next, span, process: self.page.process };
+        Event::Output { owner: self.owner, answer }
     }
 
     fn accept(&mut self, store: &mut Store, records: Option<Box<[skein_kv::LogRecord]>>) -> Result<bool, ()> {
@@ -148,7 +189,7 @@ impl Read {
         }
         let mut body = frame.record.ok_or(())?;
         let record = super::read(store, &mut body).ok_or(())?;
-        if record.attempt == self.page.attempt && record.process == self.page.process {
+        if record.attempt == self.page.process.attempt && record.process == self.page.process.process {
             self.records.push(record).or(Err(()))?;
         }
         self.page.at = to;

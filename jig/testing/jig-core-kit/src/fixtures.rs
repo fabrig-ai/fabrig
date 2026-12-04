@@ -574,7 +574,7 @@ pub fn configure_resources(world: &mut crate::world::World) {
 /// A procedure with one declared job kind (jig/docs/design/domain/engine/executors.md, 5).
 #[must_use]
 pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
-    job_world_with_store(seed, ceiling, jig_protocol_store::OwnerSets::NONE)
+    job_world_with_store(seed, ceiling, jig_protocol_store::OwnerSets::NONE, None)
 }
 
 /// The same procedure, with its store's specified binary families.
@@ -583,8 +583,12 @@ pub fn job_world_with_store(
     seed: u64,
     ceiling: bool,
     owner_sets: jig_protocol_store::OwnerSets,
+    document_rows: Option<u32>,
 ) -> (crate::world::World, u64) {
-    let (mut configuration, mut limits) = crate::faults::plan_fixture(seed);
+    let (mut configuration, mut limits) = match document_rows {
+        Some(rows) => crate::faults::plan_fixture_with_document_rows(seed, rows),
+        None => crate::faults::plan_fixture(seed),
+    };
     limits.engine.fleet.workers = 3;
     configuration.core.defaults.workers = [
         Box::<[u8]>::from(b"caller".as_slice()),
@@ -620,6 +624,7 @@ pub fn job_world_with_store(
         configuration: Some(configuration),
         limits,
         owner_sets,
+        store_page_rows: document_rows.filter(|rows| *rows > 2),
         ..Setup::default()
     });
     world.hold_procedures = true;

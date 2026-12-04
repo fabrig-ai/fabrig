@@ -205,6 +205,7 @@ pub(super) fn owner_loaded(
             engine_store::Rows::Records { .. } | engine_store::Rows::Turns { .. } | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
+        | engine_store::Answer::Output(_)
         | engine_store::Answer::Failed(
             engine_store::Failure::Busy | engine_store::Failure::Failed | engine_store::Failure::Unread,
         ) => Err(Why::Busy),

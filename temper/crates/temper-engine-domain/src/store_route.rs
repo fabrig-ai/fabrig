@@ -251,7 +251,8 @@ pub(crate) fn released(domain: &mut Domain, request: store::Out, out: &mut Queue
                 | store::Range::Proposal { .. }
                 | store::Range::Window { .. }
                 | store::Range::Notes(_)
-                | store::Range::Read(_),
+                | store::Range::Read(_)
+                | store::Range::Output { .. },
             ..
         } => out.push(Request::Store(crate::StoreRequest::Engine(request))),
     }

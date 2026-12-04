@@ -242,11 +242,11 @@ pub(super) fn bound(kind: u32) -> JobBound {
 }
 
 pub(super) fn start(seed: u64) -> (World, u64, u64) {
-    start_with_store(seed, jig_protocol_store::OwnerSets::NONE)
+    start_with_store(seed, jig_protocol_store::OwnerSets::NONE, None)
 }
 
-pub(super) fn start_with_store(seed: u64, sets: jig_protocol_store::OwnerSets) -> (World, u64, u64) {
-    let (mut world, procedure) = jig_core_world::fixtures::job_world_with_store(seed, true, sets);
+pub(super) fn start_with_store(seed: u64, sets: jig_protocol_store::OwnerSets, rows: Option<u32>) -> (World, u64, u64) {
+    let (mut world, procedure) = jig_core_world::fixtures::job_world_with_store(seed, true, sets, rows);
     let child = job(&world, 7, 64, 60);
     let event = step(&world, procedure, child);
     world.send(root::Event::Engine(event));

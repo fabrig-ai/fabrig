@@ -1007,6 +1007,7 @@ impl World {
                         range @ (engine_store::Range::Read(_)
                         | engine_store::Range::Record(_)
                         | engine_store::Range::Proposal { .. }
+                        | engine_store::Range::Output { .. }
                         | engine_store::Range::Notes(_)),
                 })) => {
                     let result = self.store.load(range);
