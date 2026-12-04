@@ -66,6 +66,7 @@ pub mod report;
 mod signing;
 pub mod switcher;
 pub mod task;
+pub mod task_output;
 pub mod task_sheet;
 pub mod tasks;
 pub mod team;
@@ -329,6 +330,11 @@ pub enum Act {
     Older,
     Newer,
     Latest,
+    /// Choose a job's process (temper/docs/design/client/pages/task-output.md, 3).
+    ShowProcess {
+        attempt: u64,
+        process: u32,
+    },
     ClosedChats,
     MoreGoals,
     MoreWaits,
@@ -1136,6 +1142,11 @@ fn step_with_approvals(
         Event::Act { act: act @ (Act::ShowSection { .. } | Act::AddDraft) } => {
             if let Some(chat) = &mut pages.chat {
                 chat.act(env, client, act, &mut pages.serial, out);
+            }
+        }
+        Event::Act { act: act @ Act::ShowProcess { .. } } => {
+            if let Some(task) = &mut pages.task {
+                task.act(env, client, act, &mut pages.serial, out);
             }
         }
         Event::Act { act: Act::Newer } if pages.task_sheet.is_some() => {
@@ -3053,6 +3064,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::Older
         | Act::Newer
         | Act::Latest
+        | Act::ShowProcess { .. }
         | Act::GoalsFilter { .. }
         | Act::MoreGoals
         | Act::MoreWaits
