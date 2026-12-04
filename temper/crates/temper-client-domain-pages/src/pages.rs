@@ -66,6 +66,7 @@ mod signing;
 pub mod stop_asking;
 pub mod switcher;
 pub mod task;
+pub mod task_sheet;
 pub mod team;
 pub mod tell;
 pub mod terminal;
