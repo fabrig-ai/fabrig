@@ -1575,6 +1575,17 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-tile-kind-4 { --temper-home-kind: var(--gf-kind-4); }
 .temper-home-tile-kind-5 { --temper-home-kind: var(--gf-kind-5); }
 .temper-home-tile-faded { opacity: 0.5; }
+.temper-home-tiles > a.temper-home-tile-work-accent { border-color: var(--gf-signal-line); }
+.temper-home-tile-work-accent > .temper-home-tile-label,
+.temper-home-tile-work-accent > .temper-home-tile-number { color: var(--gf-signal); }
+.temper-home-tile-work-state::before { content: ""; display: inline-block; box-sizing: border-box; inline-size: 7px; block-size: 7px; margin-inline-end: 7px; border-radius: 50%; vertical-align: 1px; background: var(--temper-home-work-dot); }
+.temper-home-tile-work-signal { --temper-home-work-dot: var(--gf-signal); color: var(--gf-signal); }
+.temper-home-tile-work-repairing { --temper-home-work-dot: var(--gf-signal); color: var(--gf-ink-2); }
+.temper-home-tile-work-landing { --temper-home-work-dot: var(--gf-good); color: var(--gf-good); }
+.temper-home-tile-work-moving { --temper-home-work-dot: var(--gf-ink); color: var(--gf-ink-2); }
+.temper-home-tile-work-muted { --temper-home-work-dot: var(--gf-muted); color: var(--gf-muted); }
+.temper-home-tile-work-state.temper-home-tile-work-repairing::before,
+.temper-home-tile-work-state.temper-home-tile-work-muted::before { background: transparent; border: 1.5px solid var(--temper-home-work-dot); }
 .temper-home-tile-red { color: var(--gf-signal); }
 .temper-home-tile-number.temper-home-tile-landed-number { color: var(--gf-good); }
 .temper-home-tile-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 2px; block-size: 36px; margin-block-end: 4px; }

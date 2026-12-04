@@ -10,7 +10,7 @@ use temper_client_domain::{
         Act,
         home::{
             Status,
-            dashboard::{LandingActivity, LandingQueue, Running, Tiles, Today},
+            dashboard::{LandingActivity, LandingQueue, Running, Tiles, Today, WorkState, WorkTile},
         },
     },
 };
@@ -28,6 +28,7 @@ pub(super) fn draw(
     b.open(Role::Slot);
     b.style(look::HOME_TILES);
 
+    work(b, w, bindings, project, facts.work);
     tasks(b, w, bindings, project, facts.running, facts.running_too_large);
 
     let status_too_large = match status {
@@ -74,6 +75,59 @@ pub(super) fn draw(
     }
     landed.draw(b, w, bindings, status_too_large);
     b.close();
+}
+
+fn work(
+    b: &mut Builder,
+    w: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    counts: Result<Option<WorkTile>, jig_client::TooLarge>,
+) {
+    let mut tile = Tile::new(w, Word::RailWork, Address::Work { project, filter: WorkFilter::All });
+    let refused = match counts {
+        Ok(Some(counts)) => {
+            tile.number(u64::from(counts.count));
+            tile.work_signal = counts.signal;
+            for row in &counts.rows {
+                let (name, hint, style) = work_look(row.state);
+                tile.add(
+                    w.say(
+                        Word::HomeTileNamedCount,
+                        &[Hole::Name(w.say(name, &[])), Hole::Number(u64::from(row.count))],
+                    ),
+                    LineLook::Work { title: hint, style, faded: row.count == 0, wide_only: row.wide_only },
+                );
+            }
+            if counts.wide_other > 0 {
+                tile.add(w.say(Word::HomeTileOther, &[Hole::Number(u64::from(counts.wide_other))]), LineLook::WideOnly);
+            }
+            if w.shell == Shell::Browser && counts.narrow_other > 0 {
+                tile.add(
+                    w.say(Word::HomeTileOther, &[Hole::Number(u64::from(counts.narrow_other))]),
+                    LineLook::NarrowOnly,
+                );
+            }
+            None
+        }
+        Ok(None) => None,
+        Err(refused) => Some(refused),
+    };
+    tile.draw(b, w, bindings, refused);
+}
+
+fn work_look(state: WorkState) -> (Word, Word, skein_ui::Style) {
+    match state {
+        WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::RedOnMain => (Word::HomeWorkRedOnMain, Word::HomeWorkRedOnMainTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::Repairing => (Word::HomeWorkRepairing, Word::HomeWorkRepairingTitle, look::HOME_TILE_WORK_REPAIRING),
+        WorkState::Landing => (Word::HomeWorkLanding, Word::HomeWorkLandingTitle, look::HOME_TILE_WORK_LANDING),
+        WorkState::Moving => (Word::HomeWorkMoving, Word::HomeWorkMovingTitle, look::HOME_TILE_WORK_MOVING),
+        WorkState::Waiting => (Word::HomeWorkWaiting, Word::HomeWorkWaitingTitle, look::HOME_TILE_WORK_MUTED),
+        WorkState::Paused => (Word::HomeWorkPaused, Word::HomeWorkPausedTitle, look::HOME_TILE_WORK_MUTED),
+    }
 }
 
 fn tasks(
@@ -250,6 +304,8 @@ fn landing_step(tile: &mut Tile, w: &Words, step: LandingStep, since: Option<Wal
 
 // A wide cut has five rows; the browser can hold the sixth, narrow overflow row.
 const RUNNING_LINES: u32 = 6;
+// Seven wide lines, plus the narrow overflow alternative.
+const WORK_LINES: u32 = 8;
 
 struct Tile {
     address: Address,
@@ -257,6 +313,7 @@ struct Tile {
     number: Box<[u8]>,
     lines: List<Line>,
     landed: bool,
+    work_signal: bool,
     tasks: Option<Tasks>,
     hours: Option<Today>,
 }
@@ -273,6 +330,7 @@ enum LineLook {
     Signal,
     Branch { red: bool, clip: bool },
     Name { mark: u8, faded: bool, wide_only: bool },
+    Work { title: Word, style: skein_ui::Style, faded: bool, wide_only: bool },
     WideOnly,
     NarrowOnly,
 }
@@ -285,12 +343,15 @@ impl Tile {
             number: Box::default(),
             lines: List::with_capacity(if word == Word::HomeTasks {
                 RUNNING_LINES
+            } else if word == Word::RailWork {
+                WORK_LINES
             } else if word == Word::HomeLandingQueue {
                 4
             } else {
                 3
             }),
             landed: word == Word::HomeLandedToday,
+            work_signal: false,
             tasks: None,
             hours: None,
         }
@@ -305,9 +366,7 @@ impl Tile {
     }
 
     fn add(&mut self, words: Box<[u8]>, look: LineLook) {
-        self.lines
-            .push(Line { words, look })
-            .expect("at most three tile lines, four for Landing queue and six for Tasks");
+        self.lines.push(Line { words, look }).expect("tile lines fit their cut and its browser alternative");
     }
 
     fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings, refused: Option<jig_client::TooLarge>) {
@@ -316,6 +375,9 @@ impl Tile {
         }
         let binding = bindings.insert(Act::Go { address: self.address.clone() });
         crate::bindings::link(b, &self.label, binding);
+        if self.work_signal && w.shell == Shell::Browser {
+            b.style(look::HOME_TILE_WORK_ACCENT);
+        }
         match w.shell {
             Shell::Browser if refused.is_none() => self.browser(b, w),
             Shell::Browser => super::text(b, Role::Text, &self.label, Some(look::HOME_TILE_LABEL)),
@@ -347,7 +409,8 @@ impl Tile {
             hours(b, w, today);
         }
         for line in &self.lines {
-            browser_line(b, &line.words, line.look, None);
+            let hint = if let LineLook::Work { title, .. } = line.look { Some(w.say(title, &[])) } else { None };
+            browser_line(b, &line.words, line.look, hint.as_deref());
         }
         b.close();
         if let Some(tasks) = &self.tasks {
@@ -401,6 +464,16 @@ fn browser_line(b: &mut Builder, words: &[u8], line: LineLook, title: Option<&[u
             {
                 b.style(*style);
             }
+            if faded {
+                b.style(look::HOME_TILE_FADED);
+            }
+            if wide_only {
+                b.style(look::HOME_TILE_WIDE_ONLY);
+            }
+        }
+        LineLook::Work { style, faded, wide_only, .. } => {
+            b.style(look::HOME_TILE_WORK_STATE);
+            b.style(style);
             if faded {
                 b.style(look::HOME_TILE_FADED);
             }

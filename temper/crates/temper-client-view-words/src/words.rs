@@ -1169,6 +1169,24 @@ pub enum Word {
     HomeWriting,
     HomeWritingSeconds,
     HomeWritingMinutes,
+    HomeWorkNeedsYou,
+    HomeWorkNeedsYouTitle,
+    HomeWorkStuck,
+    HomeWorkStuckTitle,
+    HomeWorkFailed,
+    HomeWorkFailedTitle,
+    HomeWorkRedOnMain,
+    HomeWorkRedOnMainTitle,
+    HomeWorkRepairing,
+    HomeWorkRepairingTitle,
+    HomeWorkLanding,
+    HomeWorkLandingTitle,
+    HomeWorkMoving,
+    HomeWorkMovingTitle,
+    HomeWorkWaiting,
+    HomeWorkWaitingTitle,
+    HomeWorkPaused,
+    HomeWorkPausedTitle,
     HomeTasks,
     HomeLandingQueue,
     HomeLandedToday,
@@ -2512,7 +2530,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3085;
+const PHRASES: u32 = 3103;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2546,10 +2564,10 @@ const PHRASES: u32 = 3085;
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
-const SEGMENTS: u32 = 5838;
+const SEGMENTS: u32 = 5856;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71556;
-const ALL: [Word; 2326] = [
+const ENGLISH_BYTES: u32 = 72208;
+const ALL: [Word; 2344] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3653,6 +3671,24 @@ const ALL: [Word; 2326] = [
     Word::HomeWriting,
     Word::HomeWritingSeconds,
     Word::HomeWritingMinutes,
+    Word::HomeWorkNeedsYou,
+    Word::HomeWorkNeedsYouTitle,
+    Word::HomeWorkStuck,
+    Word::HomeWorkStuckTitle,
+    Word::HomeWorkFailed,
+    Word::HomeWorkFailedTitle,
+    Word::HomeWorkRedOnMain,
+    Word::HomeWorkRedOnMainTitle,
+    Word::HomeWorkRepairing,
+    Word::HomeWorkRepairingTitle,
+    Word::HomeWorkLanding,
+    Word::HomeWorkLandingTitle,
+    Word::HomeWorkMoving,
+    Word::HomeWorkMovingTitle,
+    Word::HomeWorkWaiting,
+    Word::HomeWorkWaitingTitle,
+    Word::HomeWorkPaused,
+    Word::HomeWorkPausedTitle,
     Word::HomeTasks,
     Word::HomeLandingQueue,
     Word::HomeLandedToday,
@@ -6032,6 +6068,24 @@ impl Word {
             Self::HomeWriting => 10211,
             Self::HomeWritingSeconds => 10261,
             Self::HomeWritingMinutes => 10262,
+            Self::HomeWorkNeedsYou => 10351,
+            Self::HomeWorkNeedsYouTitle => 10352,
+            Self::HomeWorkStuck => 10353,
+            Self::HomeWorkStuckTitle => 10354,
+            Self::HomeWorkFailed => 10355,
+            Self::HomeWorkFailedTitle => 10356,
+            Self::HomeWorkRedOnMain => 10357,
+            Self::HomeWorkRedOnMainTitle => 10358,
+            Self::HomeWorkRepairing => 10359,
+            Self::HomeWorkRepairingTitle => 10360,
+            Self::HomeWorkLanding => 10361,
+            Self::HomeWorkLandingTitle => 10362,
+            Self::HomeWorkMoving => 10363,
+            Self::HomeWorkMovingTitle => 10364,
+            Self::HomeWorkWaiting => 10365,
+            Self::HomeWorkWaitingTitle => 10366,
+            Self::HomeWorkPaused => 10367,
+            Self::HomeWorkPausedTitle => 10368,
             Self::HomeTasks => 10338,
             Self::HomeLandingQueue => 10214,
             Self::HomeLandedToday => 10215,
@@ -8828,6 +8882,24 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWriting => (&[b"The status agent is writing your brief"], &[]),
         Word::HomeWritingSeconds => (&[b" \xc2\xb7 ", b" s"], &[Number]),
         Word::HomeWritingMinutes => (&[b" \xc2\xb7 ", b" min"], &[Number]),
+        Word::HomeWorkNeedsYou => (&[b"needs you"], &[]),
+        Word::HomeWorkNeedsYouTitle => (&[b"a question, an approval or funds that only you can give."], &[]),
+        Word::HomeWorkStuck => (&[b"stuck"], &[]),
+        Word::HomeWorkStuckTitle => (&[b"temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it."], &[]),
+        Word::HomeWorkFailed => (&[b"failed"], &[]),
+        Word::HomeWorkFailedTitle => (&[b"one of its goals gave up and ended failed; someone decides whether to retry, drop or change it."], &[]),
+        Word::HomeWorkRedOnMain => (&[b"red on main"], &[]),
+        Word::HomeWorkRedOnMainTitle => (&[b"tests went red on main after it landed, and were blamed on it; a repair is owed."], &[]),
+        Word::HomeWorkRepairing => (&[b"repairing"], &[]),
+        Word::HomeWorkRepairingTitle => (&[b"before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself."], &[]),
+        Word::HomeWorkLanding => (&[b"landing"], &[]),
+        Word::HomeWorkLandingTitle => (&[b"all its work is built, and it is going into main."], &[]),
+        Word::HomeWorkMoving => (&[b"moving"], &[]),
+        Word::HomeWorkMovingTitle => (&[b"under way."], &[]),
+        Word::HomeWorkWaiting => (&[b"waiting"], &[]),
+        Word::HomeWorkWaitingTitle => (&[b"on other work it depends on, or for room to run."], &[]),
+        Word::HomeWorkPaused => (&[b"paused"], &[]),
+        Word::HomeWorkPausedTitle => (&[b"you paused it."], &[]),
         Word::HomeTasks => (&[b"Tasks"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedToday => (&[b"Landed today"], &[]),

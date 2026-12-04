@@ -169,12 +169,33 @@ fn work_joins_parts_and_each_routed_need_once() {
         ]
     );
 
+    // Home keeps Work's inputs. Its tile sees the same need before the part's hold.
+    crate::tests::pages::welcome::event(
+        &mut fixture.root,
+        crate::Event::Went { place: crate::Place::Address(crate::Address::Home { project: f::PROJECT }) },
+    );
+    tile_attention(&fixture, work.in_flight.len(), 4, 1);
+
     // Only the needs watch changes: the hold is still there when the need clears.
     waiting(&mut fixture, false);
     let work = placed(&fixture);
     let goals = matching_cards(&work, Item::Goal(HELD_GOAL));
     let goal = goals.get(0).expect("the held goal");
     assert_eq!(goal.attention, Some(Attention::Part(held(HELD_GOAL, SECOND))));
+    tile_attention(&fixture, work.in_flight.len(), 3, 2);
+}
+
+fn tile_attention(fixture: &Fixture, total: u32, needs: u32, stuck: u32) {
+    use crate::pages::home::{
+        Status,
+        dashboard::{WorkState, facts},
+    };
+    let tile = facts(&fixture.root, f::PROJECT, &Status::Unknown, wall(NOW)).work.unwrap().unwrap();
+    assert_eq!(tile.count, total);
+    let needs_row = tile.rows.get(0).expect("needs you first");
+    let stuck_row = tile.rows.get(1).expect("stuck second");
+    assert_eq!((needs_row.state, needs_row.count), (WorkState::NeedsYou, needs));
+    assert_eq!((stuck_row.state, stuck_row.count), (WorkState::Stuck, stuck));
 }
 
 const ONE_QUESTION: u32 = 1;

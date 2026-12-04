@@ -507,8 +507,18 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
         assert_eq!(property_values(&kind, "--temper-home-kind"), [format!("var({token})")]);
         assert!(property_values(&kind, "color").is_empty(), "mark changes the dot, not the words");
     }
+    dashboard_tiles_use_semantic_selectors();
+    assert_eq!(property_values(".temper-home-tile-red", "color"), ["var(--gf-signal)"]);
+    assert_eq!(property_values(".temper-home-tile-number.temper-home-tile-landed-number", "color"), ["var(--gf-good)"]);
+    assert_eq!(property_values(".temper-home-tile-hours", "block-size"), ["36px"]);
+    assert_eq!(property_values(".temper-home-tile-hour", "color"), ["var(--gf-line-2)"]);
+    assert_eq!(property_values(".temper-home-tile-after-read", "color"), ["var(--gf-good)"]);
+}
+
+fn dashboard_tiles_use_semantic_selectors() {
     for block in CSS.split('{') {
-        let selectors = block.rsplit('}').next().unwrap().rsplit("*/").next().unwrap();
+        let tail = block.rsplit('}').next().expect("CSS block tail");
+        let selectors = tail.rsplit("*/").next().expect("selector after comments");
         if selectors.contains(".temper-home-tile") {
             for position in [
                 ":nth-",
@@ -523,11 +533,59 @@ fn dashboard_tiles_keep_their_grid_type_and_signals() {
             }
         }
     }
-    assert_eq!(property_values(".temper-home-tile-red", "color"), ["var(--gf-signal)"]);
-    assert_eq!(property_values(".temper-home-tile-number.temper-home-tile-landed-number", "color"), ["var(--gf-good)"]);
-    assert_eq!(property_values(".temper-home-tile-hours", "block-size"), ["36px"]);
-    assert_eq!(property_values(".temper-home-tile-hour", "color"), ["var(--gf-line-2)"]);
-    assert_eq!(property_values(".temper-home-tile-after-read", "color"), ["var(--gf-good)"]);
+}
+
+#[test]
+fn dashboard_work_styles_its_states_without_borrowing_kind_marks_or_geometry() {
+    let accent = ".temper-home-tiles > a.temper-home-tile-work-accent";
+    assert_eq!(property_values(accent, "border-color"), ["var(--gf-signal-line)"]);
+    for child in ["label", "number"] {
+        let selector = format!(".temper-home-tile-work-accent > .temper-home-tile-{child}");
+        assert_eq!(property_values(&selector, "color"), ["var(--gf-signal)"]);
+    }
+    let dot = ".temper-home-tile-work-state::before";
+    for (property, value) in [
+        ("content", "\"\""),
+        ("display", "inline-block"),
+        ("box-sizing", "border-box"),
+        ("inline-size", "7px"),
+        ("block-size", "7px"),
+        ("margin-inline-end", "7px"),
+        ("border-radius", "50%"),
+        ("vertical-align", "1px"),
+        ("background", "var(--temper-home-work-dot)"),
+    ] {
+        assert_eq!(property_values(dot, property), [value]);
+    }
+    assert!(property_values(dot, "border").is_empty(), "the default dot is filled");
+    for (state, dot, words, ring) in [
+        ("signal", "signal", "signal", false),
+        ("repairing", "signal", "ink-2", true),
+        ("landing", "good", "good", false),
+        ("moving", "ink", "ink-2", false),
+        ("muted", "muted", "muted", true),
+    ] {
+        let selector = format!(".temper-home-tile-work-{state}");
+        assert_eq!(property_values(&selector, "--temper-home-work-dot"), [format!("var(--gf-{dot})")]);
+        assert_eq!(property_values(&selector, "color"), [format!("var(--gf-{words})")]);
+        let pseudo = format!(".temper-home-tile-work-state{selector}::before");
+        let (border, background) = if ring {
+            (&["1.5px solid var(--temper-home-work-dot)"][..], &["transparent"][..])
+        } else {
+            (&[][..], &[][..])
+        };
+        assert_eq!(property_values(&pseudo, "border"), border);
+        assert_eq!(property_values(&pseudo, "background"), background);
+    }
+    for block in CSS.split('{') {
+        let selectors = block.rsplit('}').next().unwrap().rsplit("*/").next().unwrap();
+        if selectors.contains(".temper-home-tile-work-") {
+            assert!(!selectors.contains(".temper-home-tile-kind"));
+        }
+    }
+    for geometry in ["border", "border-width", "border-radius", "padding", "block-size", "inline-size"] {
+        assert!(property_values(accent, geometry).is_empty(), "the accent changes only colour");
+    }
 }
 
 #[test]

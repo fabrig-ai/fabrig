@@ -3559,13 +3559,24 @@ fn tile_summary(
     );
 }
 
+fn dashboard_tile(tree: &skein_ui::Tree, label: &[u8]) -> skein_ui::NodeId {
+    let tiles = styled(tree, crate::look::HOME_TILES);
+    for node in subtree(tree, tiles.id) {
+        if node.role == Role::Link && node.name.as_deref() == Some(label) {
+            return node.id;
+        }
+    }
+    panic!("missing Dashboard tile {label:?}");
+}
+
 #[expect(
     clippy::disallowed_methods,
     reason = "the fixture checks lines and counts terminal runs in the semantic subtree"
 )]
 fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str], address: Address, browser: bool) {
     let tree = view.tree();
-    let nodes = subtree(tree, main_find(tree, Role::Link, label.as_bytes()));
+    let id = dashboard_tile(tree, label.as_bytes());
+    let nodes = subtree(tree, id);
     if browser {
         let count = nodes.iter().find(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_NUMBER)).unwrap();
         assert_eq!(count.name.as_deref(), Some(number.as_bytes()), "{label}");
@@ -3588,10 +3599,204 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
         let runs: Box<[_]> = nodes.iter().flat_map(|node| node.text.iter()).map(|run| run.text.as_ref()).collect();
         assert_eq!(runs.as_ref(), [words.as_bytes()], "a single terminal run for {label}");
     }
-    assert_action(view, Role::Link, label.as_bytes(), d::pages::Act::Go { address });
+    let action = d::Action::Pages(d::pages::Act::Go { address });
+    let Some(d::Event::Act { action: triggered }) = crate::event(view, id, Act::Press) else {
+        panic!("tile act event")
+    };
+    assert_eq!(triggered, action);
+    assert_eq!(crate::act(view, id, Act::Press), Some(action));
 }
 
 const TASKS_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
+
+fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain {
+    let fixture = StatusFixture {
+        document: Some(dashboard_status()),
+        changes: Some(f::home::empty_changes()),
+        answered: true,
+        goals: true,
+        shown: true,
+        goal_rows: Some(ChatFixture {
+            live: c::Tasks { ended_mark: 0, rows: List::from_boxed(goals.into()), more: false },
+            ended: c::TaskPage {
+                ended_mark: 0,
+                live: List::with_capacity(0),
+                live_after: None,
+                ended: c::EndedGroup::None,
+            },
+        }),
+        away: None,
+    };
+    home_documents_with_status(
+        forge_rows(true),
+        true,
+        true,
+        Some(NeedsFixture { objects, delivered: true, decided: true }),
+        None,
+        Some(&[]),
+        true,
+        Some(&fixture),
+    )
+    .0
+}
+
+fn work_tile_goal(
+    task: u64,
+    phase: c::ChipPhase,
+    closing: w::GoalClosing,
+    attention: Option<w::Attention>,
+) -> c::TaskLine {
+    let mut line = progress_goal(task, b"Preferences", phase);
+    line.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_closing(
+        None, None, false, attention, closing,
+    )]));
+    line
+}
+
+#[expect(clippy::disallowed_methods, reason = "the fixture checks each Work line's exact title and styles")]
+fn check_work_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], accent: bool) {
+    use crate::look::{HOME_TILE_LINE, HOME_TILE_WORK_ACCENT};
+    let tree = view.tree();
+    let tile = subtree(tree, dashboard_tile(tree, b"Work"));
+    assert_eq!(tile[0].styles.as_slice().contains(&HOME_TILE_WORK_ACCENT), accent);
+    let lines: Box<[_]> = tile.iter().filter(|node| node.styles.as_slice().contains(&HOME_TILE_LINE)).collect();
+    assert_eq!(lines.len(), rows.len());
+    for (node, (title, styles)) in lines.iter().zip(rows) {
+        assert_eq!(node.styles.as_slice(), &[&[HOME_TILE_LINE], *styles].concat());
+        assert_eq!(node.hint.as_deref(), if title.is_empty() { None } else { Some(title.as_bytes()) });
+    }
+}
+
+fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
+    let mut terminal = status_view(root, false);
+    check_tile(&mut terminal, "Work", count, lines, TASKS_ADDRESS, false);
+    let tree = terminal.tree();
+    for node in subtree(tree, dashboard_tile(tree, b"Work")) {
+        assert!(node.styles.is_empty());
+        assert!(node.hint.is_none());
+        for run in &node.text {
+            assert_eq!(run.run, skein_ui::Run::Plain);
+        }
+    }
+}
+
+const WORK_STUCK_TITLE: &str = "temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it.";
+
+#[test]
+fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order() {
+    use crate::look::{
+        HOME_TILE_NARROW_ONLY as NARROW, HOME_TILE_WIDE_ONLY as WIDE, HOME_TILE_WORK_LANDING as LANDING,
+        HOME_TILE_WORK_REPAIRING as REPAIR, HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE,
+    };
+    use w::GoalClosing::{Landing, None as NotLanding};
+
+    const FIRST: u64 = 10;
+    let active = c::ChipPhase::Active(c::RunStage::Idle);
+    let waiting = c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: true };
+    let paused = c::ChipPhase::Held { reason: c::HoldCategory::Placed { hold: FIRST }, revision: 1 };
+    let hold = w::Attention::ForgeHeld(w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Repairs });
+    let cases = [
+        (1_u32, &active, NotLanding, None), // The reader's need names the first card.
+        (1, &active, NotLanding, Some(hold)),
+        (2, &active, NotLanding, Some(w::Attention::Failed(w::AttentionFailed { at: Some(STATUS_NOW) }))),
+        (1, &active, NotLanding, Some(w::Attention::Reds(w::AttentionReds { owed: 1 }))),
+        (3, &active, NotLanding, Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }))),
+        (5, &active, Landing, None),
+        (3, &active, NotLanding, None),
+        (1, &waiting, NotLanding, None),
+        (3, &paused, NotLanding, None),
+    ];
+    let mut goals = List::with_capacity(20);
+    for (count, phase, closing, attention) in cases {
+        for _ in 0..count {
+            let task = FIRST + u64::from(goals.len());
+            goals.push(work_tile_goal(task, phase.clone(), closing.clone(), attention.clone())).unwrap();
+        }
+    }
+    let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
+    let mut view = status_view(&root, true);
+    let lines =
+        ["needs you 1", "stuck 1", "failed 2", "red on main 1", "repairing 3", "landing 5", "other 7", "other 18"];
+    check_tile(&mut view, "Work", "20", &lines, TASKS_ADDRESS, true);
+    check_work_styles(
+        &view,
+        &[
+            ("a question, an approval or funds that only you can give.", &[STATE, SIGNAL]),
+            (WORK_STUCK_TITLE, &[STATE, SIGNAL]),
+            (
+                "one of its goals gave up and ended failed; someone decides whether to retry, drop or change it.",
+                &[STATE, SIGNAL, WIDE],
+            ),
+            (
+                "tests went red on main after it landed, and were blamed on it; a repair is owed.",
+                &[STATE, SIGNAL, WIDE],
+            ),
+            (
+                "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.",
+                &[STATE, REPAIR, WIDE],
+            ),
+            ("all its work is built, and it is going into main.", &[STATE, LANDING, WIDE]),
+            ("", &[WIDE]),
+            ("", &[NARROW]),
+        ],
+        true,
+    );
+    check_work_terminal(&root, "20", &lines[..7]);
+}
+
+#[test]
+fn dashboard_work_shows_ordinary_states_at_the_narrow_limit() {
+    use crate::look::{HOME_TILE_WORK_MOVING as MOVING, HOME_TILE_WORK_MUTED as MUTED, HOME_TILE_WORK_STATE as STATE};
+    let goals = [
+        work_tile_goal(10, c::ChipPhase::Active(c::RunStage::Idle), w::GoalClosing::None, None),
+        work_tile_goal(
+            11,
+            c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: true },
+            w::GoalClosing::None,
+            None,
+        ),
+        work_tile_goal(
+            12,
+            c::ChipPhase::Held { reason: c::HoldCategory::Placed { hold: 1 }, revision: 1 },
+            w::GoalClosing::None,
+            None,
+        ),
+    ];
+    let root = work_tile_root(&goals, &[]);
+    let mut view = status_view(&root, true);
+    let lines = ["moving 1", "waiting 1", "paused 1"];
+    check_tile(&mut view, "Work", "3", &lines, TASKS_ADDRESS, true);
+    check_work_styles(
+        &view,
+        &[
+            ("under way.", &[STATE, MOVING]),
+            ("on other work it depends on, or for room to run.", &[STATE, MUTED]),
+            ("you paused it.", &[STATE, MUTED]),
+        ],
+        false,
+    );
+    check_work_terminal(&root, "3", &lines);
+}
+
+#[test]
+fn dashboard_work_fades_a_signal_row_without_accenting_the_tile() {
+    use crate::look::{HOME_TILE_FADED as FADED, HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE};
+    let mut page = queue_dashboard();
+    let mut panel = f::home::empty_changes();
+    panel.attending = List::from_boxed(Box::new([w::ChangesAttending {
+        task: TILE_WORK,
+        title: b"Fix fit".as_slice().into(),
+        since: STATUS_NOW,
+        attention: w::Attention::ForgeHeld(w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Repairs }),
+    }]));
+    f::home::deliver_changes(&mut page.root, page.changes, &panel);
+    check_work_styles(&status_view(&page.root, true), &[(WORK_STUCK_TITLE, &[STATE, SIGNAL])], true);
+    f::home::deliver_changes(&mut page.root, page.changes, &f::home::empty_changes());
+    let mut view = status_view(&page.root, true);
+    check_tile(&mut view, "Work", "0", &["stuck 0"], TASKS_ADDRESS, true);
+    check_work_styles(&view, &[(WORK_STUCK_TITLE, &[STATE, SIGNAL, FADED])], false);
+    check_work_terminal(&page.root, "0", &["stuck 0"]);
+}
 
 #[expect(clippy::disallowed_methods, reason = "the fixture checks style membership and order within Running")]
 fn check_running_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])]) {
@@ -3818,7 +4023,7 @@ fn dashboard_never_draws_the_blocked_tile() {
             .filter(|node| node.role == Role::Link)
             .map(|node| node.name.as_deref().unwrap())
             .collect();
-        assert_eq!(links.as_ref(), [b"Tasks".as_slice(), b"Landing queue", b"Landed today"]);
+        assert_eq!(links.as_ref(), [b"Work".as_slice(), b"Tasks", b"Landing queue", b"Landed today"]);
     }
 }
 
@@ -4286,7 +4491,7 @@ fn home_refused_inbox_leaves_the_dashboard_landing_and_link_intact() {
     let mut view = status_view(&page.root, true);
     let line = b"This couldn't be shown: it's too large to read.";
     let tiles = styled(view.tree(), crate::look::HOME_TILES);
-    absent(&f::nodes_text(subtree(view.tree(), tiles.id)), "Charter.alternatives");
+    contains(&f::nodes_text(subtree(view.tree(), tiles.id)), "Work: Charter.alternatives passes its bound of 16.");
     assert!(f::find(view.tree(), Role::Status, b"Live").is_some());
     assert!(f::find(view.tree(), Role::Link, b"Needs you").is_some());
     assert!(f::find(view.tree(), Role::Link, b"Needs you 1").is_none());

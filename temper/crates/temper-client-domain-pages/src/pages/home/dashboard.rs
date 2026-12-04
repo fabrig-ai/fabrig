@@ -1,4 +1,7 @@
 //! Dashboard's reads and counts (temper/docs/design/client/pages/home.md, 1.1, Its tiles and Its budget).
+mod work;
+pub use work::{WorkRow, WorkState, WorkTile};
+
 use super::Status;
 use crate::owner::Owner;
 use crate::pages::{Request, Root, changes};
@@ -17,6 +20,7 @@ pub(super) struct Reads {
     // Last usable summary's live names, plus names still lingering, in display order.
     names: Map<(bool, Box<[u8]>), Remembered>,
     expiry: Option<Time>,
+    work: work::Kept,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -33,7 +37,7 @@ impl Reads {
             handle,
             subject: Watchable::Jig(c::Subject::Summary { project }),
         }));
-        Self { summary: Some(handle), names: Map::uncapped(), expiry: None }
+        Self { summary: Some(handle), names: Map::uncapped(), expiry: None, work: work::Kept::new() }
     }
 
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
@@ -90,11 +94,16 @@ impl Reads {
         self.names = next;
     }
 
-    pub(super) const fn next_deadline(&self) -> Option<Time> {
-        self.expiry
+    pub(super) fn next_deadline(&self) -> Option<Time> {
+        earliest(self.expiry, self.work.next_deadline())
     }
 
     pub(super) fn fire(&mut self, now: Time) -> bool {
+        let work = self.work.fire(now);
+        self.expire_names(now) || work
+    }
+
+    fn expire_names(&mut self, now: Time) -> bool {
         let Some(at) = self.expiry else { return false };
         if at > now {
             return false;
@@ -130,6 +139,7 @@ fn summary(document: Option<jig_client::Document<'_>>) -> Option<&c::ProjectSumm
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Tiles {
+    pub work: Result<Option<WorkTile>, jig_client::TooLarge>,
     pub running: Option<Running>,
     pub running_too_large: Option<jig_client::TooLarge>,
     pub landing_queue: Option<LandingQueue>,
@@ -228,7 +238,23 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
         Status::Unknown | Status::TooLarge(_) => None,
     };
     let (landing_queue, landing_queue_too_large) = read_landing_queue(root, project);
-    Tiles { running, running_too_large, landing_queue, landing_queue_too_large, today }
+    let work = if let Some(reads) = reads { reads.work.tile() } else { Ok(None) };
+    Tiles { work, running, running_too_large, landing_queue, landing_queue_too_large, today }
+}
+
+/// Record the counts after the root has routed changes to all of the shared inputs.
+pub fn refresh(root: &mut dyn crate::pages::Routing, now: Time, wall: Wall) {
+    let crate::Address::Home { project } = *root.pages().address() else { return };
+    if let Some(home) = root.pages().home()
+        && home.dashboard.is_some()
+    {
+        let counts = work::counts(root, project, wall);
+        if let Some(home) = &mut root.pages_mut().home
+            && let Some(reads) = &mut home.dashboard
+        {
+            reads.work.accept(counts, now);
+        }
+    }
 }
 
 fn read_landing_queue(root: &dyn Root, project: u32) -> (Option<LandingQueue>, Option<jig_client::TooLarge>) {
