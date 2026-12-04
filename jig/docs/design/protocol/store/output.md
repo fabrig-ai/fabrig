@@ -3,13 +3,14 @@
 2026-12-04, revision 2. Where the output of the processes a task's jobs
 run is kept: a third log per task, beside its history and turns logs
 (`logs.md`), written as the engine keeps each chunk a worker sends, read
-a page at a time, and dropped with the turns (temper's hook-output
-draft, its parts 4.3 and 5). What a process's output is, how it reaches
-the engine and how a client reads it are that draft's parts 3, 4.2 and
-6; this document is the store's part. Revision 2 follows the draft as it
-landed: a chunk holds runs of both pipes, an end says the draft's
-endings and totals, a place holds what a task's processes are listed
-by, and places outlive the log until the task's record goes.
+a page at a time, and dropped with the turns (temper's
+`draft/hook-output.md`, 4.3 and section 5). What a process's output is,
+how it reaches the engine and how a client reads it are that draft's
+sections 3, 4.2 and 6; this document is the store's part. Revision 2
+follows the draft as it landed: a chunk holds runs of both pipes, an end
+says the draft's endings and totals, a place holds what a task's
+processes are listed by, and places outlive the log until the task's
+record goes.
 
 - **The log** (1): skein-kv's log `2^63 + task`, its places a row per
   process.
@@ -104,10 +105,11 @@ record OutputSignalled { signal: u8 }
   in that stream: a chunk holds the bytes from `at`, its runs' lengths
   adding up to its bytes'; a gap stands for the `bytes` from `at` the
   worker left out (past the head, before the tail, or past its room:
-  the draft's parts 3.2 and 4.1). Both move the stream on. A begin is at
+  temper's `draft/hook-output.md`, 3.2 and 4.1). Both move the stream on. A begin is at
   0 and an end at the stream's length, so a reader finds every gap
   stated and no byte twice.
-- **A record per chunk,** as the worker sends it (the draft's part 4.3),
+- **A record per chunk,** as the worker sends it (temper's
+  `draft/hook-output.md`, 4.3),
   and a process's begin and end records of their own.
 - **Its order:** a process's begin first, then its chunks and gaps in
   stream order, then its end; a task's processes' records may lie
@@ -126,7 +128,8 @@ record OutputSignalled { signal: u8 }
 - **Its ceilings:** a chunk at most 1,048,576 bytes in at most 65,536
   runs, a label 256. A record past skein-kv's `Limits::record` fails its
   commit `Check(Encoding)`, as a history record does (`logs.md`, 3);
-  the worker's chunk bound lies under both (the draft's part 3.2).
+  the worker's chunk bound lies under both (temper's
+  `draft/hook-output.md`, 3.2).
 
 ## 3. Appended in the commit
 
@@ -167,7 +170,7 @@ pub enum CommitCheck {
   another offset than its `length`; a chunk with no bytes, a run of
   length 0, or runs whose lengths don't add up to its bytes'; a gap of
   0. The engine keeps only what lands at a process's committed length
-  (the draft's part 4.2), so it never writes one.
+  (temper's `draft/hook-output.md`, 4.2), so it never writes one.
 - **Refused while switching:** an output record during a rehearsal or
   while an upgrade's switch is pending fails `Check(Switching)`, as a
   turn does (`commits.md`, section 1).
@@ -254,8 +257,9 @@ pub struct OutputProcess {
   `retention.md`, 6.4), which drop its transcript. No stage and no write
   of the core's is added.
 - **The places with the task's record:** a task whose output was
-  dropped keeps its processes listed while its record stays (the
-  draft's part 5), so its places stay past the log's drop.
+  dropped keeps its processes listed while its record stays (temper's
+  `draft/hook-output.md`, section 5), so its places stay past the log's
+  drop.
   `Write::DropHistory { task }`, which goes with the record's last
   decision (`logs.md`, 9), makes them orphans: the drop queues the task,
   each later commit erases up to `Limits::orphan_erases` of the
@@ -327,6 +331,10 @@ Focused unless named fuzzy.
   to each extent; a rehearsal's copy, its decode of the log's records,
   and a going back; the turns stage's drop, `DropTranscript` as
   retention writes it, after which a page answers `Gone`.
+- **The core's world** (`jig/tests/core`), once the engine writes
+  output (temper's `draft/hook-output.md`, 4.2): a job ended past the
+  turns horizon loses its output log, its processes still listed
+  `gone` until its record goes (`retention.md`, 10).
 
 ## 9. Open questions
 
