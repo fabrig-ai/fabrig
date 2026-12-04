@@ -27,9 +27,10 @@ indexes, summaries, and a few rows per task saying where its logs are.
 
 - **Named by the task:** its history log is skein-kv's log `2 × task`,
   its turns log `2 × task + 1` (skein's `data/kv.md`, 6.1, which puts
-  them in the store's `logs/`). A task number of 2^63 or more has no
-  log, and a commit that would make one fails `Check(Capacity)`
-  (`commits.md`, section 1).
+  them in the store's `logs/`), and its output log `2^63 + task`, the
+  output of the processes its jobs run (`output.md`). A task number of
+  2^62 or more has no log, so no two logs share a number, and a commit
+  that would make one fails `Check(Capacity)` (`commits.md`, section 1).
 - **Their extents** are skein-kv's rows under the log rule the component
   gives its store at every open, the prefix `00 09`: so `00 09 <log>`,
   eight bytes big-endian, holds that log's length. The component never
@@ -225,7 +226,8 @@ task logs this read has fetched. The jobs' pages read the map alone
 - **`Write::DropTranscript { task }`** drops both: the file as
   `transcripts.md`, 5 says, and the turns log (`Op::Drop`) with its `00
   0b` row; its attempts' `00 0c` rows are orphans gone in the commits
-  that follow, as the file's attempts' places are.
+  that follow, as the file's attempts' places are. It drops the task's
+  output log with them (`output.md`, 5).
 
 ## 6. History at the floor
 
@@ -270,7 +272,8 @@ as it is read (temper's `draft/store-shape.md`, section 3):
 ## 9. Retention
 
 - **Turns** (`retention.md`, 6.1): `Write::DropTranscript` drops the
-  turns log and any transcript file (5).
+  turns log, any transcript file and the output log (5; `output.md`,
+  5).
 - **The full record** (`retention.md`, 6.2), **a deleted project's
   task** (`growth.md`, 1.1) and **a forgotten task's remains**
   (`retention.md`, 6.4): the walk reads and erases a task's rows a page

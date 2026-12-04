@@ -29,6 +29,7 @@ pub struct KeptFamily {
     pub map: KeptMap,
     pub keys: &'static [Keys],            // its records' keys, and no other's
     pub frames: Option<Frames>,           // the frames' family's (`transcripts.md`, 6); none for every other
+    pub output: Option<Frames>,           // the output records' root and number, jig's core family's (`output.md`, 7); none for every other
     pub job_spec: Option<JobSpecRoot>,    // the family whose record a job's spec is (`job-specs.md`, 2); none for every other
     pub current: &'static str,            // the binary's text of the family (`layouts.md`, 2)
     pub types: &'static [ValueType],      // a registered family's value types; empty otherwise (`layouts.md`, 2)

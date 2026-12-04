@@ -49,6 +49,10 @@ is converted as it is read, and written at the binary's layout.
   core's `TurnRecord`, a frame's body, and smith-transcript's `Turn`,
   the turn the body holds. No census counts them, so every layout of
   theirs is held, as a log-held value type's is (`logs.md`, 8).
+- **The output logs' records** (`output.md`, 7): the core's
+  `OutputRecord` is a value type of its own, with no key range, as the
+  frames' are, declared by the core family's `output`; every layout of
+  it is held, as a log-held value type's is.
 - **A job's spec** (`job-specs.md`): the application's record that the
   tasks family's `JobSpec.bytes` holds is a value type of its own, with
   no key range, as the frames' are, declared by the application's set;
