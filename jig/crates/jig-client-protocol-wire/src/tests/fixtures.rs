@@ -16,8 +16,9 @@ const ME_ZERO_BYTES: u32 = 99;
 
 // The all-zero Task includes two absent option tags, a four-byte empty waits list prefix,
 // and a four-byte zero wait count. Its tail adds zero work (8), two absent
-// recipe options (1 each), an empty received list (4), and a zero received count (4).
-const TASK_ZERO_BYTES: u32 = 291 + 8 + 1 + 1 + 4 + 4;
+// recipe options (1 each), an empty received list (4), a zero received count (4),
+// and an absent output option (1).
+const TASK_ZERO_BYTES: u32 = 291 + 8 + 1 + 1 + 4 + 4 + 1;
 
 pub fn limits() -> Limits {
     limits_with_activity_bytes(CEILINGS.activity_page_rows)

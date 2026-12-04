@@ -1,10 +1,12 @@
 //! Both ends of the output-page exchange, with a scripted core and secrets peer.
-use super::{Readable, Readout, c, fixtures, w};
-use jig_client_protocol_wire::Record as _;
+use super::fixtures;
+use crate as engine;
+use jig_client_domain::{Readable, Readout, contract as c};
+use jig_client_protocol_link as link;
+use jig_client_protocol_wire::{self as w, Record as _};
 use jig_domain_core_vocabulary::{OutputProcess, OutputRecord, engine::party, reads};
 use jig_domain_link as host;
-use jig_protocol_engine_clients as engine;
-use skein_lib::{Duration, Env, List, Queue, Reader, Secret, Time, Wall, Writer};
+use skein_lib::{Duration, Env, List, Queue, Reader, Secret, Time, Token, Wall, Writer};
 
 const TASK: u64 = 7;
 const ATTEMPT: u64 = 2;
@@ -41,12 +43,16 @@ fn chunk(at: u64, bytes: &[u8], stdout: u32, stderr: u32) -> (OutputRecord, c::O
 
 #[test]
 fn a_whole_output_page_crosses_both_translations_past_the_clients_display_rows() {
-    let limits = fixtures::limits();
+    let limits = fixtures::client_limits();
     assert!(limits.client().rows < 3);
-    let mut link = fixtures::Harness::with_hello(&limits);
-    let read = c::Read::Output { task: TASK, attempt: ATTEMPT, process: PROCESS, from: c::OutputFrom::Start };
-    let exchange = link.read(Readable::Jig(read));
-    let Some(crate::Request::Exchange { message: crate::Message::Read(body), .. }) = link.out.iter().last() else {
+    let mut client = link::Link::new(&limits).expect("client link");
+    open_client(&mut client, limits.client().heartbeat);
+    let read = Token::new(29);
+    let what = c::Read::Output { task: TASK, attempt: ATTEMPT, process: PROCESS, from: c::OutputFrom::Start };
+    let mut out = Queue::uncapped();
+    client.step(Time::ZERO, link::Event::Read { read, what: Readable::Jig(what) }, &mut out);
+    client.settle(&mut out);
+    let Some(link::Request::Exchange { exchange, message: link::Message::Read(body), .. }) = out.pop() else {
         panic!("client read exchange");
     };
     let after = reads::Cursor::Output { task: TASK, attempt: ATTEMPT, process: PROCESS, at: 140 };
@@ -75,10 +81,19 @@ fn a_whole_output_page_crosses_both_translations_past_the_clients_display_rows()
         before: None,
         after,
     }));
-    let bytes = answer_read(body.clone(), answer);
-    link.answer(exchange, &bytes);
-    let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::Output(page)))) = link.read_answered() else {
-        panic!("expected a whole output page, got {:?}", link.read_answered());
+    let message = answer_read(body, answer);
+    client.step(Time::ZERO, link::Event::Reply { exchange, message }, &mut out);
+    client.settle(&mut out);
+    let mut terminal = None;
+    for request in &out {
+        if let link::Request::Read { read: token, result } = request
+            && *token == read
+        {
+            assert!(terminal.replace(result).is_none(), "one terminal for the read");
+        }
+    }
+    let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::Output(page)))) = terminal else {
+        panic!("expected a whole output page, got {terminal:?}");
     };
     assert_eq!(
         page.records.as_slice(),
@@ -110,7 +125,22 @@ fn a_whole_output_page_crosses_both_translations_past_the_clients_display_rows()
             }),
         })
     );
-    assert_eq!(link.read_terminals(), 1);
+}
+
+fn open_client(client: &mut link::Link, heartbeat: Duration) {
+    let hello = w::Hello {
+        stream: [7; 16],
+        served: List::from_boxed(Box::new([w::Served { owner: w::Owner::Jig, first: w::VERSION, last: w::VERSION }])),
+        heartbeat,
+    };
+    let bytes = jig_client_test_records::opened(hello, jig_client_test_records::frame_record())
+        .encode(&w::CEILINGS)
+        .expect("opened record");
+    let mut out = Queue::uncapped();
+    client.step(Time::ZERO, link::Event::OpenStream, &mut out);
+    client.settle(&mut out);
+    client.step(Time::ZERO, link::Event::Streamed { message: link::Streamed::Record(bytes) }, &mut out);
+    client.settle(&mut out);
 }
 
 fn engine_setup() -> (Env<engine::Limits>, engine::Settings) {
@@ -171,7 +201,7 @@ fn answer_read(body: Box<[u8]>, answer: reads::Answer) -> Box<[u8]> {
     else {
         panic!("the component asks for its public names at startup");
     };
-    let socket = skein_lib::Token::new(1);
+    let socket = Token::new(1);
     let sign_in = 1_u64;
     let mut synthetic = Writer::new(40);
     synthetic.put(&sign_in.to_be_bytes()).expect("sign-in number");
