@@ -38,6 +38,7 @@ fn pieces(world: &World) -> Vec<(Token, Token, Piece)> {
             | LinkUp::Limited { .. }
             | LinkUp::AccountRefused { .. }
             | LinkUp::Part { .. }
+            | LinkUp::Output { .. }
              | LinkUp::Turn { .. }
             | LinkUp::Call { .. }
             | LinkUp::Model { .. }

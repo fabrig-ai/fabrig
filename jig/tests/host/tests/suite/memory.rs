@@ -156,7 +156,7 @@ impl Measured {
                     | ToAgent::AcknowledgePart { .. }
                 | ToAgent::Acknowledge { .. },
                 )
-                | Request::Up(LinkUp::Part { .. } | LinkUp::Ask { .. } | LinkUp::JobAnswer { .. })
+                | Request::Up(LinkUp::Part { .. } | LinkUp::Output { .. } | LinkUp::Ask { .. } | LinkUp::JobAnswer { .. })
                 | Request::Job(_)
                 | Request::DeliverJob { .. }
                 | Request::Release { .. } => Asked::Other,
@@ -639,6 +639,7 @@ fn maximum_input_pieces_keep_their_payloads_and_order() {
             | LinkUp::Limited { .. }
             | LinkUp::AccountRefused { .. }
             | LinkUp::Part { .. }
+            | LinkUp::Output { .. }
              | LinkUp::Turn { .. }
             | LinkUp::Call { .. }
             | LinkUp::Model { .. }

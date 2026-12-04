@@ -354,6 +354,12 @@ impl Worker {
                 link::Request::RelayCancelled { run, attempt, call } => {
                     self.events.push(root::Event::RelayCancelled { run, attempt, call });
                 }
+                link::Request::Down { down: jig_domain_host::LinkDown::OutputKept { .. }, .. }
+                | link::Request::ResendOutput { .. }
+                | link::Request::Figures { .. }
+                | link::Request::Refused { .. }
+                | link::Request::Fact { .. }
+                | link::Request::Restarting { .. } => {}
                 link::Request::Down { mut down, parts } => {
                     drop(parts);
                     if !self.workspace_directories.is_empty()
@@ -410,10 +416,6 @@ impl Worker {
                 link::Request::ResendPart { run, attempt, part } => {
                     self.events.push(root::Event::ResendPart { run, attempt, part });
                 }
-                link::Request::Figures { .. }
-                | link::Request::Refused { .. }
-                | link::Request::Fact { .. }
-                | link::Request::Restarting { .. } => {}
             }
         }
         self.values.expire(now);

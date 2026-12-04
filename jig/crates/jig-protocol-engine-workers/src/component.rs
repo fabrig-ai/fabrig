@@ -277,6 +277,8 @@ impl Component {
                 }
                 self.fire(now, out);
             }
+            // The wire has no output receipts.
+            Event::Down { down: jig_domain_host::LinkDown::OutputKept { .. }, .. } | Event::OutputBusy { .. } => {}
             event @ Event::Down { .. } => self.deliver(now, event, out),
             Event::PartBusy { channel, run, attempt, part } => {
                 if let Some(connection) = self.target(channel) {
@@ -396,6 +398,7 @@ impl Component {
                     | jig_domain_host::LinkDown::Relayed { .. }
                     | jig_domain_host::LinkDown::ModelGiven { .. }
                     | jig_domain_host::LinkDown::PartKept { .. }
+                    | jig_domain_host::LinkDown::OutputKept { .. }
                     | jig_domain_host::LinkDown::TurnKept { .. }
                     | jig_domain_host::LinkDown::Acknowledge { .. }
                     | jig_domain_host::LinkDown::Cancel { .. }

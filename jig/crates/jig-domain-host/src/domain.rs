@@ -490,6 +490,7 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
                 domain.turns.acknowledge_part(run, attempt, part);
                 domain.turns.admit(run, attempt, false, &env.limits, out);
             }
+            LinkDown::OutputKept { .. } => {}
             LinkDown::TurnKept { run, attempt, turn } => hosted::acknowledge_turn(domain, env, run, attempt, turn, out),
             LinkDown::Grant { run, attempt, grant } => hosted::grant(domain, run, attempt, grant, out),
             LinkDown::Pause { mode } => pause(domain, env.limits.drain_grace, mode, out),

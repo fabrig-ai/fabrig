@@ -227,7 +227,8 @@ impl Engine {
                 | LinkUp::Unauthorized { .. }
                 | LinkUp::Usage { .. }
                 | LinkUp::Limited { .. }
-                | LinkUp::AccountRefused { .. },
+                | LinkUp::AccountRefused { .. }
+                | LinkUp::Output { .. },
             ) => Vec::new(),
             Request::Up(LinkUp::Answer { run, attempt, answer }) => {
                 if self.open.contains_key(&(run, attempt)) {

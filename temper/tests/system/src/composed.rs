@@ -2130,6 +2130,7 @@ impl World {
                     | host::LinkUp::Limited { .. }
                     | host::LinkUp::AccountRefused { .. }
                     | host::LinkUp::Part { .. }
+                    | host::LinkUp::Output { .. }
                     | host::LinkUp::JobAnswer { .. }
                     | host::LinkUp::Ask { .. }
                     | host::LinkUp::Guides { .. }

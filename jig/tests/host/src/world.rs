@@ -715,6 +715,7 @@ impl World {
                 | LinkDown::Relayed { .. }
                 | LinkDown::ModelGiven { .. }
                 | LinkDown::PartKept { .. }
+                | LinkDown::OutputKept { .. }
                 | LinkDown::TurnKept { .. },
             )
             | Event::Agent(
@@ -809,6 +810,7 @@ impl World {
     fn assigned(&mut self, run: Token, attempt: Token, request: &Request) {
         match request {
             Request::Up(LinkUp::Part { .. }) => panic!("parts are not relayed by this hub"),
+            Request::Up(LinkUp::Output { .. }) => {}
             Request::ReadUsage { .. }
             | Request::ReadList { .. }
             | Request::CancelRead { .. }
@@ -910,6 +912,7 @@ impl World {
         match request {
             Request::Agent(ToAgent::AcknowledgePart { .. }) => panic!("scripted agent sends no parts"),
             Request::Up(LinkUp::Part { .. }) => panic!("parts are not relayed by this hub"),
+            Request::Up(LinkUp::Output { .. }) => {}
             Request::Paused { state } => self.pause = state,
             Request::Asked { .. } | Request::Up(LinkUp::Ask { .. }) => {
                 unreachable!("the script does not make application asks")

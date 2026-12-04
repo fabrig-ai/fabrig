@@ -27,6 +27,7 @@ pub fn is_new_work(event: &Event) -> bool {
             | host::LinkDown::Relayed { .. }
             | host::LinkDown::ModelGiven { .. }
             | host::LinkDown::PartKept { .. }
+            | host::LinkDown::OutputKept { .. }
             | host::LinkDown::TurnKept { .. }
             | host::LinkDown::Acknowledge { .. }
             | host::LinkDown::Pause { .. }
@@ -71,6 +72,7 @@ pub fn passes(event: &Event) -> bool {
         Event::Link(
             host::LinkDown::Asked { .. }
             | host::LinkDown::PartKept { .. }
+            | host::LinkDown::OutputKept { .. }
             | host::LinkDown::TurnKept { .. }
             | host::LinkDown::Acknowledge { .. }
             | host::LinkDown::Relayed { .. }

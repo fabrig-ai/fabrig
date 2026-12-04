@@ -71,6 +71,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
                 domain.job_evidence.remove(&(run, attempt));
             }
         }
+        Event::Link(host::LinkDown::OutputKept { .. }) => {}
         Event::Link(down) => host_step(domain, env, host::Event::Down(down)),
         Event::Ready => {
             domain.past = false;
@@ -334,6 +335,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             }
             jobs::answered(domain, run, attempt, answer, env.limits.host.detail_bytes, out);
         }
+        host::Request::Up(host::LinkUp::Output { .. }) => {}
         host::Request::Up(up) => out.push(Request::Link(up)),
         host::Request::Hello { hello } => {
             out.push(Request::Hello(hello));
@@ -353,6 +355,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
                         host::LinkUp::JobAnswer { run, attempt, answer } => {
                             jobs::answered(domain, run, attempt, answer, env.limits.host.detail_bytes, out);
                         }
+                        host::LinkUp::Output { .. } => {}
                         up @ (host::LinkUp::Piece { .. }
                         | host::LinkUp::UsageRead { .. }
                         | host::LinkUp::ListRead { .. }

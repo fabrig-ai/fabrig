@@ -393,6 +393,7 @@ impl Workers {
                 let asking = root::wire::Asking { channel, run, attempt, number };
                 events.push(root::Event::Worker(crate::translate::incoming_ask(asking, &bytes, &self.encoding.limits)));
             }
+            kit::host::Output::Up { up: host::LinkUp::Output { .. }, .. } => {}
             kit::host::Output::Up { channel, up, parts } => self.received(channel, up, &parts, events),
             kit::host::Output::Lost { channel } => {
                 events.push(root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Lost }));
@@ -531,6 +532,7 @@ pub fn parts(up: &host::LinkUp, parts: &[Part], limits: &wire::Limits) -> Option
         | host::LinkUp::Limited { .. }
         | host::LinkUp::AccountRefused { .. }
         | host::LinkUp::Part { .. }
+        | host::LinkUp::Output { .. }
         | host::LinkUp::Turn { .. }
         | host::LinkUp::Ask { .. }
         | host::LinkUp::Call { .. }

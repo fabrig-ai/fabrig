@@ -360,6 +360,7 @@ fn no_notices(rows: &[Request]) {
             | host::LinkUp::Logins { .. }
             | host::LinkUp::SignedOut { .. }
             | host::LinkUp::Part { .. }
+            | host::LinkUp::Output { .. }
                         | host::LinkUp::Turn { .. }
             | host::LinkUp::Call { .. }
             | host::LinkUp::Model { .. }

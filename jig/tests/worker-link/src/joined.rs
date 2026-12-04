@@ -409,7 +409,8 @@ impl Joined {
                 self.worker_order.push("value");
                 self.values.push(request);
             }
-            Request::ResendPart { .. }
+            Request::ResendOutput { .. }
+            | Request::ResendPart { .. }
             | Request::Figures { .. }
             | Request::RelayCancelled { .. }
             | Request::Lost
@@ -468,6 +469,7 @@ impl Joined {
                     }
                     host::LinkUp::Ask { .. }
                     | host::LinkUp::Part { .. }
+                    | host::LinkUp::Output { .. }
                     | host::LinkUp::Piece { .. }
                     | host::LinkUp::Activity { .. }
                     | host::LinkUp::Unauthorized { .. }

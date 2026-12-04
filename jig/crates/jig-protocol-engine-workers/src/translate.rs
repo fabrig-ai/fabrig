@@ -650,6 +650,9 @@ pub(crate) fn down(
             attempt: token_to_record(&attempt),
             number: part,
         })),
+        host::LinkDown::OutputKept { .. } => {
+            unreachable!("the component drops receipts the wire cannot carry")
+        }
         host::LinkDown::TurnKept { run, attempt, turn } => Ok(Down::TurnKept(wire::TurnKept {
             task: token_to_record(&run),
             attempt: token_to_record(&attempt),

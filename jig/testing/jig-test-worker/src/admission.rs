@@ -18,25 +18,13 @@ pub enum Class {
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
-        Event::Link(link) => match link {
-            LinkDown::ReadUsage { .. }
-            | LinkDown::ReadList { .. }
-            | LinkDown::Sources { .. }
-            | LinkDown::Check { .. }
-            | LinkDown::SignOut { .. }
-            | LinkDown::AssignJob { .. }
-            | LinkDown::Assign { .. }
-            | LinkDown::Message { .. } => Class::New,
-            LinkDown::Asked { .. }
-            | LinkDown::Relayed { .. }
-            | LinkDown::ModelGiven { .. }
-            | LinkDown::PartKept { .. }
-            | LinkDown::TurnKept { .. }
-            | LinkDown::Acknowledge { .. }
-            | LinkDown::Pause { .. }
-            | LinkDown::Cancel { .. }
-            | LinkDown::Grant { .. } => Class::Admitted,
-        },
+        Event::Link(link) => {
+            if link.new_work() {
+                Class::New
+            } else {
+                Class::Admitted
+            }
+        }
         Event::Process(event) => match event.as_ref() {
             process::Event::Received { message, .. } => match message {
                 Up::Call { .. } => Class::New,
@@ -163,6 +151,7 @@ pub(crate) fn must_follow(domain: &Domain, held: &Event, event: &Event) -> bool 
             | LinkDown::Relayed { .. }
             | LinkDown::ModelGiven { .. }
             | LinkDown::PartKept { .. }
+            | LinkDown::OutputKept { .. }
             | LinkDown::TurnKept { .. }
             | LinkDown::Acknowledge { .. }
             | LinkDown::Pause { .. }
@@ -205,7 +194,8 @@ fn named_assignment(link: &LinkDown) -> Option<(Token, Token)> {
         | LinkDown::SignOut { .. }
         | LinkDown::AssignJob { .. }
         | LinkDown::Assign { .. }
-        | LinkDown::Message { .. } => None,
+        | LinkDown::Message { .. }
+        | LinkDown::OutputKept { .. } => None,
     }
 }
 fn process_owner(event: &process::Event) -> Token {

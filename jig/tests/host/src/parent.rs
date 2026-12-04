@@ -327,7 +327,8 @@ impl Parent {
             | Request::Deliver { owner, workspace, .. } => self.delivery(owner, workspace),
             Request::Save { owner, workspace } => self.save(owner, workspace),
             Request::Release { workspace } => self.release(workspace),
-            Request::Agent(ToAgent::Grant { .. } | ToAgent::Renewals { .. }) => Vec::new(),
+            Request::Up(LinkUp::Output { .. })
+            | Request::Agent(ToAgent::Grant { .. } | ToAgent::Renewals { .. }) => Vec::new(),
             Request::Up(
                 LinkUp::ListRead { .. }
                 // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.

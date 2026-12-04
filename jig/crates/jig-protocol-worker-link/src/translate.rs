@@ -144,6 +144,7 @@ pub(crate) fn up(up: host::LinkUp, parts: &[Part], limits: &wire::v22::Limits) -
             frame(0x0107, record.encode(limits).ok()?)
         }
         host::LinkUp::Part { run, attempt, part } => part_frame(run, attempt, part, limits),
+        host::LinkUp::Output { .. } => None,
         host::LinkUp::Turn { run, attempt, turn } => turn_frame(run, attempt, turn, limits),
         host::LinkUp::Call { run, attempt, contract, call, tool, writes, input, deadline } => {
             let record = wire::Call {

@@ -440,6 +440,7 @@ impl Component {
                 }
                 host::LinkUp::Part { run, attempt, part }
             }
+            host::LinkUp::Output { .. } => return,
             host::LinkUp::Paused { state } => host::LinkUp::Paused { state },
             host::LinkUp::Call { run, attempt, contract, call, tool, writes, input, deadline } => {
                 if input.len() > skein_lib::length::usize_of(limits.call_input) {
@@ -800,6 +801,7 @@ impl Component {
                         self.part_busy.kept_through(*run, *attempt, *part);
                         true
                     }
+                    host::LinkDown::OutputKept { .. } => false,
                     host::LinkDown::TurnKept { run, attempt, turn } => {
                         self.busy.kept(*run, *attempt, *turn);
                         true

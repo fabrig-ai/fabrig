@@ -181,6 +181,7 @@ impl Channel {
                     | worker::Request::Refused { .. }
                     | worker::Request::RelayCancelled { .. }
                     | worker::Request::ResendPart { .. }
+                    | worker::Request::ResendOutput { .. }
                     | worker::Request::Resend { .. }
                     | worker::Request::Lost
                     | worker::Request::Restarting { .. }

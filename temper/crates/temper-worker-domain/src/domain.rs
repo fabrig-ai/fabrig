@@ -188,6 +188,7 @@ impl Domain {
                     Some(host::LinkUp::Answer { run, attempt, .. } | host::LinkUp::JobAnswer { run, attempt, .. }) => {
                         (run, attempt)
                     }
+                    Some(host::LinkUp::Output { .. }) => continue,
                     Some(
                         host::LinkUp::UsageRead { .. }
                         | host::LinkUp::ListRead { .. }

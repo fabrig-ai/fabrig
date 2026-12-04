@@ -450,25 +450,7 @@ impl Event {
         match self {
             Event::Agent(event) => event.new_work(),
             Event::Opened { .. } | Event::Ask { .. } => true,
-            Event::Down(event) => match event {
-                crate::LinkDown::ReadUsage { .. }
-                | crate::LinkDown::ReadList { .. }
-                | crate::LinkDown::Sources { .. }
-                | crate::LinkDown::Check { .. }
-                | crate::LinkDown::SignOut { .. }
-                | crate::LinkDown::AssignJob { .. }
-                | crate::LinkDown::Assign { .. }
-                | crate::LinkDown::Message { .. } => true,
-                crate::LinkDown::Asked { .. }
-                | crate::LinkDown::Relayed { .. }
-                | crate::LinkDown::ModelGiven { .. }
-                | crate::LinkDown::TurnKept { .. }
-                | crate::LinkDown::PartKept { .. }
-                | crate::LinkDown::Acknowledge { .. }
-                | crate::LinkDown::Pause { .. }
-                | crate::LinkDown::Cancel { .. }
-                | crate::LinkDown::Grant { .. } => false,
-            },
+            Event::Down(event) => event.new_work(),
             Event::LinkLost
             | Event::UsageRead { .. }
             | Event::ListRead { .. }

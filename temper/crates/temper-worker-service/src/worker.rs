@@ -639,6 +639,8 @@ impl Worker {
                 let spec = worker_route::job_spec(job.kind, &job.spec, &self.payload);
                 self.engine.push(root::Event::AssignJob { job, items, spec });
             }
+            link::Request::Down { down: hub::LinkDown::OutputKept { .. }, .. } | link::Request::ResendOutput { .. } => {
+            }
             link::Request::Down { down, .. } => self.engine.push(root::Event::Link(down)),
             link::Request::Value { account, generation, expires, value } => {
                 let value = match value {

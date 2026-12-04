@@ -50,6 +50,13 @@ pub enum Event {
         attempt: Token,
         part: u32,
     },
+    /// The owner asks the component to send `output busy` for this record.
+    OutputBusy {
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        output: u32,
+    },
     TurnBusy {
         channel: Token,
         run: Token,
@@ -250,6 +257,9 @@ impl core::fmt::Debug for Event {
         match self {
             Self::PartBusy { channel, run, attempt, part } => {
                 f.debug_tuple("PartBusy").field(channel).field(run).field(attempt).field(part).finish()
+            }
+            Self::OutputBusy { channel, run, attempt, output } => {
+                f.debug_tuple("OutputBusy").field(channel).field(run).field(attempt).field(output).finish()
             }
             Self::Figures { .. } => f.write_str("Figures"),
             Self::Workers(workers) => f.debug_tuple("Workers").field(&workers.len()).finish(),

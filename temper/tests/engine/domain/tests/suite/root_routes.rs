@@ -153,6 +153,7 @@ fn messages_to(driver: &Driver, run: &engine::Assignment) -> Vec<(u64, Box<[u8]>
             | host::LinkDown::AssignJob { .. }
             | host::LinkDown::Asked { .. }
             | host::LinkDown::PartKept { .. }
+            | host::LinkDown::OutputKept { .. }
             | host::LinkDown::Grant { .. } => None,
         })
         .collect()

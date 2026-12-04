@@ -68,6 +68,7 @@ impl Tools {
             | LinkUp::Limited { .. }
             | LinkUp::AccountRefused { .. }
             | LinkUp::Part { .. }
+            | LinkUp::Output { .. }
             | LinkUp::Turn { .. }) => host::In::Up(up),
         }
     }
