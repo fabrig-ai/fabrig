@@ -88,32 +88,16 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
     let mut client = world.env.limits.forge.client;
     client.pending = 8;
     world = world.with_forge_client(client);
-    world.adopt();
+    world = change_tool::coordinated(world);
     world.send(hello());
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let coordinator = change_tool::coordinator(&mut world, 92, 400);
     let mut changes = Vec::new();
     for number in 0..4 {
-        let (change, producer) = make_change(&mut world, &chat, 100 + number, b"org/repo");
+        let (change, producer) = make_change(&mut world, &coordinator, 100 + number, b"org/repo");
         let branch = producer.workspace.repositories[0].push.clone().expect("producer branch");
-        world.external(1, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
         let file = if number == 1 { b"file".to_vec() } else { format!("safe{number}").into_bytes() };
-        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, &file, b"member", 1)
-            .expect("producer pushes");
+        let head = world.worker_commit(world.main_tip(), &file, b"member");
+        world.run_push(&producer, &branch, head, 1);
         finish_producer(&mut world, &producer, forge_world::REPO);
         changes.push(change);
     }
@@ -225,7 +209,7 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
     assert_eq!(
         world.assigned.iter().map(|run| run.task).collect::<std::collections::BTreeSet<_>>().len(),
         5,
-        "only chat and four producers; no resolution agent"
+        "only the coordinator and four producers; no resolution agent"
     );
     let rows = landing_rows(&world);
     assert_eq!(rows.len(), 2);

@@ -342,6 +342,7 @@ pub struct StoryLimits {
     pub second_project: bool,
     pub forge_entries: Option<u32>,
     pub forge_holds: Option<u32>,
+    pub task_holdings: Option<u32>,
     pub forge_pending: Option<u32>,
     pub sign_ins: Option<u32>,
     pub forge_calls: Option<u32>,
@@ -1680,6 +1681,9 @@ impl World {
             if let Some(repositories) = timing.forge_repositories {
                 limits.forge.client.repositories = repositories;
             }
+            if let Some(holdings) = timing.task_holdings {
+                limits.tasks.holdings = holdings;
+            }
             if let Some(resources) = timing.forge_resources_per_task {
                 limits.forge.resources_per_task = resources;
             }
@@ -1755,6 +1759,7 @@ impl World {
             store_limits.forge.landing_members = store_limits.forge.landing_members.max(u32::from(batch));
             store_limits.tasks.holdings = store_limits.tasks.holdings.max(u32::from(batch));
         }
+        store_limits.tasks.holdings = store_limits.tasks.holdings.max(limits.tasks.holdings);
         store_limits.tasks.authority_grants = store_limits.tasks.authority_grants.max(limits.tasks.authority_grants);
         store_limits.authority.grants = store_limits.authority.grants.max(limits.authority.grants);
         store_limits.people.words = limits.people.words;

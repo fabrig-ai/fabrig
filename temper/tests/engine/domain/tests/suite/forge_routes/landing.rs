@@ -872,6 +872,9 @@ fn push_change(world: &mut World, producer: &engine::Assignment, repository: &[u
 }
 
 fn finish_producer(world: &mut World, producer: &engine::Assignment, repository: api::Repository) {
+    let tasks::Contract::Change { connector, kind, .. } = live_task(world, producer.task).contract else {
+        panic!("producer contract")
+    };
     let answer = world.protocol.answer(
         Token::new(7),
         producer.task,
@@ -880,8 +883,8 @@ fn finish_producer(world: &mut World, producer: &engine::Assignment, repository:
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
-                connector: 0,
-                kind: 2,
+                connector,
+                kind,
                 resource: forge_top::tag(repository.forge, repository.repository),
                 words: b"pushed".as_slice().into(),
             },
@@ -1595,7 +1598,7 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
         None,
         StoryLimits { turn: true, batch: Some(2), slots: Some(4), ..StoryLimits::default() },
     );
-    world.adopt();
+    world = change_tool::coordinated(world);
     let mut event = hello_prepare(4);
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -1603,17 +1606,24 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
     };
     hello.bounds.message_bytes = 256;
     world.send(event);
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
-    let (a, producer_a) = make_change(&mut world, &chat, 95, b"org/repo");
-    let (b, producer_b) = make_change(&mut world, &chat, 96, b"org/repo");
+    let coordinator = change_tool::coordinator(&mut world, 92, 250);
+    let (a, producer_a) = make_change(&mut world, &coordinator, 95, b"org/repo");
+    let (b, producer_b) = make_change(&mut world, &coordinator, 96, b"org/repo");
     push_change(&mut world, &producer_a, b"org/repo");
     push_change(&mut world, &producer_b, b"org/repo");
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Release together", Box::new([]));
-    delegate.authority = live_task(&world, chat.task).authority.clone();
+    let work = test_access::core(world.root.test_engine()).work(coordinator.task).expect("coordinator recipes");
+    let report = work.named(b"report").expect("latch report recipe");
+    delegate.recipe = Some(report.name.clone());
+    delegate.charter = report.charter_ref(&work.name);
+    delegate.contract = report.template.contract.clone();
+    delegate.flags = report.template.flags;
+    delegate.label = report.template.label;
+    delegate.wake = report.template.wake;
+    delegate.authority = live_task(&world, coordinator.task).authority.clone();
     delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     delegate.authority.budget.spend = 10;
-    let answer = world.scripted_call(&chat, 98, engine::Tool::Delegate { batch: Box::new([delegate]) });
+    let answer = world.scripted_call(&coordinator, 98, engine::Tool::Delegate { batch: Box::new([delegate]) });
     let engine::CallAnswer::Delegated(made) = answer else { panic!("latch delegated: {answer:?}") };
     let latch = made[0].task;
     for _ in 0..PAIR_TICKS {
@@ -1628,7 +1638,7 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
         amendment.dependencies = Some(Box::new([latch]));
         let revision = live_task(&world, task).revisions.spec;
         let answer = world.scripted_call(
-            &chat,
+            &coordinator,
             100 + task,
             engine::Tool::Amend { keep_parameters: false, target: task, revision, amendment },
         );

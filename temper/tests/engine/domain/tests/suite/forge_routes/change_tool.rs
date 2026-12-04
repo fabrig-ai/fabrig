@@ -44,6 +44,86 @@ fn chat_world_in(mut world: World, adopt: bool, words: &[u8]) -> (World, engine:
     (world, chat)
 }
 
+/// A fixture way whose coordinator still owns the changes and their news.
+pub(super) fn coordinated(world: World) -> World {
+    let bound = world.env.limits.tasks.result_bytes;
+    change_method(world, ChangeOwner::Untracked, false, bound)
+}
+
+pub(super) fn coordinator(world: &mut World, key: u8, budget: u64) -> engine::Assignment {
+    start_change_owner(world, key, b"Coordinate the fixes", tasks::TemplateBudget::AsAllowed { cap: Some(budget) })
+}
+
+/// A small project's direct change and handover exit, using the scripted worker's charters.
+pub(super) const CHANGE_FILES: &[(&[u8], &[u8])] = &[
+    (
+        b".temper/ways.toml",
+        br"offer = ['change']
+[chat]
+executor = { agent = 'goal' }
+holds = ['copy']
+conversation = true
+wakes = ['results', 'words']
+",
+    ),
+    temper_engine_domain_world::starting::MAIN_GOAL[1],
+    temper_engine_domain_world::starting::MAIN_GOAL[2],
+    (
+        b".temper/ways/change.toml",
+        br"headline = 'Change'
+takes = ['words']
+start = 'change'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+[tasks.build]
+executor = { agent = 'build' }
+contract = 'change'
+",
+    ),
+];
+
+pub(super) fn accept_change_offer(world: &mut World, words: &[u8]) -> (engine::Assignment, u64) {
+    use temper_engine_domain_world::starting::{application, assigned, begin_chat, started};
+
+    world.work_answers.get_or_insert_with(Vec::new);
+    let answer = begin_chat(
+        world,
+        92,
+        engine::StartChat {
+            project: 1,
+            words: words.into(),
+            // The chat and the accepted offer are funded separately from the person's pool.
+            budget: Some(tasks::TemplateBudget::AsAllowed { cap: Some(100) }),
+            deadline: None,
+            llm: None,
+            after: Box::new([]),
+        },
+    );
+    let (chat, _, _) = started(answer, b"chat");
+    let run = assigned(world, chat);
+    let offer = work::offer_for_test(world, &run, b"change", words);
+    let answer = application(
+        world,
+        93,
+        93,
+        engine::Application::AcceptOffer(forge_top::AcceptOffer {
+            project: 1,
+            task: chat,
+            offer,
+            budget: forge_top::OpenBudget::Amount(100),
+        }),
+    );
+    let engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::OfferStarted { task, after, goals }) = answer
+    else {
+        panic!("the handover starts its way: {answer:?}");
+    };
+    assert!(after.is_none() && goals.is_empty(), "one change started");
+    (run, task)
+}
+
 pub(crate) fn change(
     world: &mut World,
     chat: &engine::Assignment,
@@ -787,7 +867,7 @@ pub(crate) fn deliver_change_from(
         world.run_push(producer, branch, head, 1);
         head
     };
-    passed_build(world, head);
+    goal_landing::status(world, head, raw::Check::Passed);
     let tasks::Contract::Change { connector, .. } = live(world, producer.task).contract else {
         panic!("change contract")
     };
@@ -804,6 +884,10 @@ pub(crate) fn deliver_change_from(
 
 fn land_titled_change(world: &mut World, producer: &engine::Assignment, branch: &[u8], title: &[u8]) {
     deliver_change(world, producer, branch, title);
+    wait_for_delivered_change(world, producer);
+}
+
+pub(super) fn wait_for_delivered_change(world: &mut World, producer: &engine::Assignment) {
     let tasks::Party::Task(change) = live(world, producer.task).requester else { panic!("change requester") };
     for _ in 0..1000 {
         if matches!(

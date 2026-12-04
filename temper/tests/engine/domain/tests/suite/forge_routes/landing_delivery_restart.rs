@@ -37,7 +37,7 @@ fn change_row(world: &World, change: u64) -> &forge_top::ChangeHot {
 )]
 fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
     // The library's workflow latency keeps its first proof in flight through the cut.
-    // Both changes belong to this chat and target the same main, with batch one.
+    // Both changes belong to one coordinator and target the same main, with batch one.
     let mut world = World::configured_limits(
         true,
         true,
@@ -54,26 +54,11 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
             ..StoryLimits::default()
         },
     );
-    world.adopt();
+    world = change_tool::coordinated(world);
     adopt_library(&mut world);
     world.send(hello_prepare(3));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        unreachable!()
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    let (first, producer) = make_change(&mut world, &chat, 95, REPOSITORY);
+    let coordinator = change_tool::coordinator(&mut world, 92, 250);
+    let (first, producer) = make_change(&mut world, &coordinator, 95, REPOSITORY);
     push_change(&mut world, &producer, REPOSITORY);
     finish_producer(&mut world, &producer, LIB);
     for _ in 0..600 {
@@ -91,7 +76,7 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
     assert!(!first_run.ended);
     assert_eq!(landing_rows(&world)[0].landing.phase, forge_top::LandingPhase::Proving);
 
-    let (second, producer) = make_change(&mut world, &chat, 96, REPOSITORY);
+    let (second, producer) = make_change(&mut world, &coordinator, 96, REPOSITORY);
     let repository = &producer.workspace.repositories[0];
     let tag = repository.tag;
     let saved = repository.save.clone().expect("producer can save");
@@ -127,7 +112,7 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
     assert!(!ended(&world, retry.task));
     world.restart_same();
     // restart_same normally relinks every hosted assignment. This worker lost its producer,
-    // so only the chat is still hosted when it links again.
+    // so only the coordinator is still hosted when it links again.
     world.events.retain(|event| {
         !matches!(event, engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { .. }, .. }))
     });
@@ -135,7 +120,7 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
     world.send(protocol::hello_slots(
         Token::new(7),
         3,
-        Box::new([protocol::hosting(chat.task, chat.attempt, jig_domain_link::Phase::Active)]),
+        Box::new([protocol::hosting(coordinator.task, coordinator.attempt, jig_domain_link::Phase::Active)]),
     ));
     let resumed = next_attempt(&mut world, &retry);
     assert_eq!(resumed.saved.as_ref(), [tag]);

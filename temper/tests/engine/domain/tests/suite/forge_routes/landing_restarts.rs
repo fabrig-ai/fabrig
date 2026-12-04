@@ -90,7 +90,11 @@ fn turn_world_with_settings(
     let mut client = world.env.limits.forge.client;
     client.pending = 8;
     world = world.with_forge_client(client);
-    world.adopt();
+    if goals {
+        world.adopt();
+    } else {
+        world = change_tool::coordinated(world);
+    }
     world.send(worker_hello(&world));
     world.manual_prepare_jobs();
     world
@@ -307,23 +311,8 @@ fn assert_landed(world: &World, landing: u64, changes: &[u64], round: u16, prepa
 // Expiring the worker's git identity fences its claim, not the atomic admission.
 pub(crate) fn marked_prepare() -> (World, u64, u64) {
     let mut world = turn_world();
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    let (change, producer) = pushed_change(&mut world, &chat, 95);
+    let coordinator = change_tool::coordinator(&mut world, 92, 250);
+    let (change, producer) = pushed_change(&mut world, &coordinator, 95);
     world.send(engine::Event::Credential { number: 1, generation: 2, valid: Duration::ZERO });
     finish_producer(&mut world, &producer, forge_world::REPO);
     for _ in 0..PAIR_TICKS {
@@ -718,10 +707,11 @@ fn a_goals_held_landing_prepares_after_start_brings_its_job() {
     }
     old.rules.ceiling.delegation.kinds = without_prepare(&old.rules.ceiling.delegation.kinds);
     old.brought = without_prepare(&old.brought);
-    let mut world = World::configured_stock_turn(
+    let mut world = World::configured_stock_turn_with(
         &old,
         &stock::box_model(),
         &temper_engine_domain_world::forge_routes::box_limits(),
+        StoryLimits { goal_files: temper_engine_domain_world::starting::HELD_MAIN_GOAL, ..StoryLimits::default() },
     )
     .with_landing_deployment(Box::new([]));
     world.adopt();
@@ -730,12 +720,9 @@ fn a_goals_held_landing_prepares_after_start_brings_its_job() {
     super::super::goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([prepare_bound()]));
     world.manual_prepare_jobs();
     let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::stock_request());
-    let branch = format!("temper/{0}/g{0}", goal.task);
     let main = goal_branch::branch_tip(&mut world, b"main");
-    world.run_push_edit(&goal, branch.as_bytes(), b"fixed", b"fixed in the goal", 1);
-    let answer = goal_landing::mine(&mut world, &goal, 95, br#"{"words":"Land the goal","branch":"mine"}"#);
-    let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing admitted: {answer:?}") };
-    let member = made[0].task;
+    let (member, producer) = pushed_change(&mut world, &goal, 95);
+    finish_producer(&mut world, &producer, forge_world::REPO);
     let (landing, revision) = held_for_prepare(&mut world, member, "job 1");
     assert_eq!(goal_branch::branch_tip(&mut world, b"main"), main);
     assert!(world.jobs.is_empty(), "prepare was refused");
@@ -1052,24 +1039,9 @@ fn ready_unmade_pair(tier: Option<Tier>) -> (World, [forge_top::ChangeRow; 2]) {
     world.send(worker_hello(&world));
     world.until(Until::Ready);
     world.root.hold_landings(true);
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    let (a, producer_a) = pushed_change(&mut world, &chat, 95);
-    let (b, producer_b) = pushed_change(&mut world, &chat, 96);
+    let coordinator = change_tool::coordinator(&mut world, 92, 250);
+    let (a, producer_a) = pushed_change(&mut world, &coordinator, 95);
+    let (b, producer_b) = pushed_change(&mut world, &coordinator, 96);
     finish_producer(&mut world, &producer_a, forge_world::REPO);
     finish_producer(&mut world, &producer_b, forge_world::REPO);
     for _ in 0..PAIR_TICKS {
@@ -1557,24 +1529,9 @@ fn an_engine_restarts_in_each_turn_landing_phase() {
     // Committing the dispatch cut takes simulated time; the proof must outlast it.
     const PROOF_TIME: Duration = Duration::from_secs(10);
     let mut world = turn_world_with_gate_latency(Some(PROOF_TIME));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
+    let coordinator = change_tool::coordinator(&mut world, 92, 250);
     for (call, cut) in [(95, Cut::Preparing), (96, Cut::Proving), (97, Cut::Turn)] {
-        let (change, producer) = pushed_change(&mut world, &chat, call);
+        let (change, producer) = pushed_change(&mut world, &coordinator, call);
         finish_producer(&mut world, &producer, forge_world::REPO);
         let landing = await_prepare(&mut world);
         let mut proof = None;
@@ -1639,7 +1596,7 @@ fn an_engine_restarts_in_each_turn_landing_phase() {
     assert_eq!(world.job_workspaces.len(), 3);
     assert_eq!(world.writes.iter().filter(|write| matches!(write, api::Write::Dispatch { .. })).count(), 3);
     assert_eq!(world.writes.iter().filter(|write| matches!(write, api::Write::Merge { .. })).count(), 3);
-    assert_eq!(world.assigned.len(), 4, "one chat and three producers, no repairs");
+    assert_eq!(world.assigned.len(), 4, "one coordinator and three producers, no repairs");
     world.close();
 }
 
@@ -1790,23 +1747,8 @@ fn a_quiet_proving_landing_lists_its_gate_wait_in_the_core_task_document() {
     use temper_client_protocol_wire::waits::{LANDING_RUN, THING_GATE, THING_RUN};
 
     let mut world = turn_world_with_gate_latency(Some(Duration::from_secs(120)));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    let (_, producer) = pushed_change(&mut world, &chat, 95);
+    let coordinator = change_tool::coordinator(&mut world, 92, 250);
+    let (_, producer) = pushed_change(&mut world, &coordinator, 95);
     finish_producer(&mut world, &producer, forge_world::REPO);
     let landing = await_prepare(&mut world);
     answer_prepare(&mut world);

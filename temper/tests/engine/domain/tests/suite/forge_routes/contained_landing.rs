@@ -33,19 +33,18 @@ fn at_first(stall: Option<Duration>) -> (World, u64, u64) {
         None,
         StoryLimits { stall, result_bytes: Some(1024), inbox_bytes: Some(4096), ..StoryLimits::default() },
     );
-    world.adopt();
+    world = change_tool::coordinated(world);
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
-    let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &chat, 93, None, b"Small fix") else {
+    let coordinator = change_tool::coordinator(&mut world, 92, 250);
+    let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &coordinator, 93, None, b"Small fix")
+    else {
         panic!("change")
     };
     let task = made[0].task;
     let producer = reviews::next_assignment(&mut world, 1);
     let branch = change_row(&world, task).branch.clone();
-    world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: 1 }));
-    let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, b"file", b"change", 2)
-        .expect("producer pushed");
+    let head = world.worker_commit(world.main_tip(), b"file", b"change");
+    world.run_push(&producer, &branch, head, 1);
     world.fake_env.limits.settle_min = CHECKING;
     world.fake_env.limits.settle_max = CHECKING;
     finish(&mut world, &producer);
@@ -57,15 +56,10 @@ fn at_first(stall: Option<Duration>) -> (World, u64, u64) {
 fn push_base(world: &mut World, task: u64, head: u64) -> u64 {
     let base = change_row(world, task).base.clone();
     let tip = branch_tip(world, &base);
-    let merged = fake::merge_commit(
-        &mut world.fake,
-        &world.fake_env.limits,
-        tip,
-        head,
-        Box::new([raw::File { path: b"file".as_slice().into(), content: b"change".as_slice().into() }]),
-        b"Merge outside the forge",
-    )
-    .expect("merge holding the change head");
+    let files = world.files_with(head, &[]);
+    let merged =
+        fake::merge_commit(&mut world.fake, &world.fake_env.limits, tip, head, files, b"Merge outside the forge")
+            .expect("merge holding the change head");
     assert_eq!(
         world.external(2, raw::Op::Git(raw::Git::Push { branch: base, commit: merged, expected: Some(tip) })),
         raw::Answer::Pushed(raw::Pushed::Pushed)
