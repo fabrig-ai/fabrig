@@ -13,12 +13,7 @@ fn report_way(world: &mut World) {
     // These reporting stories observe only the check configured on the fake forge.
     use super::work_start as ways;
     ways::project_ways(world, b"offer = ['change']\n", &[("change", &ways::unreviewed_change())]);
-    world.forge.advance(
-        b"org/repo",
-        b"main",
-        b".temper/charters/chat.md",
-        include_bytes!("../../../../crates/temper-engine-service-stock/charters/chat.md"),
-    );
+    ways::project_chat_charter(world);
 }
 
 fn offer(title: &str, body: &str) -> Turn {

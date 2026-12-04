@@ -1,6 +1,8 @@
 //! The fake person's keyed starts (temper/docs/design/domain/ways/README.md, 2).
 use super::{ReplyTo, Token, World, engine, parties, people, tasks};
 use temper_engine_domain_forge::{ApplicationOutcome, WorkOutcome};
+use temper_engine_service_stock::stock::charter_set;
+use temper_protocol_ways::stock_ways;
 
 #[derive(Default)]
 pub(super) struct Party {
@@ -48,12 +50,13 @@ pub(super) fn work(way: &[u8], words: &[u8], budget: u64) -> engine::Application
     }))
 }
 
-// Goal jobs whose changes meet on main need a different edge from the stock goal.
-pub(super) const GOAL_RECIPE: &str = include_str!("../../../../crates/temper-protocol-ways/src/stock/goal.toml");
+pub(super) fn stock_way_text(name: &[u8]) -> &'static str {
+    let way = stock_ways().iter().find(|way| way.name == name).expect("stock way");
+    std::str::from_utf8(way.text).expect("stock way is UTF-8")
+}
 
 pub(super) fn unreviewed_change() -> String {
-    const STOCK: &str = include_str!("../../../../crates/temper-protocol-ways/src/stock/change.toml");
-    let (change, rest) = STOCK.split_once("[tasks.review]\n").expect("stock review recipe");
+    let (change, rest) = stock_way_text(b"change").split_once("[tasks.review]\n").expect("stock review recipe");
     let (_, reaches) = rest.split_once("[reaches]").expect("stock work reaches");
     format!("{}[reaches]{reaches}", change.replace("gates = [\"review\"]", "gates = []"))
 }
@@ -63,15 +66,13 @@ pub(super) fn goal_recipe(world: &mut World, recipe: &str) {
 }
 
 pub(super) fn project_ways(world: &mut World, catalog: &[u8], recipes: &[(&str, &str)]) {
+    let charters = charter_set();
     for (path, contents) in [
         (b".temper/ways.toml".as_slice(), catalog),
-        (
-            b".temper/charters/goal.md".as_slice(),
-            include_bytes!("../../../../crates/temper-engine-service-stock/charters/goal.md").as_slice(),
-        ),
+        (b".temper/charters/goal.md".as_slice(), charters.goal.expect("stock goal charter").as_bytes()),
         (
             b".temper/charters/implementer.md".as_slice(),
-            include_bytes!("../../../../crates/temper-engine-service-stock/charters/implementer.md").as_slice(),
+            charters.implementer.expect("stock implementer charter").as_bytes(),
         ),
     ] {
         world.forge.advance(&world.repository_name, b"main", path, contents);
@@ -84,6 +85,18 @@ pub(super) fn project_ways(world: &mut World, catalog: &[u8], recipes: &[(&str, 
             recipe.as_bytes(),
         );
     }
+}
+
+pub(super) fn project_chat_charter(world: &mut World) {
+    let chat = world
+        .restart_config
+        .core
+        .defaults
+        .charters
+        .iter()
+        .find(|charter| charter.name.as_deref() == Some(b"chat"))
+        .expect("stock chat charter");
+    world.forge.advance(&world.repository_name, b"main", b".temper/charters/chat.md", &chat.policy.instructions);
 }
 
 pub(super) fn chat(words: &[u8]) -> engine::Application {

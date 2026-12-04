@@ -99,12 +99,7 @@ wakes = ["words"]
 "#,
             &[("goal", WALK_WAY)],
         );
-        world.forge.advance(
-            &world.repository_name,
-            b"main",
-            b".temper/charters/chat.md",
-            include_bytes!("../../../../crates/temper-engine-service-stock/charters/chat.md"),
-        );
+        super::work_start::project_chat_charter(&mut world);
         world.work_start.entry = Some(super::work_start::chat(request));
         world.run();
         assert_eq!(world.accept_offer(1, 200), 2);

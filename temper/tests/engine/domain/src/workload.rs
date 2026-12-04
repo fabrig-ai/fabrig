@@ -20,6 +20,7 @@ mod acts_driver;
 use temper_engine_domain::ways::{WorkDeadline, WorkValues};
 use temper_engine_domain::{self as engine, Key, Record};
 use temper_engine_domain_forge as forge;
+use temper_protocol_ways::stock_ways;
 use temper_workload::{
     draw::{ENGINE, Party, Workload},
     names::Names,
@@ -31,8 +32,6 @@ use crate::{
     protocol,
 };
 
-const GOAL_WAY: &[u8] = include_bytes!("../../../../crates/temper-protocol-ways/src/stock/goal.toml");
-const MILESTONE_WAY: &str = include_str!("../../../../crates/temper-protocol-ways/src/stock/milestone.toml");
 const TRAIN_MEMBER: &str = "\n[tasks.train-member]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n";
 const TRAIN_START: &str = "headline = 'Train'\nstart = 'train'\n[tasks.train]\nexecutor = { agent = 'goal' }\ntracked = true\ndelegates = { train-member = {} }\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
 const METHOD_FILES: u32 = 6;
@@ -41,15 +40,17 @@ fn adopt_with_ways(mut world: World) -> World {
     world.fake_env.limits.limits.content_bytes = world.fake_env.limits.limits.content_bytes.max(2048);
     // The branch-holding goals use stock edges. A train's changes share the
     // repository's landing branch, whether its coordinator was gathered or not.
-    let mut milestone =
-        MILESTONE_WAY.replace("delegates = { change = {} }", "delegates = { change = {}, train-member = {} }");
+    let stock_way = |name: &[u8]| stock_ways().iter().find(|way| way.name == name).expect("stock way").text;
+    let mut milestone = std::str::from_utf8(stock_way(b"milestone"))
+        .expect("stock milestone is UTF-8")
+        .replace("delegates = { change = {} }", "delegates = { change = {}, train-member = {} }");
     milestone.push_str(TRAIN_MEMBER);
     let train = [TRAIN_START, TRAIN_MEMBER].concat();
     crate::starting::put_files(
         &mut world,
         &[
             (b".temper/ways.toml", b"offer = ['goal', 'milestone', 'train']\n"),
-            (b".temper/ways/goal.toml", GOAL_WAY),
+            (b".temper/ways/goal.toml", stock_way(b"goal")),
             (b".temper/ways/milestone.toml", milestone.as_bytes()),
             (b".temper/ways/train.toml", train.as_bytes()),
             (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nCoordinate the workload.\n"),

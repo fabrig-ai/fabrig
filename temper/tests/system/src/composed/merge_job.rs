@@ -158,7 +158,7 @@ impl World {
             use super::work_start as ways;
             ways::goal_recipe(
                 &mut world,
-                &ways::GOAL_RECIPE.replace("delegates =", "wakes = ['results']\ndelegates ="),
+                &ways::stock_way_text(b"goal").replace("delegates =", "wakes = ['results']\ndelegates ="),
             );
         }
         world.forge.advance(REMOTE, b"main", b".temper/hooks/merge", COMMAND);

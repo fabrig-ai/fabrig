@@ -4,18 +4,18 @@ use super::{CoreRecord, Record, STATE, fixtures, golden, referee};
 /// cannot create another review snapshot or move a branch.
 pub(super) fn install_probe_way(transport: &temper_fake_git_hosted::Typed) {
     const WAYS: &[u8] = b"offer = ['change', 'upgrade-probe']\n";
-    const CHANGE: &[u8] = include_bytes!("../../../../../crates/temper-protocol-ways/src/stock/change.toml");
     const PROBE: &[u8] = br#"headline = "Upgrade probe"
 start = "probe"
 [tasks.probe]
 executor = { agent = "upgrade-probe" }
 contract = "report"
 "#;
+    let change = temper_protocol_ways::stock_ways().iter().find(|way| way.name == b"change").expect("stock change");
     let mut forge = transport.forge.borrow_mut();
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: forge.config.clone() };
     for (path, body) in [
         (b".temper/ways.toml".as_slice(), WAYS),
-        (b".temper/ways/change.toml".as_slice(), CHANGE),
+        (b".temper/ways/change.toml".as_slice(), change.text),
         (b".temper/ways/upgrade-probe.toml".as_slice(), PROBE),
         (b".temper/charters/implementer.md".as_slice(), b"+++\nsettings = 'implementer'\n+++\nImplement the change.\n"),
         (

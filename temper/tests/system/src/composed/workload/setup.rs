@@ -208,11 +208,11 @@ pub(super) fn forge(world: &mut World) {
 
 pub(super) fn ways(world: &mut World) {
     use super::super::work_start as ways;
-    const MILESTONE: &str = include_str!("../../../../../crates/temper-protocol-ways/src/stock/milestone.toml");
-    let train = ways::GOAL_RECIPE
+    let milestone = ways::stock_way_text(b"milestone");
+    let train = ways::stock_way_text(b"goal")
         .replace("into = \"parent\"", "into = \"base\"")
         .replace("producer = \"build\"", "producer = \"build\"\ngates = []");
-    ways::project_ways(world, b"offer = ['train', 'milestone']\n", &[("train", &train), ("milestone", MILESTONE)]);
+    ways::project_ways(world, b"offer = ['train', 'milestone']\n", &[("train", &train), ("milestone", milestone)]);
 }
 
 pub(super) fn goal(world: &World, goal: &Goal, milestone: Option<u64>) -> engine::Application {

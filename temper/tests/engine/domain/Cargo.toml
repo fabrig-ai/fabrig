@@ -72,6 +72,7 @@ smith-charter.workspace = true
 smith-protocol-translate.workspace = true
 smith-domain-session.workspace = true
 smith-domain-tools.workspace = true
+temper-protocol-ways.workspace = true
 
 [dev-dependencies]
 jig-protocol-worker-agents.workspace = true
@@ -82,7 +83,6 @@ temper-client-domain-forge.workspace = true
 temper-docs.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-engine-domain-reporting.workspace = true
-temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }
 jig-protocol-store-kit.workspace = true
 skein-fork.workspace = true
