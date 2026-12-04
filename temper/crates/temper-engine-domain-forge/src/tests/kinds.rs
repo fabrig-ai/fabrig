@@ -818,11 +818,20 @@ fn forgetting_erases_replaced_rows_of_older_revisions_only() {
     assert_eq!(d.proposal_settings(2).len(), 3);
 }
 
-fn retired_values() -> [(u32, SizedValue); 2] {
-    [(7, SizedValue { value: Value::Ways, size: 7 }), (10, SizedValue { value: Value::ProjectWords, size: 20 })]
+fn retired_values() -> [(u32, SizedValue); 3] {
+    let classes = temper_protocol_reaches::Classes::default();
+    let size = temper_protocol_reaches::classes_record(&classes)
+        .unwrap()
+        .measure(&temper_client_protocol_wire::v1::CEILINGS)
+        .expect("within ceilings");
+    [
+        (7, SizedValue { value: Value::Ways, size: 7 }),
+        (8, SizedValue { value: Value::Classes(classes), size }),
+        (10, SizedValue { value: Value::ProjectWords, size: 20 }),
+    ]
 }
 
-fn project_values() -> [(u32, SizedValue); 4] {
+fn project_values() -> [(u32, SizedValue); 3] {
     [
         (14, SizedValue { value: Value::ProjectAreas(crate::settings::ProjectAreas { areas: Box::new([]) }), size: 4 }),
         (
@@ -835,16 +844,6 @@ fn project_values() -> [(u32, SizedValue); 4] {
             },
         ),
         (6, SizedValue { value: Value::Questions(temper_engine_domain_forge_change::Route::Up), size: 1 }),
-        (
-            8,
-            SizedValue {
-                value: Value::Classes(temper_protocol_reaches::Classes::default()),
-                size: temper_protocol_reaches::classes_record(&temper_protocol_reaches::Classes::default())
-                    .unwrap()
-                    .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                    .expect("within ceilings"),
-            },
-        ),
     ]
 }
 
