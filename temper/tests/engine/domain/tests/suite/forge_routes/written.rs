@@ -172,7 +172,9 @@ fn own_ways_name_only_the_newest_written_change() {
             into: None,
             title: b"Ordinary change".as_slice().into(),
             body: None,
-            budget: w::OpenBudget::Amount(w::OpenAmount { amount: 5_000 }),
+            // Opening must clear the stock minimum run spend (two completions, 6,756 here).
+            // This watch story needs a live ordinary change, not a budget boundary.
+            budget: w::OpenBudget::Amount(w::OpenAmount { amount: 10_000 }),
         }),
     };
     let ordinary = open(&apply(&mut world, 104, &ordinary));

@@ -253,8 +253,12 @@ fn land_started(world: &mut World, change: u64, number: u64, landed: u64) -> u64
         }
     }
     assert_eq!(
-        facts(world).landed,
-        landed,
+        world
+            .store
+            .rows
+            .get(&Key::Forge(forge_top::Key::ProjectFacts { project: PROJECT }))
+            .map(|_| facts(world).landed),
+        Some(landed),
         "change={:?}; replies={:?}",
         super::questions::row(world, change),
         world.call_errors
@@ -437,7 +441,10 @@ fn stock_change_delegates(restart: bool) {
         world.web_replies
     );
 
-    let mut world = open_status_world(world);
+    // With CI on the repository, the stock way and the floor share a reviewer.
+    // The local check fixture would make floor gate 1 a check instead.
+    world.adopt();
+    host_status_world(&mut world);
     if restart {
         restart_status_world(&mut world);
     }

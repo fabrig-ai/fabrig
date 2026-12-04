@@ -445,27 +445,37 @@ fn an_owner_of_a_deployment_with_no_project_makes_one_from_policy_1() {
         panic!("the first project's policy is committed")
     };
     assert_eq!(value.ceiling.tools, widened.0);
-    let ask = walking::chat(1, b"Use the widened tools");
+    // A project without a home can open an Ask temper conversation, not a copy chat.
+    let mut chat = jig_test_profile::fixtures::people_member(b"Use the widened tools", 0);
+    chat.executor = people::TaskExecutor::Agent { charter: 11 };
+    chat.flags.conversation = true;
+    chat.flags.ended_by = people::EndedBy::Requester;
+    chat.authority.tools = widened.0;
+    chat.budget = people::Budget::AsAllowed { cap: None };
+    let reply = Token::new(32);
     driver.send(Event::Party(PartyInput::Act {
-        act: Box::new({
-            let intent = ask;
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(32)),
-                    sign_in: driver.session(),
-                    key: [32; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(reply),
+                sign_in: driver.session(),
+                key: [32; 16],
+            },
+            people::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([chat])) },
+        )),
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),
     }));
     driver.pump(); // An admitted agent task awaits a worker's capacity.
-    let task = driver.task(1).expect("the first project admits its owner's task");
+    let answer = driver.delivered.iter().find_map(|delivery| match delivery {
+        Delivery::WebReply { to, reply: answer, .. } if *to == ReplyTo::new(reply) => Some(answer),
+        _ => None,
+    });
+    let Some(people::Reply::Outcome(people::Outcome::Created { first, .. })) = answer else {
+        panic!("the first project admits its owner's task: {answer:?}");
+    };
+    let task = driver.task(*first).expect("the admitted task is live");
     assert_eq!(task.project, 1);
     assert_eq!(task.authority.tools.0, widened.0);
 }
