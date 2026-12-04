@@ -334,6 +334,12 @@ impl Tasks {
         self.references.in_piece(self.census.as_ref()?, task)
     }
 
+    /// The job's nearest requester goal, or its nearest other piece of work.
+    #[must_use]
+    pub fn job_piece(&self, task: u64) -> Option<(Piece, &c::Chip)> {
+        self.references.job_piece(self.census.as_ref()?, task)
+    }
+
     pub(super) fn configure(&mut self, env: &Env<Limits>, client: &Client, next: &mut u64, out: &mut Queue<Request>) {
         self.now = env.now;
         let reconnected = !self.online;

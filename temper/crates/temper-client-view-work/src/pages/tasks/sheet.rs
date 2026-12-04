@@ -37,7 +37,7 @@ pub(super) fn draw(
     let w = view.words;
     let task_name = w.say(Word::Task, &[Hole::Number(number)]);
     let title = match task {
-        Some(task) => Some(facts::title(&task.chip, w)),
+        Some(task) => Some(facts::title(view, &task.chip)),
         None => None,
     };
     b.open(Role::Slot);

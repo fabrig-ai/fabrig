@@ -1248,6 +1248,13 @@ pub enum Word {
     TasksResultReading,
     TasksResultUnavailable,
     TasksEnded,
+    TasksKindPrepare,
+    TasksKindKey,
+    TasksKindMerge,
+    TasksKindClose,
+    TasksKindFinish,
+    TasksKindHead,
+    TasksKindWrite,
     TasksPerson,
     HomeLandingQueue,
     HomeLandedToday,
@@ -2603,7 +2610,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
-const PHRASES: u32 = 3180;
+// Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
+const PHRASES: u32 = 3187;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2638,10 +2646,11 @@ const PHRASES: u32 = 3180;
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
-const SEGMENTS: u32 = 5963;
+// Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
+const SEGMENTS: u32 = 5970;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73770;
-const ALL: [Word; 2416] = [
+const ENGLISH_BYTES: u32 = 73805;
+const ALL: [Word; 2423] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3824,6 +3833,13 @@ const ALL: [Word; 2416] = [
     Word::TasksResultReading,
     Word::TasksResultUnavailable,
     Word::TasksEnded,
+    Word::TasksKindPrepare,
+    Word::TasksKindKey,
+    Word::TasksKindMerge,
+    Word::TasksKindClose,
+    Word::TasksKindFinish,
+    Word::TasksKindHead,
+    Word::TasksKindWrite,
     Word::TasksPerson,
     Word::HomeLandingQueue,
     Word::HomeLandedToday,
@@ -6294,6 +6310,13 @@ impl Word {
             Self::TasksResultReading => 11080,
             Self::TasksResultUnavailable => 11081,
             Self::TasksEnded => 11082,
+            Self::TasksKindPrepare => 11083,
+            Self::TasksKindKey => 11084,
+            Self::TasksKindMerge => 11085,
+            Self::TasksKindClose => 11086,
+            Self::TasksKindFinish => 11087,
+            Self::TasksKindHead => 11088,
+            Self::TasksKindWrite => 11089,
             Self::HomeLandingQueue => 10214,
             Self::HomeLandedToday => 10215,
             Self::HomeTileNamedCount => 10243,
@@ -9212,6 +9235,13 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksJobHead => (&[b"Head: prepare the landing head"], &[]),
         Word::TasksJobWrite => (&[b"Write: commit the changed files"], &[]),
         Word::TasksJobNumber => (&[b"Job ", b""], &[Number]),
+        Word::TasksKindPrepare => (&[b"prepare"], &[]),
+        Word::TasksKindKey => (&[b"key"], &[]),
+        Word::TasksKindMerge => (&[b"merge"], &[]),
+        Word::TasksKindClose => (&[b"close"], &[]),
+        Word::TasksKindFinish => (&[b"finish"], &[]),
+        Word::TasksKindHead => (&[b"head"], &[]),
+        Word::TasksKindWrite => (&[b"write"], &[]),
         Word::TasksLoading => (&[b"Reading tasks\xe2\x80\xa6"], &[]),
         Word::TasksCatchingUp => (&[b"Catching up on tasks\xe2\x80\xa6"], &[]),
         Word::TasksUnavailable => (&[b"Tasks are unavailable."], &[]),

@@ -34,8 +34,14 @@ impl Title {
     }
 }
 
-pub(super) fn title(chip: &c::Chip, w: &Words) -> Title {
+pub(super) fn title(view: &Census<'_>, chip: &c::Chip) -> Title {
+    let w = view.words;
     if let c::ChipExecutor::Job { kind } = chip.executor {
+        if let Some((_, piece)) = view.tasks.job_piece(chip.task)
+            && let Some(words) = named_piece(piece)
+        {
+            return Title { words, untitled: false };
+        }
         return Title { words: job(kind, w), untitled: false };
     }
     let words = crate::common::chat::row_title(chip.title.bytes());
@@ -46,19 +52,30 @@ pub(super) fn title(chip: &c::Chip, w: &Words) -> Title {
     }
 }
 
+pub(super) fn named_piece(chip: &c::Chip) -> Option<Box<[u8]>> {
+    let title = crate::common::chat::row_title(chip.title.bytes());
+    (!title.is_empty()).then_some(title)
+}
+
 // The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
+fn job_words(kind: u32) -> Option<(Word, Word)> {
+    match kind {
+        1 => Some((Word::TasksJobPrepare, Word::TasksKindPrepare)),
+        2 => Some((Word::TasksJobKey, Word::TasksKindKey)),
+        3 => Some((Word::TasksJobMerge, Word::TasksKindMerge)),
+        4 => Some((Word::TasksJobClose, Word::TasksKindClose)),
+        5 => Some((Word::TasksJobFinish, Word::TasksKindFinish)),
+        6 => Some((Word::TasksJobHead, Word::TasksKindHead)),
+        7 => Some((Word::TasksJobWrite, Word::TasksKindWrite)),
+        0 | 8..=u32::MAX => None,
+    }
+}
+
 pub(super) fn job(kind: u32, w: &Words) -> Box<[u8]> {
-    let word = match kind {
-        1 => Word::TasksJobPrepare,
-        2 => Word::TasksJobKey,
-        3 => Word::TasksJobMerge,
-        4 => Word::TasksJobClose,
-        5 => Word::TasksJobFinish,
-        6 => Word::TasksJobHead,
-        7 => Word::TasksJobWrite,
-        0 | 8..=u32::MAX => return w.say(Word::TasksJobNumber, &[Hole::Number(u64::from(kind))]),
-    };
-    w.say(word, &[])
+    match job_words(kind) {
+        Some((title, _)) => w.say(title, &[]),
+        None => w.say(Word::TasksJobNumber, &[Hole::Number(u64::from(kind))]),
+    }
 }
 
 pub(super) fn age(w: &Words, elapsed: Duration) -> Box<[u8]> {
@@ -77,7 +94,36 @@ pub(super) struct Wait<'a> {
     pub(super) on: &'a c::WaitsOn,
 }
 
+pub(super) fn row_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall, title: &[u8]) -> Box<[u8]> {
+    let w = view.words;
+    match chip.executor {
+        c::ChipExecutor::Job { kind } => match job_words(kind) {
+            Some((_, name)) => w.say(name, &[]),
+            None => w.say(Word::Job, &[Hole::Number(u64::from(kind))]),
+        },
+        c::ChipExecutor::Agent { .. } => {
+            let why = phase_why(view, chip, wait, wall, false);
+            let Some(piece) = view.piece_title(chip.task) else { return why };
+            if piece.as_ref() == title {
+                return why;
+            }
+            let within = w.say(Word::TasksIn, &[Hole::Name(piece)]);
+            if why.is_empty() {
+                return within;
+            }
+            join(&[&why, &w.say(Word::ToolSeparator, &[]), &within])
+        }
+        c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
+            Box::default()
+        }
+    }
+}
+
 pub(super) fn why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall) -> Box<[u8]> {
+    phase_why(view, chip, wait, wall, true)
+}
+
+fn phase_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall, show_generic_running: bool) -> Box<[u8]> {
     let w = view.words;
     match &chip.details.phase {
         c::ChipPhase::Active(c::RunStage::Idle) => idle(view, chip.task, wait),
@@ -87,7 +133,13 @@ pub(super) fn why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall)
         }
         c::ChipPhase::Active(
             run @ (c::RunStage::Preparing | c::RunStage::Claimed { .. } | c::RunStage::Running { .. }),
-        ) => observed(chip, w, *run),
+        ) => {
+            if show_generic_running {
+                observed(chip, w, *run)
+            } else {
+                observation(chip, w, *run).unwrap_or_default()
+            }
+        }
         c::ChipPhase::Waiting { dependencies, .. } => {
             if let Some(task) = dependencies.get(0) {
                 dependency(view, *task)
@@ -116,13 +168,20 @@ pub(super) fn why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall)
 }
 
 pub(super) fn observed(chip: &c::Chip, w: &Words, run: c::RunStage) -> Box<[u8]> {
+    match observation(chip, w, run) {
+        Some(words) => words,
+        None => w.say(Word::TasksWorking, &[]),
+    }
+}
+
+fn observation(chip: &c::Chip, w: &Words, run: c::RunStage) -> Option<Box<[u8]>> {
     let word = if let Some(observation) = &chip.details.details.observation {
         match &observation.work {
             c::ChipWork::Preparing => Word::TasksPreparing,
             c::ChipWork::Starting => Word::TasksStarting,
             c::ChipWork::Writing => Word::TasksWriting,
-            c::ChipWork::Tool { tool, .. } if !tool.is_empty() => return one_line(tool),
-            c::ChipWork::Active | c::ChipWork::Tool { .. } => Word::TasksWorking,
+            c::ChipWork::Tool { tool, .. } if !tool.is_empty() => return Some(one_line(tool)),
+            c::ChipWork::Active | c::ChipWork::Tool { .. } => return None,
             c::ChipWork::Waiting => Word::TasksWorkingWait,
             c::ChipWork::Ending => Word::TasksEnding,
         }
@@ -131,11 +190,11 @@ pub(super) fn observed(chip: &c::Chip, w: &Words, run: c::RunStage) -> Box<[u8]>
             c::RunStage::Preparing => Word::TasksPreparing,
             c::RunStage::Claimed { .. } => Word::TasksStarting,
             c::RunStage::Running { .. } | c::RunStage::Idle | c::RunStage::Due | c::RunStage::BackingOff { .. } => {
-                Word::TasksWorking
+                return None;
             }
         }
     };
-    w.say(word, &[])
+    Some(w.say(word, &[]))
 }
 
 fn retry(w: &Words, retry: Option<&c::RetryNotice>, until: Wall, wall: Wall) -> Box<[u8]> {

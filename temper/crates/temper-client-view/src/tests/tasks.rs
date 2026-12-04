@@ -47,7 +47,7 @@ impl World {
         self.up(Up::Watched { watch, event: c::WatchEvent::Delivered(value) })
     }
 
-    fn window(&mut self, watch: Token, rows: &[c::TaskLine]) {
+    fn window(&mut self, watch: Token, rows: &[c::TaskLine]) -> Queue<Request> {
         self.deliver(
             watch,
             c::Delivery::Tasks(Box::new(c::Tasks {
@@ -56,7 +56,7 @@ impl World {
                 more: false,
                 ended_mark: 0,
             })),
-        );
+        )
     }
 
     fn shown<'a>(&self, view: &'a mut crate::View) -> &'a Tree {
@@ -140,6 +140,15 @@ fn row(number: u64, name: &[u8], kind: &[u8], phase: c::ChipPhase) -> c::TaskLin
     row
 }
 
+fn change(number: u64, name: &[u8]) -> c::TaskLine {
+    const FORGE: u16 = temper_client_protocol_wire::FORGE;
+    const CHANGE: u32 = 2;
+    let mut line = row(number, name, b"", running());
+    line.chip.executor = c::ChipExecutor::Procedure { connector: FORGE, kind: CHANGE };
+    line.chip.details.details.executor = c::Executor::Procedure { connector: FORGE, code: CHANGE };
+    line
+}
+
 fn running() -> c::ChipPhase {
     c::ChipPhase::Active(c::RunStage::Running { attempt: 1 })
 }
@@ -169,6 +178,82 @@ fn order(found: &List<(Box<[u8]>, NodeId)>, expected: &[&[u8]]) {
 
 fn contains(tree: &Tree, words: &[u8]) -> bool {
     skein_lib::bytes::find(&f::text(tree), words).is_some()
+}
+
+fn row_text(tree: &Tree, title: &[u8]) -> Box<[u8]> {
+    let link = f::find(tree, Role::Link, title).expect("task row by its title");
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.id == link {
+            assert!(node.styles.as_slice().contains(&crate::look::TASKS_ROW));
+            return f::node_text(tree, at);
+        }
+    }
+    panic!("row link in tree");
+}
+
+#[test]
+fn tasks_agent_row_keeps_specific_observations_without_repeating_its_phase_title_or_spend() {
+    const TITLE: &[u8] = b"Check release";
+    let (mut w, me) = World::with_me();
+    f::set_budgets(&mut w.root, me, c::Budgets::On);
+    let (list, _) = handles(&w.go(LIST));
+    let change = change(12, TITLE);
+    let mut agent = row(19, TITLE, b"implementer", running());
+    agent.requester = c::Requester::Task(change.chip.task);
+    agent.budget.numbers.spent = 71;
+    let mut view = f::view_of(f::browser_words());
+    let tool = c::ChipWork::Tool { call: b"call-1".as_slice().into(), tool: b"read_file".as_slice().into() };
+    for (work, why) in [
+        (None, b"".as_slice()),
+        (Some(c::ChipWork::Active), b"".as_slice()),
+        (Some(c::ChipWork::Writing), b"writing".as_slice()),
+        (Some(tool), b"read_file".as_slice()),
+    ] {
+        agent.chip.details.details.observation = match work {
+            Some(work) => Some(c::ChipObservation {
+                channel: Token::new(1),
+                work,
+                since: w.env.wall,
+                reported_at: w.env.wall,
+                started: None,
+            }),
+            None => None,
+        };
+        w.window(list, &[change.clone(), agent.clone()]);
+        assert_eq!(w.root.pages().tasks().unwrap().in_piece(19).unwrap().1.task, 12);
+        let text = row_text(w.shown(&mut view), TITLE);
+        assert_eq!(text.as_ref(), skein_lib::bytes::concat(&[b"implementer", TITLE, b"40 s", why]).as_ref());
+    }
+}
+
+#[test]
+fn tasks_close_job_uses_its_goal_through_the_change_requester() {
+    const GOAL: u64 = 10;
+    const GOAL_TITLE: &[u8] = b"Ship the release";
+    const CHANGE_TITLE: &[u8] = b"Settle goal 10's status.";
+    let (mut w, me) = World::with_me();
+    let mut person = w.root.pages().me(w.root.client()).unwrap().clone();
+    let template = f::goals::template(jig_client::shapes::GOAL, b"goal", true);
+    let goal_label = template.label;
+    person.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template]));
+    f::deliver_me(&mut w.root, me, person);
+    let (list, _) = handles(&w.go(LIST));
+    let mut change = change(12, CHANGE_TITLE);
+    change.requester = c::Requester::Task(GOAL);
+    let mut close = row(19, b"A job's own title", b"job", running());
+    close.requester = c::Requester::Task(change.chip.task);
+    let out = w.window(list, &[close, change]);
+    let read = take_read(&out, &c::Read::Task { task: GOAL });
+    let mut view = f::view_of(f::browser_words());
+    assert_eq!(row_text(w.shown(&mut view), CHANGE_TITLE).as_ref(), b"jobSettle goal 10's status.40 sclose");
+
+    let mut goal = f::goal::document();
+    goal.chip.task = GOAL;
+    goal.chip.title = f::goal::text(GOAL_TITLE);
+    goal.label = goal_label;
+    w.answer(read, c::ReadResult::Value(c::ReadValue::Task(Box::new(goal))));
+    assert_eq!(w.root.pages().tasks().unwrap().in_piece(19).unwrap().1.task, 12);
+    assert_eq!(row_text(w.shown(&mut view), GOAL_TITLE).as_ref(), b"jobShip the release40 sclose");
 }
 
 #[test]
@@ -241,7 +326,7 @@ fn tasks_draws_a_keyed_job_last_census_and_reveals_stuck_through_a_filter() {
     w.shown(&mut terminal);
     let mut print = skein_ui_text::Print::new(&terminal.limits().tree).expect("terminal bounds");
     skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
-    for said in [STUCK, UNTITLED, CLOSE, b"a worker runs it now"] {
+    for said in [STUCK, UNTITLED, CLOSE, b"a worker runs it now", " · close".as_bytes()] {
         assert!(skein_lib::bytes::find(print.text.as_slice(), said).is_some(), "terminal says {said:?}");
     }
 }
@@ -288,7 +373,7 @@ fn page(rows: &[c::DecodedActivityLine], before: Option<c::Cursor>) -> c::ReadRe
 }
 
 #[test]
-fn tasks_census_and_sheet_leave_out_spend_with_budgets_off() {
+fn tasks_census_never_shows_spend_and_the_sheet_shows_it_with_budgets_on() {
     let (mut w, me) = World::with_me();
     let opened = w.go(SELECTED);
     let (list, _) = handles(&opened);
@@ -306,7 +391,7 @@ fn tasks_census_and_sheet_leave_out_spend_with_budgets_off() {
             assert!(f::find(tree, Role::Link, CLOSE).is_some());
             assert!(f::find(tree, Role::Link, b"Open task").is_some());
             let visible = budgets == c::Budgets::On;
-            assert_eq!(contains(tree, b"71 spent"), visible);
+            assert!(!contains(tree, b"71 spent"));
             assert_eq!(contains(tree, b"Spent"), visible);
             assert_eq!(contains(tree, b"932847"), visible);
         }

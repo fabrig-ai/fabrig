@@ -143,12 +143,14 @@ pub(super) struct References {
     kept: Map<Key, Value>,
 }
 
-// The first missing requester is itself a reference to resolve, not a license
-// to skip to recipe membership or to a more distant piece of work.
-enum Chain<'a> {
-    In(Piece, &'a c::Chip),
-    Missing(u64),
-    None,
+fn is_job(chip: &c::Chip) -> bool {
+    match chip.executor {
+        c::ChipExecutor::Job { .. } => true,
+        c::ChipExecutor::Agent { .. }
+        | c::ChipExecutor::Procedure { .. }
+        | c::ChipExecutor::Party { .. }
+        | c::ChipExecutor::Role { .. } => false,
+    }
 }
 
 impl References {
@@ -203,29 +205,53 @@ impl References {
 
     pub(super) fn in_piece<'a>(&'a self, census: &'a Census, task: u64) -> Option<(Piece, &'a c::Chip)> {
         let row = census.row(task)?;
-        if let Chain::In(piece, chip) = self.chain(census, row, &mut Map::uncapped()) {
-            Some((piece, chip))
-        } else {
-            None
-        }
+        self.chain(census, row, false, &mut Map::uncapped())
     }
 
-    fn chain<'a>(&'a self, census: &'a Census, row: &'a c::TaskLine, visited: &mut Map<u64, ()>) -> Chain<'a> {
-        if self.labels.piece(TaskFact::Line(row)).is_some() {
-            return Chain::None;
+    pub(super) fn job_piece<'a>(&'a self, census: &'a Census, task: u64) -> Option<(Piece, &'a c::Chip)> {
+        let row = census.row(task)?;
+        if !is_job(&row.chip) {
+            return None;
         }
+        self.chain(census, row, true, &mut Map::uncapped())
+    }
+
+    fn chain<'a>(
+        &'a self,
+        census: &'a Census,
+        row: &'a c::TaskLine,
+        prefer_goal: bool,
+        visited: &mut Map<u64, ()>,
+    ) -> Option<(Piece, &'a c::Chip)> {
+        if !prefer_goal && self.labels.piece(TaskFact::Line(row)).is_some() {
+            return None;
+        }
+        let mut nearest = None;
         let mut requester = row.requester;
-        while let c::Requester::Task(task) = requester {
+        let known = u64::from(census.rows.len())
+            .saturating_add(u64::from(census.other.len()))
+            .saturating_add(u64::from(self.kept.len()));
+        // Visit each readable requester at most once, plus the first missing one.
+        for _ in 0..=known {
+            let task = match requester {
+                c::Requester::Task(task) => task,
+                c::Requester::Person(_) | c::Requester::Deployment { .. } => break,
+            };
             if task == row.chip.task || visited.insert(task, ()).expect("requester chain fits").is_some() {
-                return Chain::None;
+                break;
             }
-            let Some(facts) = self.task(census, task) else { return Chain::Missing(task) };
+            let Some(facts) = self.task(census, task) else { break };
             if let Some(piece) = self.labels.piece(facts) {
-                return Chain::In(piece, facts.chip());
+                if !prefer_goal || piece == Piece::Goal {
+                    return Some((piece, facts.chip()));
+                }
+                if nearest.is_none() {
+                    nearest = Some((piece, facts.chip()));
+                }
             }
             requester = facts.requester();
         }
-        Chain::None
+        nearest
     }
 
     pub(super) fn refresh(&mut self, census: &Census, online: bool, next: &mut u64, out: &mut Queue<Request>) {
@@ -241,10 +267,8 @@ impl References {
                 need(&mut needed, Key::Question { task: row.chip.task, message });
             }
             let mut chain = Map::uncapped();
-            if let Chain::Missing(task) = self.chain(census, row, &mut chain) {
-                need(&mut needed, Key::Task(task));
-            }
-            // Keep the readable intermediate requesters as well as a missing end.
+            let _: Option<(Piece, &c::Chip)> = self.chain(census, row, is_job(&row.chip), &mut chain);
+            // Keep the readable intermediate requesters as well as the first missing one.
             for (task, ()) in &chain {
                 if census.row(*task).is_none() && !census.other.contains_key(task) {
                     need(&mut needed, Key::Task(*task));

@@ -208,7 +208,7 @@ impl Census<'_> {
 
     fn row(&self, b: &mut Builder, bindings: &mut Bindings, kind: &[u8], row: &c::TaskLine, phase: Phase) {
         let task = row.chip.task;
-        let title = facts::title(&row.chip, self.words);
+        let title = facts::title(self, &row.chip);
         b.open(Role::Item);
         b.key(key(123, u64::from(self.project), task));
         let to = bindings.insert(Act::Go { address: Address::Tasks { project: self.project, task: Some(task) } });
@@ -230,52 +230,30 @@ impl Census<'_> {
             Some(clock) => clock.wall_at(self.tasks.now()),
             None => row.changed,
         };
-        let why = facts::why(self, &row.chip, facts::Wait { first: row.wait.as_ref(), on: &row.waits_on }, wall);
-        let within = self.piece(task);
-        let budgets = super::budgets(self.me);
-        let spent = row.budget.numbers.spent;
-        if budgets == c::Budgets::Off && why.is_empty() && within.is_empty() {
+        let why = facts::row_why(
+            self,
+            &row.chip,
+            facts::Wait { first: row.wait.as_ref(), on: &row.waits_on },
+            wall,
+            &title.words,
+        );
+        if !why.is_empty() {
+            b.open(Role::Slot);
+            b.style(look::TASKS_WHY);
+            if phase == Phase::Stuck {
+                b.style(look::TASKS_SIGNAL);
+            }
+            self.terminal_separator(b);
+            b.text(Run::Plain, &why);
             b.close();
-            b.close();
-            return;
-        }
-        b.open(Role::Slot);
-        b.style(look::TASKS_WHY);
-        if phase == Phase::Stuck {
-            b.style(look::TASKS_SIGNAL);
-        }
-        let mut joined = false;
-        for part in [why.as_ref(), within.as_ref()] {
-            if (joined || self.words.shell == Shell::Terminal) && !part.is_empty() {
-                self.words.text(b, Word::ToolSeparator, &[]);
-            }
-            if !part.is_empty() {
-                b.text(Run::Plain, part);
-                joined = true;
-            }
-        }
-        if budgets == c::Budgets::On && spent > 0 {
-            if joined || self.words.shell == Shell::Terminal {
-                self.words.text(b, Word::ToolSeparator, &[]);
-            }
-            self.words.text(b, Word::RowSpent, &[Hole::Number(spent)]);
         }
         b.close();
         b.close();
-        b.close();
-    }
-
-    fn piece(&self, task: u64) -> Box<[u8]> {
-        if let Some(title) = self.piece_title(task) {
-            return self.words.say(Word::TasksIn, &[Hole::Name(title)]);
-        }
-        Box::default()
     }
 
     fn piece_title(&self, task: u64) -> Option<Box<[u8]>> {
         let (_, parent) = self.tasks.in_piece(task)?;
-        let title = crate::common::chat::row_title(parent.title.bytes());
-        (!title.is_empty()).then_some(title)
+        facts::named_piece(parent)
     }
 
     fn terminal_separator(&self, b: &mut Builder) {
