@@ -133,6 +133,7 @@ pub(crate) fn quit(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
     Some(Options {
         style: look::OPTION,
         close_work: Box::default(),
+        path: None,
         why: None,
         name: head.clone(),
         head: Some(head),

@@ -443,6 +443,7 @@ fn card_main(
     if let Some(question) = question {
         ask::text(b, Role::Heading { level: 1 }, &question, look::FLOW_Q);
     }
+    path_line(b, root, w, needs::Need::Card(card));
     if let Some(group) = &group {
         super::findings::group_rows(b, group, w, bindings, times);
     } else {
@@ -884,6 +885,12 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
         ask::Kind::Words | ask::Kind::Question | ask::Kind::PersonTask | ask::Kind::Held | ask::Kind::Funds { .. } => {}
     }
     b.close();
+}
+
+pub(crate) fn path_line(b: &mut Builder, root: &Domain, w: &Words, need: needs::Need<'_>) {
+    if let Some(path) = crate::shared::path(root, w, need) {
+        ask::text(b, Role::Paragraph, &path, look::NEED_PATH);
+    }
 }
 
 pub(crate) fn why_line(b: &mut Builder, root: &Domain, w: &Words, need: needs::Need<'_>) {

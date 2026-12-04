@@ -2503,6 +2503,20 @@ pub enum Word {
     WaysSaveRefused,
     WaysSaveUnconfirmed,
     WaysMoreFaults,
+    NeedPathBuild,
+    NeedPathRepair,
+    NeedPathResolution,
+    NeedPathChange,
+    NeedPathGoal,
+    NeedPathMilestone,
+    NeedPathChat,
+    NeedPathTask,
+    NeedPathStep,
+    NeedPathUnjudged,
+    NeedPathAsks,
+    NeedPathSuggests,
+    NeedPathSet,
+    NeedPathAlways,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2588,7 +2602,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
-const PHRASES: u32 = 3165;
+const PHRASES: u32 = 3179;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2623,10 +2637,11 @@ const PHRASES: u32 = 3165;
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
-const SEGMENTS: u32 = 5918;
+// A question path adds its node words, join and judgement segments.
+const SEGMENTS: u32 = 5946;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73434;
-const ALL: [Word; 2401] = [
+const ENGLISH_BYTES: u32 = 73554;
+const ALL: [Word; 2415] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5028,6 +5043,20 @@ const ALL: [Word; 2401] = [
     Word::WaysSaveRefused,
     Word::WaysSaveUnconfirmed,
     Word::WaysMoreFaults,
+    Word::NeedPathBuild,
+    Word::NeedPathRepair,
+    Word::NeedPathResolution,
+    Word::NeedPathChange,
+    Word::NeedPathGoal,
+    Word::NeedPathMilestone,
+    Word::NeedPathChat,
+    Word::NeedPathTask,
+    Word::NeedPathStep,
+    Word::NeedPathUnjudged,
+    Word::NeedPathAsks,
+    Word::NeedPathSuggests,
+    Word::NeedPathSet,
+    Word::NeedPathAlways,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -7473,6 +7502,20 @@ impl Word {
             Self::WaysSaveRefused => 4551,
             Self::WaysSaveUnconfirmed => 4552,
             Self::WaysMoreFaults => 4553,
+            Self::NeedPathBuild => 4554,
+            Self::NeedPathRepair => 4555,
+            Self::NeedPathResolution => 4556,
+            Self::NeedPathChange => 4557,
+            Self::NeedPathGoal => 4558,
+            Self::NeedPathMilestone => 4559,
+            Self::NeedPathChat => 4560,
+            Self::NeedPathTask => 4561,
+            Self::NeedPathStep => 4562,
+            Self::NeedPathUnjudged => 4563,
+            Self::NeedPathAsks => 4564,
+            Self::NeedPathSuggests => 4565,
+            Self::NeedPathSet => 4566,
+            Self::NeedPathAlways => 4567,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -7537,8 +7580,22 @@ const FOLLOW_WORDS: [Word; 12] = [
     Word::HowTiersWords,
     Word::HowTierChecks,
 ];
+/// A node's longest prefix and 20 digits, with a separator, plus the two suffixes.
+pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
+    .need_part_path
+    .saturating_mul(35)
+    .saturating_add(24)
+    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.reach_set_name)
+    .saturating_add(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
+
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if word == Word::NeedPathAsks {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
+    }
+    if word == Word::NeedPathSuggests {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.suggestion_options_item);
+    }
     // The field is a schema path, not limited by the client's display-name setting.
     if word == Word::PartTooLargeReason && kind == HoleKind::Name {
         return Ok(joined.max(256));
@@ -8986,6 +9043,20 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaysSaveRefused => (&[b"The ways weren't saved."], &[]),
         Word::WaysSaveUnconfirmed => (&[b"Save wasn't confirmed."], &[]),
         Word::WaysMoreFaults => (&[b"More faults: ", b""], &[Number]),
+        Word::NeedPathBuild => (&[b"build"], &[]),
+        Word::NeedPathRepair => (&[b"repair"], &[]),
+        Word::NeedPathResolution => (&[b"resolution"], &[]),
+        Word::NeedPathChange => (&[b"change ", b""], &[Number]),
+        Word::NeedPathGoal => (&[b"goal ", b""], &[Number]),
+        Word::NeedPathMilestone => (&[b"milestone ", b""], &[Number]),
+        Word::NeedPathChat => (&[b"your chat ", b""], &[Number]),
+        Word::NeedPathTask => (&[b"task ", b""], &[Number]),
+        Word::NeedPathStep => (&[b" \xe2\x86\x92 "], &[]),
+        Word::NeedPathUnjudged => (&[b": didn't judge it"], &[]),
+        Word::NeedPathAsks => (&[b": asks you (", b")"], &[Name]),
+        Word::NeedPathSuggests => (&[b"; suggests ", b""], &[Name]),
+        Word::NeedPathSet => (&[b"a path set"], &[]),
+        Word::NeedPathAlways => (&[b"always"], &[]),
         Word::NeedsDecidedOne => (&[b"One was decided for you."], &[]),
         Word::NeedsAllowed => (&[b"Allowed: "], &[]),
         Word::NeedsDecidedLifetime => (&[b"for 24 hours, then in each task's history"], &[]),

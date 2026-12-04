@@ -11,6 +11,8 @@ use jig_client::{
     contract::{self, ActKind, ObjectKey, ReadValue, Text},
 };
 use skein_lib::{Duration, Env, List, Map, Queue, Time, Wall};
+use temper_client_protocol_wire::v1::{Asked, Decisions, NeedNode, NeedNodeKind, Suggestion};
+use temper_protocol_reaches::Reach;
 
 pub const HOLD: Duration = Duration::from_secs(5);
 pub const TOAST: Duration = Duration::from_millis(4500);
@@ -126,7 +128,7 @@ fn forge_count(approvals: &Approvals, project: Option<u32>) -> u32 {
 /// Why a need reached the person (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    Reach { project: u32, reach: temper_protocol_reaches::Reach },
+    Reach { project: u32, reach: Reach },
     Direct,
     Proposal,
     Held,
@@ -141,6 +143,95 @@ pub enum Holds {
     Owner,
     Raised { task: u64, blocked: bool },
 }
+/// A question's route and the judgement at its chat (temper/docs/design/client/pages/needs-you.md, 1, Its path).
+#[derive(Debug)]
+pub struct Path<'a> {
+    pub nodes: List<NeedNode>,
+    pub judgement: Judgement<'a>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Judgement<'a> {
+    Unknown,
+    Unjudged,
+    Asked { reach: Reach, suggestion: Option<&'a [u8]> },
+}
+
+fn nodes(root: &dyn Root, card: &Card) -> Option<List<NeedNode>> {
+    let inbox = root.pages().inbox()?;
+    if let Some(origin) = &card.launchpad
+        && let Some(project) = &root.pages().needs().project
+        && inbox.entries == project.handle
+    {
+        return Some(project.parts.get(&origin.cursor())?.path.clone());
+    }
+    // Filtered reads do not request parts. Use the same need's row on the
+    // watch, not a row for another question held under the same chat.
+    let Latest::Jig(contract::Delivery::Inbox(watched)) = root.client().document(inbox.entries)?.latest? else {
+        return None;
+    };
+    for row in &watched.needs {
+        if row.card_key() == card.object && row.project == card.project {
+            return Some(temper_client_domain_forge::parts::need(row)?.path);
+        }
+    }
+    None
+}
+
+fn chat_asked<'a>(document: &'a Decisions, nodes: &[NeedNode], question: u64) -> Option<&'a Asked> {
+    let (chat, below) = nodes.split_last()?;
+    let asker = below.last()?.task;
+    if chat.kind != NeedNodeKind::Chat {
+        return None;
+    }
+    for row in &document.asked {
+        if row.task == chat.task
+            && let Some(answered) = &row.answered
+            && answered.asker == asker
+            && answered.question == question
+        {
+            return Some(row);
+        }
+    }
+    None
+}
+
+/// The nodes are known even if the project's document cannot say whether the chat judged it.
+#[must_use]
+pub fn path<'a>(root: &'a dyn Root, need: Need<'_>) -> Option<Path<'a>> {
+    let Need::Card(card) = need else { return None };
+    let Some(ReadValue::Question(question)) = &card.page else { return None };
+    let nodes = nodes(root, card)?;
+    if nodes.is_empty() {
+        return None;
+    }
+    let judgement = match root.pages().decisions(card.project?) {
+        super::decided::Document::Delivered(document) => {
+            if let Some(row) = chat_asked(document, nodes.as_slice(), question.message) {
+                match temper_protocol_reaches::reach_from(&row.reach) {
+                    Some(reach) => Judgement::Asked { reach, suggestion: taken_option(row.suggestion.as_ref()) },
+                    None => Judgement::Unknown,
+                }
+            } else if document.cut {
+                Judgement::Unknown
+            } else {
+                Judgement::Unjudged
+            }
+        }
+        super::decided::Document::Unwatched
+        | super::decided::Document::Unknown
+        | super::decided::Document::Ended
+        | super::decided::Document::TooLarge(_) => Judgement::Unknown,
+    };
+    Some(Path { nodes, judgement })
+}
+
+fn taken_option(suggestion: Option<&Suggestion>) -> Option<&[u8]> {
+    let suggestion = suggestion?;
+    let words = suggestion.options.get(u32::from(suggestion.took))?;
+    if skein_lib::bytes::is_utf8(words) { Some(words) } else { None }
+}
+
 fn asking(card: &Card) -> Option<(Option<u64>, Option<Wall>)> {
     if let Some(ReadValue::Question(question)) = &card.page {
         let task = match question.from {
@@ -167,22 +258,20 @@ pub fn why(root: &dyn Root, need: Need<'_>) -> Option<Why> {
     if let Some((task, since)) = asking(card) {
         let project = card.project?;
         let super::decided::Document::Delivered(document) = root.pages().decisions(project) else { return None };
-        let mut newest: Option<&temper_client_protocol_wire::v1::Asked> = None;
-        for row in &document.asked {
-            if Some(row.task) == task
-                && match since {
-                    Some(at) => row.at <= at.as_nanos(),
-                    None => true,
-                }
-                && match newest {
-                    Some(at) => row.at > at.at,
-                    None => true,
-                }
-            {
-                newest = Some(row);
-            }
+        let mut asking_task = task;
+        let mut chat = None;
+        if let Some(ReadValue::Question(question)) = &card.page
+            && let Some(nodes) = nodes(root, card)
+            && let Some(first) = nodes.get(0)
+        {
+            asking_task = Some(first.task);
+            chat = chat_asked(document, nodes.as_slice(), question.message);
         }
-        if let Some(row) = newest
+        let asked = match chat {
+            Some(row) => Some(row),
+            None => newest_asked(document, asking_task, since),
+        };
+        if let Some(row) = asked
             && let Some(reach) = temper_protocol_reaches::reach_from(&row.reach)
             && !reach.decided()
         {
@@ -208,6 +297,25 @@ pub fn why(root: &dyn Root, need: Need<'_>) -> Option<Why> {
         | contract::InboxGroup::Replies => None,
     }
 }
+fn newest_asked(document: &Decisions, task: Option<u64>, since: Option<Wall>) -> Option<&Asked> {
+    let mut newest: Option<&Asked> = None;
+    for row in &document.asked {
+        if Some(row.task) == task
+            && match since {
+                Some(at) => row.at <= at.as_nanos(),
+                None => true,
+            }
+            && match newest {
+                Some(at) => row.at > at.at,
+                None => true,
+            }
+        {
+            newest = Some(row);
+        }
+    }
+    newest
+}
+
 /// False while a question's project's `decided` document is watched and not yet delivered.
 #[must_use]
 pub fn ready(root: &dyn Root, need: Need<'_>) -> bool {
@@ -312,20 +420,20 @@ pub(super) struct Project {
     pub(super) ended: bool,
     pub(super) parts: Map<contract::InboxCursor, temper_client_protocol_wire::v1::NeedPart>,
 }
+pub(super) fn part_asks() -> List<contract::PartAsk> {
+    List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART)]))
+}
+
 impl Project {
     pub(super) fn open(number: u32, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
         let handle = Handle { asker: Owner::Pages.asker(), number: *next };
         *next = next.checked_add(1).expect("project needs handle fits");
-        let mut parts = List::with_capacity(1);
-        parts
-            .push(temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART))
-            .expect("one need part");
         out.push(Request::Client(jig_client::Event::Watch {
             handle,
             subject: jig_client::Watchable::Jig(contract::Subject::Inbox {
                 window: limits.client.domain.rows,
                 project: Some(number),
-                parts,
+                parts: part_asks(),
             }),
         }));
         Self { number, handle, ended: false, parts: Map::with_capacity(limits.client.domain.rows) }

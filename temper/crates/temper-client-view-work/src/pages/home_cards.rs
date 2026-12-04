@@ -70,6 +70,7 @@ fn existing(
         if let Some(question) = question {
             ask::text(b, Role::Paragraph, &question, look::ASK_QUESTION);
         }
+        super::needs::path_line(b, root, w, *need);
         if let needs::Need::Card(card) = need
             && let Some(outcome) = root.pages().needs().refused(card.object)
         {

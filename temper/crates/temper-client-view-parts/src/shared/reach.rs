@@ -3,7 +3,13 @@
 use crate::words::{Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract::Budgets;
+use skein_lib::bytes;
 use skein_ui::phrases::Hole;
+use temper_client_domain::{
+    Domain,
+    pages::needs::{self, Judgement, Need, Path},
+};
+use temper_client_protocol_wire::v1::{NeedNode, NeedNodeKind};
 use temper_protocol_reaches::{Class, Classes, Kind, Reach, Reason, Subject};
 
 /// A subject's plural in a table drawn on How work runs or a proposal card.
@@ -84,24 +90,62 @@ pub fn allowed(w: &Words, reach: &Reach, budgets: Budgets) -> Option<Box<[u8]>> 
     Some(w.say(word, &[Hole::Name(under_words(w, object, words))]))
 }
 
+/// A question's path, said the same way in every shell (temper/docs/design/client/pages/needs-you.md, 1).
+#[must_use]
+pub fn path(root: &Domain, w: &Words, need: Need<'_>) -> Option<Box<[u8]>> {
+    Some(path_words(w, &needs::path(root, need)?))
+}
+
+fn path_words(w: &Words, path: &Path<'_>) -> Box<[u8]> {
+    let mut line = Box::<[u8]>::default();
+    let step = w.say(Word::NeedPathStep, &[]);
+    for node in &path.nodes {
+        let text = node_words(w, node);
+        line = if line.is_empty() { text } else { bytes::concat(&[&line, &step, &text]) };
+    }
+    match &path.judgement {
+        Judgement::Unknown => line,
+        Judgement::Unjudged => bytes::concat(&[&line, &w.say(Word::NeedPathUnjudged, &[])]),
+        Judgement::Asked { reach, suggestion } => {
+            let subject = match &reach.reason {
+                Reason::Kind => bytes::copy_of(reach.kind.name()),
+                Reason::Set { name: Some(name), .. } => bytes::copy_of(name.as_bytes()),
+                Reason::Set { name: None, .. } => w.say(Word::NeedPathSet, &[]),
+                Reason::Always => w.say(Word::NeedPathAlways, &[]),
+            };
+            let asks = w.say(Word::NeedPathAsks, &[Hole::Name(subject)]);
+            let suggests = match suggestion {
+                Some(took) => w.say(Word::NeedPathSuggests, &[Hole::Name(bytes::copy_of(took))]),
+                None => Box::default(),
+            };
+            bytes::concat(&[&line, &asks, &suggests])
+        }
+    }
+}
+
+fn node_words(w: &Words, node: &NeedNode) -> Box<[u8]> {
+    let word = match node.kind {
+        NeedNodeKind::Build => return w.say(Word::NeedPathBuild, &[]),
+        NeedNodeKind::Repair => return w.say(Word::NeedPathRepair, &[]),
+        NeedNodeKind::Resolution => return w.say(Word::NeedPathResolution, &[]),
+        NeedNodeKind::Change => Word::NeedPathChange,
+        NeedNodeKind::Goal => Word::NeedPathGoal,
+        NeedNodeKind::Milestone => Word::NeedPathMilestone,
+        NeedNodeKind::Chat => Word::NeedPathChat,
+        NeedNodeKind::Task => Word::NeedPathTask,
+    };
+    w.say(word, &[Hole::Number(node.task)])
+}
+
 /// A need's reason line, every shell's (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
 #[must_use]
-pub fn why(
-    root: &temper_client_domain::Domain,
-    w: &Words,
-    need: temper_client_domain::pages::needs::Need<'_>,
-) -> Option<Box<[u8]>> {
-    why_words(root, w, &temper_client_domain::pages::needs::why(root, need)?, false)
+pub fn why(root: &Domain, w: &Words, need: Need<'_>) -> Option<Box<[u8]>> {
+    why_words(root, w, &needs::why(root, need)?, false)
 }
 /// The same reason, said of one card or several (client/pages/needs-you.md, 1, In the plural).
 #[must_use]
-pub fn why_words(
-    root: &temper_client_domain::Domain,
-    w: &Words,
-    why: &temper_client_domain::pages::needs::Why,
-    plural: bool,
-) -> Option<Box<[u8]>> {
-    use temper_client_domain::pages::needs::{Holds, Why};
+pub fn why_words(root: &Domain, w: &Words, why: &needs::Why, plural: bool) -> Option<Box<[u8]>> {
+    use needs::{Holds, Why};
     let word = match why {
         Why::Direct => {
             if plural {
@@ -156,13 +200,7 @@ pub fn why_words(
     };
     Some(w.say(word, &[]))
 }
-fn why_reach(
-    root: &temper_client_domain::Domain,
-    w: &Words,
-    project: u32,
-    reach: &Reach,
-    plural: bool,
-) -> Option<Box<[u8]>> {
+fn why_reach(root: &Domain, w: &Words, project: u32, reach: &Reach, plural: bool) -> Option<Box<[u8]>> {
     let clause = match reach.reason {
         Reason::Kind if reach.kind == Kind::Money && super::budgets(root) == Budgets::Off => return None,
         Reason::Kind => w.say(why_kind(reach.kind, plural), &[]),
@@ -203,8 +241,64 @@ fn why_kind(kind: Kind, plural: bool) -> Word {
     };
     if plural { many } else { one }
 }
-fn path_set(root: &temper_client_domain::Domain, w: &Words, project: u32) -> Box<[u8]> {
+fn path_set(root: &Domain, w: &Words, project: u32) -> Box<[u8]> {
     let name = crate::common::project_name(root.pages().me(root.client()), project)
         .unwrap_or(w.say(Word::Project, &[Hole::Number(u64::from(project))]));
     w.say(Word::WhyPathSet, &[Hole::Name(name)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::words::Shell;
+    use skein_lib::{List, Name};
+    use temper_protocol_reaches::Dial;
+
+    #[test]
+    fn question_paths_say_the_chat_judgement_with_its_subject() {
+        const CHAT: u64 = 1;
+        const CHANGE: u64 = 2;
+        const BUILD: u64 = 3;
+        let words = Words::english(temper_client_protocol_wire::FORGE, 256, Shell::Browser).expect("English");
+        let nodes = temper_fixtures::client_documents::dependency_path(BUILD, CHANGE, CHAT);
+        let reach = Reach {
+            kind: Kind::Dependency,
+            class: Class::Ask,
+            reason: Reason::Kind,
+            under: 0,
+            sets: 0,
+            matched: 0,
+            dial: Dial::AsSet,
+            words: None,
+        };
+        for (judgement, expected) in [
+            (Judgement::Unknown, "build → change 2 → your chat 1"),
+            (Judgement::Unjudged, "build → change 2 → your chat 1: didn't judge it"),
+            (
+                Judgement::Asked { reach, suggestion: Some(b"crc32fast") },
+                "build → change 2 → your chat 1: asks you (dependency); suggests crc32fast",
+            ),
+            (
+                Judgement::Asked {
+                    reach: Reach { reason: Reason::Set { number: 1, name: Name::from_checked(b"schemas") }, ..reach },
+                    suggestion: None,
+                },
+                "build → change 2 → your chat 1: asks you (schemas)",
+            ),
+            (
+                Judgement::Asked {
+                    reach: Reach { reason: Reason::Set { number: 1, name: None }, ..reach },
+                    suggestion: None,
+                },
+                "build → change 2 → your chat 1: asks you (a path set)",
+            ),
+            (
+                Judgement::Asked { reach: Reach { reason: Reason::Always, ..reach }, suggestion: None },
+                "build → change 2 → your chat 1: asks you (always)",
+            ),
+        ] {
+            let path = Path { nodes: List::from_boxed(nodes.as_slice().into()), judgement };
+            assert_eq!(path_words(&words, &path).as_ref(), expected.as_bytes());
+        }
+    }
 }

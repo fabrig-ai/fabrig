@@ -6662,6 +6662,7 @@ dependencies = [
  "temper-client-view-kit",
  "temper-client-view-parts",
  "temper-client-view-words",
+ "temper-fixtures",
  "temper-protocol-reaches",
  "temper-test-env",
 ]

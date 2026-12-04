@@ -325,7 +325,11 @@ fn card_nodes(receiving: &jig_client::DomainLimits, markdown: u32) -> Option<u32
         .checked_add(receiving.rows.checked_mul(20)?)?
         .checked_add(32)?;
     // Conversation controls share one slot.
-    let card = proposed.checked_mul(receiving.rows)?.checked_add(129)?;
+    let card = proposed
+        .checked_mul(receiving.rows)?
+        .checked_add(129)?
+        // A question's path is a paragraph and its text.
+        .checked_add(2)?;
     let cards = card.checked_mul(temper_client_domain::pages::inbox::card_capacity(receiving.reads).checked_add(1)?)?;
     Some(cards)
 }

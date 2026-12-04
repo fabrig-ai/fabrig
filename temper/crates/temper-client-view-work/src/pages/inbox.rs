@@ -403,6 +403,7 @@ fn entry(
         }
         let budgets = crate::shared::budgets(root);
         body(b, page, words, budgets);
+        super::needs::path_line(b, root, words, needs::Need::Card(card));
         crate::cards::proposal_reason(b, page);
         super::needs::why_line(b, root, words, needs::Need::Card(card));
         if has_facts(page, budgets) {
@@ -527,6 +528,7 @@ fn row_entry(
     }
     b.close();
     if let Some(card) = card {
+        super::needs::path_line(b, root, words, needs::Need::Card(card));
         super::needs::why_line(b, root, words, needs::Need::Card(card));
     }
     control(

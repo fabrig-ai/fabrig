@@ -112,7 +112,9 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(Word::Separator.capacity(domain)?)?
         .checked_add(project_activity)?;
     let project_text = projects.checked_mul(project_item)?;
-    let foot_nodes = 68_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
+    // A question path adds one line to the walk's prompt.
+    let path = temper_client_view_words::words::NEED_PATH_BYTES;
+    let foot_nodes = 69_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
     // Up to eight help notes, and the TUI's unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
     let nodes = foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?;
@@ -120,7 +122,11 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     // /log and the stopping note can each draw the retained log.
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;
     let front_nodes = 192_u32.checked_add(BOX_LOG.checked_mul(2)?)?;
-    let foot_text = field.checked_add(line.checked_mul(16)?)?.checked_add(offer_text)?.checked_add(project_text)?;
+    let foot_text = field
+        .checked_add(line.checked_mul(16)?)?
+        .checked_add(offer_text)?
+        .checked_add(project_text)?
+        .checked_add(path)?;
     let copy = copy_room(domain, &forge)?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
@@ -128,7 +134,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         nodes,
         // Welcome's Forge item can contain two refusal paragraphs with text leaves.
         depth: 10,
-        text_per_node: field.max(line).max(most).max(project_item),
+        text_per_node: field.max(line).max(most).max(project_item).max(path),
         text_bytes: signing
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,

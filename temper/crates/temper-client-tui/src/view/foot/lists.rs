@@ -36,8 +36,10 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
     if tui.theme_list() {
         return Some(Read::Other(theme(tui, words)));
     }
-    if let Some(prompt) = walk(root, tui, words) {
-        return Some(Read::Other(prompt));
+    match walk(root, tui, words) {
+        WalkPrompt::Ready(prompt) => return Some(Read::Other(prompt)),
+        WalkPrompt::Waiting => return None,
+        WalkPrompt::Done => {}
     }
     if let Some(option) = copy_close(root, words) {
         return Some(Read::Other(option));
@@ -46,6 +48,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
         return Some(Read::Other(Options {
             style: look::OPTION,
             close_work: Box::default(),
+            path: None,
             why: None,
             head: Some(copy_of(confirmation.head)),
             name: copy_of(confirmation.head),
@@ -97,6 +100,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
         return Some(Read::Other(Options {
             style: look::OPTION,
             close_work: Box::default(),
+            path: None,
             why: None,
             head: Some(copy_of(shared::list_head(listing))),
             name: copy_of(shared::list_head(listing)),
@@ -173,6 +177,7 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
         style: look::OPTION,
         head: Some(copy_of(head)),
         close_work: work.into_boxed(),
+        path: None,
         why: None,
         name: copy_of(head),
         items: Box::new([
@@ -235,6 +240,7 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> 
     Some(Options {
         style: look::OPTION,
         close_work: Box::default(),
+        path: None,
         why: None,
         head: None,
         name: words.say(Word::Reply, &[]),
@@ -271,6 +277,7 @@ fn talk(root: &Domain, words: &Words) -> Options {
     Options {
         style: look::OPTION,
         close_work: Box::default(),
+        path: None,
         why: None,
         name: head.clone(),
         head: Some(head),
@@ -296,6 +303,7 @@ pub(crate) fn proposal(root: &Domain, tui: &Tui, words: &Words) -> Option<Option
         return Some(Options {
             style: look::OPTION,
             close_work: Box::default(),
+            path: None,
             why: None,
             name: head.clone(),
             head: Some(head),
@@ -403,6 +411,7 @@ fn projects(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: Wall) -
         list: Options {
             style: look::COMMAND,
             close_work: Box::default(),
+            path: None,
             why: None,
             head: None,
             name: words.say(Word::Projects, &[]),
@@ -447,6 +456,7 @@ fn theme(tui: &Tui, words: &Words) -> Options {
     Options {
         style: look::OPTION,
         close_work: Box::default(),
+        path: None,
         why: None,
         head: Some(words.say(Word::ThemeHead, &[])),
         name: words.say(Word::ThemeHead, &[]),
@@ -503,6 +513,7 @@ fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Opt
     Some(Options {
         style: look::COMMAND,
         close_work: Box::default(),
+        path: None,
         why: None,
         head: None,
         name: words.say(Word::Commands, &[]),
@@ -598,8 +609,14 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         event: Event::Own { command },
     }
 }
-pub(crate) fn walk(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
-    let walk = tui.walk()?;
+pub(super) enum WalkPrompt {
+    Waiting,
+    Ready(Options),
+    Done,
+}
+
+pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
+    let Some(walk) = tui.walk() else { return WalkPrompt::Done };
     let mut picked = None;
     for prompt in shared::need_prompts(root, words.view()) {
         if walk.shown(&prompt.object) {
@@ -613,9 +630,17 @@ pub(crate) fn walk(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
             picked = Some(prompt);
         }
     }
-    let prompt = picked?;
+    let Some(prompt) = picked else { return WalkPrompt::Done };
+    if !prompt.ready {
+        return WalkPrompt::Waiting;
+    }
     let (name, address) = match prompt.act {
-        shared::NeedAct::Answer(question) => return Some(question_options(question, words, true, prompt.why)),
+        shared::NeedAct::Answer(question) => {
+            let mut list = question_options(question, words, true);
+            list.path = prompt.path;
+            list.why = prompt.why;
+            return WalkPrompt::Ready(list);
+        }
         shared::NeedAct::Review { words, address } => (words, address),
         shared::NeedAct::Web => {
             let path = address::print(&Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } });
@@ -634,9 +659,10 @@ pub(crate) fn walk(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
         })
         .expect("open counted");
     next(&mut items, prompt.object, words);
-    Some(Options {
+    WalkPrompt::Ready(Options {
         style: look::OPTION,
         close_work: Box::default(),
+        path: prompt.path,
         why: prompt.why,
         name: prompt.line.words.clone(),
         head: Some(prompt.line.words),
@@ -678,9 +704,9 @@ pub(crate) fn question_list(
     if Some(question.object) == aside {
         return None;
     }
-    Some(question_options(question, words, false, None))
+    Some(question_options(question, words, false))
 }
-fn question_options(question: shared::Question, words: &Words, walking: bool, why: Option<Box<[u8]>>) -> Options {
+fn question_options(question: shared::Question, words: &Words, walking: bool) -> Options {
     let mut items = List::with_capacity(
         u32::try_from(question.choices.len()).expect("parsed choices fit").checked_add(2).expect("else and next fit"),
     );
@@ -733,7 +759,8 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
     Options {
         style: look::OPTION,
         close_work: Box::default(),
-        why,
+        path: None,
+        why: None,
         name: question.head.clone(),
         head: Some(question.head),
         items: items.into_boxed(),
@@ -751,6 +778,9 @@ pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds, offer_ref
     }
     for work in &list.close_work {
         text(b, Role::Text, work, Some(look::HINT));
+    }
+    if let Some(path) = &list.path {
+        text(b, Role::Text, path, Some(look::NEED_PATH));
     }
     if let Some(why) = &list.why {
         text(b, Role::Text, why, Some(look::WHY));

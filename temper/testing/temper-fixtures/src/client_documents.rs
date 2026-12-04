@@ -165,6 +165,34 @@ pub fn chat_part(document: Option<&[u8]>) -> c::RowPart {
     c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: writer.finish() })
 }
 
+/// A need part for a question passed up to a chat, or empty for a direct question.
+pub fn need_path(path: &[temper_client_protocol_wire::v1::NeedNode]) -> c::RowPart {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    let part = w::NeedPart { requester: None, milestone: None, goal: None, path: List::from_boxed(path.into()) };
+    let mut writer =
+        skein_lib::Writer::new(part.measure(&w::CEILINGS).expect("within ceilings").try_into().expect("part size"));
+    part.write(&w::CEILINGS, &mut writer).expect("encoded need part");
+    c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: writer.finish() })
+}
+
+/// The builder, change and chat of the dependency question.
+pub fn dependency_path(build: u64, change: u64, chat: u64) -> [temper_client_protocol_wire::v1::NeedNode; 3] {
+    use temper_client_protocol_wire::v1::{NeedNode, NeedNodeKind};
+    [
+        NeedNode { task: build, kind: NeedNodeKind::Build },
+        NeedNode { task: change, kind: NeedNodeKind::Change },
+        NeedNode { task: chat, kind: NeedNodeKind::Chat },
+    ]
+}
+
+pub fn dependency_suggestion() -> temper_client_protocol_wire::v1::Suggestion {
+    temper_client_protocol_wire::v1::Suggestion {
+        options: List::from_boxed(Box::new([b"crc32fast".as_slice().into(), b"adler32".as_slice().into()])),
+        took: 0,
+        why: b"Use the faster checksum".as_slice().into(),
+    }
+}
+
 /// The same close-check fact for the Home and Work fixtures.
 pub fn close_attention(current: bool) -> temper_client_protocol_wire::v1::Attention {
     use temper_client_protocol_wire::v1 as w;

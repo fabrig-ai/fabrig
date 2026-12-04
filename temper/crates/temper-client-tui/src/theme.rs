@@ -219,6 +219,7 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option
         StyleLook { label: false, focused_value: Some(Paint::NONE), ..style(look::FIELD, Paint::NONE) },
         style(look::LIST_HEAD, bold),
         style(look::WHY, fore(accent)),
+        style(look::NEED_PATH, fore(accent)),
         StyleLook { described: Some(fore(dim)), ..style(look::OPTION, bold) },
         StyleLook { described: Some(fore(dim)), option_description_indent: Some(5), ..style(look::OFFER, bold) },
         StyleLook { described: Some(fore(dim)), active_name: Some(Paint::NONE), ..style(look::COMMAND, bold) },

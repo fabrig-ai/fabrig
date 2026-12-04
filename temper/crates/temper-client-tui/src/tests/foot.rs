@@ -2318,12 +2318,27 @@ fn a_started_group_notice_uses_the_groups_name() {
     assert!(has(draw(part).tree(), look::SIGNAL, b"Forgejo started"));
 }
 
-const WALK_QUESTION: c::ObjectKey = c::ObjectKey::Question { task: 9, message: 1 };
+const WALK_CHAT: u64 = 9;
+const WALK_CHANGE: u64 = 8;
+const WALK_BUILD: u64 = 7;
+const WALK_MESSAGE: u64 = 1;
+const WALK_QUESTION: c::ObjectKey = c::ObjectKey::Question { task: WALK_CHAT, message: WALK_MESSAGE };
 const WALK_HELD: c::ObjectKey = c::ObjectKey::Escalation(10);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WalkPath {
+    Absent,
+    Judged,
+    Pending,
+}
+
+pub(super) fn walk_root(choices: bool) -> Domain {
+    walk_path_root(choices, WalkPath::Absent)
+}
 
 // Feed the page's public reads, including a primary choice after a non-primary one.
 #[expect(clippy::too_many_lines, reason = "one fixture delivers Home's reads, question, held task and status")]
-pub(super) fn walk_root(choices: bool) -> Domain {
+fn walk_path_root(choices: bool, path: WalkPath) -> Domain {
     use jig_client::Up;
     let mut root = f::signed_out();
     f::event(&mut root, Event::Launchpad);
@@ -2374,11 +2389,21 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                 // The walk reads the launchpad's unfiltered inbox. The same objects are on Home's project watch.
                 let mut rows = List::with_capacity(2);
                 if project.is_none() || project == Some(1) {
-                    for (number, object) in
-                        [(9, c::InboxObject::Question { message: 1 }), (10, c::InboxObject::Escalation { revision: 1 })]
-                    {
+                    for (number, object) in [
+                        (WALK_CHAT, c::InboxObject::Question { message: WALK_MESSAGE }),
+                        (10, c::InboxObject::Escalation { revision: 1 }),
+                    ] {
                         rows.push(c::InboxEntry {
-                            parts: List::with_capacity(0),
+                            parts: if number == WALK_CHAT && path != WalkPath::Absent && project == Some(1) {
+                                use temper_fixtures::client_documents::{dependency_path, need_path};
+                                List::from_boxed(Box::new([need_path(&dependency_path(
+                                    WALK_BUILD,
+                                    WALK_CHANGE,
+                                    WALK_CHAT,
+                                ))]))
+                            } else {
+                                List::with_capacity(0)
+                            },
                             card: Some(c::Card::LeftOff),
                             reply: None,
                             task: c::TaskLink::Stored { number, status: None },
@@ -2481,7 +2506,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Question(Box::new(
                         c::Question {
                             task: chip,
-                            from: None,
+                            from: (path != WalkPath::Absent).then_some(c::Requester::Task(WALK_CHANGE)),
                             message,
                             words: c::DocumentText::complete(c::Text::new(words.into(), 256).unwrap()),
                             since: f::NOW,
@@ -2532,8 +2557,11 @@ pub(super) fn walk_root(choices: bool) -> Domain {
             {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
                 use temper_protocol_reaches::{Class, Kind, Reach, Reason};
+                if path == WalkPath::Pending {
+                    continue;
+                }
                 let reach = Reach {
-                    kind: Kind::Implementation,
+                    kind: if path == WalkPath::Judged { Kind::Dependency } else { Kind::Implementation },
                     class: Class::Ask,
                     reason: Reason::Kind,
                     under: 0,
@@ -2544,11 +2572,19 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                 };
                 let asked = w::Asked {
                     number: 1,
-                    task: 9,
+                    task: WALK_CHAT,
                     at: 0,
                     reach: temper_protocol_reaches::reach_record(&reach),
-                    answered: None,
-                    suggestion: None,
+                    answered: (path == WalkPath::Judged).then_some(w::Answered {
+                        asker: WALK_CHANGE,
+                        question: WALK_MESSAGE,
+                        head: None,
+                    }),
+                    suggestion: if path == WalkPath::Judged {
+                        Some(temper_fixtures::client_documents::dependency_suggestion())
+                    } else {
+                        None
+                    },
                 };
                 let document = w::Decisions {
                     project: 1,
@@ -2924,6 +2960,36 @@ fn a_theme_notice_says_the_choice_and_terminals_word() {
         assert!(foot::read_notes(&root, &tui, &words).lines.is_empty());
         assert!(has(draw(part).tree(), look::SIGNAL, expected));
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test locates the path in the prompt's semantic tree")]
+fn the_walk_draws_the_path_between_question_and_reason() {
+    let root = walk_path_root(true, WalkPath::Judged);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Walk { first: None });
+    let view = draw(foot::read(&root, &tui, &f::words(), f::NOW));
+    let nodes = view.tree().nodes();
+    let path = f::find(
+        view.tree(),
+        Role::Text,
+        "build → change 8 → your chat 9: asks you (dependency); suggests crc32fast".as_bytes(),
+    );
+    assert_eq!(path.styles.as_slice(), &[look::NEED_PATH]);
+    let head = nodes.iter().position(|node| node.styles.as_slice() == [look::LIST_HEAD]).unwrap();
+    let path = nodes.iter().position(|node| node.id == path.id).unwrap();
+    let reason = nodes.iter().position(|node| node.styles.as_slice() == [look::WHY]).unwrap();
+    assert!(head < path && path < reason);
+}
+
+#[test]
+fn the_walk_waits_for_the_chats_judgement_document() {
+    let root = walk_path_root(true, WalkPath::Pending);
+    let words = f::words();
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Walk { first: None });
+    assert!(foot::read(&root, &tui, &words, f::NOW).list.is_none());
+    assert!(foot::read_notes(&root, &tui, &words).lines.is_empty());
 }
 
 #[test]

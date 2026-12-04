@@ -99,6 +99,7 @@ pub(crate) struct Options {
     pub style: Style,
     pub head: Option<Box<[u8]>>,
     pub close_work: Box<[Box<[u8]>]>,
+    pub path: Option<Box<[u8]>>,
     pub why: Option<Box<[u8]>>,
     pub name: Box<[u8]>,
     pub items: Box<[OptionItem]>,
