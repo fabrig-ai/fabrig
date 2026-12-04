@@ -6,8 +6,9 @@ use super::Worker;
 use crate::tests::fixtures;
 use io::kernel::{self, Done, Op};
 use jig_domain_host as hub;
-use jig_domain_link::JobKind;
+use jig_domain_link::{JobKind, OutputEnding, OutputPipe};
 use jig_protocol_worker_link as link;
+use root::ProcessOutput;
 use root::tooling::{Event, Exit, Request};
 use skein_io::{self as io, kernel::Fd};
 use skein_lib::{Time, Token, Writer, stream};
@@ -37,14 +38,26 @@ fn demand(pipe: Token) -> io::Request {
     }
 }
 fn spawned(worker: &mut Worker, owner: Token) {
+    let _begin = spawned_output(worker, owner);
+}
+fn spawned_output(worker: &mut Worker, owner: Token) -> ProcessOutput {
     assert!(worker.accepts(&io::Event::Spawned { owner, child: CHILD, pipes: Box::new([STDOUT, STDERR]) }));
     worker.up(Time::ZERO, io::Event::Spawned { owner, child: CHILD, pipes: Box::new([STDOUT, STDERR]) });
+    let begin = output(worker);
     assert_eq!(event(worker), Event::Spawned { owner: JOB });
     for pipe in [STDOUT, STDERR] {
         assert_eq!(worker.io().pop(), Some(demand(pipe)));
     }
     assert!(worker.io().is_empty());
+    begin
 }
+fn output(worker: &mut Worker) -> ProcessOutput {
+    let root::Event::JobOutput { owner: JOB, event } = worker.events.pop().expect("job output") else {
+        panic!("expected a job output event");
+    };
+    event
+}
+
 fn eof(worker: &mut Worker) {
     for owner in [STDOUT, STDERR] {
         worker.up(Time::ZERO, io::Event::Stream { owner, up: stream::Up::End });
@@ -104,6 +117,7 @@ fn a_jobs_command_gets_exactly_four_environment_variables_and_its_own_group() {
     );
     worker.up(Time::ZERO, io::Event::Exited { owner, exit: kernel::Exit::Signal(9) });
     eof(worker);
+    assert_eq!(output(worker), ProcessOutput::Ended { ending: OutputEnding::Cancelled, wall: skein_lib::Wall::EPOCH });
     assert_eq!(event(worker), Event::Exited { owner: JOB, exit: Exit::Signal, tail: Box::new([]) });
     released(worker, owner);
 }
@@ -390,6 +404,55 @@ fn a_stop_before_spawn_waits_for_the_spawn_and_release() {
         );
         released(worker, owner);
     }
+}
+
+#[test]
+fn output_keeps_the_signal_the_worker_did_not_send() {
+    let mut stand = fixtures::started_worker();
+    let worker = &mut stand.worker;
+    let (owner, _) = launch(worker);
+    spawned(worker, owner);
+    worker.up(Time::ZERO, io::Event::Exited { owner, exit: kernel::Exit::Signal(15) });
+    assert!(worker.events.is_empty(), "the pipes have not drained");
+    eof(worker);
+    assert_eq!(
+        output(worker),
+        ProcessOutput::Ended { ending: OutputEnding::Signalled { signal: 15 }, wall: skein_lib::Wall::EPOCH }
+    );
+}
+
+#[test]
+fn a_failed_wait_drains_the_pipes_without_an_exit_status() {
+    const ERR: &[u8] = b"stderr: ";
+    const OUT: &[u8] = b"stdout";
+    let mut stand = fixtures::started_worker();
+    let worker = &mut stand.worker;
+    let (owner, _) = launch(worker);
+    assert_eq!(
+        spawned_output(worker, owner),
+        ProcessOutput::Began { label: b"command `prepare`".as_slice().into(), wall: skein_lib::Wall::EPOCH }
+    );
+    worker.up(Time::ZERO, io::Event::Stream { owner: STDERR, up: stream::Up::Bytes(ERR.into()) });
+    assert_eq!(worker.io().pop(), Some(demand(STDERR)));
+    assert_eq!(output(worker), ProcessOutput::Read { pipe: OutputPipe::Stderr, bytes: ERR.into(), at: Time::ZERO });
+    worker.up(Time::ZERO, io::Event::Failed { owner, error: io::Error::Other });
+    assert!(worker.events.is_empty(), "a wait failure cannot cut the output pipes short");
+    worker.up(Time::ZERO, io::Event::Stream { owner: STDOUT, up: stream::Up::Bytes(OUT.into()) });
+    assert_eq!(worker.io().pop(), Some(demand(STDOUT)));
+    assert_eq!(output(worker), ProcessOutput::Read { pipe: OutputPipe::Stdout, bytes: OUT.into(), at: Time::ZERO });
+    eof(worker);
+    assert_eq!(output(worker), ProcessOutput::EndUnobserved);
+    assert_eq!(
+        event(worker),
+        Event::Exited {
+            owner: JOB,
+            exit: Exit::Signal,
+            tail: b"stderr: spawn command /worker/workspaces/7/home/tool in /worker/workspaces/7 failed: Other"
+                .as_slice()
+                .into(),
+        }
+    );
+    released(worker, owner);
 }
 
 /// temper/docs/design/protocol/tooling.md, 2: a spawn failure has one Exited and one Gone, after io closes it.

@@ -27,6 +27,7 @@ pub(crate) fn request(
     out.push(Request::PreMerge {
         job: PreMergeJob {
             hold,
+            owner: workspace.run,
             run: hosting.run,
             attempt: hosting.attempt,
             ceiling: job.ceiling,

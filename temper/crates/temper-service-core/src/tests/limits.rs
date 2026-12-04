@@ -176,6 +176,49 @@ fn reds_wait_is_stock_in_both_profiles_and_outside_its_range_names_the_override(
     }
 }
 
+// temper/docs/design/domain/worker/output.md, 7.
+const HEAD_MAX: u64 = 1_073_741_824;
+const TAIL_MAX: u64 = 67_108_864;
+const FLUSH_MIN: u64 = 100;
+const FLUSH_MAX: u64 = 60_000;
+
+#[test]
+fn shared_output_overrides_take_both_range_endpoints() {
+    for (name, value) in [
+        ("output.head_bytes", 0),
+        ("output.head_bytes", HEAD_MAX),
+        ("output.tail_bytes", 0),
+        ("output.tail_bytes", TAIL_MAX),
+        ("output.flush_ms", FLUSH_MIN),
+        ("output.flush_ms", FLUSH_MAX),
+    ] {
+        let mut shared = limits::stock();
+        limits::apply(&mut shared, name.as_bytes(), value).unwrap();
+        let mut published = None;
+        for (figure, amount) in &limits::list(&shared) {
+            if *figure == name {
+                published = Some(*amount);
+            }
+        }
+        assert_eq!(published, Some(value), "{name}");
+    }
+}
+
+#[test]
+fn shared_output_overrides_refuse_values_just_outside_the_range() {
+    let stock = limits::stock();
+    for (name, value) in [
+        ("output.head_bytes", HEAD_MAX + 1),
+        ("output.tail_bytes", TAIL_MAX + 1),
+        ("output.flush_ms", FLUSH_MIN - 1),
+        ("output.flush_ms", FLUSH_MAX + 1),
+    ] {
+        let mut shared = stock;
+        assert_eq!(limits::apply(&mut shared, name.as_bytes(), value), Err(Refused::Range), "{name} {value}");
+        assert_eq!(shared, stock);
+    }
+}
+
 #[test]
 fn rerun_processes_is_stock_and_accepts_its_endpoints_but_names_seventeen() {
     use crate::startup::{

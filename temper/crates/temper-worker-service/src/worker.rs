@@ -487,11 +487,15 @@ impl Worker {
             }
         }
     }
-    pub fn up(&mut self, now: Time, mut event: io::Event) {
+    pub fn up(&mut self, now: Time, event: io::Event) {
+        self.up_at(now, self.env.wall, event);
+    }
+
+    pub(crate) fn up_at(&mut self, now: Time, wall: Wall, mut event: io::Event) {
         if let Some(owner) = event.owner()
             && self.jobs.accepts(owner)
         {
-            self.job_up(event);
+            self.job_up((now, wall), event);
             return;
         }
         if self.git.component.accepts(&event) {

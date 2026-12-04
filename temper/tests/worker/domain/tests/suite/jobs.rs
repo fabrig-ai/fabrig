@@ -84,6 +84,10 @@ fn a_cancelled_job_is_killed_and_answered_once_its_processes_are_gone() {
     let report = run(5, Case::Cancelled).expect("world checks");
     assert_eq!(report.kills, 1);
     assert_eq!(report.pushes, 0);
+    let Some(jig_domain_link::OutputPart::End(end)) = report.output.last().map(|record| &record.part) else {
+        panic!("the cancelled process has an ending");
+    };
+    assert_eq!(end.ending, jig_domain_link::OutputEnding::Cancelled);
 }
 
 /// temper/docs/design/domain/worker/jobs.md.

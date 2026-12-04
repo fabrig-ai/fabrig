@@ -394,6 +394,14 @@ fn run(case: Case<'_>) -> Report {
                     let done = script.git(op);
                     root::step(&mut worker.root, &worker.env, root::Event::Done { owner, done }, &mut out);
                 }
+                root::Request::Link(hub::LinkUp::Output { run, attempt, output }) => {
+                    root::step(
+                        &mut worker.root,
+                        &worker.env,
+                        root::Event::Link(hub::LinkDown::OutputKept { run, attempt, output: output.number }),
+                        &mut out,
+                    );
+                }
                 other => worker.route(other),
             }
         } else if let Some(event) = worker.events.pop() {

@@ -45,6 +45,7 @@ pub fn is_new_work(event: &Event) -> bool {
         | Event::Resend { .. }
         | Event::RelayCancelled { .. }
         | Event::Job { .. }
+        | Event::JobOutput { .. }
         | Event::PreMerge { .. }
         | Event::Process(_)
         | Event::Live { .. }
@@ -105,6 +106,7 @@ pub fn passes(event: &Event) -> bool {
         | Event::Lost
         | Event::GracePassed
         | Event::Job { .. }
+        | Event::JobOutput { .. }
         | Event::PreMerge { .. }
         | Event::Process(_)
         | Event::Live { .. }

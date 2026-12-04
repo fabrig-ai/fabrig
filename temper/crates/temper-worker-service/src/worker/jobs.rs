@@ -6,9 +6,11 @@ mod hooks;
 mod pre_merge;
 use super::Worker;
 use alloc::boxed::Box;
+use jig_domain_link::{OutputEnding, OutputPipe};
+use root::ProcessOutput;
 use root::tooling::{Event, Exit, Hooks, Request, cut_text, hook_failure, tail_after_line};
 use skein_io as io;
-use skein_lib::{Decimal, Duration, List, Map, Queue, Time, Token, Writer, stream};
+use skein_lib::{Decimal, Duration, List, Map, Queue, Time, Token, Wall, Writer, stream};
 use temper_service_core::limits::HOOK_TIME;
 use temper_worker_domain as root;
 use temper_worker_protocol_git::ring::ByteRing;
@@ -30,12 +32,20 @@ struct Process {
     ended: [bool; 2],
     exit: Option<Exit>,
     signal: Option<u32>,
+    observed: Option<Observed>,
+    output_owner: Token,
+    label: Box<[u8]>,
     told: bool,
     killed: Option<io::kernel::Reason>,
     aborted: bool,
     check: bool,
     tail: ByteRing,
     setup: Box<[u8]>,
+}
+#[derive(Debug)]
+enum Observed {
+    Exit(io::kernel::Exit),
+    WaitFailed,
 }
 #[derive(Debug)]
 struct Timeout {
@@ -219,7 +229,11 @@ impl Worker {
         let token = self.next_owner();
         let tail = self.env.limits.tooling.tail_bytes;
         let tail = if check { tail.min(self.payload.diagnostic_output) } else { tail };
+        let (output_owner, member) = self.pre_merge_output(owner).unwrap_or((owner, None));
+        let label = process_label(&self.path, &spawn, check, member);
         let mut process = Process::new(owner, deadline, tail, &self.path, &spawn);
+        process.output_owner = output_owner;
+        process.label = label;
         process.time = time;
         process.check = check;
         self.jobs.processes.insert(token, process).expect("root bounds jobs");
@@ -324,7 +338,7 @@ impl Worker {
         }
         Ok(())
     }
-    pub(super) fn job_up(&mut self, event: io::Event) {
+    pub(super) fn job_up(&mut self, clock: (Time, Wall), event: io::Event) {
         let owner = event.owner().expect("job io owner");
         let mut found = None;
         for (token, process) in &self.jobs.processes {
@@ -343,17 +357,20 @@ impl Worker {
         let owner = process.owner;
         if self.jobs.pre_merges.contains_key(&owner) {
             let mut events = Queue::uncapped();
-            let gone = process.up(token, event, most, &mut self.io, &mut events);
+            let gone = process.up(clock, token, event, most, &mut self.io, &mut events);
             let signal = process.signal;
             if gone {
                 drop(self.jobs.processes.remove(&token));
             }
             for _ in 0..events.len() {
                 let event = events.pop().expect("each process event is drained once");
-                let root::Event::Job { event, .. } = event else { unreachable!("process produces job events") };
-                self.pre_merge_event(owner, event, signal);
+                if let root::Event::Job { event, .. } = event {
+                    self.pre_merge_event(owner, event, signal);
+                } else {
+                    self.events.push(event);
+                }
             }
-        } else if process.up(token, event, most, &mut self.io, &mut self.events) {
+        } else if process.up(clock, token, event, most, &mut self.io, &mut self.events) {
             drop(self.jobs.processes.remove(&token));
         }
     }
@@ -434,6 +451,29 @@ fn job_hook<'a>(program: &'a [u8], directory: &[u8], check: bool) -> Option<&'a 
     let (_, hook) = root::tooling::hook_path(command)?;
     Some(hook)
 }
+fn process_label(root: &[u8], spawn: &io::kernel::Spawn, check: bool, member: Option<u32>) -> Box<[u8]> {
+    let verb = spawn.args.first();
+    let hook_verb = if let Some(verb) = verb {
+        verb.as_ref() == b"pre-merge" || verb.as_ref() == b"merge" || verb.as_ref() == b"close"
+    } else {
+        false
+    };
+    if (check || hook_verb)
+        && let Some(program) = spawn.program.strip_prefix(root)
+        && let Some(program) = program.strip_prefix(b"/")
+        && let Some(hook) = job_hook(program, &spawn.dir, check)
+    {
+        let label = root::tooling::hook_label(hook);
+        if let Some(member) = member {
+            let number = Decimal::of(u64::from(member));
+            return joined(&[&label, b", member ", number.as_bytes()]);
+        }
+        label
+    } else {
+        let verb = verb.expect("a project command has a verb");
+        joined(&[b"command `", verb, b"`"])
+    }
+}
 fn relative(path: &[u8], bound: u32) -> bool {
     if path.is_empty()
         || path.starts_with(b"/")
@@ -475,6 +515,9 @@ impl Process {
             ended: [false; 2],
             exit: None,
             signal: None,
+            observed: None,
+            output_owner: owner,
+            label: Box::new([]),
             told: false,
             killed: None,
             aborted: false,
@@ -528,6 +571,7 @@ impl Process {
     }
     fn up(
         &mut self,
+        (now, wall): (Time, Wall),
         token: Token,
         event: io::Event,
         most: u32,
@@ -536,27 +580,10 @@ impl Process {
     ) -> bool {
         match event {
             io::Event::Spawned { child, pipes, .. } => {
-                assert_eq!(pipes.len(), 2, "job output pipes");
-                self.child = Some(child);
-                self.pipes = [pipes.first().copied(), pipes.get(1).copied()];
-                above(events, self.owner, Event::Spawned { owner: self.owner });
-                if let Some(reason) = self.killed {
-                    io.push(io::Request::Signal {
-                        child,
-                        signal: io::kernel::Signal::Kill,
-                        to: io::kernel::Target::Group,
-                        reason,
-                    });
-                }
-                if self.aborted {
-                    self.close_aborted(io);
-                } else {
-                    for pipe in &pipes {
-                        Self::demand(*pipe, io);
-                    }
-                }
+                self.spawned(child, &pipes, wall, io, events);
             }
             io::Event::Exited { exit, .. } => {
+                self.observed = Some(Observed::Exit(exit));
                 if self.exit.is_none() {
                     self.exit = Some(match exit {
                         io::kernel::Exit::Code(code) => Exit::Code(code),
@@ -576,6 +603,8 @@ impl Process {
                         }
                         if !self.aborted {
                             Self::demand(owner, io);
+                            let pipe = if index == 0 { OutputPipe::Stdout } else { OutputPipe::Stderr };
+                            self.output(events, ProcessOutput::Read { pipe, bytes, at: now });
                         }
                     }
                     stream::Up::End | stream::Up::Failed(_) => {
@@ -591,6 +620,9 @@ impl Process {
                 return true;
             }
             io::Event::Failed { error, .. } => {
+                if self.child.is_some() {
+                    self.observed = Some(Observed::WaitFailed);
+                }
                 self.tail.write(&self.setup);
                 self.tail.write(b" failed: ");
                 self.tail.write(match error {
@@ -618,13 +650,82 @@ impl Process {
             | io::Event::Shutdown { .. }
             | io::Event::Closed { .. } => {}
         }
-        if self.exit.is_some() && self.ended == [true; 2] && !self.told {
-            self.tell(most, events);
-            if let Some(child) = self.child {
-                io.push(io::Request::Close { entity: child });
+        if self.ended == [true; 2] {
+            self.end_output(wall, events);
+            if self.exit.is_some() && !self.told {
+                self.tell(most, events);
+                if let Some(child) = self.child {
+                    io.push(io::Request::Close { entity: child });
+                }
             }
         }
         false
+    }
+    fn spawned(
+        &mut self,
+        child: Token,
+        pipes: &[Token],
+        wall: Wall,
+        io: &mut Queue<io::Request>,
+        events: &mut Queue<root::Event>,
+    ) {
+        assert_eq!(pipes.len(), 2, "job output pipes");
+        self.child = Some(child);
+        self.pipes = [pipes.first().copied(), pipes.get(1).copied()];
+        if !self.aborted {
+            let label = core::mem::replace(&mut self.label, Box::new([]));
+            self.output(events, ProcessOutput::Began { label, wall });
+        }
+        above(events, self.owner, Event::Spawned { owner: self.owner });
+        if let Some(reason) = self.killed {
+            io.push(io::Request::Signal {
+                child,
+                signal: io::kernel::Signal::Kill,
+                to: io::kernel::Target::Group,
+                reason,
+            });
+        }
+        if self.aborted {
+            self.close_aborted(io);
+        } else {
+            for pipe in pipes {
+                Self::demand(*pipe, io);
+            }
+        }
+    }
+    fn end_output(&mut self, wall: Wall, events: &mut Queue<root::Event>) {
+        let exit = match self.observed.take() {
+            None => return,
+            Some(Observed::WaitFailed) => {
+                if !self.aborted {
+                    self.output(events, ProcessOutput::EndUnobserved);
+                }
+                return;
+            }
+            Some(Observed::Exit(exit)) => exit,
+        };
+        if !self.aborted {
+            let ending = match self.killed {
+                Some(io::kernel::Reason::Deadline) => OutputEnding::Deadline,
+                Some(io::kernel::Reason::Cancelled) => OutputEnding::Cancelled,
+                Some(
+                    io::kernel::Reason::Closed
+                    | io::kernel::Reason::Unknown
+                    | io::kernel::Reason::Asked
+                    | io::kernel::Reason::Grace,
+                )
+                | None => match exit {
+                    io::kernel::Exit::Code(code) => OutputEnding::Exited { code },
+                    io::kernel::Exit::Signal(signal) => {
+                        OutputEnding::Signalled { signal: u8::try_from(signal).expect("a process signal fits in u8") }
+                    }
+                },
+            };
+            self.output(events, ProcessOutput::Ended { ending, wall });
+        }
+    }
+    fn output(&self, events: &mut Queue<root::Event>, event: ProcessOutput) {
+        events.push(root::Event::JobOutput { owner: self.output_owner, event });
     }
     fn tell(&mut self, most: u32, events: &mut Queue<root::Event>) {
         if self.told {

@@ -62,9 +62,12 @@ pub(crate) fn take_spawn(worker: &mut Worker) -> (Token, kernel::Spawn) {
 }
 
 pub fn event(worker: &mut Worker) -> Event {
-    let root::Event::Job { owner, event } = worker.events().pop().expect("job terminal") else {
-        unreachable!("job terminal")
-    };
-    assert_eq!(owner, JOB, "terminal belongs to the fixture job");
-    event
+    loop {
+        let next = worker.events().pop().expect("job terminal");
+        if let root::Event::Job { owner, event } = next {
+            assert_eq!(owner, JOB, "terminal belongs to the fixture job");
+            return event;
+        }
+        let root::Event::JobOutput { owner: JOB, .. } = next else { unreachable!("{next:?}") };
+    }
 }

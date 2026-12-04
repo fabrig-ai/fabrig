@@ -87,7 +87,8 @@ alone, and the box and the tests the composition (`binaries.md`, 1 and
     shared parts;
   - the opening refusal, `Refusal` (`Peer`, `Terms`, `Malformed`);
   - the shared limits: the checkout's and the git component's envelopes
-    (`Checkout`, `GitComponent`), the tooling's and jobs' bounds, a
+    (`Checkout`, `GitComponent`), a job's output's bounds (`Output`,
+    `../domain/worker/output.md`, 7), the tooling's and jobs' bounds, a
     grant's sizing (`SOURCE_NAME_BYTES`, `grant_bytes`,
     `token_credential_bytes`), and the peer envelope, the three scalars
     a worker needs of its engine's limits: the forges' count, the

@@ -10,6 +10,8 @@ pub struct Limits {
     pub file_bytes: u32,
     /// Error output retained as detail: `tooling_log_bytes`.
     pub tail_bytes: u32,
+    /// Both pipes kept separately from the detail tail.
+    pub output: crate::OutputBounds,
     /// The longest command path, job directory or generated file path.
     pub path_bytes: u32,
     /// Jobs in flight at once.
@@ -23,6 +25,8 @@ pub struct Limits {
 pub fn valid(limits: &Limits) -> bool {
     limits.file_bytes != 0
         && limits.tail_bytes != 0
+        && limits.output.chunk_bytes != 0
+        && limits.output.flush != skein_lib::Duration::ZERO
         && limits.path_bytes != 0
         && limits.jobs != 0
         && !limits.path.is_empty()
