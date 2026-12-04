@@ -13,6 +13,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
 | 5, finish | an accepted offer's commit checked by the tree's finish hook, and pushed (`../copies/offers.md`, 4) | whether to run the hook and whether to push | passed, refused, changed or stale |
 | 6, head | a prepared landing's head: its source's tip with `.goal/` as the base holds it (`../forge/goal-plan.md`, 4) | the goal, the source's tip and the base's tip | none |
 | 7, write | a change written from a batch of ways: the batch's files laid over its landing branch's tip (`../forge/change/written.md`, 5) | the commit's message and the files, each a path and its text | none |
+| 8, publish ways | the batch's files over the pinned home landing tip, created at one new branch outside the managed prefix (`../forge/change/written.md`, 4) | the write request of kind 7; the scoped workspace names the pinned base and the absent target | the commit published, or a definite name collision; an uncertain write is reconciled, not retried as a collision |
 
 ## 1. Job declarations, commands and delivery
 
@@ -22,7 +23,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   declares each with the worker's limits for jobs: its spec's and
   result's bytes and its longest deadline. Prepare and key are the first
   two, by the table, merge the third, close the fourth, finish the
-  fifth, head the sixth and write the seventh; a worker
+  fifth, head the sixth and write the seventh, publish ways the eighth; a worker
   declares a kind only once it is built, and none before. A kind's
   meaning to a worker is fixed by its number: a change of it is a new
   kind, so a job is never placed on a worker of a build that reads it

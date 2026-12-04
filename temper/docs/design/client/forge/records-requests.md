@@ -236,7 +236,9 @@ This document holds the forge's request records, split from [`records.md`](recor
   (`../../domain/forge/change/written.md`, 2): `batch`, the read's
   `WaysBatchRead` whole (`records.md`, 13), so that what a page drew is
   what it sends. Its outcomes: *opened*, `opened`, `Opened`, its `task`,
-  the admitted change; *ways refused*, `ways_refused`, appended after the
+  the admitted change; *ways pushed*, `ways_pushed`, its `branch` (up
+  to 1,024 bytes) and `commit` (the forge's commit), the confirmed result
+  of a branch-only write (`../../domain/forge/change/written.md`, 4); *ways refused*, `ways_refused`, appended after the
   family's last, `WaysRefused`: `faults`, at most 16, each at most 1,024
   bytes, written as the read's are, and `past`, u32, how many the
   judgement counted past them; the family's `core_refused`; or
