@@ -2,6 +2,8 @@
 
 2026-11-29. Where the tree's code lags or departs from [repairs.md](repairs.md).
 
+- **Not yet:** 1: a goal's close-check repair has no reason of its own in what needs attention [in flight: change 33319].
+
 
 
 

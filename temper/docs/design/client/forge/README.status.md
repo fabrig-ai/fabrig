@@ -2,6 +2,8 @@
 
 2026-11-26. Where temper's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 5.1: the panel's wording treats a runner fault, a red that stands and a refused close as generic failure [in flight: change 33309].
+
 
 
 
