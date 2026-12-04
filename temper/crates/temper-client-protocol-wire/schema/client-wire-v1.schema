@@ -318,7 +318,8 @@ record WayRow { name: text 32 headline: text 120 line: option text 480 exit: opt
 enum GalleryKind { way, defaults, floor, grant }
 record GalleryRow { name: text 32 kind: GalleryKind line: text 256 needs: option text 256 files: list 8 text 256 path: option BranchPath }
 record WaysWriting { task: u64 title: bytes 256 }
-versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false }
+record WrittenDefault { key: option text 32 = none }
+versioned record WaysPanel { project: u32 dropped ways: list 4 StockWay = [] dropped current: option u32 = none own: BranchPath dropped words: option ProjectWords = none rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] writing: option WaysWriting = none own_ways: bool = false written_default: option WrittenDefault = none }
 # A view, read when shown (client/forge/records.md and client/pages/chat/conversation.md, 3).
 record ViewRead { project: u32 address: text 512 }
 record WayView { name: text 64 line: text 256 path: BranchPath current: bool }

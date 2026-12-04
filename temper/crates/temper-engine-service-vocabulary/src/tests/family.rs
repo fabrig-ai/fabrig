@@ -3562,6 +3562,7 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         gallery: Box::default(),
         writing: None,
         own_ways: false,
+        written_default: None,
     }
 }
 
@@ -4067,6 +4068,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         gallery,
         writing: Some(ways::WaysWriting { task: u64::MAX, title: repeated(b't', w::CEILINGS.ways_writing_title) }),
         own_ways: true,
+        written_default: None,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();

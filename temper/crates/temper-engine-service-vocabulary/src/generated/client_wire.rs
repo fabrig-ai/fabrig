@@ -1947,8 +1947,22 @@ pub fn ways_writing_to_record(value: &temper_engine_domain::ways::WaysWriting) -
     }
 }
 
+#[must_use]
+pub fn written_default_to_record(value: &temper_engine_domain::ways::WrittenDefault) -> temper_client_protocol_wire::v1::WrittenDefault {
+    let temper_engine_domain::ways::WrittenDefault { key: field_000000 } = value;
+    temper_client_protocol_wire::v1::WrittenDefault {
+        key: match field_000000 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008, written_default: field_000009 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         own: branch_path_to_record(field_000001)?,
@@ -1991,7 +2005,14 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             }
             None => None,
         },
-        own_ways: *field_000008
+        own_ways: *field_000008,
+        written_default: match field_000009 {
+            Some(item) => {
+                let converted = written_default_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

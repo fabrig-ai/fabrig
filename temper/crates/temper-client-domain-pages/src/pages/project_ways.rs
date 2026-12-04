@@ -7,6 +7,15 @@ use skein_lib::Queue;
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+mod edit;
+pub use edit::{Draft, Edit, Preview};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Act {
+    MoveEarlier { name: Box<[u8]> },
+    Save { preview: Handle },
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum State {
     Loading,
@@ -20,6 +29,8 @@ pub struct ProjectWays {
     handle: Option<Handle>,
     state: State,
     open: Option<u32>,
+    edit: Edit,
+    editable_watch: bool,
 }
 
 #[must_use]
@@ -35,7 +46,8 @@ pub fn watch(project: u32, limits: &Limits) -> Option<Watchable> {
 }
 impl ProjectWays {
     pub(crate) fn new(project: u32, next: &mut u64, limits: Limits, out: &mut Queue<Request>) -> Self {
-        let mut page = Self { project, handle: None, state: State::Ended, open: None };
+        let mut page =
+            Self { project, handle: None, state: State::Ended, open: None, edit: Edit::Clean, editable_watch: false };
         if let Some(subject) = watch(project, &limits) {
             let handle = Handle { asker: Owner::Pages.asker(), number: *next };
             *next = next.checked_add(1).expect("page handles fit");
@@ -45,9 +57,38 @@ impl ProjectWays {
         }
         page
     }
-    pub(crate) fn leave(&self, out: &mut Queue<Request>) {
+    pub(crate) fn leave(&mut self, out: &mut Queue<Request>) {
+        self.leave_settings(out);
         if let Some(handle) = self.handle {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
+        }
+    }
+    pub(crate) fn leave_settings(&mut self, out: &mut Queue<Request>) {
+        self.edit.leave(out);
+    }
+    #[must_use]
+    pub const fn edit(&self) -> &Edit {
+        &self.edit
+    }
+    #[must_use]
+    pub fn offered(&self) -> &[w::WayRow] {
+        if let Some(panel) = self.panel() { panel.offered.as_slice() } else { &[] }
+    }
+    #[must_use]
+    pub fn can_edit_order(&self) -> bool {
+        if let Some(panel) = self.panel() { self.editable_watch && edit::can_edit(panel) } else { false }
+    }
+    pub(crate) fn act(&mut self, act: Act, next: &mut u64, serial: &mut u64, limits: Limits, out: &mut Queue<Request>) {
+        if !self.editable_watch {
+            return;
+        }
+        let State::Shown(panel) = &self.state else { return };
+        if !edit::can_edit(panel) {
+            return;
+        }
+        match act {
+            Act::MoveEarlier { name } => self.edit.move_earlier(panel, &name, next, limits, out),
+            Act::Save { preview } => self.edit.save(preview, serial, limits, out),
         }
     }
     #[must_use]
@@ -71,7 +112,15 @@ impl ProjectWays {
             }
         }
     }
-    fn show(&mut self, panel: w::WaysPanel) {
+    fn show(&mut self, panel: w::WaysPanel, out: &mut Queue<Request>) {
+        if let Some(old) = self.panel()
+            && (!edit::can_edit(&panel)
+                || old.written_default != panel.written_default
+                || !edit::same_offers(&old.offered, &panel.offered))
+        {
+            self.edit.discard_draft(out);
+        }
+        self.editable_watch = true;
         if let Some(old) = self.path()
             && !same_stops(old, &panel.own)
         {
@@ -98,10 +147,17 @@ impl ProjectWays {
         }
     }
     pub(crate) fn told(&mut self, told: &Told, client: &Client, limits: Limits, out: &mut Queue<Request>) -> bool {
+        if self.edit.told(told, client, limits) {
+            return true;
+        }
         match told {
             Told::Changed { handle } if Some(*handle) == self.handle => {
                 let panel = match client.document(*handle) {
-                    Some(document) if document.too_large.is_some() => return true,
+                    Some(document) if document.too_large.is_some() => {
+                        self.editable_watch = false;
+                        self.edit.discard_draft(out);
+                        return true;
+                    }
                     Some(document) => match document.state {
                         jig_client::State::Ended => None,
                         jig_client::State::Opening | jig_client::State::Behind => return true,
@@ -115,7 +171,7 @@ impl ProjectWays {
                 };
                 match panel {
                     Some(panel) if panel.project == self.project => {
-                        self.show(panel);
+                        self.show(panel, out);
                     }
                     Some(_) | None => self.end(out),
                 }
@@ -137,8 +193,11 @@ impl ProjectWays {
         }
     }
     fn end(&mut self, out: &mut Queue<Request>) {
-        self.leave(out);
-        self.handle = None;
+        self.editable_watch = false;
+        self.edit.discard_draft(out);
+        if let Some(handle) = self.handle.take() {
+            out.push(Request::Client(jig_client::Event::Unwatch { handle }));
+        }
         self.state = State::Ended;
         self.open = None;
     }

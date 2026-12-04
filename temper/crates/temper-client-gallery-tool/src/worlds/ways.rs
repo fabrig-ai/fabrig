@@ -105,6 +105,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
         gallery: List::with_capacity(0),
         writing: None,
         own_ways: false,
+        written_default: None,
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },

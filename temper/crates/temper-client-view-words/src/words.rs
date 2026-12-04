@@ -2434,6 +2434,16 @@ pub enum Word {
     PartTooLarge,
     PartTooLargeDetails,
     PartTooLargeReason,
+    WaysOffered,
+    WaysMoveEarlier,
+    WaysPreviewing,
+    WaysPreviewUnavailable,
+    WaysSaving,
+    WaysReviewChange,
+    WaysPushed,
+    WaysSaveRefused,
+    WaysSaveUnconfirmed,
+    WaysMoreFaults,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2518,7 +2528,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3091;
+const PHRASES: u32 = 3101;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2552,10 +2562,10 @@ const PHRASES: u32 = 3091;
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
-const SEGMENTS: u32 = 5828;
+const SEGMENTS: u32 = 5848;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 72025;
-const ALL: [Word; 2332] = [
+const ENGLISH_BYTES: u32 = 72339;
+const ALL: [Word; 2342] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -4888,6 +4898,16 @@ const ALL: [Word; 2332] = [
     Word::PartTooLarge,
     Word::PartTooLargeDetails,
     Word::PartTooLargeReason,
+    Word::WaysOffered,
+    Word::WaysMoveEarlier,
+    Word::WaysPreviewing,
+    Word::WaysPreviewUnavailable,
+    Word::WaysSaving,
+    Word::WaysReviewChange,
+    Word::WaysPushed,
+    Word::WaysSaveRefused,
+    Word::WaysSaveUnconfirmed,
+    Word::WaysMoreFaults,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -7264,6 +7284,16 @@ impl Word {
             Self::PartTooLarge => 4541,
             Self::PartTooLargeDetails => 4542,
             Self::PartTooLargeReason => 4543,
+            Self::WaysOffered => 4544,
+            Self::WaysMoveEarlier => 4545,
+            Self::WaysPreviewing => 4546,
+            Self::WaysPreviewUnavailable => 4547,
+            Self::WaysSaving => 4548,
+            Self::WaysReviewChange => 4549,
+            Self::WaysPushed => 4550,
+            Self::WaysSaveRefused => 4551,
+            Self::WaysSaveUnconfirmed => 4552,
+            Self::WaysMoreFaults => 4553,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -7333,6 +7363,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     // The field is a schema path, not limited by the client's display-name setting.
     if word == Word::PartTooLargeReason && kind == HoleKind::Name {
         return Ok(joined.max(256));
+    }
+    // A branch is a byte name on the wire and may need UTF-8 replacement when drawn.
+    if word == Word::WaysPushed && kind == HoleKind::Name {
+        return Ok(joined.max(temper_client_protocol_wire::v1::CEILINGS.ways_pushed_branch.saturating_mul(3)));
     }
     // The failed end's diagnostic has its own wire bound (jig/docs/design/protocol/client/wire.md, 1).
     if word == Word::RunEndedUnreadableWhy && kind == HoleKind::Name {
@@ -8720,6 +8754,19 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PartTooLarge => (&[b"This couldn't be shown: it's too large to read."], &[]),
         Word::PartTooLargeDetails => (&[b"Details"], &[]),
         Word::PartTooLargeReason => (&[b"", b": ", b" passes its bound of ", b"."], &[Name, Name, Number]),
+        Word::WaysOffered => (&[b"Offered ways"], &[]),
+        Word::WaysMoveEarlier => (&[b"Move ", b" earlier"], &[Name]),
+        Word::WaysPreviewing => (&[b"Checking the order\xe2\x80\xa6"], &[]),
+        Word::WaysPreviewUnavailable => (&[b"The order couldn't be previewed."], &[]),
+        Word::WaysSaving => (&[b"Saving ways\xe2\x80\xa6"], &[]),
+        Word::WaysReviewChange => (&[b"Review the change"], &[]),
+        Word::WaysPushed => (
+            &[b"Pushed to ", b". ", b" offers no way that lands code you hand in: land it with temper ctl work start --from ", b" --way NAME once one is offered, or on your forge"],
+            &[Name, Name, Name],
+        ),
+        Word::WaysSaveRefused => (&[b"The ways weren't saved."], &[]),
+        Word::WaysSaveUnconfirmed => (&[b"Save wasn't confirmed."], &[]),
+        Word::WaysMoreFaults => (&[b"More faults: ", b""], &[Number]),
         Word::NeedsDecidedOne => (&[b"One was decided for you."], &[]),
         Word::NeedsAllowed => (&[b"Allowed: "], &[]),
         Word::NeedsDecidedLifetime => (&[b"for 24 hours, then in each task's history"], &[]),

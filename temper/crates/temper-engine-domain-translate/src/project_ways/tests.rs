@@ -1,4 +1,4 @@
-use super::{forge, gallery as rows, read_card_lines, way_row, ways};
+use super::{draw_catalogue, forge, gallery as rows, offers::Catalog, read_card_lines, way_row, ways};
 use skein_lib::List;
 use temper_engine_domain_forge::{CopyExitKind, CopyExitTake};
 use temper_protocol_ways::{GalleryEntry, GalleryKind, Way, gallery, read_way, read_ways_toml, stock_ways_toml};
@@ -31,6 +31,44 @@ fn inputs() -> ways::Inputs {
         agents: Box::default(),
         card_charters: ways::CardCharters::empty(),
     }
+}
+
+#[test]
+fn an_offer_projects_the_catalogues_written_default() {
+    const PROJECT: u32 = 1;
+    const HOME: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 2 };
+    const REVISION: u64 = 3;
+    const CHANGE: &[u8] = b"change";
+    const GOAL: &[u8] = b"goal";
+    let mut files = List::with_capacity(2);
+    for name in [CHANGE, GOAL] {
+        let file = entry(name).files.first().unwrap();
+        files.push(forge::DotTemperFile { path: file.path.into(), bytes: file.text.into() }).unwrap();
+    }
+    let home = forge::DotTemperRevision {
+        project: PROJECT,
+        number: REVISION,
+        home: HOME,
+        commit: Some([1; 32]),
+        method: true,
+        files: files.into_boxed(),
+        observed: REVISION,
+        refused: None,
+    };
+    for (keys, want) in [
+        (b"offer = ['change', 'goal']\ndefault = 'goal'\n".as_slice(), Some(Box::from(GOAL))),
+        (b"offer = ['change', 'goal']\n".as_slice(), None),
+    ] {
+        let catalog =
+            Catalog::Own { ways: Box::new(read_ways_toml(keys).unwrap()), row: &home, source: Box::default() };
+        let (offered, default) = draw_catalogue(Some(&catalog), None, &inputs());
+        let [first, second] = offered.as_ref() else { panic!("expected two offered ways") };
+        assert_eq!((first.name.as_ref(), second.name.as_ref()), (CHANGE, GOAL));
+        assert_eq!(default, Some(ways::WrittenDefault { key: want }));
+    }
+    let (offered, default) = draw_catalogue(None, None, &inputs());
+    assert!(offered.is_empty());
+    assert_eq!(default, None);
 }
 
 #[test]

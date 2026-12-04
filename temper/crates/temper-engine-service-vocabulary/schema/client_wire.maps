@@ -238,6 +238,7 @@ record WayRow = ways::WayRow { takes slice, faults slice }
 enum GalleryKind = ways::GalleryKind
 record GalleryRow = ways::GalleryRow { files slice }
 record WaysWriting = ways::WaysWriting
+record WrittenDefault = ways::WrittenDefault
 record WaysPanel = ways::WaysDocument { files slice, offered slice, gallery slice }
 enum View by hand
 

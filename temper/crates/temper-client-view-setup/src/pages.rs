@@ -14,6 +14,7 @@ pub mod settings;
 pub mod sign_in_wait;
 pub mod team;
 pub mod told;
+mod ways_edit;
 pub mod welcome;
 pub mod welcome_copy;
 pub mod welcome_model;

@@ -424,6 +424,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
         gallery: List::with_capacity(0),
         writing: None,
         own_ways: false,
+        written_default: None,
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
     })
 }

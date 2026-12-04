@@ -292,13 +292,24 @@ pub fn way_row(
     }
 }
 
-fn offered(forge: &forge::Domain, project: u32, inputs: &ways::Inputs) -> Box<[ways::WayRow]> {
-    let Ok(catalog) = offers::catalog(forge.home(project), forge.temper_revision(project)) else {
-        return Box::default();
-    };
-    let Ok(offered) = offers::read_offered(&catalog) else { return Box::default() };
+fn offered(
+    forge: &forge::Domain,
+    project: u32,
+    inputs: &ways::Inputs,
+) -> (Box<[ways::WayRow]>, Option<ways::WrittenDefault>) {
+    let catalog = offers::catalog(forge.home(project), forge.temper_revision(project)).ok();
+    draw_catalogue(catalog.as_ref(), forge.deployment_charters().reviewer.as_ref(), inputs)
+}
+
+fn draw_catalogue(
+    catalog: Option<&offers::Catalog<'_>>,
+    reviewer: Option<&FloorReviewer>,
+    inputs: &ways::Inputs,
+) -> (Box<[ways::WayRow]>, Option<ways::WrittenDefault>) {
+    let Some(catalog) = catalog else { return (Box::default(), None) };
+    let Ok(offered) = offers::read_offered(catalog) else { return (Box::default(), None) };
     let stock;
-    let (defaults, charters) = match &catalog {
+    let (defaults, charters) = match catalog {
         offers::Catalog::Stock => {
             stock = temper_protocol_ways::stock_ways_toml();
             (&stock, Box::default())
@@ -311,12 +322,15 @@ fn offered(forge: &forge::Domain, project: u32, inputs: &ways::Inputs) -> Box<[w
             (ways.as_ref(), forge::project_charters(files.as_slice()))
         }
     };
-    let reviewer = forge.deployment_charters().reviewer.as_ref();
     let mut rows = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
     for way in &offered {
         rows.push(way_row(way, defaults, reviewer, &charters, inputs)).expect("one row per offered way");
     }
-    rows.into_boxed()
+    let key = match catalog {
+        offers::Catalog::Stock => None,
+        offers::Catalog::Own { ways, .. } => ways.default.clone(),
+    };
+    (rows.into_boxed(), Some(ways::WrittenDefault { key }))
 }
 
 /// Draw the project's path, its offered ways, the gallery and the paths of the stock presets.
@@ -329,16 +343,18 @@ pub fn document(
 ) -> ways::WaysDocument {
     let own_inputs = inputs(facts, forge, project, kind, &[], None, None);
     let own = ways::derive(&own_inputs);
+    let (offered, written_default) = offered(forge, project, &own_inputs);
     ways::WaysDocument {
         project,
         own,
         rules: ways::rules_by_path(&own_inputs),
         may_change: facts.role == jig_domain_core_vocabulary::people::Role::Owner,
         files: repository_files(forge, project),
-        offered: offered(forge, project, &own_inputs),
+        offered,
         gallery: gallery::document(forge, project, &own_inputs),
         writing: None,
         own_ways: own_ways(forge, project),
+        written_default,
     }
 }
 

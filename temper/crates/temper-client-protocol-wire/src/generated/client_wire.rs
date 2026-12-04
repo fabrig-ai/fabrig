@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x18, 0xdb, 0xe0, 0x52, 0x7b, 0x51, 0x74, 0xcc, 0x89, 0x35, 0x09, 0x74, 0xf4, 0x0c, 0x1e, 0x74, 0x10, 0x8b, 0x21,
-    0x08, 0xb9, 0xd9, 0x37, 0x95, 0x67, 0x6a, 0xe7, 0x8d, 0xbe, 0xe6, 0x8c, 0xd5,
+    0x26, 0xf5, 0x4b, 0x37, 0xb9, 0x38, 0x13, 0xfb, 0x4a, 0xea, 0x28, 0xa7, 0x62, 0x8d, 0xfe, 0x91, 0x91, 0x0a, 0x2f,
+    0x8d, 0xd9, 0x8d, 0x6a, 0x27, 0x39, 0xeb, 0xb2, 0x31, 0xc2, 0x67, 0xe0, 0x04,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -232,6 +232,7 @@ pub struct Limits {
     pub gallery_row_files: u32,
     pub gallery_row_files_item: u32,
     pub ways_writing_title: u32,
+    pub written_default_key_some: u32,
     pub ways_panel_files: u32,
     pub ways_panel_offered: u32,
     pub ways_panel_gallery: u32,
@@ -713,6 +714,7 @@ pub const CEILINGS: Limits = Limits {
     gallery_row_files: 8,
     gallery_row_files_item: 256,
     ways_writing_title: 256,
+    written_default_key_some: 32,
     ways_panel_files: 16,
     ways_panel_offered: 64,
     ways_panel_gallery: 32,
@@ -1194,6 +1196,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "gallery_row_files",
     "gallery_row_files_item",
     "ways_writing_title",
+    "written_default_key_some",
     "ways_panel_files",
     "ways_panel_offered",
     "ways_panel_gallery",
@@ -1679,6 +1682,7 @@ impl Limits {
             self.gallery_row_files,
             self.gallery_row_files_item,
             self.ways_writing_title,
+            self.written_default_key_some,
             self.ways_panel_files,
             self.ways_panel_offered,
             self.ways_panel_gallery,
@@ -2165,6 +2169,7 @@ impl Limits {
             gallery_row_files: self.gallery_row_files.min(most),
             gallery_row_files_item: self.gallery_row_files_item.min(most),
             ways_writing_title: self.ways_writing_title.min(most),
+            written_default_key_some: self.written_default_key_some.min(most),
             ways_panel_files: self.ways_panel_files.min(most),
             ways_panel_offered: self.ways_panel_offered.min(most),
             ways_panel_gallery: self.ways_panel_gallery.min(most),
@@ -2659,6 +2664,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::GALLERY_ROW_FILES,
     paths::GALLERY_ROW_FILES,
     paths::WAYS_WRITING_TITLE,
+    paths::WRITTEN_DEFAULT_KEY,
     paths::WAYS_PANEL_FILES,
     paths::WAYS_PANEL_OFFERED,
     paths::WAYS_PANEL_GALLERY,
@@ -3805,6 +3811,8 @@ pub mod paths {
     pub const WAYS_WRITING_TASK: Path = Path::new("WaysWriting.task");
     pub const WAYS_WRITING_TITLE: Path = Path::new("WaysWriting.title");
     pub const WAYS_WRITING_TAIL: Path = Path::new("WaysWriting (tail)");
+    pub const WRITTEN_DEFAULT_KEY: Path = Path::new("WrittenDefault.key");
+    pub const WRITTEN_DEFAULT_TAIL: Path = Path::new("WrittenDefault (tail)");
     pub const WAYS_PANEL_PROJECT: Path = Path::new("WaysPanel.project");
     pub const WAYS_PANEL_OWN: Path = Path::new("WaysPanel.own");
     pub const WAYS_PANEL_RULES: Path = Path::new("WaysPanel.rules");
@@ -3814,6 +3822,7 @@ pub mod paths {
     pub const WAYS_PANEL_GALLERY: Path = Path::new("WaysPanel.gallery");
     pub const WAYS_PANEL_WRITING: Path = Path::new("WaysPanel.writing");
     pub const WAYS_PANEL_OWN_WAYS: Path = Path::new("WaysPanel.own_ways");
+    pub const WAYS_PANEL_WRITTEN_DEFAULT: Path = Path::new("WaysPanel.written_default");
     pub const WAYS_PANEL_VERSION: Path = Path::new("WaysPanel (version)");
     pub const WAYS_PANEL_TAIL: Path = Path::new("WaysPanel (tail)");
     pub const VIEW_READ_PROJECT: Path = Path::new("ViewRead.project");
@@ -21978,6 +21987,57 @@ impl Record for WaysWriting {
     }
 }
 
+// Type: WrittenDefault.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WrittenDefault {
+    pub key: Option<Box<[u8]>>,
+}
+
+// Record: WrittenDefault.
+impl WrittenDefault {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, written_default_key_some) },
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for WrittenDefault {
+    type Limits = Limits;
+    const TAIL: Path = paths::WRITTEN_DEFAULT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WrittenDefault")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WrittenDefault")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Text { limit: limits.written_default_key_some.min(CEILINGS.written_default_key_some) } }, &self.key, limits, out, paths::WRITTEN_DEFAULT_KEY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            key: field::read(field::Optional { item: field::Text { limit: limits.written_default_key_some.min(CEILINGS.written_default_key_some) } }, limits, reader, paths::WRITTEN_DEFAULT_KEY)?,
+        })
+    }
+}
+
 // Type: WaysPanel.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WaysPanel {
@@ -21990,6 +22050,7 @@ pub struct WaysPanel {
     pub gallery: List<GalleryRow>,
     pub writing: Option<WaysWriting>,
     pub own_ways: bool,
+    pub written_default: Option<WrittenDefault>,
 }
 
 // Record: WaysPanel.
@@ -22008,11 +22069,13 @@ impl WaysPanel {
         skein_codec::bounds::Node::Named("WaysWriting"),
         skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3, 5, 7, 9, 11, 12] },
+        skein_codec::bounds::Node::Named("WrittenDefault"),
+        skein_codec::bounds::Node::Option { item: 13 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3, 5, 7, 9, 11, 12, 14] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 67;
+    pub const ENCODED_AT_ZERO: u64 = 73;
 }
 
 impl Record for WaysPanel {
@@ -22047,6 +22110,7 @@ impl Record for WaysPanel {
         field::write(field::Sequence { limit: limits.ways_panel_gallery.min(CEILINGS.ways_panel_gallery), minimum: 15, item: field::Nested }, &self.gallery, limits, out, paths::WAYS_PANEL_GALLERY)?;
         field::write(field::Optional { item: field::Nested }, &self.writing, limits, out, paths::WAYS_PANEL_WRITING)?;
         field::write(field::Boolean, &self.own_ways, limits, out, paths::WAYS_PANEL_OWN_WAYS)?;
+        field::write(field::Optional { item: field::Nested }, &self.written_default, limits, out, paths::WAYS_PANEL_WRITTEN_DEFAULT)?;
         Ok(())
     }
 
@@ -22062,6 +22126,7 @@ impl Record for WaysPanel {
             gallery: field::read(field::Sequence { limit: limits.ways_panel_gallery.min(CEILINGS.ways_panel_gallery), minimum: 15, item: field::Nested }, limits, reader, paths::WAYS_PANEL_GALLERY)?,
             writing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_PANEL_WRITING)?,
             own_ways: field::read(field::Boolean, limits, reader, paths::WAYS_PANEL_OWN_WAYS)?,
+            written_default: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_PANEL_WRITTEN_DEFAULT)?,
         })
     }
 }
@@ -45417,6 +45482,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WorkMoved", nodes: WorkMoved::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkRefused", nodes: WorkRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "WriteWays", nodes: WriteWays::SHAPE },
+    skein_codec::bounds::Declaration { name: "WrittenDefault", nodes: WrittenDefault::SHAPE },
 ];
 
 static CEILING_VALUES: &[u32] = &[
@@ -45635,6 +45701,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.gallery_row_files,
     CEILINGS.gallery_row_files_item,
     CEILINGS.ways_writing_title,
+    CEILINGS.written_default_key_some,
     CEILINGS.ways_panel_files,
     CEILINGS.ways_panel_offered,
     CEILINGS.ways_panel_gallery,
