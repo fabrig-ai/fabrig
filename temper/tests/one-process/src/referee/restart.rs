@@ -53,7 +53,8 @@ pub(crate) fn apply(rows: &mut BTreeMap<root::Key, root::Record>, write: &root::
                 }
             });
         }
-        root::Write::Opening(_) | root::Write::DropHistory { .. } | root::Write::Wires => {}
+        root::Write::Output { .. } | root::Write::Opening(_) | root::Write::DropHistory { .. } | root::Write::Wires => {
+        }
         root::Write::Save(row) => {
             rows.insert(row.key(), row.clone());
         }

@@ -57,8 +57,8 @@ fn a_stored_run_proof_without_an_endpoint_reads_with_none() {
 
 #[test]
 fn a_stored_run_proof_without_a_worker_reads_with_none() {
-    // Absent worker, zero kept-part number, and an empty holding-offers list.
-    const ADDED_TAIL: usize = 1 + 4 + 4;
+    // Absent worker, zero kept-part number, empty holding-offers list, and absent output proof.
+    const ADDED_TAIL: usize = 1 + 4 + 4 + 1;
     let text = super::values::CORE;
     let (before, worker) = text.split_once(" worker:").expect("worker declaration");
     let (_, after) = worker.split_once(" }").expect("end of proof");
@@ -74,14 +74,14 @@ fn a_stored_run_proof_without_a_worker_reads_with_none() {
         new.root(b"RunProof", None).expect("current proof"),
         &[],
     )
-    .expect("worker defaults to none");
+    .expect("the added proof fields have defaults");
     let limits = codec::limits(&jig_protocol_config_fixtures::small().core).expect("codec limits");
     let proof = core::RunProof::claimed(1, 2, 1, None, jig_domain_fleet::HostKind::Worker);
     let bytes = codec::core::encode(&core::CoreRecord::RunProof(proof), &limits).expect("proof encoded");
     let row = wire::Row::decode(&limits.core, &mut Reader::new(&bytes)).expect("wire row");
     let wire::Value::RunProof(record) = row.value else { panic!("run proof") };
     let bytes = record.encode(&limits.core).expect("wire record");
-    // The earlier layout ends before all three defaulted members.
+    // The earlier layout ends before all four defaulted members.
     assert_eq!(&bytes[bytes.len() - ADDED_TAIL..], &[0; ADDED_TAIL]);
     let old_bytes = &bytes[..bytes.len() - ADDED_TAIL];
     let mut out = Buffer::with_capacity(256);
@@ -90,6 +90,7 @@ fn a_stored_run_proof_without_a_worker_reads_with_none() {
     plan.convert(old_bytes, &mut out, &mut work).expect("stored proof converted");
     let read = wire::RunProof::decode(&limits.core, &mut Reader::new(out.as_slice())).expect("current proof");
     assert_eq!(read.worker, None);
+    assert_eq!(read.output, None);
     assert_eq!(read, record);
 }
 

@@ -248,7 +248,7 @@ impl World {
                 }
             }
             Request::ResendOutput { .. } | Request::ResendPart { .. } | Request::Figures { .. } => {
-                self.root.push(request)
+                self.root.push(request);
             }
             Request::Ready => {
                 self.trace.push(Trace::Ready);
