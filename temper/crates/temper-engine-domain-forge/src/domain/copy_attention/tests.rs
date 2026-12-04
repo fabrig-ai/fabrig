@@ -80,12 +80,12 @@ fn offer(kept_at: Wall) -> CopyOffer {
         body: Box::new([]),
         repairs: None,
         state: CopyOfferState::Standing,
-        way: None,
-        revision: 0,
-        recipe: Box::new([]),
+        way: Some(b"land".as_slice().into()),
+        revision: 1,
+        recipe: b"into = 'base'\nhanded = true\nquestions = 'none'\ngates = []\nrules = []\n".as_slice().into(),
         recipe_digest: None,
         spend: None,
-        prompt: Box::new([]),
+        prompt: b"It lands at once.".as_slice().into(),
         hook: None,
     }
 }
@@ -98,17 +98,23 @@ fn standing_offers_cut_by_keep_time_not_chat_number() {
         chats.push(chat).unwrap();
         let mut copy = CopyRecord::new(chat, 1, [0; 32]);
         // The last chat is the oldest; among the other ties, the smallest chat is oldest.
+        copy.next_offer = 2;
         copy.offer = Some(offer(if chat == u64::from(BOUND + 1) { Wall::EPOCH } else { START }));
         domain.copies.insert(chat, copy).unwrap();
     }
     let exactly = domain.offers(PARTY, chats.as_slice().get(1..).unwrap(), START);
     assert_eq!(exactly.rows.len(), skein_lib::usize_of(BOUND));
-    assert_eq!(exactly.rows.first().unwrap().chat, u64::from(BOUND + 1));
+    let order = [u64::from(BOUND + 1)].into_iter().chain(2..=u64::from(BOUND));
+    for (row, chat) in exactly.rows.iter().zip(order) {
+        assert_eq!(row.chat, chat);
+    }
     assert!(!exactly.cut);
     let cut = domain.offers(PARTY, chats.as_slice(), START);
     assert!(cut.cut);
     assert_eq!(cut.rows.len(), skein_lib::usize_of(BOUND));
     for (row, chat) in cut.rows.iter().zip(1..=u64::from(BOUND)) {
-        assert_eq!(row.chat, chat);
+        assert_eq!((row.chat, row.number), (chat, 1));
+        assert_eq!(row.way.as_deref(), Some(b"land".as_slice()));
+        assert_eq!(row.prompt.as_deref(), Some(b"It lands at once.".as_slice()));
     }
 }

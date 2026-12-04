@@ -98,6 +98,9 @@ pub(super) fn connector_ask(
                     forge_route::procedure_changed(domain, env, decision, task);
                 }
                 forge_route::status_route::step_made(domain, task, first, &no_account);
+                if let Some(child) = first {
+                    super::publication::made(domain, env, decision, task, child);
+                }
             }
             step_made(domain, env, decision, (task, step), first, &tasks, &questions);
         }
@@ -117,6 +120,10 @@ pub(super) fn connector_ask(
                 }
             }
             let offer = domain.forge.offered_step(task);
+            if connector == domain.config.forge_connector && offer == Some((connector, forge::PUBLISH_WAYS_CODE, step))
+            {
+                super::publication::refused(domain, env, decision, task);
+            }
             step_refused(domain, env, connector, (task, step), offer, why);
             if connector == domain.config.forge_connector {
                 domain.forge.answer_procedure_step(task, step);
@@ -361,6 +368,7 @@ pub(super) fn connector_ask(
             number,
             executor,
             spec,
+            work_numbers,
             tracked,
             symbols,
             parent_lineage,
@@ -377,6 +385,7 @@ pub(super) fn connector_ask(
                     &parent_lineage,
                     tracked,
                     &symbols,
+                    &work_numbers,
                 ) {
                     Ok(holdings) => (Some(holdings), None),
                     Err(refused) => (None, refused),
@@ -817,6 +826,8 @@ fn start(
         forge_route::follow_route::step(domain, env, decision, context);
     } else if connector == domain.config.forge_connector && code == forge_route::AFTER_LANDING_CODE {
         forge_route::start_tier_step(domain, env, context);
+    } else if connector == domain.config.forge_connector && code == forge::PUBLISH_WAYS_CODE {
+        super::publication::start(domain, env, decision, context, step);
     } else {
         emit(decision, &env.limits, Delivery::Procedure { task, step, connector, code });
     }
@@ -859,6 +870,7 @@ fn batch_holdings(
             &member.parent_lineage,
             member.tracked,
             &member.symbols,
+            &[],
         ) {
             Ok(holdings) => collected.push(holdings).expect("one per member"),
             Err(refused) => return (None, refused),

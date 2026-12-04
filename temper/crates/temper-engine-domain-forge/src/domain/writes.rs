@@ -326,15 +326,9 @@ impl Domain {
                 documents = row.head;
             }
             let row = self.copy(task).expect("the admitted offer's copy");
-            let exit_way = match exit {
-                Some(exit) => Some(exit.way.as_ref()),
-                None => None,
-            };
-            let way = match exit_way {
-                Some(way) => Some(way.into()),
-                None => None, // A legacy Pair keeps its unnamed offer and its own recipe.
-            };
-            if let Some(standing) = row.newest_for_way(exit_way)
+            let exit = exit.as_ref().expect("an admitted delivery has a named exit");
+            let way = Some(exit.way.clone());
+            if let Some(standing) = row.newest_for_way(&exit.way)
                 && standing.state == crate::CopyOfferState::Standing
                 && standing.commit == commit
                 && standing.documents == documents

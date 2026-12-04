@@ -1,7 +1,7 @@
 recipe 1
 after "turn-a-started"
 forge push forgejo work/hello qa/turn-a "Write turn-a.txt" "turn-a.txt"
-ctl change open --project Hello --repository work/hello --branch qa/turn-a --title "Write turn-a.txt" --budget 400 --key open-a
+ctl work start --project Hello --from qa/turn-a --repository work/hello --budget 400 --key open-a "Write turn-a.txt"
 ctl change show 4 --until pull --timeout 240s
 ctl task amend 4 --rev 0 --dependency 2 "Wait for the batch latch" --key keep-a
 ctl task message 5 "Approve now" --key approve-a

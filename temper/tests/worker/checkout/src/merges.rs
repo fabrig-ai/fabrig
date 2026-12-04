@@ -190,6 +190,7 @@ impl World {
                         assert!(pending.replace((owner, op)).is_none(), "one IO operation per hold");
                     }
                     answer @ (Request::DependencyLanded { .. }
+                    | Request::CheckOfferWay { .. }
                     | Request::AdmitPush { .. }
                     | Request::WithdrawAdmission { .. }
                     | Request::TellDocuments { .. }
@@ -289,6 +290,7 @@ impl World {
             Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } if !saved => landings,
             Request::Saved { outcome: Outcome::Pushed { landings, .. }, .. } if saved => landings,
             other @ (Request::DependencyLanded { .. }
+            | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::TellDocuments { .. }

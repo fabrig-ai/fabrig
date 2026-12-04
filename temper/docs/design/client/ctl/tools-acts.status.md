@@ -1,6 +1,6 @@
 # tools-acts: status
 
-2026-12-03. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
+2026-12-04. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
 - **Design departs:** 1, the `project role` row, from the request of
   2026-12-02 that an owner can take a person off a project's roster: it

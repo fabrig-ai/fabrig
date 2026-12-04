@@ -178,7 +178,7 @@ fn way_refusals_precede_attempts_and_leave_the_findings_untouched() {
             &[
                 ("change", "way `change` is not in the grant; granted ways: goal, missing, land, milestone", true),
                 ("missing", "way `missing` isn't offered in Project 1; it offers land, change, goal, milestone", true),
-                ("land", "way `land` is a landing exit, which only an accept starts", true),
+                ("land", "way `land` takes a diff; this start supplies no code", true),
                 (
                     "milestone",
                     "way `milestone` starts with a gathering; a repair starts a way whose start is an agent or a change",

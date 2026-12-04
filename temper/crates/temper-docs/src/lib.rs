@@ -482,7 +482,7 @@ pub static PAGES: [Page; 84] = [
         name: "ctl-change",
         kind: Kind::Reference,
         title: "temper ctl change",
-        summary: "Changes: open one or read its way to landing.",
+        summary: "Changes: read the way to landing.",
         text: include_str!("../help/reference/ctl-change.md"),
     },
     Page {

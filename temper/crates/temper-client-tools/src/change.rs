@@ -1,6 +1,6 @@
 //! A change's way to landing, using the browser's panel (client/ctl/tools-waiting.md, 1).
+pub(crate) mod accept;
 mod history;
-pub(crate) mod open;
 use crate::{
     jig::{
         self,

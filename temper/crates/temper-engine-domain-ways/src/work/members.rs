@@ -267,14 +267,7 @@ pub fn budget(authority: &mut tasks::Authority, recipe: &Recipe, asked: Option<T
 }
 
 #[must_use]
-pub fn change_parameters(
-    [repository, base]: [tasks::Parameter; 2],
-    words: &[u8],
-    recipe: &Recipe,
-) -> Box<[tasks::Parameter]> {
-    let mut parameters = List::with_capacity(4);
-    parameters.push(repository).expect("one repository parameter");
-    parameters.push(base).expect("one base parameter");
+pub fn change_parameters(target: [tasks::Parameter; 2], words: &[u8], recipe: &Recipe) -> Box<[tasks::Parameter]> {
     let mut title = words;
     for (at, byte) in words.iter().enumerate() {
         if *byte == b'\n' {
@@ -283,8 +276,22 @@ pub fn change_parameters(
             break;
         }
     }
-    if !title.is_empty() {
-        parameters.push(tasks::Parameter::Bytes { name: 10, value: title.into() }).expect("one title parameter");
+    let title = if title.is_empty() { None } else { Some(title.into()) };
+    titled_change_parameters(target, title, recipe)
+}
+
+/// The title was supplied by the source, not cut from the change's words.
+#[must_use]
+pub fn titled_change_parameters(
+    [repository, base]: [tasks::Parameter; 2],
+    title: Option<Box<[u8]>>,
+    recipe: &Recipe,
+) -> Box<[tasks::Parameter]> {
+    let mut parameters = List::with_capacity(4);
+    parameters.push(repository).expect("one repository parameter");
+    parameters.push(base).expect("one base parameter");
+    if let Some(value) = title {
+        parameters.push(tasks::Parameter::Bytes { name: 10, value }).expect("one title parameter");
     }
     for parameter in &recipe.parameters {
         if let tasks::Parameter::Bytes { name: RECIPE_CHANGE, value } = parameter {

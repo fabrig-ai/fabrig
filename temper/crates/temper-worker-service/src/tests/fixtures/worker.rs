@@ -161,6 +161,7 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
             token: Token::new(1),
             bytes: payload::items(&v1::Items {
                 offer_answers: false,
+                check_offer_way: false,
                 read_goals: false,
                 documents: None,
                 repositories,

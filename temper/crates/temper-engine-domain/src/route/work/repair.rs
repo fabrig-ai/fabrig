@@ -85,7 +85,7 @@ fn select(
         Ok(way) => way,
         Err(why) => return Err(refusal(why, by_task)),
     };
-    if let Err(why) = catalog::check_start(&way) {
+    if let Err(why) = catalog::check_words_start(&way) {
         return Err(refusal(why, by_task));
     }
     Ok(Selected { person, way, origin: catalog.origin(), grant })

@@ -68,6 +68,10 @@ pub(super) fn start(value: w::StartWork) -> root::StartWork {
             None => None,
         },
         into: value.into,
+        from: match value.from {
+            Some(from) => Some(root::ways::work::WorkFrom { branch: from.branch, at: from.at }),
+            None => None,
+        },
         after: value.after.into_boxed(),
         values: root::ways::WorkValues {
             budget: budget(value.budget),
@@ -105,11 +109,16 @@ pub(super) fn ways(value: root::WorkWays, limits: &w::Limits) -> Option<Box<[u8]
     };
     let mut offered = List::with_capacity(limits.ways_offered);
     for row in value.offered {
+        let mut takes = List::with_capacity(limits.offered_way_takes);
+        for take in &row.takes {
+            takes.push(super::maps::exit_take_to_record(take)).ok()?;
+        }
         offered
             .push(w::OfferedWay {
                 name: row.name,
                 start: row.start,
                 inputs: List::from_boxed(row.inputs),
+                takes,
                 headline: row.headline,
                 line: row.line,
                 default: row.default,

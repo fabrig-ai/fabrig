@@ -338,6 +338,7 @@ pub enum Request {
         answer: host::JobEnding,
         work: wire::Work,
         preparation: Option<wire::Preparation>,
+        publication: Option<wire::Publication>,
     },
     /// Cancel the local delivery and wait of a relay. Its call still ends
     /// exactly once with `Relayed` or `RelayCancelled`; remote effects remain.

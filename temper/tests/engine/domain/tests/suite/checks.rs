@@ -473,6 +473,7 @@ fn held_branch(ended: bool) -> (World, forge::Name) {
         task: super::reconcile::UNMADE,
         writer: None,
         caught_up: None,
+        start_head: None,
         dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         beside: None,

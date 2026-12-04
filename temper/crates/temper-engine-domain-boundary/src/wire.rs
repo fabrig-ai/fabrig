@@ -39,6 +39,18 @@ pub enum Verdict {
 pub enum Ask {
     Reds,
     Results(CheckResults),
+    CheckOfferWay {
+        tag: u64,
+        branch: Box<[u8]>,
+        way: Option<Box<[u8]>>,
+    },
+    /// Admit just this standalone create after keeping the proposed write durably.
+    AdmitPublication {
+        tag: u64,
+        branch: Box<[u8]>,
+        base: [u8; 32],
+        commit: [u8; 32],
+    },
     Admit {
         tag: u64,
         branch: Box<[u8]>,
@@ -67,6 +79,7 @@ pub struct Asking {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
     Admitted,
+    PublicationAdmitted,
     Kept,
     Landed,
     Unlanded,

@@ -518,6 +518,9 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::OfferStarted { .. }
             | forge::ApplicationOutcome::LandRefused { .. }
             | forge::ApplicationOutcome::MakeRefused(_)
+            | forge::ApplicationOutcome::WaysPushed(_)
+            | forge::ApplicationOutcome::WaysWriting(_)
+            | forge::ApplicationOutcome::WaysWriteFailed(_)
             | forge::ApplicationOutcome::Work(_) => false,
         },
         forge::Stored::Landing(row) => row.landing.members.iter().any(|member| {

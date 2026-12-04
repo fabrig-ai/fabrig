@@ -1065,7 +1065,12 @@ impl Worker {
                 let result = worker_route::finish_answer(answer, &self.payload);
                 self.events.push(root::Event::FinishEncoded { owner, result });
             }
-            root::Request::JobAnswer { run, attempt, answer, work, preparation } => {
+            root::Request::JobAnswer { run, attempt, mut answer, work, preparation, publication } => {
+                if let Some(publication) = publication
+                    && let hub::JobEnding::Finished { result, .. } = &mut answer
+                {
+                    *result = worker_route::publication(publication);
+                }
                 self.job_answer(run, attempt, answer, &work, preparation.as_ref());
             }
             root::Request::Io { owner, op, deadline } => {
@@ -1979,38 +1984,25 @@ mod merge_tests {
         let temper_worker_domain::Request::Hello(hello) = out.pop().expect("worker hello") else {
             panic!("ready declares capabilities");
         };
-        let close = JobBound {
-            kind: JobKind(4),
-            spec: 16_384,
-            result: 8_192,
-            deadline: skein_lib::Duration::from_secs(86_400),
-        };
-        assert!(hello.jobs.contains(&close));
-        let finish =
-            JobBound { kind: JobKind(5), spec: 4_096, result: 8_192, deadline: skein_lib::Duration::from_secs(86_400) };
-        let head =
-            JobBound { kind: JobKind(6), spec: 4_096, result: 512, deadline: skein_lib::Duration::from_secs(600) };
-        let write =
-            JobBound { kind: JobKind(7), spec: 131_072, result: 512, deadline: skein_lib::Duration::from_secs(600) };
-        assert_eq!(hello.jobs.len(), 6, "only the supported kinds are declared");
-        assert_eq!(hello.jobs.get(2..), Some([close, finish, head, write].as_slice()));
+        let day = skein_lib::Duration::from_secs(86_400);
+        let short = skein_lib::Duration::from_secs(600);
+        let expected = [
+            (JobBound { kind: JobKind(1), spec: 16_384, result: 4_096, deadline: day }, b"prepare".as_slice(), true),
+            (JobBound { kind: JobKind(3), spec: 4_096, result: 512, deadline: day }, b"merge", true),
+            (JobBound { kind: JobKind(4), spec: 16_384, result: 8_192, deadline: day }, b"close", true),
+            (JobBound { kind: JobKind(5), spec: 4_096, result: 8_192, deadline: day }, b"finish", false),
+            (JobBound { kind: JobKind(6), spec: 4_096, result: 512, deadline: short }, b"head", true),
+            (JobBound { kind: JobKind(7), spec: 131_072, result: 512, deadline: short }, b"write", true),
+            (JobBound { kind: JobKind(8), spec: 131_072, result: 512, deadline: short }, b"publish ways", true),
+        ];
+        assert_eq!(hello.jobs.as_ref(), expected.map(|(bound, _, _)| bound));
         let kinds = crate::worker_settings::job_kinds();
-        let kind = &kinds[2];
-        assert_eq!(kind.bound, close);
-        assert_eq!(kind.verb.as_ref(), b"close");
-        assert!(kind.delivers);
-        let kind = &kinds[3];
-        assert_eq!(kind.bound, finish);
-        assert_eq!(kind.verb.as_ref(), b"finish");
-        assert!(!kind.delivers, "the finish job governs its own leased push");
-        let kind = &kinds[4];
-        assert_eq!(kind.bound, head);
-        assert_eq!(kind.verb.as_ref(), b"head");
-        assert!(kind.delivers);
-        let kind = &kinds[5];
-        assert_eq!(kind.bound, write);
-        assert_eq!(kind.verb.as_ref(), b"write");
-        assert!(kind.delivers);
+        assert_eq!(kinds.len(), expected.len());
+        for (kind, (bound, verb, delivers)) in kinds.iter().zip(expected) {
+            assert_eq!(kind.bound, bound);
+            assert_eq!(kind.verb.as_ref(), verb);
+            assert_eq!(kind.delivers, delivers, "kind {:?}", bound.kind);
+        }
     }
     #[test]
     fn prepare_is_declared_on_the_worker() {

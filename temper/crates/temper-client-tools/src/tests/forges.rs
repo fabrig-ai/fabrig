@@ -1360,7 +1360,7 @@ fn lifecycle_answers(words: &[&str], answers: &[(w::Outcome, &[u8], &[u8], u8)])
                 | w::Request::FileFinding(_)
                 | w::Request::HandFinding(_)
                 | w::Request::TriageFinding(_)
-                | w::Request::OpenChange(_)
+                | w::Request::Reserved24
                 | w::Request::WriteWays(_)
                 | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)

@@ -1,5 +1,5 @@
 //! Select from the project's last good home revision (domain/ways/README.md, 2 and 4).
-use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text, words};
+use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharters;
 use jig_domain_core_vocabulary::tasks;
@@ -106,17 +106,41 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> R
     }
 }
 
-/// Name the offered ways when a party names an exit that cannot start directly.
-pub fn check_party_start(project: &[u8], catalog: &Catalog<'_>, way: &Way) -> Result<(), Refusal> {
-    if is_landing(way)
-        && let Err(Refusal::Words(why)) = check_start(way)
-    {
-        return Err(Refusal::Words(bytes::concat(&[&why, b"; ", project, b" offers ", &list_names(&names(catalog))])));
+/// The first offered way taking a diff, for an unnamed source start or a Save.
+pub fn first_diff(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
+    for name in names(catalog) {
+        let way = read_way(catalog, &name)?;
+        if takes_diff(&way) {
+            return Ok(Some(way));
+        }
     }
-    Ok(())
+    Ok(None)
 }
 
-/// Select the offered start of a follow, excluding landing exits from the alternatives.
+pub fn select_direct(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, from: bool) -> Result<Way, Refusal> {
+    if wanted.is_none() && from {
+        return match first_diff(catalog)? {
+            Some(way) => Ok(way),
+            None => Err(Refusal::Words(bytes::concat(&[project, b" offers no way that lands code you hand in"]))),
+        };
+    }
+    select(project, catalog, wanted)
+}
+
+/// Check a direct start's code input against the selected way, not its executor.
+pub fn check_direct_start(way: &Way, from: bool) -> Result<(), Refusal> {
+    let diff = takes_diff(way);
+    let why: &[u8] = if diff && !from {
+        b"` lands code you hand in: give --from BRANCH"
+    } else if from && !diff && !way.takes.contains(&method::Take::Branch) {
+        b"` takes no code: leave out --from"
+    } else {
+        return check_conversation(way);
+    };
+    Err(Refusal::Words(bytes::concat(&[b"way `", &way.name, why])))
+}
+
+/// Select the offered start of a follow, excluding ways that need a diff.
 /// # Errors
 /// The way is not offered or it does not start with a change.
 pub fn follow_change(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> Result<Way, Refusal> {
@@ -131,13 +155,13 @@ pub fn follow_change(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>)
             b"; a follow's changes start a way whose start is a change",
         ])));
     }
-    check_start(&way)?;
+    check_words_start(&way)?;
     Ok(way)
 }
 
 fn select_follow(project: &[u8], catalog: &Catalog<'_>, name: Option<&[u8]>) -> Result<Way, Refusal> {
     let result = select(project, catalog, name);
-    // As with the default, landing exits are not alternatives for this start.
+    // A follow, like an ordinary default start, supplies no diff.
     if let Some(name) = name
         && let Err(Refusal::Words(_)) = &result
     {
@@ -159,7 +183,7 @@ fn follow_start_names(catalog: &Catalog<'_>) -> Result<Box<[u8]>, Refusal> {
     let offered = read_offered(catalog)?;
     let mut names: List<&[u8]> = List::uncapped();
     for way in &offered {
-        if !is_landing(way) {
+        if !takes_diff(way) {
             if !names.is_empty() {
                 names.push(b", ").expect("separator per offered way");
             }
@@ -184,14 +208,18 @@ pub fn named(project: &[u8], catalog: &Catalog<'_>, wanted: &[u8]) -> Result<Way
     Err(offer_refusal(&what, project, &names))
 }
 
-pub fn check_start(way: &Way) -> Result<(), Refusal> {
-    if is_landing(way) {
+pub fn check_words_start(way: &Way) -> Result<(), Refusal> {
+    if takes_diff(way) {
         return Err(Refusal::Words(bytes::concat(&[
             b"way `",
             &way.name,
-            b"` is a landing exit, which only an accept starts",
+            b"` takes a diff; this start supplies no code",
         ])));
     }
+    check_conversation(way)
+}
+
+fn check_conversation(way: &Way) -> Result<(), Refusal> {
     let recipe = start_recipe(way);
     if let method::Executor::Agent { .. } = recipe.executor
         && recipe.conversation == Some(true)
@@ -224,23 +252,30 @@ pub fn select_chat(project: &[u8], catalog: &Catalog<'_>) -> Result<Recipe, Refu
     })
 }
 
-/// Select the named exit or, for an unnamed delivery, the landing exit.
-pub fn select_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Result<Way, Refusal> {
+/// A delivery must name one of the chat's current exits.
+pub fn select_delivery_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Result<Way, Refusal> {
+    if let Some(wanted) = wanted {
+        return select_exit(catalog, wanted);
+    }
+    let mut names = List::uncapped();
+    for exit in exits(catalog)? {
+        names.push(exit.name).expect("one name per exit");
+    }
+    Err(Refusal::Words(bytes::concat(&[b"deliver: name a way: ", &list_names(names.as_slice())])))
+}
+
+/// The named exit of this chat.
+pub fn select_exit(catalog: &Catalog<'_>, wanted: &[u8]) -> Result<Way, Refusal> {
     let mut exits = List::uncapped();
     for name in names(catalog) {
         let way = read_way(catalog, &name)?;
-        if let Some(kind) = method::exit_kind(&way) {
-            match wanted {
-                Some(wanted) if wanted == way.name.as_ref() => return Ok(way),
-                None if kind == method::ExitKind::Landing => return Ok(way),
-                Some(_) | None => {}
+        if method::exit_kind(&way).is_some() {
+            if wanted == way.name.as_ref() {
+                return Ok(way);
             }
             exits.push(name).expect("at most one exit per offered way");
         }
     }
-    let Some(wanted) = wanted else {
-        return Err(words(b"this project's ways offer no landing exit, so nothing delivered can be offered"));
-    };
     let mut parts = List::uncapped();
     for part in [b"way `".as_slice(), wanted, b"` isn't one of this chat's exits; its exits: "] {
         parts.push(part).expect("the refusal grows with the list of exits");
@@ -277,14 +312,14 @@ pub fn list_names(names: &[method::Name]) -> Box<[u8]> {
     bytes::concat(pieces.as_slice())
 }
 
-/// List ways for a direct start, or the whole offer if it only has exits.
+/// List ways for a words-only start, or the whole offer if all need a diff.
 #[must_use]
 pub fn start_names(catalog: &Catalog<'_>) -> Box<[u8]> {
     let offered = names(catalog);
     let mut starts = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
     for name in &offered {
         match read_way(catalog, name) {
-            Ok(way) if is_landing(&way) => {}
+            Ok(way) if takes_diff(&way) => {}
             Ok(_) | Err(_) => starts.push(name.clone()).expect("at most one start per offered name"),
         }
     }
@@ -322,22 +357,21 @@ pub fn offerings(
         };
         let marked = choice.take(&way);
         let ignored = ignored_recipes(charters, models, bindings, &name, &way.tasks);
-        let (start, inputs) = if is_landing(&way) {
-            (None, Box::<[Box<[u8]>]>::default())
-        } else {
-            let recipe = start_recipe(&way);
-            let takes = start_inputs(recipe);
-            let mut inputs = List::with_capacity(2);
-            for &input in takes {
-                inputs.push(input.into()).expect("at most two inputs");
-            }
-            (Some(start_executor(recipe).name().into()), inputs.into_boxed())
-        };
+        let recipe = start_recipe(&way);
+        let start = Some(start_executor(recipe).name().into());
+        let mut inputs = List::with_capacity(3);
+        for &input in start_inputs(recipe) {
+            inputs.push(input.into()).expect("at most two recipe controls");
+        }
+        if way.takes.contains(&method::Take::Branch) || way.takes.contains(&method::Take::Diff) {
+            inputs.push(b"from".as_slice().into()).expect("room for the source control");
+        }
         offered
             .push(OfferedWorkWay {
                 name,
                 start,
-                inputs,
+                inputs: inputs.into_boxed(),
+                takes: exit_takes_view(&way.takes),
                 headline: way.headline,
                 line: way.line,
                 default: marked,
@@ -469,7 +503,7 @@ impl<'a> DefaultWay<'a> {
     }
 
     fn take(&mut self, way: &Way) -> bool {
-        if self.chosen || is_landing(way) {
+        if self.chosen || takes_diff(way) {
             return false;
         }
         if let Some(name) = self.written
@@ -482,7 +516,7 @@ impl<'a> DefaultWay<'a> {
     }
 }
 
-/// The catalogue's named default, or its first non-landing way.
+/// The catalogue's named default, or the first offered way that does not take `diff`.
 pub fn default(catalog: &Catalog<'_>) -> Result<Option<Way>, Refusal> {
     let mut choice = DefaultWay::new(catalog);
     if let Some(name) = choice.written {
@@ -509,7 +543,7 @@ pub fn granted(catalog: &Catalog<'_>, grant: &[method::Name]) -> Result<Option<W
     Ok(None)
 }
 
-/// One granted way, if offered and not a landing exit.
+/// One granted way, if offered and able to start without `diff`.
 pub fn granted_way(
     catalog: &Catalog<'_>,
     offered: &[method::Name],
@@ -519,7 +553,11 @@ pub fn granted_way(
         return Ok(None);
     }
     let way = read_way(catalog, name)?;
-    if is_landing(&way) { Ok(None) } else { Ok(Some(way)) }
+    if takes_diff(&way) { Ok(None) } else { Ok(Some(way)) }
+}
+
+fn takes_diff(way: &Way) -> bool {
+    way.takes.contains(&method::Take::Diff)
 }
 
 #[must_use]
@@ -535,10 +573,6 @@ pub fn names(catalog: &Catalog<'_>) -> Box<[Box<[u8]>]> {
             names.into_boxed()
         }
     }
-}
-
-fn is_landing(way: &Way) -> bool {
-    method::exit_kind(way) == Some(method::ExitKind::Landing)
 }
 
 #[must_use]
@@ -699,53 +733,88 @@ pub fn source(home: &forge::Repository, commit: &[u8; 32]) -> Box<[u8]> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Catalog, default, method};
+    use super::{Catalog, default, method, offerings};
     use alloc::boxed::Box;
-    use temper_engine_domain_forge_vocabulary::{DotTemperFile, DotTemperRevision};
+    use temper_engine_domain_forge_vocabulary::{CopyExitTake, DotTemperFile, DotTemperRevision};
 
-    #[test]
-    fn the_catalogue_chooses_one_default_and_skips_landing_exits() {
-        let person = b"headline = 'Fix'\nstart = 'fix'\n[tasks.fix]\nexecutor = 'person'\n";
-        let row = DotTemperRevision {
+    fn revision(files: Box<[DotTemperFile]>) -> DotTemperRevision {
+        DotTemperRevision {
             project: 1,
             method: true,
             number: 1,
             home: skein_forge::api::Repository { forge: 1, repository: 1 },
             commit: None,
-            files: Box::new([
-                DotTemperFile {
-                    path: b".temper/ways/land.toml".as_slice().into(),
-                    bytes: method::STOCK_LAND.text.into(),
-                },
-                DotTemperFile { path: b".temper/ways/fix.toml".as_slice().into(), bytes: person.as_slice().into() },
-                DotTemperFile { path: b".temper/ways/build.toml".as_slice().into(), bytes: person.as_slice().into() },
-            ]),
+            files,
             observed: 0,
             refused: None,
-        };
+        }
+    }
+
+    const PERSON: &[u8] = b"headline = 'Fix'\nstart = 'fix'\n[tasks.fix]\nexecutor = 'person'\n";
+
+    #[test]
+    fn the_catalogue_reports_source_controls_after_recipe_controls() {
+        let branch = b"headline = 'Build'\nstart = 'build'\ntakes = ['documents', 'branch', 'words']\n[tasks.build]\nexecutor = { agent = 'implementer' }\nholds = ['branch']\n";
+        let row = revision(Box::new([
+            DotTemperFile { path: b".temper/ways/land.toml".as_slice().into(), bytes: method::STOCK_LAND.text.into() },
+            DotTemperFile { path: b".temper/ways/build.toml".as_slice().into(), bytes: branch.as_slice().into() },
+            DotTemperFile { path: b".temper/ways/fix.toml".as_slice().into(), bytes: PERSON.into() },
+        ]));
+        let ways = Box::new(method::read_ways_toml(b"offer = ['land','build','fix']\n").expect("valid catalogue"));
+        let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
+        let read = offerings(Ok(catalog), None, 1024, None, super::super::models::View::EMPTY, &[]);
+        let [land, build, fix] = read.offered.as_ref() else { panic!("the three offered ways: {read:?}") };
+        for (offered, executor, takes, controls) in [
+            (
+                land,
+                b"change".as_slice(),
+                [CopyExitTake::Diff].as_slice(),
+                [b"repository".as_slice(), b"priority", b"from"].as_slice(),
+            ),
+            (
+                build,
+                b"agent".as_slice(),
+                [CopyExitTake::Documents, CopyExitTake::Branch, CopyExitTake::Words].as_slice(),
+                [b"repository".as_slice(), b"priority", b"from"].as_slice(),
+            ),
+            (fix, b"person".as_slice(), [].as_slice(), [].as_slice()),
+        ] {
+            assert_eq!(offered.start.as_deref(), Some(executor));
+            assert_eq!(offered.takes.as_ref(), takes);
+            assert_eq!(offered.inputs.len(), controls.len());
+            for (input, control) in offered.inputs.iter().zip(controls) {
+                assert_eq!(input.as_ref(), *control);
+            }
+        }
+    }
+
+    #[test]
+    fn the_catalogue_defaults_only_to_ways_without_diff() {
+        let row = revision(Box::new([
+            DotTemperFile { path: b".temper/ways/land.toml".as_slice().into(), bytes: method::STOCK_LAND.text.into() },
+            DotTemperFile { path: b".temper/ways/ship.toml".as_slice().into(), bytes: method::STOCK_LAND.text.into() },
+            DotTemperFile { path: b".temper/ways/fix.toml".as_slice().into(), bytes: PERSON.into() },
+            DotTemperFile { path: b".temper/ways/build.toml".as_slice().into(), bytes: PERSON.into() },
+        ]));
         for (text, expected) in [
-            (b"offer = ['land','fix','build']\ndefault = 'build'\n".as_slice(), Some(b"build".as_slice())),
-            (b"offer = ['land','fix','build']\n", Some(b"fix".as_slice())),
-            (b"offer = ['land']\n", None),
+            (b"offer = ['land','ship','fix','build']\ndefault = 'build'\n".as_slice(), Some(b"build".as_slice())),
+            (b"offer = ['land','ship','fix','build']\n", Some(b"fix".as_slice())),
+            (b"offer = ['land','ship','fix','build']\ndefault = 'ship'\n", None),
+            (b"offer = ['land','ship']\n", None),
         ] {
             let ways = Box::new(method::read_ways_toml(text).expect("valid catalogue"));
             let catalog = Catalog::Own { ways, row: &row, source: Box::default() };
             let selected = default(&catalog).expect("valid ways");
-            if let Some(way) = selected {
-                assert_eq!(Some(way.name.as_ref()), expected);
-            } else {
-                assert_eq!(expected, None);
+            match selected {
+                Some(way) => assert_eq!(Some(way.name.as_ref()), expected, "{text:?}"),
+                None => assert_eq!(None, expected, "{text:?}"),
             }
         }
-        let mut expected = None;
-        for row in method::stock_ways() {
-            let way = method::read_way(row.name, row.text).expect("stock way reads");
-            if method::exit_kind(&way) != Some(method::ExitKind::Landing) {
-                expected = Some(row.name);
-                break;
-            }
-        }
+    }
+
+    #[test]
+    fn the_stock_default_is_change() {
         let selected = default(&Catalog::Stock).expect("stock catalogue reads").expect("stock offers a direct start");
-        assert_eq!(selected.name.as_ref(), expected.expect("first direct start"));
+        assert_eq!(selected.name.as_ref(), b"change");
     }
 }

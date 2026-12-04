@@ -36,7 +36,8 @@
               "arguments": {
                 "fields": {
                   "body": "Add notes/copy.txt, written in the chat's own copy.",
-                  "title": "Add a copy note"
+                  "title": "Add a copy note",
+                  "way": "land"
                 }
               },
               "call": "deliver"

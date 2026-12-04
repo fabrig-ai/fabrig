@@ -695,6 +695,11 @@ pub fn write_bound() -> JobBound {
     }
 }
 
+#[must_use]
+pub fn publish_ways_bound() -> JobBound {
+    JobBound { kind: JobKind(temper_engine_domain_forge::PUBLISH_WAYS_KIND), ..write_bound() }
+}
+
 /// Declare the write job only where the tasks child holds its bounds.
 #[must_use]
 pub fn write_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
@@ -709,7 +714,7 @@ pub fn write_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
 /// The engine's declared kinds, ascending (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
 pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
-    let mut jobs = List::with_capacity(6);
+    let mut jobs = List::with_capacity(7);
     for bound in prepare_jobs(jig).iter().chain(merge_jobs(jig).iter()).chain(close_jobs(jig).iter()) {
         jobs.push(*bound).expect("bounded engine job kinds");
     }
@@ -720,6 +725,9 @@ pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     for bound in head_jobs(jig).iter().chain(write_jobs(jig).iter()) {
         jobs.push(*bound).expect("bounded engine job kinds");
     }
+    if !write_jobs(jig).is_empty() {
+        jobs.push(publish_ways_bound()).expect("bounded engine job kinds");
+    }
     jobs.into_boxed()
 }
 
@@ -728,8 +736,8 @@ mod making_tests {
     #[test]
     fn the_stock_engine_declares_both_hook_kinds_at_the_ceiling_limit() {
         let jobs = jobs(&jig_protocol_config::stock());
-        let [_, merge, close, finish, _, _] = jobs.as_ref() else {
-            panic!("stock declares prepare, merge, close, finish, head and write")
+        let [_, merge, close, finish, _, _, _] = jobs.as_ref() else {
+            panic!("stock declares prepare, merge, close, finish, head, write and publish ways")
         };
         let deadline = Duration::from_secs(86_400);
         assert_eq!((merge.kind, merge.deadline), (JobKind(MERGE_KIND), deadline));
@@ -764,8 +772,9 @@ mod making_tests {
             settings.core.tasks.result_bytes = result;
             let declared = jobs(&settings);
             if admitted {
-                assert_eq!(declared.last(), Some(&expected));
-                assert_eq!(declared.iter().rev().nth(1), Some(&head_bound()));
+                assert_eq!(declared.last(), Some(&publish_ways_bound()));
+                assert_eq!(declared.iter().rev().nth(1), Some(&expected));
+                assert_eq!(declared.iter().rev().nth(2), Some(&head_bound()));
                 assert_eq!(write_jobs(&settings).as_ref(), &[expected]);
             } else {
                 for bound in &declared {

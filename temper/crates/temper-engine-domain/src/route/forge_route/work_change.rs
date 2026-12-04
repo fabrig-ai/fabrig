@@ -7,8 +7,8 @@ use alloc::boxed::Box;
 use skein_lib::List;
 use temper_engine_domain_procedures::recipe_terms::{self, Binding, Setup};
 use temper_engine_domain_procedures::start_work;
-use temper_engine_domain_ways::work::accept::offered_branch;
-use temper_engine_domain_ways::work::offers::{StartExecutor, check_start, start_executor, start_recipe};
+use temper_engine_domain_ways::work::branch;
+use temper_engine_domain_ways::work::offers::{StartExecutor, check_words_start, start_executor, start_recipe};
 use temper_protocol_temper_dir as dir;
 
 const BAD_CHANGE: ChangeRefused = ChangeRefused::Refusal(tasks::Refusal::Spec);
@@ -51,7 +51,7 @@ pub(in crate::route) fn standing(
         let mut call = work::tool::creation(context.project, change.words.clone());
         work::tool::apply(&mut call, &change.work);
         let selected = work::tool::select(domain, caller, &call, grant.as_ref())?;
-        if let Err(why) = check_start(selected.way()) {
+        if let Err(why) = check_words_start(selected.way()) {
             return Err(temper_engine_domain_procedures::work_tools::role_refused(why));
         }
         let executor = start_executor(start_recipe(selected.way()));
@@ -162,7 +162,7 @@ pub(in crate::route) fn restore_holder_base(
     }
 }
 
-/// Supply a goal hold's recipe base or refusal, using an offer pin only at the repository base.
+/// The handed input sets only the starting commit, not the recipe's catch-up base.
 pub(super) fn goal_base(
     domain: &Domain,
     env: &Env<Limits>,
@@ -172,7 +172,16 @@ pub(super) fn goal_base(
     if let Some(base) = catch_up::goal_base(&domain.forge, env, row, name) {
         return Some(base);
     }
-    Some(forge::GoalBase::Offered(offered_branch(row)?))
+    let work = row.recipes.as_ref()?;
+    if let Some(tag) = branch::repository(&work.parameters)
+        && tag != forge::tag(name.forge, name.repository)
+    {
+        return Some(forge::GoalBase::Refused(b"its start belongs to another repository".as_slice().into()));
+    }
+    if let Some(source) = branch::source(row, env.limits.forge.name_bytes) {
+        return Some(forge::GoalBase::Source { project: row.project, branch: source.branch, at: source.at });
+    }
+    Some(forge::GoalBase::Offered(branch::offered_branch(row)?))
 }
 
 fn prepare(domain: &Domain, env: &Env<Limits>, member: &mut Delegate, setup: Setup<'_>) -> Result<(), ChangeRefused> {
@@ -240,6 +249,7 @@ mod tests {
                 writer: None,
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: forge::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,

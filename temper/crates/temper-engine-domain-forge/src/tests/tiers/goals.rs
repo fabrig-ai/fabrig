@@ -27,6 +27,7 @@ fn hold(d: &mut Domain, goal: u64, branch: &[u8]) {
             record: Stored::Hold(Hold {
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name(branch),

@@ -16,7 +16,7 @@ use forge::change_words::{REPAIR_PRESERVATION, context_fixed, landing_words, rep
 use jig_domain_contract::ops::Op;
 pub(crate) use temper_engine_domain_procedures::change::ChangeRefused;
 pub use temper_engine_domain_procedures::change::{ChangeBuildRefused, ChangeOrigin};
-pub(super) use temper_engine_domain_procedures::change::{HandedSource, OpenedInput, OpenedSource};
+pub(super) use temper_engine_domain_procedures::change::{OpenedInput, OpenedSource};
 use temper_engine_domain_procedures::change_holds;
 use temper_engine_domain_procedures::delegates as procedure_delegates;
 use temper_engine_domain_procedures::effects as effect_routes;
@@ -28,7 +28,7 @@ use temper_engine_domain_forge_landing as landing;
 use temper_engine_domain_translate::resource_hold_words;
 pub const FOLLOW_CODE: u32 = 7;
 // The project's roles (temper/docs/design/domain/forge/change/branch-path.md).
-pub(crate) const LANDING_CODE: u32 = 3;
+pub(crate) use temper_engine_domain_procedures::landing::forming::LANDING_CODE;
 pub(crate) const AFTER_LANDING_CODE: u32 = 4;
 pub(crate) const STATUS_CODE: u32 = 5;
 pub(super) const STATUS_CHARTER: u32 = 9;
@@ -45,11 +45,8 @@ pub(crate) use forge::routing::{
     saved_tags, topic_name, tree_branch, write_holding,
 };
 
-#[cfg(test)]
 pub(crate) use temper_engine_domain_translate::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_translate::Holdings;
-#[cfg(test)]
-use temper_engine_domain_translate::change_llm;
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_CLOSER_CODE};
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
@@ -630,7 +627,7 @@ pub(crate) fn task_holdings(
             }
         }
     }
-    task_holdings_in(domain, env, project, root, number, executor, spec, lineage.as_slice(), tracked, symbols)
+    task_holdings_in(domain, env, project, root, number, executor, spec, lineage.as_slice(), tracked, symbols, &[])
 }
 
 #[expect(clippy::too_many_arguments, reason = "the batch ask supplies the member's lineage alongside its spec")]
@@ -645,14 +642,39 @@ pub(crate) fn task_holdings_in(
     parent_lineage: &[u64],
     tracked: bool,
     symbols: &[u16],
+    work_numbers: &[tasks::Parameter],
 ) -> Result<Box<[tasks::Holding]>, Option<jig_domain_core::HoldingsRefusal>> {
     let mut names = List::with_capacity(env.limits.tasks.holdings);
     let scope = holdings_scope(domain, env);
-    let holdings = scope.prepare(project, root, number, executor, spec, parent_lineage, tracked, symbols, &mut names);
+    let goal_repository = if symbols.contains(&GOAL_BRANCH_SYMBOL) {
+        match temper_engine_domain_ways::work::branch::repository(work_numbers) {
+            Some(tag) => Some(tag),
+            None => parent_branch_repository(domain, parent_lineage),
+        }
+    } else {
+        None
+    };
+    let holdings = scope.prepare(
+        project,
+        root,
+        number,
+        executor,
+        spec,
+        parent_lineage,
+        tracked,
+        symbols,
+        goal_repository,
+        &mut names,
+    );
     for name in &names {
         report_resource(domain, env, project, name);
     }
     holdings
+}
+
+fn parent_branch_repository(domain: &Domain, parent_lineage: &[u64]) -> Option<u64> {
+    let parent = domain.forge.task_context(*parent_lineage.first()?)?;
+    temper_engine_domain_ways::work::branch::repository(&parent.recipes.as_ref()?.parameters)
 }
 
 /// The connector cannot read the task's way; resolve its start and base with the hold.
@@ -1399,9 +1421,11 @@ pub(super) fn register_handed(
     context: &tasks::RunContext,
     holder: u64,
     finish: Option<skein_forge::api::Commit>,
-    way: Option<Box<[u8]>>,
+    way: &[u8],
 ) {
-    let pin = HandedPin { holder, finish, way };
+    let recipes = context.recipes.as_ref().expect("the handed task has resolved recipes");
+    assert_eq!(recipes.name.as_ref(), way, "the task keeps its opening offer's way");
+    let pin = HandedPin { holder, finish };
     if !change_start(domain, env, context, None, Some(pin)) {
         start_refused(domain, context.task);
     }
@@ -1594,10 +1618,6 @@ pub(super) fn change_batch(
         batch.push(member).expect("bounded change batch");
     }
     Ok(ChangePlan { batch: batch.into_boxed(), ignored: ignored.into_boxed() })
-}
-
-pub(super) fn task_refusal(refusal: ChangeBuildRefused) -> tasks::Refusal {
-    refusal.task_refusal()
 }
 
 /// Keep the decision's messages first, then fill its remaining room with inbox replies.
@@ -2299,6 +2319,9 @@ fn outputs_judging(
             forge::Request::ApplicationDone { request, token } => {
                 super::playground::done(domain, env, decision, request, true);
                 super::applications::finished(domain, request, Ok(token));
+                if let Some(forge::ApplicationOutcome::WaysWriting(row)) = domain.forge.application_outcome(token) {
+                    super::publication::wake(domain, row.task);
+                }
             }
             forge::Request::ApplicationAgain { request, why } => {
                 super::playground::done(domain, env, decision, request, false);
@@ -2550,6 +2573,8 @@ fn outputs_judging(
             forge::Request::Read { owner, result } => {
                 if let Some(reading) = domain.catch_up.read(&owner) {
                     way_catch_up::answered(domain, env, reading, result);
+                } else if let Some(reading) = super::publication::take_read(domain, owner) {
+                    super::publication::answered(domain, env, decision, reading, result);
                 } else if let Some(reading) = domain.task_forge_reading.remove(&owner) {
                     super::documents_read::answered(domain, env, decision, reading, result);
                 } else {

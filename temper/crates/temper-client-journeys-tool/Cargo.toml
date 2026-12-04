@@ -35,6 +35,7 @@ serde_json.workspace = true
 skein-scratch.workspace = true
 
 [dev-dependencies]
+temper-client-tools.workspace = true
 skein-fake-machine.workspace = true
 skein-ui-screen.workspace = true
 skein-ui-web.workspace = true

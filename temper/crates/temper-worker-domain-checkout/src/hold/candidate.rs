@@ -35,6 +35,7 @@ pub(super) fn new(repositories: &[Repository]) -> Option<Box<Stack>> {
         | Start::Branch { .. }
         | Start::Head { .. }
         | Start::Write { .. }
+        | Start::PublishWays { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }

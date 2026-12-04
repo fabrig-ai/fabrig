@@ -135,6 +135,7 @@ fn read_only_repairs_goal_runs_and_landing_prepares_name_no_pin() {
                 beside: None,
                 drift: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
             }),

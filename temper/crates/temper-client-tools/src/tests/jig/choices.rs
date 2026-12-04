@@ -223,16 +223,23 @@ fn chat_model_lookup_is_scoped_to_the_project() {
 #[test]
 fn start_and_amend_require_a_model_for_main_speed() {
     use crate::jig::{argv::Usage, rows};
-    for (base, tool, argument) in [
-        (CHAT_START, rows::CHAT_CREATE_AT, 3),
+    for (base, tool) in [
+        (CHAT_START, rows::CHAT_CREATE_AT),
         (
             &["work", "start", "--project", "shop", "--way", "goal", "--as-allowed", "Store shape"][..],
             crate::table::WORK_START_AT,
-            11,
         ),
-        (&["task", "amend", "41", "--rev", "7", "because"][..], rows::AMEND_AT, 10),
+        (&["task", "amend", "41", "--rev", "7", "because"][..], rows::AMEND_AT),
     ] {
-        let expected = Usage::Missing { tool, form: 0, argument };
+        let form = crate::table::TOOLS[usize::from(tool)].forms[0];
+        let mut argument = None;
+        for (index, flag) in form.iter().enumerate() {
+            if flag.name == b"model" {
+                argument = Some(u8::try_from(index).expect("an index in the form"));
+                break;
+            }
+        }
+        let expected = Usage::Missing { tool, form: 0, argument: argument.expect("--model") };
         let argv = f::extended(base, &["--speed", "fast"]);
         assert_eq!(f::parse(argv.as_slice()), Err(expected));
 

@@ -819,8 +819,18 @@ fn a_projects_own_path_follows_its_ci_and_tiers() {
         let driver = path_driver(ci_and_tiers);
         let got = documents(&driver);
         let [panel] = got.as_slice() else { panic!("one initial ways document") };
-        let ways::WaysDocument { project, own, rules: _, may_change, files: _, offered, gallery: _, writing, own_ways } =
-            panel;
+        let ways::WaysDocument {
+            project,
+            own,
+            rules: _,
+            may_change,
+            files: _,
+            offered,
+            gallery: _,
+            writing,
+            own_ways,
+            written_default: _,
+        } = panel;
         assert_eq!(*project, PROJECT);
         assert!(*may_change);
         assert!(writing.is_none() && !own_ways);

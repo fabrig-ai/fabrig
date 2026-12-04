@@ -192,6 +192,7 @@ impl Harness {
                 }
                 other @ (Request::Results { .. }
                 | Request::DependencyLanded { .. }
+                | Request::CheckOfferWay { .. }
                 | Request::AdmitPush { .. }
                 | Request::WithdrawAdmission { .. }
                 | Request::TellDocuments { .. }
@@ -367,6 +368,7 @@ fn landings(request: Request) -> Box<[Landing]> {
         | Request::Saved { client: _, outcome: Outcome::Pushed { landings, .. } } => landings,
         other @ (Request::Results { .. }
         | Request::DependencyLanded { .. }
+        | Request::CheckOfferWay { .. }
         | Request::AdmitPush { .. }
         | Request::WithdrawAdmission { .. }
         | Request::TellDocuments { .. }
@@ -390,6 +392,7 @@ fn refused(request: Request) -> Refusal {
         | Request::Prepared { client: _, prepared: Prepared::Refused { refusal } } => refusal,
         other @ (Request::Results { .. }
         | Request::DependencyLanded { .. }
+        | Request::CheckOfferWay { .. }
         | Request::AdmitPush { .. }
         | Request::WithdrawAdmission { .. }
         | Request::TellDocuments { .. }
@@ -1367,6 +1370,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             Request::Prepared { prepared: Prepared::Ready { .. }, .. } => return (hold, seen),
             other @ (Request::Results { .. }
             | Request::DependencyLanded { .. }
+            | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::TellDocuments { .. }
@@ -1890,7 +1894,9 @@ fn supplied_landing_cannot_invent_eligibility_or_change_saved_semantics() {
             | Start::Write { .. }
             | Start::Merge { .. }
             | Start::Merged { .. } => (false, false, true),
-            Start::Base { .. } | Start::Replay { .. } | Start::Commit { .. } => (false, false, false),
+            Start::Base { .. } | Start::Replay { .. } | Start::Commit { .. } | Start::PublishWays { .. } => {
+                (false, false, false)
+            }
         };
         let mut h = Harness::new(MERGES);
         let repo = Repository { start, ..retry_repository() };
@@ -3643,6 +3649,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 }
                 other @ (Request::Results { .. }
                 | Request::DependencyLanded { .. }
+                | Request::CheckOfferWay { .. }
                 | Request::AdmitPush { .. }
                 | Request::WithdrawAdmission { .. }
                 | Request::TellDocuments { .. }

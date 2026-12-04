@@ -66,6 +66,7 @@ mod fuzzy {
     mod ci;
     mod copies;
     mod gate_keys;
+    mod goal_start;
     mod history;
     mod lagging;
     pub(super) mod landing_batches;

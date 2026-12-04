@@ -76,8 +76,16 @@ pub(super) fn yes(d: &mut Domain, since: Wall, row: &ChangeRow, out: &mut Queue<
 }
 
 pub(crate) fn validate(d: &Domain, offer: &HandedOffer, task: u64) -> Result<CopyUpdate, LandRefusal> {
-    let repair = offer.offer.repairs.ok_or(LandRefusal::Busy { change: task })?;
-    let row = d.change(task).ok_or(LandRefusal::Busy { change: task })?;
+    let busy = LandRefusal::Busy { change: task };
+    let way = offer.offer.way.as_deref().ok_or(busy.clone())?;
+    let row = d.change(task).ok_or(busy.clone())?;
+    if row.opening_way() != Some(way) {
+        return Err(busy);
+    }
+    let repair = offer.offer.repairs.ok_or(busy.clone())?;
+    if repair.change != task {
+        return Err(busy);
+    }
     let mut state = &row.change.state;
     if let change::State::Held { was, hold } = state
         && hold.cause == (change::Cause::Copy { holder: offer.holder })
@@ -87,7 +95,7 @@ pub(crate) fn validate(d: &Domain, offer: &HandedOffer, task: u64) -> Result<Cop
     let change::State::WaitingCopy { holder, head } = *state else {
         return Err(LandRefusal::HeadMoved { change: task });
     };
-    if holder != offer.holder || repair.change != task || repair.head != head || live_holder(d, row) != Some(holder) {
+    if holder != offer.holder || repair.head != head || live_holder(d, row) != Some(holder) {
         return Err(LandRefusal::HeadMoved { change: task });
     }
     if row.copy_update.is_some() || row.frozen() {

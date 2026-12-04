@@ -31,9 +31,21 @@ fn capacity_checks_follow_the_public_connector() {
 
 #[test]
 fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
+    // The structural axes shipped by the terminal and browser limit readers.
+    const STOCK_TEXT: u32 = 512;
+    const STOCK_ROWS: u32 = 16;
+    const STOCK_READS: u32 = 32;
     let mut domain = fixtures::limits();
-    let words = fixtures::words();
-    let limits = crate::Limits::of(&domain, &words).unwrap();
+    let receiving = &mut domain.client.domain;
+    receiving.text = STOCK_TEXT;
+    receiving.long_text = STOCK_TEXT;
+    receiving.turn_text = STOCK_TEXT;
+    receiving.rows = STOCK_ROWS;
+    receiving.reads = STOCK_READS;
+    let words =
+        crate::words::Words::english(temper_client_protocol_wire::FORGE, STOCK_TEXT, crate::words::Shell::Terminal)
+            .expect("stock vocabulary fits");
+    let limits = crate::Limits::of(&domain, &words).expect("stock card capacity fits");
     assert!(crate::valid(&limits, &domain, &words));
     domain.client.domain.rows = u32::MAX; // Checked account/node row counts overflow.
     assert!(!crate::valid(&limits, &domain, &words));

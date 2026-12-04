@@ -20,8 +20,8 @@ pub(crate) mod host_route;
 pub(crate) mod hosting;
 pub(crate) mod land_offer;
 mod making;
-mod opened;
 pub(crate) mod playground;
+pub(crate) mod publication;
 mod worker_asks;
 mod written;
 pub use host_route::{AskHow, HostDelivery, HostRequest};
@@ -499,6 +499,7 @@ pub(crate) fn route_engine_requests(
                 limit_settings::saved(domain, &record);
                 keep_produced_title(domain, &record);
                 forge_route::delegate_record::saved(domain, env, decision, &record);
+                publication::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Ended(child)) = &record
                     && let tasks::Party::Task(requester) = child.requester
                     && let Some(at) = child.ended_at
@@ -951,6 +952,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     {
         temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
         prepare_wait_catch_up(domain);
+        publication::restored(domain);
         for task in domain.forge.change_tasks() {
             if let Some(row) = domain.forge.procedure_context(task) {
                 let hold =
@@ -997,7 +999,8 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
                 | forge_route::LANDING_CODE
                 | forge_route::GOAL_CLOSER_CODE
                 | forge_route::FOLLOW_CODE
-                | forge_route::AFTER_LANDING_CODE),
+                | forge_route::AFTER_LANDING_CODE
+                | forge::PUBLISH_WAYS_CODE),
         } = context.executor
             && connector == domain.config.forge_connector
         {

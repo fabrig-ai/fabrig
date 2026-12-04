@@ -1416,6 +1416,22 @@ fn ways_panel_round_trips_written_change_and_defaults_the_previous_layout() {
     assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
 }
 
+const WRITTEN_DEFAULT_FIELD: &str = " written_default: option WrittenDefault = none";
+
+#[test]
+fn a_ways_panel_distinguishes_a_missing_field_from_no_key() {
+    let limits = v1::CEILINGS;
+    let mut panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).unwrap();
+    for key in [Some(Box::from(b"milestone".as_slice())), None] {
+        let written_default = Some(v1::WrittenDefault { key });
+        panel.written_default = written_default.clone();
+        let bytes = crate::ways_panel(&panel);
+        assert_eq!(crate::decode_ways_panel(&bytes, &limits).unwrap().written_default, written_default);
+        let converted = through_earlier_layout(b"WaysPanel", &bytes, WRITTEN_DEFAULT_FIELD);
+        assert_eq!(crate::decode_ways_panel(&converted, &limits).unwrap().written_default, None);
+    }
+}
+
 fn through_earlier_layout(declaration: &[u8], bytes: &[u8], removed: &str) -> Box<[u8]> {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},

@@ -273,6 +273,10 @@ pub enum Act {
         project: u32,
         stop: u32,
     },
+    WaysEdit {
+        project: u32,
+        act: project_ways::Act,
+    },
     Suggest {
         cue: u8,
     },
@@ -945,7 +949,7 @@ fn step_with_approvals(
             if let Some(page) = pages.how.take() {
                 page.leave(out);
             }
-            if let Some(page) = pages.project_ways.take() {
+            if let Some(mut page) = pages.project_ways.take() {
                 page.leave(out);
             }
             if let Some(changes) = pages.changes.take() {
@@ -1076,6 +1080,13 @@ fn step_with_approvals(
                 && let Some(page) = &mut pages.project_ways
             {
                 page.show_stop(project, stop);
+            }
+        }
+        Event::Act { act: Act::WaysEdit { project, act } } => {
+            if pages.address == (Address::Settings { project })
+                && let Some(page) = &mut pages.project_ways
+            {
+                page.act(act, &mut pages.next, &mut pages.serial, env.limits.forge, out);
             }
         }
         Event::Act { act: Act::Suggest { .. } | Act::Playground | Act::RetryPlayground } => {
@@ -2377,7 +2388,11 @@ fn went(
             }
             None => false,
         };
-        if !keep_ways && let Some(page) = pages.project_ways.take() {
+        if keep_ways {
+            if let Some(page) = &mut pages.project_ways {
+                page.leave_settings(out);
+            }
+        } else if let Some(mut page) = pages.project_ways.take() {
             page.leave(out);
         }
         pages.welcome = None;
@@ -2977,6 +2992,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AcceptOffer { .. }
         | Act::Attend { .. }
         | Act::WayStop { .. }
+        | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin
         | Act::Playground

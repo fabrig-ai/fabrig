@@ -155,6 +155,14 @@ pub enum Request {
         client: Token,
         head: Commit,
     },
+    /// Read the current exits before publishing any part of a checked copy delivery.
+    CheckOfferWay {
+        client: Token,
+        hold: Token,
+        repository: u32,
+        branch: Box<[u8]>,
+        way: Option<Box<[u8]>>,
+    },
     AdmitPush {
         client: Token,
         hold: Token,
@@ -303,6 +311,9 @@ pub struct OfferTarget {
 #[derive(PartialEq, Eq, Debug)]
 pub enum Admission {
     Ordinary,
+    Publication {
+        base: Commit,
+    },
     Offer {
         message: Message,
         finish: FinishHook,
@@ -371,6 +382,12 @@ pub enum Start {
     Head {
         branch: Box<[u8]>,
         request: Box<HeadSpec>,
+    },
+    /// Lay method files over a pinned commit, then create just this branch after admission.
+    PublishWays {
+        base: Commit,
+        branch: Box<[u8]>,
+        request: Box<crate::write::Request>,
     },
     /// Lay method files over the leased tip without checking out the tree.
     Write {
@@ -502,6 +519,7 @@ pub enum Outcome {
 #[derive(PartialEq, Eq, Debug)]
 pub enum Admitted {
     Push,
+    Publication,
     Offer(Offer),
     /// The checked offer matches one that stands; no push is needed.
     StandingOffer(Offer),
@@ -586,6 +604,7 @@ impl Start {
             | Self::Prepare { .. }
             | Self::Head { .. }
             | Self::Write { .. }
+            | Self::PublishWays { .. }
             | Self::Merged { .. } => false,
         }
     }

@@ -1,2 +1,2 @@
-work start --project PROJECT TEXT [--repository OWNER/NAME] [--way NAME] [--into TASK] [--budget AMOUNT] [--as-allowed] [--after TASK]... [--deadline TIME] [--no-deadline] [--priority PRIORITY] [--model MODEL] [--effort EFFORT] [--speed SPEED] [--ci yes|no] [--up-to-date yes|no] [--approval ROLE:PEOPLE|none]... [--key KEY]
+work start --project PROJECT TEXT [--repository OWNER/NAME] [--way NAME] [--into TASK] [--from BRANCH[@COMMIT]] [--budget AMOUNT] [--as-allowed] [--after TASK]... [--deadline TIME] [--no-deadline] [--priority PRIORITY] [--model MODEL] [--effort EFFORT] [--speed SPEED] [--ci yes|no] [--up-to-date yes|no] [--approval ROLE:PEOPLE|none]... [--key KEY]
   Start a piece of work in one of the project's ways

@@ -109,6 +109,7 @@ fn hold(task: u64, writer: Option<Writer>) -> Stored {
         writer,
         beside: None,
         caught_up: None,
+        start_head: None,
         dot_goal: DotGoal::Unrecorded,
         design_writers: Box::new([]),
         drift: None,

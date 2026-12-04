@@ -2,7 +2,7 @@
 use super::{Unresolved, WorkDeadline, WorkValues};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{people, tasks::TemplateBudget};
-use temper_engine_domain_forge_vocabulary::DraftRepository;
+use temper_engine_domain_forge_vocabulary::{CopyExitTake, DraftRepository};
 use temper_protocol_temper_dir as method;
 pub use temper_protocol_temper_dir::{Approval as WorkApproval, Freshness as WorkFreshness};
 
@@ -31,9 +31,17 @@ pub struct StartWork {
     pub words: Box<[u8]>,
     pub repository: Option<DraftRepository>,
     pub into: Option<u64>,
+    pub from: Option<WorkFrom>,
     pub after: Box<[u64]>,
     pub values: WorkValues,
     pub llm: Option<WorkLlm>,
+}
+
+/// A person's pushed source, with an optional commit in lowercase hexadecimal.
+#[derive(Clone, Hash, Debug, PartialEq, Eq)]
+pub struct WorkFrom {
+    pub branch: Box<[u8]>,
+    pub at: Option<Box<[u8]>>,
 }
 
 /// A chat starts its own recipe, independently of the offered ways.
@@ -75,6 +83,7 @@ pub struct OfferedWorkWay {
     pub name: Box<[u8]>,
     pub start: Option<Box<[u8]>>,
     pub inputs: Box<[Box<[u8]>]>,
+    pub takes: Box<[CopyExitTake]>,
     pub headline: Box<[u8]>,
     pub line: Option<Box<[u8]>>,
     pub default: bool,
@@ -89,6 +98,7 @@ pub fn creation(project: u32, words: Box<[u8]>) -> StartWork {
         words,
         repository: None,
         into: None,
+        from: None,
         after: Box::new([]),
         values: WorkValues::EMPTY,
         llm: None,
@@ -96,6 +106,7 @@ pub fn creation(project: u32, words: Box<[u8]>) -> StartWork {
 }
 
 pub mod accept;
+pub mod branch;
 pub mod change;
 mod copies;
 mod members;

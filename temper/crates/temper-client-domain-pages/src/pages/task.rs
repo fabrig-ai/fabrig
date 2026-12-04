@@ -503,6 +503,7 @@ impl Task {
             | Act::AcceptOffer { .. }
             | Act::Attend { .. }
             | Act::WayStop { .. }
+            | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
             | Act::RetryPlayground
@@ -654,6 +655,7 @@ impl Task {
             | Act::AcceptOffer { .. }
             | Act::Attend { .. }
             | Act::WayStop { .. }
+            | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
             | Act::RetryPlayground

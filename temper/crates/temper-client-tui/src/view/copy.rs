@@ -26,7 +26,9 @@ fn chat_on(root: &Domain) -> Option<&Chat> {
 fn newest(copy: &w::CopyAnswer) -> Option<u32> {
     let mut newest = None;
     for offer in copy.offer.iter().chain(copy.offers.iter()) {
-        newest = Some(newest.unwrap_or(0).max(offer.number));
+        if offer.way.is_some() {
+            newest = Some(newest.unwrap_or(0).max(offer.number));
+        }
     }
     newest
 }
@@ -101,14 +103,14 @@ pub(super) fn list(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
     for (&number, offer) in standing.iter().rev() {
         let exit = copy_offers::exit_for(copy, offer);
         let side = match exit {
-            Some(exit) => &exit.kind,
-            None => {
-                if offer.way.is_none() {
-                    &w::ExitKind::Landing
-                } else {
-                    &w::ExitKind::Delegate
-                }
-            }
+            Some(exit) => words.say(
+                match exit.kind {
+                    w::ExitKind::Landing => Word::OfferOpens,
+                    w::ExitKind::Delegate => Word::OfferStarts,
+                },
+                &[],
+            ),
+            None => Box::default(),
         };
         let choice = copy_offers::label(offer, exit, words.view());
         items
@@ -118,13 +120,7 @@ pub(super) fn list(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
                     Some(prompt) => lossy(prompt),
                     None => Box::default(),
                 },
-                side: words.say(
-                    match side {
-                        w::ExitKind::Landing => Word::OfferOpens,
-                        w::ExitKind::Delegate => Word::OfferStarts,
-                    },
-                    &[],
-                ),
+                side,
                 selected: items.is_empty(),
                 disabled: false,
                 event: Event::Act { act: Act::AcceptOffer { offer: number } },
@@ -158,7 +154,7 @@ pub(super) fn hint(root: &Domain, tui: &Tui, words: &Words) -> Option<(u64, Box<
     if !aside_still(chat, copy, tui, newest(copy)?) {
         return None;
     }
-    let count = copy.offers.len().saturating_add(u32::from(copy.offer.is_some()));
+    let count = copy_offers::standing(copy).len();
     let line = if count == 1 {
         words.say(Word::OfferAsideOne, &[])
     } else {

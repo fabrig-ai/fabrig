@@ -5,6 +5,7 @@ use temper_fake_checkout::{
     Checkout,
     git::{Created, Fault, Pushed, Remote, Tree, Want},
 };
+use temper_protocol_worker_wire::v1 as worker_wire;
 use temper_worker_checkout_world::translate as checkout_io;
 use temper_worker_domain_checkout as checkout;
 
@@ -150,9 +151,24 @@ impl Workspace {
                         let done = checkout_io::perform(&mut Git(world), &mut self.disk, op);
                         pending.push(checkout::Event::Done { owner, done });
                     }
+                    checkout::Request::CheckOfferWay { hold, repository, branch, way, .. } => {
+                        let tag = run.workspace.repositories[usize::try_from(repository).expect("index")].tag;
+                        let answer = match world.ask_worker(
+                            (CHANNEL, run.task, run.attempt),
+                            &worker_wire::Ask::CheckOfferWay(worker_wire::CheckOfferWay { tag, branch, way }),
+                        ) {
+                            Some(worker_wire::Answer::Admitted) => Ok(checkout::Admitted::Push),
+                            Some(worker_wire::Answer::Unadmitted(value)) => Err(value.words),
+                            other => panic!("way check answer: {other:?}"),
+                        };
+                        pending.push(checkout::Event::PushAdmission { hold, answer });
+                    }
+                    checkout::Request::AdmitPush { admission: checkout::Admission::Documents { .. }, .. } => {
+                        panic!("a refused delivery must not publish its documents");
+                    }
                     checkout::Request::AdmitPush { hold, repository, branch, expected, commit, .. } => {
-                        use temper_protocol_worker_wire::v1::Answer;
                         use temper_worker_checkout_world::translate::fake;
+                        use worker_wire::Answer;
                         let item = &run.workspace.repositories[usize::try_from(repository).expect("repository index")];
                         let answer = match world.ask_push(
                             (CHANNEL, run.task, run.attempt),
@@ -190,6 +206,7 @@ impl Workspace {
             engine::ForgeStart::Commit(commit) => {
                 checkout::Start::Commit { commit: checkout::git::Commit::new(*commit) }
             }
+            engine::ForgeStart::PublishWays { .. } => unreachable!("saved retries do not run publication jobs"),
             engine::ForgeStart::Base(branch) => checkout::Start::Base { branch: branch.clone() },
             engine::ForgeStart::Branch(branch) => checkout::Start::Branch { branch: branch.clone() },
             engine::ForgeStart::Saved(branch) => checkout::Start::Saved { branch: branch.clone() },
@@ -209,13 +226,32 @@ impl Workspace {
                 checkout::Start::Merge { branch: branch.clone(), base: checkout::git::Commit::new(*base) }
             }
         };
+        let copy = repository.copy.as_deref();
+        let documents = copy.and(run.workspace.documents.as_deref()).map(|item| {
+            Box::new(checkout::documents::Item {
+                task: run.task,
+                run: run.attempt,
+                name: item.name.clone(),
+                remote: b"org/repo".as_slice().into(),
+                git: None,
+                identity: item.identity,
+                account: None,
+                reference: item.reference.clone(),
+                destination: item.destination.clone(),
+                start: item.start.map(checkout::git::Commit::new),
+                writable: item.writable,
+            })
+        });
         let spec = checkout::Spec {
-            documents: None,
+            documents,
             rerun: None,
             key: run.workstream.to_be_bytes().into(),
             repositories: Box::new([checkout::Repository {
-                copy: false,
-                offer: None,
+                copy: copy.is_some(),
+                offer: copy.map(|copy| checkout::OfferTarget {
+                    branch: copy.offer.clone(),
+                    expected: Some(checkout::git::Commit::new(copy.offer_head)),
+                }),
                 admit: repository.push.is_some() || !repository.prefixes.is_empty(),
                 name: repository.name.clone(),
                 remote: b"org/repo".as_slice().into(),
@@ -223,13 +259,13 @@ impl Workspace {
                 start,
                 push: repository.push.clone(),
                 prefixes: Box::new([]),
-                expected: None,
+                expected: copy.map(|copy| checkout::git::Commit::new(copy.copy_head)),
                 delivered: None,
-                pin: None,
+                pin: copy.and(repository.pin).map(checkout::git::Commit::new),
                 landing: repository.landing.clone(),
                 identity: 0,
                 account: None,
-                save: if run.run.policy.resume { repository.save.clone() } else { None },
+                save: if run.run.policy.resume || copy.is_some() { repository.save.clone() } else { None },
             }]),
         };
         let checkout::Request::Prepared { prepared: checkout::Prepared::Ready { workspace, .. }, .. } =
@@ -281,6 +317,32 @@ impl Workspace {
         assert_eq!(self.domain.holds(), 0);
         parts
     }
+}
+
+/// A checked delivery from real worker checkout state, with edits in both trees.
+pub(super) fn dirty_delivery(world: &mut World, run: &engine::Assignment, way: Option<&[u8]>) -> checkout::Outcome {
+    const CODE: &[u8] = b"README.md";
+    const NOTE: &[u8] = b"draft.md";
+    let mut git = Workspace::new();
+    let workspace = git.prepare(world, run);
+    let directory = checkout_io::dir(workspace);
+    let repository = &run.workspace.repositories[0];
+    let documents = run.workspace.documents.as_ref().expect("writable chat documents");
+    let code = [directory.as_slice(), b"/", &repository.name, b"/", CODE].concat();
+    let note = [directory.as_slice(), b"/", &documents.name, b"/", NOTE].concat();
+    git.disk.write(&code, b"# New text in the copy\n");
+    git.disk.write(&note, b"An unpublished draft\n");
+    let hold = git.hold.take().expect("prepared checkout held");
+    let message = checkout::Message { title: b"Dirty delivery".as_slice().into(), body: Box::new([]) };
+    let event = checkout::Event::Push { hold, way: way.map(Box::from), message };
+    let checkout::Request::Pushed { outcome, .. } = git.finish(world, run, event) else {
+        panic!("checked delivery terminal");
+    };
+    assert_eq!(git.disk.content(&code), Some(b"# New text in the copy\n".as_slice()));
+    assert_eq!(git.disk.content(&note), Some(b"An unpublished draft\n".as_slice()));
+    git.finish(world, run, checkout::Event::Release { hold });
+    assert_eq!(git.domain.holds(), 0);
+    outcome
 }
 
 /// Prepare the assignment through the checkout domain and its shared fake forge.

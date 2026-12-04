@@ -438,8 +438,8 @@ impl Domain {
     /// Take a job's operator evidence once, outside facts, results and turns (domain/worker/jobs.md).
     pub fn job_why(&mut self, run: Token, attempt: Token) -> Option<Box<[u8]>> {
         let evidence = self.job_evidence.get_mut(&(run, attempt))?;
-        if evidence.cut.is_some() {
-            // Keep the prefixed failure detail for replays until acknowledgement.
+        if evidence.cut.is_some() || evidence.publication.is_some() {
+            // Keep the prefixed failure detail or typed receipt until acknowledgement.
             if evidence.noted {
                 return None;
             }

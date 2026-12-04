@@ -28,8 +28,8 @@ fn watched(world: &mut World, step: &forge_top::PanelStep, kept: Option<[u8; 32]
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one story follows admission, selection, make and pull opening")]
 fn a_persons_pushed_branch_is_taken_and_shown_through_its_pull_request() {
+    const BRIEF: &[u8] = b"Fix the docs\n\nKeep the examples current.";
     let mut world = World::configured_limits(
         true,
         true,
@@ -37,9 +37,12 @@ fn a_persons_pushed_branch_is_taken_and_shown_through_its_pull_request() {
         STEPS,
         Gate::default(),
         None,
-        StoryLimits { create_branches: true, ..StoryLimits::default() },
+        StoryLimits { create_branches: true, follow_ways: true, ..StoryLimits::default() },
     );
     world.adopt();
+    super::ways::until(&mut world, "adopted home read", |world| {
+        world.root.project_temper_revision(1).filter(|row| row.number > 0).map(|_| ())
+    });
     assert_eq!(
         world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 })),
         raw::Answer::Branch(raw::Created::Created)
@@ -52,38 +55,11 @@ fn a_persons_pushed_branch_is_taken_and_shown_through_its_pull_request() {
     world.hold_reads_at_any_step = true;
     world.held_reads = Some(Vec::new());
     world.hold_write_answers = Some(HoldWrite::All);
-    world.send(engine::Event::Party(engine::PartyInput::Application {
-        scope: people::ApplicationScope::Project(1),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("person signed in"),
-        key: [92; 16],
-        digest: [92; 32],
-        carried: None,
-        request: engine::Application::OpenChange(forge_top::OpenChange {
-            project: 1,
-            repository: None,
-            branch: SOURCE.into(),
-            at: None,
-            into: None,
-            title: b"Fix the docs".as_slice().into(),
-            body: None,
-            budget: forge_top::OpenBudget::Amount(100),
-        }),
-    }));
-    for _ in 0..STEPS {
-        if world.adopted.iter().any(|answer| matches!(answer, forge_top::ApplicationOutcome::Opened { .. })) {
-            break;
-        }
-        world.tick();
-    }
-    let task = world
-        .adopted
-        .iter()
-        .find_map(|answer| match answer {
-            forge_top::ApplicationOutcome::Opened { task } => Some(*task),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("opened: {:?}", world.adopted));
+    let mut request = super::ways::start_request(100, BRIEF);
+    request.from = Some(temper_client_protocol_wire::v1::WorkFrom { branch: SOURCE.into(), at: None });
+    let answer = work::start_source(&mut world, 92, request);
+    let forge_top::WorkOutcome::Started { task, way, .. } = answer else { panic!("start: {answer:?}") };
+    assert_eq!(way.as_ref(), b"land");
     world.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher: WATCH,
         sign_in: world.signed_in.expect("person signed in"),
@@ -132,7 +108,7 @@ fn a_persons_pushed_branch_is_taken_and_shown_through_its_pull_request() {
     assert_eq!(from, &own);
     assert_eq!(base.as_ref(), b"main");
     assert_eq!(title.as_ref(), b"Fix the docs");
-    assert_eq!(body.as_ref(), b"Opened by person 1 from docs/x at its head into main.");
+    assert_eq!(body.as_ref(), BRIEF);
     assert_eq!(resource_admission::branch_reads(&world, SOURCE), 1);
     assert_eq!(world.fake.branch(b"org/repo", SOURCE), Some(head));
     assert!(world.assigned.is_empty(), "taking has no producer");

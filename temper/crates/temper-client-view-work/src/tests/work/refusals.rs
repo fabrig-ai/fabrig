@@ -191,6 +191,7 @@ fn show_way(page: &mut Fixture, watch: Token, _line: &'static str) {
         gallery: List::uncapped(),
         writing: None,
         own_ways: false,
+        written_default: None,
     };
     page.up(Up::FamilyDelivered {
         watch,

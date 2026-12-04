@@ -80,7 +80,7 @@ fn mixed_copy_turns(seed: u64) -> Vec<(u32, Option<top::CopyOffer>)> {
             revisions.push(current.clone());
         }
         if action != 0 {
-            let (answer, write) = offer_admit(&mut world, attempt, candidate, Some(current.clone()));
+            let (answer, write) = offer_admit(&mut world, attempt, candidate, current.clone());
             number += 1;
             assert_eq!((answer.number, answer.standing), (number, false));
             if action != 1 {
@@ -159,11 +159,11 @@ fn unchanged_copy_turns(
     ] {
         claim(world, attempt);
         let exit = top::OfferExit { way: way.into(), recipe_digest: digest, ..current.clone() };
-        let previous = world.domain().copy(HOLDER).expect("retained copy").newest_for_way(Some(way)).cloned();
+        let previous = world.domain().copy(HOLDER).expect("retained copy").newest_for_way(way).cloned();
         let prior = previous.as_ref().filter(|offer| offer.commit == translate::commit(commit));
         let name = ref_name(OFFER);
         let before = world.domain().nearest_write(&name).map(|row| row.order);
-        let (answer, write) = offer_admit(world, attempt, commit, Some(exit.clone()));
+        let (answer, write) = offer_admit(world, attempt, commit, exit);
         assert_eq!(answer.way.as_deref(), Some(way));
         if let Some(prior) = prior {
             assert_eq!((answer.number, answer.standing), (prior.number, true));
@@ -178,7 +178,7 @@ fn unchanged_copy_turns(
         }
         finish_turn(world, attempt);
         let row = world.domain().copy(HOLDER).expect("retained copy");
-        let offer = row.newest_for_way(Some(way)).expect("the offer settled");
+        let offer = row.newest_for_way(way).expect("the offer settled");
         assert_eq!((offer.number, offer.commit), (answer.number, translate::commit(commit)));
         assert_eq!(row.next_offer, number + 1);
         for entry in &row.offers {

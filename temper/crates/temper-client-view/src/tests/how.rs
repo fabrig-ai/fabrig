@@ -14,6 +14,8 @@ use skein_ui::{Node, Style, Tree};
 use temper_client_domain::{self as d, Address, pages};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+mod ways_edit;
+
 const CHANGE: &str =
     "Ask temper to change any of it, in words; an owner accepts its proposal, and new work follows it.";
 const REVIEW: u32 = 3;
@@ -161,6 +163,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             gallery: List::with_capacity(0),
             writing: None,
             own_ways: false,
+            written_default: None,
         };
         up(
             &mut root,
@@ -558,6 +561,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                 gallery: List::with_capacity(0),
                 writing: None,
                 own_ways: false,
+                written_default: None,
                 rules: w::PathRules { rows: List::from_boxed(rows.clone().into_boxed_slice()), note: note.into() },
             };
             up(
@@ -826,6 +830,7 @@ fn deliver_landing_panel(root: &mut d::Domain, watch: Token, files: List<w::Repo
         gallery: List::with_capacity(0),
         writing: None,
         own_ways: false,
+        written_default: None,
     };
     up(
         root,

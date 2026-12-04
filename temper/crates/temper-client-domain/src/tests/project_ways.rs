@@ -8,6 +8,8 @@ use jig_client::{Down, Up, Watchable, contract as c};
 use skein_lib::{List, Queue, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+mod edit;
+
 const OTHER: u32 = 17;
 // client/forge/records.md bounds a path at 24 stops.
 const STOPS: u32 = 24;
@@ -97,6 +99,7 @@ fn panel(project: u32) -> w::WaysPanel {
         gallery: List::with_capacity(0),
         writing: None,
         own_ways: false,
+        written_default: None,
     }
 }
 fn show(f: &mut Fixture, panel: &w::WaysPanel) -> Queue<Request> {

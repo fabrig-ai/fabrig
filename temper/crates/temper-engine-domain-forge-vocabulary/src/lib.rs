@@ -182,6 +182,10 @@ pub const FINISH_KIND: u32 = 5;
 pub const HEAD_KIND: u32 = 6;
 /// Produce a change that writes method files (temper/docs/design/domain/worker/jobs.md, 2).
 pub const WRITE_KIND: u32 = 7;
+/// Create-only publication of a batch of ways.
+pub const PUBLISH_WAYS_KIND: u32 = 8;
+/// The forge-owned procedure that allocates and settles a standalone Save.
+pub const PUBLISH_WAYS_CODE: u32 = 8;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -830,6 +834,18 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             Some(held)
         }
         Stored::Application { outcome, .. } => match outcome {
+            ApplicationOutcome::WaysPushed(row) => Some(bytes(&row.branch)),
+            ApplicationOutcome::WaysWriteFailed(row) => Some(bytes(&row.words)),
+            ApplicationOutcome::WaysWriting(row) => {
+                let branch = match &row.target {
+                    Some(target) => bytes(&target.branch),
+                    None => 0,
+                };
+                match &row.problem {
+                    Some(words) => branch.checked_add(bytes(words)),
+                    None => Some(branch),
+                }
+            }
             ApplicationOutcome::Follow(words) => Some(match words {
                 Some(words) => bytes(words),
                 None => 0,

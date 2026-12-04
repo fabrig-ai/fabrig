@@ -160,6 +160,7 @@ pub(super) fn preparation_detail(
             | Start::Merge { .. }
             | Start::Head { .. }
             | Start::Write { .. }
+            | Start::PublishWays { .. }
             | Start::Prepare { .. } => unreachable!("only a merged start refuses a head's conflict"),
         };
         let mut hex = Writer::new(hex_length(theirs));

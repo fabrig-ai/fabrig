@@ -977,6 +977,8 @@ const BROUGHT: &[authority::Executor] = &[
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
     authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
+    authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),
+    authority::Executor::Job(temper_engine_domain_forge::PUBLISH_WAYS_KIND),
 ];
 
 /// The stock delegation ceiling's executors, in their settings order.
@@ -1001,6 +1003,8 @@ pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
     authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
+    authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),
+    authority::Executor::Job(temper_engine_domain_forge::PUBLISH_WAYS_KIND),
     authority::Executor::Role(0),
     authority::Executor::Role(1),
     authority::Executor::Role(2),

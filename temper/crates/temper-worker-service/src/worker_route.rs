@@ -153,6 +153,18 @@ pub fn job_items(
         .or(Err(temper_worker_domain::wire::Undecodable))?;
     Ok(translate::items_to_domain(items))
 }
+/// Encode the worker's definite publication receipt.
+#[must_use]
+pub fn publication(publication: temper_worker_domain::wire::Publication) -> Box<[u8]> {
+    use temper_protocol_worker_wire::{encode_publish_ways_result, v1};
+    use temper_worker_domain::wire::Publication;
+    let outcome = match publication {
+        Publication::Pushed { commit } => v1::Publication::Pushed(v1::Commit { commit }),
+        Publication::Exists => v1::Publication::Exists,
+    };
+    encode_publish_ways_result(&v1::PublishWaysResult { outcome })
+}
+
 /// Decode the job's spec at the protocol boundary (temper/docs/design/protocol/tooling.md, 2).
 pub fn job_spec(
     kind: jig_domain_link::JobKind,
@@ -161,7 +173,8 @@ pub fn job_spec(
 ) -> Result<temper_worker_domain::wire::JobSpec, temper_worker_domain::wire::Undecodable> {
     use temper_protocol_worker_wire as payload;
     use temper_worker_domain::{tooling, wire};
-    if kind == tooling::WRITE_KIND && skein_lib::len_u64(bytes.len()) > u64::from(payload::WRITE_SPEC_BYTES) {
+    let writes = kind == tooling::WRITE_KIND || kind == tooling::PUBLISH_WAYS_KIND;
+    if writes && skein_lib::len_u64(bytes.len()) > u64::from(payload::WRITE_SPEC_BYTES) {
         return Err(wire::Undecodable);
     }
     let spec = payload::v1::JobSpec::decode(limits, &mut Reader::new(bytes)).or(Err(wire::Undecodable))?;
@@ -173,7 +186,7 @@ pub fn job_spec(
             return Err(wire::Undecodable);
         }
         spec.finish = Some(wire::FinishRequest { hook: ask.hook, push: ask.push });
-    } else if kind == tooling::WRITE_KIND {
+    } else if writes {
         let request = payload::decode_write_request(&spec.request).ok_or(wire::Undecodable)?;
         let mut files = List::with_capacity(request.files.len());
         for file in request.files.into_boxed() {

@@ -46,6 +46,12 @@ pub struct WaysWriting {
     pub title: Box<[u8]>,
 }
 
+/// The explicit default of the catalogue that supplied the offer, when known.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WrittenDefault {
+    pub key: Option<Box<[u8]>>,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaysDocument {
     pub project: u32,
@@ -57,6 +63,7 @@ pub struct WaysDocument {
     pub gallery: Box<[GalleryRow]>,
     pub writing: Option<WaysWriting>,
     pub own_ways: bool,
+    pub written_default: Option<WrittenDefault>,
 }
 
 /// The project's train methods held by its home's `ways.toml` (temper/docs/design/domain/landing-share.md, 4).

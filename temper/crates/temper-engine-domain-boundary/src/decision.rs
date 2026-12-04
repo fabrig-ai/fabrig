@@ -861,7 +861,7 @@ fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {
 fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
     match host {
         crate::HostDelivery::Asked { answer, .. } => match answer {
-            crate::wire::Answer::Admitted => true,
+            crate::wire::Answer::Admitted | crate::wire::Answer::PublicationAdmitted => true,
             crate::wire::Answer::Offered { way, .. } => match way {
                 Some(way) => way.len() <= 32,
                 None => true,

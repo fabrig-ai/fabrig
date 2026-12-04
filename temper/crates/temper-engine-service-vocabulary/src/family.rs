@@ -98,6 +98,9 @@ pub fn to_root(
                 }
             };
             let request = match request {
+                w::Request::Reserved24 => {
+                    return Err(Box::new(kit::Event::Application(kit::FromApplication::Undecodable { to: reply_to })));
+                }
                 w::Request::StartWork(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -140,17 +143,6 @@ pub fn to_root(
                         digest,
                         carried,
                         request: root::Application::Checkpoint,
-                    }));
-                }
-                w::Request::OpenChange(value) => {
-                    return Ok(root::Event::Party(root::PartyInput::Application {
-                        scope,
-                        reply_to,
-                        sign_in,
-                        key,
-                        digest,
-                        carried,
-                        request: root::Application::OpenChange(maps::open_change_to_domain(value)),
                     }));
                 }
                 w::Request::WriteWays(value) => {
@@ -298,8 +290,8 @@ pub fn to_root(
                         w::Request::DismissMaking(_)
                         | w::Request::MakeRepository(_)
                         | w::Request::Reachable(_)
+                        | w::Request::Reserved24
                         | w::Request::FollowAct(_)
-                        | w::Request::OpenChange(_)
                         | w::Request::WriteWays(_)
                         | w::Request::AcceptOffer(_)
                         | w::Request::Attend(_)
@@ -1016,7 +1008,10 @@ pub fn answer(
             }
         },
         Some(root::ApplicationAnswer::Adopt(
-            forge::ApplicationOutcome::MakeKept | forge::ApplicationOutcome::MakeRefused(_),
+            forge::ApplicationOutcome::MakeKept
+            | forge::ApplicationOutcome::MakeRefused(_)
+            | forge::ApplicationOutcome::WaysWriting(_)
+            | forge::ApplicationOutcome::WaysWriteFailed(_),
         )) => return None,
         Some(root::ApplicationAnswer::Tier(value)) => {
             let refusal = match value {
@@ -1067,6 +1062,10 @@ pub fn answer(
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Opened { task })) => {
             w::Outcome::Opened(w::Opened { task })
         }
+        Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::WaysPushed(forge::WaysPushed {
+            branch,
+            commit,
+        }))) => w::Outcome::WaysPushed(w::WaysPushed { branch, commit }),
         Some(root::ApplicationAnswer::WaysRefused { faults, past }) => {
             w::Outcome::WaysRefused(w::WaysRefused { faults: List::from_boxed(faults), past })
         }

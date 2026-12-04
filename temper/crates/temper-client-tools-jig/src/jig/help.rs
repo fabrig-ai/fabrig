@@ -12,9 +12,6 @@ fn form_usage(tool: &Tool, form: &[Argument], out: &mut Writer) -> Result<(), Ov
     if tool.name == b"task amend" {
         return out.put(b"task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME | --no-deadline] [--instructions FILE] [--spec FILE] [--dependency TASK]... [--no-dependencies] [--model MODEL [--effort EFFORT]] [--budget AMOUNT] [--tasks N] [--to-party PARTY | --to-role ROLE] [--title WORDS] REASON [--key KEY]\n");
     }
-    if tool.name == b"change open" {
-        return out.put(b"change open --project PROJECT [--repository OWNER/NAME] --branch BRANCH [--at COMMIT] [--into BRANCH] --title TEXT [--body TEXT] (--budget AMOUNT | --as-allowed) --key KEY\n");
-    }
     if tool.name == b"task accept" {
         return out.put(b"task accept TASK OFFER --key KEY (--budget AMOUNT | --as-allowed)\n");
     }

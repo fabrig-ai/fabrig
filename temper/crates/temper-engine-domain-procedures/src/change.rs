@@ -591,10 +591,10 @@ pub fn build_change(
         ChangeHead::Held(_) => (false, true),
         ChangeHead::Own => (false, false),
     };
-    let (taking, written, handed) = match source {
-        Some(OpenedSource { input: OpenedInput::Pushed { handed, .. }, .. }) => (true, false, handed.as_ref()),
-        Some(OpenedSource { input: OpenedInput::Written(_), .. }) => (prepared, true, None),
-        None => (prepared, false, None),
+    let (taking, written) = match source {
+        Some(OpenedSource { input: OpenedInput::Pushed { .. }, .. }) => (true, false),
+        Some(OpenedSource { input: OpenedInput::Written(_), .. }) => (prepared, true),
+        None => (prepared, false),
     };
     authority.grants = match change_grants(connector, env, repository, &authority.grants, false, taking || written) {
         Ok(grants) => grants,
@@ -636,10 +636,6 @@ pub fn build_change(
         }
         kinds.push(write).expect("write kind");
     }
-    let way = match handed {
-        Some(handed) => Some(handed.text.as_ref()),
-        None => way,
-    };
     authority.delegation.kinds = if way.is_some() {
         // A goal's branch lands with its recipe's gates, within the closer's own authority.
         terms.delegation.kinds.clone()
@@ -669,11 +665,6 @@ pub fn build_change(
         {
             return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
         }
-    }
-    if let Some(handed) = handed
-        && parameters.push(tasks::Parameter::Number { name: 20, value: handed.holder }).is_err()
-    {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
     }
     match head {
         ChangeHead::Held(branch) => {
@@ -832,14 +823,8 @@ pub struct OpenedSource {
 
 #[derive(Debug)]
 pub enum OpenedInput {
-    Pushed { parameter: Box<[u8]>, handed: Option<HandedSource> },
+    Pushed { parameter: Box<[u8]> },
     Written(Box<[u8]>),
-}
-
-#[derive(Debug)]
-pub struct HandedSource {
-    pub holder: u64,
-    pub text: Box<[u8]>,
 }
 
 /// Why a change delegation could not be built.

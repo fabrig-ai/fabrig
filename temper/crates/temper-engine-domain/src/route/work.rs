@@ -4,6 +4,7 @@ pub(super) mod following;
 pub(super) mod members;
 pub(super) mod offers;
 pub(super) mod repair;
+mod source;
 pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
@@ -22,7 +23,8 @@ use temper_engine_domain_ways::{Resolved, WorkValues};
 use temper_protocol_temper_dir::{self as method, Way};
 
 use temper_engine_domain_procedures::work_members::{check_inputs, takes_repository};
-use temper_engine_domain_ways::work::accept::{DelegateExit, offered_branch, pin_branch};
+use temper_engine_domain_ways::work::accept::DelegateExit;
+use temper_engine_domain_ways::work::branch;
 use temper_engine_domain_ways::work::offers::{Origin, StartExecutor, recipe_executor};
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
@@ -164,8 +166,7 @@ fn start(
             description,
         });
     }
-    let way = offers::select(domain, project, &catalog, call.way.as_deref())?;
-    offers::check_party_start(domain, project, &catalog, &way)?;
+    let way = offers::select_direct(domain, project, &catalog, call.way.as_deref(), call.from.is_some())?;
     let start = StartRecipe::Way(way);
     let selection = Selection { person, start, origin: catalog.origin(), grant: None, roster: facts.roster.as_ref() };
     root_start(domain, env, decision, values, selection)
@@ -233,18 +234,33 @@ fn root_member(
 ) -> Result<Member, Refusal> {
     let person = selection.person;
     let call = values.call;
-    if let StartRecipe::Way(way) = &selection.start {
-        temper_engine_domain_ways::work::offers::check_start(way)?;
-    }
-    let resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
+    let from = if let StartRecipe::Way(way) = &selection.start {
+        temper_engine_domain_ways::work::offers::check_direct_start(way, call.from.is_some())?;
+        match &call.from {
+            Some(from) => Some(source::resolve(domain, env, call, from, &way.takes)?),
+            None => None,
+        }
+    } else {
+        None
+    };
+    let mut resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
+    let handed = match from {
+        Some(source::Selected { repository, input: source::Input::Diff(input) }) => {
+            Some(members::HandedChange { repository, input, title: None, holder: None })
+        }
+        Some(source::Selected { repository, input: source::Input::Branch(source) }) => {
+            keep_branch_repository(&mut resolved.recipes, &repository);
+            branch::keep_source(&mut resolved.recipes, &source);
+            None
+        }
+        None => None,
+    };
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     check_inputs(domain.config.forge_connector, &resolved.recipes.name, recipe, call)?;
     if copies::holds_copy(domain, recipe) {
         copies::admit(domain, call.project, person)?;
     }
-    let mut member = members::fill(domain, env.wall, values, None, &resolved.recipes, recipe)?;
-    member.delegate.recipes = Some(Box::new(resolved.recipes));
-    Ok(member)
+    members::resolved_root(domain, env, values, resolved, handed)
 }
 
 fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>) -> forge::WorkDescription {
@@ -253,7 +269,17 @@ fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>) -> forge::Wo
 
 pub(super) struct CapturedExit {
     pub offer: forge::OfferExit,
-    pub delegate: Option<Box<DelegateExit>>,
+    pub start: CapturedStart,
+}
+
+pub(super) enum CapturedStart {
+    Landing(Box<LandingExit>),
+    Delegate(Box<DelegateExit>),
+}
+
+pub(super) struct LandingExit {
+    pub way: Way,
+    pub origin: Origin,
 }
 
 /// Delivery, re-offering and accepting resolve the exit with the same current project inputs.
@@ -274,7 +300,7 @@ pub(super) fn capture_exit(
             temper_engine_domain_ways::work::offers::names(&temper_engine_domain_ways::work::offers::Catalog::Stock)
         }
     };
-    let (offer, delegate) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
+    let (offer, start) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
         forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
         let bindings = charter_bindings(&domain.work_settings, &domain.forge, project, origin.revision);
         let input = temper_engine_domain_ways::ChangeResolving {
@@ -284,10 +310,9 @@ pub(super) fn capture_exit(
             values: &WorkValues::EMPTY,
             charters: bindings.names(),
         };
-        (
-            temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes),
-            None,
-        )
+        let offer =
+            temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes);
+        (offer, CapturedStart::Landing(Box::new(LandingExit { way, origin })))
     } else {
         let roster = super::findings::roster(domain, env, project);
         let selection =
@@ -295,14 +320,14 @@ pub(super) fn capture_exit(
         let resolved = resolution(domain, env, decision, project, &selection, &WorkValues::EMPTY)?;
         let StartRecipe::Way(way) = selection.start else { unreachable!("a delegate exit is a way") };
         let offer = temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals);
-        (offer, Some(Box::new(DelegateExit { resolved, takes: way.takes })))
+        (offer, CapturedStart::Delegate(Box::new(DelegateExit { resolved, takes: way.takes })))
     };
     let mut offer = match offer {
         Ok(offer) => offer,
         Err(why) => return Err(Refusal::Unresolved(why)),
     };
     offer.offered_ways = offered_ways;
-    Ok(CapturedExit { offer, delegate })
+    Ok(CapturedExit { offer, start })
 }
 
 /// Use the same filling as a party's own root, including their authority, not the chat's.
@@ -318,15 +343,18 @@ pub(super) fn delegate_exit_member(
     offered: skein_forge::api::Commit,
 ) -> Result<Member, Refusal> {
     let DelegateExit { mut resolved, takes } = exit;
-    if takes.contains(&method::Take::Branch) {
-        pin_branch(&mut resolved.recipes, offered);
+    let takes_branch = takes.contains(&method::Take::Branch);
+    if takes_branch {
+        keep_branch_repository(&mut resolved.recipes, repository);
+        branch::pin_branch(&mut resolved.recipes, offered);
     }
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     // A gathering's task spec has no parameters. Its held branch uses the
     // commit pinned in the work record rather than a task repository parameter.
     let mut call = call.clone();
     let connector = domain.config.forge_connector;
-    if takes_repository(connector, recipe)
+    if !takes_branch
+        && takes_repository(connector, recipe)
         && recipe_executor(recipe, connector, temper_engine_domain_translate::CHANGE_CODE) != StartExecutor::Gathering
     {
         call.repository =
@@ -338,7 +366,12 @@ pub(super) fn delegate_exit_member(
     Ok(member)
 }
 
-fn resolution(
+fn keep_branch_repository(recipes: &mut tasks::Recipes, repository: &forge::Repository) {
+    let provider = repository.provider;
+    branch::keep_repository(recipes, forge::tag(provider.forge, provider.repository));
+}
+
+pub(super) fn resolution(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
@@ -428,10 +461,7 @@ fn moving(
     let origin = catalog.origin();
     let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None, roster: roster.as_ref() };
     let mut resolved = resolution(domain, env, decision, project, &selection, &values)?;
-    let pin = offered_branch(row);
-    if let Some(commit) = pin {
-        pin_branch(&mut resolved.recipes, commit);
-    }
+    branch::carry(held, &mut resolved.recipes);
     Ok(Box::new(resolved.recipes))
 }
 

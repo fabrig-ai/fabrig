@@ -157,7 +157,7 @@ fn copy() -> w::CopyAnswer {
         base: [0; 32],
         saved: None,
         conflicts: List::with_capacity(0),
-        offer: Some(offer(2, WRITE, None, Some(PROMPT))),
+        offer: Some(offer(2, WRITE, Some(b"land-it"), Some(PROMPT))),
         change: None,
         asks: List::with_capacity(0),
         state: w::CopyState::Pairing,
@@ -218,23 +218,28 @@ fn offers_draw_in_one_numbered_list() {
     assert!(!narrow.contains("opens its change"));
     in_order(&narrow, &["     Land this? It lands after CI,\n     once up to date.", "2. Tell it something else"]);
 
-    for (way, headline, side) in [
-        (b"handoff".as_slice(), "Hand it over", "starts it as this chat's work"),
-        (b"gone", "gone", "starts it as this chat's work"),
-        (b"ship-it", "Ship it", "opens its change"),
+    for (way, title, side) in [
+        (
+            b"handoff".as_slice(),
+            "Hand it over · Retry a short io_uring read once",
+            Some("starts it as this chat's work"),
+        ),
+        (b"gone", "Retry a short io_uring read once", None),
+        (b"ship-it", "Ship it · Retry a short io_uring read once", Some("opens its change")),
     ] {
         copy.offers = List::from_boxed(Box::new([offer(3, READ, Some(way), None)]));
         h.deliver(&copy);
         let printed = shown(&h.frame(100));
         in_order(
             &printed,
-            &[
-                TWO,
-                &format!("❯ 1. {headline} · Retry a short io_uring read once"),
-                &format!("{side}\n  2. Land what you and the agent made"),
-                "3. Tell it something else",
-            ],
+            &[TWO, &format!("❯ 1. {title}"), "2. Land what you and the agent made", "3. Tell it something else"],
         );
+        let first = printed.lines().find(|line| line.contains("❯ 1.")).unwrap();
+        if let Some(side) = side {
+            assert!(first.ends_with(side), "{first}");
+        } else {
+            assert!(first.trim_end().ends_with(title), "{first}");
+        }
     }
 }
 
@@ -273,7 +278,7 @@ fn accepted_offers_follow_entries_and_delegate_cards() {
         (b"It lands after CI.", ", lands after CI."),
         (b"Land this? CI must pass.", "."),
     ] {
-        copy.offer = Some(offer(2, WRITE, None, Some(prompt)));
+        copy.offer = Some(offer(2, WRITE, Some(b"land-it"), Some(prompt)));
         h.deliver(&copy);
         let pending = h.accept(2);
         let printed = shown(&h.frame(120));

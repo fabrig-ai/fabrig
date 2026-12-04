@@ -656,6 +656,11 @@
     bytes (`../../domain/forge/change/written.md`, 7); and `own_ways`,
     bool, `false` when absent, whether the home's last good revision
     holds `.temper/ways.toml`.
+  - `written_default`, option, none when absent: the choice written in
+    the same catalogue that supplied `offered`, not the effective default
+    for a reader. A `WrittenDefault` holds `key`, option of text of at
+    most 32 bytes, none where the catalogue names no default. No record
+    means the choice is unknown, not that no default was named.
 
   Marked at each committed change of settings, as a change written from a
   batch of ways is made and as it ends, at each decision that saves

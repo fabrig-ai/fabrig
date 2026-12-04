@@ -22,6 +22,7 @@ fn hold_branch(d: &mut Domain, branch: &[u8], at: Commit, dot_goal: DotGoal) {
                 design_writers: Box::new([]),
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal,
                 drift: None,
             }),

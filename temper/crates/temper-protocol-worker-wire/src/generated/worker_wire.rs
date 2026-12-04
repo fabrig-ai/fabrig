@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x0b, 0x97, 0x5e, 0x04, 0x51, 0x57, 0xa4, 0xa6, 0xad, 0x67, 0x29, 0xb8, 0x27, 0x13, 0xa0, 0x0e, 0x00, 0x06, 0x5c,
-    0x42, 0x64, 0x8f, 0x38, 0x3e, 0x2c, 0xdc, 0xc0, 0xc9, 0x10, 0xd4, 0x53, 0x9d,
+    0x51, 0x2b, 0xab, 0xf3, 0xcf, 0x88, 0x44, 0xf4, 0x1b, 0xc7, 0x36, 0x83, 0x68, 0xd7, 0x97, 0x5b, 0xcd, 0xfc, 0xd4,
+    0x4f, 0xff, 0xc6, 0x95, 0xf9, 0x51, 0xb6, 0xa6, 0xd3, 0xd7, 0xfa, 0xee, 0xce,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -80,6 +80,9 @@ pub struct Limits {
     pub documents_change_files: u32,
     pub documents_change_patch: u32,
     pub admit_branch: u32,
+    pub admit_publication_branch: u32,
+    pub check_offer_way_branch: u32,
+    pub check_offer_way_way_some: u32,
     pub red_key: u32,
     pub red_head: u32,
     pub reds_reds: u32,
@@ -155,6 +158,9 @@ pub const CEILINGS: Limits = Limits {
     documents_change_files: 64,
     documents_change_patch: 16_384,
     admit_branch: 1_024,
+    admit_publication_branch: 1_024,
+    check_offer_way_branch: 1_024,
+    check_offer_way_way_some: 32,
     red_key: 512,
     red_head: 32,
     reds_reds: 256,
@@ -230,6 +236,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "documents_change_files",
     "documents_change_patch",
     "admit_branch",
+    "admit_publication_branch",
+    "check_offer_way_branch",
+    "check_offer_way_way_some",
     "red_key",
     "red_head",
     "reds_reds",
@@ -308,6 +317,9 @@ impl Limits {
             self.documents_change_files,
             self.documents_change_patch,
             self.admit_branch,
+            self.admit_publication_branch,
+            self.check_offer_way_branch,
+            self.check_offer_way_way_some,
             self.red_key,
             self.red_head,
             self.reds_reds,
@@ -387,6 +399,9 @@ impl Limits {
             documents_change_files: self.documents_change_files.min(most),
             documents_change_patch: self.documents_change_patch.min(most),
             admit_branch: self.admit_branch.min(most),
+            admit_publication_branch: self.admit_publication_branch.min(most),
+            check_offer_way_branch: self.check_offer_way_branch.min(most),
+            check_offer_way_way_some: self.check_offer_way_way_some.min(most),
             red_key: self.red_key.min(most),
             red_head: self.red_head.min(most),
             reds_reds: self.reds_reds.min(most),
@@ -475,6 +490,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DOCUMENTS_CHANGE_FILES,
     paths::DOCUMENTS_CHANGE_PATCH,
     paths::ADMIT_BRANCH,
+    paths::ADMIT_PUBLICATION_BRANCH,
+    paths::CHECK_OFFER_WAY_BRANCH,
+    paths::CHECK_OFFER_WAY_WAY,
     paths::RED_KEY,
     paths::RED_HEAD,
     paths::REDS_REDS,
@@ -555,6 +573,7 @@ pub mod paths {
     pub const ITEMS_DOCUMENTS: Path = Path::new("Items.documents");
     pub const ITEMS_READ_GOALS: Path = Path::new("Items.read_goals");
     pub const ITEMS_OFFER_ANSWERS: Path = Path::new("Items.offer_answers");
+    pub const ITEMS_CHECK_OFFER_WAY: Path = Path::new("Items.check_offer_way");
     pub const ITEMS_VERSION: Path = Path::new("Items (version)");
     pub const ITEMS_TAIL: Path = Path::new("Items (tail)");
     pub const JOB_SPEC_COMMAND: Path = Path::new("JobSpec.command");
@@ -678,11 +697,20 @@ pub mod paths {
     pub const ADMIT_DOCUMENTS: Path = Path::new("Admit.documents");
     pub const ADMIT_DOCUMENTS_PARENT: Path = Path::new("Admit.documents_parent");
     pub const ADMIT_TAIL: Path = Path::new("Admit (tail)");
+    pub const ADMIT_PUBLICATION_TAG: Path = Path::new("AdmitPublication.tag");
+    pub const ADMIT_PUBLICATION_BRANCH: Path = Path::new("AdmitPublication.branch");
+    pub const ADMIT_PUBLICATION_BASE: Path = Path::new("AdmitPublication.base");
+    pub const ADMIT_PUBLICATION_COMMIT: Path = Path::new("AdmitPublication.commit");
+    pub const ADMIT_PUBLICATION_TAIL: Path = Path::new("AdmitPublication (tail)");
     pub const DOCUMENTS_LANDING_TAG: Path = Path::new("DocumentsLanding (tag)");
     pub const DOCUMENTS_SAVE_PHASE_TAG: Path = Path::new("DocumentsSavePhase (tag)");
     pub const DOCUMENTS_END_LANDING: Path = Path::new("DocumentsEnd.landing");
     pub const DOCUMENTS_END_PHASE: Path = Path::new("DocumentsEnd.phase");
     pub const DOCUMENTS_END_TAIL: Path = Path::new("DocumentsEnd (tail)");
+    pub const CHECK_OFFER_WAY_TAG: Path = Path::new("CheckOfferWay.tag");
+    pub const CHECK_OFFER_WAY_BRANCH: Path = Path::new("CheckOfferWay.branch");
+    pub const CHECK_OFFER_WAY_WAY: Path = Path::new("CheckOfferWay.way");
+    pub const CHECK_OFFER_WAY_TAIL: Path = Path::new("CheckOfferWay (tail)");
     pub const ASK_TAG: Path = Path::new("Ask (tag)");
     pub const RED_KEY: Path = Path::new("Red.key");
     pub const RED_HEAD: Path = Path::new("Red.head");
@@ -706,6 +734,10 @@ pub mod paths {
     pub const WRITE_REQUEST_FILES: Path = Path::new("WriteRequest.files");
     pub const WRITE_REQUEST_VERSION: Path = Path::new("WriteRequest (version)");
     pub const WRITE_REQUEST_TAIL: Path = Path::new("WriteRequest (tail)");
+    pub const PUBLICATION_TAG: Path = Path::new("Publication (tag)");
+    pub const PUBLISH_WAYS_RESULT_OUTCOME: Path = Path::new("PublishWaysResult.outcome");
+    pub const PUBLISH_WAYS_RESULT_VERSION: Path = Path::new("PublishWaysResult (version)");
+    pub const PUBLISH_WAYS_RESULT_TAIL: Path = Path::new("PublishWaysResult (tail)");
     pub const PUSHED_COMMIT: Path = Path::new("Pushed.commit");
     pub const PUSHED_TAIL: Path = Path::new("Pushed (tail)");
     pub const FINISH_ANSWER_TAG: Path = Path::new("FinishAnswer (tag)");
@@ -1242,6 +1274,7 @@ pub enum Access {
     Writable(Writable),
     ReadOnly,
     Prefixes(Prefixes),
+    CreateOnly(Branch),
 }
 
 // Record: Access.
@@ -1250,7 +1283,8 @@ impl Access {
         skein_codec::bounds::Node::Named("Writable"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("Prefixes"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("Branch"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -1283,6 +1317,7 @@ impl Record for Access {
             Self::Writable(value) => { field::put(out, &[0], paths::ACCESS_TAG)?; value.write(limits, out) },
             Self::ReadOnly => field::put(out, &[1], paths::ACCESS_TAG),
             Self::Prefixes(value) => { field::put(out, &[2], paths::ACCESS_TAG)?; value.write(limits, out) },
+            Self::CreateOnly(value) => { field::put(out, &[3], paths::ACCESS_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -1292,7 +1327,8 @@ impl Record for Access {
             0 => Ok(Self::Writable(Writable::read(limits, reader)?)),
             1 => Ok(Self::ReadOnly),
             2 => Ok(Self::Prefixes(Prefixes::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::ACCESS_TAG, reason: skein_codec::Reason::Tag }),
+            3 => Ok(Self::CreateOnly(Branch::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::ACCESS_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -1489,6 +1525,7 @@ pub struct Items {
     pub documents: Option<DocumentsItem>,
     pub read_goals: bool,
     pub offer_answers: bool,
+    pub check_offer_way: bool,
 }
 
 // Record: Items.
@@ -1503,11 +1540,12 @@ impl Items {
         skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7, 8] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7, 8, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 95;
+    pub const ENCODED_AT_ZERO: u64 = 96;
 }
 
 impl Record for Items {
@@ -1539,6 +1577,7 @@ impl Record for Items {
         field::write(field::Optional { item: field::Nested }, &self.documents, limits, out, paths::ITEMS_DOCUMENTS)?;
         field::write(field::Boolean, &self.read_goals, limits, out, paths::ITEMS_READ_GOALS)?;
         field::write(field::Boolean, &self.offer_answers, limits, out, paths::ITEMS_OFFER_ANSWERS)?;
+        field::write(field::Boolean, &self.check_offer_way, limits, out, paths::ITEMS_CHECK_OFFER_WAY)?;
         Ok(())
     }
 
@@ -1551,6 +1590,7 @@ impl Record for Items {
             documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ITEMS_DOCUMENTS)?,
             read_goals: field::read(field::Boolean, limits, reader, paths::ITEMS_READ_GOALS)?,
             offer_answers: field::read(field::Boolean, limits, reader, paths::ITEMS_OFFER_ANSWERS)?,
+            check_offer_way: field::read(field::Boolean, limits, reader, paths::ITEMS_CHECK_OFFER_WAY)?,
         })
     }
 }
@@ -3807,6 +3847,68 @@ impl Record for Admit {
     }
 }
 
+// Type: AdmitPublication.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AdmitPublication {
+    pub tag: u64,
+    pub branch: Box<[u8]>,
+    pub base: [u8; 32],
+    pub commit: [u8; 32],
+}
+
+// Record: AdmitPublication.
+impl AdmitPublication {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, admit_publication_branch) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 76;
+}
+
+impl Record for AdmitPublication {
+    type Limits = Limits;
+    const TAIL: Path = paths::ADMIT_PUBLICATION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AdmitPublication")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AdmitPublication")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.tag, limits, out, paths::ADMIT_PUBLICATION_TAG)?;
+        field::write(field::Bytes { limit: limits.admit_publication_branch.min(CEILINGS.admit_publication_branch) }, &self.branch, limits, out, paths::ADMIT_PUBLICATION_BRANCH)?;
+        field::write(field::Fixed::<32>, &self.base, limits, out, paths::ADMIT_PUBLICATION_BASE)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::ADMIT_PUBLICATION_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            tag: field::read(field::U64, limits, reader, paths::ADMIT_PUBLICATION_TAG)?,
+            branch: field::read(field::Bytes { limit: limits.admit_publication_branch.min(CEILINGS.admit_publication_branch) }, limits, reader, paths::ADMIT_PUBLICATION_BRANCH)?,
+            base: field::read(field::Fixed::<32>, limits, reader, paths::ADMIT_PUBLICATION_BASE)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::ADMIT_PUBLICATION_COMMIT)?,
+        })
+    }
+}
+
 // Type: DocumentsLanding.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum DocumentsLanding {
@@ -3988,6 +4090,65 @@ impl Record for DocumentsEnd {
     }
 }
 
+// Type: CheckOfferWay.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CheckOfferWay {
+    pub tag: u64,
+    pub branch: Box<[u8]>,
+    pub way: Option<Box<[u8]>>,
+}
+
+// Record: CheckOfferWay.
+impl CheckOfferWay {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, check_offer_way_branch) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, check_offer_way_way_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 17;
+}
+
+impl Record for CheckOfferWay {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHECK_OFFER_WAY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CheckOfferWay")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CheckOfferWay")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.tag, limits, out, paths::CHECK_OFFER_WAY_TAG)?;
+        field::write(field::Bytes { limit: limits.check_offer_way_branch.min(CEILINGS.check_offer_way_branch) }, &self.branch, limits, out, paths::CHECK_OFFER_WAY_BRANCH)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.check_offer_way_way_some.min(CEILINGS.check_offer_way_way_some) } }, &self.way, limits, out, paths::CHECK_OFFER_WAY_WAY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            tag: field::read(field::U64, limits, reader, paths::CHECK_OFFER_WAY_TAG)?,
+            branch: field::read(field::Bytes { limit: limits.check_offer_way_branch.min(CEILINGS.check_offer_way_branch) }, limits, reader, paths::CHECK_OFFER_WAY_BRANCH)?,
+            way: field::read(field::Optional { item: field::Bytes { limit: limits.check_offer_way_way_some.min(CEILINGS.check_offer_way_way_some) } }, limits, reader, paths::CHECK_OFFER_WAY_WAY)?,
+        })
+    }
+}
+
 // Type: Ask.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Ask {
@@ -3996,6 +4157,8 @@ pub enum Ask {
     Landed(Head),
     Admit(Admit),
     Documents(DocumentsEnd),
+    CheckOfferWay(CheckOfferWay),
+    AdmitPublication(AdmitPublication),
 }
 
 // Record: Ask.
@@ -4006,7 +4169,9 @@ impl Ask {
         skein_codec::bounds::Node::Named("Head"),
         skein_codec::bounds::Node::Named("Admit"),
         skein_codec::bounds::Node::Named("DocumentsEnd"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Named("CheckOfferWay"),
+        skein_codec::bounds::Node::Named("AdmitPublication"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -4041,6 +4206,8 @@ impl Record for Ask {
             Self::Landed(value) => { field::put(out, &[2], paths::ASK_TAG)?; value.write(limits, out) },
             Self::Admit(value) => { field::put(out, &[3], paths::ASK_TAG)?; value.write(limits, out) },
             Self::Documents(value) => { field::put(out, &[4], paths::ASK_TAG)?; value.write(limits, out) },
+            Self::CheckOfferWay(value) => { field::put(out, &[5], paths::ASK_TAG)?; value.write(limits, out) },
+            Self::AdmitPublication(value) => { field::put(out, &[6], paths::ASK_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -4052,7 +4219,9 @@ impl Record for Ask {
             2 => Ok(Self::Landed(Head::read(limits, reader)?)),
             3 => Ok(Self::Admit(Admit::read(limits, reader)?)),
             4 => Ok(Self::Documents(DocumentsEnd::read(limits, reader)?)),
-            5..=u8::MAX => Err(Problem { path: paths::ASK_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::CheckOfferWay(CheckOfferWay::read(limits, reader)?)),
+            6 => Ok(Self::AdmitPublication(AdmitPublication::read(limits, reader)?)),
+            7..=u8::MAX => Err(Problem { path: paths::ASK_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -4281,6 +4450,7 @@ pub enum Answer {
     Admitted,
     Unadmitted(Unadmitted),
     Offered(Offered),
+    PublicationAdmitted,
 }
 
 // Record: Answer.
@@ -4293,7 +4463,8 @@ impl Answer {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("Unadmitted"),
         skein_codec::bounds::Node::Named("Offered"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -4330,6 +4501,7 @@ impl Record for Answer {
             Self::Admitted => field::put(out, &[4], paths::ANSWER_TAG),
             Self::Unadmitted(value) => { field::put(out, &[5], paths::ANSWER_TAG)?; value.write(limits, out) },
             Self::Offered(value) => { field::put(out, &[6], paths::ANSWER_TAG)?; value.write(limits, out) },
+            Self::PublicationAdmitted => field::put(out, &[7], paths::ANSWER_TAG),
         }
     }
 
@@ -4343,7 +4515,8 @@ impl Record for Answer {
             4 => Ok(Self::Admitted),
             5 => Ok(Self::Unadmitted(Unadmitted::read(limits, reader)?)),
             6 => Ok(Self::Offered(Offered::read(limits, reader)?)),
-            7..=u8::MAX => Err(Problem { path: paths::ANSWER_TAG, reason: skein_codec::Reason::Tag }),
+            7 => Ok(Self::PublicationAdmitted),
+            8..=u8::MAX => Err(Problem { path: paths::ANSWER_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -4513,6 +4686,115 @@ impl Record for WriteRequest {
     }
 }
 
+// Type: Publication.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Publication {
+    Pushed(Commit),
+    Exists,
+}
+
+// Record: Publication.
+impl Publication {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Commit"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 33;
+}
+
+impl Record for Publication {
+    type Limits = Limits;
+    const TAIL: Path = paths::PUBLICATION_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Publication")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Publication")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Pushed(value) => { field::put(out, &[0], paths::PUBLICATION_TAG)?; value.write(limits, out) },
+            Self::Exists => field::put(out, &[1], paths::PUBLICATION_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::PUBLICATION_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Pushed(Commit::read(limits, reader)?)),
+            1 => Ok(Self::Exists),
+            2..=u8::MAX => Err(Problem { path: paths::PUBLICATION_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: PublishWaysResult.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PublishWaysResult {
+    pub outcome: Publication,
+}
+
+// Record: PublishWaysResult.
+impl PublishWaysResult {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Publication"),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 35;
+}
+
+impl Record for PublishWaysResult {
+    type Limits = Limits;
+    const TAIL: Path = paths::PUBLISH_WAYS_RESULT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PublishWaysResult")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PublishWaysResult")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::PUBLISH_WAYS_RESULT_VERSION)?;
+        field::write(field::Nested, &self.outcome, limits, out, paths::PUBLISH_WAYS_RESULT_OUTCOME)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::PUBLISH_WAYS_RESULT_VERSION)?;
+        Ok(Self {
+            outcome: field::read(field::Nested, limits, reader, paths::PUBLISH_WAYS_RESULT_OUTCOME)?,
+        })
+    }
+}
+
 // Type: Pushed.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Pushed {
@@ -4633,9 +4915,11 @@ impl Record for FinishAnswer {
 pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Access", nodes: Access::SHAPE },
     skein_codec::bounds::Declaration { name: "Admit", nodes: Admit::SHAPE },
+    skein_codec::bounds::Declaration { name: "AdmitPublication", nodes: AdmitPublication::SHAPE },
     skein_codec::bounds::Declaration { name: "Answer", nodes: Answer::SHAPE },
     skein_codec::bounds::Declaration { name: "Ask", nodes: Ask::SHAPE },
     skein_codec::bounds::Declaration { name: "Branch", nodes: Branch::SHAPE },
+    skein_codec::bounds::Declaration { name: "CheckOfferWay", nodes: CheckOfferWay::SHAPE },
     skein_codec::bounds::Declaration { name: "CheckResults", nodes: CheckResults::SHAPE },
     skein_codec::bounds::Declaration { name: "Commit", nodes: Commit::SHAPE },
     skein_codec::bounds::Declaration { name: "Conflicted", nodes: Conflicted::SHAPE },
@@ -4676,6 +4960,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Offered", nodes: Offered::SHAPE },
     skein_codec::bounds::Declaration { name: "Prefixes", nodes: Prefixes::SHAPE },
     skein_codec::bounds::Declaration { name: "Preparation", nodes: Preparation::SHAPE },
+    skein_codec::bounds::Declaration { name: "Publication", nodes: Publication::SHAPE },
+    skein_codec::bounds::Declaration { name: "PublishWaysResult", nodes: PublishWaysResult::SHAPE },
     skein_codec::bounds::Declaration { name: "PushFailure", nodes: PushFailure::SHAPE },
     skein_codec::bounds::Declaration { name: "PushReason", nodes: PushReason::SHAPE },
     skein_codec::bounds::Declaration { name: "Pushed", nodes: Pushed::SHAPE },
@@ -4761,6 +5047,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.documents_change_files,
     CEILINGS.documents_change_patch,
     CEILINGS.admit_branch,
+    CEILINGS.admit_publication_branch,
+    CEILINGS.check_offer_way_branch,
+    CEILINGS.check_offer_way_way_some,
     CEILINGS.red_key,
     CEILINGS.red_head,
     CEILINGS.reds_reds,

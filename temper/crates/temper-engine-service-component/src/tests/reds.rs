@@ -58,6 +58,7 @@ pub(super) fn seed_reds(service: &mut crate::Service, task: u64) {
         writer: None,
         beside: None,
         caught_up: None,
+        start_head: None,
         dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         drift: None,

@@ -1120,45 +1120,6 @@ pub fn open_budget_to_domain(record: temper_client_protocol_wire::v1::OpenBudget
     }
 }
 
-#[must_use]
-pub fn open_change_to_domain(record: temper_client_protocol_wire::v1::OpenChange) -> temper_engine_domain_forge::OpenChange {
-    let temper_client_protocol_wire::v1::OpenChange { project: field_000000, repository: field_000001, branch: field_000002, at: field_000003, into: field_000004, title: field_000005, body: field_000006, budget: field_000007 } = record;
-    temper_engine_domain_forge::OpenChange {
-        project: field_000000,
-        repository: match field_000001 {
-            Some(item) => {
-                let converted = draft_repository_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        branch: field_000002,
-        at: match field_000003 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        into: match field_000004 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        title: field_000005,
-        body: match field_000006 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        budget: open_budget_to_domain(field_000007)
-    }
-}
-
 pub fn open_refusal_to_record(value: &temper_engine_domain_forge::OpenRefusal) -> Result<temper_client_protocol_wire::v1::OpenRefusal, temper_client_protocol_wire::v1::Problem> {
     Ok(match value {
         temper_engine_domain_forge::OpenRefusal::Several(held) => temper_client_protocol_wire::v1::OpenRefusal::Several(temper_client_protocol_wire::v1::SeveralRepositories { repositories: {
@@ -1947,8 +1908,22 @@ pub fn ways_writing_to_record(value: &temper_engine_domain::ways::WaysWriting) -
     }
 }
 
+#[must_use]
+pub fn written_default_to_record(value: &temper_engine_domain::ways::WrittenDefault) -> temper_client_protocol_wire::v1::WrittenDefault {
+    let temper_engine_domain::ways::WrittenDefault { key: field_000000 } = value;
+    temper_client_protocol_wire::v1::WrittenDefault {
+        key: match field_000000 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008, written_default: field_000009 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         own: branch_path_to_record(field_000001)?,
@@ -1991,7 +1966,14 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             }
             None => None,
         },
-        own_ways: *field_000008
+        own_ways: *field_000008,
+        written_default: match field_000009 {
+            Some(item) => {
+                let converted = written_default_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

@@ -113,7 +113,7 @@ pub(crate) fn stage(
     for repository in &mut items.repositories {
         let writable = match repository.access {
             wire::Access::Writable { .. } | wire::Access::Prefixes { .. } => true,
-            wire::Access::ReadOnly => false,
+            wire::Access::ReadOnly | wire::Access::CreateOnly { .. } => false,
         };
         if !run.save || !writable {
             repository.save = None;
@@ -157,7 +157,7 @@ fn stage_items(
         tags.push(repository.tag).expect("room for each item tag");
         let branch = match &repository.access {
             wire::Access::Writable { push, .. } => Some(push.clone()),
-            wire::Access::ReadOnly | wire::Access::Prefixes { .. } => None,
+            wire::Access::ReadOnly | wire::Access::Prefixes { .. } | wire::Access::CreateOnly { .. } => None,
         };
         branches.push(branch).expect("room for each item branch");
         let saved = match &repository.start {
@@ -383,7 +383,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
     for repository in &spec.repositories {
         let writable = match repository.access {
             wire::Access::ReadOnly => false,
-            wire::Access::Writable { .. } | wire::Access::Prefixes { .. } => true,
+            wire::Access::Writable { .. } | wire::Access::Prefixes { .. } | wire::Access::CreateOnly { .. } => true,
         };
         roots
             .push(Root {
@@ -635,11 +635,14 @@ pub(crate) fn prepared(domain: &mut Domain, env: &Env<Limits>, client: Token, pr
 
 /// The push or the save for `client` ended, with `outcome`.
 pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, mut outcome: checkout::Outcome, push: bool) {
-    let owner = domain.workspaces.get(Id::from_token(client)).expect("a delivering workspace lives").run;
+    let id = Id::<Workspace>::from_token(client);
+    let owner = domain.workspaces.get(id).expect("a delivering workspace lives").run;
     if push {
         crate::jobs::delivered(domain, owner, &outcome);
+        if let Some(delivery) = crate::jobs::published(domain, owner, &outcome) {
+            return publication_written(domain, env, id, delivery);
+        }
     }
-    let id = Id::<Workspace>::from_token(client);
     let record = domain.workspaces.get_mut(id).expect("a workspace lives until it is released");
     let repositories = record.repositories;
     let items = record.items;
@@ -700,6 +703,17 @@ pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, mut o
             unreachable!("a push or a save ends once, as the workspace stays held")
         }
     };
+    follow(domain, env, id, then);
+}
+
+fn publication_written(domain: &mut Domain, env: &Env<Limits>, id: Id<Workspace>, outcome: host::DeliveryOutcome) {
+    let record = domain.workspaces.get_mut(id).expect("the publishing workspace lives");
+    let State::Ready { hold, directory, asked: Some(writing) } = mem::replace(&mut record.state, State::Closed) else {
+        unreachable!("publication answers once while the workspace stays held");
+    };
+    let mut then = Then::NOTHING;
+    let result = host::Delivery { outcome, left: record.items, changed: false };
+    record.state = written(hold, directory, writing.owner, Written::Delivered(result), &mut then);
     follow(domain, env, id, then);
 }
 

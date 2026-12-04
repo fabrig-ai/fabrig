@@ -67,6 +67,7 @@ fn start_change_world_for(passes: u32, words: &[u8]) -> (World, engine::Assignme
             words: words.into(),
             repository: None,
             into: None,
+            from: None,
             after: Box::default(),
             llm: None,
             values: engine::ways::WorkValues {

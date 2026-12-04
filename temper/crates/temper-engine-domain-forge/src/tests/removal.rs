@@ -390,6 +390,7 @@ fn removal_retires_waiting_reads_and_keeps_watches_from_returning() {
             record: Stored::Hold(Hold {
                 beside: None,
                 caught_up: None,
+                start_head: None,
                 dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name.clone(),

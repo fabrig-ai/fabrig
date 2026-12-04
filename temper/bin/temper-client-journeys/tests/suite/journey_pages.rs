@@ -37,7 +37,7 @@ import json, os, pathlib, sys
 root = pathlib.Path(os.environ['WRITER_FAKE'])
 with (root / 'temper.log').open('a') as log:
     log.write(json.dumps({'args': sys.argv[1:], 'stdin': sys.stdin.read(), 'locale': os.environ.get('LC_ALL')}) + '\n')
-print('task 42')
+print('done: task 42\nway: land (stock)')
 ";
 
 struct Repositories {
@@ -192,24 +192,12 @@ impl Repositories {
         );
         let calls = self.calls("temper");
         let call = calls.last().expect("change opened");
-        let mut expected = vec![
-            "ctl",
-            "change",
-            "open",
-            "--project",
-            "P",
-            "--branch",
-            "journey-pages",
-            "--at",
-            &head,
-            "--title",
-            &subject,
-            "--body",
-            &body,
-        ];
+        let source = format!("journey-pages@{head}");
+        let mut expected = vec!["ctl", "work", "start", "--project", "P", "--from", &source];
         expected.extend_from_slice(budget);
         let key = format!("journey-pages-{head}");
-        expected.extend_from_slice(&["--key", &key]);
+        let text = format!("{subject}\n\n{body}");
+        expected.extend_from_slice(&["--key", &key, &text]);
         assert_eq!(call["args"], serde_json::json!(expected));
         assert_eq!(call["stdin"], "");
         assert_eq!(call["locale"], "C");

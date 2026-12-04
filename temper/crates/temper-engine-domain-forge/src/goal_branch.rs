@@ -13,9 +13,10 @@ use super::{
 };
 use crate::DotGoal;
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, procedures};
 use skein_forge::api::{Answer, Commit, Error, Read, Write};
 use skein_forge_client::{Condition, Effect, Entry, Outcome};
-use skein_lib::{Duration, List, Queue, Time, Token, Wall};
+use skein_lib::{Duration, List, Queue, ReplyTo, Time, Token, Wall, bytes};
 
 #[derive(Hash, Debug)]
 pub(crate) struct Making {
@@ -35,6 +36,7 @@ pub(crate) struct Making {
 enum MakingRead {
     Branch,
     Base,
+    Source,
 }
 
 /// Outbox room waits reserve no number; fresh numbers follow wait order
@@ -331,16 +333,81 @@ pub(super) fn answered(
                 return;
             }
         }
-        MakingRead::Branch => {}
+        MakingRead::Branch | MakingRead::Source => {}
     }
     if let Err(error @ (Error::Unavailable | Error::Timeout)) = result {
         retry(d, env, owner, error);
+        return;
+    }
+    if pending.read == MakingRead::Source && keep_source(d, env, owner, task, &result, out) {
         return;
     }
     let mut pending = take_making(d, owner, task);
     pending.last_answer = result.as_ref().err().copied();
     pending.backoff = env.limits.client.backoff;
     read_result(d, env, owner, pending, result, out);
+}
+
+/// Keep the observation even when the creation must give up its outbox place.
+fn keep_source(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    task: u64,
+    result: &Result<Answer, Error>,
+    out: &mut Queue<Request>,
+) -> bool {
+    let pending = d.makings.get(&owner).expect("source read has a making");
+    let (project, branch, at) = match d.goal_bases.get(&pending.name) {
+        Some(crate::GoalBase::Source { project, branch, at }) => (*project, branch, at),
+        Some(crate::GoalBase::Parent(_) | crate::GoalBase::Offered(_) | crate::GoalBase::Refused(_)) | None => {
+            // A recipe move changed the base while this read was in flight.
+            read_base(d, env, owner, task, out);
+            return true;
+        }
+    };
+    let repository = skein_forge::api::Repository { forge: pending.name.forge, repository: pending.name.repository };
+    let Some(repository) = d.repositories.get(&repository) else {
+        drop_making(d, owner);
+        return true;
+    };
+    let reason = match result {
+        Ok(Answer::Commit(commit)) => {
+            if let Some(at) = at
+                && at != commit
+            {
+                bytes::concat(&[
+                    branch,
+                    b" is at ",
+                    &crate::commit_text(commit),
+                    b", not ",
+                    &crate::commit_text(at),
+                    b": push it and open again",
+                ])
+            } else {
+                let hold = d.holds.get_mut(&pending.name).expect("source read belongs to its hold");
+                hold.start_head = Some(*commit);
+                save_hold(out, hold.clone());
+                make(d, env, owner, task, *commit, out);
+                return true;
+            }
+        }
+        Err(Error::Missing) => bytes::concat(&[branch, b" is not in ", &repository.owner, b"/", &repository.name]),
+        Ok(_) | Err(_) => return false,
+    };
+    let by = jig_domain_contract::ops::Party::Deployment { project };
+    let pending = take_making(d, owner, task);
+    emit(
+        out,
+        Request::Up(Up::Procedures(procedures::Up::Control {
+            reply: ReplyTo::new(Token::new(task)),
+            by,
+            control: procedures::Control::Fail(procedures::Fail { task, reason }),
+        })),
+    );
+    wake(d, &pending.name, out);
+    released(d, task, out);
+    true
 }
 
 fn retry(d: &mut Domain, env: &Env<Limits>, owner: Token, error: Error) {
@@ -397,6 +464,14 @@ fn read_result(
                     outcome,
                 });
                 super::drain(d, env, out);
+                return;
+            }
+            if let Some(crate::GoalBase::Source { .. }) = d.goal_bases.get(&pending.name)
+                && kept_source(d, &pending.name) != Some(commit)
+            {
+                wake(d, &pending.name, out);
+                failed(pending.task, pending.name, b"the held branch already exists at an unconfirmed commit", out);
+                released(d, pending.task, out);
                 return;
             }
             if copy {
@@ -463,7 +538,9 @@ fn missing(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: Making, out
 pub(crate) fn parent_waiting(d: &Domain, pending: &Making) -> bool {
     match d.goal_bases.get(&pending.name) {
         Some(crate::GoalBase::Parent(parent)) => waiting(d, parent),
-        Some(crate::GoalBase::Offered(_) | crate::GoalBase::Refused(_)) | None => false,
+        Some(crate::GoalBase::Offered(_) | crate::GoalBase::Source { .. } | crate::GoalBase::Refused(_)) | None => {
+            false
+        }
     }
 }
 
@@ -484,6 +561,10 @@ fn read_base(d: &mut Domain, env: &Env<Limits>, owner: Token, task: u64, out: &m
     }
     match d.goal_bases.get(&pending.name) {
         Some(crate::GoalBase::Offered(commit)) => make(d, env, owner, task, *commit, out),
+        Some(crate::GoalBase::Source { .. }) => match kept_source(d, &pending.name) {
+            Some(commit) => make(d, env, owner, task, commit, out),
+            None => start_read(d, env, owner, MakingRead::Source, out),
+        },
         Some(crate::GoalBase::Refused(reason)) => {
             failed(task, pending.name.clone(), reason, out);
             let pending = take_making(d, owner, task);
@@ -492,6 +573,10 @@ fn read_base(d: &mut Domain, env: &Env<Limits>, owner: Token, task: u64, out: &m
         }
         Some(crate::GoalBase::Parent(_)) | None => start_read(d, env, owner, MakingRead::Base, out),
     }
+}
+
+fn kept_source(d: &Domain, name: &Name) -> Option<Commit> {
+    d.holds.get(name)?.start_head
 }
 
 fn start_read(d: &mut Domain, env: &Env<Limits>, owner: Token, read: MakingRead, out: &mut Queue<Request>) {
@@ -574,7 +659,7 @@ fn make(d: &mut Domain, env: &Env<Limits>, owner: Token, task: u64, commit: Comm
     let pending = take_making(d, owner, task);
     let goal = is_goal(d, &pending.name);
     let caught_up = match d.goal_bases.get(&pending.name) {
-        Some(crate::GoalBase::Offered(_)) => None,
+        Some(crate::GoalBase::Offered(_) | crate::GoalBase::Source { .. }) => None,
         Some(crate::GoalBase::Parent(_) | crate::GoalBase::Refused(_)) | None => Some(commit),
     };
     let hold = d.holds.get_mut(&pending.name).expect("making's hold");
@@ -784,7 +869,7 @@ fn fail_read_wait(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Que
     d.read_line.wake();
     super::outage::forget_read(d, owner);
     let what = match branch_read(d, &env.limits, &pending) {
-        Some((_, branch)) => skein_lib::bytes::concat(&[b"branch ", &branch]),
+        Some((_, branch)) => bytes::concat(&[b"branch ", &branch]),
         None => Box::from(b"the branch tip".as_slice()),
     };
     let last = crate::waits::read_answer(pending.last_answer);
@@ -907,7 +992,9 @@ fn base_branch(
     match goal {
         Some(crate::GoalBase::Parent(parent)) => crate::items::branch_bytes(parent),
         Some(crate::GoalBase::Refused(_)) => None,
-        Some(crate::GoalBase::Offered(_)) | None => Some(d.repositories.get(&repository)?.landing.clone()),
+        Some(crate::GoalBase::Offered(_) | crate::GoalBase::Source { .. }) | None => {
+            Some(d.repositories.get(&repository)?.landing.clone())
+        }
     }
 }
 
@@ -919,6 +1006,10 @@ pub(super) fn branch_read(
     let resource = to_client(&pending.name, limits)?;
     let branch = match pending.read {
         MakingRead::Base => base_branch(d, resource.repository, d.goal_bases.get(&pending.name))?,
+        MakingRead::Source => match d.goal_bases.get(&pending.name)? {
+            crate::GoalBase::Source { branch, .. } => branch.clone(),
+            crate::GoalBase::Parent(_) | crate::GoalBase::Offered(_) | crate::GoalBase::Refused(_) => return None,
+        },
         MakingRead::Branch => match resource.what {
             skein_forge_client::What::Branch(branch) => branch,
             skein_forge_client::What::Repository

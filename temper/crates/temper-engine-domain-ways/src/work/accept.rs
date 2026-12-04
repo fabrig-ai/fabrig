@@ -1,12 +1,9 @@
 //! Select a kept offer and prepare its start inputs (temper/docs/design/domain/copies/offers.md, 3).
-use super::{
-    StartWork,
-    change::{change_text, offer_recipe},
-};
-use crate::{RECIPE_CHANGE, Resolved, WorkValues};
+use super::StartWork;
+use crate::{Resolved, WorkValues};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::{Decimal, List, bytes};
+use skein_lib::{Decimal, bytes};
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_protocol_temper_dir::Take;
 
@@ -35,6 +32,7 @@ pub fn select(
     copy: Option<&forge::CopyRecord>,
     holder: Option<&Holder>,
     change_phase: Option<&tasks::Phase>,
+    opening_way: Option<&[u8]>,
 ) -> Result<Selected, forge::LandRefusal> {
     use forge::LandRefusal as No;
     if let Some(row) = holder
@@ -63,6 +61,7 @@ pub fn select(
     let Some(offer) = copy.offer(call.offer) else {
         return Err(missing_offer(copy, call.offer));
     };
+    let way = offer.way.as_deref().ok_or(No::NoOffer)?;
     match offer.state {
         forge::CopyOfferState::Retired => return Err(No::Retired),
         forge::CopyOfferState::Landed => return Err(No::Landed),
@@ -84,10 +83,10 @@ pub fn select(
             }
             None
         } else {
-            match offer.repairs {
-                Some(repair) if repair.change == change.task => Some(change.task),
-                Some(_) | None => return Err(No::Busy { change: change.task }),
+            if opening_way != Some(way) {
+                return Err(No::Busy { change: change.task });
             }
+            Some(change.task)
         }
     } else {
         None
@@ -113,24 +112,13 @@ fn missing_offer(copy: &forge::CopyRecord, number: u32) -> forge::LandRefusal {
             if let Some(task) = old.started {
                 return No::Started { task };
             }
-            if let Some(newest) = copy.newest_for_way(old.way.as_deref()) {
-                return No::Superseded { newest: newest.number };
-            }
-            if old.landing
-                && let Some(newest) = &copy.offer
+            if let Some(way) = old.way.as_deref()
+                && let Some(newest) = copy.newest_for_way(way)
             {
-                // A code re-offer may have changed the landing way's name.
                 return No::Superseded { newest: newest.number };
             }
             return No::NoOffer;
         }
-    }
-    if let Some(newest) = &copy.offer
-        && number < newest.number
-        && (copy.tracked_from == 0 || number < copy.tracked_from)
-    {
-        // The earlier single-slot layout did not keep superseded offers by number.
-        return No::Superseded { newest: newest.number };
     }
     No::NoOffer
 }
@@ -138,12 +126,6 @@ fn missing_offer(copy: &forge::CopyRecord, number: u32) -> forge::LandRefusal {
 #[must_use]
 pub const fn refused(call: forge::AcceptOffer, reason: forge::LandRefusal) -> forge::ApplicationOutcome {
     forge::ApplicationOutcome::LandRefused { task: call.task, offer: call.offer, reason }
-}
-
-#[must_use]
-pub fn legacy_change_text(holder: &tasks::RunContext) -> Option<&[u8]> {
-    let change = offer_recipe(holder)?;
-    change_text(&change.parameters, RECIPE_CHANGE)
 }
 
 #[must_use]
@@ -192,9 +174,9 @@ pub fn offer_inputs(offer: &forge::CopyOffer, takes: &[Take]) -> (Box<[u8]>, Opt
     (words, documents)
 }
 
-/// Bind the accepted budget and wait to a non-gathering delegate exit's start.
+/// Bind the accepted budget and any wait to a checked offer's start.
 #[must_use]
-pub fn delegate_start(call: forge::AcceptOffer, words: Box<[u8]>, after: Option<u64>) -> StartWork {
+pub fn offer_start(call: forge::AcceptOffer, words: Box<[u8]>, after: Option<u64>) -> StartWork {
     let budget = match call.budget {
         forge::OpenBudget::Amount(amount) => tasks::TemplateBudget::Amount(amount),
         forge::OpenBudget::AsAllowed => tasks::TemplateBudget::AsAllowed { cap: None },
@@ -205,6 +187,7 @@ pub fn delegate_start(call: forge::AcceptOffer, words: Box<[u8]>, after: Option<
         words,
         repository: None,
         into: None,
+        from: None,
         after: match after {
             Some(task) => Box::new([task]),
             None => Box::new([]),
@@ -214,37 +197,7 @@ pub fn delegate_start(call: forge::AcceptOffer, words: Box<[u8]>, after: Option<
     }
 }
 
-// Only acceptance adds this work parameter. The start's task spec stays unchanged,
-// including the empty task parameters required of a gathering.
-const WORK_START_COMMIT: u32 = 3;
-
-pub fn pin_branch(recipes: &mut tasks::Recipes, commit: [u8; 32]) {
-    let mut parameters = List::uncapped();
-    for parameter in ::core::mem::replace(&mut recipes.parameters, Box::new([])) {
-        parameters.push(parameter).expect("the resolved work parameters");
-    }
-    parameters
-        .push(tasks::Parameter::Bytes { name: WORK_START_COMMIT, value: forge::commit_text(&commit) })
-        .expect("one offered start commit");
-    recipes.parameters = parameters.into_boxed();
-}
-
-/// The pin comes from the application's work record, never from a task spec.
-#[must_use]
-pub fn offered_branch(row: &tasks::RunContext) -> Option<[u8; 32]> {
-    if row.work_root != Some(row.task) {
-        return None;
-    }
-    let work = row.recipes.as_ref()?;
-    // Only the work's bound start task can carry its accepted commit.
-    work.named(row.recipe.as_deref()?)?;
-    for parameter in &work.parameters {
-        if let tasks::Parameter::Bytes { name: WORK_START_COMMIT, value } = parameter {
-            return forge::routing::catch_up_commit(value);
-        }
-    }
-    None
-}
+pub use super::branch::{offered_branch, pin_branch};
 
 #[cfg(test)]
 mod tests;

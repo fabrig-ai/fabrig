@@ -174,12 +174,8 @@ pub fn start(
     let way_policy = if let Some(text) = way_bytes
         && forge.change(task).is_none()
     {
-        let policy = match &handed {
-            Some(HandedPin { way: Some(way), .. }) => (task, Some(way.as_ref())),
-            Some(HandedPin { way: None, .. }) | None => (holder.unwrap_or(task), None),
-        };
         let Some(recorded) = temper_engine_domain_ways::work::change::read(
-            temper_engine_domain_settings::work::policy(settings, forge, models, context, policy),
+            temper_engine_domain_settings::work::policy(settings, forge, models, context, (task, None)),
             context,
             text,
             llm.producer,
@@ -494,7 +490,6 @@ pub fn start(
 pub struct HandedPin {
     pub holder: u64,
     pub finish: Option<skein_forge::api::Commit>,
-    pub way: Option<Box<[u8]>>,
 }
 
 /// Admission of a written producer (temper/docs/design/domain/forge/change/written.md, 4.1).

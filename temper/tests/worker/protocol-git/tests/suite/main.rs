@@ -4,6 +4,7 @@
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
 mod protocol_git;
+mod publication;
 mod transcripts;
 
 mod fuzzy {

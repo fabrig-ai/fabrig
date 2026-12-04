@@ -92,3 +92,20 @@ pub(crate) fn task_limits() -> tasks::Limits {
         room_refusals: 2,
     }
 }
+
+use jig_domain_core_vocabulary::notes;
+pub(crate) fn note_limits() -> notes::Limits {
+    notes::Limits {
+        scopes: 1,
+        entries_per_scope: 1,
+        party_entries: 1,
+        party_bytes: 16,
+        pattern_bytes: 32,
+        description_bytes: 16,
+        body_bytes: 128,
+        references: 1,
+        load_rows: 1,
+        lines: 1,
+        recalled: 1,
+    }
+}

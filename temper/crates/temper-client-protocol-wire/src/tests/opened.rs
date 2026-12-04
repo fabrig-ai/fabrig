@@ -1,71 +1,68 @@
-//! The person's act's bounds, beside the generated codecs' round trips
-//! (temper/docs/design/client/forge/records.md, `OpenChange`).
+//! Retained offer and opening answers, but no request for a separate opening.
 use crate::v1 as w;
 use crate::v1::Record;
 
-fn repeated(byte: u8, length: u32) -> Box<[u8]> {
-    let mut bytes = skein_lib::List::with_capacity(length);
-    for _ in 0..length {
-        bytes.push(byte).unwrap();
-    }
-    bytes.into_boxed()
-}
+// v47, tag 24, project 1, no repository, docs/x, no at or into, title Fix,
+// no body, as-allowed budget; from the retired request layout.
+const RETIRED_OPEN: &[u8] = b"\x00\x2f\x18\x00\x00\x00\x01\0\x00\x00\x00\x06docs/x\0\0\x00\x00\x00\x03Fix\0\x01";
 
-fn parts() -> w::OpenChange {
-    w::OpenChange {
-        project: 1,
-        repository: None,
-        branch: b"docs/x".as_slice().into(),
-        at: None,
-        into: None,
-        title: b"Fix the docs".as_slice().into(),
-        body: None,
-        budget: w::OpenBudget::AsAllowed,
-    }
-}
-fn decoded(parts: w::OpenChange) -> Option<w::Requesting> {
-    let record = w::Requesting { request: w::Request::OpenChange(parts) };
-    crate::decode_requesting(&crate::requesting(&record), &w::CEILINGS)
-}
 #[test]
-fn opening_fields_keep_their_minima_and_commit_text_is_exact() {
-    assert!(decoded(parts()).is_some());
-    for width in [40, 64] {
-        let mut parts = parts();
-        parts.at = Some(repeated(b'f', width));
-        assert!(decoded(parts).is_some());
-    }
-    for case in 0_u8..8 {
-        let mut parts = parts();
-        match case {
-            0 => parts.branch = Box::new([]),
-            1 => parts.title = Box::new([]),
-            2 => parts.body = Some(Box::new([])),
-            3 => parts.into = Some(Box::new([])),
-            4 => parts.at = Some(repeated(b'a', 39)),
-            5 => parts.at = Some(repeated(b'a', 41)),
-            6 => parts.at = Some(repeated(b'A', 40)),
-            7 => parts.at = Some(repeated(b'g', 64)),
-            _ => unreachable!(),
-        }
-        assert!(decoded(parts).is_none(), "case {case}");
-    }
-    for case in 0_u8..5 {
-        let mut parts = parts();
-        match case {
-            0 => parts.branch = repeated(b'x', 1025),
-            1 => parts.into = Some(repeated(b'x', 1025)),
-            2 => parts.title = repeated(b'x', 257),
-            3 => parts.body = Some(repeated(b'x', 16_385)),
-            4 => parts.at = Some(repeated(b'a', 65)),
-            _ => unreachable!(),
-        }
-        assert!((parts).encode(&w::CEILINGS).is_err(), "case {case}");
-    }
+fn retired_opening_request_is_not_a_current_request() {
+    assert!(crate::decode_requesting(RETIRED_OPEN, &w::CEILINGS).is_none());
+    let reserved = w::Requesting { request: w::Request::Reserved24 };
+    assert!(crate::decode_requesting(&crate::requesting(&reserved), &w::CEILINGS).is_none());
+    let checkpoint = w::Requesting { request: w::Request::Checkpoint };
+    assert_eq!(crate::decode_requesting(&crate::requesting(&checkpoint), &w::CEILINGS), Some(checkpoint));
 }
 
 #[test]
-fn accept_offer_keeps_its_tag_with_both_budgets_and_typed_answers() {
+fn the_previous_layout_keeps_accepts_but_refuses_the_retired_act() {
+    use skein_codec::{
+        layout::{Misconverted, Mode, Plan, Refused, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    const PREVIOUS_REQUEST_HEAD: &str = "record OpenChange { project: u32 repository: option DraftRepository branch: bytes 1024 at: option bytes 64 into: option bytes 1024 title: bytes 256 body: option bytes 16384 budget: OpenBudget }\nenum Request {";
+    let previous = crate::CLIENT_SCHEMA.replacen("enum Request {", PREVIOUS_REQUEST_HEAD, 1).replacen(
+        ", reserved_24, checkpoint, start_work: StartWork",
+        ", open_change: OpenChange, checkpoint, start_work: StartWork",
+        1,
+    );
+    let previous = schema::parse(previous.as_bytes()).expect("previous request layout");
+    let current = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).expect("current request layout");
+    let old = previous.root(b"Requesting", None).unwrap();
+    let new = current.root(b"Requesting", None).unwrap();
+    let read = Plan::between(Mode::Read, &previous, old, &[], &current, new, &[]).unwrap();
+    let write = Plan::between(Mode::Read, &current, new, &[], &previous, old, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&read));
+    let mut out = Buffer::with_capacity(128);
+    let Err(Misconverted::Refused(index)) = read.convert(RETIRED_OPEN, &mut out, &mut work) else {
+        panic!("the removed request is not translated into another act")
+    };
+    assert_eq!(read.refusal(index), Some((Refused::Variant, "Request", "open_change")));
+
+    let accept = w::Requesting {
+        request: w::Request::AcceptOffer(w::AcceptOffer {
+            project: 1,
+            task: 6,
+            offer: 2,
+            budget: w::OpenBudget::AsAllowed,
+        }),
+    };
+    let mut older = Buffer::with_capacity(128);
+    assert!(work.fit(&write));
+    write.convert(&crate::requesting(&accept), &mut older, &mut work).unwrap();
+    assert_eq!(older.as_slice(), crate::requesting(&accept).as_ref(), "the keyed request digest stays the same");
+    let mut newer = Buffer::with_capacity(128);
+    assert!(work.fit(&read));
+    read.convert(older.as_slice(), &mut newer, &mut work).unwrap();
+    assert_eq!(crate::decode_requesting(newer.as_slice(), &w::CEILINGS), Some(accept));
+}
+
+#[test]
+fn accept_offer_uses_its_current_tag_and_keeps_both_budgets_and_typed_answers() {
     for budget in [w::OpenBudget::Amount(w::OpenAmount { amount: 500 }), w::OpenBudget::AsAllowed] {
         let request = w::Requesting {
             request: w::Request::AcceptOffer(w::AcceptOffer { project: 1, task: u64::MAX, offer: u32::MAX, budget }),

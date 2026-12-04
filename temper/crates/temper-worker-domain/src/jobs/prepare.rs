@@ -225,7 +225,7 @@ pub(super) fn check(request: &Request, items: &wire::Workspace, limits: &crate::
                 None => true,
             }
         }
-        wire::Access::Writable { .. } | wire::Access::ReadOnly => false,
+        wire::Access::Writable { .. } | wire::Access::ReadOnly | wire::Access::CreateOnly { .. } => false,
     };
     repository.name == request.repository && starts && access
 }

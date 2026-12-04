@@ -20,6 +20,9 @@ const DEFAULT: &[&str] = &["work", "start", "--project", "acme", "--as-allowed",
 const CHAT: &[&str] = &["chat", "start", "--project", "shop", "--budget", "4.00", "hello", "--key", "start-chat"];
 const START: &[&str] = &["work", "start", "Store shape\nChanges to its layout", "--project", "shop"];
 const MOVE: &[&str] = &["way", "update", "812"];
+const SOURCE_BRANCH_BYTES: usize = 1024; // WorkFrom.branch, client-wire-v1.schema.
+const SHA1: &str = "0123456789ABCDEF0123456789ABCDEF01234567";
+const SHA256: &str = "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789";
 
 fn root() -> f::Harness {
     root_at(f::SEED)
@@ -51,6 +54,7 @@ pub(super) fn catalog_page(state: w::WaysState, with_offers: bool) -> client::Re
             List::from_boxed(Box::new([w::OfferedWay {
                 name: NAME.as_bytes().into(),
                 start: Some(b"change".as_slice().into()),
+                takes: List::from_boxed(Box::new([w::ExitTake::Words, w::ExitTake::Documents])),
                 inputs: List::from_boxed(Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()])),
                 headline: b"Hand it over".as_slice().into(),
                 line: Some(b"One producer and one reviewer".as_slice().into()),
@@ -246,6 +250,9 @@ fn chat_start_prints_the_copy_cap_as_an_ordinary_work_refusal() {
 
 #[test]
 fn start_refuses_contradictions_and_bad_flags_before_reads() {
+    let long_branch = [b'b'; SOURCE_BRANCH_BYTES + 1];
+    let empty_branch = skein_lib::bytes::concat(&[b"@", SHA1.as_bytes()]);
+    let non_hex = skein_lib::bytes::concat(&[b"topic@", &SHA1.as_bytes()[..SHA1.len() - 1], b"Z"]);
     for (argv, flags, diagnostic) in [
         (
             START,
@@ -273,6 +280,12 @@ fn start_refuses_contradictions_and_bad_flags_before_reads() {
         (START, &["--as-allowed", "--ci", "true"], "--ci"),
         (START, &["--as-allowed", "--up-to-date", "1"], "--up-to-date"),
         (START, &["--as-allowed", "--repository", "acme/shop/extra"], "--repository"),
+        (START, &["--as-allowed", "--from", "topic@not-a-commit"], "--from"),
+        (START, &["--as-allowed", "--from", "topic@"], "--from"),
+        (START, &["--as-allowed", "--from", utf8(&non_hex)], "--from"),
+        (START, &["--as-allowed", "--from", utf8(&empty_branch)], "--from"),
+        (START, &["--as-allowed", "--from", ""], "--from"),
+        (START, &["--as-allowed", "--from", utf8(&long_branch)], "--from"),
         (START, &["--as-allowed", "--deadline", "Friday"], "--deadline"),
     ] {
         let argv = f::extended(argv, flags);
@@ -303,10 +316,61 @@ fn start_refuses_contradictions_and_bad_flags_before_reads() {
     }
 }
 
+#[expect(clippy::disallowed_methods, reason = "the fixture constructs ASCII argv from named byte arrays")]
+fn utf8(bytes: &[u8]) -> &str {
+    core::str::from_utf8(bytes).expect("ASCII source fixture")
+}
+
+fn source_arg(branch: &[u8], at: &str) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[branch, b"@", at.as_bytes()])
+}
+
 #[test]
-fn default_starts_recheck_unread_ways_then_use_the_projects_default() {
+fn work_start_sends_a_source_and_prints_the_usual_answer() {
+    const SHA1_LOWER: &[u8] = b"0123456789abcdef0123456789abcdef01234567";
+    const SHA256_LOWER: &[u8] = b"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
     let mut root = acme_root();
-    let call = root.submit(DEFAULT);
+    let long_branch = [b'b'; SOURCE_BRANCH_BYTES];
+    let topic = b"topic".as_slice();
+    let at_branch = b"release@topic".as_slice();
+    let short_commit = source_arg(topic, SHA1);
+    let long_commit = source_arg(&long_branch, SHA256);
+    let branch_with_at = source_arg(at_branch, SHA1);
+    for (source, branch, at) in [
+        (topic, topic, None),
+        (short_commit.as_ref(), topic, Some(SHA1_LOWER)),
+        (long_commit.as_ref(), long_branch.as_slice(), Some(SHA256_LOWER)),
+        (branch_with_at.as_ref(), at_branch, Some(SHA1_LOWER)),
+    ] {
+        let argv = f::extended(DEFAULT, &["--way", "land", "--from", utf8(source)]);
+        let call = root.submit(argv.as_slice());
+        let work = start(&root, call);
+        assert_eq!(work.way.as_deref(), Some(b"land".as_slice()));
+        let from = work.from.expect("--from makes a source");
+        assert_eq!((from.branch.as_ref(), from.at.as_deref()), (branch, at));
+        let w::Outcome::Started(mut answer) = started(&[]) else { unreachable!("start fixture") };
+        answer.way = b"land".as_slice().into();
+        root.adoption_answer(call, w::Outcome::Started(answer));
+        let printed = root.answer(call).expect("work started");
+        assert_eq!(printed.status, 0);
+        assert!(printed.stderr.is_empty());
+        assert_eq!(printed.stdout.as_ref(), b"done: task 812\nway: land (shop/.temper/ways)\n");
+    }
+}
+
+#[test]
+fn unnamed_starts_wait_for_ways_but_leave_the_choice_to_the_engine() {
+    let handed = f::extended(DEFAULT, &["--from", "topic"]);
+    for (argv, from) in
+        [(DEFAULT, None), (handed.as_slice(), Some(w::WorkFrom { branch: b"topic".as_slice().into(), at: None }))]
+    {
+        check_unnamed_start(argv, from);
+    }
+}
+
+fn check_unnamed_start(argv: &[&str], from: Option<w::WorkFrom>) {
+    let mut root = acme_root();
+    let call = root.submit(argv);
     assert!(root.nothing_sent());
     serve_catalog(&mut root, call, w::WaysState::Unread, false);
     assert_eq!(
@@ -321,6 +385,7 @@ fn default_starts_recheck_unread_ways_then_use_the_projects_default() {
     serve_catalog(&mut root, call, own(), false);
     let work = start(&root, call);
     assert_eq!((work.project, work.way, work.into), (PROJECT, None, None));
+    assert_eq!(work.from, from);
     assert_eq!(work.words.as_ref(), b"Fix the login");
     assert_eq!(work.budget, Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })));
     assert_eq!(root.notices.len(), 1);
@@ -478,8 +543,8 @@ fn way_list_prints_the_states_and_preserves_the_wire_fields_in_json() {
         (own(), true, b"own ways at 41 (shop/.temper/ways)\n\
 refused: new revision has an unknown recipe\n\
 ignored: ways.toml: review: model extra: charter reviewer's settings offer no such model\n\
-hand-it-over  change  Hand it over\n  takes repository, priority\n  default\n\x20\x20ignored: build: model no-such: the deployment holds no such model\n".as_slice()),
-        (w::WaysState::Stock, true, b"stock ways\nrefused: new revision has an unknown recipe\nhand-it-over  change  Hand it over\n  takes repository, priority\n  default\n"),
+hand-it-over  change  Hand it over\n  takes words, documents, repository, priority\n  default\n\x20\x20ignored: build: model no-such: the deployment holds no such model\n".as_slice()),
+        (w::WaysState::Stock, true, b"stock ways\nrefused: new revision has an unknown recipe\nhand-it-over  change  Hand it over\n  takes words, documents, repository, priority\n  default\n"),
         (w::WaysState::Unread, false, b".temper/ not read yet\n"),
     ] {
         let call = root.submit(&["way", "list", "--project", "shop"]);
@@ -496,28 +561,49 @@ hand-it-over  change  Hand it over\n  takes repository, priority\n  default\n\x2
         "state":{"own":{"revision":41,"source":"shop/.temper/ways"}},
         "refused":"new revision has an unknown recipe",
         "ignored":["review: model extra: charter reviewer's settings offer no such model"],
-        "offered":[{"name":"hand-it-over","start":"change","inputs":["repository","priority"],"headline":"Hand it over","line":"One producer and one reviewer","default":true,
+        "offered":[{"name":"hand-it-over","start":"change","takes":["words","documents"],"inputs":["repository","priority"],"headline":"Hand it over","line":"One producer and one reviewer","default":true,
                     "ignored":["build: model no-such: the deployment holds no such model"]}]
     }"#).expect("expected wire fields");
     assert_eq!(actual, expected);
 }
 
 #[test]
-fn way_list_prints_a_landing_exit_without_a_start_in_text_and_json() {
+fn way_list_prints_diff_and_branch_with_their_executors_and_controls() {
     const ARGV: [&str; 4] = ["way", "list", "--project", "shop"];
     let mut root = root();
     let ways = w::Ways {
         state: w::WaysState::Stock,
         refused: None,
-        offered: List::from_boxed(Box::new([w::OfferedWay {
-            name: b"land".as_slice().into(),
-            start: None,
-            inputs: List::with_capacity(0),
-            headline: b"Land what you and the agent made".as_slice().into(),
-            line: None,
-            default: false,
-            ignored: List::with_capacity(0),
-        }])),
+        offered: List::from_boxed(Box::new([
+            w::OfferedWay {
+                name: b"land".as_slice().into(),
+                start: Some(b"change".as_slice().into()),
+                takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
+                inputs: List::from_boxed(Box::new([
+                    b"repository".as_slice().into(),
+                    b"priority".as_slice().into(),
+                    b"from".as_slice().into(),
+                ])),
+                headline: b"Land what you and the agent made".as_slice().into(),
+                line: None,
+                default: false,
+                ignored: List::with_capacity(0),
+            },
+            w::OfferedWay {
+                name: b"build".as_slice().into(),
+                start: Some(b"agent".as_slice().into()),
+                takes: List::from_boxed(Box::new([w::ExitTake::Branch, w::ExitTake::Words, w::ExitTake::Documents])),
+                inputs: List::from_boxed(Box::new([
+                    b"repository".as_slice().into(),
+                    b"priority".as_slice().into(),
+                    b"from".as_slice().into(),
+                ])),
+                headline: b"Build from your branch".as_slice().into(),
+                line: None,
+                default: false,
+                ignored: List::with_capacity(0),
+            },
+        ])),
         ignored: List::with_capacity(0),
     };
     let json_argv = f::extended(&ARGV, &["--json"]);
@@ -530,10 +616,15 @@ fn way_list_prints_a_landing_exit_without_a_start_in_text_and_json() {
         assert_eq!(answer.status, 0);
         if json {
             let actual: serde_json::Value = serde_json::from_slice(&answer.stdout).unwrap();
-            assert_eq!(actual["offered"][0]["name"], "land");
-            assert_eq!(actual["offered"][0].get("start"), Some(&serde_json::Value::Null));
+            let expected: serde_json::Value = serde_json::from_slice(br#"[
+                {"name":"land","start":"change","takes":["diff"],"inputs":["repository","priority","from"],
+                 "headline":"Land what you and the agent made","line":null,"default":false,"ignored":[]},
+                {"name":"build","start":"agent","takes":["branch","words","documents"],"inputs":["repository","priority","from"],
+                 "headline":"Build from your branch","line":null,"default":false,"ignored":[]}
+            ]"#).expect("expected wire fields");
+            assert_eq!(actual["offered"], expected);
         } else {
-            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  landing exit  Land what you and the agent made\n");
+            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  change  Land what you and the agent made\n  takes diff, repository, priority, from\nbuild  agent  Build from your branch\n  takes branch, words, documents, repository, priority, from\n");
         }
     }
 }

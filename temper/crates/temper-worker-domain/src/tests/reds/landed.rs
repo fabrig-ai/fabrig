@@ -22,10 +22,18 @@ fn prepared() -> Harness {
     prepared_with(h, items)
 }
 pub(super) fn delivering(h: &mut Harness) -> Token {
-    delivering_fields(h, &[(b"title", b"checked"), (b"body", b"")])
+    let rows = delivering_fields(h, &[(b"title", b"checked"), (b"body", b"")]);
+    snapshot(&rows)
 }
 
-pub(super) fn delivering_fields(h: &mut Harness, fields: &[(&[u8], &[u8])]) -> Token {
+pub(super) fn snapshot(rows: &[Request]) -> Token {
+    let [Request::Io { owner, op: Op::Commit { snapshot: Some(_), .. }, .. }] = rows else {
+        panic!("one delivery snapshot: {rows:?}")
+    };
+    *owner
+}
+
+pub(super) fn delivering_fields(h: &mut Harness, fields: &[(&[u8], &[u8])]) -> Box<[Request]> {
     let rows = h.step(Event::Process(Box::new(agent::process::Event::Received {
         owner: h.agent.unwrap(),
         message: agent::Up::Call {
@@ -39,9 +47,9 @@ pub(super) fn delivering_fields(h: &mut Harness, fields: &[(&[u8], &[u8])]) -> T
     for row in rows {
         pending.push(row);
     }
-    let mut hold = None;
+    let mut requests = List::uncapped();
     for _ in 0..8_u32 {
-        let Some(row) = pending.pop() else { return hold.expect("delivery snapshot") };
+        let Some(row) = pending.pop() else { return requests.into_boxed() };
         if let Request::Encode { owner, value: crate::Encodable::CallName(name) } = row {
             for row in h.step(Event::Encoded {
                 owner,
@@ -49,12 +57,10 @@ pub(super) fn delivering_fields(h: &mut Harness, fields: &[(&[u8], &[u8])]) -> T
             }) {
                 pending.push(row);
             }
-        } else if let Request::Io { owner, op: Op::Commit { snapshot: Some(_), .. }, .. } = row {
-            assert!(hold.replace(owner).is_none(), "one delivery snapshot");
         } else if let Request::Process(process) = row {
             let agent::process::Request::Read { .. } = *process else { panic!("delivery read: {process:?}") };
         } else {
-            panic!("delivery snapshot: {row:?}");
+            requests.push(row).expect("delivery request");
         }
     }
     panic!("delivery settles")

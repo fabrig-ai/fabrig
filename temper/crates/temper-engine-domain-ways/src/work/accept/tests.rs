@@ -28,7 +28,7 @@ fn selected(
     state: Option<State>,
     live: bool,
     busy: bool,
-    repairs: Option<forge::CopyRepair>,
+    live_way: Option<&[u8]>,
 ) -> Result<Selected, Why> {
     let project = 1;
     let task = 2;
@@ -46,9 +46,9 @@ fn selected(
             finish: forge::FinishHook::None,
             title: Box::new([]),
             body: Box::new([]),
-            repairs,
+            repairs: Some(forge::CopyRepair { change: 88, head: [4; 32] }),
             state,
-            way: None,
+            way: Some(b"land".as_slice().into()),
             revision: 0,
             recipe: Box::new([]),
             spend: None,
@@ -64,7 +64,7 @@ fn selected(
         None
     };
     let call = forge::AcceptOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
-    select(person, call, copy.as_ref(), holder.as_ref(), None)
+    select(person, call, copy.as_ref(), holder.as_ref(), None, live_way)
 }
 
 fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, busy: bool, why: Why) {
@@ -73,15 +73,15 @@ fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, busy: bool, 
 }
 
 #[test]
-fn a_repair_of_the_live_change_passes_the_busy_check() {
+fn only_the_opening_way_can_pass_the_busy_check() {
     let change = 88;
-    for (repairing, wanted) in [(change, Ok(change)), (89, Err(Why::Busy { change }))] {
-        let repairs = forge::CopyRepair { change: repairing, head: [4; 32] };
-        let selected = match selected(1, 2, Some(State::Standing), true, true, Some(repairs)) {
-            Ok(Selected { offer, .. }) => Ok(offer.offer.repairs.expect("the selected offer names its repair").change),
+    for (way, wanted) in [(b"land".as_slice(), Ok(Some(change))), (b"ship", Err(Why::Busy { change }))] {
+        let selection = selected(1, 2, Some(State::Standing), true, true, Some(way));
+        let repair = match selection {
+            Ok(selected) => Ok(selected.repair),
             Err(why) => Err(why),
         };
-        assert_eq!(selected, wanted);
+        assert_eq!(repair, wanted);
     }
 }
 
@@ -102,8 +102,8 @@ fn no_such_offer() {
     refusal(1, 3, Some(State::Standing), true, false, Why::NoOffer);
 }
 #[test]
-fn superseded_offer_names_newest() {
-    refusal(1, 1, Some(State::Standing), true, false, Why::Superseded { newest: 2 });
+fn an_unrecorded_number_is_not_superseded_by_the_landing_slot() {
+    refusal(1, 1, Some(State::Standing), true, false, Why::NoOffer);
 }
 #[test]
 fn retired_offer() {

@@ -208,6 +208,9 @@ impl Reconciliation {
                 | crate::ApplicationOutcome::Follow(_)
                 | crate::ApplicationOutcome::Opened { .. }
                 | crate::ApplicationOutcome::OpenRefused(_)
+                | crate::ApplicationOutcome::WaysPushed(_)
+                | crate::ApplicationOutcome::WaysWriting(_)
+                | crate::ApplicationOutcome::WaysWriteFailed(_)
                 | crate::ApplicationOutcome::OfferLanding { .. }
                 | crate::ApplicationOutcome::OfferStarted { .. }
                 | crate::ApplicationOutcome::LandRefused { .. }

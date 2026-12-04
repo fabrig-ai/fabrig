@@ -40,6 +40,9 @@ pub fn run_workspace(
     env: &Env<Limits>,
     context: &parts::Preparation,
 ) -> Option<WorkspacePlan> {
+    if context.executor == (tasks::Executor::Job { kind: forge::PUBLISH_WAYS_KIND }) {
+        return publication_workspace(forge, env, context);
+    }
     if context.executor == (tasks::Executor::Job { kind: forge::FINISH_KIND }) {
         let tasks::Party::Task(parent) = context.requester else { return None };
         let item = forge.finish_item(parent, context.task)?;
@@ -373,6 +376,54 @@ fn documents_only_workspace(
         }
     }
     Some(WorkspacePlan::required(run))
+}
+
+// Unlike an ordinary workspace write, this takes no writable resource hold.
+// The only write it can ask for is a fenced, absent-ref publication.
+fn publication_workspace(
+    forge: &forge::Domain,
+    env: &Env<Limits>,
+    context: &parts::Preparation,
+) -> Option<WorkspacePlan> {
+    let tasks::Party::Task(task) = context.requester else { return None };
+    let (_, row) = forge.ways_write(task)?;
+    let target = row.target.as_ref()?;
+    let base = row.base?;
+    let adopted = forge.home(context.project)?;
+    if context.write_verdict != authority::Answer::Allow
+        || target.job != Some(context.task)
+        || target.settling
+        || row.problem.is_some()
+        || (if let Some(proposal) = target.proposal { proposal.attempt != context.attempt } else { false })
+        || adopted.provider != row.repository
+        || !adopted.kinds.push
+        || !adopted.kinds.branch
+        || adopted.role == forge::Role::Context
+        || target.branch.starts_with(&adopted.prefix)
+    {
+        return None;
+    }
+    let item = forge.publication_item(adopted, base)?;
+    let size = u32::try_from(item.bytes.checked_add(skein_lib::len_u64(target.branch.len()))?).ok()?;
+    if size > env.limits.journal.run_bytes {
+        return None;
+    }
+    let mut repository = workspace_repository(item, None, Box::new([]))?;
+    repository.start = ForgeStart::PublishWays { base, branch: target.branch.clone() };
+    Some(WorkspacePlan::required(RunWorkspace {
+        size,
+        workspace: ForgeWorkspace {
+            documents: None,
+            rerun: None,
+            hook_timeout_max_seconds: 0,
+            repositories: Box::new([repository]),
+        },
+        workstream: task,
+        writes: Box::new([]),
+        names: Box::new([]),
+        designs: Box::new([]),
+        own_holds: Box::new([]),
+    }))
 }
 
 #[must_use]

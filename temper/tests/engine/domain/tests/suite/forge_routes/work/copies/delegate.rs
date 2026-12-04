@@ -163,7 +163,7 @@ fn agent_accept_reads_the_newest_recipes_and_starts_at_the_offered_documents() {
 }
 
 #[test]
-fn changed_delegate_recipes_reoffer_but_a_removed_exit_does_not_change_kind() {
+fn a_delegate_offer_reoffers_only_if_its_name_is_still_an_exit() {
     const TAKES: &[u8] = b"takes = ['words']\n";
     let mut world = goal_world(TAKES);
     let (chat, run) = chat(&mut world);
@@ -207,6 +207,23 @@ fn changed_delegate_recipes_reoffer_but_a_removed_exit_does_not_change_kind() {
         })
     );
     assert_eq!(copy(&world, chat).next_offer, 3);
+    // Its name becoming an exit again, with a different start, is a recipe change, not a removal.
+    let revision = observe_revision(&mut world, &[(WAY_FILE, b"offer = ['deliver']"), (GOAL_PATH, LAND_AT_ONCE)]);
+    assert_eq!(
+        accept(&mut world, 186, chat, 2),
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task: chat,
+            offer: 2,
+            reason: LandRefusal::RecipeChanged {
+                way: GOAL_WAY.into(),
+                offered_revision: reoffered.revision,
+                current_revision: revision,
+                again: Some(3),
+            },
+        })
+    );
+    let again = copy(&world, chat).offer(3).expect("the same name still offers the checked commit");
+    assert_eq!((again.way.as_deref(), again.commit, again.recipe_digest), (Some(GOAL_WAY), before.commit, None));
     assert_eq!(world.root.deployment().tasks, allocated);
     world.close();
 }

@@ -411,8 +411,24 @@ fn call_mode(tool: &Tool) -> (bool, bool) {
 
 #[cfg(test)]
 mod proposal_tests {
-    use super::{ProposedAction, proposal_shape, tasks};
+    use super::{checked_call, tasks};
+    use crate::tests::{note_limits, task_limits};
+    use crate::{Call, ProposedAction, Tool};
     use alloc::boxed::Box;
+
+    fn proposal_refusal(action: ProposedAction, reason: &[u8], limits: &tasks::Limits) -> Option<tasks::Refusal> {
+        let body = Call {
+            completion: 1,
+            position: 0,
+            tool: Tool::Propose { action, reason: reason.into(), as_holder: false },
+        };
+        let tool = checked_call(body, limits, &note_limits()).tool;
+        if let Tool::RejectedProposal(why) = tool {
+            return Some(why);
+        }
+        let Tool::Propose { .. } = tool else { panic!("unexpected proposal tool: {tool:?}") };
+        None
+    }
 
     fn amendment(authority: Option<tasks::Authority>, reason: &[u8]) -> ProposedAction {
         ProposedAction::Amend {
@@ -436,13 +452,13 @@ mod proposal_tests {
 
     #[test]
     fn an_amend_proposal_may_omit_authority() {
-        let limits = crate::tests::task_limits();
-        assert_eq!(proposal_shape(&amendment(None, b"new plan"), b"please amend", &limits), None);
+        let limits = task_limits();
+        assert_eq!(proposal_refusal(amendment(None, b"new plan"), b"please amend", &limits), None);
     }
 
     #[test]
     fn an_amend_proposal_rejects_malformed_named_authority() {
-        let limits = crate::tests::task_limits();
+        let limits = task_limits();
         let mut authority = tasks::Authority {
             tools: tasks::Tools(0),
             models: tasks::Models::NONE,
@@ -453,21 +469,21 @@ mod proposal_tests {
             note_resources: Box::new([]),
         };
         assert!(tasks::valid_authority(&limits, &authority));
-        assert_eq!(proposal_shape(&amendment(Some(authority.clone()), b"plan"), b"ask", &limits), None);
+        assert_eq!(proposal_refusal(amendment(Some(authority.clone()), b"plan"), b"ask", &limits), None);
         authority.notes = tasks::Scopes(8);
         assert!(!tasks::valid_authority(&limits, &authority));
         assert_eq!(
-            proposal_shape(&amendment(Some(authority), b"plan"), b"ask", &limits),
+            proposal_refusal(amendment(Some(authority), b"plan"), b"ask", &limits),
             Some(tasks::Refusal::AuthorityShape)
         );
     }
 
     #[test]
     fn an_amend_proposal_bounds_both_reasons() {
-        let mut limits = crate::tests::task_limits();
+        let mut limits = task_limits();
         limits.message_bytes = 4;
-        assert_eq!(proposal_shape(&amendment(None, b"plan"), b"ask!", &limits), None);
-        assert_eq!(proposal_shape(&amendment(None, b"plan!"), b"ask!", &limits), Some(tasks::Refusal::Read));
-        assert_eq!(proposal_shape(&amendment(None, b"plan"), b"ask!!", &limits), Some(tasks::Refusal::Read));
+        assert_eq!(proposal_refusal(amendment(None, b"plan"), b"ask!", &limits), None);
+        assert_eq!(proposal_refusal(amendment(None, b"plan!"), b"ask!", &limits), Some(tasks::Refusal::Read));
+        assert_eq!(proposal_refusal(amendment(None, b"plan"), b"ask!!", &limits), Some(tasks::Refusal::Read));
     }
 }

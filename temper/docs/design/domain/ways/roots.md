@@ -11,23 +11,18 @@ work of no way that ended before still reads. A start in a way is
 - **A root of work** is a task with no parent in the project's work
   (`../../draft/ways-only.md`, 3.1). A start in a way makes it, its
   recipes kept on it (`README.md`, 2 and 6): `StartWork`, an accept of
-  a chat's offer, a role's `start`, a repair and a follow's change. No
-  other path does but the person's own change (below), and the engine keeps no path that makes, wakes,
+  a chat's offer, a ways page Save handing in its files, a role's `start`,
+  a repair and a follow's change. No other path does, and the engine keeps no path that makes, wakes,
   repairs or closes work whose root keeps no recipes
   (`../../draft/ways-only.md`, 3.3): no goal of the caller's charter
   from template 2, no change of the procedure's own shape, and no
   closer's, catch-up's or restored hold's base kept for a goal of no
   way. A goal's `.goal/` plan is no such path: a goal of a way an
   older build made may hold one (`../forge/goal-plan.md`).
-- **The person's own change is the one root outside any way:** the
-  change `temper ctl change open` asks for (`../forge/change/opened.md`,
-  3) and the one the ways page's Save asks for
-  (`../forge/change/written.md`, 4) are made by the forge for the person
-  through its request, as before, with no way and no recipes kept, and
-  run as `opened.md`, 5 says. The draft starts each in a way (3.1);
-  both stay as they are, a departure its status file records
-  (`../../draft/ways-only.status.md`). An accept of a chat's offer of a
-  landing exit is a start in that way.
+- **Code that exists** reaches a way that takes it, from a pushed branch
+  (`../forge/change/opened.md`, 2), a Save (`../forge/change/written.md`,
+  4), or an accepted offer (`../copies/offers.md`, 3). A Save that can
+  only publish its files starts no change (`../../draft/ways-only.md`, 4.5).
 - **Inside a piece of work** a task is made along its way's edges, as
   `README.md`, 6 says; that is no start.
 
@@ -99,8 +94,8 @@ Focused, in temper's engine world:
   role's refused naming `start`; every start in each stock way making a
   root that keeps its recipes.
 - **Each start's refusal names the ways:** `StartWork` naming no way
-  where there is no default, naming one not offered, and naming a
-  landing exit; a role's `start` naming a way outside its grant; and
+  where there is no default, naming one not offered, and naming a way
+  taking `diff` without handing in code; a role's `start` naming a way outside its grant; and
   each refusal of 3, each checked by its words.
 
 ## 6. Open questions
