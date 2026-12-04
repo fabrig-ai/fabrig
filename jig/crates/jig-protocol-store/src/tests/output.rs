@@ -43,7 +43,7 @@ fn output_record_bytes_are_frozen_in_both_directions() {
         assert_eq!(output::read(store, &mut bytes.to_vec()), Some(value));
     };
     for value in [
-        begin(0, b"hook `.temper/hooks/close`"),
+        begin(0, b"hook `close`"),
         chunk(
             0,
             b"hello\nwarn\n",

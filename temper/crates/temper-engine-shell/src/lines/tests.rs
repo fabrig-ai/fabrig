@@ -382,6 +382,10 @@ fn every_commit_cause_has_bounded_content_free_words_and_a_whole_stop_line() {
             Store(CommitFailure::Check(CommitCheck::Bytes)),
             "the store's own check refused it: its operations past the store's commit bytes",
         ),
+        (
+            Store(CommitFailure::Check(CommitCheck::Output)),
+            "the store's own check refused it: an output record out of its process's order",
+        ),
         (Store(CommitFailure::Stopped), "the store had stopped at another commit's failure"),
         (Route(RouteStop::Open), "the engine's store routing stopped: the store refused to open while the engine ran"),
         (Route(RouteStop::Secrets), "the engine's store routing stopped: the store's secrets were not ready"),

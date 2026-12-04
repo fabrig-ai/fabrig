@@ -3,11 +3,14 @@ use jig_domain_core as core;
 use jig_test_domain::{self as root, Write};
 use skein_lib::Wall;
 
+// The last task with a turns log (jig/docs/design/protocol/store/output.md, 1).
+const LAST_LOG_TASK: u64 = (1_u64 << 62) - 1;
+
 #[must_use]
 pub fn opaque_turn(bytes: &[u8]) -> root::Record {
     root::Record::Core(core::Record::Core(core::CoreRecord::Turn(core::TurnRecord {
         opens_window: false,
-        task: (1_u64 << 63) - 2,
+        task: LAST_LOG_TASK,
         attempt: u64::MAX - 2,
         turn: u32::MAX,
         spent: u64::MAX - 3,

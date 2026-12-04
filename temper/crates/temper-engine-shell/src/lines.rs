@@ -316,6 +316,9 @@ fn commit_why(number: u64, why: CommitStop) -> String {
         CommitStop::Store(CommitFailure::Check(CommitCheck::Bytes)) => {
             "the store's own check refused it: its operations past the store's commit bytes".into()
         }
+        CommitStop::Store(CommitFailure::Check(CommitCheck::Output)) => {
+            "the store's own check refused it: an output record out of its process's order".into()
+        }
         CommitStop::Store(CommitFailure::Stopped) => "the store had stopped at another commit's failure".into(),
         CommitStop::Route(why) => route_why(why).into(),
     }
