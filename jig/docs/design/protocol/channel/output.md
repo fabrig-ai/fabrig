@@ -200,8 +200,9 @@ pub enum ToJob { /* as before */ OutputTaken { owner: Token } }
   (5). Until then the job is hosted, ending, and every hello lists it so.
 - **Lost with the worker:** records not kept when a worker dies are lost
   with it, as its turns are. The store keeps what was kept, and a
-  process with no end ended with its worker: its attempt's end says how
-  (temper's `draft/hook-output.md`, 3.1). A worker past its stop bound
+  process with no end ended with its worker, or in a way the application
+  could not see: its attempt's end says how (temper's
+  `draft/hook-output.md`, 3.1; `domain/worker/output.md`, 5). A worker past its stop bound
   exits whatever it holds (`../../domain/hosts/hub.md`, 7).
 
 ## 5. The engine

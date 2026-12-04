@@ -127,7 +127,15 @@ holds them while the link is slow are temper's, and this document's.
   record told and not yet taken then is the hub's to keep (jig's
   `protocol/channel/output.md`, 4). A process cut off as its worker
   aborts has no end: its attempt's answer says how it ended
-  (`../../draft/hook-output.md`, 3.1).
+  (`../../draft/hook-output.md`, 3.1). Nor has one whose exit the
+  worker could not see, its wait failing after the spawn: what it
+  printed is told to its pipes' end, then no end record, since no
+  ending would be true, and the job's failure says why as it does
+  today (`jobs.md`, 4); the job tells no later process's records, as
+  none may follow a process without its end (jig's
+  `protocol/channel/output.md`, 3). A kernel's failure rare enough to
+  need no ending of its own on the wire or in the store (2026-12-04, on
+  the sending change's question).
 - **The preparation settles after its output too:** the processes a
   job's workspace preparation runs (a merge job's `pre-merge`, a
   prepare's members' hooks, 2) are told while it prepares, the hub
