@@ -120,7 +120,8 @@ pub(super) fn goal_with_room(
     );
     world.until(Until::ForgeReplies);
     let run = world.assigned.iter().find(|run| run.task == task).expect("goal assigned").clone();
-    assert!(live_task(world, task).authority.delegation.tasks >= room, "room for the story's children");
+    let delegation = &live_task(world, task).authority.delegation;
+    assert!(delegation.tasks >= room, "room for the story's children: expected {room}, got {delegation:?}");
     run
 }
 
@@ -134,6 +135,10 @@ fn gathered_goal(milestone: u64, words: &[u8], budget: u64, after: Box<[u64]>) -
 }
 
 pub(crate) fn world() -> World {
+    world_with_tree(None)
+}
+
+fn world_with_tree(tree_tasks: Option<u32>) -> World {
     let world = World::configured_limits(
         true,
         true,
@@ -143,6 +148,7 @@ pub(crate) fn world() -> World {
         None,
         goal_branch::with_goals(StoryLimits {
             slots: Some(2),
+            tree_tasks,
             spec_bytes: Some(1024),
             delegation_depth: Some(5),
             ..StoryLimits::default()
@@ -303,6 +309,8 @@ fn a_changes_goal_words_keep_the_first_draft_trimmed_and_fit_at_utf8_boundaries(
 #[test]
 fn a_milestones_dependent_goal_starts_when_the_first_ends_at_its_landing() {
     use temper_engine_domain_world::tier_runs::{self, LANDING_TICKS, Tier, task, tier, until};
+    let mut brief = temper_limits_fixtures::small().root.brief;
+    brief.briefs = 4;
     let mut world = World::configured_limits(
         true,
         true,
@@ -311,7 +319,9 @@ fn a_milestones_dependent_goal_starts_when_the_first_ends_at_its_landing() {
         Gate::default(),
         None,
         goal_branch::with_goals(StoryLimits {
-            tier: Some(Tier { wait: temper_engine_domain_forge_change::Wait::Landed, ..Tier::default() }),
+            // Do not let even the baseline tier run produce a judgement.
+            tier: Some(Tier { wait: temper_engine_domain_forge_change::Wait::Landed, silent: true, ..Tier::default() }),
+            brief: Some(brief),
             slots: Some(4),
             tasks: Some(32),
             tree_tasks: Some(64),
@@ -350,9 +360,9 @@ fn a_milestones_dependent_goal_starts_when_the_first_ends_at_its_landing() {
     let change = tiers::produce(&mut world, &goal, 93, b"file", b"first goal's work");
     await_landed(&mut world, change);
     let (landing, _) = land_goal_branch(&mut world, milestone, &goal);
-    until(&mut world, LANDING_TICKS, "dependent starts at the first goal's landing", |world| {
-        world.assigned.iter().any(|run| run.task == second)
-    });
+    let dependent = task(&world, second);
+    let waiting = format!("dependent {second} starts at the first goal's landing: {:?}", dependent.phase);
+    until(&mut world, LANDING_TICKS, &waiting, |world| world.assigned.iter().any(|run| run.task == second));
     assert!(matches!(task(&world, first).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
     assert!(matches!(task(&world, change).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
     assert!(tiers::result(&world, landing).contains("Ended at landing; after landing judges it later."));
@@ -525,7 +535,8 @@ fn land_goal_branch(world: &mut World, milestone: u64, goal: &engine::Assignment
     let branch = format!("temper/{milestone}/g{}", goal.task);
     let head = goal_branch::branch_tip(world, branch.as_bytes());
     let landing = super::goal_closer::start_landing(world, goal);
-    goal_landing::status(world, head, raw::Check::Passed);
+    let record = row(world, landing);
+    goal_landing::pass_landing_ci(world, &record, translate::commit(head));
     await_landed(world, landing);
     super::goal_closer::wait_ended(world, goal.task);
     (landing, head)
@@ -533,7 +544,8 @@ fn land_goal_branch(world: &mut World, milestone: u64, goal: &engine::Assignment
 
 #[test]
 fn only_a_goals_default_branch_landings_replace_its_milestones_landing_across_restart() {
-    let mut world = world();
+    // Three goals and all their recipe descendants count, even after they end.
+    let mut world = world_with_tree(Some(24));
     let milestone = branch_milestone(&mut world, b"Store shape");
     let goal = goal(&mut world, milestone, true);
     assert!(world.store.rows.contains_key(&Key::Forge(forge_top::Key::Issue(goal.task))), "the goal has its issue");

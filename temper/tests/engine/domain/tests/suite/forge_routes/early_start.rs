@@ -33,6 +33,8 @@ fn world_with_limits(
     dependencies: u32,
     report: bool,
 ) -> World {
+    // A dependent can be assigned while all its prerequisite producers are live.
+    let slots = WORKER_SLOTS.max(dependencies + 2);
     let mut world = World::configured_limits(
         true,
         true,
@@ -44,10 +46,13 @@ fn world_with_limits(
             across,
             inbox_bytes,
             spec_bytes,
-            slots: Some(WORKER_SLOTS),
+            slots: Some(slots),
             result_bytes: Some(RESULT_BYTES),
-            tasks_batch: Some(2),
+            tasks_batch: Some(dependencies.max(2)),
+            authority_batch: (dependencies > 2).then_some(dependencies),
             tasks_dependencies: Some(dependencies),
+            // With several prerequisites, main, g, and the producer refs coexist.
+            forge_branches: (dependencies > 2).then_some(dependencies + 3),
             ..StoryLimits::default()
         }),
     );
@@ -89,7 +94,7 @@ fn world_with_limits(
     } else {
         goal_branch::method(world)
     };
-    world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
+    world.send(protocol::hello_slots(CHANNEL, slots, Box::new([])));
     world
 }
 
@@ -509,19 +514,50 @@ waits for CI and merges it. Finish with your change once it is done; only the ch
 fn a_tight_early_producer_spec_drops_scope_before_cutting_start_lines() {
     const SPEC_BYTES: u32 = 1024; // Room for a long change and the goal's own spec.
     for cut in [false, true] {
-        let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, Some(SPEC_BYTES), 1, false));
-        let dependency = make(&mut world, &goal, b"Prerequisite", &[]);
-        let upstream = questions::next_producer(&mut world, dependency);
-        let head = push(&mut world, &upstream, base, b"prerequisite");
-        let change = make(&mut world, &goal, b"Fix parser", &[dependency]);
+        let mut world = world_with_limits(false, None, Some(SPEC_BYTES), 3, false);
+        let mut request = goal_branch::goal_request(goal_branch::DEFAULT_WORDS);
+        request.values.budget = Some(tasks::TemplateBudget::Amount(480));
+        let goal = goal_branch::assign_goal(&mut world, 92, request);
+        let base = branch_tip(&mut world, &goal_branch::goal_branch(goal.task));
+        let files = [b"first".as_slice(), b"second", b"third"];
+        let changes = files.map(|file| engine::ChangeCall {
+            landing: Some(engine::ChangeLanding::Goal),
+            ..engine::ChangeCall::words(file.into(), None)
+        });
+        let answer = call(&mut world, &goal, engine::Tool::Change { changes: Box::new(changes) });
+        let engine::CallAnswer::Delegated(made) = answer else { panic!("prerequisites admitted together: {answer:?}") };
+        let [first, second, third] = made.as_ref() else { panic!("three prerequisites") };
+        let prerequisites = [(first, files[0]), (second, files[1]), (third, files[2])].map(|(made, file)| {
+            let upstream = questions::next_producer(&mut world, made.task);
+            let head = push(&mut world, &upstream, base, file);
+            (made.task, upstream, head)
+        });
+        let change = make(&mut world, &goal, b"Fix parser", &prerequisites.each_ref().map(|(task, _, _)| *task));
         let row = change_row(&world, change);
-        let line = start_line(dependency, head);
-        let facts_room = if cut { line.len() / 2 } else { line.len() };
+        let line = prerequisites.each_ref().map(|(task, _, head)| start_line(*task, *head)).concat();
+        // The change's own spec also carries its way parameter, which the producer
+        // doesn't need. Three prerequisite lines leave enough room for both bounds.
+        let facts_room = if cut { line.len() - 8 } else { line.len() };
         let room = usize::try_from(SPEC_BYTES).expect("spec bound fits") - row.base.len() - row.branch.len();
         let mut words = b"Fix parser\n".to_vec();
         words.resize(room - facts_room, b'x');
+        let parameter_bytes: usize = live_task(&world, change)
+            .spec
+            .parameters
+            .iter()
+            .filter_map(|parameter| match parameter {
+                tasks::Parameter::Bytes { value, .. } => Some(value.len()),
+                _ => None,
+            })
+            .sum();
+        assert!(
+            words.len() + parameter_bytes <= usize::try_from(SPEC_BYTES).unwrap(),
+            "way text fits the change's spec: {parameter_bytes} bytes"
+        );
         amend_words(&mut world, &goal, change, &words);
-        report_checked_push(&mut world, &upstream, head);
+        for (_, upstream, head) in prerequisites {
+            report_checked_push(&mut world, &upstream, head);
+        }
         let producer = questions::next_producer(&mut world, change);
         let line = if cut { [&line[..facts_room - "…\n".len()], "…\n".as_bytes()].concat() } else { line };
         let expected = [&words[..b"Fix parser\n".len()], &line, &words[b"Fix parser\n".len()..]].concat();
@@ -1280,7 +1316,7 @@ fn a_checked_dependency_head_starts_the_dependent_after_restart() {
     report_checked_push(&mut world, &upstream, checked);
     assert_eq!(change_row(&world, dependency).change.last_checked, Some(translate::commit(checked)));
     world.drain_cut();
-    world.restart(true, true);
+    world.restart_same();
     let answer = call_number(
         &mut world,
         &goal,

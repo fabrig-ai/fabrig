@@ -294,6 +294,7 @@ fn held_report(world: &World, owner: u64, words: &[u8]) -> engine::Delegate {
     report.flags = recipe.template.flags;
     report.label = recipe.template.label;
     report.contract = recipe.template.contract.clone();
+    report.wake = recipe.template.wake;
     report
 }
 
@@ -3035,8 +3036,9 @@ fn finish_subscription_batch(world: &mut World, goal: &engine::Assignment) {
     let producer = world.assigned.iter().find(|run| run.task != goal.task).expect("batch producer").clone();
     let tasks::Party::Task(change) = live_task(world, producer.task).requester else { panic!("change producer") };
     let Some(row) = world.store.change(change) else { panic!("durable change") };
-    let branch = row.branch.clone();
-    change_tool::land_change(world, &producer, &branch);
+    let base = goal_branch::branch_tip(world, &row.base);
+    change_tool::deliver_change_from(world, &producer, &row.branch, b"Small fix", base);
+    goal_landing::await_landed(world, change);
     assert_eq!(world.merges, 1, "first batch lands before teardown");
     let current = world.assigned.iter().rev().find(|run| run.task == goal.task).expect("current goal").clone();
     let event = world.protocol.answer(
@@ -3086,10 +3088,10 @@ fn forge_subscription_rooms_name_their_limits() {
         ("branch", b"subscribe_forge", "malformed branch"),
     ] {
         let task_room = bound == "timer" || bound == "delegate";
-        let (mut world, goal, _) = subscription_goal_bound(if task_room { "task" } else { bound });
+        let (mut world, goal, _) = subscription_goal_bound(if bound == "timer" { "task" } else { bound });
         let delegate = if bound == "delegate" {
-            let mut delegate =
-                temper_engine_domain_world::fixtures::report_delegate(b"Wait for the goal", Box::new([]));
+            let mut delegate = held_report(&world, goal.task, b"Wait for the goal");
+            delegate.executor = tasks::Executor::Agent { charter: goal.charter };
             delegate.authority = live_task(&world, goal.task).authority.clone();
             delegate.authority.budget.spend = 10;
             delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
@@ -3269,13 +3271,14 @@ fn subscription_goal_bound(bound: &str) -> (World, engine::Assignment, Box<[u8]>
     match bound {
         "forge" => world.env.limits.forge.subscriptions = 1,
         "resources" => world.env.limits.forge.resources_per_task = 1,
-        "task" => world.env.limits.tasks.subscriptions = 1,
+        "task" | "delegate" => world.env.limits.tasks.subscriptions = 1,
         "paths" => world.env.limits.forge.paths_per_subscription = 0,
         _ => {}
     }
     let client = world.env.limits.forge.client;
     world = world.with_forge_client(client);
-    let mut world = goal_branch::method(world);
+    let mut world =
+        if bound == "delegate" { goal_branch::method_with_report(world) } else { goal_branch::method(world) };
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     assert_eq!(live_task(&world, goal.task).authority.tools.0, 1967);

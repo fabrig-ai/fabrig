@@ -6,7 +6,7 @@ use super::*;
 use super::{goal_closes, goal_landing, milestones, reviews, work};
 use jig_domain_core::settings as s;
 use temper_engine_domain_forge_change::State;
-use temper_engine_domain_world::{fixtures, kinds};
+use temper_engine_domain_world::kinds;
 
 // Stock standing-role charter; the way's agent, producer and jobs do not use it.
 const UNUSED: u32 = 13;
@@ -16,7 +16,8 @@ const CHANNEL: Token = Token::new(7);
 const MAIN: &[u8] = b"main";
 const WAY: &[u8] = b"held";
 const FILES: &[(&[u8], &[u8])] = &[
-    (b".temper/ways.toml", b"offer = ['held']\n"),
+    (b".temper/ways.toml", b"offer = ['held', 'milestone']\n"),
+    (b".temper/ways/milestone.toml", work::GATHER),
     (work::CHARTER, work::CHARTER_WORDS),
     (
         b".temper/ways/held.toml",
@@ -32,7 +33,9 @@ lands = 'whole'
 into = 'base'
 gates = []
 landing = { ci = false, up_to_date = false }
-delegates = { change = {} }
+delegates = { change = {}, report = {} }
+[tasks.report]
+executor = { agent = 'careful' }
 [tasks.change]
 executor = 'change'
 into = 'parent'
@@ -144,7 +147,8 @@ fn holds_unused(world: &World, task: u64) -> bool {
 
 fn explicit_delegate_refused(world: &mut World, goal: &engine::Assignment) {
     let made = live_task(world, goal.task).made;
-    let mut delegate = fixtures::report_delegate(b"Ask for a stale executor", Box::new([]));
+    let mut delegate = held_report(world, goal.task, b"Ask for a stale executor");
+    delegate.executor = tasks::Executor::Agent { charter: goal.charter };
     delegate.authority.tools = tasks::Tools(0);
     delegate.authority.delegation.kinds = Box::new([TASK_KIND]);
     let body =
