@@ -267,8 +267,13 @@ pub enum Word {
     OfferStarts,
     OfferAsideOne,
     OfferAsideMany,
+    PasteTooLong,
+    PasteOverOne,
+    PasteOver,
+    SendOverOne,
+    SendOver,
 }
-pub(crate) const ALL: [Word; 257] = [
+pub(crate) const ALL: [Word; 262] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -526,6 +531,11 @@ pub(crate) const ALL: [Word; 257] = [
     Word::OfferStarts,
     Word::OfferAsideOne,
     Word::OfferAsideMany,
+    Word::PasteTooLong,
+    Word::PasteOverOne,
+    Word::PasteOver,
+    Word::SendOverOne,
+    Word::SendOver,
 ];
 
 // HTTPS, a 253-byte name and port, then /terminal?code=CODE.
@@ -849,6 +859,11 @@ impl Word {
             Self::OfferStarts => 324,
             Self::OfferAsideOne => 325,
             Self::OfferAsideMany => 326,
+            Self::PasteTooLong => 327,
+            Self::PasteOverOne => 328,
+            Self::PasteOver => 329,
+            Self::SendOverOne => 330,
+            Self::SendOver => 331,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1104,6 +1119,11 @@ impl Word {
             Self::ApprovalNotAskedBusy => (&[b"Too many terminals are waiting to sign in. Press Enter to ask again in a moment."], &[]),
             Self::ApprovalNotAskedDown => (&[b"temper is starting or stopping, or out of reach. Press Enter to ask again."], &[]),
             Self::UnknownNotice => (&[b"Unknown command ", b" \xc2\xb7 /help lists them"], &[Slot::Title]),
+            Self::PasteTooLong => (&[b"Not pasted: that's more than one message holds."], &[]),
+            Self::PasteOverOne => (&[b"Not pasted: that's 1 character over what one message holds."], &[]),
+            Self::PasteOver => (&[b"Not pasted: that's ", b" characters over what one message holds."], &[Slot::Span]),
+            Self::SendOverOne => (&[b"Not sent: that's 1 character over what one message holds."], &[]),
+            Self::SendOver => (&[b"Not sent: that's ", b" characters over what one message holds."], &[Slot::Span]),
             Self::SigningInNotice => (&[b"Still signing in"], &[]),
             Self::ThemeCommand => (&[b"Auto, light or dark"], &[]),
             Self::ThemeHead => (&[b"Theme. Auto follows your terminal."], &[]),
@@ -1285,6 +1305,15 @@ impl Words {
                 self.say(Word::ProjectNotFound, &[Hole::Name(copy_of(bounded))])
             }
             crate::Notice::SigningIn => self.say(Word::SigningInNotice, &[]),
+            crate::Notice::PasteTooLong => self.say(Word::PasteTooLong, &[]),
+            crate::Notice::NotPasted { over: 1 } => self.say(Word::PasteOverOne, &[]),
+            crate::Notice::NotSent { over: 1 } => self.say(Word::SendOverOne, &[]),
+            crate::Notice::NotPasted { over } => {
+                self.say(Word::PasteOver, &[Hole::Name(temper_client_view_words::words::grouped(*over))])
+            }
+            crate::Notice::NotSent { over } => {
+                self.say(Word::SendOver, &[Hole::Name(temper_client_view_words::words::grouped(*over))])
+            }
             crate::Notice::LoginSignedIn => self.say(Word::LoginSignedIn, &[]),
             crate::Notice::LoginCancelled => self.say(Word::LoginCancelled, &[]),
             crate::Notice::LoginNotFinished => self.say(Word::LoginNotFinished, &[]),

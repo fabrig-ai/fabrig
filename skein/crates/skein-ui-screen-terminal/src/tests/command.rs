@@ -126,6 +126,25 @@ fn field_pastes_flatten_breaks_and_drop_trailing_breaks() {
     }
 }
 #[test]
+fn a_refused_paste_leaves_the_editor_unchanged() {
+    const FIELD: u32 = 1; // The fixture's only child.
+    const LAST_DELETION: &[u8] = b"held";
+    for (role, focused) in [(Role::TextField, true), (Role::TextArea, true), (Role::TextField, false)] {
+        let tree = single(role, false, false);
+        let mut focus = focus(&tree, FIELD);
+        if !focused {
+            focus.node = None;
+        }
+        let before = focus;
+        let mut deleted = bytes::copy_of(LAST_DELETION);
+        let key = Key::PasteTooLong;
+        assert_eq!(crate::command(&key, &tree, &mut focus, &mut deleted, &LIMITS), Command::Nothing);
+        assert_eq!(focus, before);
+        assert_eq!(deleted.as_ref(), LAST_DELETION);
+        assert_eq!(alias(&key, &tree, &focus), None);
+    }
+}
+#[test]
 fn inputs_at_the_nodes_text_bound_hold_and_past_it_do_nothing() {
     let tree = single(Role::TextField, false, false);
     let node = tree.get(1).expect("field").id;

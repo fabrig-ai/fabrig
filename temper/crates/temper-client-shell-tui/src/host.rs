@@ -1,4 +1,6 @@
 //! Reports in and duties out (temper/docs/design/client/tui/host.md, 1).
+mod paste;
+
 use crate::limits::{self, Limits};
 use jig_client::{Link, Message, With, contract::LoginExit};
 use skein_lib::{Duration, Env, List, Queue, Secret, Set, Time, Token, Wall};
@@ -370,6 +372,8 @@ impl Host {
                     self.event(event, &mut duties);
                 } else if let Some(event) = self.back(&key) {
                     self.event(event, &mut duties);
+                } else if let Some(edit) = self.paste_key(&key) {
+                    self.apply_edit_key(edit, &mut duties);
                 } else {
                     match list_command(&self.view, &key, &mut self.focus, &mut self.deleted, &self.bounds) {
                         Command::Act { node, act } => {
@@ -481,6 +485,9 @@ impl Host {
         }
 
         self.rename_outcome(renaming);
+        if self.words().is_empty() {
+            self.state.as_mut().expect("started TUI").pastes_mut().retain(b"");
+        }
         let linked = self.root.forge().linked().unwrap_or(false);
         if self.state().last_linked() != Some(linked) {
             self.tell(Told::Linked { linked });
@@ -837,12 +844,8 @@ impl Host {
             if !self.state().address().at_name() {
                 self.tell(Told::Typed { value });
             }
-        } else if self.root.pages().chat().is_some() {
-            self.act(Act::MessageWords { words: value });
-        } else if self.root.pages().chats().is_some() {
-            self.act(Act::ChatWords { words: value });
         } else {
-            self.tell(Told::CommandWords { value });
+            self.composer_words(value);
         }
     }
 
@@ -1103,6 +1106,11 @@ impl Host {
     }
 
     fn composer_words(&mut self, words: Box<[u8]>) {
+        self.state.as_mut().expect("started TUI").pastes_mut().retain(&words);
+        self.write_composer_words(words);
+    }
+
+    fn write_composer_words(&mut self, words: Box<[u8]>) {
         if self.root.pages().chat().is_some() {
             self.act(Act::MessageWords { words });
         } else if self.root.pages().chats().is_some() {
@@ -1179,15 +1187,31 @@ impl Host {
         let entering = self.box_key();
         let state = self.state.as_mut().expect("started TUI");
         // Take the returning box first, so it cannot be evicted by the one left.
-        let mut words = entering.and_then(|key| state.take_words(key)).unwrap_or_default();
-        if let Some((key, prior)) = left {
-            if entering == Some(key) {
-                // The launchpad can change its root address without changing boxes.
-                words = prior;
-            } else {
-                state.keep_words(key, prior);
+        if let Some((key, _)) = &left
+            && entering == Some(*key)
+        {
+            // The launchpad can change its root address without changing boxes.
+            let (_, words) = left.expect("same box is leaving");
+            state.pastes_mut().retain(&words);
+            if self.words() != words.as_ref() {
+                self.composer_words(words);
             }
+            return;
         }
+        let words = {
+            let returning = entering.and_then(|key| state.take_words(key));
+            let mut pastes = core::mem::replace(state.pastes_mut(), tui::paste::Pastes::empty());
+            if let Some((key, words)) = left {
+                pastes.retain(&words);
+                state.keep_words(key, tui::Draft { words, pastes });
+            }
+            if let Some(draft) = returning {
+                *state.pastes_mut() = draft.pastes;
+                draft.words
+            } else {
+                Box::default()
+            }
+        };
         if self.words() != words.as_ref() {
             self.composer_words(words);
         }
@@ -1234,55 +1258,78 @@ impl Host {
             State::Lost => Some(self.view.words().tell_lost()),
             State::Long { over } => Some(self.view.words().tell_long(*over)),
         };
+        let state = self.state.as_mut().expect("started TUI");
+        let draft = state.take_tell_words();
         if refusal.is_some() {
-            let tell = self.root.pages().tell().expect("outcome kept");
-            let words = if self.state().place() == Some(tui::Own::Tell) {
-                tell.words.clone()
+            if let Some(tui::Draft { words, pastes }) = draft {
+                *state.pastes_mut() = pastes;
+                self.composer_words(words);
             } else {
-                skein_lib::bytes::concat(&[tui::Own::Tell.name(), b" ", &tell.words])
-            };
-            self.composer_words(words);
+                let tell = self.root.pages().tell().expect("outcome kept");
+                let words = if self.state().place() == Some(tui::Own::Tell) {
+                    tell.words.clone()
+                } else {
+                    skein_lib::bytes::concat(&[tui::Own::Tell.name(), b" ", &tell.words])
+                };
+                self.composer_words(words);
+            }
         }
         self.tell(Told::Tell { serial, refusal });
     }
 
-    #[expect(clippy::too_many_lines, reason = "composer sends route terminal commands and their screen context")]
     fn send(&mut self, duties: &mut Duties) {
         if self.root.pages().chat_name().is_some() {
             self.rename_noticed = false;
             self.act(Act::ChatName(chat_name::Act::Save));
             return;
         }
-        if self.words() == tui::EXIT && self.root.pages().chat().is_some_and(|chat| chat.talk().is_some()) {
+        let pastes = self.state().pastes();
+        match pastes.expand(self.words(), self.long_text()) {
+            Ok(value) => self.send_words(value, duties),
+            Err(_) if tui::landing(&self.root) => self.notice(tui::Notice::SigningIn),
+            Err(over) => {
+                let bound = self.message_bound();
+                let over = if bound < self.long_text() { pastes.over(self.words(), bound) } else { over };
+                self.notice(tui::Notice::NotSent { over: over.saturating_add(self.beyond()) });
+            }
+        }
+    }
+
+    #[expect(clippy::too_many_lines, reason = "composer sends route terminal commands and their screen context")]
+    fn send_words(&mut self, value: Box<[u8]>, duties: &mut Duties) {
+        if value.as_ref() == tui::EXIT && self.root.pages().chat().is_some_and(|chat| chat.talk().is_some()) {
             self.composer_words(Box::default());
             self.leave();
             return;
         }
-        if self.state().front() && (self.words() == b"/quit" || self.words() == tui::EXIT) {
+        if self.state().front() && (value.as_ref() == b"/quit" || value.as_ref() == tui::EXIT) {
             self.tell(Told::Cleared);
             self.quit(duties);
             return;
         }
         if tui::landing(&self.root) {
-            if let Some(event) = tui::landing_command(&self.root, self.state(), self.view.words(), self.words()) {
+            if let Some(event) = tui::landing_command(&self.root, self.state(), self.view.words(), &value) {
                 self.event(event, duties);
             } else {
                 self.notice(tui::Notice::SigningIn);
             }
             return;
         }
-        if let Some(command) = self.bare_own() {
+        if let Some(command) = self.bare_own(&value) {
+            if value.as_ref() != self.words() {
+                self.composer_words(Box::default());
+            }
             self.own(command, duties);
             return;
         }
         if let Some(command) = self.state().place()
-            && !self.words().starts_with(b"/")
+            && !value.starts_with(b"/")
         {
-            if core::str::from_utf8(self.words()).is_ok_and(|words| words.chars().all(char::is_whitespace)) {
+            if core::str::from_utf8(&value).is_ok_and(|words| words.chars().all(char::is_whitespace)) {
                 return;
             }
             self.tell(Told::Send);
-            let words = skein_lib::bytes::concat(&[command.name(), b" ", self.words()]);
+            let words = skein_lib::bytes::concat(&[command.name(), b" ", &value]);
             if command == tui::Own::Tell {
                 self.tell_words(&words);
             } else {
@@ -1292,17 +1339,15 @@ impl Host {
         }
         self.tell(Told::NotOpened { address: None });
         self.tell(Told::Send);
-        let value: Box<[u8]> = self.words().into();
         if self.tell_words(&value) {
             return;
         }
-        let words = self.words();
+        let words = value.as_ref();
         let command_words = words.starts_with(b"/")
             && core::str::from_utf8(words).is_ok_and(|words| !words.chars().any(char::is_whitespace));
         if self.root.pages().chat().is_none() && self.root.pages().project().is_some() && self.launchpad_words(&value) {
             return;
         }
-        let words = self.words();
         if command_words {
             let own = tui::offered_own(&self.root, self.state())
                 .iter()
@@ -1325,20 +1370,22 @@ impl Host {
             } else if self.state().front() && tui::LOG_COMMAND.starts_with(words) {
                 self.event(tui::Event::Log, duties);
             } else {
-                self.unknown();
+                self.unknown(words);
             }
             return;
         }
         if let Some(object) = self.state().aside().filter(|_| self.state().walk().is_some()) {
-            let words = words.into();
+            if !self.fits_message(words) {
+                return;
+            }
             self.act(Act::Needs(needs::Act::OpenReply { object }));
-            self.act(Act::CardWords { object, words });
+            self.act(Act::CardWords { object, words: value });
             self.act(Act::Needs(needs::Act::SendReply { object }));
             self.act(Act::ChatWords { words: Box::default() });
             self.tell(Told::Walked { object });
             return;
         }
-        if let Some(event) = tui::reply_number(&self.view, self.words()) {
+        if let Some(event) = tui::reply_number(&self.view, &value) {
             if matches!(&event, tui::Event::ReplyAside { .. }) {
                 self.act(Act::MessageWords { words: Box::default() });
                 self.tell(Told::Cleared);
@@ -1346,25 +1393,55 @@ impl Host {
             self.event(event, duties);
             return;
         }
+        if !self.fits_message(&value) {
+            return;
+        }
         if self.root.pages().chat().is_some()
             && let Some(question) = shared::question(&self.root, self.view.words().view())
         {
             let object = question.object;
-            let words = self.words().into();
             self.act(Act::Needs(needs::Act::OpenReply { object }));
-            self.act(Act::CardWords { object, words });
+            self.act(Act::CardWords { object, words: value });
             self.act(Act::Needs(needs::Act::SendReply { object }));
             self.act(Act::MessageWords { words: Box::default() });
         } else if self.root.pages().project().is_none() {
             return;
         } else if self.root.pages().chat().is_some() {
-            self.act(Act::Send);
+            self.send_composer(value, Act::Send);
         } else if let Address::Home { .. } = self.root.pages().address() {
-            self.act(Act::StartCopyChat);
+            self.send_composer(value, Act::StartCopyChat);
         } else {
-            self.act(Act::StartChat);
+            self.send_composer(value, Act::StartChat);
         }
         self.tell(Told::Cleared);
+    }
+
+    fn beyond(&self) -> u64 {
+        let pages = self.root.pages();
+        if let Some(chat) = pages.chat() { chat.beyond } else { pages.chats().map_or(0, |chats| chats.beyond) }
+    }
+
+    fn fits_message(&mut self, words: &[u8]) -> bool {
+        let over = root::pages::composer::over(words, self.beyond(), self.message_bound());
+        if over == 0 {
+            return true;
+        }
+        self.notice(tui::Notice::NotSent { over });
+        false
+    }
+
+    fn send_composer(&mut self, words: Box<[u8]>, act: Act) {
+        if self.words() == words.as_ref() {
+            self.act(act);
+            return;
+        }
+        let shown = self.words().into();
+        self.write_composer_words(words);
+        self.act(act);
+        // A refusal or a start waiting for its answer can leave the words in the box.
+        if !self.words().is_empty() {
+            self.composer_words(shown);
+        }
     }
 
     fn tell_words(&mut self, value: &[u8]) -> bool {
@@ -1386,7 +1463,13 @@ impl Host {
                 .and_then(|chat| chat.task(self.root.client()))
                 .map(|task| task.chip.title.bytes().into());
             let about = Some(root::pages::tell::About { address: self.root.pages().address().clone(), title });
+            let prior = self.root.pages().tell().map(|tell| tell.serial);
             self.act(Act::Tell { project, words, about });
+            let serial = self.root.pages().tell().map(|tell| tell.serial);
+            if !self.state().pastes().is_empty() && serial != prior {
+                let words = self.words().into();
+                self.state.as_mut().expect("started TUI").keep_tell_words(words);
+            }
             self.composer_words(Box::default());
             self.tell(Told::Cleared);
             return true;
@@ -1394,10 +1477,9 @@ impl Host {
         false
     }
 
-    fn bare_own(&self) -> Option<tui::Own> {
+    fn bare_own(&self, words: &[u8]) -> Option<tui::Own> {
         tui::offered_own(&self.root, self.state()).iter().copied().find(|command| match command {
-            tui::Own::Ask | tui::Own::Project | tui::Own::Tell | tui::Own::Rename | tui::Own::Close => self
-                .words()
+            tui::Own::Ask | tui::Own::Project | tui::Own::Tell | tui::Own::Rename | tui::Own::Close => words
                 .strip_prefix(command.name())
                 .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
             tui::Own::Brief | tui::Own::Needs | tui::Own::Talk | tui::Own::Theme | tui::Own::Open | tui::Own::Web => {
@@ -1439,9 +1521,13 @@ impl Host {
         } else if let Some(tail) = words.strip_prefix(b"/draft")
             && core::str::from_utf8(tail).is_ok_and(|text| text.chars().next().is_some_and(char::is_whitespace))
         {
-            self.unknown();
+            self.unknown(words);
         } else if let Some(words) = words.strip_prefix(b"/ask ").filter(|words| !words.is_empty()) {
+            if !self.fits_message(words) {
+                return true;
+            }
             let words = words.into();
+            let shown = self.words().into();
             if let Some(project) = self.root.pages().project()
                 && self.root.pages().address() != &(Address::Home { project })
             {
@@ -1449,6 +1535,9 @@ impl Host {
             }
             self.act(Act::ChatWords { words });
             self.act(Act::StartChat);
+            if !self.words().is_empty() {
+                self.composer_words(shown);
+            }
             self.tell(Told::Cleared);
         } else {
             return false;
@@ -1461,8 +1550,8 @@ impl Host {
         self.notice_end = Some(self.env.now.saturating_add(tui::limits::NOTICE));
     }
 
-    fn unknown(&mut self) {
-        let words = self.words().into();
+    fn unknown(&mut self, words: &[u8]) {
+        let words = words.into();
         self.act(Act::Terminal(terminal::Act::Dismiss));
         self.notice(tui::Notice::Unknown { words });
         self.tell(Told::Cleared);
@@ -2063,6 +2152,12 @@ impl Host {
         if let Some(event) = self.back(key) {
             return Some(event);
         }
+        if let Some(edit) = self.paste_key(key) {
+            return match edit {
+                paste::EditKey::Input { event, .. } => Some(event),
+                paste::EditKey::Refused(_) | paste::EditKey::Nothing => None,
+            };
+        }
         let mut focus = self.focus;
         let mut deleted = self.deleted.clone();
         match list_command(&self.view, key, &mut focus, &mut deleted, &self.bounds) {
@@ -2086,6 +2181,7 @@ impl Host {
             Key::Enter | Key::Right => tui::Arrow::Open,
             Key::Char(_)
             | Key::Paste(_)
+            | Key::PasteTooLong
             | Key::Backspace
             | Key::AltBackspace
             | Key::Delete
@@ -2187,6 +2283,9 @@ fn list_command(
         && let Some(completed) = complete_project(view, focus, bounds)
     {
         return completed;
+    }
+    if let Some(node) = paste::link_field(view, focus) {
+        return command(key, view.tree(), focus, deleted, &paste::link_bounds(bounds, node));
     }
     command(key, view.tree(), focus, deleted, bounds)
 }
