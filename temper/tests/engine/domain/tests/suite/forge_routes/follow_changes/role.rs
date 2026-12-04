@@ -81,11 +81,11 @@ fn answered(world: &mut World, producer: u64, change: u64, question: u64, words:
     panic!("answer missing: {:?}", questions::replies(world, producer, change));
 }
 pub(crate) fn owned(start: s::FollowStart, budget: u64, passes: u32) -> (World, u64) {
-    owned_with_message_bound(start, budget, passes, None)
+    owned_with_tables(start, budget, passes, FollowTables::default())
 }
 
-fn owned_with_message_bound(start: s::FollowStart, budget: u64, passes: u32, bound: Option<u32>) -> (World, u64) {
-    let mut world = unaccepted_follow_with_tables(passes, Gate::default(), false, true, false, bound);
+fn owned_with_tables(start: s::FollowStart, budget: u64, passes: u32, tables: FollowTables) -> (World, u64) {
+    let mut world = unaccepted_follow_with_tables(passes, Gate::default(), false, true, tables);
     let role = standing(&mut world, 150, budget);
     let mut value = setting(start);
     value.owner = s::FollowOwner::Task(role);
@@ -337,7 +337,12 @@ fn an_independently_ended_entry_stays_ended_across_owner_edits_until_start() {
 fn owner_notice_fixture() -> (World, u64, u64, skein_forge::api::Commit) {
     // The form fits, but not with the longest cancellation reason the party can give.
     const MESSAGE_BYTES: u32 = 160;
-    let (mut world, role) = owned_with_message_bound(s::FollowStart::Owner, 240, 1000, Some(MESSAGE_BYTES));
+    let (mut world, role) = owned_with_tables(
+        s::FollowStart::Owner,
+        240,
+        1000,
+        FollowTables { message_bytes: Some(MESSAGE_BYTES), ..FollowTables::default() },
+    );
     let follow = row(&world).task.expect("follow task");
     let after = push(&mut world, b"First");
     (world, role, follow, after)
@@ -472,7 +477,12 @@ fn escalation(world: &mut World, task: u64, role: u64) -> u64 {
 fn a_follow_makes_its_short_change_when_budgets_are_off() {
     use jig_domain_contract::settings::Budgets;
     for budgets in [Budgets::On, Budgets::Off] {
-        let (mut world, _) = owned(s::FollowStart::Owner, 240, 1000);
+        let (mut world, _) = owned_with_tables(
+            s::FollowStart::Owner,
+            240,
+            1000,
+            FollowTables { budgets_on: true, ..FollowTables::default() },
+        );
         let follow = row(&world).task.expect("follow made");
         let minimum = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().minimum_run_spend;
         let mut left = live_task(&world, follow).numbers.budget;
@@ -512,7 +522,8 @@ fn a_follow_makes_its_short_change_when_budgets_are_off() {
 
 #[test]
 fn exhausted_repairs_and_the_follows_own_spend_hold_escalate_to_the_role() {
-    let (mut world, role) = owned(s::FollowStart::Code, 240, 0);
+    let (mut world, role) =
+        owned_with_tables(s::FollowStart::Code, 240, 0, FollowTables { budgets_on: true, ..FollowTables::default() });
     let first = push(&mut world, b"First");
     let a = change(&world, first);
     let mut run = next_delegate(&mut world, a, 0);
@@ -544,7 +555,12 @@ fn exhausted_repairs_and_the_follows_own_spend_hold_escalate_to_the_role() {
     world.close();
 
     // Queued, unstarted changes reserve the follow's finite funds; the role still has its own.
-    let (mut world, role) = owned(s::FollowStart::Owner, 240, 1000);
+    let (mut world, role) = owned_with_tables(
+        s::FollowStart::Owner,
+        240,
+        1000,
+        FollowTables { budgets_on: true, ..FollowTables::default() },
+    );
     let follow = row(&world).task.expect("fixture value");
     for number in 0..8 {
         let message = format!("reserving follow spend {number}");

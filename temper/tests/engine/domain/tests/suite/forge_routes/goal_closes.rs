@@ -46,7 +46,7 @@ pub(super) fn goal_world_with_authority(
     spend: Option<u64>,
     room: Option<u32>,
 ) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
-    goal_world_on_landing(template, branch, attempts, spend, room, b"main")
+    goal_world_on_landing(template, branch, attempts, spend, room, b"main", spend.is_some())
 }
 
 fn goal_world_on_landing(
@@ -56,9 +56,10 @@ fn goal_world_on_landing(
     spend: Option<u64>,
     room: Option<u32>,
     landing: &[u8],
+    budgets_on: bool,
 ) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
     let defaults = stock_defaults();
-    let mut world = closer_world(landing, attempts, &defaults, None);
+    let mut world = closer_world_with_merge(landing, attempts, &defaults, None, false, budgets_on);
     if room.is_none() {
         start_closer_worker(&mut world, defaults.rules.maximum_run_spend);
     }
@@ -75,7 +76,7 @@ fn closer_world(
     defaults: &jig_domain_core::settings::Defaults,
     worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
 ) -> World {
-    closer_world_with_merge(landing, attempts, defaults, worker_settings, false)
+    closer_world_with_merge(landing, attempts, defaults, worker_settings, false, false)
 }
 
 fn closer_world_with_merge(
@@ -84,6 +85,7 @@ fn closer_world_with_merge(
     defaults: &jig_domain_core::settings::Defaults,
     worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
     merge: bool,
+    budgets_on: bool,
 ) -> World {
     let model = stock::box_model();
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
@@ -127,6 +129,9 @@ fn closer_world_with_merge(
             ..StoryLimits::default()
         },
     );
+    if budgets_on {
+        world = world.with_budgets_on();
+    }
     world.declare_settings_kinds();
     world.adopt_landing(landing);
     if landing != b"main" {
@@ -453,7 +458,7 @@ fn outdated_close_world(attempts: u8) -> OutdatedStory {
 
 fn awaiting_close_with_merge(attempts: u8) -> (World, u64, Box<[u8]>, u64, u64, u64) {
     let defaults = stock_defaults();
-    let mut world = closer_world_with_merge(b"main", attempts, &defaults, None, true);
+    let mut world = closer_world_with_merge(b"main", attempts, &defaults, None, true, false);
     hello_goal_worker(
         &mut world,
         CHANNEL,
@@ -891,7 +896,8 @@ fn a_goal_whose_last_change_lands_closes_with_no_agent_run() {
 
 #[test]
 fn a_goal_lands_its_changes_into_its_branch_then_into_the_adopted_landing() {
-    let (mut world, goal, branch, _) = goal_world_on_landing(4, true, engine::LANDING_ATTEMPTS, None, None, b"staging");
+    let (mut world, goal, branch, _) =
+        goal_world_on_landing(4, true, engine::LANDING_ATTEMPTS, None, None, b"staging", false);
     let staging = branch_tip(&mut world, b"staging");
     assert_ne!(staging, branch_tip(&mut world, b"main"));
     assert_eq!(branch_tip(&mut world, &branch), staging, "the goal starts at the landing tip");
@@ -1650,7 +1656,7 @@ fn assert_funds_wait(
 #[test]
 fn a_released_closer_waits_for_its_funds_lent_to_the_goals_run() {
     use temper_engine_domain_forge_closer::Step;
-    let (mut world, goal, branch) = goal_world_with_attempts(4, true, 1);
+    let (mut world, goal, branch, _) = goal_world_on_landing(4, true, SINGLE_ATTEMPT, None, None, b"main", true);
     park_goal(&mut world, &goal);
     let closer = closer_of(&mut world, goal.task);
     let job = close_job(&mut world);

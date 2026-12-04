@@ -252,11 +252,11 @@ impl Story {
             }
         }
     }
-    fn sequence_with_settings(keep_settings: bool) -> Self {
+    fn sequence_with_settings(keep_settings: bool, budgets_on: bool) -> Self {
         // The away story keeps Home's Work lists as well as the session watches.
         let limits = fixtures::domain_limits();
         let mut story = Self {
-            front: Joint::with_away_sequence(fixtures::SEED, limits),
+            front: Joint::with_away_sequence(fixtures::SEED, limits, budgets_on),
             probes: Vec::new(),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             inputs: Vec::new(),
@@ -694,7 +694,7 @@ fn a_goals_question_with_no_device_or_push_off_pushes_nothing() {
 
 #[test]
 fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
-    let mut story = Story::sequence_with_settings(true);
+    let mut story = Story::sequence_with_settings(true, false);
     story.event(CLIENT, Temper::went(Address::Settings { project: PROJECT }));
     story.press(Role::Option, b"I turn it off");
     assert!(
@@ -797,7 +797,7 @@ fn what_reaches_a_person_follows_the_classes_away_and_stop_asking() {
     use forge::settings::{Edit, SettingKey, SettingSlot, Value};
     use temper_protocol_reaches::{Class, Kind, Reason, Subject};
 
-    let mut story = Story::sequence_with_settings(true);
+    let mut story = Story::sequence_with_settings(true, true);
     let classes_key = SettingKey { kind: 8, scope: PROJECT, number: 1, slot: SettingSlot::Change };
     assert!(
         !story.front.engine.store.rows.values().any(|record| {

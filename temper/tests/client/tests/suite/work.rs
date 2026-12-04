@@ -240,7 +240,7 @@ fn world() -> ClientWorld {
     limits.journal.transcript_bytes = 32768; // Whole task rows with the change's forge grants.
     let config = configuration(&mut limits);
     let restart = temper_engine_domain_world::oracle::config::copy(&config);
-    let mut front = Joint::with_engine(
+    let mut front = Joint::with_engine_budgets_on(
         fixtures::SEED,
         &client_limits(),
         Store::with_limits(&limits),

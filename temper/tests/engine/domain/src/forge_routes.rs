@@ -797,6 +797,14 @@ impl World {
         self
     }
 
+    /// Start a story from a kept deployment that judges spend.
+    #[must_use]
+    pub fn with_budgets_on(mut self) -> Self {
+        assert_eq!(self.iteration, 0, "seed budgets before the first tick");
+        self.store.seed_budgets_on();
+        self
+    }
+
     /// Configure the stop before either root starts.
     #[must_use]
     pub fn with_restart_wait(mut self, wait: Duration, workers_in_process: bool) -> Self {

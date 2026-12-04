@@ -2261,7 +2261,7 @@ fn a_change_past_its_depth_holds_naming_it() {
 
 #[test]
 fn a_change_below_a_runs_reserve_holds_naming_it() {
-    let (mut world, task, _) = held_review();
+    let (mut world, task, _) = held_review_in(review_fixture().with_budgets_on());
     let spent = live_task(&world, task).numbers.spent + live_task(&world, task).numbers.spent_below;
     change_authority(&mut world, task, None, None, Some(spent + 1));
     release(&mut world, task);
@@ -2442,12 +2442,13 @@ fn a_review_at_a_head_whose_ci_fails_is_cancelled_and_the_repair_is_funded() {
 }
 
 /// Stop after the producer releases its reservation, before the review is delegated.
-fn before_review() -> (World, u64) {
+fn before_review(budgets_on: bool) -> (World, u64) {
     let mut documents = jig_protocol_config_fixtures::small().core.documents;
     // The task read includes the change's grants and its amendment offers.
     documents.grants = 16;
     let world =
         World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, Some(documents));
+    let world = if budgets_on { world.with_budgets_on() } else { world };
     let (mut world, _, producer, branch) = change_world_in(world, Change::default());
     let change = requester(&world, producer.task);
     produce(&mut world, &producer, &branch);
@@ -2476,7 +2477,7 @@ fn read_change_task(world: &mut World, change: u64) -> Box<jig_domain_core::docu
 
 #[test]
 fn a_review_without_spend_holds_for_budget_before_delegating() {
-    let (mut world, change) = before_review();
+    let (mut world, change) = before_review(true);
     let numbers = live_task(&world, change).numbers;
     change_authority(&mut world, change, None, None, Some(numbers.spent + numbers.spent_below + 1));
     wait_held(&mut world, change);
@@ -2500,7 +2501,7 @@ fn a_review_without_spend_holds_for_budget_before_delegating() {
 
 #[test]
 fn a_review_without_charter_authority_holds_naming_the_missing_executor() {
-    let (mut world, change) = before_review();
+    let (mut world, change) = before_review(false);
     let mut authority = live_task(&world, change).authority.clone();
     authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(2)]);
     amend_change_authority(&mut world, change, authority);

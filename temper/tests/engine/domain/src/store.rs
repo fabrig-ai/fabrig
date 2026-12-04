@@ -607,6 +607,15 @@ impl Store {
         }
     }
 
+    /// Give a fixture a kept deployment that judges spend before the root opens it.
+    pub fn seed_budgets_on(&mut self) {
+        let mut header = self.header();
+        if header.budgets != jig_domain_core::settings::Budgets::On {
+            header.budgets = jig_domain_core::settings::Budgets::On;
+            self.seed(Box::new([Record::Core(jig::Record::Core(jig::CoreRecord::Deployment(header)))]), Box::new([]));
+        }
+    }
+
     /// Fixture changes reach the component in one transaction with its header.
     pub fn seed(&mut self, saves: Box<[Record]>, erases: Box<[Key]>) {
         assert!(self.pending.is_empty(), "seed between root commits");

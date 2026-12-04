@@ -38,6 +38,12 @@ fn link_url(secret: &[u8]) -> Box<[u8]> {
     out.finish()
 }
 
+#[derive(Clone, Copy, Default)]
+struct EngineSetup {
+    refuse_hello: bool,
+    budgets_on: bool,
+}
+
 /// The common client Front backed by temper's own engine root.
 #[expect(clippy::struct_excessive_bools, reason = "independent fixture switches keep existing worlds unchanged")]
 pub struct Joint {
@@ -1192,14 +1198,14 @@ impl Joint {
             fixtures::configure_copy_chat_run(&mut config, &mut engine_limits);
             config
         });
-        let mut front = Self::with_engine_with_refused_hello(
+        let mut front = Self::with_engine_setup(
             seed,
             &limits,
             Store::with_limits(&engine_limits),
             configs,
             &engine_limits,
             1,
-            refuse_hello,
+            EngineSetup { refuse_hello, ..EngineSetup::default() },
         );
         fixtures::adopt_change_repository(&mut front);
         front
@@ -1224,14 +1230,14 @@ impl Joint {
             with_copyless_ask(&mut config, &mut engine_limits);
             config
         });
-        Self::with_engine_with_refused_hello(
+        Self::with_engine_setup(
             seed,
             &limits,
             Store::with_limits(&engine_limits),
             configs,
             &engine_limits,
             1,
-            refuse_hello,
+            EngineSetup { refuse_hello, ..EngineSetup::default() },
         )
     }
     /// The small profile carries a whole turn while an activity page can size it.
@@ -1408,7 +1414,14 @@ impl Joint {
     }
     /// A goal and its delegated authority fit, with bounds chosen by the story.
     pub(crate) fn with_delegates(seed: u64, limits: &client::Limits, delegates: u32, page_rows: u32) -> Self {
-        Self::with_delegate_kinds(seed, limits, delegates, page_rows, &[jig_domain_authority::Executor::Charter(1)])
+        Self::with_delegate_kinds(
+            seed,
+            limits,
+            delegates,
+            page_rows,
+            &[jig_domain_authority::Executor::Charter(1)],
+            true,
+        )
     }
     pub(crate) fn with_delegate_kinds(
         seed: u64,
@@ -1416,6 +1429,7 @@ impl Joint {
         delegates: u32,
         page_rows: u32,
         kinds: &[jig_domain_authority::Executor],
+        budgets_on: bool,
     ) -> Self {
         use jig_domain_authority as authority;
         let tasks = delegates.checked_add(1).expect("goal plus its delegates");
@@ -1477,7 +1491,8 @@ impl Joint {
             fixtures::configure_work_ways(&mut config, &mut engine_limits);
             (config, engine_limits)
         });
-        Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
+        let make = if budgets_on { Self::with_engine_budgets_on } else { Self::with_engine };
+        make(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
     }
     /// A real forge procedure is admitted by this scenario's policy.
     #[must_use]
@@ -1842,7 +1857,27 @@ impl Joint {
         engine_limits: &engine::Limits,
         slots: u32,
     ) -> Self {
-        Self::with_engine_with_refused_hello(seed, limits, store, configs, engine_limits, slots, false)
+        Self::with_engine_setup(seed, limits, store, configs, engine_limits, slots, EngineSetup::default())
+    }
+    /// Start the client fixture from a deployment whose store says budgets are on.
+    #[must_use]
+    pub fn with_engine_budgets_on(
+        seed: u64,
+        limits: &client::Limits,
+        store: Store,
+        configs: [engine::Config; 2],
+        engine_limits: &engine::Limits,
+        slots: u32,
+    ) -> Self {
+        Self::with_engine_setup(
+            seed,
+            limits,
+            store,
+            configs,
+            engine_limits,
+            slots,
+            EngineSetup { budgets_on: true, ..EngineSetup::default() },
+        )
     }
     fn worker_hello(
         config: &engine::Config,
@@ -1874,15 +1909,16 @@ impl Joint {
         }
         hello
     }
-    fn with_engine_with_refused_hello(
+    fn with_engine_setup(
         seed: u64,
         limits: &client::Limits,
         store: Store,
         configs: [engine::Config; 2],
         engine_limits: &engine::Limits,
         slots: u32,
-        refuse_hello: bool,
+        setup: EngineSetup,
     ) -> Self {
+        let EngineSetup { refuse_hello, budgets_on } = setup;
         let (transport, component) = Self::client_parts(&configs[1], limits);
         let hello = Self::worker_hello(&configs[1], engine_limits, slots, refuse_hello);
         // protocol/configuration/limits.md: documents fit the client this world serves.
@@ -1890,7 +1926,10 @@ impl Joint {
         let mut engine_limits = *engine_limits;
         engine_limits.documents.text_bytes = engine_limits.documents.text_bytes.min(limits.client.domain.text);
         let [bootstrap, config] = configs;
-        let store = restored_forges(store, bootstrap, &config, &engine_limits);
+        let mut store = restored_forges(store, bootstrap, &config, &engine_limits);
+        if budgets_on {
+            store.seed_budgets_on();
+        }
         let mut engine = Driver::cold(store, config, &engine_limits);
         engine.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with(fixtures::REPOSITORIES));
         engine.settle();

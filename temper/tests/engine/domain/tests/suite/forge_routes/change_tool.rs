@@ -231,8 +231,12 @@ waits for CI and merges it. Finish with your change once it is done; only the ch
 
 #[test]
 fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
-    let (mut world, goal) =
-        owner_world(World::configured(true, true), ChangeOwner::Goal, b"Make a small fix on my branch", Some(40));
+    let (mut world, goal) = owner_world(
+        World::configured(true, true).with_budgets_on(),
+        ChangeOwner::Goal,
+        b"Make a small fix on my branch",
+        Some(40),
+    );
     assert_eq!(live(&world, goal.task).numbers.budget, 40);
     let answer = change(&mut world, &goal, 93, None, b"Small fix");
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change admitted: {answer:?}") };
@@ -247,7 +251,7 @@ fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
 
 pub(super) fn short_running_goal() -> (World, engine::Assignment) {
     let (mut world, goal) = owner_world(
-        World::configured(true, true),
+        World::configured(true, true).with_budgets_on(),
         ChangeOwner::GoalWithReport,
         b"Make a small fix on my branch",
         Some(40),

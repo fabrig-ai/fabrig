@@ -45,8 +45,8 @@ impl Joint {
 impl Joint {
     /// Away's Home sequence uses the stock ways setting and a goal's report.
     #[must_use]
-    pub fn with_away_sequence(seed: u64, limits: client::Limits) -> Self {
-        Self::away_sequence(seed, limits, false, Box::new([]), true)
+    pub fn with_away_sequence(seed: u64, limits: client::Limits, budgets_on: bool) -> Self {
+        Self::away_sequence(seed, limits, false, Box::new([]), true, budgets_on)
     }
 
     /// The same goal sequence with a fake push service and restored subscriptions.
@@ -57,7 +57,7 @@ impl Joint {
         push: bool,
         devices: Box<[temper_engine_domain_forge::Device]>,
     ) -> Self {
-        Self::away_sequence(seed, limits, push, devices, false)
+        Self::away_sequence(seed, limits, push, devices, false, false)
     }
 
     fn away_sequence(
@@ -66,6 +66,7 @@ impl Joint {
         push: bool,
         devices: Box<[temper_engine_domain_forge::Device]>,
         previous_look: bool,
+        budgets_on: bool,
     ) -> Self {
         use temper_engine_domain_world::{direct::Driver, kinds};
         let mut bounds = engine_limits();
@@ -137,7 +138,8 @@ impl Joint {
         driver.settle();
         let mut store = driver.take_store();
         store.seed(records.into_boxed_slice(), Box::new([]));
-        let mut front = Self::with_engine(seed, &limits, store, [config, restart], &bounds, 2);
+        let make = if budgets_on { Self::with_engine_budgets_on } else { Self::with_engine };
+        let mut front = make(seed, &limits, store, [config, restart], &bounds, 2);
         front.engine.sign_in();
         front.engine.settle();
         let ways = temper_engine_domain_forge::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up);

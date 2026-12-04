@@ -42,7 +42,7 @@ fn work_task(answer: &ApplicationAnswer, after: Option<u64>) -> u64 {
 
 #[test]
 fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
-    let mut world = world();
+    let mut world = adopted(unadopted().with_budgets_on());
     let (chat, first) = chat(&mut world);
     deliver_exit(&mut world, &first, LAND, b"Standalone patch");
     let second = say(&mut world, chat, 181);
@@ -433,7 +433,7 @@ fn refuse_finish(world: &mut World) {
 
 #[test]
 fn a_pool_tightened_after_delivery_refuses_the_whole_handover() {
-    let mut world = world();
+    let mut world = adopted(unadopted().with_budgets_on());
     let (chat, run) = chat(&mut world);
     deliver_exit(&mut world, &run, HAND, b"Proposed change");
     let (_, pool) = jig_domain_core::test_access::core(world.root.test_engine()).person_pool(PROJECT, 1);
