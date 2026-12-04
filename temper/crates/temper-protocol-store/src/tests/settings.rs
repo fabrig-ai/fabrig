@@ -641,8 +641,9 @@ fn numeric_area_and_triager_owners_read_from_the_preceding_store_layout() {
     let before = include_bytes!("fixtures/store-before-named-owners.schema");
     let old = parse(before).unwrap();
     let new = parse(crate::OWNER_SET.families.first().unwrap().current.as_bytes()).unwrap();
-    let old_root = old.root(b"Row", None).unwrap();
-    let new_root = new.root(b"Row", None).unwrap();
+    // Only settings round-trip here; the unrelated Away row needs a written job.
+    let old_root = old.root(b"Row", Some(b"setting")).unwrap();
+    let new_root = new.root(b"Row", Some(b"setting")).unwrap();
     let to_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
     let to_current = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
     let owner = d::AreaOwner::Charter(14);

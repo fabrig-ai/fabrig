@@ -15,7 +15,7 @@ use std::{
 
 /// Pending production jobs upgrade the second build without moving any owner's level.
 pub(super) const JOB: &str = "deleted-repository-forge-rows";
-pub(super) const JOBS: [&str; 7] = [
+pub(super) const JOBS: [&str; 8] = [
     "escalation-deciders",
     "test-ids-landing",
     "test-ids-receipt",
@@ -23,6 +23,7 @@ pub(super) const JOBS: [&str; 7] = [
     "test-ids-verification",
     JOB,
     "landed-drafts",
+    "away-dial",
 ];
 pub(super) fn job_owner(name: &str) -> Owner {
     if name == "escalation-deciders" { Owner::Jig } else { Owner::Application }
@@ -539,6 +540,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "closer"),
     (Owner::Application, "temper-store", "subscription"),
     (Owner::Application, "temper-store", "copy"),
+    (Owner::Application, "temper-store", "dial"), // The away-dial job replaces the Away layout.
     (Owner::Application, "temper-store", "decided"), // Answered question and suggestion default to none.
     (Owner::Application, "temper-store", "change_cold"),
     (Owner::Application, "temper-store", "writes"),

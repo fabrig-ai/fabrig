@@ -323,9 +323,14 @@ fn registered_deployed_plans_equal_non_refusing_read_plans() {
     }
 }
 
-// Test the defaults themselves, without pending conversion jobs masking a missing
-// default on tier. The written-job escape hatch is pinned separately below.
+// Let the written job cover the unrelated Away-to-Dial conversion, but keep
+// other jobs out so tier and finding have to derive their own plans.
 fn dev_mutation(current: &str) -> Vec<String> {
+    let away_dial = temper_protocol_store::OWNER_SET
+        .jobs
+        .iter()
+        .find(|job| job.name == "away-dial")
+        .expect("Away-to-Dial conversion job");
     let family = KeptFamily {
         current: Box::leak(current.to_owned().into_boxed_str()),
         ..temper_protocol_store::OWNER_SET.families[0]
@@ -333,7 +338,7 @@ fn dev_mutation(current: &str) -> Vec<String> {
     let sets = OwnerSets {
         sets: Box::leak(Box::new([store::OwnerSet {
             families: Box::leak(Box::new([family])),
-            jobs: &[],
+            jobs: std::slice::from_ref(away_dial),
             ..temper_protocol_store::OWNER_SET
         }])),
     };
