@@ -30,7 +30,7 @@ fn a_person_raises_a_spent_project_and_its_next_chat_runs() {
         &mut front,
         &mut root,
         1,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"first", b"Hello"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"first", b"Hello"],
     );
     assert!(chat.starts_with("done: task "), "{chat}");
     let first = fixtures::done_task(root.agent().printed(1).expect("first chat created"));
@@ -39,7 +39,7 @@ fn a_person_raises_a_spent_project_and_its_next_chat_runs() {
         &mut front,
         &mut root,
         3,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"empty", b"Again", b"--json"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"empty", b"Again", b"--json"],
     );
     assert_eq!(refused.status, 2, "{refused:?}");
     assert!(String::from_utf8_lossy(&refused.stderr).contains("budget"), "{refused:?}");
@@ -47,7 +47,7 @@ fn a_person_raises_a_spent_project_and_its_next_chat_runs() {
         &mut front,
         &mut root,
         10,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"empty", b"Again"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"empty", b"Again"],
     );
     assert_eq!(refused.status, 2);
     assert_eq!(
@@ -70,7 +70,7 @@ fn a_person_raises_a_spent_project_and_its_next_chat_runs() {
         &mut front,
         &mut root,
         7,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"funded", b"Now continue"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"funded", b"Now continue"],
     );
     let second = fixtures::done_task(root.agent().printed(7).expect("funded chat created"));
     assert_ne!(first, second);
@@ -129,7 +129,7 @@ fn a_role_cut_to_zero_refuses_chat_with_the_pool_remedy() {
         &mut front,
         &mut root,
         2,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"Hello", b"--key", b"empty"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"Hello", b"--key", b"empty"],
     );
     assert_eq!(refused.status, 2, "{refused:?}");
     let text = String::from_utf8_lossy(&refused.stderr);

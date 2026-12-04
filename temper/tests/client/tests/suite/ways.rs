@@ -90,24 +90,25 @@ fn roles_fixture() -> Joint {
     use temper_engine_domain_world::{direct::Driver, oracle, store::Store};
     let limits = fixtures::domain_limits();
     let mut bounds = temper_client_world::front::engine_limits();
-    // Fixture room for the stock kinds beside these six charters.
-    bounds.tasks.charters = 16;
+    bounds.tasks.charters = kinds::STOCK_CHARTER_NUMBER;
     let mut config = kinds::configuration(&bounds);
     let mut charters = config.core.defaults.charters.into_vec();
-    for number in [9, 11, 12] {
+    for number in [9, 11, 17] {
         let mut charter = charters[0].clone();
         charter.number = number;
         charters.push(charter);
     }
     config.core.defaults.charters = charters.into_boxed_slice();
     let mut templates = config.core.defaults.templates.into_vec();
-    for (number, charter, name) in [(5, 11, b"ask-temper".as_slice()), (6, 12, b"design-session")] {
-        let mut template = templates[0].clone();
-        template.number = number;
-        template.name = Some(name.into());
-        template.executor = jig_domain_people::TemplateExecutor::Charter(charter);
-        templates.push(template);
-    }
+    let chat = &mut templates[0];
+    chat.executor = jig_domain_people::TemplateExecutor::Charter(17);
+    let ask = jig_domain_core::Template {
+        number: 5,
+        name: Some(b"ask-temper".as_slice().into()),
+        executor: jig_domain_people::TemplateExecutor::Charter(11),
+        ..chat.clone()
+    };
+    templates.push(ask);
     config.core.defaults.templates = templates.into_boxed_slice();
     let bootstrap = oracle::config::copy(&config);
     let mut driver = Driver::cold(Store::with_limits(&bounds), bootstrap, &bounds);

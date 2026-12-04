@@ -16,12 +16,16 @@ impl Joint {
     pub(crate) fn with_accounts(seed: u64, limits: client::Limits) -> Self {
         let mut bounds = engine_limits();
         bounds.people.projects = 2; // Project membership and the deployment role row.
-        let mut first = Driver::with_repositories(
-            Store::new(),
-            [walking::config(seed), walking::config(seed)],
-            &bounds,
-            fixtures::REPOSITORIES,
-        );
+        let mut configs = || {
+            std::array::from_fn(|_| {
+                let mut config = walking::config(seed);
+                super::with_copyless_ask(&mut config, &mut bounds);
+                config
+            })
+        };
+        let [first_start, first_restart, bootstrap, config] = configs();
+        let mut first =
+            Driver::with_repositories(Store::new(), [first_start, first_restart], &bounds, fixtures::REPOSITORIES);
         first.settle();
         let membership = jig_domain_people::Stored::Roles {
             project: 0,
@@ -33,6 +37,6 @@ impl Joint {
         let row = engine::Record::Core(jig_domain_core::Record::People(membership));
         let mut store = first.take_store();
         store.seed(Box::new([row]), Box::new([]));
-        Self::with_engine(seed, &limits, store, [walking::config(seed), walking::config(seed)], &bounds, 1)
+        Self::with_engine(seed, &limits, store, [bootstrap, config], &bounds, 1)
     }
 }

@@ -207,23 +207,7 @@ fn restore_configuration(limits: &engine::Limits) -> engine::Config {
     let kinds = temper_engine_domain_world::kinds::configuration(limits);
     config.core.kinds = kinds.core.kinds;
     config.core.defaults.charters = kinds.core.defaults.charters;
-    let mut stock = kinds.kinds_stock.into_vec();
-    // This story keeps template 4's neither value independently of the binary's stock.
-    stock.retain(|value| value.kind != 11 || value.number != 4);
-    let value = temper_engine_domain_forge::settings::Value::Goal(temper_engine_domain_forge::settings::TemplateGoal {
-        design: false,
-        close_out: false,
-    });
-    stock.push(temper_engine_domain_forge::settings::Stock {
-        kind: 11,
-        scope: 0,
-        number: 4,
-        value: temper_engine_domain_forge::settings::SizedValue {
-            size: temper_engine_smith::kinds::size(&value),
-            value,
-        },
-    });
-    config.kinds_stock = stock.into_boxed_slice();
+    config.kinds_stock = kinds.kinds_stock;
     config
 }
 
@@ -266,9 +250,9 @@ const KINDS: &[SettingWalk] = &[
         show: &[b"forge-charter", b"1"],
     },
     SettingWalk {
-        selector: r#"{"kind":"template-goal","number":4}"#,
-        name: "template-goal 4",
-        show: &[b"template-goal", b"4"],
+        selector: r#"{"kind":"charter-words","number":2}"#,
+        name: "charter-words 2",
+        show: &[b"charter-words", b"2"],
     },
     SettingWalk {
         selector: r#"{"kind":"project-policy","project":1}"#,
@@ -330,15 +314,12 @@ fn change_one_member(setting: c::Setting, value: &mut c::SettingValue) {
                 );
                 value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured charter");
                 *bytes = writer.finish();
-            } else if matches!(setting, c::Setting::Application { kind: 11, .. }) {
-                let value = w::TemplateGoal { design: true, close_out: true };
+            } else if matches!(setting, c::Setting::Application { kind: 9, .. }) {
+                let value = w::CharterWords { line: b"builds each change".as_slice().into() };
                 let mut writer = Writer::new(
-                    usize::try_from(
-                        value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-                    )
-                    .expect("goal work bytes"),
+                    usize::try_from(value.measure(&w::CEILINGS).expect("charter words")).expect("line bytes"),
                 );
-                value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured goal work");
+                value.write(&w::CEILINGS, &mut writer).expect("measured charter words");
                 *bytes = writer.finish();
             } else {
                 let mut parts = w::LandingRule::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("rule");
@@ -398,10 +379,6 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
     let mut world = restore_world();
     let agent = fixtures::agent(&mut world);
     let project_before = call(&mut world, agent, &[b"project", b"show", b"1"]);
-    assert_eq!(
-        call(&mut world, agent, &[b"settings", b"show", b"template-goal", b"4"]),
-        "template-goal 4, revision 1\n{\"design\":false,\"close_out\":false}\ndefault, 2 bytes\n"
-    );
     let originals: Vec<_> = KINDS.iter().map(|kind| show_value(&mut world, agent, kind)).collect();
     let mut changed = originals.clone();
     let mut items = Vec::new();
@@ -423,7 +400,7 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
     ctl_accept(&mut world, agent, &proposal, b"accept-every-kind");
     let inventory = call(&mut world, agent, &[b"settings", b"show"]);
     assert!(inventory.starts_with("newest revision 2\n"));
-    for name in ["landing-rule", "forge-charter", "template-goal"] {
+    for name in ["landing-rule", "forge-charter", "charter-words"] {
         assert!(inventory.contains(name), "{inventory}");
     }
     let revision = call(&mut world, agent, &[b"revision", b"show", b"2"]);
@@ -432,12 +409,6 @@ fn each_kind_through_ctl_proposed_shown_accepted_and_restored() {
         words.extend_from_slice(kind.show);
         let shown = call(&mut world, agent, &words);
         assert!(shown.contains(&value_json(*setting, changed.clone())), "{shown}");
-        if matches!(setting, c::Setting::Application { kind: 11, .. }) {
-            assert_eq!(
-                shown,
-                "template-goal 4, revision 2\n{\"design\":true,\"close_out\":true}\nchanged at revision 2, 2 bytes\n"
-            );
-        }
         assert_eq!(show_value(&mut world, agent, kind), (*setting, changed.clone()), "{}", kind.name);
         let line = revision
             .lines()
@@ -608,7 +579,7 @@ fn revision_world() -> ClientWorld {
     limits.people.initial_owners = 2;
     limits.people.requests = 16;
     limits.settings.history = 4;
-    limits.tasks.charters = 16; // Kind 9's stock lines run up to charter 16.
+    limits.tasks.charters = temper_engine_domain_world::kinds::STOCK_CHARTER_NUMBER;
     let mut config = restore_configuration(&limits);
     let mut charter = config.core.defaults.charters[0].clone();
     charter.number = 6;
@@ -830,17 +801,17 @@ fn settings_show_prints_a_projects_questions() {
 fn settings_show_prints_charter_words() {
     let (kind, selector, value, owners, name, initial) = (
         b"charter-words".as_slice(),
-        r#"{"kind":"charter-words","number":1}"#,
+        r#"{"kind":"charter-words","number":2}"#,
         r#""reviews every change""#,
         "to the deployment's owners",
-        "charter-words 1",
-        r#""talks with you and asks for the changes""#,
+        "charter-words 2",
+        r#""makes each change, repairs it and resolves its conflicts""#,
     );
     {
         let mut world = revision_world();
         let agent = fixtures::agent(&mut world);
         for json in [false, true] {
-            let mut argv = vec![b"settings".as_slice(), b"show", kind, b"1"];
+            let mut argv = vec![b"settings".as_slice(), b"show", kind, b"2"];
             if json {
                 argv.push(b"--json");
             }
@@ -870,7 +841,7 @@ fn settings_show_prints_charter_words() {
         assert!(inventory.contains(name), "{inventory}");
         for json in [false, true] {
             for historical in [false, true] {
-                let mut argv = vec![b"settings".as_slice(), b"show", kind, b"1"];
+                let mut argv = vec![b"settings".as_slice(), b"show", kind, b"2"];
                 if historical {
                     argv.extend([b"--revision".as_slice(), b"2"]);
                 }
@@ -894,52 +865,19 @@ fn settings_show_prints_charter_words() {
 
 #[test]
 fn a_settings_file_changes_a_projects_questions_and_a_change_takes_them() {
-    use temper_engine_domain_world::{forge_routes::Until, kinds};
-    let mut world = kinds::forge_world();
-    let goal = kinds::goal(&mut world);
-    let items = temper_client_tools::jig::settings_file::decode(
-        br#"{"items":[{"setting":{"kind":"project-questions","project":1},"set":"up"}]}"#,
-        &temper_client_tools::limits::tools(),
-    )
-    .expect("questions settings file");
-    let item = items.get(0).expect("questions item");
-    let c::Setting::Application { kind, scope, number } = item.setting else { panic!("project setting") };
-    let c::SettingEdit::Set(set) = &item.edit else { panic!("set questions") };
-    let c::SettingValue::Application(bytes) = &set.value else { panic!("questions bytes") };
-    let against = kinds::revision(&world.store.rows);
-    let input = temper_engine_service_vocabulary::clients::translation::to_root({
-        let change = Box::new(settings::Change {
-            against,
-            running: settings::Running::Stays,
-            items: Box::new([settings::Item {
-                setting: settings::Setting::Application { kind, scope, number },
-                edit: settings::Edit::Set(settings::Value::Application(bytes.clone())),
-            }]),
-        });
-        jig_domain_core::engine::party::In::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(94)),
-                    sign_in: world.signed_in.expect("owner"),
-                    key: [94; 16],
-                },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::ChangeSettings {
-                    against: change.against,
-                    digest: [94; 32],
-                    projects: jig_domain_core::settings::application::projects(&change.items),
-                },
-            )),
-            carrying: Some(jig_domain_core::Carrying::Settings(change)),
-            models: Box::new([]),
-        }
-    })
-    .expect("client entrance");
-    world.send(engine::Event::Party(input));
-    world.until(Until::Ready);
-    assert_eq!(kinds::revision(&world.store.rows), against + 1, "{:?}", world.web_replies);
-    let (task, _) = kinds::goal_change(&mut world, &goal);
-    assert_eq!(kinds::change_row(&world, task).questions.route, temper_engine_domain_forge_change::Route::Up);
+    let mut world = super::settings::world();
+    let agent = fixtures::agent(&mut world);
+    let number = fixtures::give_with_file(
+        &mut world,
+        agent,
+        &[b"settings", b"apply", b"questions.json", b"--against", b"1", b"--key", b"questions"],
+        PROJECT_QUESTIONS_FILE.as_bytes(),
+    );
+    let applied = fixtures::answered(&mut world, agent, number);
+    assert_eq!(applied.status, 0, "{}", String::from_utf8_lossy(&applied.stderr));
+    assert!(call(&mut world, agent, &[b"settings", b"show"]).starts_with("newest revision 2\n"));
+    let route = super::settings::start_change(&mut world, agent);
+    assert_eq!(route, temper_engine_domain_forge_change::Route::Up);
 }
 
 #[test]

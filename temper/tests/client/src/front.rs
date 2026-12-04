@@ -85,6 +85,7 @@ pub struct Joint {
     /// Worker assignments retained for assertions about requester notifications.
     pub assignments: Vec<engine::Assignment>,
     trial_config: Option<engine::Config>,
+    restart_with_same_settings: bool,
     reply_script: Option<ReplyScript>,
     held_reply: Option<HeldReply>,
     held_host_render: Option<(skein_lib::ReplyTo, Box<[u8]>)>,
@@ -214,6 +215,47 @@ pub fn engine_limits() -> engine::Limits {
     limits.watermark = engine::default_watermark(&limits.journal);
     limits
 }
+// Keep the scripted chat's run and lifetime in worlds with no repository copy.
+fn with_copyless_ask(config: &mut engine::Config, limits: &mut engine::Limits) {
+    use jig_domain_authority::Executor;
+    use jig_domain_people::TemplateExecutor;
+    const ASK_CHARTER: u32 = 11;
+    let mut charter = config.core.defaults.charters[0].clone();
+    charter.number = ASK_CHARTER;
+    charter.name = Some(b"ask-temper".as_slice().into());
+    charter.policy.tools = jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.ask.0);
+    charter.policy.inspect = false;
+    charter.policy.modify = false;
+    charter.policy.shell = false;
+    charter.policy.agents = false;
+    let mut charters = std::mem::take(&mut config.core.defaults.charters).into_vec();
+    charters.push(charter);
+    limits.tasks.charters = limits.tasks.charters.max(u32::try_from(charters.len()).expect("scripted charters"));
+    config.core.defaults.charters = charters.into_boxed_slice();
+    let mut templates = std::mem::take(&mut config.core.defaults.templates).into_vec();
+    templates.push(jig_domain_core::Template {
+        number: 5,
+        name: Some(b"ask-temper".as_slice().into()),
+        shown: b"ask".as_slice().into(),
+        executor: TemplateExecutor::Charter(ASK_CHARTER),
+        ..templates[0].clone()
+    });
+    config.core.defaults.templates = templates.into_boxed_slice();
+    let delegation = |authority: &mut jig_domain_authority::Authority| {
+        let mut kinds = std::mem::take(&mut authority.delegation.kinds).into_vec();
+        kinds.push(Executor::Charter(ASK_CHARTER));
+        authority.delegation.kinds = kinds.into_boxed_slice();
+        authority.tools.0 |= jig_domain_core::ToolFamilies::JIG.ask.0;
+    };
+    delegation(&mut config.core.defaults.rules.ceiling);
+    limits.authority.executors = limits.authority.executors.max(2);
+    limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(2);
+    limits.documents.executors = limits.documents.executors.max(2);
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    delegation(&mut policy.ceiling);
+    delegation(&mut policy.roles[0].authority);
+}
+
 pub(crate) fn reading_engine_limits() -> engine::Limits {
     turn_engine_limits(1_048_576, 2_097_152, Some(2))
 }
@@ -1145,11 +1187,12 @@ impl Joint {
         Self::open_chats_with_refused_hello(seed, limits, true)
     }
     fn open_chats_with_refused_hello(seed: u64, limits: client::Limits, refuse_hello: bool) -> Joint {
-        let engine_limits = engine_limits();
+        let mut engine_limits = engine_limits();
         let configs = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
             config.core.defaults.templates =
                 temper_engine_domain_world::fixtures::templates_ending(jig_domain_tasks::EndedBy::Requester);
+            with_copyless_ask(&mut config, &mut engine_limits);
             config
         });
         Self::with_engine_with_refused_hello(
@@ -1208,6 +1251,18 @@ impl Joint {
     }
     #[must_use]
     pub fn with_goal_proposals(seed: u64, limits: client::Limits) -> Self {
+        Self::with_two_conversations(seed, limits, false)
+    }
+
+    /// Two copyless conversations, with the same templates offered after a cold restart.
+    #[must_use]
+    pub fn with_agent_recovery(seed: u64, limits: client::Limits) -> Self {
+        let mut joint = Self::with_two_conversations(seed, limits, true);
+        joint.restart_with_same_settings = true;
+        joint
+    }
+
+    fn with_two_conversations(seed: u64, limits: client::Limits, copyless_ask: bool) -> Self {
         let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
             let rules = config.core.defaults.rules.clone();
@@ -1226,6 +1281,9 @@ impl Joint {
             config.core.seed_projects[0].policy.policy = domain.policy(1).expect("configured seed policy").clone();
             config.core.defaults.rules = domain.rules().clone();
             let mut engine_limits = engine_limits();
+            if copyless_ask {
+                with_copyless_ask(&mut config, &mut engine_limits);
+            }
             engine_limits.fleet.slots = 2;
             engine_limits.fleet.attempts = 4;
             engine_limits.journal.writes = 4096;
@@ -1495,8 +1553,8 @@ impl Joint {
         changes: Option<u32>,
         unknown_grace: Option<Duration>,
     ) -> Self {
-        // Chat, reviewer and change procedure; chat/change/producer depth;
-        // the same owner in the project and deployment.
+        // The standing role, implementer, reviewer and procedure, and the same owner
+        // in the project and deployment.
         const SETTINGS_EXECUTORS: u32 = 4;
         const SETTINGS_DEPTH: u32 = 3;
         const SETTINGS_OWNERS: u32 = 2;
@@ -1543,7 +1601,7 @@ impl Joint {
                 landing[0].approvals =
                     Box::new([engine::Approval { role: 0, people: 1, freshness: engine::Freshness::Clean }]);
             }
-            config.kinds_stock = engine::landing_stock(&landing, &projects, 1, 4);
+            config.kinds_stock = engine::landing_stock(&landing, &projects, if settings { 2 } else { 1 }, 4);
             let mut rules = config.core.defaults.rules.clone();
             let mut policy = config.core.seed_projects[0].policy.policy.clone();
             rules.ceiling.delegation.kinds =
@@ -1663,13 +1721,44 @@ impl Joint {
                 config.core.owners =
                     Box::new([owner.clone(), jig_domain_people::InitialOwner { project: 0, identity: owner.identity }]);
                 limits.people.initial_owners = SETTINGS_OWNERS;
-                rules.ceiling.delegation.kinds =
-                    Box::new([a::Executor::Charter(1), a::Executor::Charter(4), a::Executor::Procedure(2)]);
+                let implementer = &mut config.core.defaults.charters[0];
+                implementer.number = 2;
+                implementer.name = Some(b"implementer".as_slice().into());
+                let mut role = implementer.clone();
+                role.number = 13;
+                role.name = Some(b"standing-role".as_slice().into());
+                let mut chat = implementer.clone();
+                chat.number = 17;
+                chat.name = Some(b"chat".as_slice().into());
+                config.core.defaults.charters[1].name = Some(b"reviewer".as_slice().into());
+                let mut charters = std::mem::take(&mut config.core.defaults.charters).into_vec();
+                charters.extend([role, chat]);
+                config.core.defaults.charters = charters.into_boxed_slice();
+                config.core.defaults.templates[0].executor = jig_domain_people::TemplateExecutor::Charter(17);
+                let mut templates = std::mem::take(&mut config.core.defaults.templates).into_vec();
+                let mut standing = templates[1].clone();
+                standing.number = 7;
+                standing.name = Some(b"standing-role".as_slice().into());
+                standing.shown = b"standing role".as_slice().into();
+                standing.deadline = jig_domain_people::TemplateDeadline::None;
+                standing.tracked = None;
+                standing.flags.ended_by = jig_domain_tasks::EndedBy::Standing;
+                standing.label = 3;
+                templates.push(standing);
+                config.core.defaults.templates = templates.into_boxed_slice();
+                rules.ceiling.delegation.kinds = Box::new([
+                    a::Executor::Charter(2),
+                    a::Executor::Charter(4),
+                    a::Executor::Charter(13),
+                    a::Executor::Procedure(2),
+                ]);
                 policy.ceiling.delegation.kinds.clone_from(&rules.ceiling.delegation.kinds);
-                policy.roles[0].authority.delegation.kinds.clone_from(&rules.ceiling.delegation.kinds);
+                for role in &mut policy.roles {
+                    role.authority.delegation.kinds.clone_from(&rules.ceiling.delegation.kinds);
+                    role.authority.delegation.depth = SETTINGS_DEPTH;
+                }
                 rules.ceiling.delegation.depth = SETTINGS_DEPTH;
                 policy.ceiling.delegation.depth = SETTINGS_DEPTH;
-                policy.roles[0].authority.delegation.depth = SETTINGS_DEPTH;
                 limits.tasks.depth = SETTINGS_DEPTH;
                 limits.authority.executors = SETTINGS_EXECUTORS;
                 limits.tasks.executor_kinds = SETTINGS_EXECUTORS;
@@ -1837,6 +1926,7 @@ impl Joint {
             me_deliveries: 0,
             assignments: Vec::new(),
             trial_config: None,
+            restart_with_same_settings: false,
             reply_script: None,
             held_reply: None,
             held_host_render: None,
@@ -2914,16 +3004,16 @@ impl Front<Temper> for Joint {
                     })
                     .collect();
                 let store = self.engine.take_store();
-                let config = walking::config(self.seed);
-                // The restarted engine runs the walking settings: judge asks by the same ones, as jig's kit does.
+                let config = if self.restart_with_same_settings {
+                    self.engine.restart_configuration()
+                } else {
+                    walking::config(self.seed)
+                };
+                let bootstrap = temper_engine_domain_world::oracle::config::copy(&config);
+                // The transport judges new asks against the restarted engine's models and providers.
                 self.transport.models.clone_from(&config.core.settings.models);
                 self.transport.providers = config.core.settings.llm_providers.clone();
-                self.engine = Driver::with_repositories(
-                    store,
-                    [walking::config(self.seed), config],
-                    &limits,
-                    fixtures::REPOSITORIES,
-                );
+                self.engine = Driver::with_repositories(store, [bootstrap, config], &limits, fixtures::REPOSITORIES);
                 self.engine.pump();
                 let mut hello = temper_engine_domain_world::protocol::hello_slots(
                     fixtures::QUESTION_WORKER,

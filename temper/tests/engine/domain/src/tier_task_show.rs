@@ -1,12 +1,14 @@
 //! Drive ctl in the engine world with real task and family reads.
 use crate::forge_routes::World;
 use crate::forge_routes::{Gate, StoryLimits};
+use crate::tier_runs as tiers;
 use jig_client::{self as client, contract as c};
 use jig_client_protocol_wire::{self as w, Record as _};
 use jig_domain_core::{documents::Document, reads};
 use jig_protocol_engine_clients::translate::{objects, owner};
-use skein_lib::{Env, List, Queue, Wall, Writer};
+use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall, Writer};
 use temper_client_tools::{jig::call::Parsed, root};
+use temper_engine_domain as engine;
 
 /// Keep the baseline's projection at 128 bytes without changing other tier stories.
 #[must_use]
@@ -14,12 +16,75 @@ pub fn world() -> World {
     let mut documents = jig_protocol_config_fixtures::small().core.documents;
     documents.text_bytes = 128;
     let options = StoryLimits {
-        tier: Some(crate::tier_runs::Tier::default()),
+        scripted_ways: true,
+        forge_charter: Some(2),
+        tier: Some(tiers::Tier::default()),
         tasks: Some(12),
         spec_bytes: Some(4096),
         ..StoryLimits::default()
     };
-    World::configured_limits(true, true, false, 1000, Gate::default(), Some(documents), options)
+    let mut world = World::configured_limits(true, true, false, 1000, Gate::default(), Some(documents), options);
+    // The slow tier, not a review gate, judges this change.
+    let way = b"headline = 'Change'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\nproducer = 'build'\ngates = []\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
+    for (path, words) in [
+        (b".temper/ways.toml".as_slice(), b"offer = ['change']\n".as_slice()),
+        (b".temper/ways/change.toml", way),
+        (
+            b".temper/charters/implementer.md",
+            b"+++\nsettings = 'implementer'\n+++\nComplete the task within its authority.\n",
+        ),
+    ] {
+        skein_fake_forge_domain::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, words, 7)
+            .expect("publish a way file");
+    }
+    world.adopt();
+    world
+}
+
+/// Start a change in the standing role's granted way, keeping the role as requester.
+pub fn start_change(world: &mut World, words: &[u8]) -> (u64, engine::CallAnswer) {
+    use jig_domain_contract::ops::{Act, Actor, Batch, Op};
+    use jig_domain_people as people;
+    let worker = Token::new(7);
+    let mut hello = crate::protocol::hello_slots(worker, 2, Box::new([]));
+    if let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut hello
+    {
+        hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
+    }
+    world.send(hello);
+    let role = world.chat(1, b"Triage this project.\n\nWays: change\n");
+    let Some(Op::Create { batch: Batch::People(mut batch) }) = role.ops.into_boxed().into_iter().next() else {
+        panic!("one scripted agent")
+    };
+    batch[0].flags = people::Flags { ended_by: people::EndedBy::Standing, listed: true, ..people::Flags::PLAIN };
+    batch[0].label = 3;
+    batch[0].budget = people::Budget::Named;
+    batch[0].authority.spend = 400;
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(Act::one(
+            Actor::Party {
+                reply: ReplyTo::new(Token::new(92)),
+                sign_in: world.signed_in.expect("owner"),
+                key: [92; 16],
+            },
+            role.scope,
+            Op::Create { batch: Batch::People(batch) },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    tiers::until(world, tiers::LANDING_TICKS, "standing role assigned", |world| !world.assigned.is_empty());
+    let role = world.assigned[0].clone();
+    tiers::until(world, tiers::RUN_TICKS, "baseline judged", |world| tiers::tier(world).record.sequence == 1);
+    let call = engine::ChangeCall::words(words.into(), None);
+    let answer = world.scripted_call(
+        &role,
+        93,
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+    );
+    assert!(matches!(answer, engine::CallAnswer::Delegated(_)), "change start: {answer:?} {:?}", world.call_errors);
+    (role.task, answer)
 }
 
 /// Read a tier task through ctl and require its complete execution words in asked.

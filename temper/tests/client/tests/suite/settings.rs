@@ -4,13 +4,16 @@ use skein_fake_person::{Find, Step};
 use skein_ui::Role;
 use skein_world::domain::Verdict;
 use temper_client_domain::Address;
-use temper_client_world::{app::Temper, fixtures, front::Joint};
+use temper_client_world::{
+    app::Temper,
+    fixtures,
+    front::{HostAnswer, Joint},
+};
 use temper_engine_domain as engine;
+use temper_engine_domain_forge as forge;
 
 type ClientWorld = World<Temper, Joint>;
 const PROJECT: u32 = 1;
-const WORKER: skein_lib::Token = skein_lib::Token::new(7);
-const CHANGE_CALL: u64 = 1;
 
 fn see(find: Find) -> Step<Address> {
     Step::See { find, within: fixtures::WITHIN }
@@ -20,13 +23,18 @@ fn run(world: &mut ClientWorld, person: ClientId, steps: Vec<Step<Address>>) {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
 }
-#[test]
-fn a_projects_questions_set_on_the_tab_reach_its_next_change() {
+pub(super) fn world() -> ClientWorld {
     let mut world = World::new(
         Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
         Joint::with_settings_changes(fixtures::SEED, &fixtures::domain_limits()),
     );
     fixtures::adopt_change_repository(world.front());
+    world
+}
+
+#[test]
+fn a_projects_questions_set_on_the_tab_reach_its_next_change() {
+    let mut world = world();
     let person = world.client(fixtures::PARTY, Address::Settings { project: PROJECT });
     run(&mut world, person, vec![see(Find::named(Role::Select, b"Questions a goal can answer from its plan"))]);
     let option = world
@@ -43,62 +51,45 @@ fn a_projects_questions_set_on_the_tab_reach_its_next_change() {
         Some(temper_client_domain::forge::ways::Route::Up)
     );
     let agent = fixtures::agent(&mut world);
+    assert_eq!(start_change(&mut world, agent), temper_engine_domain_forge_change::Route::Up);
+}
+
+pub(super) fn start_change(world: &mut ClientWorld, agent: ClientId) -> temper_engine_domain_forge_change::Route {
+    // A person's change does not relay questions. This role starts the same way
+    // with an upstream requester to which the change can relay them.
     let call = fixtures::give(
-        &mut world,
+        world,
         agent,
         &[
-            b"chat",
+            b"role",
             b"start",
             b"--project",
             b"1",
-            b"--template",
-            b"1",
-            b"Make the next change",
+            b"--budget",
+            b"4.00",
+            b"--way",
+            b"change",
+            b"Triage questions",
             b"--key",
-            b"next-change",
+            b"triage",
         ],
     );
-    let printed = fixtures::answered(&mut world, agent, call);
-    assert_eq!(printed.status, 0, "{printed:?}");
-    let chat = fixtures::done_task(&printed);
-    let driver = &mut world.front().engine;
-    let attempt = driver.task(chat).expect("chat run").attempt;
-    driver.call(
-        WORKER,
-        chat,
-        attempt,
-        CHANGE_CALL,
-        engine::Call {
-            completion: 1,
-            position: 0,
-            tool: engine::Tool::Change {
-                changes: Box::new([engine::ChangeCall::words(
-                    b"Follow the project's questions".as_slice().into(),
-                    None,
-                )]),
-            },
-        },
+    let printed = fixtures::answered(world, agent, call);
+    assert_eq!(printed.status, 0, "{}", String::from_utf8_lossy(&printed.stderr));
+    let role = fixtures::done_task(&printed);
+    let call = engine::ChangeCall::words(b"Follow the project's questions".as_slice().into(), None);
+    let answer = world.front().host_tool(
+        role,
+        1,
+        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
     );
-    // The chat holds the worker; admission is observed with its fleet deadline armed.
-    driver.pump();
-    let Some(engine::CallAnswer::Delegated(changes)) = driver.answered(CHANGE_CALL) else {
-        panic!("change delegated: {:?}", driver.answered(CHANGE_CALL))
-    };
+    let HostAnswer::Tool(engine::CallAnswer::Delegated(changes)) = answer else { panic!("start: {answer:?}") };
     let [change] = changes.as_ref() else { panic!("one change") };
-    let row = driver
-        .store
-        .rows
-        .values()
-        .find_map(|record| {
-            if let engine::Record::Forge { row } = record
-                && let temper_engine_domain_forge::Stored::ChangeHot(row) = row.as_ref()
-                && row.task == change.task
-            {
-                Some(row.clone())
-            } else {
-                None
-            }
-        })
-        .expect("stored change");
-    assert_eq!(row.questions.route, temper_engine_domain_forge_change::Route::Up);
+    let change = change.task;
+    let key = engine::Key::Forge(forge::Key::ChangeHot(change));
+    let Some(engine::Record::Forge { row }) = world.front().engine.store.rows.get(&key) else {
+        panic!("stored change")
+    };
+    let forge::Stored::ChangeHot(row) = row.as_ref() else { panic!("stored change state") };
+    row.questions.route
 }

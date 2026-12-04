@@ -20,7 +20,7 @@ fn call(world: &mut World<Temper, Joint>, agent: ClientId, words: &[&[u8]]) -> P
 }
 
 fn chat(park_runs: bool) -> (World<Temper, Joint>, ClientId, u64, Printed) {
-    let mut world = if park_runs { fixtures::open_world(fixtures::SEED) } else { fixtures::world(fixtures::SEED) };
+    let mut world = fixtures::open_world(fixtures::SEED);
     if park_runs {
         world.front().engine.hello(skein_lib::Token::new(7));
         world.front().park_runs = true;
@@ -29,7 +29,7 @@ fn chat(park_runs: bool) -> (World<Temper, Joint>, ClientId, u64, Printed) {
     let printed = call(
         &mut world,
         agent,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"hello", b"Hello"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"hello", b"Hello"],
     );
     let task = fixtures::done_task(&printed);
     (world, agent, task, printed)
@@ -87,7 +87,7 @@ fn an_activity_cursor_reads_the_first_reply_without_the_second() {
     let started = call(
         &mut world,
         agent,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"hello", b"Hello"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"hello", b"Hello"],
     );
     let task = fixtures::done_task(&started);
     assert_chat(&started, task);
@@ -300,7 +300,7 @@ fn run_until_ended_answers_at_once_for_a_task_that_never_had_a_run() {
     let printed = call(
         &mut world,
         agent,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"no-run", b"Hello"],
+        &[b"chat", b"start", b"--template", b"ask-temper", b"--project", b"1", b"--key", b"no-run", b"Hello"],
     );
     let task = fixtures::done_task(&printed);
     assert_eq!(world.front().engine.task(task).expect("unstarted chat").attempt, 0);

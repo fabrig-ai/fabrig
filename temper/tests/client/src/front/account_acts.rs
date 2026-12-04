@@ -470,6 +470,7 @@ fn fixture_root(
         | Tools::TwoSignIns
         | Tools::Lending => None,
     };
+    let copyless = matches!(tools, Tools::On | Tools::Spend(_));
     let two_sign_ins = tools == Tools::TwoSignIns;
     let lending_story = tools == Tools::Lending;
     let selection_story = tools == Tools::TrialSelection;
@@ -650,6 +651,9 @@ fn fixture_root(
         }
         let mut engine_limits = engine_limits();
         engine_limits.tasks.charters = 2;
+        if copyless {
+            super::with_copyless_ask(&mut config, &mut engine_limits);
+        }
         if amendments {
             fixtures::configure_work_ways(&mut config, &mut engine_limits);
             // Alongside the two starts and the control acts, keep the adoption answer.
