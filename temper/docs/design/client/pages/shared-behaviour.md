@@ -61,8 +61,9 @@ This document holds across pages, split from [`README.md`](README.md).
   cell, a column or a section left empty is not drawn, nor the
   separator beside it, and a form's budget field left out sends what it
   sends untouched. It holds in the browser, the terminal and the TUI,
-  and moves live with `me`; with no `me` yet, none shows. On, each page
-  is as its document says. No page names a help page about budgets,
+  and moves live with `me`. With no `me`, before it comes or for a
+  public page's reader who is not signed in, none shows, since such a
+  reader has no `me` to say. On, each page is as its document says. No page names a help page about budgets,
   on or off.
 - **A task's words after its title:** a card or page that draws a
   task's title and then its words leaves the words out when they are
