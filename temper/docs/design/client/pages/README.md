@@ -79,6 +79,7 @@ few seconds; what they find unchanged moves nothing.
 - `remembered.md`: what temper remembers about the person.
 - `talk.md`: talking with a standing role.
 - `task.md`: a task's page.
+- `tasks.md`: the project's live agents and jobs, opened from Home.
 - `team.md`: the project's team and roles.
 - `told.md`: telling the person and their devices.
 - `work.md`: Work and Goals.
@@ -193,9 +194,8 @@ few seconds; what they find unchanged moves nothing.
   spend; jig's `client/domain/pages.md`, section 6, and the forge's
   parts in `../forge/repositories.md`, 3, and `../forge/README.md`, 6.3), but the settings' Delete (`README.md`); the deployment's page but its LLM
   accounts, which the accounts page shows an owner, and its forges,
-  which the forges' page shows (`README.md`); the "Tasks" list of a project,
-  which the mockups draw, after jig's pages (`jig/docs/design/client/domain/pages.md`, 6.3
-  and 7); of the deployment's hosts, which the mockups draw as "Workers",
+  which the forges' page shows (`README.md`); the deployment's hosts,
+  which the mockups draw as "Workers",
   all but what Settings' Builders tab reads (`README.md`): its capacity and its runs;
   a procedure's task beyond `task.md`, 3's page, and a person task beyond a
   tracked task's header and plan; making a service and showing its
