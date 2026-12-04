@@ -368,7 +368,20 @@ fn a_repair_reopens_a_refused_close_without_removing_the_plan() {
 #[test]
 fn a_whole_landing_is_remade_when_its_source_gains_a_plan() {
     let (mut world, goal, branch) = fixture(Box::new([head()]), false);
-    world.run_push_edit(&goal, &branch, CODE, b"implementation", 1);
+    let parent = world.run_push_edit(&goal, &branch, CODE, b"implementation", 1);
+    let tip = world.worker_commit(parent, PLAN, PLAN_CONTENT);
+    // Admit the lease while the designer is running; the forge can apply it
+    // after the closer has pinned its comparison.
+    assert_eq!(
+        world.ask_push(
+            (CHANNEL, goal.task, goal.attempt),
+            goal.workspace.repositories[0].tag,
+            &branch,
+            Some(parent),
+            tip
+        ),
+        Some(temper_protocol_worker_wire::v1::Answer::Admitted),
+    );
     world.held_comparisons = Some(Vec::new());
     let closer = make_closer(&mut world, &goal, CLOSER_CALL);
     for _ in 0..STEPS {
@@ -379,12 +392,17 @@ fn a_whole_landing_is_remade_when_its_source_gains_a_plan() {
     }
     let held = world.held_comparisons.take().expect("held comparison");
     assert_eq!(held.len(), 1, "the closer has pinned both tips");
-    let tip = deliver_plan(&mut world, &goal, &branch);
+    assert_eq!(
+        world.external(2, raw::Op::Git(raw::Git::Push { branch: branch.clone(), commit: tip, expected: Some(parent) })),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    super::goal_landing::status(&mut world, tip, raw::Check::Pending);
     for request in held {
         world.out.push(request);
     }
     world.collect();
     let first = wait_landing(&mut world, closer);
+    goal_branch::hint_goal_branch(&mut world, &branch);
     wait_ended(&mut world, first);
     assert!(matches!(
         ended(&world, first).expect("held-branch ending").phase,
@@ -406,10 +424,17 @@ fn a_landed_prepared_source_needs_no_second_plan_only_landing() {
     let closer = make_closer(&mut world, &goal, CLOSER_CALL);
     let landing = wait_landing(&mut world, closer);
     let goal = super::goal_closer::wake_goal(&mut world, goal.task, 104);
+    // The coordinator cannot push to g. Start the plan edit while the first
+    // landing is live, and deliver it after that landing confirms.
+    let (change, producer) = super::goal_closer::new_work(&mut world, &goal, REPAIR_CALL);
     prepare_and_land(&mut world, landing, &branch, tip);
     let updated = b"updated private plan";
-    let moved = world.run_push_edit(&goal, &branch, PLAN, updated, 2);
-    super::early_start::observe_push(&mut world, &goal);
+    let own = row(&world, change).branch;
+    let commit = world.worker_commit(tip, PLAN, updated);
+    world.run_push(&producer, &own, commit, 2);
+    super::goal_landing::finish_goal_change(&mut world, change, &producer);
+    let moved = branch_tip(&mut world, &branch);
+    park_goal(&mut world, &goal);
     wait_ended(&mut world, closer);
     assert_eq!(closer_row(&world, closer).expect("closer report row").landing_changes.as_ref(), &[landing]);
     assert_eq!(landing_line(&world, closer), ONLY_PLAN);

@@ -100,6 +100,33 @@ fn prepared_world(
     stall: Option<Duration>,
     attempts: u8,
 ) -> World {
+    prepared_world_with_method(
+        close,
+        tier,
+        main_ci,
+        silent_ci,
+        passes,
+        commits,
+        up_to_date,
+        stall,
+        attempts,
+        goal_branch::method,
+    )
+}
+
+#[expect(clippy::too_many_arguments, reason = "the cases choose the recipes as well as close, CI and landing rules")]
+fn prepared_world_with_method(
+    close: CloseKind,
+    tier: Option<temper_engine_domain_world::tier_runs::Tier>,
+    main_ci: bool,
+    silent_ci: bool,
+    passes: u32,
+    commits: Option<u32>,
+    up_to_date: bool,
+    stall: Option<Duration>,
+    attempts: u8,
+    method: fn(World) -> World,
+) -> World {
     let landing_rules = Box::new([
         engine::LandingRule {
             sets: Box::new([]),
@@ -177,7 +204,7 @@ fn prepared_world(
     if stall.is_some() {
         world.tick_interval = Duration::from_millis(10);
     }
-    let mut world = goal_branch::method(world);
+    let mut world = method(world);
     // The far-diverged containment story uses the project-plan path,
     // which still needs no comparison even when ancestry is paginated.
     if commits.is_some() {
@@ -254,12 +281,12 @@ pub(super) fn wake_goal(world: &mut World, goal: u64, key: u8) -> engine::Assign
     panic!("the parked goal did not wake for words");
 }
 
-fn current_goal(world: &World, goal: u64) -> Option<engine::Assignment> {
+pub(super) fn current_goal(world: &World, goal: u64) -> Option<engine::Assignment> {
     let tasks::Phase::Active(tasks::Active::Running { attempt }) = live_task(world, goal).phase else { return None };
     world.assigned.iter().rev().find(|assigned| assigned.task == goal && assigned.attempt == attempt).cloned()
 }
 
-fn controlling_goal(world: &mut World, goal: &engine::Assignment) -> engine::Assignment {
+pub(super) fn controlling_goal(world: &mut World, goal: &engine::Assignment) -> engine::Assignment {
     world.until(Until::Ready);
     current_goal(world, goal.task).unwrap_or_else(|| wake_goal(world, goal.task, 230))
 }
@@ -286,10 +313,11 @@ pub(super) fn wait_ended(world: &mut World, task: u64) {
         world.tick();
     }
     panic!(
-        "task {task} did not end; closer {:?}; errors {:?}; phase {:?}",
+        "task {task} did not end; closer {:?}; errors {:?}; phase {:?}; change {:?}",
         closer_row(world, task),
         world.call_errors,
-        live_task(world, task).phase
+        live_task(world, task).phase,
+        world.store.change(task).map(|row| row.change.state),
     )
 }
 pub(super) fn result_words(world: &World, task: u64) -> &[u8] {
@@ -422,22 +450,21 @@ fn produce_with_status(
     );
     wait_ended(world, task);
 }
-fn ordinary_delegate(world: &World, goal: &engine::Assignment, words: &[u8]) -> engine::Delegate {
-    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(words, Box::new([]));
-    delegate.authority = live_task(world, goal.task).authority.clone();
-    delegate.authority.delegation = tasks::Delegation { tasks: 0, depth: 0, kinds: Box::new([]) };
-    delegate.authority.budget.spend = 10;
-    delegate
+fn recipe_start(recipe: &[u8], words: &[u8]) -> engine::StartCall {
+    let mut call = engine::ChangeCall::words(words.into(), None);
+    call.recipe = Some(recipe.into());
+    engine::StartCall { call, advisor: None, agree: None }
 }
+
 fn numbered_history(world: &mut World, goal: &engine::Assignment, branch: &[u8]) {
     // Reserve the earlier tree tasks so the history's task numbers are 9, 10 and 12.
     for call in 200..208 {
-        let delegate = ordinary_delegate(world, goal, b"Earlier work");
-        let engine::CallAnswer::Delegated(made) =
-            world.scripted_call(goal, call, engine::Tool::Delegate { batch: Box::new([delegate]) })
-        else {
-            panic!("earlier work admitted")
-        };
+        let answer = world.scripted_call(
+            goal,
+            call,
+            engine::Tool::Start { batch: Box::new([recipe_start(b"report", b"Earlier work")]) },
+        );
+        let engine::CallAnswer::Delegated(made) = answer else { panic!("earlier work admitted: {answer:?}") };
         let task = made[0].task;
         assert!(task <= 8);
         let run = assigned(world, task);
@@ -447,28 +474,18 @@ fn numbered_history(world: &mut World, goal: &engine::Assignment, branch: &[u8])
             break;
         }
     }
-    let mut batch = Vec::new();
-    for words in [b"First".as_slice(), b"Cancelled", b"Unrelated report", b"Last"] {
-        let mut delegate = ordinary_delegate(world, goal, words);
-        if words != b"Unrelated report" {
-            delegate.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
-            delegate.contract = tasks::Contract::Change { connector: 0, kind: 1, words: 4096, choices: Box::new([]) };
-            delegate.authority = live_task(world, goal.task).authority.clone();
-            delegate.authority.delegation.depth -= 1;
-            delegate.authority.delegation.tasks = 6;
-            delegate.authority.budget.spend = 60;
-            delegate.spec.parameters = Box::new([
-                tasks::Parameter::Resource {
-                    name: 1,
-                    connector: 0,
-                    resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-                },
-                tasks::Parameter::Bytes { name: 2, value: branch.into() },
-            ]);
-        }
-        batch.push(delegate);
-    }
-    let answer = world.scripted_call(goal, 300, engine::Tool::Delegate { batch: batch.into_boxed_slice() });
+    let answer = world.scripted_call(
+        goal,
+        300,
+        engine::Tool::Start {
+            batch: Box::new([
+                recipe_start(b"change", b"First"),
+                recipe_start(b"change", b"Cancelled"),
+                recipe_start(b"report", b"Unrelated report"),
+                recipe_start(b"change", b"Last"),
+            ]),
+        },
+    );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("history batch: {answer:?}") };
     assert_eq!(made.iter().map(|task| task.task).collect::<Vec<_>>(), [9, 10, 11, 12]);
     let report = assigned(world, 11);
@@ -541,8 +558,19 @@ fn report_at_landing(end: tasks::End) -> String {
 
 #[test]
 fn a_closer_closes_lands_and_reports() {
-    let (mut world, goal, branch) =
-        goal_world_in(true, true, Some(temper_engine_domain_world::tier_runs::Tier::default()), false);
+    let mut world = prepared_world_with_method(
+        CloseKind::Declared,
+        Some(temper_engine_domain_world::tier_runs::Tier::default()),
+        false,
+        true,
+        STEPS,
+        None,
+        false,
+        None,
+        1,
+        goal_branch::method_with_report,
+    );
+    let (goal, branch) = start_goal_in(&mut world, 92, true, GOAL_WORDS);
     numbered_history(&mut world, &goal, &branch);
     let closer = make_closer(&mut world, &goal, 400);
     let job = close_job(&mut world);
@@ -613,8 +641,7 @@ fn a_closer_closes_lands_and_reports() {
 fn a_far_diverged_goal_closes_lands_and_reports_without_comparisons() {
     use skein_forge::api::Read;
     let (mut world, goal, branch) = goal_world_with_ci(true, true, None, false, true, STEPS, Some(64));
-    world.forge_reads = Some(Vec::new());
-    let mut goal_tips = vec![translate::commit(branch_tip(&mut world, &branch))];
+    let mut goal_tips = Vec::new();
     for n in 0_u8..21 {
         let tip = world.run_push_edit(&goal, &branch, b"goal", &[n], 1);
         goal_tips.push(translate::commit(tip));
@@ -624,26 +651,39 @@ fn a_far_diverged_goal_closes_lands_and_reports_without_comparisons() {
             .expect("main advances independently");
     }
     let main = translate::commit(branch_tip(&mut world, b"main"));
+    // The branch pushes above check their own diffs. Record the closer's reads separately.
+    world.forge_reads = Some(Vec::new());
     let closer = make_closer(&mut world, &goal, 400);
     let job = close_job(&mut world);
     let tasks::Party::Task(close) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
     finish_close(&mut world, close, &branch, &job);
     wait_ended(&mut world, close);
-    goal_tips.push(translate::commit(branch_tip(&mut world, &branch)));
+    let tip = translate::commit(branch_tip(&mut world, &branch));
+    goal_tips.push(tip);
     let landing = wait_landing(&mut world, closer);
+    let admitted = world.forge_reads.as_ref().expect("recorded reads").len();
     wait_ended(&mut world, closer);
     let change::State::Landed { merge, .. } = row(&world, landing).change.state else { panic!("landing merged") };
     assert_eq!(translate::commit(branch_tip(&mut world, b"main")), merge);
     assert!(!result_words(&world, closer).is_empty(), "closer reported");
+    let reads = world.forge_reads.as_ref().expect("recorded reads");
     assert!(
-        !world.forge_reads.as_ref().expect("recorded reads").iter().any(|(_, read)| matches!(read,
-            Read::Compare { before, after } if
-                (*before == main && goal_tips.contains(after)) ||
-                (*after == main && goal_tips.contains(before)) ||
-                (goal_tips.contains(before) && goal_tips.contains(after))
-        )),
-        "containment reads no full comparison"
+        reads[..admitted].iter().any(|(_, read)| *read == Read::Commits { before: main, after: tip, page: 1 }),
+        "containment reads the ancestry range for the diverged branch"
     );
+    for (index, (_, read)) in reads.iter().enumerate() {
+        let Read::Compare { before, after } = read else { continue };
+        // Once the change is admitted, its landing guard reads the diff of the exact candidate.
+        if index >= admitted && *before == main && *after == tip {
+            continue;
+        }
+        assert!(
+            !(([*before, *after].contains(&main) || [*before, *after].contains(&merge))
+                && (goal_tips.contains(before) || goal_tips.contains(after))
+                || (goal_tips.contains(before) && goal_tips.contains(after))),
+            "containment reads no full comparison: {read:?}"
+        );
+    }
     world.close();
 }
 
@@ -786,6 +826,8 @@ fn a_closers_failed_close_change_holds_it_and_its_release_retries() {
     let revision = live_task(&world, closer).revisions.hold;
     let answer = goal_control(&mut world, &goal, 95, engine::Tool::Release { target: closer, revision, again: None });
     assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
+    let goal = controlling_goal(&mut world, &goal);
+    super::goal_closes::park_goal(&mut world, &goal);
     let job = close_job(&mut world);
     let tasks::Party::Task(second) = live_task(&world, job.run.raw()).requester else { panic!("second close") };
     assert_ne!(second, close);
@@ -806,6 +848,7 @@ fn a_goal_reads_the_resolution_under_its_closers_conflicting_landing() {
         .expect("main conflicts with goal");
     let closer = make_closer(&mut world, &goal, 94);
     let landing = wait_landing(&mut world, closer);
+    let goal = controlling_goal(&mut world, &goal);
     let text = scripted_task_read(&mut world, &goal, 95, landing, false);
     assert!(text.contains(&format!("Task {landing}")), "{text}");
     assert!(!text.contains("refused"), "{text}");
@@ -818,15 +861,9 @@ fn a_goal_reads_the_resolution_under_its_closers_conflicting_landing() {
     assert!(text.contains(&specification), "{text}");
     assert!(text.contains("active"), "{text}");
     let old = branch_tip(&mut world, &branch);
-    let merge = fake::merge_commit(
-        &mut world.fake,
-        &world.fake_env.limits,
-        old,
-        base,
-        Box::new([raw::File { path: b"First".as_slice().into(), content: b"resolved".as_slice().into() }]),
-        b"Resolve closer landing",
-    )
-    .expect("resolution commit");
+    let tree = world.files_with(base, &[(b"First", b"resolved")]);
+    let merge = fake::merge_commit(&mut world.fake, &world.fake_env.limits, old, base, tree, b"Resolve closer landing")
+        .expect("resolution commit");
     world.run_push(&resolver, &branch, merge, 1);
     finish_run(
         &mut world,
@@ -1003,16 +1040,17 @@ pub(super) fn next_landing(world: &mut World, closer: u64, count: usize) -> u64 
 #[test]
 fn cancelled_landings_retry_to_the_project_bound_and_release_adds_one_attempt() {
     let (mut world, goal, _, closer, first) = pending_landing_with_attempts(3);
-    let spend = live_task(&world, first).authority.budget.spend;
+    let spend = live_task(&world, first).numbers.budget;
     let runs = world.assigned.iter().filter(|run| run.task == goal.task).count();
     let mut landing = first;
     for count in 1..=3 {
-        cancel_landing(&mut world, &goal, landing);
+        // The owner cancels the attempt without waking the goal and borrowing the closer's funds.
+        super::cancel_task_with_key(&mut world, landing, u8::try_from(120 + count).expect("cancel key"));
         assert_eq!(row(&world, landing).change.ended_held, None);
         if count < 3 {
             landing = next_landing(&mut world, closer, count + 1);
             assert_eq!(
-                live_task(&world, landing).authority.budget.spend,
+                live_task(&world, landing).numbers.budget,
                 spend,
                 "an unspent cancelled attempt returns its half"
             );
@@ -1029,8 +1067,10 @@ fn cancelled_landings_retry_to_the_project_bound_and_release_adds_one_attempt() 
     let revision = live_task(&world, closer).revisions.hold;
     let answer = goal_control(&mut world, &goal, 96, engine::Tool::Release { target: closer, revision, again: None });
     assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");
+    let run = current_goal(&world, goal.task).expect("goal that released the closer");
+    super::goal_closes::park_goal(&mut world, &run);
     landing = next_landing(&mut world, closer, 4);
-    cancel_landing(&mut world, &goal, landing);
+    super::cancel_task_with_key(&mut world, landing, 124);
     wait_held(&mut world, closer, goal.task);
     assert_hold_words(
         &world,
@@ -1050,7 +1090,8 @@ fn cancelled_close_changes_count_their_attempts_alone() {
         let job = close_job(&mut world);
         let tasks::Party::Task(task) = live_task(&world, job.run.raw()).requester else { panic!("close change") };
         close = task;
-        let answer = world.scripted_call(
+        let answer = goal_control(
+            &mut world,
             &goal,
             95,
             engine::Tool::Cancel { target: close, reason: b"Retry close".as_slice().into() },
@@ -1172,7 +1213,8 @@ fn a_cancelled_landing_release_makes_its_new_landing_at_the_moved_head() {
     assert_eq!(row(&world, landing).change.last_head, Some(translate::commit(old)));
     cancel_landing(&mut world, &goal, landing);
     wait_held(&mut world, closer, goal.task);
-    let moved = world.run_push_edit(&goal, &branch, b"later", b"new work", 1);
+    let controlling_goal_for_work = controlling_goal(&mut world, &goal);
+    let moved = super::goal_landing::land_into_goal(&mut world, &controlling_goal_for_work, &branch, 97, b"later");
     assert_ne!(moved, old);
     status(&mut world, moved, raw::Check::Pending);
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
@@ -1286,7 +1328,7 @@ fn a_closer_survives_restart() {
     world.close();
 }
 
-fn new_work(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, engine::Assignment) {
+pub(super) fn new_work(world: &mut World, goal: &engine::Assignment, call: u64) -> (u64, engine::Assignment) {
     let change = engine::ChangeCall::words(b"New work".as_slice().into(), None);
     let answer = goal_control(world, goal, call, engine::Tool::Change { changes: Box::new([change]) });
     let engine::CallAnswer::Delegated(made) = answer else {
@@ -1323,6 +1365,8 @@ fn a_closer_waits_for_work_and_closes_again() {
     assert_eq!(closer_row(&world, closer).expect("kept closer").close_changes.as_ref(), &[first]);
     produce(&mut world, work, &branch, &producer, b"New work", b"done");
     let tip = branch_tip(&mut world, &branch);
+    let goal = controlling_goal(&mut world, &goal);
+    super::goal_closes::park_goal(&mut world, &goal);
     let job = close_job(&mut world);
     let tasks::Party::Task(second) = live_task(&world, job.run.raw()).requester else { panic!("second close") };
     assert_ne!(second, first);
@@ -1413,16 +1457,39 @@ fn a_red_after_the_closers_landing_is_news_for_the_goal() {
 
 fn selection_change(world: &mut World, goal: &engine::Assignment, branch: &[u8], call: u64, title: &[u8]) {
     let assigned = world.assigned.len();
-    let Some(engine::CallAnswer::Delegated(made)) =
-        mine(world, goal, call, br#"{"words":"Implement or repair the goal"}"#)
-    else {
-        panic!("goal change admitted")
-    };
+    let answer = world.scripted_call(
+        goal,
+        call,
+        engine::Tool::Start { batch: Box::new([recipe_start(b"change", b"Implement or repair the goal")]) },
+    );
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("goal change admitted: {answer:?}") };
     let producer = reviews::next_assignment(world, assigned);
     produce_with_status(world, made[0].task, branch, &producer, title, b"done", None);
 }
+fn selection_method(world: World) -> World {
+    let method = core::str::from_utf8(goal_branch::SCRIPTED_GOAL)
+        .expect("goal way")
+        .replace("delegates = { change = {} }", "delegates = { change = {}, main = {} }");
+    let method = format!(
+        "{method}\n[tasks.main]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\ngates = []\nlanding = {{ ci = false, up_to_date = false }}\n"
+    );
+    goal_branch::method_with_files(world, &[(b".temper/ways/goal.toml", method.as_bytes())])
+}
+
 fn selection_world() -> (World, engine::Assignment, Box<[u8]>, u64, u64) {
-    let (mut world, goal, branch) = goal_world_with_ci(false, true, None, false, false, 0, None);
+    let mut world = prepared_world_with_method(
+        CloseKind::Undeclared,
+        None,
+        false,
+        false,
+        0,
+        None,
+        false,
+        None,
+        1,
+        selection_method,
+    );
+    let (goal, branch) = start_goal_in(&mut world, 92, true, GOAL_WORDS);
     fake::set_opening(&mut world.fake, b"org/repo", b"build", b"selection: full\n...");
     selection_change(&mut world, &goal, &branch, 93, b"source");
     let closer = make_closer(&mut world, &goal, 94);
@@ -1448,23 +1515,13 @@ fn a_goals_report_quotes_each_main_pulls_ci_selection() {
     assert!(ended(&world, landing).is_some(), "repair follows the landing");
     assert!(ended(&world, closer).is_none(), "report waits for selection reads");
     fake::set_opening(&mut world.fake, b"org/repo", b"build", b"cargo ...\n");
+    let goal = controlling_goal(&mut world, &goal);
     let assigned = world.assigned.len();
-    let mut delegate = ordinary_delegate(&world, &goal, b"Repair main");
-    delegate.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
-    delegate.contract = tasks::Contract::Change { connector: 0, kind: 1, words: 4096, choices: Box::new([]) };
-    delegate.authority = live_task(&world, goal.task).authority.clone();
-    delegate.authority.delegation.depth -= 1;
-    delegate.authority.delegation.tasks = 6;
-    delegate.authority.budget.spend = 60;
-    delegate.spec.parameters = Box::new([
-        tasks::Parameter::Resource {
-            name: 1,
-            connector: 0,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-        },
-        tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-    ]);
-    let delegated = world.scripted_call(&goal, 95, engine::Tool::Delegate { batch: Box::new([delegate]) });
+    let delegated = world.scripted_call(
+        &goal,
+        95,
+        engine::Tool::Start { batch: Box::new([recipe_start(b"main", b"Repair main")]) },
+    );
     let engine::CallAnswer::Delegated(made) = delegated else { panic!("main repair admitted: {delegated:?}") };
     let repair = made[0].task;
     let producer = reviews::next_assignment(&mut world, assigned);
@@ -1478,7 +1535,7 @@ fn a_goals_report_quotes_each_main_pulls_ci_selection() {
     );
     assert!(matches!(amended, engine::CallAnswer::Amended { .. }), "{amended:?}");
     world.events.push_front(answer);
-    produce_with_status(&mut world, repair, b"main", &producer, b"Repair main", b"repaired", None);
+    produce_with_status(&mut world, repair, b"main", &producer, b"Repair main", b"repaired", Some(raw::Check::Passed));
     assert_eq!(row(&world, repair).base.as_ref(), b"main");
     assert!(row(&world, repair).change.last_head.is_some());
     wait_ended(&mut world, closer);

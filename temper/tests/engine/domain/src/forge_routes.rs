@@ -579,8 +579,8 @@ fn configure_question_room(config: &mut engine::Config, limits: &mut engine::Lim
     limits.forge.tasks = tasks;
     limits.forge.client.resources = tasks * limits.forge.resources_per_task;
     limits.brief.budgets.task = 2048;
-    // Task, Waiting, transcript tail and Home fit beside one another.
-    limits.brief.sections = 4;
+    // Task, Waiting, transcript tail, Recipes and Home fit beside one another.
+    limits.brief.sections = 5;
     limits.brief.brief_bytes = 4096;
     config.core.defaults.rules.ceiling.delegation.tasks = tasks;
     let policy = &mut config.core.seed_projects[0].policy.policy;

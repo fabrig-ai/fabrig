@@ -13,7 +13,13 @@ const LANDING_CALL: u64 = 95;
 const REPAIR_QUESTION_INBOX_BYTES: u32 = 1280;
 
 fn world() -> World {
-    world_with_settings(StoryLimits::default())
+    world_with_settings(StoryLimits {
+        tasks: Some(24),
+        tree_tasks: Some(24),
+        task_delegates: Some(8),
+        authority_batch: Some(8),
+        ..StoryLimits::default()
+    })
 }
 
 fn world_with_settings(limits: StoryLimits) -> World {
@@ -78,9 +84,9 @@ fn checking(world: &mut World, landing: u64, head: u64) {
 }
 
 fn repair(world: &mut World, goal: u64, branch: &[u8], landing: u64, head: u64, number: u32) -> u64 {
-    let assigned = world.assigned.len();
     status(world, head, raw::Check::Failed);
-    let repair = reviews::next_assignment(world, assigned);
+    goal_branch::hint_goal_branch(world, branch);
+    let repair = super::goal_closer::producer_for(world, landing);
     assert_eq!(live_task(world, repair.task).requester, tasks::Party::Task(landing));
     assert_eq!(row(world, landing).delegate, Some((repair.task, Delegate::Repair(Repair::Ci))));
     assert_eq!(row(world, landing).change.state, State::Repairing { why: Repair::Ci, requested: true });
@@ -154,7 +160,7 @@ fn change_while_held(world: &mut World, goal: &engine::Assignment, branch: &[u8]
         Token::new(7),
         goal.task,
         goal.attempt,
-        2,
+        live_task(world, goal.task).turn() + 1,
         0,
         read,
         b"The landing holds for its repairs. Rework the goal before releasing it.",
@@ -198,7 +204,7 @@ fn release(world: &mut World, goal: &engine::Assignment, landing: u64) {
         goal.attempt,
         LANDING_CALL + 3,
         engine::Call {
-            completion: 3,
+            completion: live_task(world, goal.task).turn() + 1,
             position: 1,
             tool: engine::Tool::Release { target: landing, revision, again: None },
         },
@@ -286,6 +292,15 @@ fn saving_repair_rebriefs(reported: bool) {
         engine::Parts::none()
     };
     let event = world.protocol.answer(Token::new(7), repair.task, repair.attempt, 0, tasks::End::Parked, parts);
+    let mut event = event;
+    let engine::Event::Worker(engine::WorkerInput::Link {
+        link: engine::Link::Up { up: host::LinkUp::Answer { answer, .. }, .. },
+        ..
+    }) = &mut event
+    else {
+        panic!("worker parks")
+    };
+    answer.turns = live_task(&world, repair.task).turn();
     world.send(event);
     for _ in 0..STEPS {
         world.tick();
@@ -300,8 +315,11 @@ fn saving_repair_rebriefs(reported: bool) {
     assert_eq!(world.merges, merges);
     assert_eq!(writer(&world, &branch), None, "the answer or reread frees the writer");
     assert_goal_holds(&world, goal.task, &branch);
+    let closer = live_task(&world, goal.task).closer.expect("the landing's closer");
+    let goal = super::goal_closer::controlling_goal(&mut world, &goal);
+    let up = super::goal_questions::answer_target(&mut world, &goal, closer, LANDING_CALL + 2);
     let assigned = world.assigned.len();
-    questions::answer(&mut world, &goal, landing, LANDING_CALL + 2);
+    world.goal_answer(&goal, LANDING_CALL + 3, closer, up, b"Keep the saved repair.");
     assert_eq!(
         row(&world, landing).change.last_head,
         Some(translate::commit(saved)),
@@ -364,6 +382,17 @@ fn a_goals_landing_held_past_its_repairs_lands_after_a_change_into_its_branch() 
     status(&mut world, head, raw::Check::Pending);
     let landing = super::goal_closer::start_landing(&mut world, &goal);
     let goal = super::goal_closer::wake_goal(&mut world, goal.task, 104);
+    // The way follows g. Ask for the main landing news this story checks as well.
+    let answer = world.scripted_call(
+        &goal,
+        105,
+        engine::Tool::SubscribeForge {
+            topic: forge_top::Topic::Landings { repository: forge_world::REPO, branch: b"main".as_slice().into() },
+            own_change: None,
+            paths: Box::new([]),
+        },
+    );
+    assert!(matches!(answer, engine::CallAnswer::Subscribed { .. }), "{answer:?}");
     checking(&mut world, landing, head);
     assert_eq!(world.merges, 1, "the plan landed into g; L still checks");
     assert_goal_holds(&world, goal.task, &branch);
