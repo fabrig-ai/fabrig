@@ -279,7 +279,7 @@ project its areas' names and words, kind 14 their owners by name.
   work on findings."; where it says Ask, the triager escalates the
   group, `because` `decision`, the call having written its row. So
   every group's need reads "Reached you because it starts work on
-  findings, which asks you unless you’re away." on the stock's tables,
+  findings, which asks you unless your dial is hands-off." on the stock's tables,
   Home says it once for them all (`../client/pages/needs-you.md`, 1,
   *Why it reached you*); to let the triager start that work, the project
   writes `findings` at `"decide"` in `.temper/ways.toml`

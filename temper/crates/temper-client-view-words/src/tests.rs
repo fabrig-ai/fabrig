@@ -33,15 +33,22 @@ fn capacity_checks_follow_the_public_connector() {
 fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
     // The structural axes shipped by the terminal and browser limit readers.
     const STOCK_TEXT: u32 = 512;
+    const STOCK_LONG_TEXT: u32 = 131_072;
+    const STOCK_DOCUMENT_BYTES: u64 = 16_777_216;
     const STOCK_ROWS: u32 = 16;
     const STOCK_READS: u32 = 32;
+    const STOCK_DELEGATES: u32 = 80;
+    const STOCK_PROJECTS: u32 = 9;
     let mut domain = fixtures::limits();
     let receiving = &mut domain.client.domain;
     receiving.text = STOCK_TEXT;
-    receiving.long_text = STOCK_TEXT;
-    receiving.turn_text = STOCK_TEXT;
+    receiving.long_text = STOCK_LONG_TEXT;
+    receiving.turn_text = STOCK_LONG_TEXT;
+    receiving.document_bytes = STOCK_DOCUMENT_BYTES;
     receiving.rows = STOCK_ROWS;
     receiving.reads = STOCK_READS;
+    receiving.delegates = STOCK_DELEGATES;
+    receiving.projects = STOCK_PROJECTS;
     let words =
         crate::words::Words::english(temper_client_protocol_wire::FORGE, STOCK_TEXT, crate::words::Shell::Terminal)
             .expect("stock vocabulary fits");

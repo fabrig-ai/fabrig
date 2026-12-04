@@ -185,6 +185,24 @@ pub fn reach_class_to_record(value: &temper_protocol_reaches::Class) -> temper_c
 }
 
 #[must_use]
+pub fn reach_dial_to_record(value: &temper_protocol_reaches::Dial) -> temper_client_protocol_wire::v1::ReachDial {
+    match value {
+        temper_protocol_reaches::Dial::HandsOn => temper_client_protocol_wire::v1::ReachDial::HandsOn,
+        temper_protocol_reaches::Dial::AsSet => temper_client_protocol_wire::v1::ReachDial::AsSet,
+        temper_protocol_reaches::Dial::HandsOff => temper_client_protocol_wire::v1::ReachDial::HandsOff,
+    }
+}
+
+#[must_use]
+pub fn reach_dial_to_domain(record: temper_client_protocol_wire::v1::ReachDial) -> temper_protocol_reaches::Dial {
+    match record {
+        temper_client_protocol_wire::v1::ReachDial::HandsOn => temper_protocol_reaches::Dial::HandsOn,
+        temper_client_protocol_wire::v1::ReachDial::AsSet => temper_protocol_reaches::Dial::AsSet,
+        temper_client_protocol_wire::v1::ReachDial::HandsOff => temper_protocol_reaches::Dial::HandsOff,
+    }
+}
+
+#[must_use]
 pub fn person_fact_to_record(value: &temper_engine_domain_forge::PersonFact) -> temper_client_protocol_wire::v1::PersonFact {
     match value {
         temper_engine_domain_forge::PersonFact::ToBegin { project: field_000000 } => temper_client_protocol_wire::v1::PersonFact::ToBegin(temper_client_protocol_wire::v1::ToBegin {
@@ -256,7 +274,7 @@ pub fn reach_reason_to_record(value: &temper_protocol_reaches::Reason) -> temper
 
 #[must_use]
 pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> temper_client_protocol_wire::v1::Reach {
-    let temper_protocol_reaches::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, away: field_000006, words: field_000007 } = value;
+    let temper_protocol_reaches::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, words: field_000006, dial: field_000007 } = value;
     temper_client_protocol_wire::v1::Reach {
         kind: reach_kind_to_record(field_000000),
         class: reach_class_to_record(field_000001),
@@ -264,20 +282,20 @@ pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> temper_client_
         under: *field_000003,
         sets: *field_000004,
         matched: *field_000005,
-        away: *field_000006,
-        words: temper_protocol_reaches::reach_words_to_record(field_000007)
+        words: temper_protocol_reaches::reach_words_to_record(field_000006),
+        dial: reach_dial_to_record(field_000007)
     }
 }
 
-pub fn aways_to_record(value: &temper_engine_domain_forge::AwaysView) -> Result<temper_client_protocol_wire::v1::Aways, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::AwaysView { rows: field_000000 } = value;
-    Ok(temper_client_protocol_wire::v1::Aways {
+pub fn dials_to_record(value: &temper_engine_domain_forge::DialsView) -> Result<temper_client_protocol_wire::v1::Dials, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::DialsView { rows: field_000000 } = value;
+    Ok(temper_client_protocol_wire::v1::Dials {
         rows: {
             let source = field_000000;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::AWAYS_ROWS.problem(skein_codec::Reason::Bound)) };
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::DIALS_ROWS.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
-                let converted = crate::family::away_row_to_record(item);
+                let converted = crate::family::dial_row_to_record(item);
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated

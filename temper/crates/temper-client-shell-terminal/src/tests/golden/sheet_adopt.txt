@@ -12,38 +12,37 @@ First:
   [9] Work
   [10] How work runs (current)
   [11] New change
-  [12] Away
-  [13] Deployment
+  [12] Deployment
   * Pat
 First · how work runs
 The repositories chats and goals in First read and change.
 How work runs:
-  [14] How work runs
-  [15] Repositories (current)
+  [13] How work runs
+  [14] Repositories (current)
 ## Repositories
-[16] Add repositories
+[15] Add repositories
 Add repositories to First:
   Find by name:
-    [17] Find by name: (empty)
+    [16] Find by name: (empty)
   Repositories:
     - Reading repositories…
   0 so far · more as you scroll
   Not listed:
-    [18] Owner: (empty)
-    [19] Name: (empty)
+    [17] Owner: (empty)
+    [18] Name: (empty)
   More: · Owned, it runs CI
     What temper does with it
     Role:
-      [20] (*) Owned
+      [19] (*) Owned
       temper pushes, opens pull requests and lands
-      [21] ( ) Fork
+      [20] ( ) Fork
       temper contributes through a fork
-      [22] ( ) Context
+      [21] ( ) Context
       temper only reads
-    [23] Branch prefix: temper/
-    [24] Landing branch: (empty)
-    [25] Checks: gate numbers, separated by spaces or commas: (empty)
-    [26] [x] It runs CI
-    [27] [x] Make it the project's home
-  [28] Cancel
+    [22] Branch prefix: temper/
+    [23] Landing branch: (empty)
+    [24] Checks: gate numbers, separated by spaces or commas: (empty)
+    [25] [x] It runs CI
+    [26] [x] Make it the project's home
+  [27] Cancel
   [-] Adopt (disabled)

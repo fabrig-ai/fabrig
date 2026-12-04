@@ -17,8 +17,8 @@
 known implementation gap, by plan `ui-p5a-phone`: the tab bar's
 "Needs", the Ask tab's tabs kept under Ask temper's page and an Ask
 temper chat by `temper-tabbar-ask`, Needs you's open card under its own
-bar, `temper-needs-bar`, the rail's switcher and Away chip not drawn
-there, and at 44 px to a press the top bar's switcher, Away chip and
+bar, `temper-needs-bar`, the rail's switcher not drawn
+there, and at 44 px to a press the top bar's switcher and
 night switch, each tab, and the controls of Home, Needs you, Work and
 every chat's bar and composer, the mockups' smaller drawings kept inside
 a transparent target. `each_phone_target_stands_44_pixels` reads them
@@ -133,13 +133,3 @@ and `accounts-expiring`, "Expiring: sign in again before it ends." and
 `each_state_holds_what_its_name_says`. The rendered comparison follows
 landing (`../README.md`, section 5, *Home and Needs you across projects
 after landing*).
-
-`gallery.md`, section 2 has no known implementation gap in Away on All projects, by
-plan `ui-away-all`: the gallery's `all-home-away`, the switch and the
-chip "Away on 2 of 4", not pressed, and `all-home-away-on`, after a
-press each project's answer Away, the switch "Away until 08:00",
-pressed, and the toast; its table checks a button of each state's words,
-and its state, a control not pressed by `Part::NotPressed`. `temper.css`
-has no rule of its own for the words: whether they fit the switch and
-the chip is the rendered comparison's, after landing (`../README.md`,
-section 5, *Away on All projects after landing*).

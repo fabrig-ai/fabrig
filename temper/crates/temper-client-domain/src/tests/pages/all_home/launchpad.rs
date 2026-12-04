@@ -367,7 +367,7 @@ fn launchpad_home_counts_and_explains_its_project_needs() {
         under: 0,
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
         words: None,
     };
     let asked = List::from_boxed(Box::new([w::Asked {

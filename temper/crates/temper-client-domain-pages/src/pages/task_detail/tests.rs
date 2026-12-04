@@ -1,11 +1,10 @@
 //! Drive the detail through a Jig client with a scripted transport.
 use super::{State, TaskDetail};
 use crate::{
-    owner::Owner,
     pages::{Request, task::ReadEnd},
     tests::fixtures::{self, PROJECT, SEED, chat as f},
 };
-use jig_client::{Client, Down, Event, Handle, Readable, Readout, Told, UnlinkedRequest, Up, Watchable, contract as c};
+use jig_client::{Client, Down, Event, Readable, Readout, Told, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Duration, List, Queue, Time, Token, Wall};
 
 const TASK: u64 = f::TASK;
@@ -17,14 +16,7 @@ const OTHER_TASK: u64 = 27;
 const EARLIER: u64 = 2;
 const TAIL: u64 = 3;
 const NEW_TAIL: u64 = 4;
-const FIRST_DOCUMENT: Handle = handle(100);
-const FIRST_ACTIVITY: Handle = handle(101);
-const NEXT_DOCUMENT: Handle = handle(102);
-const NEXT_ACTIVITY: Handle = handle(103);
-
-const fn handle(number: u64) -> Handle {
-    Handle { asker: Owner::Pages.asker(), number }
-}
+const FIRST_HANDLE: u64 = 100;
 
 struct World {
     client: Client,
@@ -32,6 +24,7 @@ struct World {
     effects: Queue<Request>,
     transport: Queue<Down>,
     now: Time,
+    next: u64,
 }
 
 impl World {
@@ -45,9 +38,15 @@ impl World {
         ] {
             client.step_unlinked(Time::ZERO, Wall::EPOCH, event, &mut startup);
         }
-        let mut world =
-            Self { client, detail: None, effects: Queue::uncapped(), transport: Queue::uncapped(), now: Time::ZERO };
-        let watch = world.select(FIRST_DOCUMENT, FIRST_ACTIVITY);
+        let mut world = Self {
+            client,
+            detail: None,
+            effects: Queue::uncapped(),
+            transport: Queue::uncapped(),
+            now: Time::ZERO,
+            next: FIRST_HANDLE,
+        };
+        let watch = world.select();
         (world, watch)
     }
 
@@ -62,13 +61,17 @@ impl World {
         let (mut world, watch) = Self::open();
         let live = job();
         world.deliver(watch, live.clone());
+        let list = world.read(processes());
         world.end(watch, c::WatchEnd::SubjectEnded);
         let read = world.read(c::Read::Task { task: TASK });
+        world.answer(list, empty_processes());
+        let list = world.read(processes());
+        world.answer(list, empty_processes());
         (world, read, live)
     }
 
-    fn select(&mut self, document: Handle, activity: Handle) -> Token {
-        self.detail = Some(TaskDetail::open(PROJECT, TASK, document, activity, &fixtures::limits(), &mut self.effects));
+    fn select(&mut self) -> Token {
+        self.detail = Some(TaskDetail::open(PROJECT, TASK, &mut self.next, &fixtures::limits(), &mut self.effects));
         self.drive();
         let Some(Down::Open { watch, subject, holds }) = self.transport.pop() else { panic!("expected a task watch") };
         assert_eq!(subject, Watchable::Jig(c::Subject::Task { task: TASK }));
@@ -197,6 +200,18 @@ fn tail() -> c::Read {
     c::Read::Activity { task: TASK, before: None }
 }
 
+fn processes() -> c::Read {
+    c::Read::Processes { task: TASK, after: None }
+}
+
+fn empty_processes() -> Readout {
+    value(c::ReadValue::Processes(Box::new(c::ProcessPage {
+        processes: List::with_capacity(0),
+        after: None,
+        gone: false,
+    })))
+}
+
 fn activity(positions: &[u64], before: Option<c::Cursor>) -> Readout {
     let mut rows = List::with_capacity(u32::try_from(positions.len()).expect("fixture row count"));
     for &position in positions {
@@ -288,6 +303,7 @@ fn job_keeps_facts_without_opening_a_thread() {
     let (mut world, watch) = World::open();
     let job = job();
     world.deliver(watch, job.clone());
+    world.read(processes());
     world.earlier();
     assert_eq!(world.detail().state(), State::Live);
     assert_eq!(world.detail().task(), Some(&job));
@@ -385,7 +401,7 @@ fn queued_page_for_retired_handle_cannot_fill_reopened_detail() {
     let queued = world.step(Event::Up { up: Up::ReadDone { read, result: activity(&[TAIL], None) } }).unwrap();
     world.leave();
     assert_eq!(world.transport.pop(), Some(Down::Close { watch }));
-    let watch = world.select(NEXT_DOCUMENT, NEXT_ACTIVITY);
+    let watch = world.select();
     world.deliver(watch, agent(TAIL));
     world.read(tail());
     assert!(!world.tell(queued));
@@ -413,6 +429,7 @@ fn ended_watch_keeps_the_outcome_it_already_supplied() {
     f::phase(&mut ended, c::ChipPhase::Ended);
     ended.chip.details.details.ending = Some(c::ChipEnding::Failed(f::document_text(b"worker failed")));
     world.deliver(watch, ended.clone());
+    world.read(processes());
     world.end(watch, c::WatchEnd::SubjectEnded);
     assert_eq!(world.detail().state(), State::Ended);
     assert_eq!(world.detail().task(), Some(&ended));

@@ -87,7 +87,6 @@ fn facts(projects: Vec<Project>) -> Facts {
         follows_too_large: Box::default(),
         decided: Box::default(),
         showing: 0,
-        away: None,
         follows: Box::default(),
     }
 }
@@ -174,36 +173,6 @@ fn landed_and_needs_sentences_compose_from_the_facts() {
                 }
             }
             assert_eq!(tree.nodes().iter().filter(|n| n.role == Role::Main).count(), 1);
-        }
-    }
-}
-
-#[test]
-fn the_kicker_uses_only_the_look_and_away_given() {
-    for (previous, away, looked, spell) in [
-        (Some(NOW - 9 * 60 * MINUTE), true, true, true),
-        (None, false, false, false),
-        (Some(NOW - MINUTE), false, false, false),
-        (Some(NOW - 9 * 60 * MINUTE), false, true, false),
-    ] {
-        let mut facts = facts(vec![Project {
-            project: 1,
-            name: b"vsr".as_slice().into(),
-            status: status(1, 0, 0, previous, None, false, None),
-        }]);
-        if away {
-            facts.away = Some(h::Spell {
-                since: Wall::from_nanos(2 * DAY + (23 * 60 + 10) * MINUTE),
-                off: Wall::from_nanos(3 * DAY + 8 * 60 * MINUTE),
-            });
-        }
-        for words in [f::words(), f::browser_words()] {
-            let (tree, _) = drawn(&facts, &words);
-            assert_eq!(has(&tree, "you last looked"), looked);
-            if looked {
-                assert!(has(&tree, "you last looked 9 hours ago"));
-            }
-            assert_eq!(has(&tree, " · away 23:10 to 08:00"), spell);
         }
     }
 }
@@ -353,7 +322,7 @@ fn decisions_keep_the_project_words_bound_and_seven_rows() {
             assert_eq!(tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::DECISION)).count(), expected);
             assert_eq!(
                 action(&tree, &bindings, "Overturn"),
-                d::Action::Pages(d::pages::Act::Away(d::pages::away::Act::Overturn { project: 2, number: 1 }))
+                d::Action::Pages(d::pages::Act::Decided(d::pages::decided::Act::Overturn { project: 2, number: 1 }))
             );
         }
     }
@@ -494,4 +463,20 @@ fn the_shared_headline_and_joined_brief_are_the_pages_words() {
     let facts = facts(vec![project(1, "Hello", 3, 3)]);
     let (_, tick) = crate::shared::all_home_headline(&f::words(), &facts, Wall::from_nanos(NOW));
     assert_eq!(tick, Some(Wall::from_nanos(NOW + MINUTE)));
+}
+
+#[test]
+fn the_kicker_only_says_when_the_person_last_looked() {
+    for (previous, looked) in [(None, false), (Some(NOW - MINUTE), false), (Some(NOW - 9 * 60 * MINUTE), true)] {
+        let facts = facts(vec![Project {
+            project: 1,
+            name: b"vsr".as_slice().into(),
+            status: status(1, 0, 0, previous, None, false, None),
+        }]);
+        for words in [f::words(), f::browser_words()] {
+            let (tree, _) = drawn(&facts, &words);
+            assert_eq!(has(&tree, "you last looked 9 hours ago"), looked);
+            assert!(!has(&tree, " · away"));
+        }
+    }
 }

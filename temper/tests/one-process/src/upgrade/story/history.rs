@@ -187,7 +187,7 @@ fn stock_release(
     // Each number is paired with the parts whose words change in addition to the shared words.
     const CHARTERS: [(u32, &[usize]); 9] = [
         (IMPLEMENTER, &[]),
-        (5, &[]), // The goal's shared instructions name .temper/ways.toml.
+        (5, &[1]), // The goal's shared and question-wake instructions change.
         (STATUS, &[]),
         (11, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
         (13, &[1]),

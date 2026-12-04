@@ -61,7 +61,7 @@ fn asked(number: u32, task: u64, asker: u64, question: u64, suggestion: Option<w
             under: 0,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: w::ReachDial::AsSet,
             words: Box::default(),
         },
         answered: Some(w::Answered { asker, question, head: None }),

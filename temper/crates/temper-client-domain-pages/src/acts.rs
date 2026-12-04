@@ -172,6 +172,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::Older
         | Act::Newer
         | Act::Latest
+        | Act::ShowProcess { .. }
         | Act::AskLine { .. }
         | Act::AskWith { .. }
         | Act::ChatWords { .. }
@@ -196,7 +197,8 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::ClosedChats => unreachable!("chat acts routed to chats"),
         Act::Switcher(_)
         | Act::ChatName(_)
-        | Act::Away(_)
+        | Act::Decided(_)
+        | Act::SetDial { .. }
         | Act::Terminal(_)
         | Act::Told(_)
         | Act::Remembered(_)

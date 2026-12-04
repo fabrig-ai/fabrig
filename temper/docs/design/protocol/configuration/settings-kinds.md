@@ -63,10 +63,13 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   `must_ask`, its former name `ask_away` in `was`, and `wait`, in 5.10's
   order. Its bound, kind 8's, is the encoding of a table full at every
   bound. The same codec's `Reach`, `{ kind, class, reason, under, sets,
-  matched, away, words }` with `reason` a `ReachReason`, `kind`, `set` with a
+  matched, words, dial }` with `reason` a `ReachReason`, `kind`, `set` with a
   `ReachSet { number, name }`, or `always`, is 5.10's reach, `name` at
-  most 32 bytes, `= ""` for a reach that names none, and `words` the
-  used item's words, at most 120 bytes, `= ""` for none.
+  most 32 bytes, `= ""` for a reach that names none, `words` the
+  used item's words, at most 120 bytes, `= ""` for none, and `dial` a
+  `ReachDial`, `hands_on`, `as_set` or `hands_off`, appended `= as_set`,
+  where Away's `away` was, dropped
+  (`../../domain/forge/attention.md`, 6).
 - **A setting's words,** kind 9, and kind 10 until it retired: words a person or Ask temper
   writes with a setting, kept beside it, which the pages that draw the
   setting say (`../../draft/whole-story.execution.md`, P3e). Numbered past

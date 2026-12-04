@@ -16,8 +16,8 @@
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 csv-export: comma or semicolon?
-Reached you because it is an implementation choice, which asks you unless you’re
-away.
+Reached you because it is an implementation choice, which asks you unless your
+dial is hands-off.
 ❯ 1. Comma
   2. Semicolon
   3. Tell it something else
@@ -41,8 +41,8 @@ gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 ff..............................................................................
 gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 ccccccccccccccccccccccccccccccc.................................................
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-fffff...........................................................................
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..
+ffffffffffffffffff..............................................................
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 cccccccccccccccccccccccccccccc..................................................
 cccccccccccccccccccccccccccccc..................................................

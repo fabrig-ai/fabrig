@@ -319,7 +319,7 @@ pub struct Domain {
     pub(crate) history_sweep: crate::history::sweep::State,
     pub(crate) history_projects: Map<u32, crate::history::Project>,
     pub(crate) devices: Option<Box<crate::devices::State>>,
-    pub(crate) aways: Map<(u64, u32), crate::Away>,
+    pub(crate) dials: Map<(u64, u32), crate::Dial>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
     pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
@@ -1217,7 +1217,7 @@ impl Domain {
                 Some(push) => Some(Box::new(crate::devices::State::new(Some(push), l.devices()))),
                 None => None,
             },
-            aways: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
+            dials: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
             holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(2))),
@@ -2581,8 +2581,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::RemoveDevice { request, token, party, number } => {
             crate::devices::remove(d, request, token, party, number, out);
         }
-        Event::SetAway { request, token, party, project, on, until } => {
-            crate::away::set_away(d, env, request, token, party, project, on, until, out);
+        Event::SetDial { request, token, party, project, position } => {
+            crate::away::set_dial(d, request, token, party, project, position, out);
         }
         Event::Overturn { request, token, party, project, number } => {
             crate::away::overturn(d, request, token, party, project, number, out);
@@ -12280,8 +12280,8 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
                 .insert((row.party, row.number), row)
                 .expect("restored device room checked");
         }
-        Stored::Away(row) => {
-            d.aways.insert((row.party, row.project), row).expect("restored away room checked");
+        Stored::Dial(row) => {
+            d.dials.insert((row.party, row.project), row).expect("restored dial room checked");
         }
         Stored::Escalation(row) => {
             d.escalations.insert(row.task, row).expect("restored escalations");
@@ -13433,7 +13433,7 @@ impl Domain {
             | RecordKind::ProjectFacts
             | RecordKind::Device
             | RecordKind::LandedDraft
-            | RecordKind::Away
+            | RecordKind::Dial
             | RecordKind::Decided
             | RecordKind::Finding
             | RecordKind::Looked

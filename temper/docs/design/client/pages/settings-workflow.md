@@ -56,8 +56,12 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   - *What reaches you,* the project's classes as `.temper/` gives them,
     the `ways` document's `classes` (`../forge/records.md`), in words
     (`../../draft/surfaces.md`, section 7; `../../draft/autonomy-dial.md`,
-    6; `../../domain/forge/attention.md`, 6), read only, the section "Limits"
-    focuses (`shared-behaviour.md`, 1, *Away*): a section "What reaches you", at its head's
+    6; `../../domain/forge/attention.md`, 6), read only, with the
+    person's dial (*Its rows,* below). "Limits", on a filtered Needs you's
+    Decided for you (`home-decisions.md`, 1), opens How work runs with this
+    section's heading focused, so a browser brings it into view:
+    `Address` holds no anchor, and the page takes the request from
+    `Pages` once. A section "What reaches you", at its head's
     right, small and muted, "on PROJECT", or "on PROJECT; each project has
     its own" while `me` lists two projects or more. Under its head, once
     the `ways` document gives the classes, its columns side by side, a
@@ -65,17 +69,18 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     each opens with its chip, its words and who acts' mark as the path
     draws it (`chat/conversation.md`, 3), then a line a subject, then a small muted line:
     - "Agents decide, then tell you", an agent's star: the subjects at
-      `decide`; "Listed in Decided for you for 24 hours, to overturn.";
-    - "Asks you", a person's ring: the subjects that ask even when away,
-      then those Away may decide; then what Away changes: "While you’re
-      away, they are decided with the recommended choice and listed." where
-      Away may decide every one, "They ask even while you’re away." where
-      it decides none, and otherwise "While you’re away, all but OBJECTS
-      are decided with the recommended choice and listed.", OBJECTS those
-      that ask even when away, each its object (`needs-you.md`, 1, *A
-      subject's object*), joined by ", ";
+      `decide`; "Listed in Decided for you for 24 hours, to overturn. On
+      hands-on, they ask you.";
+    - "Asks you", a person's ring: the subjects that ask whatever the
+      dial, then those a hands-off dial decides; then what the dial
+      changes: "On hands-off, they are decided with the recommended
+      choice and listed." where a hands-off dial decides every one, "They
+      ask whatever your dial." where it decides none, and otherwise "On
+      hands-off, all but OBJECTS are decided with the recommended choice
+      and listed.", OBJECTS those that ask whatever the dial, each its
+      object (`needs-you.md`, 1, *A subject's object*), joined by ", ";
     - "Always waits for you", a person's ring: the fixed kinds, in the
-      kit's order (`Kind::ALL`); "Away or not."
+      kit's order (`Kind::ALL`); "Whatever your dial."
 
     A subject's line is its words: `wording` "wording and names inside a
     spec", `retry` "retrying or splitting a task", `implementation`
@@ -90,20 +95,21 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     words, its subject's line then " under “WORDS”". Within a column the
     subjects stand in the settings order, the proposal card's (*The card
     in a chat,* below): the movable kinds in the kit's order, each at its
-    own item's class, or asking even when away with none; then the
+    own item's class, or asking whatever the dial with none; then the
     table's items with words and every item of a set, in the table's
-    order; then each set with no item of its own, which asks even when
-    away. So each subject has one line, in one column, and a column with
+    order; then each set with no item of its own, which asks whatever
+    the dial. So each subject has one line, in one column, and a column with
     no line isn't drawn; with no Decide class, there is no "Agents decide,
     then tell you" column. Under the columns, small and muted, "Written in
     .temper/ways.toml; a change there changes it.", naming the file to
     change. Until the `ways` document is delivered with its classes, and
     after its watch is refused or ended, the section holds its head and
     its rows alone. Then its rows (*Its rows,* below): "Questions a goal
-    can answer from its plan", kind 6, and "Away until", while the switch
-    is shown (`shared-behaviour.md`, 1, *Away*). The section has no
-    control of the classes: they change by a change to `.temper/`,
-    reviewed as code, as Ask temper makes one (`ask-temper.md`, 1).
+    can answer from its plan", kind 6, and "Your dial". The section has
+    no control of the classes: they change by a change to `.temper/`,
+    reviewed as code, as Ask temper makes one (`ask-temper.md`, 1). The
+    columns draw the table as it is written, never shifted by the dial:
+    the dial is its own row.
   - *Rules by path,* while the `ways` read gives a row of them
     (`../../draft/surfaces.md`, section 7; `../../draft/what-reaches-you.md`,
     section 7): a section "Rules by path", at its head's right "+ A rule",
@@ -253,11 +259,21 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     - "Questions a goal can answer from its plan", a select, live, kind 6:
       "Asked of me too" (`up`), "Not asked: each agent decides alone"
       (`none`), with no foreman (`../../domain/forge/change/questions.md`, 1);
-    - "Away until", a select, small "When it isn’t turned off by hand.",
-      options "08:00, the end of quiet hours", "I turn it off", while the
-      switch is shown (`shared-behaviour.md`, 1, *Away*): each writes through `SetAway`, `on` as
-      the row stands, the first sending the next 08:00 and the second none.
-      They work while off: the row keeps them. With no row it reads 08:00.
+    - "Your dial" (`../../draft/autonomy-dial.md`, 4 and 6;
+      `../../domain/forge/attention.md`, 4), a select, live, small
+      "Yours alone on PROJECT. Hands-on asks you what agents would
+      decide; hands-off decides what would ask you, but for what asks
+      whatever your dial.", its three choices in the dial's order:
+      "Hands-on" (`hands_on`), "As set" (`as_set`) and "Hands-off"
+      (`hands_off`), the person's row's position selected, "As set" with
+      no row. Drawn once the `dial` document is delivered
+      (`../forge/records.md`, 6), not while it is unread, refused or
+      ended. A choice writes through `SetDial`, the select disabled while
+      its request is out; answered, the toast "Your dial on PROJECT is
+      hands-off.", its position's words; refused or unknown, "Your dial
+      didn’t change. Try again.", the select back at the row's. One pure
+      function, `pages::how::dial`, of the document and the project, gives
+      the selected choice, which the web and the terminal share.
 - **What the client holds:** jig's `settings` watch, for the session, as the
   `dismissed` and `forges` watches are held, Home reading the same one. It reads
   kind 6 on the tab, through the forge's reads in that project's scope (`../forge/served.md`
@@ -315,16 +331,17 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
   may draw a request of its own. Owner: temper/ui. Default: Ask temper's
   head's declarations under the frame's scope.
 
-- **What reaches you after landing** (`settings.md`, 2, *What reaches you*; `shared-behaviour.md`, 1,
-  *Away*): temper/ui compares main with the section of the whole story's
+- **What reaches you after landing** (`settings.md`, 2, *What reaches you*): temper/ui compares main with the section of the whole story's
   `web/whole-story/how.html`, `pair/how.html` and `team/how.html`, through
   `../web/gallery.md`, 2's `how-reaches`, `night-how-reaches`, `how` and
   `how-approve`, at 1440, 1000 and 390 px, by day and by night, the
   agent's star and the person's ring on the chips; and walks on a box a
   landing that changes `.temper/ways.toml`'s classes, its subject moving
   from "Asks you" to "Agents decide, then tell you", and "Limits"
-  bringing the section into view. Owner: temper/ui. Default: each difference a
-  finding filed back as a repair.
+  bringing the section into view; the dial's select, which no mockup
+  draws (`../../draft/autonomy-dial.md`, 6), drawn as the page's other
+  selects. Owner: temper/ui. Default: each difference a finding filed
+  back as a repair.
 - **What follows a landing and Budgets after landing** (`settings.md`, 2, *What follows a
   landing* and *Budgets*): temper/ui compares main with those sections of
   the whole story's `web/whole-story/how.html`, through `../web/gallery.md`,

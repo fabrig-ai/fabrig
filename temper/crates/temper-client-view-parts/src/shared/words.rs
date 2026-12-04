@@ -48,14 +48,9 @@ pub fn home_headline(w: &Words, name: &[u8], facts: &Facts, now: Wall) -> (Box<[
     let headline = if facts.to_begin() {
         w.say(crate::words::Word::HomeProjectReady, &[skein_ui::phrases::Hole::Name(name.into())])
     } else {
-        match crate::common::home::away_intro(w, facts, &mut times) {
-            Some(away) => away.headline,
-            None => crate::common::home::landed_sentence(w, facts, &mut times),
-        }
+        crate::common::home::landed_sentence(w, facts, &mut times)
     };
-    if facts.spell.is_none() {
-        let _line = crate::common::home::top_line(w, facts, &mut times, facts.mode);
-    }
+    let _line = crate::common::home::top_line(w, facts, &mut times, facts.mode);
     (headline, times.next)
 }
 /// All projects' headline and its next tick (temper/docs/design/client/tui/pages/launchpad.md, 2).

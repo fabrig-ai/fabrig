@@ -246,7 +246,7 @@ fn a_decided_set_names_the_set_as_judged() {
                 under: 0,
                 sets: 1,
                 matched: 1,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
                 words: None,
             }),
         };
@@ -651,7 +651,10 @@ fn a_home_question_has_a_reason_without_acts() {
         let line = &tree.nodes()[why];
         assert_eq!(
             line.name.as_deref(),
-            Some("Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes())
+            Some(
+                "Reached you because it is an implementation choice, which asks you unless your dial is hands-off."
+                    .as_bytes()
+            )
         );
         assert_eq!(line.role, Role::Paragraph);
         assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
@@ -911,7 +914,7 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
             under: 0,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: temper_protocol_reaches::Dial::AsSet,
             words: None,
         }),
     );
@@ -926,7 +929,10 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
     let [line] = lines.as_slice() else { panic!("one shared reason") };
     assert_eq!(
         line.name.as_deref(),
-        Some("These reached you because they start work on findings, which asks you unless you’re away.".as_bytes())
+        Some(
+            "These reached you because they start work on findings, which asks you unless your dial is hands-off."
+                .as_bytes()
+        )
     );
     assert_eq!(line.role, Role::Paragraph);
     assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
@@ -940,7 +946,7 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
         under: 0,
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
         words: None,
     };
     f::needs::deliver_asked(&mut cross, watch, Some(reach));
@@ -987,7 +993,9 @@ fn shared_question_reason_is_said_once_without_acts_but_not_across_projects() {
     let lines: Vec<_> = tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::WHY)).collect();
     assert_eq!(lines.len(), 2);
     assert!(lines.iter().all(|n| n.name.as_deref()
-        == Some("Reached you because it starts work on findings, which asks you unless you’re away.".as_bytes())));
+        == Some(
+            "Reached you because it starts work on findings, which asks you unless your dial is hands-off.".as_bytes()
+        )));
     let root = finding_root(2);
     let cards = root.pages().needs().findings().cards();
     let first = cards[0];
@@ -1032,7 +1040,7 @@ fn plural_reason_words_cover_the_domains_reasons() {
         under: 0,
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
         words: None,
     };
     let mut cases = Vec::new();
@@ -1049,8 +1057,8 @@ fn plural_reason_words_cover_the_domains_reasons() {
         (Kind::Other, "no kind of decision names them"),
     ] {
         for (class, words) in [
-            (Class::Ask, "asks you unless you’re away"),
-            (Class::MustAsk, "asks you, even when away"),
+            (Class::Ask, "asks you unless your dial is hands-off"),
+            (Class::MustAsk, "asks you, whatever your dial"),
             (Class::Wait, "always waits for you"),
         ] {
             cases.push((
@@ -1060,8 +1068,8 @@ fn plural_reason_words_cover_the_domains_reasons() {
         }
     }
     cases.extend([
-        (Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } }, "These reached you because they change only tests, which asks you unless you’re away.".into()),
-        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set { number: 1, name: skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen) }, ..base } }, "These reached you because they change budgets, which asks you unless you’re away.".into()),
+        (Why::Reach { project: f::PROJECT, reach: Reach { under: 1, ..base } }, "These reached you because they change only tests, which asks you unless your dial is hands-off.".into()),
+        (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Set { number: 1, name: skein_lib::Name::new(b"budgets", skein_lib::Grammar::LowercaseDigitsHyphen) }, ..base } }, "These reached you because they change budgets, which asks you unless your dial is hands-off.".into()),
         (Why::Reach { project: f::PROJECT, reach: Reach { reason: Reason::Always, ..base } }, "These reached you because their goals always ask you.".into()),
         (Why::Direct, "These reached you because they were asked of you directly.".into()),
         (Why::Proposal, "These reached you because proposals always wait for whoever may accept them.".into()),

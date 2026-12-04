@@ -7,7 +7,7 @@ use crate::{
     words::{Shell, TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::contract::{Budgets, ReadValue};
+use jig_client::contract::{Budgets, InboxGroup, ReadValue};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address,
@@ -224,6 +224,14 @@ pub(crate) fn button(b: &mut Builder, bindings: &mut Bindings, words: &[u8], act
     b.bind(bindings.insert(act));
     b.close();
 }
+pub(super) fn held_output(b: &mut Builder, card: &Card, words: &Words, bindings: &mut Bindings) {
+    if card.group == InboxGroup::Escalations
+        && let Some(task) = card.document()
+    {
+        super::task::held_output_link(b, &task.chip, words, bindings);
+    }
+}
+
 pub(crate) fn link(b: &mut Builder, bindings: &mut Bindings, words: &[u8], address: Address) {
     crate::bindings::link(b, words, bindings.insert(Act::Go { address }));
     b.text(Run::Plain, words);

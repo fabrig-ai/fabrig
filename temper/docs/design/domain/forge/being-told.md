@@ -3,7 +3,7 @@
 What reaches a person while they aren't looking: a push to each device
 they turned it on for, as each need that holds work reaches them
 (`../../draft/what-reaches-you.md`, section 9). It is the person's own,
-as Away is (`attention.md`, 4): their devices are rows the connector keeps (1), the
+as the dial is (`attention.md`, 4): their devices are rows the connector keeps (1), the
 root pushes as jig's core tells it a need arrived (2), and the
 deployment turns push on in its configuration (3). Mail and the
 digest are designed (4) and not built.
@@ -47,7 +47,7 @@ digest are designed (4) and not built.
   - otherwise the row saved under its new number.
 
   The subject `devices` marked, answered `added { number }`, the answer
-  held behind the commit and kept as `SetAway`'s is (`attention.md`, 4).
+  held behind the commit and kept as `SetDial`'s is (`attention.md`, 4).
 - **`RemoveDevice { number }`,** of the party's own scope: no such row
   of the party's, refused `unknown`; otherwise the row erased, the
   subject marked, answered `removed`.
@@ -68,9 +68,9 @@ digest are designed (4) and not built.
   `NeedArrived { party, project, task, needs }`, in the decision that
   made it (jig's `domain/people/README.md`, section 8). Every need holds
   work: a question waits for its answer, a proposal or an escalation for
-  its decision, a person task for its result. What Away decides is no
-  need, since `decided` answers before a question is asked (`attention.md`, 5), so while
-  a person is away only "always waits" and "even when away" items, and
+  its decision, a person task for its result. What the dial decides is no
+  need, since `decided` answers before a question is asked (`attention.md`, 5), so on
+  a hands-off dial only "always waits" and "whatever your dial" items, and
   questions that skip `decided`, reach them and push
   (`../../draft/what-reaches-you.md`, section 9). A Decided row pushes
   nothing.
@@ -157,11 +157,11 @@ the changes it was given.
   body, to the address the person set, if the deployment has mail on.
 - **The digest:** decided rows, landings and the status agent's brief
   for each of the person's projects, by mail once a day at the person's
-  hour, or never; while away, Away's decisions wait for it.
+  hour, or never; what the dial decides waits for it.
 - **The person's own:** a row `Told { party }`, set by the party's
-  record as `SetAway` is: `mail`, an address of 3 to 254 bytes, or none;
-  `digest`, the next wall it is sent at, which the client works out as
-  it works out `until` (`attention.md`, 4), or none for never.
+  record as `SetDial` is: `mail`, an address of 3 to 254 bytes, or none;
+  `digest`, the next wall it is sent at, which the client works out
+  from the person's hour, or none for never.
 - **The deployment's mail:** `application.mail` absent or `null` is
   off; on, `host`, `port` (465 for TLS from the start, 587 for
   STARTTLS), `from`, an address, `user`, and `password`, a data path,

@@ -5,7 +5,10 @@
     reason = "ordinary tests inspect semantic subtrees and actions"
 )]
 mod row_paging;
-use super::{documents, fixtures as f};
+use super::{
+    documents, fixtures as f,
+    task::{ITS_OUTPUT, MERGE_JOB, MERGE_TITLE, go_to_task, last_child},
+};
 
 use crate::look;
 
@@ -145,7 +148,7 @@ fn deliver_decided(
         under: if words.is_some() { 2 } else { 0 },
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
         words: words.and_then(skein_lib::Name::from_checked),
     };
     let row = w::Decision {
@@ -226,26 +229,34 @@ fn has(view: &crate::View, words: &[u8]) -> bool {
     skein_lib::bytes::find(&f::main_text(view.tree()), words).is_some()
 }
 
-fn home_parts(root: &d::Domain, object: c::ObjectKey) {
+fn open_card(root: &d::Domain) -> &pages::inbox::Card {
     let needs::Need::Card(card) =
         root.pages().needs().shown(root.pages().inbox().unwrap(), root.forge().approvals()).unwrap()
     else {
         panic!("inbox card")
     };
-    assert_eq!(crate::pages::ask::card_kind(card), crate::words::Word::HomeQuestion);
-    let words = f::browser_words();
-    let mut builder = skein_ui::Builder::new(&f::tree_limits());
-    let mut bindings = crate::frame::Bindings::new(128);
+    card
+}
+
+fn home_card(root: &d::Domain, words: &crate::words::Words) -> (skein_ui::Tree, crate::frame::Bindings) {
+    let limits = f::tree_limits();
+    let mut builder = skein_ui::Builder::new(&limits);
+    let mut bindings = crate::frame::Bindings::new(limits.bindings);
     crate::pages::home_cards::cards(
         &mut builder,
         root,
-        &[needs::Need::Card(card)],
+        &[needs::Need::Card(open_card(root))],
         false,
-        &words,
+        words,
         &mut bindings,
         &mut crate::words::Times::new(f::NOW),
     );
-    let home = builder.finish();
+    (builder.finish(), bindings)
+}
+
+fn home_parts(root: &d::Domain, object: c::ObjectKey) {
+    assert_eq!(crate::pages::ask::card_kind(open_card(root)), crate::words::Word::HomeQuestion);
+    let (home, bindings) = home_card(root, &f::browser_words());
     let text = f::text(&home);
     for words in [b"MakeProject answers".as_slice(), b"The box test reproduces"] {
         assert!(skein_lib::bytes::find(&text, words).is_none());
@@ -382,7 +393,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         under: 0,
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
         words: None,
     };
     let mut cases = Vec::new();
@@ -399,8 +410,8 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         (Kind::Other, "no kind of decision names it"),
     ] {
         for (class, words) in [
-            (Class::Ask, "asks you unless you’re away"),
-            (Class::MustAsk, "asks you, even when away"),
+            (Class::Ask, "asks you unless your dial is hands-off"),
+            (Class::MustAsk, "asks you, whatever your dial"),
             (Class::Wait, "always waits for you"),
         ] {
             let mut expected = String::from("Reached you because ");
@@ -421,17 +432,17 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
                 ..base
             },
             true,
-            "Reached you because it changes budgets, which asks you unless you’re away.".into(),
+            "Reached you because it changes budgets, which asks you unless your dial is hands-off.".into(),
         ),
         (
             Reach { reason: Reason::Set { number: 1, name: None }, ..base },
             false,
-            "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into(),
+            "Reached you because it changes one of Shop’s path sets, which asks you unless your dial is hands-off.".into(),
         ),
         (
             Reach { under: 2, words: skein_lib::Name::from_checked(b"fixes that keep the wire format"), ..base },
             true,
-            "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.".into(),
+            "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless your dial is hands-off.".into(),
         ),
         (Reach { reason: Reason::Always, ..base }, true, "Reached you because its goal always asks you.".into()),
     ]);
@@ -962,13 +973,13 @@ fn decided_head_and_rows_follow_the_project_filter() {
                 };
                 assert_eq!(
                     crate::act(&mut view, node, action),
-                    Some(d::Action::Pages(pages::Act::Away(pages::away::Act::Limits { project })))
+                    Some(d::Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project })))
                 );
             }
             let over = f::find(view.tree(), Role::Button, b"Overturn").unwrap();
             assert_eq!(
                 crate::act(&mut view, over, Act::Press),
-                Some(d::Action::Pages(pages::Act::Away(pages::away::Act::Overturn {
+                Some(d::Action::Pages(pages::Act::Decided(pages::decided::Act::Overturn {
                     project: project.unwrap_or(f::PROJECT),
                     number: if project == Some(f::SECOND_PROJECT) { 2 } else { 1 }
                 })))
@@ -1895,6 +1906,55 @@ fn held_parts_release_leave_held_and_missing_hold() {
     }
 }
 
+fn held_job_root() -> d::Domain {
+    let mut job = held(Some(c::HoldCategory::Failures { class: c::HoldFailure::Run }));
+    job.task.chip.executor = c::ChipExecutor::Job { kind: MERGE_JOB };
+    job.task.chip.title = words("");
+    job.task.spec.specification.words = words("");
+    kinds(&[held_row(job)])
+}
+
+#[test]
+fn needs_yous_open_held_job_card_links_its_output() {
+    let root = held_job_root();
+    for (mut view, card_style, from_style) in
+        [(f::browser_page_view(&root), look::ASK, look::ASK_META), (f::page_view(&root), look::CARD, look::META)]
+    {
+        let tree = view.tree();
+        let link = last_child(tree, super::inbox::styled(tree, card_style));
+        assert_eq!((link.role, link.name.as_deref()), (Role::Link, Some(ITS_OUTPUT)));
+        let id = link.id;
+        let from = super::inbox::subtree(tree, super::inbox::styled(tree, from_style));
+        assert!(skein_lib::bytes::find(&f::nodes_text(from), MERGE_TITLE).is_some());
+        assert_eq!(crate::act(&mut view, id, Act::Press), Some(go_to_task(f::INBOX_TASK)));
+    }
+}
+
+#[test]
+fn homes_held_job_card_links_its_output() {
+    let root = held_job_root();
+    for words in [f::browser_words(), f::words()] {
+        let (tree, bindings) = home_card(&root, &words);
+        let link = last_child(&tree, super::inbox::styled(&tree, look::NEED_CARD));
+        assert_eq!((link.role, link.name.as_deref()), (Role::Link, Some(ITS_OUTPUT)));
+        let from = super::inbox::subtree(&tree, super::inbox::styled(&tree, look::NEED_FROM));
+        assert!(from.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some(MERGE_TITLE)));
+        assert_eq!(bindings.decode(link.binding.unwrap().token, Act::Press), Some(go_to_task(f::INBOX_TASK)));
+    }
+}
+
+#[test]
+fn a_held_agents_card_has_no_output_link() {
+    let root = kinds(&[held_row(held(Some(c::HoldCategory::Stalled)))]);
+    for view in [f::browser_page_view(&root), f::page_view(&root)] {
+        assert_eq!(f::find(view.tree(), Role::Link, ITS_OUTPUT), None);
+    }
+    for words in [f::browser_words(), f::words()] {
+        let (tree, _) = home_card(&root, &words);
+        assert_eq!(f::find(&tree, Role::Link, ITS_OUTPUT), None);
+    }
+}
+
 #[test]
 fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts() {
     for (reason, question) in [
@@ -2747,7 +2807,10 @@ fn a_needs_question_has_a_reason_without_acts() {
     assert_eq!(line.role, Role::Paragraph);
     assert_eq!(
         line.name.as_deref(),
-        Some("Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes())
+        Some(
+            "Reached you because it is an implementation choice, which asks you unless your dial is hands-off."
+                .as_bytes()
+        )
     );
     assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
     assert!(line.binding.is_none());

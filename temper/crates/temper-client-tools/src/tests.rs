@@ -1,6 +1,7 @@
 pub use temper_fixtures::client_documents as documents;
 mod attention;
 mod decided;
+mod dial;
 mod drift;
 pub(crate) mod fixtures;
 mod help;

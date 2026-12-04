@@ -17,7 +17,7 @@ pub enum ShellEvent {
 enum Act {
     Page(PageAct),
     Approve(temper_client_domain::approve::Act),
-    Reading,
+    Reading { earlier: bool, later: bool },
     Reload,
 }
 #[derive(Debug)]
@@ -60,7 +60,15 @@ impl Bindings {
         self.meaning(Act::Approve(act))
     }
     pub fn reading(&mut self) -> Binding {
-        self.meaning(Act::Reading)
+        self.reading_edges(true, true)
+    }
+    /// Only the later edge of the calls log pages automatically; Earlier is an explicit button.
+    pub fn reading_later(&mut self) -> Binding {
+        self.reading_edges(false, true)
+    }
+    /// A log asks for pages only at the edges its window lacks.
+    pub fn reading_edges(&mut self, earlier: bool, later: bool) -> Binding {
+        self.meaning(Act::Reading { earlier, later })
     }
     #[must_use]
     pub fn shell_event(&self, token: Token) -> Option<ShellEvent> {
@@ -68,7 +76,7 @@ impl Bindings {
             if *key == token {
                 return match meaning {
                     Act::Reload => Some(ShellEvent::Reload),
-                    Act::Page(_) | Act::Approve(_) | Act::Reading => None,
+                    Act::Page(_) | Act::Approve(_) | Act::Reading { .. } => None,
                 };
             }
         }
@@ -89,12 +97,13 @@ impl Bindings {
         for (key, meaning) in &self.entries {
             if *key == token {
                 let meaning = match meaning {
-                    Act::Reading => {
+                    Act::Reading { earlier, later } => {
                         return match act {
                             skein_ui::Act::Near { edge } => {
                                 let page = match edge {
-                                    skein_ui::LogEdge::Head => PageAct::Older,
-                                    skein_ui::LogEdge::Foot => PageAct::Newer,
+                                    skein_ui::LogEdge::Head if *earlier => PageAct::Older,
+                                    skein_ui::LogEdge::Foot if *later => PageAct::Newer,
+                                    skein_ui::LogEdge::Head | skein_ui::LogEdge::Foot => return None,
                                 };
                                 Some(temper_client_domain::Action::Pages(page))
                             }

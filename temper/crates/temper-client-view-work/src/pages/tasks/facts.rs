@@ -36,15 +36,13 @@ impl Title {
 
 pub(super) fn title(view: &Census<'_>, chip: &c::Chip) -> Title {
     let w = view.words;
-    if let c::ChipExecutor::Job { kind } = chip.executor {
-        if let Some((_, piece)) = view.tasks.job_piece(chip.task)
-            && let Some(words) = named_piece(piece)
-        {
-            return Title { words, untitled: false };
-        }
-        return Title { words: job(kind, w), untitled: false };
+    if let c::ChipExecutor::Job { .. } = chip.executor
+        && let Some((_, piece)) = view.tasks.job_piece(chip.task)
+        && let Some(words) = named_piece(piece)
+    {
+        return Title { words, untitled: false };
     }
-    let words = crate::common::chat::row_title(chip.title.bytes());
+    let words = crate::common::chat::task_row_title(chip, w);
     if words.is_empty() {
         Title { words: w.say(Word::TasksUntitled, &[Hole::Number(chip.task)]), untitled: true }
     } else {
@@ -58,23 +56,16 @@ pub(super) fn named_piece(chip: &c::Chip) -> Option<Box<[u8]>> {
 }
 
 // The connector's job kinds (temper/docs/design/domain/worker/jobs.md, opening table).
-fn job_words(kind: u32) -> Option<(Word, Word)> {
+fn job_kind(kind: u32) -> Option<Word> {
     match kind {
-        1 => Some((Word::TasksJobPrepare, Word::TasksKindPrepare)),
-        2 => Some((Word::TasksJobKey, Word::TasksKindKey)),
-        3 => Some((Word::TasksJobMerge, Word::TasksKindMerge)),
-        4 => Some((Word::TasksJobClose, Word::TasksKindClose)),
-        5 => Some((Word::TasksJobFinish, Word::TasksKindFinish)),
-        6 => Some((Word::TasksJobHead, Word::TasksKindHead)),
-        7 => Some((Word::TasksJobWrite, Word::TasksKindWrite)),
+        1 => Some(Word::TasksKindPrepare),
+        2 => Some(Word::TasksKindKey),
+        3 => Some(Word::TasksKindMerge),
+        4 => Some(Word::TasksKindClose),
+        5 => Some(Word::TasksKindFinish),
+        6 => Some(Word::TasksKindHead),
+        7 => Some(Word::TasksKindWrite),
         0 | 8..=u32::MAX => None,
-    }
-}
-
-pub(super) fn job(kind: u32, w: &Words) -> Box<[u8]> {
-    match job_words(kind) {
-        Some((title, _)) => w.say(title, &[]),
-        None => w.say(Word::TasksJobNumber, &[Hole::Number(u64::from(kind))]),
     }
 }
 
@@ -97,8 +88,8 @@ pub(super) struct Wait<'a> {
 pub(super) fn row_why(view: &Census<'_>, chip: &c::Chip, wait: Wait<'_>, wall: Wall, title: &[u8]) -> Box<[u8]> {
     let w = view.words;
     match chip.executor {
-        c::ChipExecutor::Job { kind } => match job_words(kind) {
-            Some((_, name)) => w.say(name, &[]),
+        c::ChipExecutor::Job { kind } => match job_kind(kind) {
+            Some(name) => w.say(name, &[]),
             None => w.say(Word::Job, &[Hole::Number(u64::from(kind))]),
         },
         c::ChipExecutor::Agent { .. } => {

@@ -24,6 +24,14 @@ impl Asking {
         self.retry_at = None;
         out.push(Request::Client(jig_client::Event::Read { handle, read: Readable::Jig(read) }));
     }
+    /// The current read, including while it waits to be asked again.
+    pub(crate) const fn asked(&self) -> Option<&c::Read> {
+        self.asked.as_ref()
+    }
+    /// A read was sent and has not yet answered.
+    pub(crate) const fn reading(&self) -> bool {
+        self.asked.is_some() && self.retry_at.is_none()
+    }
     /// A page arrived: no retry, the wait back to its first.
     pub(crate) fn answered(&mut self) {
         self.asked = None;

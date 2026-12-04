@@ -325,7 +325,7 @@ pub fn domain(name: &str) -> Domain {
                         under: 2,
                         sets: 0,
                         matched: 0,
-                        away: false,
+                        dial: temper_protocol_reaches::Dial::AsSet,
                         words: skein_lib::Name::from_checked(b"fixes that keep the wire format"),
                     };
                     let task = match prototype.from {

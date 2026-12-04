@@ -67,6 +67,11 @@ pub(super) fn draw(
             facts.transcript(b, bindings, thread);
         }
         facts.result(b);
+        if let Some(detail) = detail
+            && let Some(output) = detail.output()
+        {
+            super::super::task_output::main(b, output, w, bindings);
+        }
     } else {
         let message = match state {
             Read::Pending | Read::Live => w.say(Word::ReadingTask, &[Hole::Number(number)]),
@@ -116,8 +121,8 @@ impl Detail<'_> {
         b.style(look::TASKS_DETAIL_FACTS);
         fact(b, w, Word::TasksState, &self.state_words(phase), phase == Some(Phase::Stuck) && self.state == Read::Live);
         match task.chip.executor {
-            c::ChipExecutor::Job { kind } => {
-                fact(b, w, Word::TasksJob, &facts::job(kind, w), false);
+            c::ChipExecutor::Job { .. } => {
+                fact(b, w, Word::TasksJob, &crate::common::chat::task_row_title(&task.chip, w), false);
                 fact(b, w, Word::TasksDeadline, &w.say(Word::TasksNotAvailable, &[]), false);
             }
             c::ChipExecutor::Agent { .. } => {

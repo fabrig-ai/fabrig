@@ -62,7 +62,7 @@
   - *On a phone* (the whole story's `phone-need.html`;
     `../../draft/surfaces.md`, section 10), the browser's alone, at 760 px and
     under, while a card is open: the page's own top bar,
-    `temper-needs-bar`, takes the frame's, whose switcher and Away chip are
+    `temper-needs-bar`, takes the frame's, whose switcher is
     not drawn there, the night switch keeping its place at the right (`../view-navigation.md`, 1).
     It holds "‹ Needs you", a link named "Needs you" to Home, where Done's
     "Home" goes (*Done,* below), the "‹" drawn by style; then its place,
@@ -182,7 +182,8 @@
     then its words, then Release (primary) and Leave held (plain, its
     reason's textarea as Reject's). Its title is its from line's, and
     its words are those past their first line (*Its title once*,
-    below). A task held because a task it waits on failed or
+    below). A held job's card ends with the link "Its output" to its
+    task's page (`task-output.md`, 6). A task held because a task it waits on failed or
     was cancelled (jig's `HoldReason::Dependency { task, how }`) says which
     and what releasing needs as its question (`../../draft/milestones.md`,
     5.3): "S6 is held: S5, which it waits on, failed. Drop or replace that
@@ -345,9 +346,12 @@
       (`../forge/records.md`) of that task in the card's project's `decided` document whose
       `at` is at or before the card's `since` (a person task with none
       takes the newest). The row's reach says why: "Reached you because
-      CLAUSE, which CLASS." CLASS is "asks you unless you’re away" for
-      `ask`, "asks you, even when away" for `must_ask` and "always waits
-      for you" for `wait`. CLAUSE names the reason's subject: for a reason
+      CLAUSE, which CLASS." CLASS is "asks you unless your dial is
+      hands-off" for `ask`, "asks you, whatever your dial" for `must_ask`,
+      "always waits for you" for `wait`, and, where the reach says the
+      dial moved it (`../../domain/forge/attention.md`, 6, `Reach::moved`),
+      "agents decide, but asks you because your dial is hands-on" for
+      `decide`. CLAUSE names the reason's subject: for a reason
       `kind`, "it is a wording choice", "it retries or splits a failing
       task", "it is an implementation choice", "it changes only tests", "it
       adds a dependency", "it departs from a landed design", "it spends
@@ -362,8 +366,9 @@
       follows the subject; no table is read for them. A
       reason `always` reads "Reached you because its goal always asks you."
       So: "Reached you because it changes budgets, which asks
-      you, even when away.", and a triager's group's: "Reached you because
-      it starts work on findings, which asks you unless you’re away."
+      you, whatever your dial.", and a triager's group's: "Reached you
+      because it starts work on findings, which asks you unless your dial
+      is hands-off."
     - *A question with no row,* its project's document delivered and not
       `cut`: "Reached you because it was asked of you directly.": no call
       judged it, so it came by its route (kind 6,

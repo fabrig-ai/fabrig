@@ -718,7 +718,7 @@ fn answered(
         | w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)
         | w::Outcome::Looked
-        | w::Outcome::Away
+        | w::Outcome::Dial
         | w::Outcome::Overturned
         | w::Outcome::OverturnRefused(_)
         | w::Outcome::Tried
@@ -790,7 +790,7 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
         | w::Request::MakeRepository(_)
         | w::Request::DismissMaking(_)
         | w::Request::Looked(_)
-        | w::Request::SetAway(_)
+        | w::Request::SetDial(_)
         | w::Request::Overturn(_)
         | w::Request::Reserved24
         | w::Request::WriteWays(_)
