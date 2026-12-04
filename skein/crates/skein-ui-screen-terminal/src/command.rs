@@ -51,6 +51,7 @@ pub fn alias(key: &Key, tree: &Tree, focus: &Focus) -> Option<Key> {
         Key::Alt('f') | Key::AltRight => Key::ControlRight,
         Key::Char(_)
         | Key::Paste(_)
+        | Key::PasteTooLong
         | Key::Enter
         | Key::Tab
         | Key::BackTab
@@ -82,6 +83,9 @@ fn focused_field(tree: &Tree, id: Option<NodeId>) -> Option<&Node> {
 
 #[must_use]
 pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, deleted: &mut Box<[u8]>, limits: &Limits) -> Command {
+    if *key == Key::PasteTooLong {
+        return Command::Nothing;
+    }
     let aliased = alias(key, tree, focus);
     let key = aliased.as_ref().unwrap_or(key);
     let node = match focus.node {
@@ -155,7 +159,7 @@ pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, deleted: &mut Box<[u8]
             let Some(node) = node else { return Command::Nothing };
             caret(key, tree, node, focus)
         }
-        Key::AltLeft | Key::AltRight => Command::Nothing,
+        Key::AltLeft | Key::AltRight | Key::PasteTooLong => Command::Nothing,
     }
 }
 
@@ -203,6 +207,7 @@ fn option_command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) ->
         | Key::Control(_)
         | Key::Alt(_)
         | Key::Paste(_)
+        | Key::PasteTooLong
         | Key::BackTab
         | Key::Backspace
         | Key::AltBackspace
@@ -484,6 +489,7 @@ fn caret(key: &Key, tree: &Tree, node: &Node, focus: &mut Focus) -> Command {
         Key::End => text.len(),
         Key::Char(_)
         | Key::Paste(_)
+        | Key::PasteTooLong
         | Key::Enter
         | Key::Tab
         | Key::BackTab

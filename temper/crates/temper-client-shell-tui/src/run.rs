@@ -876,6 +876,7 @@ impl Run {
                 | Key::Char(_)
                 | Key::Control(_)
                 | Key::Paste(_)
+                | Key::PasteTooLong
                 | Key::Enter
                 | Key::Tab
                 | Key::BackTab

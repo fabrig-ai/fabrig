@@ -480,15 +480,15 @@ the most bytes of a paste:
 | `0x01` to `0x1a` but the above | `Control` and its letter |
 | `ESC` and a printable character | `Alt` and the character |
 | `ESC` alone at the end of a read | `Escape` |
-| `ESC [ 200 ~` ... `ESC [ 201 ~` | `Paste` and the bytes between, as one key |
+| `ESC [ 200 ~` ... `ESC [ 201 ~` | `Paste` and the bytes between, as one key; past the most, `PasteTooLong` |
 
 - **Split across reads:** a sequence or a character begun in one read
   ends in the next; only `ESC` at a read's end with nothing after it is
   `Escape`.
 - **Bounded:** a sequence that is none of these, or longer than 16 bytes,
-  is dropped whole; a paste past the settings' most bytes keeps its first
-  bytes up to that most, at a character's boundary, and drops the rest
-  through its end.
+  is dropped whole; a paste past the settings' most bytes is dropped
+  whole through its end and is `PasteTooLong`, which no field takes, so
+  that an application says so and never takes a paste cut.
 - **The terminal's answers,** once the terminal has asked its background
   (section 8), which sets its decoder so (`Decoder::answers`): from then
   on `ESC ]` begins an answer, read through BEL or `ESC \`, never a key,

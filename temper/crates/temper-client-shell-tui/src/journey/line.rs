@@ -456,6 +456,7 @@ impl Text<'_> {
                 self.word(b"paste");
                 self.bytes(bytes);
             }
+            Key::PasteTooLong => self.word(b"paste-too-long"),
             Key::Control(letter) => {
                 self.word(b"control");
                 self.bytes(&[*letter]);
@@ -599,6 +600,7 @@ impl Read<'_> {
             b"char" => Key::Char(self.character()?),
             b"alt" => Key::Alt(self.character()?),
             b"paste" => Key::Paste(self.bytes()?),
+            b"paste-too-long" => Key::PasteTooLong,
             b"control" => {
                 let bytes = self.bytes()?;
                 let [letter] = bytes.as_ref() else {

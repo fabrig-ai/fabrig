@@ -13,6 +13,7 @@ pub mod look;
 mod marks;
 mod note;
 mod origin;
+pub mod paste;
 mod place;
 mod state;
 pub mod theme;
@@ -29,7 +30,8 @@ pub use note::Note;
 pub use origin::{Origin, Unaddressed};
 pub use place::place;
 pub use state::{
-    BoxKey, BoxState, Browser, CloseFrom, Closing, Handshake, Lending, Local, Notice, Refusal, Signing, Told, Tui, Walk,
+    BoxKey, BoxState, Browser, CloseFrom, Closing, Draft, Handshake, Lending, Local, Notice, Refusal, Signing, Told,
+    Tui, Walk,
 };
 pub use theme::{Scheme, theme};
 pub use view::copy::sync_offers;

@@ -14,6 +14,7 @@ mod launchpad;
 mod limits;
 mod note;
 mod origin;
+mod paste;
 mod place;
 mod printed;
 mod refused;

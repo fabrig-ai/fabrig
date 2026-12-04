@@ -166,6 +166,7 @@ fn key_name(key: &Key) -> String {
         Key::Control(byte) => format!("control {}", char::from(*byte)),
         Key::Alt(ch) => format!("alt {ch}"),
         Key::Paste(bytes) => format!("paste {}", String::from_utf8_lossy(bytes)),
+        Key::PasteTooLong => "paste-too-long".into(),
     }
 }
 

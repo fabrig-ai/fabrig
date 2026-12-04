@@ -1,6 +1,6 @@
 # sign-in: status
 
-2026-11-20. Where the tree's code lags or departs from [sign-in.md](sign-in.md).
+2026-12-04. Where the tree's code lags or departs from [sign-in.md](sign-in.md).
 
 - **Not yet:** 3: the one click's lines, the "Type a code instead"
   button, `may_type_instead`, `Told::Listener` and their goldens [in
