@@ -128,7 +128,13 @@ repeated*):
 - **Linked:** the copy's record names the change and the work; the
   answer names both, `started: task 812, once change 790 lands`, as 3.2,
   *Linked* words a wait.
-- **Funded** as the first open question says.
+- **Funded** (the user, 2026-12-04): `--budget` funds the work, as a
+  delegate exit's accept does today; the landing change takes the
+  landing exit's start budget where its recipe sets one, and none
+  otherwise, so the accept takes no second amount. The change itself
+  spends nothing; only its resolutions and repairs do, and past its
+  bounds it is held for the person (`../domain/forge/change/opened.md`,
+  3 and 5), which a draft's landing rarely meets.
 
 ## 6. While it lands, and after
 
@@ -171,7 +177,8 @@ Focused and fuzzy suites only; walk = false.
   a live landing change is updated, not doubled; a red holds the goal
   and reaches the chat; a milestone's goals wait on the change; a
   restart between steps resumes at the next; a refused work leaves the
-  change and the offer standing.
+  change and the offer standing; the change's budget is the landing
+  exit's start budget, or none, and `--budget` the work's alone.
 - **The prompt:** 4's words, with and without a commit to land.
 - **The defaults:** Save and `work start --from` with no way still take
   the landing exit.
@@ -181,15 +188,7 @@ Focused and fuzzy suites only; walk = false.
 
 ## 9. Open questions
 
-1. **How the landing change is funded.** Recommended: `--budget` funds
-   the work, as a delegate exit's accept does today, and the landing
-   change takes the landing exit's start budget where its recipe sets
-   one, none otherwise. The change itself spends nothing; only its
-   resolutions and repairs do, and past its bounds it is held for the
-   person (`../domain/forge/change/opened.md`, 3 and 5), which a draft's
-   landing rarely meets. The other choice: the accept takes a second
-   amount for the change.
-2. **Whether fabrig's `goal` way moves from `branch` to `diff`** once
+1. **Whether fabrig's `goal` way moves from `branch` to `diff`** once
    this is built. Recommended: yes, so that a goal and a milestone start
    the same way and the draft is on the base before the work runs; the
    cost is waiting for the change's CI before the goal starts. The other
