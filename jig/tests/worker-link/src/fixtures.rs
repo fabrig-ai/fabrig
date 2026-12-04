@@ -16,6 +16,7 @@ pub fn application() -> skein_lib::List<wire::Spoken> {
 pub const SEED_ONE: u64 = 1;
 pub const SIZES: jig_protocol_worker_wire::sizes::Sizes = jig_protocol_worker_wire::sizes::Sizes {
     output_chunk: 1024,
+    output_room: 1_000,
     application_ask: 64,
     application_answer: 64,
     program_sources: 2,

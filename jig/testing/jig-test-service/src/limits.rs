@@ -118,6 +118,7 @@ fn workers(jig: &jig_protocol_config::Limits) -> jig_protocol_engine_workers::Li
     let ceilings = jig_protocol_worker_wire::CEILINGS;
     let sizes = jig_protocol_worker_wire::sizes::Sizes {
         output_chunk: link.output_chunk_bytes,
+        output_room: jig.link_output_room().expect("job output room fits the channel bound"),
         application_ask: hub.application_ask_bytes,
         application_answer: hub.application_answer_bytes,
         program_sources: core.fleet.program_sources,
@@ -242,6 +243,7 @@ mod tests {
                 busy: profile.link.busy,
             };
             assert_eq!(sizes.output_chunk, 65_536);
+            assert_eq!(u64::from(sizes.output_room), profile.hub.output_room_bytes);
             assert_eq!(link.room, 1_048_576);
             assert!(jig_protocol_worker_link::valid(&link));
             assert!(jig_protocol_engine_workers::valid(&limits));

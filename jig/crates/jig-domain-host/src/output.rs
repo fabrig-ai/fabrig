@@ -4,7 +4,9 @@ use crate::{Hub, LinkUp, Request, ToJob};
 use jig_domain_link::{Output, OutputPart};
 use skein_lib::{Queue, Token, length};
 
-const OVERHEAD: u64 = 64;
+// protocol/channel/output.md, 4: a largest end needs 67 bytes with its frame header.
+const OVERHEAD: u64 = 67;
+const RUN_BYTES: u64 = 8;
 const LABEL_BYTES: usize = 256;
 const CHUNK_BYTES: usize = 1_048_576;
 const CHUNK_RUNS: usize = 65_536;
@@ -108,12 +110,14 @@ fn fits_wire(part: &OutputPart) -> bool {
 }
 
 fn price(part: &OutputPart) -> u64 {
-    let body = match part {
-        OutputPart::Begin(begin) => begin.label.len(),
-        OutputPart::Chunk(chunk) => chunk.bytes.len(),
-        OutputPart::Gap(_) | OutputPart::End(_) => 0,
+    let (body, runs) = match part {
+        OutputPart::Begin(begin) => (begin.label.len(), 0),
+        OutputPart::Chunk(chunk) => (chunk.bytes.len(), chunk.runs.len()),
+        OutputPart::Gap(_) | OutputPart::End(_) => (0, 0),
     };
-    length::len_u64(body).checked_add(OVERHEAD).expect("bounded output record")
+    let run_bytes = length::len_u64(runs).checked_mul(RUN_BYTES).expect("bounded output run count");
+    let body_bytes = length::len_u64(body).checked_add(run_bytes).expect("bounded output body and runs");
+    body_bytes.checked_add(OVERHEAD).expect("bounded output record")
 }
 
 fn taken(owner: Token, out: &mut Queue<Request>) {

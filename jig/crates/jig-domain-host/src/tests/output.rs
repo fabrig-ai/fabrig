@@ -92,7 +92,7 @@ fn output_past_wire_bounds_returns_credit_without_a_number() {
 
 #[test]
 fn a_waiting_chunk_gets_its_number_when_room_frees() {
-    // Room is 1,000: 964 used, then a 164-byte record waits.
+    // Room is 1,000: 975 used, then a 175-byte record waits.
     const FIRST: usize = 900;
     const SECOND: usize = 100;
     const NEXT_AT: u64 = 900;
@@ -120,14 +120,35 @@ fn a_waiting_chunk_gets_its_number_when_room_frees() {
 
 #[test]
 fn a_record_can_fill_the_room_exactly() {
-    // Two 64-byte headers plus 872 body bytes fill the 1,000-byte room.
+    // Two 67-byte charges, two runs and 850 body bytes fill the 1,000-byte room.
     const FIRST: usize = 800;
-    const SECOND: usize = 72;
+    const SECOND: usize = 50;
     const NEXT_AT: u64 = 800;
     let (mut h, owner) = running();
     tell(&mut h, owner, 0, chunk(FIRST, 1));
     let part = chunk(SECOND, 1);
     assert_eq!(&*tell(&mut h, owner, NEXT_AT, part.clone()), took(owner, record(2, NEXT_AT, part)));
+}
+
+#[test]
+fn every_run_in_a_chunk_counts_toward_the_room() {
+    const BYTES: usize = 100;
+    const RUNS: usize = 20;
+    // The second chunk costs 327; the first leaves 327 bytes or one less.
+    for (first, fits) in [(598_usize, true), (599_usize, false)] {
+        let (mut h, owner) = running();
+        tell(&mut h, owner, 0, chunk(first, 1));
+        let at = u64::try_from(first).expect("first chunk's offset");
+        let part = chunk(BYTES, RUNS);
+        let requests = tell(&mut h, owner, at, part.clone());
+        let expected = took(owner, record(2, at, part));
+        if fits {
+            assert_eq!(requests.as_ref(), expected);
+        } else {
+            assert_eq!(requests.as_ref(), []);
+            assert_eq!(&*kept(&mut h, 1), expected);
+        }
+    }
 }
 
 #[test]
@@ -140,10 +161,10 @@ fn a_chunk_larger_than_the_room_can_go_alone() {
 
 #[test]
 fn gone_takes_waiting_output_and_the_last_receipt_releases_the_answer() {
-    // Label 16 + chunk 793 + three headers of 64 is 1,001: the end waits.
+    // Label 16 + chunk 776 + one run of 8 + three charges of 67 is 1,001: the end waits.
     const LABEL_BYTES: usize = 16;
-    const CHUNK_BYTES: usize = 793;
-    const END_AT: u64 = 793;
+    const CHUNK_BYTES: usize = 776;
+    const END_AT: u64 = 776;
     let (mut h, owner) = running();
     tell(&mut h, owner, 0, begin(LABEL_BYTES));
     tell(&mut h, owner, 0, chunk(CHUNK_BYTES, 1));

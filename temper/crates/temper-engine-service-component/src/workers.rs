@@ -614,6 +614,7 @@ fn derived_limits(settings: &crate::settings::Engine) -> Option<kit::Limits> {
     let ceilings = jig_protocol_worker_wire::CEILINGS;
     let sizes = jig_protocol_worker_wire::sizes::Sizes {
         output_chunk: link.output_chunk_bytes,
+        output_room: jig.link_output_room()?,
         application_ask: largest.ask,
         application_answer: largest.answer,
         program_sources: core.fleet.program_sources,

@@ -2,6 +2,10 @@ use super::fixtures::{self, SIZES_LARGE, SIZES_ONE_SLOT};
 use crate::Kind;
 use crate::Record;
 use crate::sizes::{Cap, Sizes, WorkerCap, engine_cap, largest_body, limits, worker_cap};
+use crate::v22::{
+    self, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe, OutputRun,
+};
+use skein_lib::{List, bytes::zeroed, usize_of};
 
 #[test]
 fn output_kind_sizes_follow_the_chunk_bound_and_fit_the_stock_room() {
@@ -23,6 +27,52 @@ fn output_kind_sizes_follow_the_chunk_bound_and_fit_the_stock_room() {
     let larger = limits(&Sizes { output_chunk: 65_537, ..sizes }).expect("the run count stops at its schema ceiling");
     assert_eq!((larger.output_chunk_bytes, larger.output_chunk_runs), (65_537, 65_536));
     assert!(limits(&Sizes { output_chunk: 1_048_577, ..sizes }).is_none());
+}
+
+fn full_output_chunk(bytes: u32, runs: u32) -> OutputPart {
+    let mut list = List::with_capacity(runs);
+    let length = bytes.checked_div(runs).expect("nonempty runs");
+    for number in 0..runs {
+        let pipe = if number % 2 == 0 { OutputPipe::Stdout } else { OutputPipe::Stderr };
+        list.push(OutputRun { pipe, length }).expect("room for each run");
+    }
+    OutputPart::Chunk(OutputChunk { bytes: zeroed(usize_of(bytes)), runs: list })
+}
+
+#[test]
+fn each_output_frame_fits_its_hub_charge() {
+    const HEADER: u32 = 8;
+    // The hub charge (protocol/channel/output.md, 4), including the largest end.
+    const OVERHEAD: u32 = 67;
+    const RUN_CHARGE: u32 = 8;
+    let sizes = Sizes { output_chunk: 65_536, ..SIZES_ONE_SLOT };
+    let codec = limits(&sizes).expect("stock output chunk limits");
+    let mut label = zeroed(usize_of(codec.output_begin_label));
+    label.fill(b'x');
+    let bytes = sizes.output_chunk;
+    for (name, part, payload, runs) in [
+        ("begin", OutputPart::Begin(OutputBegin { label, started: u64::MAX }), codec.output_begin_label, 0),
+        ("one run", full_output_chunk(sizes.output_chunk, 1), bytes, 1),
+        ("one byte per run", full_output_chunk(sizes.output_chunk, sizes.output_chunk), bytes, bytes),
+        ("gap", OutputPart::Gap(OutputGap { bytes: u64::MAX }), 0, 0),
+        (
+            "end",
+            OutputPart::End(OutputEnd {
+                ending: OutputEnding::Exited(v22::OutputExited { code: u8::MAX }),
+                ended: u64::MAX,
+                read: u64::MAX,
+                dropped: u64::MAX,
+            }),
+            0,
+            0,
+        ),
+    ] {
+        let output =
+            v22::Output { task: u64::MAX, attempt: u64::MAX, number: u32::MAX, process: u32::MAX, at: u64::MAX, part };
+        let frame = HEADER + output.measure(&codec).expect("output within limits");
+        let charge = OVERHEAD + payload + RUN_CHARGE * runs;
+        assert!(frame <= charge, "{name}: {frame}-byte frame exceeds {charge}-byte charge");
+    }
 }
 
 #[test]
@@ -57,7 +107,8 @@ fn the_engine_cap_for_one_slot_is_the_hand_summed_bytes() {
     // ReadUsage (read8 + source36 + header8) adds52 and one frame.
     // A part acknowledgement adds28 and one frame.
     // ModelGiven prices the shared relay slot at 478 + header8 instead of 58 + header8.
-    assert_eq!(engine_cap(&SIZES_ONE_SLOT, u32::MAX), Some(Cap { bytes: 10_064_434, frames: 19 }));
+    // Per job, 1,000 / 64 + 1 reserves 16 notices at 28 bytes.
+    assert_eq!(engine_cap(&SIZES_ONE_SLOT, u32::MAX), Some(Cap { bytes: 10_064_434 + 448, frames: 19 + 16 }));
 }
 
 #[test]
@@ -70,7 +121,11 @@ fn the_worker_cap_for_one_slot_is_the_hand_summed_bytes() {
     // Two application asks: 2 * (24 + length4 + bytes16 + header8) =104.
     // Usage adds87; UsageRead (read8 + tag1 + count4 + 8 windows59 + header8) adds493, two frames.
     // Model prices the shared call slot at 168 + header8 instead of 87 + header8.
-    assert_eq!(worker_cap(&SIZES_ONE_SLOT), Some(WorkerCap { cap: Cap { bytes: 98983, frames: 31 }, facts: 390 }));
+    // A job's 1,000-byte room, plus its largest frame (begin: 32+1+4+256+8+8=309), adds 16 frames.
+    assert_eq!(
+        worker_cap(&SIZES_ONE_SLOT),
+        Some(WorkerCap { cap: Cap { bytes: 98_983 + 1_000 + 309, frames: 31 + 16 }, facts: 390 })
+    );
 }
 
 #[test]
@@ -79,7 +134,29 @@ fn the_worker_cap_reserves_the_facts_share_last() {
     // Draining8 + mandatory frames97924 bytes + reserve75 =98007; three shortest facts25 each.
     // The mandatory frames include two application asks.
     // Usage and UsageRead add580 bytes and two frames; Model adds81 bytes to the shared call slot.
-    assert_eq!(worker_cap(&sizes), Some(WorkerCap { cap: Cap { bytes: 98668, frames: 19 }, facts: 75 }));
+    // Job output adds 1,000 + 309 bytes and 16 frames, none spent from the facts reserve.
+    assert_eq!(
+        worker_cap(&sizes),
+        Some(WorkerCap { cap: Cap { bytes: 98_668 + 1_000 + 309, frames: 19 + 16 }, facts: 75 })
+    );
+}
+
+#[test]
+fn job_output_grows_both_caps_in_each_slot() {
+    let small = Sizes { slots: 2, output_room: 63, ..SIZES_ONE_SLOT };
+    let large = Sizes { output_chunk: 64, output_room: 64, ..small };
+    let worker_before = worker_cap(&small).expect("small worker cap").cap;
+    let worker_after = worker_cap(&large).expect("large worker cap").cap;
+    let engine_before = engine_cap(&small, u32::MAX).expect("small engine cap");
+    let engine_after = engine_cap(&large, u32::MAX).expect("large engine cap");
+
+    // Per slot: one more byte of room and the largest frame grows from 309 (begin)
+    // to 49 + 64 * 6 = 433 (chunk). The caps reserve one more output frame and notice.
+    assert_eq!(
+        worker_after,
+        Cap { bytes: worker_before.bytes + 2 * (1 + 433 - 309), frames: worker_before.frames + 2 }
+    );
+    assert_eq!(engine_after, Cap { bytes: engine_before.bytes + 2 * 28, frames: engine_before.frames + 2 });
 }
 
 #[test]
@@ -215,8 +292,8 @@ fn application_asks_and_answers_have_their_own_limits_and_output_room() {
 #[test]
 fn the_engine_cap_prices_fitted_assignments_and_part_notices_without_shrinking_terms() {
     // The complete assignment frame is 370 bytes; 70 bytes go at a 300-byte room.
-    assert_eq!(engine_cap(&SIZES_ONE_SLOT, 300), Some(Cap { bytes: 10_064_364, frames: 19 }));
-    assert_eq!(engine_cap(&SIZES_ONE_SLOT, 400), Some(Cap { bytes: 10_064_434, frames: 19 }));
+    assert_eq!(engine_cap(&SIZES_ONE_SLOT, 300), Some(Cap { bytes: 10_064_364 + 448, frames: 19 + 16 }));
+    assert_eq!(engine_cap(&SIZES_ONE_SLOT, 400), Some(Cap { bytes: 10_064_434 + 448, frames: 19 + 16 }));
     assert_eq!(largest_body(&SIZES_ONE_SLOT, Kind::Assignment), Some(362));
     let large_window = Sizes { transcript: 64 * 1024 * 1024, ..SIZES_ONE_SLOT };
     let declared = largest_body(&large_window, Kind::Assignment).unwrap() + 8;
