@@ -12,4 +12,3 @@
   let its tokens change protection; reading through the site admin remains
   deferred in `README.md`, section 11.
 
-- **Not yet:** 1: remove the separate open command and its landing override from the forge command set [in flight: change 33061].

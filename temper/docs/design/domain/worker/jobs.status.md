@@ -57,4 +57,3 @@ deployment's lines, which no record shows.
   `job_kinds`), its prepare temper's own alone, and with neither the
   `Rewrite` delivery (`../../protocol/git-operations.md`, 1.10).
 
-- **Not yet:** 1: the create-only ways write job, kind 8, distinct from the existing leased producer [in flight: change 33052].

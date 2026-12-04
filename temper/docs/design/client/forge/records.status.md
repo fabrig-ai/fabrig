@@ -10,7 +10,6 @@
   default branch rather than the repository's landing branch [in flight:
   change 8087].
 
-- **Not yet:** 13: the ways panel's catalogue-written default for an order edit [in flight: change 33059].
 - **Not yet:** *A project's ways, the subject `ways`*: `WaysPanel`'s
   `rules`, a `PathRules` of `PathRule` rows, on the wire [in flight:
   change 871].

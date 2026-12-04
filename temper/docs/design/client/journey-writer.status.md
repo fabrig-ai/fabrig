@@ -10,4 +10,3 @@
     `pages_removes_recording_and_preserves_unmoved_and_stopped_journeys`
     in that crate's `tests/suite/main.rs` holds the preservation.
 
-- **Not yet:** 4 and 7: start the work with its pushed print commit and read its task from the work answer [in flight: change 33060].
