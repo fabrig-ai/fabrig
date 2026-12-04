@@ -2436,7 +2436,7 @@ pub(super) fn assigned_chat(world: &mut World, key: u8, ask: jig_domain_people::
         }
     }
     panic!(
-        "chat request {key} was not assigned; tasks={:?}; answers={:?}",
+        "chat request {key} was not assigned; tasks={:?}; answers={:?}; reply={:?}",
         world
             .store
             .rows
@@ -2455,7 +2455,8 @@ pub(super) fn assigned_chat(world: &mut World, key: u8, ask: jig_domain_people::
                 Record::Core(jig_domain_core::Record::People(people::Stored::Answer { outcome, .. })) => Some(outcome),
                 _ => None,
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>(),
+        world.web_replies.last()
     );
 }
 

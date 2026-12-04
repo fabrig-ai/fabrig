@@ -9,18 +9,19 @@ fn live_producer(world: World) -> (World, u64, engine::Assignment, u64, u64) {
     live_producer_with_route(world, false)
 }
 
-fn live_producer_with_route(mut world: World, questions_up: bool) -> (World, u64, engine::Assignment, u64, u64) {
-    world.adopt();
+fn live_producer_with_route(world: World, questions_up: bool) -> (World, u64, engine::Assignment, u64, u64) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, scripted_change, start_change_owner};
+    const RESULT_WORDS: u32 = 128;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, RESULT_WORDS);
     world.send(protocol::hello_slots(CHANNEL, 3, Box::new([])));
-    let ask = adoption_chat(&world);
-    let chat = assigned_chat(&mut world, 92, ask);
-    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Small fix", Box::new([]));
-    delegate.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
-    delegate.contract = tasks::Contract::Change { connector: 0, kind: 1, words: 128, choices: Box::new([]) };
+    let chat = start_change_owner(&mut world, 92, &[b'x'; 128], tasks::TemplateBudget::AsAllowed { cap: Some(100) });
+    let spend = if questions_up { 20 } else { 40 };
+    let mut delegate = scripted_change(&world, &chat, b"Small fix", spend, RESULT_WORDS);
     delegate.authority = live_task(&world, chat.task).authority.clone();
-    delegate.authority.budget.spend = if questions_up { 20 } else { 40 };
+    delegate.authority.budget.spend = spend;
     delegate.authority.delegation.tasks = 6;
     delegate.authority.delegation.depth = 1;
+    delegate.symbolic_grants = Box::new([]);
     let mut parameters = vec![
         tasks::Parameter::Resource {
             name: 1,
@@ -51,7 +52,7 @@ fn live_producer_with_route(mut world: World, questions_up: bool) -> (World, u64
         producer =
             world.assigned.iter().rev().find(|run| run.task == producer.task).expect("producer's current run").clone();
     }
-    let head = world.worker_commit(1, b"file", b"producer");
+    let head = world.worker_commit(world.main_tip(), b"file", b"producer");
     Writer::Run(&producer).push(&mut world, head);
     let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"base moved", 1)
         .expect("conflicting base");

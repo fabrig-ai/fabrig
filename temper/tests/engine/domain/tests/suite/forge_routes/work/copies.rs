@@ -16,6 +16,7 @@ mod branches;
 mod chats;
 #[path = "copies/delegate.rs"]
 mod delegate;
+pub(crate) use delegate::hearing::accepted_goal;
 #[path = "copies/exits.rs"]
 mod exits;
 #[path = "copies/holdings.rs"]

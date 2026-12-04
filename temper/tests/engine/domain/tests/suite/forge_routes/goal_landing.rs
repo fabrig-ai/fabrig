@@ -545,7 +545,13 @@ pub(super) fn producing_into_goal_with_message(
     (change, producer)
 }
 
-fn push_goal_child(world: &mut World, producer: &engine::Assignment, branch: &[u8], file: &[u8], message: &[u8]) {
+pub(super) fn push_goal_child(
+    world: &mut World,
+    producer: &engine::Assignment,
+    branch: &[u8],
+    file: &[u8],
+    message: &[u8],
+) {
     let change_branch = producer.workspace.repositories[0].push.as_ref().expect("producer branch");
     let base = branch_tip(world, branch);
     let head = if message.is_empty() {

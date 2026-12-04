@@ -8,7 +8,7 @@ use temper_engine_domain_forge_change as change;
 const CHANNEL: Token = Token::new(7);
 const RESULT: &[u8] = b"{\"settled\":[\"file\"],\"left\":[]}";
 pub(super) const NONE: &[u8] = br#"{"settled":[],"hook":"none"}"#;
-const GOAL: &[u8] = b"temper/goal";
+const GOAL: &[u8] = b"temper/1/g1";
 const STEPS: u32 = 200;
 const DEFAULT_CEILING: u32 = 3_600;
 const CUSTOM_CEILING: u32 = 1_800;

@@ -903,7 +903,8 @@ fn turn_chat() -> (World, engine::Assignment) {
 }
 
 fn turn_chat_with_library_gate(library_gate_latency: Option<Duration>) -> (World, engine::Assignment) {
-    let mut world = World::configured_limits(
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -912,26 +913,12 @@ fn turn_chat_with_library_gate(library_gate_latency: Option<Duration>) -> (World
         None,
         StoryLimits { turn: true, across: true, library_gate_latency, ..StoryLimits::default() },
     );
-    world.adopt();
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
     adopt_library(&mut world);
     world.send(hello_prepare(3));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        unreachable!()
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    (world, chat)
+    let owner = start_change_owner(&mut world, 92, &[b'x'; 128], tasks::TemplateBudget::AsAllowed { cap: Some(250) });
+    (world, owner)
 }
 
 fn pair_producers(same_repository: bool, library_gate_latency: Option<Duration>) -> Pair {

@@ -197,10 +197,29 @@ pub(super) fn direct_method(mut world: World, coordinator: &[u8]) -> World {
     )
 }
 
-pub(crate) fn method(world: World) -> World {
-    let mut world = world;
+pub(super) fn report_way() -> String {
+    let method = core::str::from_utf8(SCRIPTED_GOAL).expect("goal way is text");
+    let method = method.replace("delegates = { change = {} }", "delegates = { change = {}, report = {} }");
+    format!("{method}\n[tasks.report]\nexecutor = {{ agent = 'coordinator' }}\n")
+}
+
+pub(super) fn method_with_report(mut world: World) -> World {
     method_room(&mut world);
-    starting::method_world(world, SCRIPTED_FILES)
+    let method = report_way();
+    let mut files = SCRIPTED_FILES.to_vec();
+    files[1].1 = method.as_bytes();
+    starting::method_world(world, &files)
+}
+
+pub(crate) fn method(world: World) -> World {
+    method_with_files(world, &[])
+}
+
+pub(super) fn method_with_files(mut world: World, extra: &[(&[u8], &[u8])]) -> World {
+    method_room(&mut world);
+    let mut files = SCRIPTED_FILES.to_vec();
+    files.extend_from_slice(extra);
+    starting::method_world(world, &files)
 }
 
 pub(crate) fn repository_method(mut world: World) -> World {

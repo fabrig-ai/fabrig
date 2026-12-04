@@ -23,10 +23,16 @@ fn world_with(across: bool) -> World {
 }
 
 fn world_with_inbox(across: bool, inbox_bytes: Option<u32>) -> World {
-    world_with_limits(across, inbox_bytes, None, 1)
+    world_with_limits(across, inbox_bytes, None, 1, false)
 }
 
-fn world_with_limits(across: bool, inbox_bytes: Option<u32>, spec_bytes: Option<u32>, dependencies: u32) -> World {
+fn world_with_limits(
+    across: bool,
+    inbox_bytes: Option<u32>,
+    spec_bytes: Option<u32>,
+    dependencies: u32,
+    report: bool,
+) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -40,11 +46,11 @@ fn world_with_limits(across: bool, inbox_bytes: Option<u32>, spec_bytes: Option<
             spec_bytes,
             slots: Some(WORKER_SLOTS),
             result_bytes: Some(RESULT_BYTES),
+            tasks_batch: Some(2),
+            tasks_dependencies: Some(dependencies),
             ..StoryLimits::default()
         }),
     );
-    world.env.limits.tasks.batch = 2;
-    world.env.limits.tasks.dependencies = dependencies;
     let segments = [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"].map(Box::from);
     world = world.with_landing_deployment(Box::new([
         engine::LandingRule {
@@ -76,7 +82,13 @@ fn world_with_limits(across: bool, inbox_bytes: Option<u32>, spec_bytes: Option<
             approvals: Box::new([]),
         },
     ]));
-    let mut world = if across { goal_branch::repository_method(world) } else { goal_branch::method(world) };
+    let mut world = if across {
+        goal_branch::repository_method(world)
+    } else if report {
+        goal_branch::method_with_report(world)
+    } else {
+        goal_branch::method(world)
+    };
     world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
     world
 }
@@ -213,6 +225,10 @@ fn assert_landed_tree(world: &World, main: u64, tip: u64, c2_head: u64, c3_head:
 
 pub(super) fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
     goal_world_in(world())
+}
+
+pub(super) fn goal_world_with_report() -> (World, engine::Assignment, Box<[u8]>, u64) {
+    goal_world_in(world_with_limits(false, None, None, 1, true))
 }
 
 fn goal_world_in(mut world: World) -> (World, engine::Assignment, Box<[u8]>, u64) {
@@ -371,15 +387,15 @@ fn landed(world: &mut World, task: u64) {
 }
 
 pub(super) fn stop(world: &mut World, goal: &engine::Assignment) {
+    stop_task(world, goal.task);
+}
+
+pub(super) fn stop_task(world: &mut World, task: u64) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Project(1),
-                jig_domain_contract::ops::Op::Cancel {
-                    task: goal.task,
-                    reason: b"Story observed".as_slice().into(),
-                    grace: None,
-                },
+                jig_domain_contract::ops::Op::Cancel { task, reason: b"Story observed".as_slice().into(), grace: None },
             );
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
@@ -407,11 +423,11 @@ pub(super) fn stop(world: &mut World, goal: &engine::Assignment) {
     }
     for _ in 0..STEPS {
         world.tick();
-        if ended(world, goal.task) {
+        if ended(world, task) {
             break;
         }
     }
-    assert!(ended(world, goal.task), "story's goal cancelled");
+    assert!(ended(world, task), "story's root cancelled");
     world.close();
 }
 
@@ -449,7 +465,7 @@ fn amend_words(world: &mut World, goal: &engine::Assignment, change: u64, words:
 
 #[test]
 fn an_early_producers_start_lines_keep_dependency_order_and_survive_amendment_and_resume() {
-    let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, None, 2));
+    let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, None, 2, false));
     let first = make(&mut world, &goal, b"First prerequisite", &[]);
     let upstream = questions::next_producer(&mut world, first);
     let (first_head, _) = checked_push(&mut world, &upstream, base, b"first");
@@ -493,7 +509,7 @@ waits for CI and merges it. Finish with your change once it is done; only the ch
 fn a_tight_early_producer_spec_drops_scope_before_cutting_start_lines() {
     const SPEC_BYTES: u32 = 1024; // Room for a long change and the goal's own spec.
     for cut in [false, true] {
-        let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, Some(SPEC_BYTES), 1));
+        let (mut world, goal, _, base) = goal_world_in(world_with_limits(false, None, Some(SPEC_BYTES), 1, false));
         let dependency = make(&mut world, &goal, b"Prerequisite", &[]);
         let upstream = questions::next_producer(&mut world, dependency);
         let head = push(&mut world, &upstream, base, b"prerequisite");

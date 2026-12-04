@@ -64,14 +64,28 @@ pub(super) fn pushed_path_change_with_base_edit(
 }
 
 pub(super) fn pushed_path_change_as(
-    mut world: World,
+    world: World,
     landing: &[u8],
     edits: &[(&[u8], &[u8])],
     base_edit: Option<&[u8]>,
     pull_author: Option<u64>,
 ) -> (World, u64, u64, u64) {
-    world.adopt();
-    pushed_path_change_as_after_adoption(world, landing, edits, base_edit, pull_author)
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    let kind = if landing == b"main" { ChangeOwner::Untracked } else { ChangeOwner::BranchChanges };
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, kind, false, bound);
+    world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
+    let owner = start_change_owner(&mut world, 92, &[b'x'; 128], tasks::TemplateBudget::AsAllowed { cap: Some(100) });
+    let engine::CallAnswer::Delegated(made) = change_tool::change(&mut world, &owner, 93, None, b"Small fix") else {
+        panic!("change delegated")
+    };
+    let task = made[0].task;
+    let producer = super::reviews::next_assignment(&mut world, 1);
+    let start = goal_branch::branch_tip(&mut world, landing);
+    let (mut world, task, head, base, result) =
+        pushed_path_result(world, task, &producer, Some(&owner), start, landing, edits, base_edit, pull_author);
+    world.send(result);
+    (world, task, head, base)
 }
 
 pub(super) fn pushed_path_change_after_adoption(
@@ -137,20 +151,38 @@ pub(super) fn pushed_path_change_before_result(
     };
     let task = made[0].task;
     let producer = super::reviews::next_assignment(&mut world, 1);
+    pushed_path_result(world, task, &producer, None, start, landing, edits, base_edit, pull_author)
+}
+
+#[expect(clippy::too_many_arguments, reason = "the fixture separates the two tips, edits and optional competing pull")]
+fn pushed_path_result(
+    mut world: World,
+    task: u64,
+    producer: &engine::Assignment,
+    owner: Option<&engine::Assignment>,
+    start: u64,
+    landing: &[u8],
+    edits: &[(&[u8], &[u8])],
+    base_edit: Option<&[u8]>,
+    pull_author: Option<u64>,
+) -> (World, u64, u64, u64, engine::Event) {
     assert_eq!(live_task(&world, producer.task).requester, tasks::Party::Task(task));
     let branch = change_row(&world, task).branch.clone();
-    assert_eq!(
-        world.external(2, raw::Op::Git(raw::Git::Create { branch: branch.clone(), commit: start })),
-        raw::Answer::Branch(raw::Created::Created)
-    );
+    assert_eq!(change_row(&world, task).base.as_ref(), landing, "change follows its landing recipe");
     let mut head = start;
     for (path, content) in edits {
-        head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", &branch, path, content, 2)
-            .expect("producer pushed");
+        head = world.worker_commit(head, path, content);
     }
+    world.run_push(producer, &branch, head, 2);
     let base = if let Some(path) = base_edit {
-        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", landing, path, b"base moved", 1)
-            .expect("main advanced after the producer pushed")
+        if let Some(owner) = owner.filter(|_| landing != b"main") {
+            let base = world.worker_commit(start, path, b"base moved");
+            world.run_push(owner, landing, base, 2);
+            base
+        } else {
+            fake::advance(&mut world.fake, &world.fake_env, b"org/repo", landing, path, b"base moved", 1)
+                .expect("main advanced after the producer pushed")
+        }
     } else {
         start
     };

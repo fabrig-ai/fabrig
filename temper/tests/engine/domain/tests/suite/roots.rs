@@ -18,6 +18,8 @@ const FORGE: u16 = 1;
 const BOUND: usize = 256;
 const SPEND: u64 = 190_000;
 const CHATS: [u32; 2] = [1, 5];
+const TRIAGER: u32 = 14;
+const IMPLEMENTER: u32 = 2;
 const WORDS: &[u8] = b"Read the examples";
 const STARTS: &str = "change, goal, milestone";
 
@@ -27,7 +29,7 @@ fn defaults() -> core::settings::Defaults {
     // Expose the two raw tools to the tested callers, including Ask temper's charter.
     let tools = families.delegate.0 | families.propose.0;
     for charter in &mut defaults.charters {
-        if [1, 11].contains(&charter.number) {
+        if [11, TRIAGER, 17].contains(&charter.number) {
             charter.policy.tools.0 |= tools;
         }
     }
@@ -97,6 +99,7 @@ fn chat(world: &World, defaults: &core::settings::Defaults, template_number: u32
 
 fn leaf(world: &World) -> people::Member {
     let mut member = member(world.chat(PROJECT, WORDS));
+    member.executor = people::TaskExecutor::Agent { charter: IMPLEMENTER };
     member.flags = people::Flags::PLAIN;
     member.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     member.authority.tools = 0;
@@ -148,7 +151,7 @@ fn a_party_batch_cannot_make_or_propose_a_root_of_work() {
     change.executor = people::TaskExecutor::Procedure { connector: FORGE, code: CHANGE_CODE };
     let mut delegating = leaf(&world);
     delegating.authority.delegation =
-        people::Delegation { kinds: Box::new([people::Executor::Charter(1)]), tasks: 1, depth: 1 };
+        people::Delegation { kinds: Box::new([people::Executor::Charter(IMPLEMENTER)]), tasks: 1, depth: 1 };
     let before = tasks_made(&world);
     for (key, root) in [(91, tracked), (93, gathering), (95, change), (97, delegating)] {
         let create = Op::Create { batch: Batch::People(Box::new([root.clone()])) };
@@ -171,7 +174,7 @@ fn a_party_batch_cannot_make_or_propose_a_root_of_work() {
 fn a_party_can_still_make_chats_a_standing_role_a_need_and_a_leaf() {
     let defaults = defaults();
     let mut world = signed_world(&defaults);
-    let role = member(world.standing(PROJECT, 1, SPEND, b"Watch the project"));
+    let role = member(world.standing(PROJECT, TRIAGER, SPEND, b"Watch the project"));
     for (key, member) in [
         (91, chat(&world, &defaults, 1)),
         (92, chat(&world, &defaults, 5)),
@@ -181,7 +184,9 @@ fn a_party_can_still_make_chats_a_standing_role_a_need_and_a_leaf() {
     ] {
         let flags = member.flags;
         let reply = client_act(&mut world, key, Op::Create { batch: Batch::People(Box::new([member])) });
-        let people::Reply::Outcome(people::Outcome::Created { first, last, .. }) = reply else { panic!("{reply:?}") };
+        let people::Reply::Outcome(people::Outcome::Created { first, last, .. }) = reply else {
+            panic!("creation {key}: {reply:?}")
+        };
         assert_eq!(first, last);
         let row = live_task(&world, first);
         assert_eq!(row.flags.conversation, flags.conversation);
@@ -193,6 +198,7 @@ fn a_party_can_still_make_chats_a_standing_role_a_need_and_a_leaf() {
 
 fn raw_leaf() -> engine::Delegate {
     let mut member = report_delegate(WORDS, Box::new([]));
+    member.executor = tasks::Executor::Agent { charter: IMPLEMENTER };
     member.authority.tools = tasks::Tools(0);
     member
 }
@@ -308,7 +314,7 @@ fn a_started_chats_charter_recipe_is_not_work() {
 fn a_roles_raw_batch_and_start_refusals_name_its_granted_ways() {
     let mut world = signed_world(&defaults());
     worker(&mut world);
-    let role = world.standing(PROJECT, 1, SPEND, b"Watch the project\n\nWays: change, milestone\n");
+    let role = world.standing(PROJECT, TRIAGER, SPEND, b"Watch the project\n\nWays: change, milestone\n");
     let run = assigned_chat(&mut world, 90, role);
     for (call, name, tool) in [(91, "delegate", delegate(raw_change())), (92, "propose", propose(raw_change()))] {
         check_error(

@@ -13,7 +13,20 @@ const TIMER_DELAY: Duration = Duration::from_secs(60);
 
 #[test]
 fn a_stock_coordinator_defers_only_a_question_it_holds() {
-    let (mut world, coordinator, _) = goal_branch::running_stock_goal();
+    let (mut world, coordinator, _) = goal_branch::running_stock_goal_after(|world| {
+        goal_branch::method_room(world);
+        let method = goal_branch::report_way();
+        temper_engine_domain_world::starting::publish(
+            world,
+            &[
+                (b".temper/ways.toml", b"offer = ['goal']\n"),
+                (b".temper/ways/goal.toml", method.as_bytes()),
+                goal_branch::COORDINATOR,
+                goal_branch::BUILDER,
+            ],
+            false,
+        );
+    });
     assert_eq!(coordinator.charter, 5);
     let (asker, peer) = delegates(&mut world, &coordinator);
     let held = ask(&mut world, &asker, coordinator.task, 103);
@@ -304,8 +317,18 @@ fn project_waits(world: &mut World, project: u32, task: u64, object: &WaitObject
 }
 
 fn delegates(world: &mut World, coordinator: &engine::Assignment) -> (engine::Assignment, engine::Assignment) {
+    let core = jig_domain_core::test_access::core(world.root.test_engine());
+    let work = core.work(coordinator.task).expect("goal recipes");
+    let recipe = work.named(b"report").expect("report recipe");
     let batch = [b"Check the measurements".as_slice(), b"Prepare a report"].map(|words| {
         let mut delegate = report_delegate(words, Box::new([]));
+        delegate.executor = tasks::Executor::Agent { charter: coordinator.charter };
+        delegate.recipe = Some(recipe.name.clone());
+        delegate.charter = recipe.charter_ref(&work.name);
+        delegate.contract = recipe.template.contract.clone();
+        delegate.flags = recipe.template.flags;
+        delegate.label = recipe.template.label;
+        delegate.wake = recipe.template.wake;
         delegate.authority = live_task(world, coordinator.task).authority.clone();
         delegate.authority.budget.spend = 10_000;
         delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };

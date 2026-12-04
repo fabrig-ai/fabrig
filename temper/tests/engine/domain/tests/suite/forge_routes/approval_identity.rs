@@ -3,7 +3,7 @@ use super::*;
 use jig_domain_core::settings as s;
 use jig_domain_core::test_access;
 use temper_engine_domain_forge::settings;
-use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds};
+use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds, starting};
 
 const ASK_CHARTER: u32 = 11;
 
@@ -161,7 +161,8 @@ fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assi
         panic!("chat")
     };
     batch[0].executor = people::TaskExecutor::Agent { charter };
-    batch[0].flags.conversation = false;
+    batch[0].flags.ended_by = people::EndedBy::Result;
+    batch[0].budget = people::Budget::AsAllowed { cap: None };
     let run = assigned_chat(
         world,
         key,
@@ -171,11 +172,14 @@ fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assi
         ),
     );
     assert_eq!(run.charter, charter);
-    let mut charter = defaults().charters[0].clone();
+    let mut charter = defaults().charters.into_vec().into_iter().find(|row| row.number == 2).expect("implementer");
     charter.policy.instructions = b"Keep reports short.".as_slice().into();
     let items: Box<[s::Item]> = Box::new([
         kinds::item(1, 0, 1, &approval_rule(role, 1)),
-        s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Charter(Box::new(charter))) },
+        s::Item {
+            setting: s::Setting::Charter(charter.number),
+            edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),
+        },
     ]);
     let event = world.protocol.call(Token::new(7), run.task, run.attempt, u64::from(key), engine::Call {
         completion: 1, position: 1, tool: engine::Tool::ProposeSettings { more: false,
@@ -1363,6 +1367,22 @@ fn decide_proposal(world: &mut World, key: u8, charter: u32) {
     );
     world.send(event);
     settle(world);
+    if super::landing::task_row(world, run.task).is_some_and(|row| !matches!(row.phase, tasks::Phase::Ended(_))) {
+        // A conversation stays open after its report. Close it before testing the change's worker slots.
+        super::landing::wakes::cancel(world, key + 40, run.task);
+        if let Some(active) = world.assigned.iter().rev().find(|active| active.task == run.task) {
+            let terminal = world.protocol.answer(
+                Token::new(7),
+                active.task,
+                active.attempt,
+                0,
+                tasks::End::Parked,
+                engine::Parts::none(),
+            );
+            world.send(terminal);
+        }
+        settle(world);
+    }
 }
 
 fn collaborator_roles(world: &World) -> std::collections::BTreeMap<u64, people::Role> {
@@ -1514,12 +1534,13 @@ fn promoting_a_seeded_maintainer_makes_owner_approval_and_sign_off_possible() {
 }
 
 pub(super) fn stock_waiting_change(world: &mut World) -> u64 {
-    let ask = world.chat(1, b"Make a small fix.");
-    let chat = assigned_chat(world, 106, ask);
     let index = world.assigned.len();
-    assert!(matches!(change_tool::change(world, &chat, 3, None, b"Small fix"), engine::CallAnswer::Delegated(_)));
-    let producer = reviews::next_assignment(world, index);
-    let tasks::Party::Task(change) = live_task(world, producer.task).requester else { panic!("change") };
+    let mut call = starting::call(Some(b"change"));
+    call.words = b"Small fix".as_slice().into();
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: None });
+    let change = starting::task(world, 106, call, b"change");
+    let producer = super::questions::next_producer(world, change);
+    assert_eq!(live_task(world, producer.task).requester, tasks::Party::Task(change));
     let branch = light_rules::change_row(world, change).branch.clone();
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     stock_produce(world, &producer, &branch);

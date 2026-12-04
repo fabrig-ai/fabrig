@@ -11,6 +11,14 @@ fn goal_world_with(limits: &StoryLimits) -> (World, engine::Assignment, Box<[u8]
 }
 
 fn goal_world_with_gate(limits: &StoryLimits, gate: Gate) -> (World, engine::Assignment, Box<[u8]>) {
+    goal_world_with_files(limits, gate, &[])
+}
+
+fn goal_world_with_files(
+    limits: &StoryLimits,
+    gate: Gate,
+    files: &[(&[u8], &[u8])],
+) -> (World, engine::Assignment, Box<[u8]>) {
     let mut world =
         World::configured_limits(true, true, false, 1000, gate, None, goal_branch::with_goals(limits.clone()));
     if gate.agent {
@@ -18,7 +26,7 @@ fn goal_world_with_gate(limits: &StoryLimits, gate: Gate) -> (World, engine::Ass
         let client = world.env.limits.forge.client;
         world = world.with_forge_client(client);
     }
-    let mut world = goal_branch::method(world);
+    let mut world = goal_branch::method_with_files(world, files);
     super::goal_landing::project_plan(&mut world);
     let mut hello = hello_prepare(limits.slots.unwrap_or(3));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
@@ -109,7 +117,7 @@ fn a_delivered_review_repair_is_reviewed_again_after_a_goal_train_advances_its_b
 
 fn main_producer(world: &mut World, goal: &engine::Assignment, call: u64, file: &[u8]) -> (u64, engine::Assignment) {
     let assigned = world.assigned.len();
-    let answer = goal_landing::mine(world, goal, call, br#"{"words":"Independent main change","landing":"main"}"#);
+    let answer = goal_landing::mine(world, goal, call, br#"{"words":"Independent main change"}"#);
     let Some(engine::CallAnswer::Delegated(made)) = answer else {
         panic!("main change: {answer:?}; errors {:?}", world.call_errors)
     };
@@ -121,33 +129,48 @@ fn main_producer(world: &mut World, goal: &engine::Assignment, call: u64, file: 
     (made[0].task, producer)
 }
 
+#[expect(clippy::too_many_lines, reason = "the fixture keeps both trains in view across the dependency cut")]
 pub(crate) fn dependency_across_trains() -> (World, u64, u64, u64) {
-    let (mut world, goal, branch) = goal_world_with(&StoryLimits {
-        turn: true,
-        batch: Some(3),
-        slots: Some(4),
-        tasks: Some(12),
-        spec_bytes: Some(2048),
-        inbox_messages: Some(16),
-        ..StoryLimits::default()
-    });
-    world.manual_prepare_jobs();
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        panic!("chat")
-    };
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(200) };
-    let chat = assigned_chat(
-        &mut world,
-        93,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    use temper_engine_domain_world::starting;
+    const FILES: &[(&[u8], &[u8])] = &[
+        (b".temper/ways.toml", b"offer = ['goal', 'coordinate-main']\n[defaults]\nquestions = 'up'\n"),
+        (
+            b".temper/ways/coordinate-main.toml",
+            br"headline = 'Coordinate main changes'
+start = 'coordinator'
+[tasks.coordinator]
+executor = { agent = 'coordinator' }
+delegates = { change = {} }
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+gates = []
+landing = { ci = false, up_to_date = false }
+[tasks.build]
+executor = { agent = 'builder' }
+contract = 'change'
+",
         ),
+    ];
+    let (mut world, goal, branch) = goal_world_with_files(
+        &StoryLimits {
+            turn: true,
+            batch: Some(3),
+            slots: Some(4),
+            tasks: Some(12),
+            spec_bytes: Some(2048),
+            inbox_messages: Some(16),
+            ..StoryLimits::default()
+        },
+        Gate::default(),
+        FILES,
     );
+    world.manual_prepare_jobs();
+    let mut call = starting::call(Some(b"coordinate-main"));
+    call.values.budget = Some(tasks::TemplateBudget::AsAllowed { cap: Some(200) });
+    let coordinator = starting::task(&mut world, 93, call, b"coordinate-main");
+    let chat = starting::assigned(&mut world, coordinator);
     let (upstream, producer_upstream) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 101, b"upstream");
     let (dependent, producer_dependent) = main_producer(&mut world, &chat, 102, b"dependent");
     world.send(engine::Event::Party(engine::PartyInput::Act {
@@ -201,7 +224,12 @@ pub(crate) fn dependency_across_trains() -> (World, u64, u64, u64) {
             break;
         }
     }
-    assert_eq!(landing_rows(&world).len(), 2);
+    assert_eq!(
+        landing_rows(&world).len(),
+        2,
+        "change states: {:?}",
+        [upstream, dependent, other].map(|task| goal_landing::row(&world, task).change.state)
+    );
     assert_eq!(live_task(&world, dependent).waiting_on.as_ref(), [upstream]);
     assert_eq!(world.root.forge().landing_of(dependent), None);
     (world, upstream, dependent, other)

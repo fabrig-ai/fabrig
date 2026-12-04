@@ -14,28 +14,14 @@ fn chat_world(turn: bool, options: Tier) -> (World, engine::Assignment) {
     start_chat(tier_runs::world(turn, options))
 }
 
-fn start_chat(mut world: World) -> (World, engine::Assignment) {
-    world.adopt();
+fn start_chat(world: World) -> (World, engine::Assignment) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let intent = adoption_chat(&world);
-    let project = intent.project();
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-        intent.ops.into_boxed().into_iter().next()
-    else {
-        unreachable!()
-    };
-    // One chat funds four producers while their landed changes remain live.
-    batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let chat = assigned_chat(
-        &mut world,
-        92,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-        ),
-    );
-    (world, chat)
+    // The coordinator funds four producers while their landed changes remain live.
+    let owner = start_change_owner(&mut world, 92, &[b'x'; 128], tasks::TemplateBudget::AsAllowed { cap: Some(400) });
+    (world, owner)
 }
 
 pub(super) fn baseline(world: &mut World) {
@@ -568,46 +554,28 @@ fn a_cleared_by_turn_result_names_its_tier_run() {
 
 #[test]
 fn a_change_into_a_goals_unfollowed_branch_ends_at_landed() {
-    const BASE: &[u8] = b"temper/1/g1";
-    let (mut world, chat) = chat_world(false, Tier::default());
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    let world = tier_runs::world(false, Tier::default());
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::BranchChanges, false, bound);
+    world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
+    let main = world.main_tip();
+    let goal = start_change_owner(&mut world, 92, b"Make a small fix on my branch", tasks::TemplateBudget::Amount(400));
+    let branch = goal_branch::goal_branch(goal.task);
+    assert!(goal_branch::forge_hold(&world, &branch).is_some());
     baseline(&mut world);
-    world.external(1, raw::Op::Git(raw::Git::Create { branch: BASE.into(), commit: 1 }));
-    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Small fix", Box::new([]));
-    delegate.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
-    delegate.contract = tasks::Contract::Change { connector: 0, kind: 1, words: 256, choices: Box::new([]) };
-    delegate.authority = task(&world, chat.task).authority.clone();
-    delegate.authority.delegation.depth = delegate.authority.delegation.depth.saturating_sub(1);
-    delegate.authority.delegation.tasks = 6;
-    delegate.authority.budget.spend = 40;
-    delegate.spec.parameters = Box::new([
-        tasks::Parameter::Resource {
-            name: 1,
-            connector: 0,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-        },
-        tasks::Parameter::Bytes { name: 2, value: BASE.into() },
-    ]);
-    let before = world.answers.len();
-    let event = world.protocol.call(
-        Token::new(7),
-        chat.task,
-        chat.attempt,
-        93,
-        engine::Call { completion: 93, position: 1, tool: engine::Tool::Delegate { batch: Box::new([delegate]) } },
-    );
-    world.send(event);
-    until(&mut world, LANDING_TICKS, "change delegated into goal branch", |world| world.answers.len() > before);
-    let answer = world.answers[before].clone();
-    let number = produce_delegated(&mut world, answer, BASE, b"file", b"goal edit");
+    let answer = change_tool::change(&mut world, &goal, 93, None, b"Small fix");
+    let number = produce_delegated(&mut world, answer, &branch, b"file", b"goal edit");
     until(&mut world, LANDING_TICKS, "unfollowed change done", |world| {
         matches!(task(world, number).phase, tasks::Phase::Ended(_))
     });
     assert_eq!(panel(&mut world, number), forge_top::PanelStep::Landed { merge: merge(&world, number) });
     let words = result(&world, number);
-    assert!(words.contains("merged into temper/1/g1 as"), "{words}");
+    let destination = format!("merged into {} as", std::str::from_utf8(&branch).expect("goal branch name"));
+    assert!(words.contains(&destination), "{words}");
     assert!(!words.contains("Cleared by"), "unfollowed branch keeps its landed result");
-    assert_eq!(world.fake.branch(b"org/repo", b"main"), Some(1));
-    let goal = world.fake.branch(b"org/repo", BASE).expect("goal tip");
+    assert_eq!(world.fake.branch(b"org/repo", b"main"), Some(main));
+    let goal = world.fake.branch(b"org/repo", &branch).expect("goal tip");
     assert_eq!(translate::commit(goal), merge(&world, number));
     assert_eq!(tier(&world).record.sequence, 1);
     assert!(tier(&world).record.run.is_none());
@@ -649,9 +617,16 @@ fn execution_words(world: &World, number: u64) -> &str {
     std::str::from_utf8(&task(world, number).spec.words).expect("execution words")
 }
 
+fn task_show_world() -> World {
+    let mut world = task_show::world();
+    let key = Key::Forge(forge_top::Key::Tier { repository: forge_world::REPO, tier: b"slow".as_slice().into() });
+    until(&mut world, LANDING_TICKS, "tier scheduling opened", |world| world.store.rows.contains_key(&key));
+    world
+}
+
 #[test]
 fn a_running_tier_task_keeps_the_forge_link_through_completion_and_restart() {
-    let (mut world, _) = start_chat(task_show::world());
+    let mut world = task_show_world();
     until(&mut world, LANDING_TICKS, "forge link projected while running", |world| {
         tier(world).task.is_some_and(|number| execution_words(world, number).contains("forge run "))
             && restart_cut(world)
@@ -683,7 +658,7 @@ fn a_running_tier_task_keeps_the_forge_link_through_completion_and_restart() {
 
 #[test]
 fn a_cancelled_tier_task_restarts_with_its_next_number_and_branch() {
-    let (mut world, _) = start_chat(task_show::world());
+    let mut world = task_show_world();
     until(&mut world, LANDING_TICKS, "baseline running", |world| {
         tier(world).task.is_some_and(|number| execution_words(world, number).contains("forge run "))
             && restart_cut(world)
@@ -1076,9 +1051,9 @@ fn any_task_reads_a_logged_landings_red_tests_and_many_report_names() {
 
 #[test]
 fn task_show_keeps_the_clearing_run() {
-    let (mut world, chat) = start_chat(task_show::world());
-    baseline(&mut world);
-    let number = produce(&mut world, &chat, 93, b"file", b"small fix");
+    let mut world = task_show::world();
+    let (_, admitted) = task_show::start_change(&mut world, b"Small fix");
+    let number = produce_delegated(&mut world, admitted, b"main", b"file", b"small fix");
     cleared(&mut world, number);
     assert_eq!(number, 3);
     let kept = result(&world, number).to_owned();

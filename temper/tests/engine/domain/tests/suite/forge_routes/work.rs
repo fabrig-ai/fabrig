@@ -1139,5 +1139,6 @@ pub(super) use use_tools::milestone_goal_with_relay;
 
 #[path = "work/copies.rs"]
 mod copies;
+pub(super) use copies::accepted_goal;
 pub(super) use copies::offer_for_test;
 pub(crate) use copies::{seeded_copy_accepts, seeded_multiple_exits};

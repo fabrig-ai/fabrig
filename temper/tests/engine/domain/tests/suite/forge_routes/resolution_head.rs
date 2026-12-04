@@ -43,7 +43,7 @@ fn moved_head(conflict: bool) {
     // 100 ms ticks, rather than the fixture's sub-tick 10 ms retry cadence.
     let retry = tasks::Retry { retries: 1, base: Duration::from_secs(5), max: Duration::from_secs(5) };
     let configured = super::merge_job::world(false, true, true).with_transient_retry(retry);
-    let (mut world, change, head, base) = pushed_change_in(configured, true, b"temper/goal");
+    let (mut world, change, head, base) = pushed_change_in(configured, true, b"temper/1/g1");
     let job = next_job(&mut world, change, false);
     find_spec(&job);
     finish_job(&mut world, &job, NONE);

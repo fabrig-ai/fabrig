@@ -407,6 +407,7 @@ pub struct StoryLimits {
     pub authority_batch: Option<u32>,
     pub authority_segments: Option<u32>,
     pub tasks_batch: Option<u32>,
+    pub tasks_dependencies: Option<u32>,
     pub task_delegates: Option<u32>,
     pub tree_tasks: Option<u32>,
     pub inbox_messages: Option<u32>,
@@ -1411,6 +1412,9 @@ impl World {
             }
             if let Some(batch) = tasks_batch {
                 limits.tasks.batch = batch;
+            }
+            if let Some(dependencies) = timing.tasks_dependencies {
+                limits.tasks.dependencies = dependencies;
             }
             if let Some(bytes) = result_bytes {
                 // A task row owns three result texts and its inbox beside the fixture's carrier.
@@ -4850,7 +4854,9 @@ contract = 'change'
 pub enum ChangeOwner {
     Untracked,
     Branch,
+    BranchChanges,
     Goal,
+    GoalWithReport,
     NestedGoals,
     NestedCoordinators,
 }
@@ -4871,8 +4877,14 @@ pub fn change_method_with(
     extra_files: &[(&[u8], &[u8])],
 ) -> World {
     assert_eq!(world.env.now, Time::ZERO, "install a fixture way before startup");
+    if matches!(owner, ChangeOwner::BranchChanges) {
+        world = world.with_goal_closer();
+    }
     let defaults = &mut world.restart_config.core.defaults;
-    let coordinator = defaults.charters.iter_mut().find(|row| row.number == 1).expect("scripted coordinator");
+    // Scripted worlds have a dedicated coordinator; a stock-policy world
+    // uses its chat charter's settings for the coordinator's project charter.
+    let coordinator =
+        defaults.charters.iter_mut().find(|row| matches!(row.number, 1 | 17)).expect("coordinator settings");
     let settings = coordinator.name.get_or_insert_with(|| b"fixture-owner".as_slice().into()).clone();
     let producer = defaults.charters.iter_mut().find(|row| row.number == 2).expect("scripted producer");
     let producer = producer.name.get_or_insert_with(|| b"fixture-producer".as_slice().into());
@@ -4899,14 +4911,22 @@ pub fn change_method_with(
     }
     world.root = engine::Domain::new(crate::oracle::config::copy(&world.restart_config), &world.env.limits)
         .expect("change method configuration");
+    let change = if matches!(owner, ChangeOwner::BranchChanges) {
+        std::borrow::Cow::Owned(CHANGE_RECIPE.replace("into = 'base'", "into = 'parent'"))
+    } else {
+        std::borrow::Cow::Borrowed(CHANGE_RECIPE)
+    };
     let owner = match owner {
         ChangeOwner::Untracked => {
             "delegates = { change = {}, report = {} }\n[tasks.report]\nexecutor = { agent = 'fixture-owner' }\n"
         }
-        ChangeOwner::Branch => {
+        ChangeOwner::Branch | ChangeOwner::BranchChanges => {
             "holds = ['branch']\nlands = 'whole'\ninto = 'base'\ntracked = true\ndelegates = { change = {} }\n"
         }
         ChangeOwner::Goal => "tracked = true\npriority = 3\ndelegates = { change = {} }\n",
+        ChangeOwner::GoalWithReport => {
+            "tracked = true\npriority = 3\ndelegates = { change = {}, report = {} }\n[tasks.report]\nexecutor = { agent = 'fixture-owner' }\n"
+        }
         ChangeOwner::NestedGoals => {
             "tracked = true\npriority = 3\ndelegates = { goal = {} }\n[tasks.goal]\nexecutor = { agent = 'fixture-owner' }\ntracked = true\npriority = 3\ndelegates = { change = {} }\n"
         }
@@ -4915,7 +4935,7 @@ pub fn change_method_with(
         }
     };
     let method = format!(
-        "headline = 'Coordinate a fix'\nstart = 'coordinate'\n[tasks.coordinate]\nexecutor = {{ agent = 'fixture-owner' }}\n{owner}{CHANGE_RECIPE}"
+        "headline = 'Coordinate a fix'\nstart = 'coordinate'\n[tasks.coordinate]\nexecutor = {{ agent = 'fixture-owner' }}\n{owner}{change}"
     );
     let mut files: Vec<(&[u8], &[u8])> = vec![
         (b".temper/ways.toml", b"offer = ['coordinate']\n"),

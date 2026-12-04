@@ -2527,42 +2527,12 @@ fn a_review_without_charter_authority_holds_naming_the_missing_executor() {
 }
 
 fn concurrent_change(world: &mut World, key: u8, words: &[u8]) -> u64 {
-    let ask = adoption_chat(world);
-    let before = world.assigned.len();
-    let earlier: Vec<_> = world.assigned.iter().map(|run| run.task).collect();
-    let _first = assigned_chat(world, key, ask);
-    let chat = (0..MAX_TICKS)
-        .find_map(|_| {
-            let chat = world
-                .assigned
-                .iter()
-                .skip(before)
-                .find(|run| {
-                    matches!(live_task(world, run.task).requester, tasks::Party::Person(_))
-                        && !earlier.contains(&run.task)
-                })
-                .cloned();
-            if chat.is_none() {
-                world.tick();
-            }
-            chat
-        })
-        .unwrap_or_else(|| {
-            panic!(
-                "chat {key}: earlier {earlier:?}, assigned {:?}, live {:?}",
-                world.assigned.iter().map(|run| run.task).collect::<Vec<_>>(),
-                world
-                    .store
-                    .rows
-                    .values()
-                    .filter_map(|record| match record {
-                        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) =>
-                            Some((row.number, row.requester, row.executor(), row.flags, &row.phase)),
-                        _ => None,
-                    })
-                    .collect::<Vec<_>>()
-            )
-        });
+    let chat = temper_engine_domain_world::forge_routes::start_change_owner(
+        world,
+        key,
+        &[b'x'; 128],
+        tasks::TemplateBudget::AsAllowed { cap: Some(100) },
+    );
     let answer = super::change_tool::change(world, &chat, u64::from(key) + 100, None, words);
     let engine::CallAnswer::Delegated(made) = answer else { panic!("chat {key} change delegated: {answer:?}") };
     let task = made[0].task;
@@ -2588,10 +2558,11 @@ pub(super) fn producer_for(world: &mut World, change: u64) -> engine::Assignment
 }
 
 pub(crate) fn pending_large_with_alpha_and_beta(tasks: u32) -> (World, u64, u64, u64) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method};
     let mut documents = jig_protocol_config_fixtures::small().core.documents;
     documents.grants = 32;
     documents.text_bytes = 512;
-    let mut world = World::configured_limits(
+    let world = World::configured_limits(
         true,
         true,
         false,
@@ -2600,7 +2571,8 @@ pub(crate) fn pending_large_with_alpha_and_beta(tasks: u32) -> (World, u64, u64,
         Some(documents),
         StoryLimits { slots: Some(8), tasks: Some(tasks), forge_charter: Some(2), ..StoryLimits::default() },
     );
-    world.adopt();
+    let bound = world.env.limits.tasks.result_bytes;
+    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
     world.send(protocol::hello_slots(CHANNEL, 8, Box::new([])));
     let large = concurrent_change(&mut world, 101, b"Large change remains pending");
     let large_producer = producer_for(&mut world, large);
