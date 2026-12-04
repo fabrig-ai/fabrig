@@ -7,6 +7,7 @@ use std::{
     os::unix::{ffi::OsStrExt, fs::MetadataExt},
     path::Path,
 };
+use temper_client_shell_tui::limits::PASTE;
 pub(crate) mod terminal;
 /// Isolated terminal settings (client/drive.md, 5).
 pub(crate) fn environment(
@@ -74,13 +75,16 @@ pub(crate) fn key_bytes(key: &Key) -> Vec<u8> {
             bytes.extend_from_slice(character.to_string().as_bytes());
             bytes
         }
-        Key::Paste(text) => {
-            let mut bytes = b"\x1b[200~".to_vec();
-            bytes.extend_from_slice(text);
-            bytes.extend_from_slice(b"\x1b[201~");
-            bytes
-        }
+        Key::Paste(text) => bracketed(text),
+        Key::PasteTooLong => bracketed(&vec![b'x'; skein_lib::usize_of(PASTE) + 1]),
     }
+}
+
+fn bracketed(text: &[u8]) -> Vec<u8> {
+    let mut bytes = b"\x1b[200~".to_vec();
+    bytes.extend_from_slice(text);
+    bytes.extend_from_slice(b"\x1b[201~");
+    bytes
 }
 
 pub(crate) fn optional_file(path: &Path) -> io::Result<Option<File>> {
@@ -149,16 +153,32 @@ mod tests {
         ]);
     }
 
+    #[test]
+    fn refused_paste_walk_key_is_one_byte_past_the_terminal_bound() {
+        let bytes = key_bytes(&Key::PasteTooLong);
+        let past = PASTE + 1;
+        let payload = vec![b'x'; skein_lib::usize_of(past)].into_boxed_slice();
+        for (bound, key) in [(PASTE, Key::PasteTooLong), (past, Key::Paste(payload))] {
+            check_decoded_key(&bytes, bound, &key);
+        }
+    }
+
     fn check_key_bytes(cases: &[(Key, &[u8])]) {
         for (key, expected) in cases {
             let bytes = key_bytes(key);
             assert_eq!(bytes, *expected, "{key:?}");
-            let mut decoder = Decoder::new(100);
-            let mut keys = Queue::with_capacity(2);
-            decoder.read(&bytes, &mut keys);
-            assert_eq!(keys.pop().as_ref(), Some(key), "decoder sees {key:?}");
-            assert!(keys.is_empty());
+            check_decoded_key(&bytes, PASTE, key);
         }
+    }
+
+    fn check_decoded_key(bytes: &[u8], bound: u32, key: &Key) {
+        // One decoded key, with room for an unexpected extra one.
+        const KEY_ROOM: u32 = 2;
+        let mut decoder = Decoder::new(bound);
+        let mut keys = Queue::with_capacity(KEY_ROOM);
+        decoder.read(bytes, &mut keys);
+        assert_eq!(keys.pop().as_ref(), Some(key), "decoder sees {key:?}");
+        assert!(keys.is_empty());
     }
 
     #[test]

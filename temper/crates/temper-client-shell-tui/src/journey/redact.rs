@@ -63,6 +63,7 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
             let mut fields = match key {
                 Key::Paste(bytes) => vec![(bytes, Text)],
                 Key::Char(_)
+                | Key::PasteTooLong
                 | Key::Enter
                 | Key::Tab
                 | Key::BackTab

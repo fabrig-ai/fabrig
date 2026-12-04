@@ -239,20 +239,62 @@ fn unknown_and_overlong_sequences_are_dropped_whole() {
         }
     }
 }
-#[test]
-fn pastes_are_one_key_capped_at_a_character_boundary() {
-    let source = "\x1b[200~aé🙂z\x1b[201~q".as_bytes();
-    for (most, expected) in [(0, ""), (1, "a"), (2, "a"), (3, "aé"), (6, "aé"), (7, "aé🙂"), (8, "aé🙂z")] {
-        for split in 2..=source.len() {
-            let mut decoder = Decoder::new(most);
-            let mut keys = Queue::with_capacity(KEY_ROOM);
-            decoder.read(source.get(..split).expect("split in paste"), &mut keys);
-            decoder.read(source.get(split..).expect("split in paste"), &mut keys);
-            check(&mut keys, &[Key::Paste(bytes::copy_of(expected.as_bytes())), Key::Char('q')], source, split);
-        }
+// Eight payload bytes, for both the ASCII and mixed UTF-8 fixtures.
+const PASTE_BOUND: u32 = 8;
+const PASTE_START: &[u8] = b"\x1b[200~";
+const PASTE_END: &[u8] = b"\x1b[201~";
+
+fn check_paste_splits(payload: &[u8], after: &[u8], bound: u32, expected: &[Key]) {
+    let source = [PASTE_START, payload, PASTE_END, after].concat();
+    // As with other sequences, a read containing only ESC is Escape.
+    for split in 2..=source.len() {
+        let mut decoder = Decoder::new(bound);
+        let mut keys = Queue::with_capacity(KEY_ROOM);
+        decoder.read(source.get(..split).expect("split in paste input"), &mut keys);
+        decoder.read(source.get(split..).expect("split in paste input"), &mut keys);
+        check(&mut keys, expected, payload, split);
     }
-    let mut decoder = Decoder::new(KEY_ROOM);
-    let mut keys = Queue::with_capacity(KEY_ROOM);
-    decoder.read(b"\x1b[200~a\x1b[20x\x1b\x1b[201~", &mut keys);
-    check(&mut keys, &[Key::Paste(bytes::copy_of(b"a\x1b[20x\x1b"))], b"false ending", 0);
+}
+
+#[test]
+fn pastes_at_the_bound_keep_every_byte() {
+    const EMPTY_BOUND: u32 = 0;
+    for (bound, payload) in [(PASTE_BOUND, "aé🙂z".as_bytes()), (PASTE_BOUND, b"1234567\xc3"), (EMPTY_BOUND, b"")] {
+        check_paste_splits(payload, b"", bound, &[Key::Paste(bytes::copy_of(payload))]);
+    }
+}
+
+#[test]
+fn pastes_one_byte_past_the_bound_are_refused_whole() {
+    const EMPTY_BOUND: u32 = 0;
+    for (bound, payload) in [(PASTE_BOUND, b"123456789".as_slice()), (EMPTY_BOUND, b"x")] {
+        check_paste_splits(payload, b"", bound, &[Key::PasteTooLong]);
+    }
+}
+
+#[test]
+fn a_thousand_byte_paste_keeps_breaks_and_multibyte_text() {
+    const READ_BOUND: u32 = 4_096;
+    // Each copy is ten bytes, making the payload 1,000 bytes.
+    const COPIES: usize = 100;
+    let payload = "a\r\né🙂z".as_bytes().repeat(COPIES);
+    check_paste_splits(&payload, b"", READ_BOUND, &[Key::Paste(bytes::copy_of(&payload))]);
+}
+
+#[test]
+fn keys_after_a_refused_paste_decode_as_usual() {
+    check_paste_splits(b"123456789", b"a", PASTE_BOUND, &[Key::PasteTooLong, Key::Char('a')]);
+}
+
+#[test]
+fn a_false_paste_end_is_kept_as_payload() {
+    let payload = b"a\x1b[201x\x1b";
+    check_paste_splits(payload, b"", PASTE_BOUND, &[Key::Paste(bytes::copy_of(payload))]);
+}
+
+#[test]
+fn a_false_paste_end_can_take_a_paste_past_its_bound() {
+    // Only the two printable bytes would fit if the false marker did not count.
+    const PRINTABLE_BYTES: u32 = 2;
+    check_paste_splits(b"a\x1b[201x", b"", PRINTABLE_BYTES, &[Key::PasteTooLong]);
 }
