@@ -55,6 +55,7 @@ pub struct Component {
     relays: Relays,
     busy: Busy,
     part_busy: Busy,
+    output_busy: Busy,
     grace: Grace,
     life: Life,
     facts: u64,
@@ -126,6 +127,7 @@ impl Component {
             relays: Relays::new(limits),
             busy: Busy::new(limits, seed),
             part_busy: Busy::new(limits, seed.wrapping_add(1)),
+            output_busy: Busy::new(limits, seed.wrapping_add(2)),
             grace: Grace::new(),
             life: Life::Active,
             facts: 0,
@@ -153,6 +155,7 @@ impl Component {
         self.backoff.retime(timers.backoff, timers.ceiling);
         self.busy.retime(timers.busy);
         self.part_busy.retime(timers.busy);
+        self.output_busy.retime(timers.busy);
         true
     }
     pub fn down(&mut self, now: Time, event: Event, out: &mut Queue<Request>) {
@@ -230,6 +233,9 @@ impl Component {
         if let Some((run, attempt, part)) = self.part_busy.expire(now) {
             out.push(Request::ResendPart { run, attempt, part });
         }
+        if let Some((run, attempt, output)) = self.output_busy.expire(now) {
+            out.push(Request::ResendOutput { run, attempt, output });
+        }
         match self.phase {
             Phase::Idle { at } => {
                 if now >= at {
@@ -300,7 +306,13 @@ impl Component {
             Phase::Connecting => None,
         };
         crate::connection::earlier(
-            crate::connection::earlier(phase, crate::connection::earlier(self.busy.next(), self.part_busy.next())),
+            crate::connection::earlier(
+                phase,
+                crate::connection::earlier(
+                    self.busy.next(),
+                    crate::connection::earlier(self.part_busy.next(), self.output_busy.next()),
+                ),
+            ),
             self.grace.next(),
         )
     }
@@ -361,6 +373,7 @@ impl Component {
             Phase::Open { connection, .. } => {
                 self.busy.clear();
                 self.part_busy.clear();
+                self.output_busy.clear();
                 self.grace.lost(now, connection.loss_wait(self.limits.grace));
                 out.push(Request::Lost);
                 out.push(Request::Fact { why: Loss::Closed(Closed::Stream) });
@@ -440,7 +453,10 @@ impl Component {
                 }
                 host::LinkUp::Part { run, attempt, part }
             }
-            host::LinkUp::Output { .. } => return,
+            host::LinkUp::Output { run, attempt, output } => {
+                self.output(run, attempt, output, &limits, out);
+                return;
+            }
             host::LinkUp::Paused { state } => host::LinkUp::Paused { state },
             host::LinkUp::Call { run, attempt, contract, call, tool, writes, input, deadline } => {
                 if input.len() > skein_lib::length::usize_of(limits.call_input) {
@@ -511,6 +527,27 @@ impl Component {
             | Phase::Opening { .. }
             | Phase::Open { hello: false, .. }
             | Phase::Closing { .. } => {}
+        }
+    }
+    fn output(
+        &mut self,
+        run: Token,
+        attempt: Token,
+        output: jig_domain_link::Output,
+        limits: &wire::v22::Limits,
+        out: &mut Queue<Request>,
+    ) {
+        let Phase::Open { connection, hello: true, .. } = &self.phase else { return };
+        let number = output.number;
+        if connection.accepts(wire::Kind::Output.number())
+            && let Some(frame) = translate::up(host::LinkUp::Output { run, attempt, output }, &[], limits)
+        {
+            self.command(channel::Request::Send { token: Token::new(1), frame });
+        } else {
+            out.push(Request::Down {
+                down: host::LinkDown::OutputKept { run, attempt, output: number },
+                parts: Box::new([]),
+            });
         }
     }
     fn model(
@@ -754,21 +791,37 @@ impl Component {
             }
             return;
         }
-        if kind == 0x0184 || kind == wire::Kind::PartBusy.number() {
-            let is_part = kind == wire::Kind::PartBusy.number();
+        let is_part = kind == wire::Kind::PartBusy.number();
+        let is_output = kind == wire::Kind::OutputBusy.number();
+        if kind == wire::Kind::TurnBusy.number() || is_part || is_output {
+            let reader = &mut skein_lib::Reader::new(body);
             let record = if is_part {
-                match wire::PartBusy::decode(&limits, &mut skein_lib::Reader::new(body)) {
-                    Ok(part) => Ok(wire::TurnBusy { task: part.task, attempt: part.attempt, number: part.number }),
+                match wire::PartBusy::decode(&limits, reader) {
+                    Ok(record) => Ok((record.task, record.attempt, record.number)),
+                    Err(error) => Err(error),
+                }
+            } else if is_output {
+                match wire::v22::OutputBusy::decode(&limits, reader) {
+                    Ok(record) => Ok((record.task, record.attempt, record.number)),
                     Err(error) => Err(error),
                 }
             } else {
-                wire::TurnBusy::decode(&limits, &mut skein_lib::Reader::new(body))
+                match wire::TurnBusy::decode(&limits, reader) {
+                    Ok(record) => Ok((record.task, record.attempt, record.number)),
+                    Err(error) => Err(error),
+                }
             };
             match record {
-                Ok(record) => {
+                Ok((task, attempt, number)) => {
                     self.admitted();
-                    let busy = if is_part { &mut self.part_busy } else { &mut self.busy };
-                    if busy.add(now, Token::new(record.task), Token::new(record.attempt), record.number) {
+                    let busy = if is_part {
+                        &mut self.part_busy
+                    } else if is_output {
+                        &mut self.output_busy
+                    } else {
+                        &mut self.busy
+                    };
+                    if busy.add(now, Token::new(task), Token::new(attempt), number) {
                         self.command(channel::Request::Read);
                     } else {
                         self.lose(now, Loss::Busy, out);
@@ -801,7 +854,10 @@ impl Component {
                         self.part_busy.kept_through(*run, *attempt, *part);
                         true
                     }
-                    host::LinkDown::OutputKept { .. } => false,
+                    host::LinkDown::OutputKept { run, attempt, output } => {
+                        self.output_busy.kept_through(*run, *attempt, *output);
+                        true
+                    }
                     host::LinkDown::TurnKept { run, attempt, turn } => {
                         self.busy.kept(*run, *attempt, *turn);
                         true
@@ -809,6 +865,7 @@ impl Component {
                     host::LinkDown::Acknowledge { run, attempt } => {
                         self.busy.acknowledged(*run, *attempt);
                         self.part_busy.acknowledged(*run, *attempt);
+                        self.output_busy.acknowledged(*run, *attempt);
                         true
                     }
                     host::LinkDown::Sources { .. } => {
@@ -888,6 +945,7 @@ impl Component {
         self.life = if abort { Life::Aborting } else { Life::Stopping };
         self.busy.clear();
         self.part_busy.clear();
+        self.output_busy.clear();
         self.grace.clear();
         if let Some(connection) = self.phase.connection() {
             connection.quiet();
@@ -920,6 +978,7 @@ impl Component {
         self.grace.clear();
         self.busy.clear();
         self.part_busy.clear();
+        self.output_busy.clear();
         out.push(Request::Closed);
     }
     fn lose(&mut self, now: Time, why: Loss, out: &mut Queue<Request>) {
@@ -940,6 +999,7 @@ impl Component {
             Phase::Open { mut connection, .. } => {
                 self.busy.clear();
                 self.part_busy.clear();
+                self.output_busy.clear();
                 self.grace.lost(now, connection.loss_wait(self.limits.grace));
                 connection.quiet();
                 connection.stall = None;

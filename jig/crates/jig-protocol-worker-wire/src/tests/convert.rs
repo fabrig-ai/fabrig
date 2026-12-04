@@ -2,7 +2,7 @@
 use crate::layouts::{Cause, Gap, Peer, Plans, Site, Unconverted};
 use crate::{KINDS, Kind, convert, v22 as wire};
 use skein_channel::{Frame, frame_writer};
-use skein_codec::layout::{Mode, Refused};
+use skein_codec::layout::{Misconverted, Mode, Plan, Refused, Workspace};
 use skein_lib::{Buffer, List, Reader, Rng};
 use wire::Record;
 
@@ -161,6 +161,57 @@ fn refusals_keep_the_plan_names_and_causes() {
         "name",
         b"jig-worker-wire Check.name: narrowed",
     );
+}
+
+#[test]
+fn an_older_layout_refuses_each_output_kind_by_its_variant() {
+    let text = replace(crate::SCHEMA, ", output: Output", "");
+    let text = replace(&text, ", output_kept: OutputKept, output_busy: OutputBusy", "");
+    let older = parse(&text);
+    let current = parse(crate::SCHEMA);
+    let mut to_older_worker =
+        Plans::new(&[crate::SCHEMA], &List::uncapped()).unwrap().judge(&[stated(&older)]).unwrap();
+    for (kind, name, words, body) in [
+        (
+            Kind::OutputKept,
+            "output_kept",
+            b"jig-worker-wire FromEngine.output_kept: variant".as_slice(),
+            wire::OutputKept { task: 1, attempt: 2, number: 3 }.encode(&LIMITS).unwrap(),
+        ),
+        (
+            Kind::OutputBusy,
+            "output_busy",
+            b"jig-worker-wire FromEngine.output_busy: variant".as_slice(),
+            wire::OutputBusy { task: 1, attempt: 2, number: 3 }.encode(&LIMITS).unwrap(),
+        ),
+    ] {
+        assert!(kind.optional_at_worker());
+        assert_eq!(to_older_worker.sends(kind), None);
+        let error = convert::send(&mut to_older_worker, frame(kind.number(), &body), &LIMITS)
+            .expect_err("older worker refuses the value");
+        refusal(error, Cause::Variant, "jig-worker-wire", "FromEngine", name, words);
+    }
+    let record = wire::FromWorker::Output(wire::Output {
+        task: 1,
+        attempt: 2,
+        number: 3,
+        process: 1,
+        at: 4,
+        part: wire::OutputPart::Gap(wire::OutputGap { bytes: 7 }),
+    })
+    .encode(&LIMITS)
+    .unwrap();
+    let source = current.root(b"FromWorker", None).unwrap();
+    let target = older.root(b"FromWorker", None).unwrap();
+    let plan = Plan::between(Mode::Read, &current, source, &[], &older, target, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let mut out = Buffer::with_capacity(ROOM);
+    let Err(Misconverted::Refused(index)) = plan.convert(&record, &mut out, &mut work) else {
+        panic!("older engine refuses the value");
+    };
+    assert_eq!(plan.refusal(index), Some((Refused::Variant, "FromWorker", "output")));
+    assert_eq!(out.as_slice(), []);
 }
 
 #[test]

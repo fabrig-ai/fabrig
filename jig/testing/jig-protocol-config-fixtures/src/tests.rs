@@ -43,4 +43,6 @@ fn small_holds_composed_settings() {
     assert_eq!(tasks.result_bytes, 512);
     assert_eq!(limits.core.settings.alternatives, 63);
     assert_eq!(limits.store.store.value, 40_009_028);
+    assert_eq!(limits.link.output_chunk_bytes, 65_536);
+    assert_eq!(limits.io.output, 1_048_576);
 }

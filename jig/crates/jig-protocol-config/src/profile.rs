@@ -7,6 +7,7 @@ use skein_lib::Duration;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Link {
     pub chunk: u32,
+    pub output_chunk_bytes: u32,
     pub name: u32,
     pub secret: u32,
     pub names: u32,

@@ -130,7 +130,7 @@ fn check_receive(seed: u64) {
         let variant = worker.variant(VariantIx::new(first.index().checked_add(tag).expect("worker variant index")));
         let name = worker.spelled(variant.name);
         let refused = name == b"worker_only";
-        if !refused && ![b"announced".as_slice(), b"fact", b"ask"].contains(&name) {
+        if !refused && ![b"announced".as_slice(), b"fact", b"ask", b"output"].contains(&name) {
             continue;
         }
         sampled += 1;
@@ -155,5 +155,5 @@ fn check_receive(seed: u64) {
             }
         }
     }
-    assert_eq!(sampled, 4);
+    assert_eq!(sampled, 5);
 }

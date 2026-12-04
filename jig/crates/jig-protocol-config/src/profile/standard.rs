@@ -277,6 +277,7 @@ pub(super) const HUB: host::Limits = host::Limits {
     piece_bytes: 4096,
 };
 pub(super) const LINK: Link = Link {
+    output_chunk_bytes: 65_536,
     names: 64,
     opening: 16,
     facts: 4470,

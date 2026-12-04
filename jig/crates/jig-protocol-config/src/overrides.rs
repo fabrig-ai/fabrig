@@ -25,6 +25,14 @@ pub fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), What> {
         return Ok(());
     }
     let Limits { core, hub, link, token, driver, .. } = limits;
+    if name == b"output.chunk_bytes" {
+        let bytes = count(value)?;
+        if bytes == 0 {
+            return Err(What::Override);
+        }
+        link.output_chunk_bytes = bytes;
+        return Ok(());
+    }
     if name == b"accounts.token" {
         *token = count(value)?;
         driver.client.document.token_bytes = *token;
@@ -746,6 +754,7 @@ fn set_waits(limits: &mut jig_domain_core_vocabulary::Figures, name: &[u8], valu
 fn set_link(limits: &mut crate::Link, field: &[u8], value: u64) -> Result<(), What> {
     let crate::Link {
         chunk,
+        output_chunk_bytes: _,
         name,
         secret,
         names,

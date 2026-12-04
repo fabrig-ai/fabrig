@@ -46,6 +46,9 @@ pub enum Kind {
     Guides,
     Model,
     ModelGiven,
+    Output,
+    OutputKept,
+    OutputBusy,
 }
 
 impl Kind {
@@ -71,7 +74,9 @@ impl Kind {
             | Self::Pause
             | Self::PartKept
             | Self::PartBusy
-            | Self::ModelGiven => true,
+            | Self::ModelGiven
+            | Self::OutputKept
+            | Self::OutputBusy => true,
             Self::Hello
             | Self::Turn
             | Self::Call
@@ -105,7 +110,8 @@ impl Kind {
             | Self::Paused
             | Self::Part
             | Self::Guides
-            | Self::Model => false,
+            | Self::Model
+            | Self::Output => false,
         }
     }
 }
@@ -140,6 +146,7 @@ pub const KINDS: &[KindRule] = &[
     KindRule { kind: 0x0111, direction: Direction::FromInitiator, body: Kind::Part },
     KindRule { kind: 0x0112, direction: Direction::FromInitiator, body: Kind::Guides },
     KindRule { kind: 0x0113, direction: Direction::FromInitiator, body: Kind::Model },
+    KindRule { kind: 0x0114, direction: Direction::FromInitiator, body: Kind::Output },
     KindRule { kind: 0x0180, direction: Direction::FromResponder, body: Kind::Assignment },
     KindRule { kind: 0x0181, direction: Direction::FromResponder, body: Kind::Message },
     KindRule { kind: 0x0182, direction: Direction::FromResponder, body: Kind::Relayed },
@@ -161,6 +168,8 @@ pub const KINDS: &[KindRule] = &[
     KindRule { kind: 0x0192, direction: Direction::FromResponder, body: Kind::PartKept },
     KindRule { kind: 0x0193, direction: Direction::FromResponder, body: Kind::PartBusy },
     KindRule { kind: 0x0194, direction: Direction::FromResponder, body: Kind::ModelGiven },
+    KindRule { kind: 0x0195, direction: Direction::FromResponder, body: Kind::OutputKept },
+    KindRule { kind: 0x0196, direction: Direction::FromResponder, body: Kind::OutputBusy },
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

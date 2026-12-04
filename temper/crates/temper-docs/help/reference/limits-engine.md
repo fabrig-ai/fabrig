@@ -355,6 +355,12 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `clients_http.calls` | count | 68 | next start | Bounds HTTP client calls admitted at once. |
 | `clients_http.public_calls` | count | 0 | next start | Bounds public HTTP calls in flight apart from signed-in calls. |
 
+## output
+
+| Name | Unit | Stock | Applies | Bounds |
+|---|---|---|---|---|
+| `output.chunk_bytes` | bytes | 65,536 | next start | Bounds the bytes of one process output chunk on a worker link. |
+
 ## io
 
 | Name | Unit | Stock | Applies | Bounds |

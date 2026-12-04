@@ -166,3 +166,15 @@ fn valid_refuses_each_unrepresentable_limit() {
         assert_eq!(crate::valid(&limits), accepted, "{name}");
     }
 }
+
+#[test]
+fn the_largest_output_frame_must_fit_the_stream_room() {
+    use jig_protocol_worker_wire::{Kind, sizes};
+    let sizes = sizes::Sizes { output_chunk: 1_048_576, facts: 2_097_152, ..fixtures::SIZES };
+    let body = sizes::largest_body(&sizes, Kind::Output).expect("largest output body");
+    let room = body.checked_add(8).expect("frame");
+    let at = crate::Limits { sizes, room, ..fixtures::LIMITS };
+    assert!(crate::valid(&at), "whole output frame fits");
+    let short = crate::Limits { room: room.checked_sub(1).expect("nonempty frame"), ..at };
+    assert!(!crate::valid(&short), "one byte short of the whole output frame");
+}

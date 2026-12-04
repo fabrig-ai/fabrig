@@ -144,7 +144,7 @@ pub(crate) fn up(up: host::LinkUp, parts: &[Part], limits: &wire::v22::Limits) -
             frame(0x0107, record.encode(limits).ok()?)
         }
         host::LinkUp::Part { run, attempt, part } => part_frame(run, attempt, part, limits),
-        host::LinkUp::Output { .. } => None,
+        host::LinkUp::Output { run, attempt, output } => output_frame(run, attempt, output, limits),
         host::LinkUp::Turn { run, attempt, turn } => turn_frame(run, attempt, turn, limits),
         host::LinkUp::Call { run, attempt, contract, call, tool, writes, input, deadline } => {
             let record = wire::Call {
@@ -425,6 +425,14 @@ pub(crate) fn down(
                 part: record.number,
             }
         }
+        wire::Kind::OutputKept => {
+            let record = wire::v22::OutputKept::decode(limits, &mut reader).ok()?;
+            host::LinkDown::OutputKept {
+                run: token_to_domain(record.task),
+                attempt: token_to_domain(record.attempt),
+                output: record.number,
+            }
+        }
         wire::Kind::TurnKept => {
             let record = wire::TurnKept::decode(limits, &mut reader).ok()?;
             host::LinkDown::TurnKept {
@@ -470,10 +478,12 @@ pub(crate) fn down(
                 answer,
             }
         }
-        // TurnBusy is decoded below the hub by the component; up kinds are invalid here.
+        // Busy records are decoded below the hub by the component; up kinds are invalid here.
         wire::Kind::Guides
         | wire::Kind::Part
         | wire::Kind::PartBusy
+        | wire::Kind::Output
+        | wire::Kind::OutputBusy
         | wire::Kind::Paused
         | wire::Kind::Draining
         | wire::Kind::Usage
@@ -725,4 +735,51 @@ fn part_frame(run: Token, attempt: Token, part: jig_domain_link::Part, limits: &
         body: part.body,
     };
     frame(wire::Kind::Part.number(), record.encode(limits).ok()?)
+}
+
+// The output log and the link use wall milliseconds (protocol/channel/output.md, 2).
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(clippy::trivially_copy_pass_by_ref, reason = "the generated map borrows Wall")
+)]
+pub(crate) fn output_wall_to_record(wall: &skein_lib::Wall) -> u64 {
+    wall.as_nanos().div_euclid(1_000_000)
+}
+
+fn output_frame(
+    run: Token,
+    attempt: Token,
+    output: jig_domain_link::Output,
+    limits: &wire::v22::Limits,
+) -> Option<Frame> {
+    use jig_domain_link::OutputPart;
+    use wire::v22::{Output, OutputBegin, OutputChunk, OutputGap, OutputPart as Part};
+
+    let part = match output.part {
+        OutputPart::Begin(begin) => {
+            Part::Begin(OutputBegin { label: begin.label, started: output_wall_to_record(&begin.started) })
+        }
+        OutputPart::Chunk(chunk) => {
+            let count = u32::try_from(chunk.runs.len()).ok()?;
+            if chunk.bytes.len() > skein_lib::usize_of(limits.output_chunk_bytes) || count > limits.output_chunk_runs {
+                return None;
+            }
+            let mut runs = List::with_capacity(count);
+            for run in chunk.runs {
+                runs.push(mapped::output_run_to_record(&run)).ok()?;
+            }
+            Part::Chunk(OutputChunk { bytes: chunk.bytes, runs })
+        }
+        OutputPart::Gap(gap) => Part::Gap(OutputGap { bytes: gap.bytes }),
+        OutputPart::End(end) => Part::End(mapped::output_end_to_record(&end)),
+    };
+    let record = Output {
+        task: run.raw(),
+        attempt: attempt.raw(),
+        number: output.number,
+        process: output.process,
+        at: output.at,
+        part,
+    };
+    frame(wire::Kind::Output.number(), record.encode(limits).ok()?)
 }

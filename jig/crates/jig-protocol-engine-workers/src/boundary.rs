@@ -134,6 +134,8 @@ impl Unsent {
                 | Kind::TurnBusy
                 | Kind::PartKept
                 | Kind::PartBusy
+                | Kind::OutputKept
+                | Kind::OutputBusy
                 | Kind::Acknowledge
                 | Kind::Cancel
                 | Kind::Grant
@@ -151,6 +153,7 @@ impl Unsent {
                 | Kind::Hello
                 | Kind::Turn
                 | Kind::Part
+                | Kind::Output
                 | Kind::Call
                 | Kind::Model
                 | Kind::Answer

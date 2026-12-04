@@ -117,6 +117,7 @@ fn workers(jig: &jig_protocol_config::Limits) -> jig_protocol_engine_workers::Li
     let link = jig.link;
     let ceilings = jig_protocol_worker_wire::CEILINGS;
     let sizes = jig_protocol_worker_wire::sizes::Sizes {
+        output_chunk: link.output_chunk_bytes,
         application_ask: hub.application_ask_bytes,
         application_answer: hub.application_answer_bytes,
         program_sources: core.fleet.program_sources,
@@ -218,6 +219,32 @@ mod tests {
         jig.clients_http.body = BODY;
         for limits in [small(&jig), stock(&jig)] {
             assert_eq!(limits.server.http.body, u64::from(BODY));
+        }
+    }
+
+    #[test]
+    fn the_output_frame_fits_both_profiles_without_raising_io_output() {
+        for profile in [jig_protocol_config::stock(), jig_protocol_config_fixtures::small()] {
+            let limits = workers(&profile);
+            let sizes = jig_protocol_worker_wire::sizes::Sizes { slots: profile.hub.slots, ..limits.sizes };
+            let link = jig_protocol_worker_link::Limits {
+                sizes,
+                chunk: profile.link.chunk,
+                room: limits.room,
+                handshake: profile.link.handshake,
+                ping: profile.link.ping,
+                silence: profile.link.silence,
+                stall: profile.link.stall,
+                backoff: profile.link.backoff,
+                ceiling: profile.link.ceiling,
+                proved: profile.link.proved,
+                grace: Duration::from_secs(30),
+                busy: profile.link.busy,
+            };
+            assert_eq!(sizes.output_chunk, 65_536);
+            assert_eq!(link.room, 1_048_576);
+            assert!(jig_protocol_worker_link::valid(&link));
+            assert!(jig_protocol_engine_workers::valid(&limits));
         }
     }
 

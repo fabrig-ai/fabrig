@@ -247,8 +247,9 @@ impl World {
                     );
                 }
             }
-            Request::ResendOutput { .. } => {}
-            Request::ResendPart { .. } | Request::Figures { .. } => self.root.push(request),
+            Request::ResendOutput { .. } | Request::ResendPart { .. } | Request::Figures { .. } => {
+                self.root.push(request)
+            }
             Request::Ready => {
                 self.trace.push(Trace::Ready);
                 self.root.push(Request::Ready);

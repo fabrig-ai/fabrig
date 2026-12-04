@@ -13,6 +13,8 @@ pub struct Sizes {
     /// The whole resumed window, including each turn's four-byte length.
     pub transcript: u32,
     pub turn: u32,
+    /// Bytes in one process output chunk (protocol/channel/output.md, 2).
+    pub output_chunk: u32,
     pub message: u32,
     pub sender: u32,
     pub call_name: u32,
@@ -63,6 +65,9 @@ pub struct WorkerCap {
 /// Map field and count bounds without inspecting any payload or sum.
 #[must_use]
 pub fn limits(sizes: &Sizes) -> Option<v22::Limits> {
+    if sizes.output_chunk == 0 {
+        return None;
+    }
     let limits = v22::Limits {
         ask_bytes: sizes.application_ask,
         ask_bytes_bytes: sizes.application_answer,
@@ -110,6 +115,8 @@ pub fn limits(sizes: &Sizes) -> Option<v22::Limits> {
         turn_refused: sizes.inbox,
         turn_body: sizes.turn,
         part_body: sizes.turn,
+        output_chunk_bytes: sizes.output_chunk,
+        output_chunk_runs: sizes.output_chunk.min(v22::CEILINGS.output_chunk_runs),
         kept_part_body: sizes.turn,
         assignment_parts: sizes.transcript,
         call_name: sizes.call_name,
@@ -192,6 +199,9 @@ pub(crate) fn body(limits: &v22::Limits, kind: Kind) -> Option<u32> {
         Kind::Guides => v22::Guides::encoded_bound(&guides(limits)),
         Kind::PartKept => v22::PartKept::encoded_bound(limits),
         Kind::PartBusy => v22::PartBusy::encoded_bound(limits),
+        Kind::Output => v22::Output::encoded_bound(limits),
+        Kind::OutputKept => v22::OutputKept::encoded_bound(limits),
+        Kind::OutputBusy => v22::OutputBusy::encoded_bound(limits),
         Kind::Turn => v22::Turn::encoded_bound(limits),
         Kind::Call => v22::Call::encoded_bound(limits),
         Kind::Model => v22::Model::encoded_bound(limits),

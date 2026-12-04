@@ -277,8 +277,6 @@ impl Component {
                 }
                 self.fire(now, out);
             }
-            // The wire has no output receipts.
-            Event::Down { down: jig_domain_host::LinkDown::OutputKept { .. }, .. } | Event::OutputBusy { .. } => {}
             event @ Event::Down { .. } => self.deliver(now, event, out),
             Event::PartBusy { channel, run, attempt, part } => {
                 if let Some(connection) = self.target(channel) {
@@ -286,6 +284,16 @@ impl Component {
                         task: run.raw(),
                         attempt: attempt.raw(),
                         number: part,
+                    });
+                    self.send(now, connection, Some(record), Reply::Drop, out);
+                }
+            }
+            Event::OutputBusy { channel, run, attempt, output } => {
+                if let Some(connection) = self.target(channel) {
+                    let record = crate::translate::Down::OutputBusy(wire::v22::OutputBusy {
+                        task: run.raw(),
+                        attempt: attempt.raw(),
+                        number: output,
                     });
                     self.send(now, connection, Some(record), Reply::Drop, out);
                 }
@@ -558,6 +566,8 @@ impl Component {
             | crate::translate::Down::ModelGiven(_)
             | crate::translate::Down::PartKept(_)
             | crate::translate::Down::PartBusy(_)
+            | crate::translate::Down::OutputKept(_)
+            | crate::translate::Down::OutputBusy(_)
             | crate::translate::Down::TurnKept(_)
             | crate::translate::Down::TurnBusy(_)
             | crate::translate::Down::Acknowledge(_)

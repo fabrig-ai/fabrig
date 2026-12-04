@@ -4,6 +4,28 @@ use crate::Record;
 use crate::sizes::{Cap, Sizes, WorkerCap, engine_cap, largest_body, limits, worker_cap};
 
 #[test]
+fn output_kind_sizes_follow_the_chunk_bound_and_fit_the_stock_room() {
+    const CHUNK: u32 = 65_536;
+    const ROOM: u32 = 1_048_576;
+    // Envelope (32), part tag (1), two lengths (8), payload and runs (5 bytes each).
+    const BODY: u32 = 32 + 1 + 8 + CHUNK + 5 * CHUNK;
+    let sizes = Sizes { output_chunk: CHUNK, ..SIZES_ONE_SLOT };
+    let codec = limits(&sizes).expect("stock codec limits");
+    assert_eq!((codec.output_chunk_bytes, codec.output_chunk_runs), (CHUNK, CHUNK));
+    for (kind, body) in [(Kind::Output, BODY), (Kind::OutputKept, 20), (Kind::OutputBusy, 20)] {
+        assert_eq!(largest_body(&sizes, kind), Some(body));
+    }
+    let frame = largest_body(&sizes, Kind::Output).unwrap() + 8;
+    assert!(frame <= ROOM);
+
+    let smaller = limits(&Sizes { output_chunk: 1_024, ..sizes }).expect("smaller chunk");
+    assert_eq!((smaller.output_chunk_bytes, smaller.output_chunk_runs), (1_024, 1_024));
+    let larger = limits(&Sizes { output_chunk: 65_537, ..sizes }).expect("the run count stops at its schema ceiling");
+    assert_eq!((larger.output_chunk_bytes, larger.output_chunk_runs), (65_537, 65_536));
+    assert!(limits(&Sizes { output_chunk: 1_048_577, ..sizes }).is_none());
+}
+
+#[test]
 fn the_largest_turn_kept_body_is_twenty_bytes() {
     // Task u64 + attempt u64 + number u32.
     assert_eq!(largest_body(&SIZES_ONE_SLOT, Kind::TurnKept), Some(20));

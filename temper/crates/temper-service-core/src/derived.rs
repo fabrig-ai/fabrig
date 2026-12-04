@@ -470,6 +470,7 @@ pub fn worker_sizes(
     let ceilings = jig_protocol_worker_wire::CEILINGS;
     let largest = temper_protocol_worker_wire::largest(payload)?;
     Some(jig_protocol_worker_wire::sizes::Sizes {
+        output_chunk: profile.output_chunk_bytes,
         application_ask: largest.ask,
         application_answer: largest.answer,
         program_sources: core.fleet.program_sources,

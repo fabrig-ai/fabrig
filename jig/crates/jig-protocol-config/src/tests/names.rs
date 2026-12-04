@@ -70,3 +70,15 @@ fn an_unknown_name_is_refused() {
         assert_eq!(limits, stock, "{name:?}");
     }
 }
+
+#[test]
+fn output_chunk_bytes_is_a_positive_startup_byte_bound() {
+    let name = b"output.chunk_bytes";
+    let row = names::find(name).expect("output bound");
+    assert_eq!((row.unit, row.applies), (names::Unit::Bytes, names::Applies::NextStart));
+    let mut limits = crate::stock();
+    assert_eq!((row.value)(&limits), 65_536);
+    assert_eq!(overrides::apply(&mut limits, name, 0), Err(What::Override));
+    assert_eq!(overrides::apply(&mut limits, name, 1_024), Ok(()));
+    assert_eq!(limits.link.output_chunk_bytes, 1_024);
+}

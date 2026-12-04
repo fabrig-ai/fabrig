@@ -30,7 +30,7 @@ pub struct Name {
 }
 
 /// Every name the engine and worker override parser takes, owner by owner in parser order.
-pub static NAMES: [Name; 259] = [
+pub static NAMES: [Name; 260] = [
     Name {
         name: "store.checkpoints.keep",
         unit: Unit::Count,
@@ -1836,6 +1836,13 @@ pub static NAMES: [Name; 259] = [
         applies: Applies::NextStart,
         line: "Bounds public HTTP calls in flight apart from signed-in calls.",
         value: |limits| u64::from(limits.clients_http.public_calls),
+    },
+    Name {
+        name: "output.chunk_bytes",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Bounds the bytes of one process output chunk on a worker link.",
+        value: |limits| u64::from(limits.link.output_chunk_bytes),
     },
     Name {
         name: "io.output",
