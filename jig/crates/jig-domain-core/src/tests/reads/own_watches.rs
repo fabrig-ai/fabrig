@@ -212,6 +212,23 @@ fn a_watch_reopened_before_reclaim_keeps_its_subject() {
 }
 
 #[test]
+fn a_subject_reopened_before_reclaim_stays_bound() {
+    use crate::engine::party::In;
+
+    let (mut core, limits, sign_in, _) = signed_core();
+    let watcher = Token::new(30);
+    assert_eq!(frame_party(&open(&mut core, &limits, sign_in, watcher.raw(), Watched::Frame)), 1);
+    assert!(watch_outputs(&mut core, &limits, CoreEvent::Party(In::Unwatch { watcher })).is_empty());
+    let ended = watch_outputs(&mut core, &limits, CoreEvent::Party(In::Delivered { watcher }));
+    assert_one_watch_ending(&ended, views::End::Unwatched);
+
+    // A client can subscribe again in the same pass, before reclaim.
+    assert_eq!(frame_party(&open(&mut core, &limits, sign_in, 31, Watched::Frame)), 1);
+    core.reclaim();
+    assert_eq!(named(&core, 31), &Subject::Frame { party: 1 });
+}
+
+#[test]
 fn a_watch_refused_by_views_does_not_reserve_its_party_token() {
     let (mut core, mut limits, sign_in, _) = signed_core();
     limits.views.watchers_per_party = 1;

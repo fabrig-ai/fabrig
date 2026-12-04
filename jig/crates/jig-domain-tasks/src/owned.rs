@@ -508,6 +508,7 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
             None => 0,
         })?
         .checked_add(llm_bytes(task.llm())?)?
+        .checked_add(bytes(size_of_val(task.effort_names().unwrap_or_default()))?)?
         .checked_add(authority_bytes(&task.authority)?)?
         .checked_add(contract_bytes(&task.contract)?)?
         .checked_add(phase_bytes(&task.phase)?)?
@@ -550,7 +551,8 @@ fn settings_bytes(value: &crate::Settings) -> Option<u64> {
         })?
         .checked_add(authority_bytes(&value.authority)?)?
         .checked_add(bytes(size_of_val(&*value.dependencies))?)?
-        .checked_add(llm_bytes(value.llm.as_ref())?)
+        .checked_add(llm_bytes(value.llm.as_ref())?)?
+        .checked_add(bytes(size_of_val(value.effort_names.as_deref().unwrap_or_default()))?)
 }
 
 fn amendment_bytes(amendment: &crate::Amendment) -> Option<u64> {

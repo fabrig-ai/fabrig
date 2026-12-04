@@ -3724,8 +3724,8 @@ fn looked_and_status_translate_both_ways() {
         let bytes = family::answer(answer, &w::CEILINGS, &jig).unwrap();
         assert_eq!(w::Answer::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap().outcome, expected);
     }
-    for (last_landed, brief, previous, unpaid, writing_since) in [
-        (None, None, None, true, None),
+    for (last_landed, brief, previous, unpaid, writing_since, brief_deferred) in [
+        (None, None, None, true, None, true),
         (
             Some(skein_lib::Wall::from_nanos(123)),
             Some(forge::Brief {
@@ -3742,6 +3742,7 @@ fn looked_and_status_translate_both_ways() {
             Some(skein_lib::Wall::from_nanos(345)),
             false,
             Some(789),
+            false,
         ),
     ] {
         let last_main = last_landed.is_some().then_some(111);
@@ -3765,6 +3766,7 @@ fn looked_and_status_translate_both_ways() {
             writing: writing_since.is_some(),
             recent_main: walls,
             writing_since: away_wall(writing_since),
+            brief_deferred,
             previous,
             seen: 2,
             queued: 3,
@@ -3772,8 +3774,14 @@ fn looked_and_status_translate_both_ways() {
             branch: b"main".as_slice().into(),
         };
         let bytes = family::document(forge::Document::Status(value), &forges, &w::CEILINGS).unwrap();
-        let got = wire::decode_project_status(&bytes, &w::CEILINGS).unwrap();
+        let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes };
+        let got = temper_client_domain_forge::forge::status::document(
+            &record,
+            temper_client_domain_forge::forge::Limits { field_bytes: 256, checks: 8 },
+        )
+        .unwrap();
         assert_eq!(got.unpaid, unpaid);
+        assert_eq!(got.brief_deferred, brief_deferred);
         assert_eq!((got.main, got.last_main, got.seen_main), (4, last_main, 1));
         assert_eq!((got.read, got.read_main), (read, if read.is_some() { 2 } else { 0 }));
         assert_eq!((got.writing, got.writing_since), (writing_since.is_some(), writing_since));

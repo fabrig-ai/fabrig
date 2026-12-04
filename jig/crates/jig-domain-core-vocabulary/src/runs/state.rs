@@ -4,13 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
 
-pub use jig_domain_contract::settings::{Model, Speed};
-
-/// The most efforts a configured model declares (protocol/configuration-engine.md, 1).
-pub const EFFORTS: u32 = 16;
-/// The most bytes in an effort's name: the bound smith's charter holds an effort to
-/// (smith's protocol/charter.md, sections 2 and 6).
-pub const EFFORT_BYTES: u32 = 32;
+pub use jig_domain_contract::settings::{EFFORT_BYTES, EFFORTS, Model, Speed};
 /// Byte bounds on a configured model's name and description (protocol/limits.md).
 pub use jig_domain_people::{MODEL_DESCRIPTION_BYTES, MODEL_NAME_BYTES};
 

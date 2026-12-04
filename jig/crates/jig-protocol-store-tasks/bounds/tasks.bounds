@@ -8,7 +8,7 @@ Added: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
 AddressChange: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 Agent: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Amendment: ceilings encoded=2759248 decoded=2761280; at_most(3) encoded=364 decoded=261
-AmendmentHistory: ceilings encoded=4470408 decoded=4474496; at_most(3) encoded=704 decoded=522
+AmendmentHistory: ceilings encoded=4481078 decoded=4489056; at_most(3) encoded=786 decoded=684
 AmendmentMessage: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 AnswerLine: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 AnswerMessage: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -20,7 +20,7 @@ Authority: ceilings encoded=131447 decoded=131584; at_most(3) encoded=76 decoded
 AuthorityExecutor: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 AuthorityJob: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AuthoritySegment: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
-BeforeTalk: ceilings encoded=420925534 decoded=420964864; at_most(3) encoded=3955 decoded=5027
+BeforeTalk: ceilings encoded=420930869 decoded=420972144; at_most(3) encoded=3996 decoded=5108
 BeganLine: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 Bound: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Budget: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
@@ -134,7 +134,7 @@ Guide: ceilings encoded=817 decoded=768; at_most(3) encoded=58 decoded=9
 Heard: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 HeardMessage: ceilings encoded=1573197 decoded=1573064; at_most(3) encoded=155 decoded=9
 Held: ceilings encoded=2162752 decoded=2162688; at_most(3) encoded=104 decoded=33
-History: ceilings encoded=73152220 decoded=73156224; at_most(3) encoded=1255 decoded=1352
+History: ceilings encoded=73162890 decoded=73170784; at_most(3) encoded=1337 decoded=1514
 Hold: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 HoldAccount: ceilings encoded=527 decoded=512; at_most(3) encoded=18 decoded=3
 HoldEffect: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
@@ -147,7 +147,7 @@ HoldSource: ceilings encoded=65543 decoded=65536; at_most(3) encoded=30 decoded=
 HoldWait: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Holding: ceilings encoded=66040 decoded=66018; at_most(3) encoded=28 decoded=6
 HoldingState: ceilings encoded=277 decoded=200; at_most(3) encoded=80 decoded=3
-HotDefinition: ceilings encoded=67125392 decoded=67127616; at_most(3) encoded=497 decoded=342
+HotDefinition: ceilings encoded=67130727 decoded=67134896; at_most(3) encoded=538 decoded=423
 HotHistory: ceilings encoded=606772 decoded=619744; at_most(3) encoded=800 decoded=897
 IdleBound: ceilings encoded=494 decoded=482; at_most(3) encoded=15 decoded=3
 InboxItem: ceilings encoded=1573198 decoded=1573064; at_most(3) encoded=207 decoded=345
@@ -161,7 +161,7 @@ KeptWorkRecipes: ceilings encoded=429 decoded=464; at_most(3) encoded=30 decoded
 Last: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 Line: ceilings encoded=1573207 decoded=1573064; at_most(3) encoded=165 decoded=24
 LiveCold: ceilings encoded=69339046 decoded=69340160; at_most(3) encoded=216 decoded=171
-LiveHot: ceilings encoded=353568597 decoded=353751024; at_most(3) encoded=4265 decoded=5686
+LiveHot: ceilings encoded=353573932 decoded=353758304; at_most(3) encoded=4306 decoded=5767
 LiveRoom: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 LlmChoice: ceilings encoded=5214 decoded=7232; at_most(3) encoded=102 decoded=168
 LlmFault: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -298,9 +298,10 @@ Role: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 RoomProject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 RoomWait: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 RoutingEscalation: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-Row: ceilings encoded=688189347 decoded=688231512; at_most(3) encoded=4481 decoded=5908
+Row: ceilings encoded=688189347 decoded=688231512; at_most(3) encoded=4522 decoded=5989
 Run: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 RunSources: ceilings encoded=52633 decoded=55104; at_most(3) encoded=205 decoded=297
+SavedEffort: ceilings encoded=41 decoded=32; at_most(3) encoded=12 decoded=3
 SavedResource: ceilings encoded=65542 decoded=65536; at_most(3) encoded=9 decoded=3
 Scopes: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Segment: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
@@ -311,7 +312,7 @@ Setting: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 SettingEdit: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SettingHead: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 SettingNumber: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-Settings: ceilings encoded=2235204 decoded=2237248; at_most(3) encoded=352 decoded=261
+Settings: ceilings encoded=2240539 decoded=2244528; at_most(3) encoded=393 decoded=342
 SettingsAccepted: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 SettingsAcceptedRevision: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 SettingsDecisionMessage: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
@@ -344,13 +345,13 @@ TalkEndedLine: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 TalkOpen: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TalkOpenedLine: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Task: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-TaskDefinition: ceilings encoded=135940145 decoded=135943488; at_most(3) encoded=705 decoded=510
+TaskDefinition: ceilings encoded=135945480 decoded=135950768; at_most(3) encoded=746 decoded=591
 TaskHistory: ceilings encoded=1131065 decoded=1144032; at_most(3) encoded=808 decoded=900
 TaskInterest: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 TaskInterests: ceilings encoded=212951571 decoded=212972064; at_most(3) encoded=1049 decoded=2310
 TaskOutcome: ceilings encoded=2162818 decoded=2162688; at_most(3) encoded=170 decoded=33
 TaskProblem: ceilings encoded=65990 decoded=65856; at_most(3) encoded=164 decoded=30
-TaskRecord: ceilings encoded=421334765 decoded=421518320; at_most(3) encoded=4453 decoded=5851
+TaskRecord: ceilings encoded=421340100 decoded=421525600; at_most(3) encoded=4494 decoded=5932
 TaskResult: ceilings encoded=1572877 decoded=1572864; at_most(3) encoded=27 decoded=6
 TaskRun: ceilings encoded=68739370 decoded=68742080; at_most(3) encoded=1146 decoded=1250
 TaskSummary: ceilings encoded=1744 decoded=1464; at_most(3) encoded=304 decoded=24
@@ -366,7 +367,7 @@ TurnLine: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
 UnheldEscalation: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Update: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
 UpdateObject: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
-Value: ceilings encoded=687926941 decoded=687968344; at_most(3) encoded=4454 decoded=5851
+Value: ceilings encoded=687926941 decoded=687968344; at_most(3) encoded=4495 decoded=5932
 Verdict: ceilings encoded=1048592 decoded=1048576; at_most(3) encoded=19 decoded=3
 VerdictMessage: ceilings encoded=1048584 decoded=1048576; at_most(3) encoded=11 decoded=3
 VerdictResult: ceilings encoded=1572876 decoded=1572864; at_most(3) encoded=18 decoded=6
@@ -385,4 +386,4 @@ WorkStamp: ceilings encoded=328159 decoded=459248; at_most(3) encoded=84 decoded
 WriteHolding: ceilings encoded=66039 decoded=66018; at_most(3) encoded=27 decoded=6
 Writer: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 WriterSlot: ceilings encoded=65568 decoded=65536; at_most(3) encoded=35 decoded=3
-family: ceilings encoded=828083197 decoded=828129592; at_most(3) encoded=4481 decoded=5908
+family: ceilings encoded=828083197 decoded=828129592; at_most(3) encoded=4522 decoded=5989

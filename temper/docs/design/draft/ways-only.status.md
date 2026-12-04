@@ -4,6 +4,10 @@
 
 - **Design lags:**
   - 6.4: `../client/pages/work.md`, 1 and `../client/pages/home-decisions.md`: a kind of work's words, Work's Goals and Changes filters and Decided for you's repair goal among them, are the pages' own, not the way's, until the user revises the pages as a whole once ways are the only door (6.4).
+  - 4.5: `../protocol/way-file.md`, 4.4 and 9: `takes` is what a way reads from a chat's offer alone; a project offers at most one landing exit, which no start command fits.
+  - 4.5, 4.4: `../client/ctl/ways.md`, 1 and 2: `work start` takes no `--from`, and `way list` marks a landing exit; `../client/ctl/tools-acts.md` and `../client/ctl/areas-forges.md`: `change open`; `../domain/forge/change/opened.md`, 1 to 3: `OpenChange` makes the person's own change of no way.
+  - 4.5: `../domain/forge/change/written.md`, 1 and 4: Save makes the person's own change of no way, and a project offering no landing exit gets one too.
+  - 4.5, 5.4: `../domain/copies/offers.md`, 2 and 3: a `deliver` naming no way is offered for the landing exit; an offer whose way is gone is offered again in the landing exit; an offer of no way reads as the landing exit's.
 - **Design departs:**
   - 5.1, 6.3 and 9: a chat starts by its own request on the clients' wire, `StartChat`, not through `StartWork` (`../domain/copies/README.md`, 6; `../client/ctl/ways.md`, 4), since a `StartWork` with no `command` can't say it starts a chat, and 3.1 and 8 keep the chat's own door; and a client of the build before is refused at its hello, as at every change of the clients' wire's layout (`../protocol/wires.md`, 9), so no engine reads its `command` to ignore it. The goal's designer, 2026-12-03.
   - 9: fabrig's own `ways.toml` drops `[default]` and lists `goal` first in `offer`, its default its first offered way under both builds, rather than naming `default`: the build dev.fabrig.ai runs refuses a `default` that isn't a table, at its check before landing too (`../protocol/temper-dir.md`, 10). `default = "goal"` is written once dev.fabrig.ai runs a build that reads it. Task 31919, the goal's requester, 2026-12-03.

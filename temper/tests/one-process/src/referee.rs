@@ -1,4 +1,4 @@
-//! Outside conformance over actual bytes and independently decoded durable records.
+//! Outside conformance over transmitted bytes and independently decoded durable records.
 //! The stock chat ceiling includes the delegation brought at start (temper/docs/design/protocol/configuration/stock.md, 2).
 use crate::world::HarnessProcess;
 pub(crate) mod durable;
@@ -174,7 +174,13 @@ impl Referee {
             story: scenario,
         }
     }
-    fn stopping(&mut self) -> Result<(), String> {
+    fn stopping(&mut self, wire: &Wire) -> Result<(), String> {
+        if matches!(self.phase, crate::world::Phase::Story | crate::world::Phase::Drain)
+            && self.story.is_copy_chat()
+            && self.story.reads_then_waits()
+        {
+            stopped::copy_read(&self.store.borrow(), wire)?;
+        }
         match self.phase {
             crate::world::Phase::Drain => {
                 let mut stopped = stopped::at_signal(self.story, &self.store.borrow())?;
@@ -185,9 +191,9 @@ impl Referee {
                 let mut run = self.run.borrow_mut();
                 let disk = run.disk.clone().ok_or_else(|| String::from("world disk"))?;
                 let stopped = run.stopped.as_mut().ok_or_else(|| String::from("stopped run"))?;
-                stopped::at_restart(stopped, &self.store.borrow())?;
+                stopped::at_restart(stopped, &self.store.borrow(), self.story)?;
                 stopped.saved_head[1] = self.forge.borrow().saved_head(stopped.task);
-                stopped::checkout(stopped, &mut disk.borrow_mut())?;
+                stopped::checkout(stopped, &mut disk.borrow_mut(), self.story)?;
             }
             _ => {}
         }
@@ -227,7 +233,8 @@ impl Referee {
         if self.done.is_some() {
             let agents_ended = other.iter().all(|proc| !matches!(proc, Proc::Agent(agent) if !agent.is_empty()));
             for proc in other {
-                if matches!(self.story, crate::world::Story::CodingAtStop)
+                if (matches!(self.story, crate::world::Story::CodingAtStop)
+                    || self.story.is_copy_chat() && matches!(self.phase, crate::world::Phase::Drain))
                     && !self.hold_released
                     && agents_ended
                     && let Proc::Peer(peer) = proc
@@ -333,11 +340,7 @@ fn snapshot(rows: &BTreeMap<root::Key, root::Record>) -> rules::Snapshot {
                 jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
             )) => {
                 snapshot.tasks.insert(task.number, jig_conformance::core::task(task, &records).into());
-                // The chat receives the work's results, but the person admits and funds the offer.
-                if task.work == task.number
-                    && let jig_domain_tasks::Party::Task(_) = task.requester
-                    && let jig_domain_tasks::Funder::Pool { person, .. } = task.funder
-                {
+                if let Some(person) = jig_conformance::core::party_work_funder(task) {
                     snapshot.party_work.insert(task.number, person);
                 }
                 snapshot.receipts.insert(rules::Receipt::Task(task.number));
@@ -441,11 +444,14 @@ impl Referee {
                     crate::world::Story::NoWelcome | crate::world::Story::ModelsList => other
                         .iter()
                         .any(|proc| matches!(proc, Proc::Other(HarnessProcess::Client(person)) if person.finished)),
-                    crate::world::Story::Chat { .. } => answered_chats(&self.store.borrow()) > 0,
+                    crate::world::Story::Chat { .. } | crate::world::Story::CopyChat { read_then_wait: false, .. } => {
+                        answered_chats(&self.store.borrow()) > 0
+                    }
                     crate::world::Story::PlaygroundReply => {
                         crate::world::playground_answers() == 1 && answered_chats(&self.store.borrow()) == 1
                     }
-                    crate::world::Story::ChatReadThenWait { .. } => chat_waited(&self.store.borrow()),
+                    crate::world::Story::ChatReadThenWait { .. }
+                    | crate::world::Story::CopyChat { read_then_wait: true, .. } => chat_waited(&self.store.borrow()),
                     crate::world::Story::Adoption => self.adopted > 0,
                     crate::world::Story::Adopt => {
                         let forge = self.forge.borrow();
@@ -587,7 +593,7 @@ impl Referee {
                     person.finish();
                 }
             }
-            self.stopping()?;
+            self.stopping(&service.observer.wire)?;
             if !matches!(self.phase, crate::world::Phase::Drain) || self.restart_faults.is_none() {
                 self.controls.signal(0, skein_io::kernel::ServiceSignal::Terminate);
             }

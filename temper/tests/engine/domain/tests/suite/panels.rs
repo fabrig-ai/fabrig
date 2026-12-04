@@ -372,6 +372,7 @@ fn status_driver() -> Driver {
             next_seen_main: OWN_NEXT_SEEN,
             read: None,
             read_main: 0,
+            brief_deferred: Some(false),
         }),
         forge::Stored::Looked(forge::Looked {
             party: other_party,
@@ -384,6 +385,7 @@ fn status_driver() -> Driver {
             next_seen_main: OTHER_SEEN,
             read: None,
             read_main: 0,
+            brief_deferred: Some(false),
         }),
     ];
     driver.store.seed(rows.map(|row| root::Record::Forge { row: Box::new(row) }).into(), Box::new([]));
@@ -441,6 +443,7 @@ fn a_status_document_is_the_watchers_own() {
             read_main: 0,
             writing: false,
             writing_since: None,
+            brief_deferred: false,
             queued: 0,
             red: false,
             branch: b"main".as_slice().into(),

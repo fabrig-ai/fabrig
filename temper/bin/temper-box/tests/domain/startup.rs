@@ -40,26 +40,40 @@ fn a_rung_reads_created_chats_waited_changes_and_both_child_sets_in_ctls_forms()
     more["tasks"]["more"] = true.into();
     assert!(child_rows(&more, &ended).is_err(), "an unread live child cannot disappear");
     let question = json!({"event":{"owner":{"source":{"line":{"words":{
-        "kind":"question","by":{"task":2},"message":7,"words":"May I go ahead with this plan?"
+        "kind":"question","by":{"task":18},"message":9,"words":"May I go ahead with this plan?"
     }}}}}});
-    assert_eq!(plan_question(std::slice::from_ref(&question), 2, 7), Ok("May I go ahead with this plan?"));
-    assert!(plan_question(std::slice::from_ref(&question), 3, 7).is_err(), "actual author, not just any question");
-    assert!(plan_question(std::slice::from_ref(&question), 2, 8).is_err(), "the exact question in the person's inbox");
+    assert_eq!(plan_question(std::slice::from_ref(&question), 18, 9), Ok("May I go ahead with this plan?"));
+    assert!(plan_question(std::slice::from_ref(&question), 7, 9).is_err(), "the chat itself did not ask it");
+    assert!(plan_question(std::slice::from_ref(&question), 18, 8).is_err(), "the exact question in the person's inbox");
 }
 
 #[test]
 fn a_rung_recognizes_the_exact_delivered_approval_in_explicit_message_activity() {
     use serde_json::json;
-    use support::forge_land::rung::approval_at;
-    let mut delivered = json!({"position":9,"at":42,"event":{"owner":{"source":{"line":{"words":{
-        "message":3,"by":{"person":1},"kind":{"answer":{"question":1}},
+    use support::forge_land::rung::{answered_message, approval_at};
+    // The person's public act receipt and the planner's authored activity are distinct:
+    // delivery keeps the message number and presents the words as the requester's.
+    let receipt = json!({"operation":"answer","task":7,"outcome":{"done":{"document":{
+        "question_answered":{"task":7,"question":9,"message":12}
+    }}}});
+    assert_eq!(answered_message(&receipt, 7, 9), Ok(12));
+    assert!(answered_message(&receipt, 18, 9).is_err(), "the inbox act is on the chat, not on the planner");
+    assert!(answered_message(&receipt, 7, 8).is_err(), "the receipt must name the inbox question");
+    let delivered = json!({"position":9,"at":42,"event":{"owner":{"source":{"line":{"words":{
+        "message":12,"by":{"task":7},"kind":{"answer":{"question":9}},
         "words":"Go ahead. The CSV's first line must be the header fruit,count."
     }}}}}});
-    assert_eq!(approval_at(std::slice::from_ref(&delivered), 1, 1), Some(42));
-    assert_eq!(approval_at(std::slice::from_ref(&delivered), 2, 1), None, "the person must send it");
-    assert_eq!(approval_at(std::slice::from_ref(&delivered), 1, 2), None, "answers the chat’s plan question");
-    delivered["event"]["owner"]["source"]["line"]["words"]["words"] = "Go ahead.".into();
-    assert_eq!(approval_at(&[delivered], 1, 1), None, "the header condition must reach the work too");
+    let rows = std::slice::from_ref(&delivered);
+    assert_eq!(approval_at(rows, 7, 9, 12), Some(42));
+    assert_eq!(approval_at(rows, 18, 9, 12), None, "delivery must come through the planner's requester");
+    assert_eq!(approval_at(rows, 7, 8, 12), None, "answers the planner's exact question");
+    assert_eq!(approval_at(rows, 7, 9, 13), None, "only the person's act receipt qualifies, not another answer");
+    let mut words_only = delivered.clone();
+    words_only["event"]["owner"]["source"]["line"]["words"]["kind"] = "words".into();
+    assert_eq!(approval_at(&[words_only], 7, 9, 12), None, "chat words are not the routed answer");
+    let mut no_header = delivered;
+    no_header["event"]["owner"]["source"]["line"]["words"]["words"] = "Go ahead.".into();
+    assert_eq!(approval_at(&[no_header], 7, 9, 12), None, "the header condition must reach the work too");
 }
 
 #[test]

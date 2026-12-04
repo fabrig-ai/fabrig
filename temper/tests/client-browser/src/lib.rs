@@ -183,42 +183,11 @@ pub fn bundle() -> PathBuf {
 pub fn first_chat(title: &[u8]) -> Find {
     Find::exactly_named(Role::Heading { level: 1 }, &[b"T1 \xc2\xb7 ".as_slice(), title].concat())
 }
-/// Open the rail's new box and choose a change (temper/docs/design/client/view-navigation.md, 1).
+/// Open the rail's New change link (temper/docs/design/client/view-navigation.md, 1).
 #[must_use]
-pub fn start_change(drafts: bool) -> Vec<Step> {
-    let see = |find| Step::Person(PersonStep::See { find, within: WITHIN });
-    let press = |role, name: &[u8]| Step::Person(PersonStep::Press { find: Find::exactly_named(role, name) });
-    if drafts {
-        vec![
-            see(Find::exactly_named(Role::Button, b"New draft or change")),
-            press(Role::Button, b"New draft or change"),
-            see(Find::exactly_named(Role::MenuItem, b"Change")),
-            press(Role::MenuItem, b"Change"),
-        ]
-    } else {
-        vec![see(Find::exactly_named(Role::Link, b"New change")), press(Role::Link, b"New change")]
-    }
-}
-/// From the welcome's Forge step in a world with a usable model, navigate to `/chats`,
-/// open `NewChat` and start the first chat with `words`, one line, and see it titled by them.
-#[must_use]
-pub fn first_chat_steps(words: &[u8]) -> Vec<Step> {
-    let see = |find| Step::Person(PersonStep::See { find, within: WITHIN });
-    let composer = || Find::exactly_named(Role::TextArea, b"What do you want done?");
-    let mut steps = vec![
-        see(Find::exactly_named(Role::Heading { level: 1 }, b"Connect a forge")),
-        Step::Person(PersonStep::Go { address: crate::page_address(b"/chats".as_slice()) }),
-        see(live()),
-        connected(),
-    ];
-    steps.extend(start_change(true));
-    steps.extend([
-        see(composer()),
-        Step::Person(PersonStep::Type { find: composer(), words: Box::from(words) }),
-        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Send") }),
-        see(first_chat(words)),
-    ]);
-    steps
+pub fn start_change() -> [Step; 2] {
+    let find = Find::exactly_named(Role::Link, b"New change");
+    [Step::Person(PersonStep::See { find: find.clone(), within: WITHIN }), Step::Person(PersonStep::Press { find })]
 }
 /// Choose the playground at the printed link's welcome and await its ready project.
 #[must_use]
@@ -252,7 +221,7 @@ pub fn playground_chat(words: &[u8]) -> Vec<Step> {
         Step::Person(PersonStep::Go { address: crate::page_address(b"/chats".as_slice()) }),
         see(Find::named(Role::Heading { level: 1 }, b"Talk to an agent")),
     ];
-    steps.extend(start_change(true));
+    steps.extend(start_change());
     steps.extend([
         see(Find::exactly_named(Role::Heading { level: 1 }, b"New chat")),
         see(composer()),
@@ -365,15 +334,16 @@ impl Tier {
             &tier.scratch.path().join(temper_config_shell::FILE),
             &temper_config_shell::render(&file, temper_config_shell::Shape::Standalone),
         );
-        tier.with_replies(&reading::replies())
+        tier.with_reading_scripts()
     }
-    /// Script the world's standalone model, with each cue selecting one whole answer.
+    /// Script the world's standalone model for the reading stories.
     #[must_use]
-    fn with_replies(self, replies: &[(String, String)]) -> Self {
-        // Two activity rows per page keep the earlier position reply out of the
-        // opening read, even though its whole history fits one retained window.
-        scripted::limits(self.scratch.path(), &[("documents.rows", 2)]);
-        scripted::write(self.scratch.path(), &reading::configure(replies));
+    fn with_reading_scripts(self) -> Self {
+        // Four raw rows page one parked copy-chat exchange: the person's words,
+        // run beginning, reply and run end. The earlier position reply stays
+        // out of the opening read even though it fits in the retained window.
+        scripted::limits(self.scratch.path(), &[("documents.rows", 4)]);
+        scripted::write(self.scratch.path(), &reading::configure());
         self
     }
     /// The box's demo and a standalone model with one request's scripted turns replaced.

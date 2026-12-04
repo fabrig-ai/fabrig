@@ -1,6 +1,6 @@
 # ui-screen: status
 
-2026-12-03. Where skein's code lags or departs from [screen.md](screen.md).
+2026-12-04. Where skein's code lags or departs from [screen.md](screen.md).
 
 - **Departs:** 6.2: the terminal keeps Left and Right for caret movement, not
   shortcuts, and Escape treats a form that folds away like any other form.

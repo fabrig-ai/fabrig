@@ -9044,7 +9044,7 @@ pub fn person_brief_to_domain(record: crate::v25::PersonBrief) -> temper_engine_
 
 #[must_use]
 pub fn looked_to_record(value: &temper_engine_domain_forge_vocabulary::Looked) -> crate::v25::Looked {
-    let temper_engine_domain_forge_vocabulary::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007, read: field_000008, read_main: field_000009 } = value;
+    let temper_engine_domain_forge_vocabulary::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007, read: field_000008, read_main: field_000009, brief_deferred: field_000010 } = value;
     crate::v25::Looked {
         party: *field_000000,
         project: *field_000001,
@@ -9067,13 +9067,20 @@ pub fn looked_to_record(value: &temper_engine_domain_forge_vocabulary::Looked) -
             }
             None => None,
         },
-        read_main: *field_000009
+        read_main: *field_000009,
+        brief_deferred: match field_000010 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn looked_to_domain(record: crate::v25::Looked) -> temper_engine_domain_forge_vocabulary::Looked {
-    let crate::v25::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007, read: field_000008, read_main: field_000009 } = record;
+    let crate::v25::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007, read: field_000008, read_main: field_000009, brief_deferred: field_000010 } = record;
     temper_engine_domain_forge_vocabulary::Looked {
         party: field_000000,
         project: field_000001,
@@ -9096,7 +9103,14 @@ pub fn looked_to_domain(record: crate::v25::Looked) -> temper_engine_domain_forg
             }
             None => None,
         },
-        read_main: field_000009
+        read_main: field_000009,
+        brief_deferred: match field_000010 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

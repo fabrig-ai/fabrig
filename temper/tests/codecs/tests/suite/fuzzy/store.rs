@@ -767,6 +767,11 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
         next_seen_main: rng.next_u64(),
         read,
         read_main: if read.is_some() { rng.next_u64() } else { 0 },
+        brief_deferred: match rng.below(3) {
+            0 => None,
+            1 => Some(false),
+            _ => Some(true),
+        },
     });
     row_and_key(mutations, &looked, rng, bounds);
 }

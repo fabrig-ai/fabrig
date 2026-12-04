@@ -57,6 +57,8 @@ pub const MARK_VIOLET: Style = Style { owner: OWNER, token: 35 };
 pub(crate) const BOX_STEP: Style = Style { owner: OWNER, token: 36 };
 pub const RUN_OFF: Style = Style { owner: OWNER, token: 37 };
 pub const OFFER: Style = Style { owner: OWNER, token: 38 };
+pub const STRONG: Style = Style { owner: OWNER, token: 39 };
+pub const EMPHASIS: Style = Style { owner: OWNER, token: 40 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -100,6 +102,8 @@ pub const NAMES: Names<'static> = Names {
         b"tui-box-step",
         b"tui-run-off",
         b"tui-offer",
+        b"tui-strong",
+        b"tui-emphasis",
     ],
     regions: &[
         b"tui-top",

@@ -644,6 +644,7 @@ pub fn status() -> f::ProjectStatus {
         writing: false,
         recent_main: List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         brief: Some(f::StatusBrief {
             points: List::from_boxed(Box::new([
                 b"The fixtures landed.".as_slice().into(),

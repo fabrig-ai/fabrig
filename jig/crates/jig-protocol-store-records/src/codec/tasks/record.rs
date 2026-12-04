@@ -1,6 +1,6 @@
 //! Durable task values translated exhaustively (protocol/store/records.md, 1).
 use super::Context;
-use super::{phase, state, value};
+use super::{efforts, phase, state, value};
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
 use alloc::boxed::Box;
@@ -537,6 +537,7 @@ fn task_definition(
         depth: source.depth,
         executor: mapped::executor_to_record(&source.executor()),
         llm: value::llm(source.llm())?,
+        effort_names: efforts::encode(source.llm(), source.effort_names(), wire::paths::TASK_DEFINITION_EFFORT_NAMES)?,
         kept_account: source.kept_account(),
         taken_by: source.taken_by(),
         person_answer: optional_person_answer(source.person_answer().as_ref()),
@@ -657,6 +658,8 @@ fn read_before_talk_at(
         agent.scope = read_scope(history.scope, history.composed_scope, layout)?;
         agent.instructions = history.instructions;
         agent.llm = value::read_llm(definition.llm)?;
+        let path = layout.path(wire::paths::TASK_DEFINITION_EFFORT_NAMES, wire::paths::HOT_DEFINITION_EFFORT_NAMES);
+        agent.effort_names = efforts::decode(agent.llm.as_ref(), definition.effort_names, path)?;
         agent.kept_account = definition.kept_account;
         agent.llm_changed = run.llm_changed;
         agent.run_spent = run.run_spent;
@@ -1029,6 +1032,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         depth: *depth,
         executor: mapped::executor_to_record(&source.executor()),
         llm: value::llm(source.llm())?,
+        effort_names: efforts::encode(source.llm(), source.effort_names(), wire::paths::HOT_DEFINITION_EFFORT_NAMES)?,
         kept_account: source.kept_account(),
         taken_by: source.taken_by(),
         person_answer: optional_person_answer(source.person_answer().as_ref()),
@@ -1238,6 +1242,7 @@ pub(super) fn read_live(
         depth,
         executor,
         llm,
+        effort_names,
         kept_account,
         taken_by,
         person_answer,
@@ -1258,6 +1263,7 @@ pub(super) fn read_live(
         depth,
         executor,
         llm,
+        effort_names,
         kept_account,
         taken_by,
         person_answer,

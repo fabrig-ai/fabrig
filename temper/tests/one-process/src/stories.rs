@@ -1,7 +1,7 @@
 //! Native forms, LLM scripts and independent forge observations for repository stories.
 use crate::{fixtures, world::Story};
 use skein_fake_llm_domain::api::{Finish, Line, Piece, Script, Turn};
-use skein_fake_person::{Find, Step};
+use skein_fake_person::{Find, Step, Target};
 use skein_lib::Duration;
 use skein_ui::Role;
 use std::collections::BTreeMap;
@@ -26,6 +26,14 @@ pub(crate) fn playground() -> bool {
     STORY.with(|slot| slot.get().is_playground())
 }
 
+pub(crate) fn copy_chat() -> bool {
+    STORY.with(|slot| slot.get().is_copy_chat())
+}
+
+pub(crate) fn copy_reads() -> bool {
+    STORY.with(|slot| matches!(slot.get(), Story::CopyChat { read_then_wait: true, .. }))
+}
+
 pub(crate) fn model_list() -> bool {
     STORY.with(|slot| matches!(slot.get(), Story::ModelsList))
 }
@@ -33,8 +41,27 @@ pub(crate) fn model_list() -> bool {
 const RUN_ALLOWANCE: u64 = 8;
 
 thread_local! { static STORY: std::cell::Cell<Story> = const { std::cell::Cell::new(Story::Chat { words: b"Hello" }) }; }
+// Two one-token producer turns leave three, below the four-unit admission floor.
+const CHANGE_ALLOWANCE: u64 = 5;
+const WORK_ALLOWANCE: u64 = 50;
+thread_local! { static REPOSITORY_WALK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 pub(crate) fn set(story: Story) {
     STORY.with(|slot| slot.set(story));
+    REPOSITORY_WALK.set(false);
+}
+pub(crate) fn set_walk(story: Story, phase: crate::world::Phase) {
+    set(story);
+    REPOSITORY_WALK.set(match story {
+        Story::HeldChange | Story::CodingAtStop => true,
+        Story::Adopt => matches!(phase, crate::world::Phase::Story) && !recovery::merge_granted(),
+        _ => false,
+    });
+}
+pub(crate) fn repository_walk() -> bool {
+    REPOSITORY_WALK.get()
+}
+pub(crate) fn signed_push_walk() -> bool {
+    repository_walk() && STORY.with(|story| matches!(story.get(), Story::Adopt))
 }
 
 pub(crate) fn client_limits() -> temper_client_shell_terminal::limits::Limits {
@@ -57,8 +84,66 @@ pub(crate) fn client_limits() -> temper_client_shell_terminal::limits::Limits {
 }
 
 const PLAN_REQUEST: &[u8] = b"@plan Fix the adopted repository";
+const OFFER_TITLE: &str = "Fix conflict.txt";
+const PLAN_TASK: u64 = 1;
+const CHANGE_TASK: u64 = 2;
 
-pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
+// Adoption and the first .temper/ read commit separately. Wait on the
+// latter before the person opens the chat, without moving the adoption cut.
+pub(crate) fn home_ways_read(rows: &BTreeMap<root::Key, root::Record>) -> bool {
+    let key = root::Key::Forge(temper_engine_domain_forge::Key::DotTemperRevision { project: fixtures::PROJECT });
+    let Some(root::Record::Forge { row }) = rows.get(&key) else { return false };
+    let temper_engine_domain_forge::Stored::DotTemperRevision(revision) = row.as_ref() else {
+        unreachable!("the project's ways revision row")
+    };
+    assert!(revision.refused.is_none(), "the home's fixture ways are readable: {:?}", revision.refused);
+    revision.commit.is_some()
+}
+
+pub(crate) fn person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>) {
+    if recovery::merge_granted() || matches!(STORY.with(std::cell::Cell::get), Story::Merge) {
+        return landing_person();
+    }
+    let mut steps = vec![
+        Step::Go {
+            address: temper_client_domain::Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
+        },
+        see(Find::exactly_named(Role::Link, b"How work runs")),
+        press(Role::Link, b"How work runs"),
+        see(Find::exactly_named(Role::Link, b"Repositories")),
+        press(Role::Link, b"Repositories"),
+        see(Find::named(Role::Link, b"Add repositories")),
+        press(Role::Link, b"Add repositories"),
+    ];
+    let home = if repository_walk() {
+        // The first adoption already selects home. Leave that selection intact.
+        see(Find::exactly_named(Role::Check, b"Make it the project's home"))
+    } else {
+        clear_home()
+    };
+    steps.extend(adoption_form(signed_push_walk(), Some(home)));
+    let open_chat_step = repository_walk().then_some(steps.len());
+    steps.push(Step::Go { address: temper_client_domain::Address::NewChat });
+    if repository_walk() {
+        steps.push(see(Find::text(b"Say what you want; the agent works in acme/app.")));
+    }
+    steps.extend([
+        see(Find::named(Role::TextArea, b"What do you want done?")),
+        ty(Role::TextArea, b"What do you want done?", PLAN_REQUEST),
+        press(Role::Button, b"Send"),
+        see(Find::text(PLAN_REQUEST)),
+    ]);
+    if repository_walk() {
+        let offers = || Box::new([Target::Role { role: Role::Region, name: b"Offers".as_slice().into() }]);
+        steps.push(see(Find::text(format!("Change · {OFFER_TITLE}").as_bytes()).within(offers())));
+        let accept = Find::exactly_named(Role::Button, b"Accept").within(offers());
+        steps.push(see(accept.clone()));
+        steps.push(Step::Press { find: accept });
+        steps.push(see(Find::text(format!("You accepted Change: T{CHANGE_TASK}, {OFFER_TITLE}").as_bytes())));
+    }
+    (steps, open_chat_step)
+}
+fn landing_person() -> (Vec<Step<temper_client_domain::Address>>, Option<usize>) {
     let mut steps = vec![
         Step::Go {
             address: temper_client_domain::Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
@@ -79,11 +164,13 @@ pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
         see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
         press(Role::Button, b"Adopt acme/app"),
         see(Find::text(b"acme/app")),
+    ];
+    steps.extend([
         Step::Go { address: temper_client_domain::Address::NewChat },
         see(Find::named(Role::TextArea, b"What do you want done?")),
         ty(Role::TextArea, b"What do you want done?", PLAN_REQUEST),
         press(Role::Button, b"Send"),
-    ];
+    ]);
     steps.push(see(Find::text(PLAN_REQUEST)));
     let accept = Find::exactly_named(Role::Button, b"Accept")
         .within(Box::new([skein_fake_person::Target::Role { role: Role::Region, name: b"Offers".as_slice().into() }]));
@@ -91,11 +178,49 @@ pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
     steps.push(Step::Press { find: accept });
     let receipt: &[u8] = if recovery::merge_granted() { b"You accepted it: change" } else { b"You accepted Change" };
     steps.push(see(Find::named(Role::Status, receipt)));
-    steps
+    (steps, None)
 }
 pub(crate) fn adoption_person() -> Vec<Step<temper_client_domain::Address>> {
+    adopt(Some(clear_home()))
+}
+
+pub(crate) fn adopt_home() -> Vec<Step<temper_client_domain::Address>> {
+    adopt(None)
+}
+
+fn clear_home() -> Step<temper_client_domain::Address> {
+    press(Role::Check, b"Make it the project's home")
+}
+
+fn adopt(home: Option<Step<temper_client_domain::Address>>) -> Vec<Step<temper_client_domain::Address>> {
     let mut steps = vec![Step::Go { address: temper_client_domain::Address::Adopt { project: fixtures::PROJECT } }];
-    steps.extend(person().into_iter().skip(fixtures::ADOPTION_FORM_START).take(fixtures::ADOPTION_FORM_STEPS));
+    steps.extend(adoption_form(false, home));
+    steps
+}
+
+fn adoption_form(
+    pick_repository: bool,
+    home: Option<Step<temper_client_domain::Address>>,
+) -> Vec<Step<temper_client_domain::Address>> {
+    let mut steps = vec![see(Find::exactly_named(Role::Heading { level: 2 }, b"Repositories \xc2\xb7 0"))];
+    if pick_repository {
+        let repository = Find::exactly_named(Role::Check, b"acme/app");
+        steps.push(see(repository.clone()));
+        steps.push(Step::Press { find: repository });
+    } else {
+        steps.extend([
+            see(Find::named(Role::TextField, b"Owner")),
+            ty(Role::TextField, b"Owner", b"acme"),
+            Step::Type { find: Find::exactly_named(Role::TextField, b"Name"), words: b"app".as_slice().into() },
+        ]);
+    }
+    steps.push(ty(Role::TextField, b"Landing branch", b"main"));
+    steps.extend(home);
+    steps.extend([
+        see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
+        press(Role::Button, b"Adopt acme/app"),
+        see(Find::text(b"acme/app")),
+    ]);
     steps
 }
 fn see(find: Find) -> Step<temper_client_domain::Address> {
@@ -115,15 +240,20 @@ fn call(name: &[u8], arguments: &[u8]) -> Turn {
     }
 }
 pub(crate) fn provider(story: Story) -> skein_fake_peers::llm::Peer {
-    if matches!(story, Story::Adoption) {
-        return fixtures::provider();
+    if story.reads_then_waits() {
+        // In the drain phase the second request stays in flight until the stop.
+        return fixtures::read_then_wait((story.is_copy_chat() && needs_settings()).then_some(STOP_HOLD));
     }
-    if matches!(story, Story::ChatReadThenWait { .. }) {
-        return fixtures::read_then_wait_provider();
+    match story {
+        Story::Adopt if recovery::merge_granted() => repository_provider(story),
+        Story::Adopt | Story::CodingAtStop | Story::HeldChange => walk_provider(story),
+        Story::Merge => repository_provider(story),
+        _ => fixtures::provider(),
     }
-    if matches!(story, Story::Chat { .. } | Story::NoWelcome | Story::ModelsList) {
-        return fixtures::provider();
-    }
+}
+
+/// The landing and GitHub stories use a named way, not a template delegate.
+pub(crate) fn repository_provider(story: Story) -> skein_fake_peers::llm::Peer {
     let offer =
         call(b"deliver", br#"{"fields":{"way":"change","title":"@edit Fix","body":"Fix the adopted repository."}}"#);
     let finish = call(
@@ -167,6 +297,82 @@ pub(crate) fn provider(story: Story) -> skein_fake_peers::llm::Peer {
         crate::m15::review(),
     ]))
 }
+fn walk_provider(story: Story) -> skein_fake_peers::llm::Peer {
+    let offer = serde_json::to_vec(&serde_json::json!({"fields":{
+        "way":"change", "title":OFFER_TITLE, "body":"Replace the old line with fixed."
+    }}))
+    .expect("offer arguments");
+    let edit = || call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#);
+    let turns = if matches!(story, Story::CodingAtStop) {
+        vec![edit(), call(b"wait", b"{}"), edit(), held_turn()]
+    } else {
+        vec![
+            edit(),
+            call(b"finish", br#"{"form":"change","fields":{"title":"Fix the file","body":"The file is fixed."}}"#),
+        ]
+    };
+    fixtures::scripted_provider(Box::new([
+        Script {
+            cue: PLAN_REQUEST.into(),
+            turns: Box::new([
+                // A trial in the copy gives delivery a head to publish. The
+                // way takes words alone; its producer makes the edit on main's base.
+                call(b"edit", br#"{"path":"conflict.txt","edits":[{"old":"base\n","new":"draft\n"}]}"#),
+                call(b"deliver", &offer),
+                call(b"wait", b"{}"),
+            ]),
+        },
+        Script { cue: format!("## Task\n\n{OFFER_TITLE}").into_bytes().into(), turns: turns.into_boxed_slice() },
+    ]))
+}
+
+const WALK_WAYS: &[u8] = br#"offer = ["change"]
+[chat]
+executor = { agent = "coder" }
+holds = ["copy"]
+conversation = true
+"#;
+const WALK_CHARTER: &[u8] = b"+++\nsettings = 'delegating-chat'\n+++\nHelp with the requested fix.\n";
+const WALK_CHANGE: &str = r#"headline = "Change"
+start = "change"
+takes = ["words"]
+
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = []
+landing = { ci = true, up_to_date = true }
+
+[tasks.build]
+executor = { agent = "coder" }
+contract = "change"
+"#;
+
+pub(crate) fn walk_files(story: Story) -> [(Vec<u8>, Vec<u8>); 3] {
+    let change = if matches!(story, Story::HeldChange) {
+        WALK_CHANGE.replace("producer = \"build\"", &format!("producer = \"build\"\nbudget = 0.{CHANGE_ALLOWANCE:02}"))
+    } else {
+        WALK_CHANGE.to_owned()
+    };
+    [
+        (b".temper/ways.toml".to_vec(), WALK_WAYS.to_vec()),
+        (b".temper/ways/change.toml".to_vec(), change.into_bytes()),
+        (b".temper/charters/coder.md".to_vec(), WALK_CHARTER.to_vec()),
+    ]
+}
+
+pub(crate) fn forge_peer(transport: &temper_fake_git_hosted::Typed) -> skein_fake_peers::forge::Peer {
+    let mut peer = temper_playground::fakes::forge_peer(transport, fixtures::SEED);
+    if signed_push_walk() {
+        // Connected Forgejo's picker lists the repository with its owner id.
+        peer.setup_mut().org(b"acme", b"stranger");
+    }
+    peer
+}
+
+pub(crate) const COPY_README: &[u8] = b"# Copy chat fixture\n";
+
 pub(crate) fn forge(story: Story) -> temper_fake_git_hosted::Typed {
     forge_with_readme(story, None)
 }
@@ -204,6 +410,9 @@ pub(crate) fn forge_with_files(
     use skein_fake_forge_domain::api::{Cue, File, Protection};
     let mut tree = vec![File { path: b"conflict.txt".as_slice().into(), content: b"base\n".as_slice().into() }];
     tree.extend(files.iter().map(|(path, content)| File { path: (*path).into(), content: (*content).into() }));
+    if matches!(story, Story::CopyChat { read_then_wait: true, .. }) {
+        tree.push(File { path: b"README.md".as_slice().into(), content: COPY_README.into() });
+    }
     let contexts: Box<[_]> = Box::new([b"check".as_slice().into()]);
     let (cue, protection) = readme.map_or((None, None), |(readme, edit)| {
         tree.push(File { path: b"README.md".as_slice().into(), content: readme.into() });
@@ -355,10 +564,11 @@ pub(crate) fn adopted(rows: &BTreeMap<root::Key, root::Record>) -> u32 {
     )).count()).expect("adopted repositories")
 }
 pub(crate) fn configure(value: &mut temper_playground::documents::Configuration) {
-    if STORY.with(|slot| matches!(slot.get(), Story::ChatReadThenWait { .. })) {
-        return;
+    if copy_chat() {
+        // Admission pins the project's landing recipe with the copy's exits.
+        value.jig_over("tasks.spec_bytes", 2048);
     }
-    if STORY.with(|slot| matches!(slot.get(), Story::Chat { .. } | Story::NoWelcome | Story::ModelsList)) {
+    if uses_stock() {
         return;
     }
     documents::configure(value);
@@ -372,7 +582,7 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
     if STORY.with(|slot| matches!(slot.get(), Story::Adopt | Story::HeldChange | Story::CodingAtStop | Story::Merge)) {
         // The composer reserves as allowed. Leave half of the period's pool for the accepted work.
         for pointer in ["/ceiling", "/roles/0/authority"] {
-            policy.pointer_mut(pointer).expect("world authority")["budget"]["spend"] = 50.into();
+            policy.pointer_mut(pointer).expect("world authority")["budget"]["spend"] = WORK_ALLOWANCE.into();
         }
     }
     value.jig_over_all([
@@ -386,6 +596,9 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
     ]);
     if recovery::merge_granted() {
         recovery::grant_merge(value);
+        // The home ways, copy refs and pre-merge tree walk share one
+        // forge window in the simulated recovery story.
+        value.temper_over("forge.client.rate", 200);
     }
     if STORY.with(|slot| matches!(slot.get(), Story::Merge)) {
         // The compact resolution and change context fit beside the pinned parameters.
@@ -407,11 +620,12 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
 pub(crate) fn change_held(rows: &BTreeMap<root::Key, root::Record>) -> bool {
     rows.values().filter(|row| matches!(row,
         root::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(task)))
-            if matches!(task.executor(), jig_domain_tasks::Executor::Procedure { .. })
+            if task.number == CHANGE_TASK
+                && matches!(task.executor(), jig_domain_tasks::Executor::Procedure { .. })
                 && matches!(task.phase, jig_domain_tasks::Phase::Held { why: jig_domain_tasks::Hold::Budget, .. })
     )).count() == 1 && rows.values().any(|row| matches!(row,
         root::Record::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::ChangeHot(change)
-            if !change.change.gates.is_empty() && change.change.last_head.is_some())
+            if change.task == CHANGE_TASK && !change.change.gates.is_empty() && change.change.last_head.is_some())
     ))
 }
 
@@ -422,7 +636,14 @@ pub(crate) fn held_change() -> bool {
 /// Chat-only seeds fit the stock ceiling; repository seeds use wider own defaults.
 pub(crate) fn uses_stock() -> bool {
     STORY.with(|slot| {
-        matches!(slot.get(), Story::Chat { .. } | Story::ChatReadThenWait { .. } | Story::NoWelcome | Story::ModelsList)
+        matches!(
+            slot.get(),
+            Story::Chat { .. }
+                | Story::ChatReadThenWait { .. }
+                | Story::CopyChat { .. }
+                | Story::NoWelcome
+                | Story::ModelsList
+        )
     })
 }
 
@@ -447,7 +668,7 @@ pub(crate) fn setup_settings(phase: crate::world::Phase) {
                         | crate::world::Phase::CtlAdopt
                         | crate::world::Phase::Fault { .. }
                 ) || matches!(phase, crate::world::Phase::Drain)
-                    && STORY.with(|story| matches!(story.get(), Story::CodingAtStop))),
+                    && STORY.with(|story| story.get().is_copy_chat() || matches!(story.get(), Story::CodingAtStop))),
         );
     });
     SETTINGS.with(|slot| slot.set(matches!(phase, crate::world::Phase::Drain) && uses_stock()));
@@ -469,8 +690,7 @@ pub(crate) fn settings_revision() -> u32 {
 pub(crate) fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
     let mut document = document.clone();
     document["world_settings"] = fixtures::world_document()["world_settings"].clone();
-    let read_wait =
-        STORY.with(|slot| matches!(slot.get(), Story::ChatReadThenWait { .. })) || crate::lower::github::waiting();
+    let read_wait = STORY.with(|slot| slot.get().reads_then_waits()) || crate::lower::github::waiting();
     let mut given = documents::given_with(&document, uses_stock(), read_wait);
     if STORY.with(|slot| matches!(slot.get(), Story::HeldChange)) {
         let temper_service::stock::Given::Own { jig, .. } = &mut given else {

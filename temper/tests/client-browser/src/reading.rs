@@ -11,6 +11,8 @@ pub const POSITION_MESSAGES: u32 = 3;
 pub const LATEST_MESSAGES: u32 = 6;
 pub const SHORT_START: &str = "A short conversation";
 pub const SHORT_END: &str = "The whole answer.";
+pub const INCOMING: &str = "New words from the other reader.";
+pub const SENT: &str = "Sent while far back in the conversation.";
 
 // The page's small-window setting holds its long_text: a thirty-second of a person's
 // document_bytes, using the same window mechanism (temper/docs/design/client/web/testing.md, 3).
@@ -42,39 +44,38 @@ pub fn latest_words(number: u32) -> Box<[u8]> {
         .into_boxed_slice()
 }
 
-/// Each history's disjoint cues and replies for `Tier::reading`.
-#[must_use]
-pub fn replies() -> Vec<(String, String)> {
-    // The last long reply and the last two position replies have the height the
-    // story's PageUps cross; the shorter last long reply makes opening read its predecessor.
+fn position_replies() -> Vec<(String, String)> {
+    // The last two replies have the height the story's PageUps cross. The
+    // first is short enough for the read above the anchor to reach it.
     const POSITION_PARAGRAPHS: u32 = 30;
-    // The first position reply is short enough for the read above the anchor to reach it.
-    const MIDDLE_PARAGRAPHS: u32 = 10;
-    // Full long replies give the PageUp and PageDown counts height to cross at both read margins.
-    const WINDOW_PARAGRAPHS: u32 = 40;
-    // The first request also appears in the system's task brief. Keep each chat's
-    // first cue among the eight asked scripts, so later messages choose their own replies.
-    let mut replies: Vec<_> = (1..=POSITION_MESSAGES)
+    const FIRST_PARAGRAPHS: u32 = 10;
+    (1..=POSITION_MESSAGES)
         .map(|number| {
-            let paragraphs = if number >= POSITION_MESSAGES - 1 { POSITION_PARAGRAPHS } else { MIDDLE_PARAGRAPHS };
+            let paragraphs = if number >= POSITION_MESSAGES - 1 { POSITION_PARAGRAPHS } else { FIRST_PARAGRAPHS };
             let reply = reading_reply(POSITION_CODE_WORDS, paragraphs);
             (
                 String::from_utf8(position_words(number).into_vec()).expect("position words"),
                 format!("{reply}\n\nEnd of reply {number}."),
             )
         })
-        .collect();
-    replies.push(("Latest paragraph".into(), "Keep these words available while reading back. ".repeat(4)));
-    replies.push((SHORT_START.into(), SHORT_END.into()));
-    replies.extend((1..=LONG_MESSAGES).map(|number| {
-        let paragraphs = if number < LONG_MESSAGES { WINDOW_PARAGRAPHS } else { POSITION_PARAGRAPHS };
-        let reply = reading_reply(LONG_CODE_WORDS, paragraphs);
-        (
-            String::from_utf8(long_words(number).into_vec()).expect("long words"),
-            format!("{reply}\n\nEnd of reply {number}."),
-        )
-    }));
-    replies
+        .collect()
+}
+
+fn long_replies() -> Vec<(String, String)> {
+    // Full replies give PageUp and PageDown height to cross at both margins;
+    // the shorter last reply makes opening read its predecessor.
+    const WINDOW_PARAGRAPHS: u32 = 40;
+    const LAST_PARAGRAPHS: u32 = 30;
+    (1..=LONG_MESSAGES)
+        .map(|number| {
+            let paragraphs = if number < LONG_MESSAGES { WINDOW_PARAGRAPHS } else { LAST_PARAGRAPHS };
+            let reply = reading_reply(LONG_CODE_WORDS, paragraphs);
+            (
+                String::from_utf8(long_words(number).into_vec()).expect("long words"),
+                format!("{reply}\n\nEnd of reply {number}."),
+            )
+        })
+        .collect()
 }
 
 fn reading_reply(code_words: usize, paragraphs: u32) -> String {
@@ -99,21 +100,28 @@ pub fn anchoring_on() -> Step {
     Step::Viewport { width: 1280, height: 800 }
 }
 
-/// Offer at most eight reading replies; the rest stay cued without a suggestion.
-pub(crate) fn configure(replies: &[(String, String)]) -> serde_json::Value {
-    let (asked, cued) = replies.split_at(replies.len().min(8));
-    serde_json::json!({"asked": scripts(asked), "cued": scripts(cued), "otherwise": ["scripted model"]})
+pub(crate) fn configure() -> serde_json::Value {
+    let short = [
+        (SHORT_START.into(), SHORT_END.into()),
+        ("Latest paragraph".into(), "Keep these words available while reading back. ".repeat(4)),
+        (INCOMING.into(), "scripted model".into()),
+        (SENT.into(), "scripted model".into()),
+    ];
+    serde_json::json!({"cued": [copy_script(&short), copy_script(&position_replies()), copy_script(&long_replies())],
+        "asked": [], "otherwise": ["scripted model"]})
 }
 
-pub(crate) fn scripts(replies: &[(String, String)]) -> serde_json::Value {
-    serde_json::json!(
-        replies
-            .iter()
-            .map(|(cue, text)| {
-                serde_json::json!({"cue":cue,"turns":[{"lines":[{"text":text}],"finish":"stop","tokens":1}]})
-            })
-            .collect::<Vec<_>>()
-    )
+fn copy_script(replies: &[(String, String)]) -> serde_json::Value {
+    use serde_json::json;
+    let ((title, _), later) = replies.split_first().expect("each chat has an opening reply");
+    // A copy's first request is its task brief, not a user turn. The brief
+    // also selects this script on later calls; route fresh messages to their
+    // own answers rather than counting turns in the model's retained context.
+    let mut inputs: Vec<_> = later.iter().enumerate().map(|(at, (cue, _))| json!({"cue":cue,"turn":at + 1})).collect();
+    inputs.push(json!({"cue":"","turn":0}));
+    let turns: Vec<_> =
+        replies.iter().map(|(_, text)| json!({"lines":[{"text":text}],"finish":"stop","tokens":1})).collect();
+    json!({"cue":format!("## Task\n\n{title}\n"), "turns":turns, "inputs":inputs})
 }
 
 #[cfg(test)]
@@ -126,11 +134,8 @@ mod tests {
 
     #[test]
     fn the_long_history_spans_three_windows_and_the_position_history_stays_inside_one() {
-        let replies = replies();
-        let long_bytes: usize =
-            replies.iter().filter(|(cue, _)| cue.starts_with("Reading paragraph")).map(|(_, reply)| reply.len()).sum();
-        let position_bytes: usize =
-            replies.iter().filter(|(cue, _)| cue.starts_with("Position paragraph")).map(|(_, reply)| reply.len()).sum();
+        let long_bytes: usize = long_replies().iter().map(|(_, reply)| reply.len()).sum();
+        let position_bytes: usize = position_replies().iter().map(|(_, reply)| reply.len()).sum();
         assert!(long_bytes >= 3 * READING_WINDOW_BYTES, "the long history spans at least three windows: {long_bytes}");
         assert!(
             position_bytes < READING_WINDOW_BYTES,
@@ -142,8 +147,7 @@ mod tests {
     #[test]
     fn the_fake_admits_every_historys_replies() {
         let value = demo_deployment();
-        let replies = replies();
-        let scripts = configure(&replies);
+        let scripts = configure();
         let document = crate::scripted::document("127.0.0.1:8370", std::path::Path::new("/test/state/model.key"));
         let mut joined = temper_fake::llm::ScriptJoin::empty();
         joined
@@ -153,24 +157,7 @@ mod tests {
             )
             .expect("the product's join admits the world's scripts");
         let llm: serde_json::Value = serde_json::from_slice(&joined.into_bytes()).expect("joined scripts");
-        assert_eq!(llm["asked"].as_array().expect("asked").len(), 8);
-        let cued = llm["cued"].as_array().expect("cued");
-        assert_eq!(cued.len(), replies.len() - 8);
-        for first in [SHORT_START.as_bytes(), &position_words(1), &long_words(1)] {
-            let first = std::str::from_utf8(first).expect("first request");
-            assert!(
-                !cued.iter().any(|script| first.contains(script["cue"].as_str().expect("cue"))),
-                "a first request in the system brief must not select a cued script on later turns"
-            );
-        }
-        let complete: Vec<_> = llm["asked"]
-            .as_array()
-            .expect("offered scripts")
-            .iter()
-            .chain(llm["cued"].as_array().expect("unoffered scripts"))
-            .cloned()
-            .collect();
-        assert_eq!(serde_json::Value::Array(complete), super::scripts(&replies), "every reading reply is kept whole");
+        assert_eq!(llm["cued"], scripts["cued"], "every reading reply and input rule is kept whole");
         crate::configuration::shape(value);
         temper_fake::llm::Document::decode_with_scripts(
             &serde_json::to_vec(&document).expect("model document"),
@@ -217,22 +204,44 @@ mod tests {
         assert_eq!(model["model"]["endpoint"], browser["endpoints"][0]["number"]);
     }
 
-    /// The fake chooses by the cue that comes first in a request's words.
+    /// A copy brief selects one script; only a fresh message selects a later turn.
     #[test]
     fn each_request_cues_only_its_own_reply() {
-        let replies = replies();
-        let mut requests: Vec<_> =
-            (1..=LONG_MESSAGES).map(|number| (long_words(number), format!("Reading paragraph {number:02}."))).collect();
-        requests.extend(
-            (1..=POSITION_MESSAGES).map(|number| (position_words(number), format!("Position paragraph {number:02}."))),
-        );
-        requests.extend((1..=LATEST_MESSAGES).map(|number| (latest_words(number), "Latest paragraph".into())));
-        requests.push((SHORT_START.as_bytes().into(), SHORT_START.into()));
-        for (words, expected) in requests {
-            let words = std::str::from_utf8(&words).expect("request words");
-            let cues: Vec<_> =
-                replies.iter().filter(|(cue, _)| words.contains(cue)).map(|(cue, _)| cue.as_str()).collect();
-            assert_eq!(cues, [expected.as_str()], "{words}: exactly its own cue selects the reply");
+        let configuration = configure();
+        let scripts = configuration["cued"].as_array().expect("copy scripts");
+        let script_for = |title: &[u8]| {
+            let title = std::str::from_utf8(title).expect("copy title");
+            let brief = format!("## Task\n\n{title}\n[Report: at most 1024 bytes]\n");
+            let mut matching = scripts.iter().filter(|script| brief.contains(script["cue"].as_str().expect("cue")));
+            let script = matching.next().expect("the brief selects a script");
+            assert!(matching.next().is_none(), "{title} must select only its script");
+            script
+        };
+        let reply = |script: &serde_json::Value, words: &[u8]| {
+            let words = std::str::from_utf8(words).expect("request words");
+            let inputs = script["inputs"].as_array().expect("input rules");
+            let rule = inputs.iter().find(|rule| words.contains(rule["cue"].as_str().expect("cue"))).expect("a reply");
+            let turn = usize::try_from(rule["turn"].as_u64().expect("turn index")).expect("bounded index");
+            script["turns"][turn]["lines"][0]["text"].as_str().expect("reply text").to_owned()
+        };
+        let short = script_for(SHORT_START.as_bytes());
+        assert_eq!(reply(short, b""), SHORT_END);
+        for number in 1..=LATEST_MESSAGES {
+            assert_eq!(
+                reply(short, &latest_words(number)),
+                "Keep these words available while reading back. ".repeat(4)
+            );
+        }
+        assert_eq!(reply(short, INCOMING.as_bytes()), "scripted model");
+        assert_eq!(reply(short, SENT.as_bytes()), "scripted model");
+        for (words, messages) in
+            [(position_words as fn(u32) -> Box<[u8]>, POSITION_MESSAGES), (long_words, LONG_MESSAGES)]
+        {
+            let script = script_for(&words(1));
+            assert!(reply(script, b"").ends_with("End of reply 1."));
+            for number in 2..=messages {
+                assert!(reply(script, &words(number)).ends_with(&format!("End of reply {number}.")));
+            }
         }
     }
 }

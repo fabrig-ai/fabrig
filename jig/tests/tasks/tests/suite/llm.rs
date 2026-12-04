@@ -207,15 +207,11 @@ fn a_choice_is_refused_naming_its_first_failing_model_and_why() {
         72,
         1,
         charters.clone(),
-        Box::new(jig_tasks_world::EFFORTS),
+        jig_tasks_world::efforts(),
     );
     for (executor, models, llm, model, why) in cases {
         let mut world = World::new(72, PERSON_REPORT_LIMITS);
-        world.send(Event::Charters {
-            newest: 1,
-            charters: charters.clone(),
-            efforts: Box::new(jig_tasks_world::EFFORTS),
-        });
+        world.send(Event::Charters { newest: 1, charters: charters.clone(), efforts: jig_tasks_world::efforts() });
         let before = world.records.clone();
         if let Executor::Agent { charter } = executor {
             assert_eq!(domain.check_llm(charter, Models::Named(models), &llm), Err(Refusal::Llm { model, why }));
@@ -264,16 +260,24 @@ fn a_choice_checked_alone_uses_the_newest_charter_including_its_removal() {
         number: 1,
         revision: 2,
         models: Some(Box::new([1])),
+        efforts: Box::new([tasks::EffortLevels::empty()]),
         speeds: Box::default(),
     });
-    charters.push(CharterModels { resumes: false, number: 2, revision: 2, models: None, speeds: Box::default() });
+    charters.push(CharterModels {
+        resumes: false,
+        number: 2,
+        revision: 2,
+        models: None,
+        efforts: Box::default(),
+        speeds: Box::default(),
+    });
     let domain = Domain::new(
         &LIMITS,
         jig_domain_tasks::Kept { revisions: 4, versions: 8 },
         77,
         2,
         charters.into_boxed_slice(),
-        Box::new(jig_tasks_world::EFFORTS),
+        jig_tasks_world::efforts(),
     );
     assert_eq!(domain.check_llm(1, Models::ALL, &choice(effort(1, None), &[])), Ok(()));
     assert_eq!(

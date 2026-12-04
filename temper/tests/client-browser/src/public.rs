@@ -53,10 +53,13 @@ impl Tier {
             "public-board-change",
             BOARD_TITLE,
         ]));
+        // Tracking amends the spec. The fresh task has not had a spec amendment.
         steps.extend(self.ctl(&[
             "task",
             "amend",
             "2",
+            "--rev",
+            "0",
             "--priority",
             "1",
             "--key",

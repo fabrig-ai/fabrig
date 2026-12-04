@@ -1153,6 +1153,7 @@ pub enum Word {
     HomeReadLandedOne,
     HomeReadLandedMany,
     HomeLandedNone,
+    HomeBriefDeferred,
     HomeWriting,
     HomeWritingSeconds,
     HomeWritingMinutes,
@@ -2494,7 +2495,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3068;
+const PHRASES: u32 = 3069;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2527,10 +2528,10 @@ const PHRASES: u32 = 3068;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5813;
+const SEGMENTS: u32 = 5814;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 70873;
-const ALL: [Word; 2309] = [
+const ENGLISH_BYTES: u32 = 70925;
+const ALL: [Word; 2310] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3618,6 +3619,7 @@ const ALL: [Word; 2309] = [
     Word::HomeReadLandedOne,
     Word::HomeReadLandedMany,
     Word::HomeLandedNone,
+    Word::HomeBriefDeferred,
     Word::HomeWriting,
     Word::HomeWritingSeconds,
     Word::HomeWritingMinutes,
@@ -5980,6 +5982,7 @@ impl Word {
             Self::HomeReadLandedOne => 10208,
             Self::HomeReadLandedMany => 10209,
             Self::HomeLandedNone => 10210,
+            Self::HomeBriefDeferred => 10337,
             Self::HomeWriting => 10211,
             Self::HomeWritingSeconds => 10261,
             Self::HomeWritingMinutes => 10262,
@@ -8744,6 +8747,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeReadLandedOne => (&[b"One piece of work landed since you read the brief at ", b"."], &[Name]),
         Word::HomeReadLandedMany => (&[b"", b" pieces of work landed since you read the brief at ", b"."], &[Name, Name]),
         Word::HomeLandedNone => (&[b"Nothing has landed yet."], &[]),
+        Word::HomeBriefDeferred => (&[b"Your next brief is delayed by the one-hour cooldown."], &[]),
         Word::HomeWriting => (&[b"The status agent is writing your brief"], &[]),
         Word::HomeWritingSeconds => (&[b" \xc2\xb7 ", b" s"], &[Number]),
         Word::HomeWritingMinutes => (&[b" \xc2\xb7 ", b" min"], &[Number]),
@@ -10360,7 +10364,7 @@ const MINUTE: u64 = 60_000_000_000;
 const HOUR: u64 = 3_600_000_000_000;
 const DAY: u64 = 86_400_000_000_000;
 
-/// A build accumulates only the times it actually draws.
+/// A build accumulates duration only on draws.
 #[derive(Debug)]
 pub struct Times {
     pub now: skein_lib::Wall,

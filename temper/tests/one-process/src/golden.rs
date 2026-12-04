@@ -26,6 +26,8 @@ use temper_playground::{
 
 thread_local! { static UPGRADED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) }; }
 
+// The floor reader checks the image's pinned landing, not today's maker.
+const REPLY_WITHIN: Duration = Duration::from_secs(60);
 const CHAT_REPLY: &str =
     "CSV export is available from widget’s table. The change landed on Playground forge. This was a scripted change.";
 
@@ -38,7 +40,7 @@ impl Harness for Golden {
     type Service = Observer;
     type Process = HarnessProcess;
     fn agent_workspace_roots() -> u32 {
-        2
+        2 // the copy and its sibling documents directory
     }
     fn seeds(_: u64) -> temper_service::settings::Seeds {
         fixtures::seeds()
@@ -104,7 +106,7 @@ impl Observe for Observer {
 }
 
 fn see(text: &[u8]) -> Step<Address> {
-    Step::See { find: Find::text(text), within: Duration::from_secs(60) }
+    Step::See { find: Find::text(text), within: REPLY_WITHIN }
 }
 fn new_chat(words: &[u8]) -> Vec<Step<Address>> {
     use skein_ui::Role;
@@ -116,9 +118,9 @@ fn new_chat(words: &[u8]) -> Vec<Step<Address>> {
     ]
 }
 pub(crate) fn person_steps() -> Box<[Step<Address>]> {
-    let (mut steps, replies) = stories::playground::person();
-    steps.truncate(usize::try_from(replies[0] + 1).expect("first reply step"));
-    steps.insert(7, Step::Go { address: Address::NewChat });
+    let mut steps = stories::playground::enter();
+    steps.push(Step::Go { address: Address::NewChat });
+    stories::playground::csv(&mut steps);
     steps.extend(new_chat(b"Golden coding"));
     let accept =
         Find::exactly_named(skein_ui::Role::Button, b"Accept").within(Box::new([skein_fake_person::Target::Role {
@@ -133,6 +135,7 @@ pub(crate) fn person_steps() -> Box<[Step<Address>]> {
     });
     steps.into_boxed_slice()
 }
+
 pub(crate) fn llm_scripts() -> serde_json::Value {
     let mut scripts: serde_json::Value =
         serde_json::from_slice(temper_playground::stories::A.llm).expect("story A scripts");
@@ -281,7 +284,13 @@ impl Judge {
         }
         let complete = !self.stopped
             && match self.opening {
-                Opening::Make => self.coding_in_flight() && self.forge.forge_complete(),
+                Opening::Make => {
+                    self.coding_in_flight()
+                        && self.forge.forge_complete()
+                        && others
+                            .iter()
+                            .any(|proc| matches!(proc, Proc::Peer(peer) if peer.is_held(stories::STOP_HOLD)))
+                }
                 Opening::Read => {
                     if !self.stopped
                         && let Some(end) = service.service.end()
@@ -459,7 +468,6 @@ fn assert_history_for(store: &Store, chat_charter: u32, commit: [u8; 32]) -> Res
     if !(rule.sets.is_empty()) {
         return Err(String::from("kept landing rule names no set"));
     }
-
     if !(rows.values().any(|row| matches!(row, Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::Landed { task: 2, commit: kept } if *kept == commit)))) { return Err(String::from("landing marker")); }
     if !(rows.values().any(|row| matches!(row, Row::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::LandingLog(log) if log.landings.iter().any(|landing| landing.commit == commit && landing.branch.as_ref() == b"main" && landing.changes.iter().any(|change| change.task == 2 && change.pull == Some(1))))))) { return Err(String::from("landing recorded")); }
     if !(rows.values().any(|row| matches!(row, Row::Core(Record::Core(CoreRecord::Terminal(end))) if end.task == 7 && end.attempt == 6 && end.end == tasks::End::Recheck))) { return Err(String::from("stopped coding attempt crossed")); }
@@ -550,7 +558,7 @@ pub fn make(directory: &Path) {
         world.spawn_restartable(programs::service_roots(), programs::service::<Golden>);
         world.spawn_root(skein_sim::Handle::new(client.raw()), |root| {
             Proc::Other(HarnessProcess::Client(Box::new(SignalHost::new(
-                Person::playground_welcome(root, person_steps()).with_account_after(7),
+                Person::playground_welcome(root, person_steps()).with_account_after(6),
                 None,
             ))))
         });

@@ -250,11 +250,19 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 task_operation(core, env, work, event)
             }
             procedures::Up::Make { reply, reads_project, maker, places, creator, batch } => {
-                // A seeded making cannot park behind an unreported resource: the
-                // application keeps its own writes only when this making succeeds.
+                let reply_to = core.bind_make_reply(reply);
+                task_operation(
+                    core,
+                    env,
+                    work,
+                    tasks::Event::Make { reply_to, reads_project, maker, places, creator, batch },
+                )
+            }
+            procedures::Up::MakeSameDecision { reply, creator, batch } => {
+                // The application keeps its writes only when this making succeeds.
                 let checked =
-                    core.check_make_batch(&env.limits, creator, tasks::MakeOrigin::Ordinary(maker), &batch, &places);
-                let reply_to = core.bind_seeded_goal(reply);
+                    core.check_make_batch(&env.limits, creator, tasks::MakeOrigin::Ordinary(None), &batch, &[]);
+                let reply_to = core.bind_make_reply(reply);
                 if let Err(why) = checked {
                     let mut out = Queue::uncapped();
                     task::refused::refused(
@@ -271,11 +279,18 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                     core,
                     env,
                     work,
-                    tasks::Event::Make { reply_to, reads_project, maker, places, creator, batch },
+                    tasks::Event::Make {
+                        reply_to,
+                        reads_project: false,
+                        maker: None,
+                        places: Box::new([]),
+                        creator,
+                        batch,
+                    },
                 )
             }
             procedures::Up::MakeApplicationDelegate { reply, task, batch } => {
-                let reply_to = core.bind_seeded_goal(reply);
+                let reply_to = core.bind_make_reply(reply);
                 task_operation(
                     core,
                     env,

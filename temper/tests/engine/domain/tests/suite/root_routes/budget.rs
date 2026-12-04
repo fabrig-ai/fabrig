@@ -1,10 +1,26 @@
 //! Questions, delegation and effort decisions below the real loop.
 use super::*;
 use jig_domain_core::{documents, reads};
+use jig_domain_core_vocabulary::documents::task_tree::{TaskLlm, TaskLlmGroup, TaskModel};
 use temper_engine_domain_world::budget as b;
 
 fn fixture(conversation: bool) -> (Driver, engine::Assignment) {
     b::configured([config(965), config(965)], conversation)
+}
+
+fn assert_task_llm(task: &documents::Task, model: u8, effort: &[u8]) {
+    let effort = skein_lib::Name::from_checked(effort).expect("effort name");
+    assert_eq!(
+        task.llm,
+        Some(TaskLlm {
+            account: None,
+            first: TaskLlmGroup {
+                main: TaskModel { model, effort: Some(effort), speed: None },
+                subagents: Box::new([]),
+            },
+            later: None,
+        })
+    );
 }
 
 fn inbox(driver: &mut Driver) -> Vec<documents::InboxEntry> {
@@ -134,7 +150,7 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
         })
         .expect("investigator saved");
     assert!(made > heard, "delegation follows the read");
-    assert_eq!(b::document(&mut driver, a5.task).llm, Some(b::choice(0, 0)));
+    assert_task_llm(&b::document(&mut driver, a5.task), 0, b"medium");
     heard_once(&driver, a.task, question, a1.task, &tasks::MessageKind::Question, b::QUESTION);
     heard_once(&driver, director.task, up, a.task, &tasks::MessageKind::Question, b::UP);
     heard_once(&driver, a1.task, answer, a.task, &tasks::MessageKind::Answer { question }, b::ANSWER);
@@ -214,7 +230,7 @@ fn an_agents_effort_amendment_precedes_the_next_investigation_attempt() {
     b::end(&mut driver, &first, tasks::End::Parked);
     heard_once(&driver, owner.task, finding, first.task, &tasks::MessageKind::Words, b::FINDING);
     let medium = b::document(&mut driver, first.task);
-    assert_eq!(medium.llm, Some(b::choice(0, 0)));
+    assert_task_llm(&medium, 0, b"medium");
     assert_eq!(medium.spec_revision, 0);
     let before = lines(&driver, first.task).into_iter().cloned().collect::<Vec<_>>();
     let mut amendment = task_amendment(None, None, b::REASON);
@@ -230,7 +246,7 @@ fn an_agents_effort_amendment_precedes_the_next_investigation_attempt() {
     assert!(next.attempt > first.attempt);
     assert_eq!(next.run.policy.model.effort.as_deref(), Some(b"high".as_slice()));
     let high = b::document(&mut driver, first.task);
-    assert_eq!(high.llm, Some(b::choice(0, 1)));
+    assert_task_llm(&high, 0, b"high");
     assert_eq!(high.spec_revision, 1);
     let after = lines(&driver, first.task);
     assert!(before.iter().all(|line| after.contains(&line)));
@@ -255,6 +271,6 @@ fn an_agents_effort_amendment_precedes_the_next_investigation_attempt() {
     assert!(matches!(starts[0].line, tasks::Line::RunBegan { attempt, .. } if attempt == next.attempt));
     b::report(&mut driver, &next, b::REPORT);
     b::report(&mut driver, &owner, b"Done.");
-    assert_eq!(b::document(&mut driver, next.task).llm, Some(b::choice(0, 1)));
+    assert_task_llm(&b::document(&mut driver, next.task), 0, b"high");
     b::healthy(&driver);
 }

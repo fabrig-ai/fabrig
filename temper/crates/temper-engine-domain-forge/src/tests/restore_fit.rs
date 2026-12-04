@@ -251,6 +251,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             next_seen_main: 0,
             read: None,
             read_main: 0,
+            brief_deferred: Some(false),
         }),
         RecordKind::LandedDraft => Stored::LandedDraft(LandedDraft {
             repository: REPO,

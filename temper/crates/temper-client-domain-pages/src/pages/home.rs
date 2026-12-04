@@ -307,7 +307,10 @@ impl Home {
         let Some(document) = &self.document else { return };
         if self.sitting.is_none() {
             let mode = if document.read > document.previous
-                || (document.main == document.seen_main && fresh_brief(document).is_none() && !document.writing)
+                || (document.main == document.seen_main
+                    && fresh_brief(document).is_none()
+                    && !document.writing
+                    && !document.brief_deferred)
             {
                 Mode::Dashboard
             } else {
@@ -657,6 +660,15 @@ impl Facts {
                 Status::Shown(document) => document.writing,
                 Status::Unknown | Status::TooLarge(_) => false,
             }
+    }
+
+    /// Whether the sitting has a brief deferred by cooldown.
+    #[must_use]
+    pub fn brief_deferred(&self) -> bool {
+        match &self.status {
+            Status::Shown(document) => document.brief_deferred,
+            Status::Unknown | Status::TooLarge(_) => false,
+        }
     }
 
     /// Whether the person's last run found no account to pay (temper/docs/design/client/pages/home.md, 1).

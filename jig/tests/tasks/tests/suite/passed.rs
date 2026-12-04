@@ -15,7 +15,7 @@ pub(crate) fn idle(seed: u64, procedure: bool) -> World {
     } else {
         let mut charters = jig_tasks_world::charters();
         charters[0].resumes = true;
-        world.send(Event::Charters { newest: 1, charters, efforts: Box::new(jig_tasks_world::EFFORTS) });
+        world.send(Event::Charters { newest: 1, charters, efforts: jig_tasks_world::efforts() });
     }
     assert_eq!(world.make(PERSON_PARTY, vec![recipient]), Reply::Made(vec![TASK]));
     if procedure {

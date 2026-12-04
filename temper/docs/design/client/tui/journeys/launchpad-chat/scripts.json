@@ -3,7 +3,7 @@
     {
       "cue": "What can you tell me about Hello?",
       "turns": [
-        "Hello from the local fake model."
+        "Hello from the **local** *fake* model."
       ]
     }
   ],

@@ -107,7 +107,7 @@ mod words;
 pub use words::directing_words;
 mod decision_holdings;
 pub use decision_holdings::DecisionRef;
-pub use jig_domain_contract::ops::{Deferral, Heard, HoldingState};
+pub use jig_domain_contract::ops::{Deferral, Heard, HoldingState, SavedEffort};
 mod deferrals;
 pub use deferrals::DEFERRAL_WORDS;
 mod index;
@@ -219,9 +219,11 @@ pub use grace::Grace;
 pub use holds::{Report as ResourceReport, valid_name};
 pub use limits::{Limits, VERDICT_FIELDS, valid};
 pub use llm::{
-    AccountWhy, CharterModels, ChoiceRefusal, DeclaredSpeed, LlmChoice, LlmFault, LlmLater, MODELS, ModelEffort,
-    STANDARD_SPEED,
+    AccountWhy, CharterModels, ChoiceRefusal, DeclaredSpeed, EffortLevels, LlmChoice, LlmFault, LlmLater, MODELS,
+    ModelEffort, STANDARD_SPEED,
 };
+/// One possible entry per selected slot: first and later each have a main and up to `MODELS` sub-agents.
+pub const SAVED_EFFORTS: u32 = 2 * (1 + MODELS);
 pub use moving::Move;
 pub use owned::{batch_bytes, phase_bound, phase_bytes, stored_bytes, summary_bytes, task_bytes, terminal_bytes};
 pub use parts::{Part, PartKey, PartKind};

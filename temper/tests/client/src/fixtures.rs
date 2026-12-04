@@ -334,6 +334,18 @@ pub fn tui_question_world(seed: u64, words: &[u8]) -> (World<Temper, Joint>, u64
 pub fn adoption_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::adoption(seed, domain_limits()))
 }
+/// A project whose home repository can admit a `NewChat` start.
+#[must_use]
+pub fn copy_chat_world(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, Joint::copy_chats(seed, domain_limits(), false))
+}
+
+/// The copy can be made, but no worker has joined to run it.
+#[must_use]
+pub fn copy_chat_refused_hello_world(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, Joint::copy_chats(seed, domain_limits(), true))
+}
+
 #[must_use]
 pub fn open_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::open_chats(seed, domain_limits()))
@@ -1287,7 +1299,15 @@ fn make_goal(front: &mut Joint) -> u64 {
     make_goal_named(front, GOAL_KEY, None)
 }
 fn make_goal_named(front: &mut Joint, key: [u8; 16], budget: Option<u64>) -> u64 {
-    let mut start = work_ways::start_request(GOAL_PROJECT, b"goal", GOAL_BRIEF);
+    start_goal_with_words(front, key, budget, GOAL_BRIEF)
+}
+/// Keep the words of a goal from the retired start sheet verbatim.
+pub fn historical_goal(front: &mut Joint, words: &[u8]) -> u64 {
+    adopt_work_ways(front, false);
+    start_goal_with_words(front, GOAL_KEY, None, words)
+}
+fn start_goal_with_words(front: &mut Joint, key: [u8; 16], budget: Option<u64>, words: &[u8]) -> u64 {
+    let mut start = work_ways::start_request(GOAL_PROJECT, b"goal", words);
     start.values.budget = budget.map(jig_domain_people::TemplateBudget::Amount);
     start.values.priority = Some(GOAL_PRIORITY);
     work_ways::send_start(&mut front.engine, GOAL_REPLY, key, start);
@@ -2211,6 +2231,31 @@ pub fn configure_copy_chat(config: &mut engine::Config, limits: &mut engine::Lim
     config.core.defaults.charters[0].name = Some(b"chat".as_slice().into());
 }
 
+/// A copy run needs the writer allowance for both of its held refs.
+pub fn configure_copy_chat_run(config: &mut engine::Config, limits: &mut engine::Limits) {
+    use jig_domain_authority::{Grant, Last, Pattern};
+    configure_copy_chat(config, limits);
+    limits.authority.writes = limits.authority.writes.max(2);
+    // forge / host / owner / repository / branch / prefix / root / ref
+    limits.authority.segments = limits.authority.segments.max(8);
+    // One copy news slot beside a person's message, even when the inbox is empty.
+    let news = limits.tasks.result_bytes.max(limits.tasks.message_bytes);
+    limits.tasks.inbox_bytes = limits.tasks.inbox_bytes.max(news + limits.tasks.message_bytes);
+    let grant = Grant {
+        connector: config.core.connectors[0],
+        kind: 2, // Push.
+        pattern: Pattern {
+            segments: [b"forge".as_slice(), FORGE_HOST, b"acme"].map(Box::from).into(),
+            last: Last::Open(b"shop".as_slice().into()),
+        },
+    };
+    limits.tasks.authority_segments = limits.tasks.authority_segments.max(4);
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    config.core.defaults.rules.ceiling.grants = Box::new([grant.clone()]);
+    policy.ceiling.grants = Box::new([grant.clone()]);
+    policy.roles[0].authority.grants = Box::new([grant]);
+}
+
 /// The joined work-start stories hold neither an agent branch nor a review.
 /// Their two ways use the fixture's scripted charter settings.
 pub fn adopt_work_ways(front: &mut Joint, milestone: bool) {
@@ -2416,6 +2461,16 @@ fn adopt_client_ways(front: &mut Joint, checks: &[&[u8]], files: &[(u32, &[u8], 
 /// A ctl root and real engine reproduce report work and role 0 delegation.
 #[must_use]
 pub fn person_task_tools(seed: u64) -> (Joint, crate::app::Root) {
+    tools_on(person_task_front(seed), seed)
+}
+
+/// The goal way, with both a ctl client and a person able to join the same engine.
+#[must_use]
+pub fn world_with_goal_way(seed: u64) -> World<Temper, Joint> {
+    world_with(seed, person_task_front(seed))
+}
+
+fn person_task_front(seed: u64) -> Joint {
     let mut front = Joint::new(seed, domain_limits());
     let mut limits = front.engine.env.limits;
     limits.authority.executors = PERSON_KINDS;
@@ -2441,7 +2496,7 @@ pub fn person_task_tools(seed: u64) -> (Joint, crate::app::Root) {
     hello_worker(&mut front.engine);
     front.engine.settle();
     adopt_work_ways(&mut front, false);
-    tools_on(front, seed)
+    front
 }
 /// Start a ctl client on a prepared joined engine fixture.
 #[must_use]

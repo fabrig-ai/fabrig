@@ -33,6 +33,7 @@ pub fn holder(parameters: Box<[tasks::Parameter]>) -> tasks::RunContext {
         ended_by: tasks::EndedBy::Result,
         flags: tasks::Flags::PLAIN,
         llm: None,
+        effort_names: None,
         depth: 0,
         lineage: Box::new([]),
         served_chat: None,

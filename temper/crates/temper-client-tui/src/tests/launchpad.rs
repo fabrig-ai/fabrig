@@ -57,6 +57,7 @@ fn status(brief: bool) -> w::ProjectStatus {
         writing: false,
         recent_main: List::with_capacity(0),
         writing_since: None,
+        brief_deferred: false,
         previous: Some(0),
         queued: 0,
         red: false,

@@ -241,6 +241,7 @@ impl Judge {
         }
         // The message's kept answer precedes the uncertain write, so the stop can
         // observe both without waiting for a later client response to arrive.
+        // A retry can reach the same hold after an earlier model connection closed.
         if !self.upgrade
             && !self.write_released
             && others
@@ -248,11 +249,12 @@ impl Judge {
                 .any(|p| matches!(p, Proc::Other(HarnessProcess::Calls(c)) if c.answers.len() == KEPT_ANSWER + 1))
         {
             for proc in others {
-                if let Proc::Peer(peer) = proc {
+                if let Proc::Peer(peer) = proc
+                    && peer.is_held(b"upgrade-write")
+                {
                     peer.release(b"upgrade-write").map_err(|why| format!("write hold released: {why:?}"))?;
                 }
             }
-            self.write_released = true;
         }
         Ok(())
     }
@@ -289,7 +291,37 @@ impl Judge {
         }
         self.attempt_started && self.chat_resumed && !self.write_in_flight
     }
-    fn start_client(&mut self, others: &mut [Proc]) {
+    fn advance_client(&mut self, others: &mut [Proc], clients_ready: bool) -> bool {
+        if !self.upgrade || !STATE.with(|s| s.borrow().checked) {
+            return false;
+        }
+        let continued = self.continued_ready();
+        let live_restore = STATE.with(|s| s.borrow().killed);
+        // A resumed copy chat needs a writable workspace. Let the recovered
+        // work finish before asking it to claim a worker.
+        if clients_ready
+            && !self.client_started
+            && (!live_restore
+                || (self.attempt_started
+                    && !self.write_in_flight
+                    && others.iter().all(|p| !matches!(p, Proc::Agent(agent) if !agent.is_empty()))))
+        {
+            self.start_client(others, live_restore);
+        }
+        if live_restore && continued {
+            for proc in others {
+                if let Proc::Other(HarnessProcess::Calls(caller)) = proc
+                    && !caller.closed
+                    && caller.answers.len() == 2
+                {
+                    Self::start_next_chat(caller);
+                }
+            }
+        }
+        continued
+    }
+
+    fn start_client(&mut self, others: &mut [Proc], live_restore: bool) {
         for proc in others.iter_mut() {
             if let Proc::Other(HarnessProcess::Calls(caller)) = proc {
                 let task = STATE.with(|s| s.borrow().task.to_string());
@@ -311,23 +343,29 @@ impl Judge {
                     b"resume-paused",
                     b"--json",
                 ]));
-                caller.commands.push_back(ctl::Command::new(&[
-                    b"chat",
-                    b"start",
-                    b"--template",
-                    b"ask-temper",
-                    b"After upgrade",
-                    b"--project",
-                    b"1",
-                    b"--key",
-                    b"after-upgrade",
-                    b"--json",
-                ]));
-                caller.closed = true;
+                if !live_restore {
+                    Self::start_next_chat(caller);
+                }
             }
         }
         self.client_started = true;
     }
+    fn start_next_chat(caller: &mut ctl::Caller) {
+        caller.commands.push_back(ctl::Command::new(&[
+            b"chat",
+            b"start",
+            b"--template",
+            b"ask-temper",
+            b"After upgrade",
+            b"--project",
+            b"1",
+            b"--key",
+            b"after-upgrade",
+            b"--json",
+        ]));
+        caller.closed = true;
+    }
+
     fn stop_peers(&mut self, procs: &mut [Proc]) -> Result<(), String> {
         let ended = procs.iter().all(|p| !matches!(p, Proc::Agent(a) if !a.is_empty()));
         for p in procs {
@@ -348,10 +386,6 @@ impl Judge {
     }
 }
 impl Judge {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one ordered pass checks the old source, the cut and the recovered answers"
-    )]
     fn act_checked(&mut self, _: Time, procs: &mut [Proc]) -> Result<(), String> {
         self.ticks += 1;
         let epoch = STATE.with(|s| s.borrow().epoch);
@@ -390,13 +424,9 @@ impl Judge {
         }
         self.start_source_work(&service.service, others)?;
         self.advance_write(others)?;
-        let checked = STATE.with(|s| s.borrow().checked);
-        if self.upgrade && checked && service.observer.clients_ready && !self.client_started {
-            self.start_client(others);
-        }
+        let recovery_continued = self.advance_client(others, service.observer.clients_ready);
         let complete = if self.upgrade {
-            checked
-                && self.continued_ready()
+            recovery_continued
                 && others.iter().any(|p| matches!(p, Proc::Other(HarnessProcess::Calls(c)) if c.answers.len() == 3))
         } else {
             STATE.with(|s| s.borrow().issue)
@@ -509,8 +539,11 @@ impl skein_world::Referee<Proc> for Judge {
     fn overdue(&self, now: Time) -> Option<String> {
         (!self.finished && now >= Time::from_nanos(60_000_000_000)).then(|| {
             format!(
-                "upgrade stalled: checked {}, issue {}, tasks {:?}",
+                "upgrade stalled (upgrade {}): checked {}, armed {}, faulted {}, issue {}, tasks {:?}",
+                self.upgrade,
                 STATE.with(|s| s.borrow().checked),
+                STATE.with(|s| s.borrow().armed),
+                STATE.with(|s| s.borrow().faulted),
                 STATE.with(|s| s.borrow().issue),
                 self.store
                     .borrow()

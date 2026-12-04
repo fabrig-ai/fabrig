@@ -58,8 +58,13 @@ pub(super) fn provider() -> skein_fake_peers::llm::Peer {
         coding["turns"] = serde_json::json!([{"lines":[{"call":"finish","arguments":{"form":"report","text":"Continued after upgrade","fields":{}}}],"finish":"tool_calls","tokens":1}]);
     }
     if STATE.with(|s| s.borrow().upgrade) {
-        scripts["cued"].as_array_mut().expect("system scripts").push(serde_json::json!({
-            "cue":"## Task\n\nAdd CSV export to widget",
+        // Match both the retained chat and the live copy chat. The latter
+        // must not select the original CSV script again after the upgrade.
+        let cue = "## Task\n\nAdd CSV export to widget";
+        let cued = scripts["cued"].as_array_mut().expect("system scripts");
+        cued.retain(|script| !script["cue"].as_str().is_some_and(|text| text.starts_with(cue)));
+        cued.push(serde_json::json!({
+            "cue":cue,
             "inputs":[{"cue":"Resume paused chat", "turn":0}, {"cue":"", "turn":1}],
             "turns":[
                 {"lines":[{"text":"Paused chat resumed"},{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2},

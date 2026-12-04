@@ -5083,9 +5083,10 @@ fn read_only_role_stages_have_one_not_ready_terminal_and_empty_projects_need_no_
             number: 1,
             revision: 1,
             models: Some(Box::new([0])),
+            efforts: Box::new([tasks::EffortLevels::empty()]),
             speeds: Box::default(),
         }]),
-        Box::new([0]),
+        Box::new([tasks::EffortLevels::empty()]),
     );
     let environment = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: configured.tasks };
     let mut out = Queue::uncapped();

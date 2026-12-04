@@ -1217,6 +1217,75 @@ impl ModelEffort {
     pub const GONE: u8 = u8::MAX;
 }
 
+/// A task-owned entry for an admitted effort (jig/docs/design/protocol/store/records.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SavedEffort {
+    pub model: u8,
+    /// The token kept on the choice, not a lookup in the current catalogue.
+    pub position: Option<u8>,
+    /// Absent only for a marked fallback from a choice with no effort.
+    pub name: Option<skein_lib::Name<32>>,
+    /// A staying task may use the held record's own effort if it cannot take the saved selection.
+    pub held_default: bool,
+}
+
+impl SavedEffort {
+    /// Check the sparse vocabulary without consulting a catalogue.
+    /// `None` means no choice or an unbound positional choice; an empty vocabulary can still be bound.
+    #[must_use]
+    pub fn valid_for(choice: Option<&LlmChoice>, names: Option<&[Self]>) -> bool {
+        let Some(names) = names else { return true };
+        let Some(choice) = choice else { return false };
+        let mut seen = 0;
+        for group in choice.groups().into_iter().flatten() {
+            for chosen in group.selections() {
+                if !Self::valid_key(chosen, names, &mut seen) {
+                    return false;
+                }
+            }
+        }
+        seen == names.len()
+    }
+
+    /// Look up the task's entry by its retained token, never by today's catalogue.
+    /// A bound choice with no entry for an omitted token selected absence without fallback.
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step code scans the bounded vocabulary without a closure")]
+    pub fn entry(names: &[Self], chosen: ModelEffort) -> Option<&Self> {
+        for saved in names {
+            if saved.matches(chosen) {
+                return Some(saved);
+            }
+        }
+        None
+    }
+
+    fn matches(self, chosen: ModelEffort) -> bool {
+        self.model == chosen.model && self.position == chosen.effort
+    }
+
+    fn valid_key(choice: ModelEffort, names: &[Self], seen: &mut usize) -> bool {
+        for (index, saved) in names.iter().enumerate() {
+            if !saved.matches(choice) {
+                continue;
+            }
+            if index < *seen {
+                return true;
+            }
+            if index != *seen {
+                return false;
+            }
+            *seen = index.checked_add(1).expect("index is within the slice");
+            return match (saved.position, saved.name) {
+                (Some(_), Some(name)) => !name.as_bytes().is_empty(),
+                (None, None) => saved.held_default,
+                (Some(_), None) | (None, Some(_)) => false,
+            };
+        }
+        choice.effort.is_none()
+    }
+}
+
 /// What an agent task's runs' LLMs are, including its creator's optional account preference
 /// (domain/tasks/README.md, section 3; domain/accounts-uses.md, section 1.3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -1230,6 +1299,33 @@ pub struct LlmChoice {
     /// smith chooses within a run.
     pub subagents: Box<[ModelEffort]>,
     pub later: Option<LlmLater>,
+}
+
+impl LlmChoice {
+    /// The groups in encounter order, preserving an absent later group.
+    #[must_use]
+    pub fn groups(&self) -> [Option<LlmGroup<'_>>; 2] {
+        let first = LlmGroup { main: self.main, subagents: &self.subagents };
+        match &self.later {
+            Some(later) => [Some(first), Some(LlmGroup { main: later.main, subagents: &later.subagents })],
+            None => [Some(first), None],
+        }
+    }
+}
+
+/// One borrowed group of a choice, in main-then-subagents order.
+#[derive(Debug)]
+pub struct LlmGroup<'a> {
+    pub main: ModelEffort,
+    pub subagents: &'a [ModelEffort],
+}
+
+impl LlmGroup<'_> {
+    pub fn selections(
+        &self,
+    ) -> core::iter::Chain<core::iter::Once<ModelEffort>, core::iter::Copied<core::slice::Iter<'_, ModelEffort>>> {
+        core::iter::once(self.main).chain(self.subagents.iter().copied())
+    }
 }
 
 /// The choice every run whose reasons hold no `first` takes
@@ -1262,6 +1358,8 @@ pub struct ModelMove {
     /// The effort a choice naming none takes: the stock model's default,
     /// or `None` when it declares no efforts.
     pub unset: Option<u8>,
+    /// The stock model's declared effort names, in the order its tokens use.
+    pub stock_efforts: Box<[skein_lib::Name<32>]>,
     /// The faster speeds the stock model declares, by name.
     pub speeds: Box<[skein_lib::Name<32>]>,
 }
@@ -1286,25 +1384,30 @@ impl ModelMoves {
         Models::Named((bits & !removed) | added)
     }
 
-    /// Move the choice to the stock number, taking its mapped effort and retaining available speeds.
+    /// The stock return for a source model, including a return at the same number.
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step code scans the bounded return table without a closure")]
+    pub fn returning(&self, model: u8) -> Option<&ModelMove> {
+        for moved in &self.moves {
+            if model == moved.from {
+                return Some(moved);
+            }
+        }
+        None
+    }
+
+    /// Remap a positional intention across a number change. At the same number it
+    /// remains positional until admission, including across repeated completion of an edit.
     #[must_use]
     pub fn choice(&self, mut value: ModelEffort) -> ModelEffort {
-        for moved in &self.moves {
-            if value.model != moved.from {
-                continue;
-            }
-            value.model = moved.to;
+        if let Some(moved) = self.returning(value.model)
+            && moved.from != moved.to
+        {
+            value = moved.stock_model(value);
             value.effort = match value.effort {
                 Some(at) => moved.efforts.get(usize::from(at)).copied().unwrap_or(moved.unset),
                 None => moved.unset,
             };
-            if let Some(speed) = value.speed
-                && speed.as_bytes() != STANDARD_SPEED
-                && !moved.speeds.contains(&speed)
-            {
-                value.speed = None;
-            }
-            break;
         }
         value
     }
@@ -1321,6 +1424,41 @@ impl ModelMoves {
                 *choice = self.choice(*choice);
             }
         }
+    }
+}
+
+impl ModelMove {
+    fn stock_model(&self, mut value: ModelEffort) -> ModelEffort {
+        value.model = self.to;
+        if let Some(speed) = value.speed
+            && speed.as_bytes() != STANDARD_SPEED
+            && !self.speeds.contains(&speed)
+        {
+            value.speed = None;
+        }
+        value
+    }
+
+    /// Rekey an admitted selection by name, or take the stock default if that name is absent.
+    #[must_use]
+    pub fn bound_choice(
+        &self,
+        value: ModelEffort,
+        name: Option<skein_lib::Name<32>>,
+    ) -> (ModelEffort, Option<skein_lib::Name<32>>) {
+        let mut stock = self.stock_model(value);
+        stock.effort = self.unset;
+        if let Some(name) = name {
+            for (at, level) in self.stock_efforts.iter().enumerate() {
+                if *level == name {
+                    stock.effort = Some(u8::try_from(at).expect("bounded stock effort position"));
+                    return (stock, Some(name));
+                }
+            }
+        }
+        let Some(at) = stock.effort else { return (stock, None) };
+        let name = *self.stock_efforts.get(usize::from(at)).expect("declared stock default");
+        (stock, Some(name))
     }
 }
 

@@ -22,8 +22,9 @@ question, not a fallback.
 - `03.html` and `03.txt`: the launchpad with `/ask What can you tell me
   about Hello?` in the box. Enter is the key link, sending the question.
 - `04.html` and `04.txt`: the Ask temper chat from its first row, the
-  person's question and "Hello from the local fake model.". The rule
-  above the Reply box reads "Hello / What can you tell… T2 on
+  person's question and "Hello from the **local** *fake* model.": `local`
+  is bold and `fake` italic in HTML, with the same words in the text
+  print. The rule above the Reply box reads "Hello / What can you tell… T2 on
   127.0.0.1:10001"; the foot says "Live · Hello · fake". This last page
   has no key link.
 

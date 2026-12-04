@@ -66,6 +66,7 @@ impl FlatTask {
             depth,
             executor,
             llm,
+            effort_names,
             kept_account,
             taken_by,
             person_answer,
@@ -89,6 +90,7 @@ impl FlatTask {
             depth,
             executor,
             llm,
+            effort_names,
             kept_account,
             taken_by,
             person_answer,
@@ -228,6 +230,53 @@ fn list<T: core::fmt::Debug>(values: impl IntoIterator<Item = T>) -> List<T> {
         list.push(value).expect("test list");
     }
     list
+}
+
+#[test]
+fn malformed_effort_vocabularies_are_refused_in_both_task_definitions() {
+    let limits = tasks_limits();
+    let main = wire::ModelEffort { model: 1, effort: Some(0), speed: None };
+    let subagent = wire::ModelEffort { model: 2, effort: Some(0), speed: None };
+    let unset = wire::ModelEffort { model: 3, effort: None, speed: None };
+    let a = wire::SavedEffort {
+        model: main.model,
+        position: main.effort,
+        name: Some(Box::from(b"medium".as_slice())),
+        held_default: false,
+    };
+    let b = wire::SavedEffort { model: subagent.model, ..a.clone() };
+    let fallback = wire::SavedEffort { model: unset.model, position: None, name: None, held_default: true };
+    let choice = wire::LlmChoice {
+        main: main.clone(),
+        subagents: list([subagent, unset]),
+        later: Some(wire::LlmLater { main, subagents: list([]) }),
+        account: None,
+    };
+    let missing_name = wire::SavedEffort { name: None, ..a.clone() };
+    let unmarked = wire::SavedEffort { held_default: false, ..fallback.clone() };
+    let extra = wire::SavedEffort { model: 4, ..a.clone() };
+    for (llm, names) in [
+        (None, list([])),
+        (Some(choice.clone()), list([a.clone()])),
+        (Some(choice.clone()), list([a.clone(), b.clone(), extra])),
+        (Some(choice.clone()), list([b.clone(), a.clone()])),
+        (Some(choice.clone()), list([a.clone(), b.clone(), a.clone()])),
+        (Some(choice.clone()), list([missing_name, b.clone()])),
+        (Some(choice), list([a, b, unmarked])),
+    ] {
+        let mut fixture = blank(AGENT, &limits);
+        fixture.ended.record.definition.llm = llm;
+        fixture.ended.record.definition.effort_names = Some(names);
+        let (hot, cold) = fixture.live(&limits);
+        assert_eq!(
+            tasks::decode_live(&hot, &cold, &limits, &[]),
+            Err(HOT_DEFINITION_EFFORT_NAMES.problem(skein_codec::Reason::Malformed))
+        );
+        assert_eq!(
+            tasks::decode(&fixture.ended(&limits), &limits, &[]),
+            Err(TASK_DEFINITION_EFFORT_NAMES.problem(skein_codec::Reason::Malformed))
+        );
+    }
 }
 
 fn word(number: u64, kind: wire::MessageKind) -> wire::Word {

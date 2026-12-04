@@ -1,6 +1,7 @@
 # testing: status
 
-2026-12-01. Where jig's code lags or departs from [testing.md](testing.md).
+2026-12-03. Where jig's code lags or departs from [testing.md](testing.md).
+
 
 - **Design departs:** 4: temper-engine-domain's `Domain::drain_facts`
   stays on the root, compiled in every build and hidden from the

@@ -13,13 +13,8 @@ fn a_scratch_binary_answers_one_chat_and_drains() {
     file.reach.scratch = Some(run_files.path().to_str().expect("fixture parent").into());
     support::write_private(&scratch.path().join(temper_config_shell::FILE), &temper_config_shell::render(&file, shape));
     support::stock_agent(scratch.path());
-    let peer = support::fake_llm(Box::new([support::ask_script(support::ANSWER)]));
-    let seen = support::run(
-        scratch.path(),
-        support::person::answered_ask(b"Hello", support::ANSWER),
-        Some(peer),
-        support::WITHIN,
-    );
+    // Ask temper needs no home repository; this wiring story reaches no forge.
+    let seen = support::run_ask(scratch.path(), b"Hello", support::ANSWER, support::WITHIN);
     assert_eq!((seen.signed_in, seen.finished), (1, true));
     let journal = String::from_utf8_lossy(&seen.stderr);
     if journal.lines().any(|line| line == "reach: runs are confined") {

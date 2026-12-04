@@ -32,8 +32,6 @@ pub(crate) const CI_SILENT: u32 = 0;
 pub(crate) const CI_PASSES: u32 = 1000;
 pub(crate) const CI_RERUNS: u32 = 0;
 pub(crate) const MOVING_USER: u64 = 2;
-pub(crate) const ADOPTION_FORM_START: usize = 7;
-pub(crate) const ADOPTION_FORM_STEPS: usize = 9;
 pub(crate) const ADOPTION_REPLY_STEP: usize = 9;
 #[must_use]
 pub fn calm(seed: u64) -> Settings {
@@ -184,7 +182,14 @@ pub(crate) fn provider() -> skein_fake_peers::llm::Peer {
     }]))
 }
 pub(crate) fn read_then_wait_provider() -> skein_fake_peers::llm::Peer {
-    use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
+    read_then_wait(None)
+}
+pub(crate) fn read_then_wait(hold: Option<&[u8]>) -> skein_fake_peers::llm::Peer {
+    use skein_fake_llm_domain::api::{Finish, Line, Piece, Script, Turn};
+    let answer = match hold {
+        None => Line::Text { text: ANSWER.into() },
+        Some(name) => Line::Pieces { pieces: Box::new([Piece { text: ANSWER.into(), hold: Some(name.into()) }]) },
+    };
     scripted_provider(Box::new([Script {
         cue: Box::default(),
         turns: Box::new([
@@ -198,7 +203,7 @@ pub(crate) fn read_then_wait_provider() -> skein_fake_peers::llm::Peer {
             },
             Turn {
                 lines: Box::new([
-                    Line::Text { text: ANSWER.into() },
+                    answer,
                     Line::Call { name: b"wait".as_slice().into(), arguments: b"{}".as_slice().into() },
                 ]),
                 finish: Finish::ToolCalls,

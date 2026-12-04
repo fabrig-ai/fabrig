@@ -72,6 +72,8 @@ impl Watches {
         let mut existing = None;
         // Retired slots still iterate until reclaim; they cannot take another watch.
         for (name, bound) in &self.view_names {
+            // Iteration includes slots retired in this pass. A subject with
+            // no watchers is already on its way to reclaim.
             if bound.watchers != 0 && bound.subject == subject {
                 existing = Some(name);
                 break;

@@ -148,6 +148,9 @@ host chose (its own design says how).
 - **The headings' paint** (`heading`), one for every level, laid on a
   heading and the nodes under it over their region's paint, under their
   tokens' looks; a border's title takes none (5.3, *a heading*).
+- **Inline runs:** the theme may name a style token each for strong and
+  emphasis. Only the token's paint is used: a run is part of a node,
+  not a node of its own. No token or no look adds no paint.
 - **Its glyphs,** `Glyphs`: the focus mark drawn before the focused
   node, and the mask drawn for each character of a secret's value.
 - **Checked:** `Theme::valid` refuses two looks for one region or one
@@ -291,8 +294,9 @@ the tree's nodes and the frame's cells.
   - *a status* is laid as its text, without the text shell's `* `: its
     region and its paint set it apart;
   - *paints:* each cell takes the base, its region's paint, its tokens'
-    looks, and the focus's paint while its node has the focus; a code
-    run keeps its backticks;
+    looks, then its run's paint (section 3) on that run alone, and the
+    focus's paint last while its node has the focus. Plain and link runs
+    add no paint; a code run adds none and keeps its backticks;
   - *a log:* its entries are laid whole, oldest first, without the text
     shell's `(up, down: more lines)` command hint, and followed as 5.2
     says; reporting an edge in view is deferred to section 10;
@@ -732,7 +736,8 @@ completions to it, as the text shell's terminal (text.md, section 3).
     more; and a table at a room too narrow for its columns, each at two
     cells and its lines cut at the room's end;
   - a heading of each level with no marks, in the heading paint under a
-    child's token; a border's title without it;
+    child's token; a border's title without it; strong and emphasis in
+    their own paints among other runs on the same node;
   - `Theme::valid`'s refusals.
 - **The keys:** the decoder's table, each sequence whole and split at
   every byte; the key reader's table, each key on each kind of focus,

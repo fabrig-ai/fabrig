@@ -93,18 +93,38 @@ fn fixture_provider_edits_keep_routes_and_leave_demo_fixed() {
 
 #[test]
 fn cluster_turn_wrapper_holds_delivery_not_the_saved_push() {
-    use std::path::Path;
     let script = cluster_turn_setup::wrapper(Path::new("/story"), Path::new("/story/git"));
-    assert!(script.contains("*:refs/heads/temper/*/s[0-9]*)"), "only the producer's save arms the hold");
-    assert!(script.contains("*:refs/heads/temper/*/c[0-9]*)"), "only a change delivery may wait");
-    assert!(script.contains("[ -f '/story/saved-push' ]"), "the delivery waits only after the save");
-    let entered = script.find(": > '/story/delivery.entered'").expect("entered before waiting");
-    let waiting = script.find("while [ -f '/story/delivery.hold' ]").expect("wait on the hold file");
-    assert!(entered < waiting);
+    let git = "/usr/bin/env -u PWD -u SHLVL -u _ '/story/git' \"$@\"";
+    assert!(script.starts_with("#!/bin/sh\nset -eu\npush=no\n"), "stop on a failed fake git call");
     assert!(
-        script.ends_with("exec /usr/bin/env -u PWD -u SHLVL -u _ '/story/git' \"$@\"\n"),
-        "the wrapper always invokes fake git with the same arguments"
+        script.contains(
+            r#"    push) push=yes ;;
+    *:refs/heads/temper/*/c[0-9]*)
+      [ "$push" = yes ] || continue
+      destination=${arg#*:}"#
+        ),
+        "only a change push can record a destination or wait"
     );
+    assert!(
+        script.contains(&format!(
+            r#"      if [ ! -f '/story/saved-push' ]; then
+        {git}
+        printf '%s\n' "$destination" > '/story/saved-push'
+        exit 0
+      fi"#
+        )),
+        "the first push runs fake git before recording its destination and exits without waiting"
+    );
+    assert!(
+        script.contains(
+            r#"      IFS= read -r saved < '/story/saved-push'
+      if [ "$destination" = "$saved" ] && [ -f '/story/delivery.hold' ]; then
+        : > '/story/delivery.entered'
+        while [ -f '/story/delivery.hold' ]"#
+        ),
+        "only a held push to the saved destination signals entry before waiting"
+    );
+    assert!(script.ends_with(&format!("exec {git}\n")), "after the hold, invoke fake git unchanged");
 }
 
 #[test]

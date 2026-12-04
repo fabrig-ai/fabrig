@@ -2459,6 +2459,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     writing: false,
                     recent_main: List::with_capacity(0),
                     writing_since: None,
+                    brief_deferred: false,
                     previous: Some(0),
                     queued: 0,
                     red: false,

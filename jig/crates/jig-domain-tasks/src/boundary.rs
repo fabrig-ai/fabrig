@@ -267,6 +267,8 @@ pub struct AgentPart {
     /// An agent task's LLM choice, kept as given and changed only by an amendment
     /// (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
     pub llm: Option<crate::LlmChoice>,
+    /// The choice's own effort names; absent for an unbound positional choice or no choice.
+    pub effort_names: Option<Box<[crate::SavedEffort]>>,
     /// Main account from the last successful checked claim, independent of its preference.
     pub kept_account: Option<u32>,
     /// The task's LLM choice changed while this Open run was live: the next message for it
@@ -409,6 +411,7 @@ impl ExecutorPart {
                 scope: None,
                 instructions: None,
                 llm: None,
+                effort_names: None,
                 kept_account: None,
                 llm_changed: false,
                 run_spent: 0,
@@ -690,6 +693,11 @@ impl TaskRecord {
     #[must_use]
     pub fn llm(&self) -> Option<&crate::LlmChoice> {
         self.agent()?.llm.as_ref()
+    }
+
+    #[must_use]
+    pub fn effort_names(&self) -> Option<&[crate::SavedEffort]> {
+        self.agent()?.effort_names.as_deref()
     }
 
     #[must_use]
@@ -1094,8 +1102,8 @@ pub enum Event {
     MoveToNewest {
         from: Option<u32>,
     },
-    /// Remap the live rows after a stock return. If `moving`, the ensuing whole-deployment
-    /// `MoveToNewest` saves the eligible live rows instead (domain/engine/settings-catalogue.md, 1).
+    /// Remap live rows after a stock return and, if `moving`, advance compatible tasks
+    /// in the same step (domain/engine/settings-catalogue.md, 1).
     ModelsMoved {
         moves: Box<jig_domain_contract::ModelMoves>,
         moving: bool,
@@ -1105,7 +1113,7 @@ pub enum Event {
     Charters {
         newest: u32,
         charters: Box<[crate::CharterModels]>,
-        efforts: Box<[u8]>,
+        efforts: Box<[crate::EffortLevels]>,
     },
     /// One project's party operations, admitted in order and made whole.
     Compound {

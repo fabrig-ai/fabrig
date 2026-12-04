@@ -111,6 +111,89 @@ fn only_the_trimmed_repair_choice_keeps_links_without_holding_acts() {
     }
 }
 
+fn logged_blame(strength: BlameStrength, goals: &[BlamedGoal], moved: Option<BlameMove>) -> FindingBlame {
+    FindingBlame {
+        strength,
+        landings: Box::new([BlamedLanding { commit: EXPIRED_LANDING, goals: goals.into() }]),
+        moved,
+    }
+}
+
+fn blamed_escalation(blame: FindingBlame, answered: bool) -> (Domain, Escalation) {
+    let (mut d, mut row) = move_fixture();
+    row.blame = Some(blame);
+    let escalation = Escalation {
+        task: TASK,
+        project: row.project,
+        by: MAKER,
+        findings: Box::new([row.number]),
+        repair: Some(REPAIR.into()),
+        answered: false,
+    };
+    let mut out = Queue::uncapped();
+    d.commit_finding(&LIMITS, FindingWrite { row, erase: None }, &mut out);
+    d.commit_escalation(&LIMITS, escalation.clone(), &mut out);
+    if answered {
+        d.end_escalation(&LIMITS, TASK, Some(REPAIR), &mut out);
+    }
+    (d, Escalation { answered, ..escalation })
+}
+
+#[test]
+fn the_makers_confirmed_logged_attribution_keeps_the_answer() {
+    let prior = BlameMove { by: Filer::Party(7), why: b"previous evidence".as_slice().into() };
+    for (strength, moved) in [(BlameStrength::Owned, None), (BlameStrength::Moved, Some(prior))] {
+        let (mut d, approval) = blamed_escalation(logged_blame(strength, &LOGGED_GOALS, moved), true);
+        let write = d.prepare_triage_finding(MAKER, move_call(Some(EXPIRED_LANDING))).unwrap();
+        let mut out = Queue::uncapped();
+        d.commit_finding(&LIMITS, write, &mut out);
+        let row = d.finding(5, 1).unwrap();
+        assert_eq!(row.escalation, Some(TASK), "{strength:?}");
+        assert_eq!(d.escalation(TASK), Some(&approval));
+        let moved = BlameMove { by: MAKER, why: b"better evidence".as_slice().into() };
+        assert_eq!(row.blame, Some(logged_blame(BlameStrength::Moved, &LOGGED_GOALS, Some(moved))));
+    }
+}
+
+#[test]
+fn confirming_the_same_commit_can_change_the_attribution() {
+    let [first, second] = LOGGED_GOALS;
+    for (strength, goals) in [
+        (BlameStrength::Suspected, LOGGED_GOALS),
+        (BlameStrength::Owned, [BlamedGoal { goal: 93, ..first.clone() }, second.clone()]),
+        (BlameStrength::Owned, [BlamedGoal { milestone: None, ..first.clone() }, second.clone()]),
+        (BlameStrength::Owned, [BlamedGoal { person: None, ..first }, second]),
+    ] {
+        let (mut d, _) = blamed_escalation(logged_blame(strength, &goals, None), true);
+        let write = d.prepare_triage_finding(MAKER, move_call(Some(EXPIRED_LANDING))).unwrap();
+        let mut out = Queue::uncapped();
+        d.commit_finding(&LIMITS, write, &mut out);
+        assert_eq!(d.finding(5, 1).unwrap().escalation, None, "{strength:?}, {goals:?}");
+        assert!(d.escalation(TASK).is_none());
+        let mut erased = false;
+        for request in &out {
+            erased |= matches!(request, Request::Erase { key: Key::Escalation { task: TASK } });
+        }
+        assert!(erased);
+    }
+}
+
+#[test]
+fn other_admitted_writers_unlink_even_the_same_attribution() {
+    let owner = Filer::Party(7);
+    for (answered, remaining) in [(false, Some([].as_slice())), (true, None)] {
+        let (mut d, _) = blamed_escalation(logged_blame(BlameStrength::Owned, &LOGGED_GOALS, None), answered);
+        let write = d.prepare_triage_finding(owner, move_call(Some(EXPIRED_LANDING))).unwrap();
+        d.commit_finding(&LIMITS, write, &mut Queue::uncapped());
+        assert_eq!(d.finding(5, 1).unwrap().escalation, None);
+        let members = match d.escalation(TASK) {
+            Some(row) => Some(row.findings.as_ref()),
+            None => None,
+        };
+        assert_eq!(members, remaining);
+    }
+}
+
 #[test]
 fn a_cleared_member_precedes_a_non_new_member_then_the_open_question_in_refusal_order() {
     let mut d = fixture();

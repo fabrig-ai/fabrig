@@ -334,14 +334,15 @@ start afresh. Staging is made again at dev's build for each drill
   binary's layout, whose field defaults to `unset`, and runs the job
   once in a copy before restoring, switching and committing its wires.
   It closes no window by a mark (`../testing/tiers.md`, 1.5).
-- **The settled image** in `tests/one-process/golden/settled/` is read by
-  the one-process world. It holds the four machine roots, modes and
+- **The settled image** in `tests/one-process/golden/settled/` is kept
+  for upgrade replay. It holds the four machine roots, modes and
   configuration, the fake forge's image, issued fake tokens and users,
   the stop wall, mid-run task and attempt, terminal answer and ledger.
   The loader makes a cold referee store and rebuilds its committed
-  prefix from the image. Unlike the floor fixture it is the current
-  story's image: `the_settled_image_matches_the_story` compares every
-  file and rewrites it only with `TEMPER_TEST_UPGRADE_IMAGE=1`.
+  prefix from the image. `the_settled_image_matches_the_story` compares
+  every file of the current story's image against
+  `tests/one-process/golden/settled-current/` and regenerates only that
+  directory, only with `TEMPER_TEST_UPGRADE_IMAGE=1`.
 - **Focused stories** cover the settled upgrade, a drawn power loss,
   an unsettled stop, rehearsal and going back, and a worker's opening
   kept through the stop. Fuzzy sweeps moments and named cuts at the
