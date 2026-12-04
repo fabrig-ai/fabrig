@@ -227,13 +227,15 @@
     Landing queue and Landed today, in that order. Blocked is no longer a
     tile: the pieces that need a decision are in Work, the held worker
     tasks in Tasks. Each tile is a link on `--gf-surface`, with a 10 px
-    radius, 1 px `--gf-line` border and 14 px 14 px 12 px padding. No
-    tile's place gives it a colour. At 1366 x 745 they remain 181 x 205 px
-    and 12 px apart; under 760 px they are 2 x 2, about 219 x 147 px and
-    8 px apart. A tile is its muted 12.5 px mono label, its tabular
+    radius, 1 px `--gf-line` border and 13 px 14 px 12 px padding
+    (14 px at the top on a phone). No tile's place gives it a colour.
+    At 1366 x 745 they remain 181 x 205 px and 12 px apart; under
+    760 px they are 2 x 2, about 219 x 147 px and 8 px apart at 485 px
+    wide. A tile is its muted 12.5 px mono label, its tabular
     number at weight 500 and 34 px (28 on a phone), and 13.5 px lines.
-    Stock lines fit on one line in the wide tile's 151 px; only a branch
-    name longer than "main" on the branch line may trail with "…".
+    Stock lines fit without clipping in the wide tile's 151 px and at
+    485 px wide; only a branch name longer than "main" on the branch
+    line may trail with "…".
     Ages and spans use `../view.md`, 6's short span: no span under a
     minute, then one unit rounded down. In the terminal each tile is one
     run, label, number and lines in the wide cut's order with the same
@@ -261,8 +263,9 @@
       8. *paused:* held by a placed hold alone and none of the above.
       9. *moving:* anything else.
 
-      Draw "NAME N" starting right under the number, top down in this
-      fixed order, each title saying its meaning:
+      Draw "NAME N" starting 6 px below the number, including on a phone,
+      at 13.5 px with line height 1.2 (16.2 px per line), top down in
+      this fixed order, each title saying its meaning:
 
       | Name | Dot | Words | Title |
       |---|---|---|---|
@@ -282,14 +285,14 @@
       and number only while any of needs you, stuck, failed or red on
       main has a positive count. No ages. A state at zero lingers as a
       Tasks name does, and refusal or a missing answer makes no zeros.
-      Up to seven lines wide, three narrow. Where the positive states
-      would overflow, reserve the last line for "other N", the sum left
-      out. Take signal states first, then the largest counts, breaking
-      ties by the fixed display order; where not all signal states fit,
-      take them in that order. Draw the chosen states in display order.
-      Lingered zeros fill only spare lines in display order. Mark the
-      rows the narrow cut leaves out as wide-only, with its own
-      "other N" where needed.
+      Up to six lines wide (seven do not fit at the 205 px minimum),
+      three narrow. Where the positive states would overflow, reserve
+      the last line for "other N", the sum left out. Take signal states
+      first, then the largest counts, breaking ties by the fixed display
+      order; where not all signal states fit, take them in that order.
+      Draw the chosen states in display order. Lingered zeros fill only
+      spare lines in display order. Mark the rows the narrow cut leaves
+      out as wide-only, with its own "other N" where needed.
     - *Tasks,* to `Tasks { project, task: None }` (`tasks.md`, 1): the
       project's whole summary (jig's `client/domain/contract/watches.md`, 1.1 and
       `domain/engine/views.md`, 7), each live agent and job once by phase,
@@ -299,17 +302,18 @@
       project's ways name it, name then count, without a plural. The
       binding name is the project's charter scope when bound, else the
       charter's name, "agent" if unnamed; a job is "job".
-      - *Still rows.* Its names start below the number, in byte order
-        with `job` last, never ordered by count on the tile. When a
-        usable summary replaces a positive count with none, the client
-        holds the name and mark for 60 s on its monotonic clock, as
+      - *Still rows.* Its names start 6 px below the number in both cuts,
+        at the same height as Work's lines start. They draw in byte order
+        with `job` last, never ordered by count on the tile. When a usable
+        summary replaces a positive count with none, the client holds
+        the name and mark for 60 s on its monotonic clock, as
         "NAME 0" at opacity 0.5. Refusal or loss isn't a zero count. A
         positive count restores the row at full opacity, and expiry
         wakes the client even with no new delivery. The number counts
         only the current summary. A reload forgets the held names.
-      - *Two cuts.* Up to five name rows wide, three narrow. Zeros fill
+      - *Two cuts.* Up to four name rows wide, three narrow. Zeros fill
         only spare rows in name order. When there are more live names
-        than rows, take the four (narrow: two) with the highest counts,
+        than rows, take the three (narrow: two) with the highest counts,
         a tie by name in byte order. Draw them in fixed display order,
         then "other N", the sum omitted. Mark rows omitted by the
         narrow cut as wide-only, and give it its own "other N" where
@@ -349,10 +353,13 @@
         closing N", "paused N · stuck N", omitting parts that neither
         count nor linger and joining only parts that show.
 
-        The wide cut fits five name rows and all three foot lines, the
-        narrow cut three names and one foot line. Both use 14.5 px rows
-        that clip only sideways, leaving descenders whole without
-        changing the tile's size.
+        Wide name rows use Work's 13.5 px type at line height 1.2
+        (16.2 px per row). With the shorter top padding, four names
+        leave at least 4 px before the three-row foot at the 205 px
+        tile minimum. The narrow cut fits three names and one foot
+        line at 485 px wide; its names and both cuts' foot use 14.5 px
+        rows. Rows clip only sideways,
+        leaving descenders whole without changing the tile's size.
     - *Landing queue,* to `Changes` (the request of 2026-12-03): the
       train of BRANCH, the landing branch of the project's home
       repository (`../../domain/landing-turn.md`, 2), what a person asks of it being
@@ -392,7 +399,8 @@
         `last_main`'s short span, "main moved 1 h ago"; "BRANCH moved
         just now" under a minute; or "nothing has landed yet" with no
         `last_main`. BRANCH is `status`'s `branch`, "landing" where it is
-        empty.
+        empty. The branch line sits 8 px below the train's lines, with
+        no added gap on a phone so all four lines fit at 485 px wide.
 
       The number and the lines above the branch line wait for `changes`,
       the branch line for `status`; either refused too large draws the
@@ -404,10 +412,15 @@
     - *Landed today,* to `Changes`, its number in `--gf-good`: the pieces of
       work landed into main in the person's own day, by their clock from
       its midnight, from `recent_main`. Under it the day's hours, 24 bars
-      36 px tall scaled to its busiest hour, the hours from the read's on
-      in `--gf-good`, the others in `--gf-line-2`; and, with a `read` in
-      the day, "N since you read it", the walls after `read`: "1 since you
-      read it". In the terminal the bars are not drawn.
+      scaled to its busiest hour, the hours from the read's on in
+      `--gf-good`, the others in `--gf-line-2`. The bars have 56 px of
+      height, 36 px on a phone. Their foot aligns with the baseline of
+      Landing queue's line above its branch line: 11 px above the
+      caption's box (the branch line's 8 px gap and 3 px from box bottom
+      to baseline), 3 px on a phone. The caption keeps one line's room;
+      it says "N since you read it" with a `read` in the day, counting
+      the walls after `read`: "1 since you read it". In the terminal the
+      bars are not drawn.
   - *Progress,* Brief's list, `temper-home-progress`: its head,
     `temper-home-head`, a section head as Home's sections share it, its
     heading 13 px, 600, in capitals, muted, a rule beneath: "Progress",
