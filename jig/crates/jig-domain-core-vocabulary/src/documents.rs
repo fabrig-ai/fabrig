@@ -384,6 +384,7 @@ pub struct FrameCharter {
 /// (`client/domain/contract/README.md`, section 2 and `client/domain/contract/documents.md` and `client/domain/contract/watches.md`, section 1.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Frame {
+    pub budgets: jig_domain_contract::settings::Budgets,
     pub party: u64,
     pub kind: people::Kind,
     pub login: Text,

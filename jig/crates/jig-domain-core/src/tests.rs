@@ -715,6 +715,7 @@ pub(crate) fn config(seed: u64) -> Config {
         charter_capabilities: None,
         charter_room: None,
         charter_admission: None,
+        budgets: crate::settings::Budgets::On,
         kept_starts: Box::new([]),
         procedure_takes: Box::new([]),
         person_answers: false,

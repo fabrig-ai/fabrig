@@ -167,6 +167,7 @@ pub fn header(commits: u64) -> jig_test_domain::Write {
             id: [18; 16],
             restart_wait_ms: None,
             wait_floors: None,
+            budgets: jig_domain_core::settings::Budgets::On,
             tasks: 21,
             people: 0,
             sign_ins: 0,

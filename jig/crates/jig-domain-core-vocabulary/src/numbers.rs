@@ -43,6 +43,8 @@ pub struct Deployment {
     pub restart_wait_ms: Option<u64>,
     /// Each recorded wait kind's first observation.
     pub wait_floors: Option<WaitFloors>,
+    /// The deployment's current budgets switch.
+    pub budgets: jig_domain_contract::settings::Budgets,
 }
 
 impl Deployment {
@@ -104,7 +106,7 @@ impl Counters {
     /// a root input, drawn once by the shell at startup. Validated limits size the fixed held
     /// queue; the next accepted decision emits the dirty header's commit.
     #[must_use]
-    pub fn bootstrap(id: [u8; 16]) -> Counters {
+    pub fn bootstrap(id: [u8; 16], budgets: jig_domain_contract::settings::Budgets) -> Counters {
         let deployment = Deployment {
             id,
             tasks: 0,
@@ -119,6 +121,7 @@ impl Counters {
             projects: 0,
             restart_wait_ms: None,
             wait_floors: None,
+            budgets,
         };
         Counters { deployment, header: Header::Dirty, connector_candidates: 0 }
     }
@@ -269,7 +272,7 @@ mod tests {
 
     #[test]
     fn a_restored_projects_mark_allocates_the_next_number() {
-        let mut header = Counters::bootstrap([1; 16]).deployment();
+        let mut header = Counters::bootstrap([1; 16], crate::settings::Budgets::On).deployment();
         header.projects = 5;
         let mut counters = Counters::new(header);
         assert_eq!(fresh(&mut counters, Family::Project), Some(6));
@@ -278,7 +281,7 @@ mod tests {
 
     #[test]
     fn connector_candidates_keep_their_order_without_allocating_on_a_wait() {
-        let mut counters = Counters::new(Counters::bootstrap([1; 16]).deployment());
+        let mut counters = Counters::new(Counters::bootstrap([1; 16], crate::settings::Budgets::On).deployment());
         assert_eq!(counters.reserve_connector_candidate(), Some(1));
         assert_eq!(counters.reserve_connector_candidate(), Some(2));
         assert_eq!(counters.deployment().connector_rows, 0);
@@ -297,7 +300,7 @@ mod tests {
 
     #[test]
     fn an_exhausted_projects_mark_refuses_without_changing_the_header() {
-        let mut header = Counters::bootstrap([1; 16]).deployment();
+        let mut header = Counters::bootstrap([1; 16], crate::settings::Budgets::On).deployment();
         header.projects = u64::MAX;
         let mut counters = Counters::new(header);
         assert_eq!(fresh(&mut counters, Family::Project), None);

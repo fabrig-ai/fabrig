@@ -13,7 +13,7 @@ pub(super) use effect_routes::{resource_report, task_hold};
 use forge::change_words::news_words;
 #[cfg(test)]
 use forge::change_words::{REPAIR_PRESERVATION, context_fixed, landing_words, repair_words};
-use jig_domain_contract::ops::Op;
+use jig_domain_contract::{ops::Op, settings::Budgets};
 pub(crate) use temper_engine_domain_procedures::change::ChangeRefused;
 pub use temper_engine_domain_procedures::change::{ChangeBuildRefused, ChangeOrigin};
 pub(super) use temper_engine_domain_procedures::change::{OpenedInput, OpenedSource};
@@ -1594,8 +1594,12 @@ pub(super) fn change_batch(
     if count == 0 {
         return Err(ChangeRefused::Refusal(tasks::Refusal::Batch));
     }
-    let spend = temper_engine_domain_procedures::change::change_batch_spend(context, count)?;
+    let budgets = domain.deployment().budgets;
+    let spend = temper_engine_domain_procedures::change::change_batch_spend(context, count, budgets)?;
     let rooms = temper_engine_domain_procedures::change::change_task_rooms(env, context, count)?;
+    if budgets == Budgets::On && spend <= domain.work_settings.minimum_spend() {
+        return Err(ChangeRefused::Refusal(tasks::Refusal::Funding));
+    }
     let mut batch = List::with_capacity(count);
     let mut ignored = List::with_capacity(count.saturating_mul(2));
     for (index, change) in changes.iter().enumerate() {
@@ -3078,6 +3082,10 @@ fn outputs_judging(
                 .end;
                 super::forge_up(domain, Up::Resources(change_holds::task_hold(task, &end)));
             }
+            forge::Request::JudgeChange { task } => {
+                let budgets = domain.deployment().budgets;
+                domain.forge.judge_change(&super::environment_forge(env), task, budgets, out);
+            }
             forge::Request::ChangeDecision { task, decision: choice, entry, evidence, close_at, close_refusal } => {
                 match choice {
                     forge_change::Decision::Effect(effect) => {
@@ -3664,6 +3672,7 @@ pub fn prepared_change(
         base,
         source,
         spend,
+        domain.deployment().budgets,
     )
 }
 
@@ -3693,6 +3702,7 @@ pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
 
 fn delegate_config(domain: &Domain) -> procedure_delegates::DelegateConfig {
     procedure_delegates::DelegateConfig {
+        budgets: domain.deployment().budgets,
         finish_kind: domain.config.finish_kind,
         merge_kind: domain.config.merge_kind,
         close_kind: domain.config.close_kind,

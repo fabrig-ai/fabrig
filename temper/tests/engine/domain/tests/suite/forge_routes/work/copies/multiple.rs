@@ -144,7 +144,7 @@ fn a_milestone_at_the_offer_head_keeps_its_number_and_documents() {
 #[test]
 fn three_exits_keep_independent_offers_and_land_the_pinned_commit() {
     use super::super::super::work_documents::{edit, save};
-    let (mut world, task) = start_watched_chat();
+    let (mut world, task) = start_watched_chat_in(adopted(unadopted().with_budgets_on()));
     let first = first_turn(&mut world, task);
     let (branch, offer_ref) = paths(&first);
     let land = deliver_exit(&mut world, &first, LAND, b"First patch");

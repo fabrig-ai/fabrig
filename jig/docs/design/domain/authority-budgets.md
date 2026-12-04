@@ -116,11 +116,13 @@
   the giver already funds it, and otherwise the new budget less what the
   task and the ended tasks it funded spent. A party's widening is judged
   by that need (`authority-checks.md`, 1.4).
-- **No overrun is recorded.** Every charge is reserved before it is
-  made, or, for a program backend's completions, held in its run's
-  reserve (below), so what is recorded against a task never passes its
-  budget. A task left with too little for its next run or effect waits,
-  or is held for its budget (tasks/lifecycle-holds.md, 1).
+- **No overrun is recorded** while budgets are on (section 2). Every
+  charge is reserved before it is made, or, for a program backend's
+  completions, held in its run's reserve (below), so what is recorded
+  against a task never passes its budget. A task left with too little
+  for its next run or effect waits, or is held for its budget
+  (tasks/lifecycle-holds.md, 1). Figures that passed a budget while
+  budgets were off stay as they are, and find nothing left.
 - **Periods.** A project's spend and a party's allotment are per period.
   A reservation counts in the period that funded it, and what it returns
   goes back to that period, so a reset frees nothing reserved. A
@@ -246,8 +248,9 @@
   minimum but short of the reserve keeps the half rule, and so waits or
   is held even where what it has left would fund the run (`authority.md`, section 12).
   One function of this child,
-  `run_spend(rules, authority, numbers)` beside `left`, computes the
-  share, and every run check the core makes asks it: a claim's, a
+  `run_spend(rules, budgets, authority, numbers)` beside `left`,
+  computes the share, the deployment's cap while budgets are off
+  (section 2), and every run check the core makes asks it: a claim's, a
   start's, a due agent's readiness and a write a run's preparation
   names.
 - **Spend lost with a worker.** A turn's spend is recorded when the turn
@@ -262,3 +265,104 @@
   first. Its delegates' deadlines are no later than its own.
 - **Load is not spend.** A connector's requests to its system are its
   load (connectors.md, section 13).
+
+## 2. Budgets on and off
+
+- **One switch for the deployment.** Budgets are *on* or *off*, one
+  value for the whole deployment (`Budgets`), beside the rules and
+  never a member of them. On, every check judges spend as section 1
+  and `authority-checks.md` say. Off, no check refuses, answers
+  propose, holds or makes anything wait for spend: each figure is
+  still worked out, reserved, charged and recorded as section 1 says,
+  and only the judging of it stops, so that turning budgets back on
+  has true figures to judge. The switch changes enforcement, never a
+  figure.
+- **What off stops.** Each check's spend part answers allow, and the
+  rest of the check stands:
+  - *a batch's* (`authority-checks.md`, 1.1): a member's spend against
+    its creator's budget, what it has left or its role's spend, the
+    batch's sum against what its creator has left, and a pool's or a
+    period's room for what it reserves. A budget given `AsAllowed` is
+    resolved as on, from the same figures, and one that gives nothing
+    is admitted with nothing, not refused;
+  - *an effect's* (1.2): its price against what its task or a party's
+    pool has left, and a procedure's effect waiting for its period's
+    funds;
+  - *a run's* (1.3): its spend against what its task has left, the
+    deployment's minimum, its task's budget and the spend ceilings;
+  - *a party's request* (1.4): what it gives against their pool and
+    their role's spend, a widening's need, an acceptance's funding,
+    a pool's budget against its role's spend, and a role's raise
+    against its period's room (section 1, *A change of spend per
+    period*);
+  - *a proposal's place* (`tasks/proposals.md`): whether a holder
+    covers it is judged without spend, so none is passed over for its
+    budget;
+  - *the spend ceilings* of the project's policy and the deployment's
+    rules, as bounds on a figure a check is given.
+
+  Judged as on: executors, charters, models, tools and grants, tasks
+  and depth, deadlines, the requirements, the ceilings' other
+  dimensions, a project's spend against its roles' (a figure's shape,
+  not a lack of funds), the deployment's limits, and each figure's
+  arithmetic.
+- **A run's spend is the deployment's cap.** Off, `run_spend` gives the
+  rules' `maximum_run_spend`, whatever its task has left or may
+  delegate, and the claim reserves it from its task as on, so the
+  task's figures may pass its budget. smith enforces it exactly, as
+  any run's spend: the cap is each run's guard against a loop that
+  never ends, and a run it ends is followed by its task's next. The cap
+  is still judged against the run's reserve and its completions
+  (`authority-checks.md`, 1.3), since smith would refuse a run whose
+  spend cannot hold them: a deployment whose cap cannot holds the task
+  for its budget, on or off, and its owners raise the cap. A run's
+  turns, time, reserve and deadline are as on.
+- **Figures past their budgets.** Off, what is charged and reserved
+  may pass a budget, a pool's or a period's; what is left stays at
+  zero, never below. Section 1's ledger holds as it is: a task's end
+  releases its reservation, its unspent budget, none where it spent
+  more, going back to its funder, and what it and the tasks it funded
+  spent is added to its funder's "spent by ended tasks", never lost nor
+  counted twice. What a move or a widening reserves anew, the task's
+  budget less what it spent, is zero where that would be below it.
+- **Switching.** An owner of the deployment switches budgets with
+  `SetBudgets` (`people/acts.md`, 1). The decision that commits it
+  writes the deployment's row, moves every `me`
+  (`../client/domain/contract/documents.md`, 1), and every check from
+  the next judges by it:
+  - *off:* in that commit, every task held for its budget is released,
+    due again, and where each pending proposal waits is decided again,
+    so that one passed over for its holder's budget waits for the
+    nearest holder that covers it now;
+  - *on:* nothing moves in that commit. Each task is judged at its next
+    decision as section 1 says, one that spent past its budget while
+    off held for its budget at its next run, as one that ran out is;
+    the project's spend, the roles', the pools and the tasks' budgets
+    are what they were configured and given, nothing set again;
+  - *either way,* a live run keeps the spend its claim reserved, and a
+    set to what the switch already is writes nothing and is answered
+    as set.
+- **Where it is kept.** The switch is a member of the deployment's row
+  (`../protocol/store/keys.md`, 1.4), read at every decision from the
+  core's memory. A fresh store takes the application's value, given
+  with the core's configuration (`Config`'s `budgets`; jig's reader of
+  the engine's document gives on, `../protocol/configuration-engine.md`),
+  and no document, setting or proposal names it. A store with a row
+  keeps its own, whatever the binary gives; a row written before the
+  switch reads on, its schema's default, since every deployment then
+  judged budgets. So an upgrade changes nothing, with no written job,
+  and a new deployment starts as its application says.
+- **Why so.**
+  - *Not the largest budgets:* a batch reserves each delegate's budget
+    from its creator (section 1), so a child given the most would
+    leave its siblings nothing.
+  - *Not a member of the rules:* a change of the rules stores them whole
+    (`engine/settings.md`, 1), so seeding the switch on that way would
+    pin every other member of an existing store's stock rules.
+  - *Not a setting:* a setting follows the binary's default until a
+    change names it, so an existing store would need a written job to
+    seed on (`../protocol/store/layouts.md`, 6), and a setting is
+    changed, proposed, restored and shown through the settings'
+    surfaces, which an application may keep to its owners alone. The
+    row's schema default gives an existing store on with no job, and
+    one act changes it.

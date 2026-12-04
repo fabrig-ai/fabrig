@@ -6,6 +6,7 @@ use forge::follows::FollowQuestion;
 use forge::routing::{append, change_follows, child_authority, decimal, repository_name};
 use jig_domain_contract::ops::{Batch, Op};
 use jig_domain_contract::procedures::{self, Delegate, Dependency, ProcedureStep, StepEnd};
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::{people, tasks};
 use skein_forge::api::Commit;
 use skein_lib::{Env, List};
@@ -166,6 +167,7 @@ fn delegate(
     spend: u64,
     count: u32,
     resolved: &Resolved,
+    budgets: Budgets,
 ) -> Option<Delegate> {
     let target = forge.repository(setting.target.repository)?;
     let base = Box::from(branch(&setting.target.branch, target));
@@ -180,7 +182,7 @@ fn delegate(
     authority.notes = tasks::Scopes(0);
     authority.note_resources = Box::new([]);
     let budget = work::budget(&mut authority, recipe, Some(tasks::TemplateBudget::Amount(spend)));
-    if authority.budget.spend <= forge.minimum_run_spend() {
+    if budgets == Budgets::On && authority.budget.spend <= forge.minimum_run_spend() {
         return None;
     }
     authority.delegation.tasks = change::change_task_limit(env).min(authority.delegation.tasks);
@@ -367,8 +369,9 @@ fn person(
     row: &forge::FollowRow,
     question: &FollowQuestion,
     setting: &forge::settings::Follow,
+    budgets: Budgets,
 ) -> Option<Delegate> {
-    let mut authority = child_authority(context)?;
+    let mut authority = child_authority(context, budgets)?;
     authority.tools = tasks::Tools(0);
     authority.grants = Box::new([]);
     authority.budget.spend = 0;
@@ -656,6 +659,7 @@ pub fn plan(
     env: &Env<Limits>,
     context: &tasks::RunContext,
     resolved: &Resolved,
+    budgets: Budgets,
 ) -> Result<Option<Plan>, Box<[u8]>> {
     let task = context.task;
     let Some(mut row) = forge.follow_task(task).cloned() else { return Ok(None) };
@@ -715,16 +719,26 @@ pub fn plan(
         return Err(b"the follow's tail exceeds its step batch bound".as_slice().into());
     }
     count = count.min(env.limits.tasks.batch);
-    let spend = change::change_batch_spend(&delegation, count.max(1)).unwrap_or(0);
+    let spend = change::change_batch_spend(&delegation, count.max(1), budgets).unwrap_or(0);
     let mut previous = None;
     for entry in &row.queue {
         if let forge::FollowState::Ended(_) = entry.state {
             break;
         }
         if entry.change.is_none() && batch.room() > 0 {
-            let Some(mut member) =
-                delegate(forge, connector, env, &delegation, &row, entry, &setting, spend, count.max(1), resolved)
-            else {
+            let Some(mut member) = delegate(
+                forge,
+                connector,
+                env,
+                &delegation,
+                &row,
+                entry,
+                &setting,
+                spend,
+                count.max(1),
+                resolved,
+                budgets,
+            ) else {
                 return Err(
                     b"the follow cannot fund or describe its next change within its authority and specification bound"
                         .as_slice()
@@ -745,7 +759,7 @@ pub fn plan(
     }
     for question in &row.questions {
         if question.person.is_none() && matches_person(setting.owner) && batch.room() > 0 {
-            let Some(member) = person(env, &delegation, &row, question, &setting) else {
+            let Some(member) = person(env, &delegation, &row, question, &setting, budgets) else {
                 return Err(b"the follow cannot make its owner's question task within its authority".as_slice().into());
             };
             batch.push(member).expect("person batch room");

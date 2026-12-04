@@ -132,9 +132,8 @@ pub(crate) fn route(
     work: &mut Queue<Work>,
     out: &mut Queue<Output>,
     request: Token,
-    act: people::DeploymentIntent,
+    people::DeploymentIntent { scope, op }: people::DeploymentIntent,
 ) {
-    let people::DeploymentIntent { scope, op } = act;
     match op {
         Op::RemoveProject { grace } => {
             let project = scope.project();
@@ -202,6 +201,7 @@ pub(crate) fn route(
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::MarkRead { .. }
         | Op::Seen { .. }

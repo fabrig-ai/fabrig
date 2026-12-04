@@ -113,13 +113,15 @@ fn an_ungranted_triagers_stock_change_waits_for_its_own_landing_run() {
     world.close();
 }
 
-#[test]
-fn an_own_repair_way_uses_its_start_and_refuses_its_unfunded_named_budget() {
+fn repair_ways(budgets_on: bool) -> (World, engine::Assignment) {
     const OFFER: &[u8] = b"offer = ['mend', 'costly']\n";
     const CHARTER: &[u8] = b"+++\nsettings = 'goal'\n+++\nMend the failed tests.\n";
     const MEND: &[u8] = b"headline = 'Mend the tests'\nstart = 'mend'\n[tasks.mend]\nexecutor = { agent = 'mender' }\n";
     const COSTLY: &[u8] = b"headline = 'Make the expensive fix'\nstart = 'costly'\n[tasks.costly]\nexecutor = { agent = 'mender' }\nbudget = 101\n";
     let mut world = repair_world(1, false, None, None);
+    if budgets_on {
+        world = world.with_budgets_on();
+    }
     seed_findings(&mut world, false, 2, false);
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
@@ -134,6 +136,30 @@ fn an_own_repair_way_uses_its_start_and_refuses_its_unfunded_named_budget() {
     );
     let (mut world, triager) = standing_triager(world, 1, true, true, b"Triage\n\nWays: costly, mend\n");
     world.scripted_read_inbox(&triager);
+    (world, triager)
+}
+
+#[test]
+fn a_named_repair_can_exceed_the_triagers_available_spend_when_budgets_are_off() {
+    let (mut world, triager) = repair_ways(false);
+    crate::forge_routes::budgets_off(&mut world, 179);
+    let answer = escalations::finding_call(
+        &mut world,
+        &triager,
+        180,
+        r#"{"act":"repair","numbers":[1],"words":"fix","way":"costly"}"#,
+    );
+    let root = made(&answer);
+    let repair = task(&world, root);
+    assert_eq!(repair.requester, tasks::Party::Task(triager.task));
+    assert_eq!(repair.numbers.budget, 10100);
+    assert_eq!(row(&world, 1).goal, Some(root));
+    world.close();
+}
+
+#[test]
+fn an_own_repair_way_uses_its_start_and_refuses_its_unfunded_named_budget() {
+    let (mut world, triager) = repair_ways(true);
     let numbers = task(&world, triager.task).numbers;
     let left = numbers.budget - numbers.spent - numbers.spent_below - numbers.reserved;
     let before = row(&world, 1).clone();

@@ -410,6 +410,18 @@ fn move_to_newest_asks_and_outcomes_round_trip_under_people_13() {
 }
 
 #[test]
+fn the_stored_budget_switch_act_and_answer_keep_both_values() {
+    use jig_domain_contract::settings::Budgets;
+    for budgets in [Budgets::On, Budgets::Off] {
+        super::ask_round_trip(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Deployment,
+            Op::SetBudgets { budgets },
+        ));
+        people_round_trip(values::answered(domain::Outcome::BudgetsSet { budgets }));
+    }
+}
+
+#[test]
 fn placed_hold_requests_answers_and_owner_facts_round_trip_in_people_13() {
     for with_tasks in [false, true] {
         super::ask_round_trip(jig_domain_people::PartyIntent::one(

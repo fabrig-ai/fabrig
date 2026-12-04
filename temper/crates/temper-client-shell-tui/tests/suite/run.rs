@@ -2188,6 +2188,7 @@ fn me_event(watch: u64, projects: Box<[u8]>) -> Box<[u8]> {
         redirect_bytes: 256,
         words_bytes: 8192,
         sign_in_expires: 86_400_000_000_000,
+        budgets: jig_client_protocol_wire::Budgets::On,
     };
     delivery_event(watch, &w::DeliveryValue::Me(me))
 }

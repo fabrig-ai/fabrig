@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use forge::routing::{append, branch_what, decimal, tree_branch};
 use jig_domain_contract::ops::Op;
 use jig_domain_contract::procedures::Delegate;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, List};
 use temper_engine_domain_boundary::{ChangeCall, ChangeQuestions};
@@ -168,6 +169,7 @@ pub fn delegate(
     forge: &forge::Domain,
     connector: u16,
     minimum: u64,
+    budgets: Budgets,
     default_attempts: u8,
     env: &Env<Limits>,
     row: &forge::CloserRow,
@@ -208,7 +210,18 @@ pub fn delegate(
             let change = questions_up(words.into_boxed());
             (
                 c::Step::Close,
-                change::chat_change(forge, connector, env, &origin, &change, repository, branch.into(), None, spend),
+                change::chat_change(
+                    forge,
+                    connector,
+                    env,
+                    &origin,
+                    &change,
+                    repository,
+                    branch.into(),
+                    None,
+                    spend,
+                    budgets,
+                ),
             )
         }
         c::Step::Land => {
@@ -242,12 +255,16 @@ pub fn delegate(
                 head,
                 landing.text.as_deref(),
                 spend,
+                budgets,
             );
             (c::Step::Land, draft)
         }
         c::Step::CatchUp => {
             let close = view::catch_up::last_close(forge, row).expect("a catch-up follows an outdated close");
-            (c::Step::CatchUp, catch_up_delegate(forge, connector, env, &origin, repository, close, subject, spend))
+            (
+                c::Step::CatchUp,
+                catch_up_delegate(forge, connector, env, &origin, repository, close, subject, spend, budgets),
+            )
         }
     };
     let mut delegate = match draft {
@@ -376,6 +393,7 @@ pub fn catch_up_delegate(
     close: &forge::ChangeRow,
     subject: c::Subject,
     spend: u64,
+    budgets: Budgets,
 ) -> Result<Delegate, ChangeBuildRefused> {
     let at = close.close_at.expect("an outdated close read its landing tip");
     let mut change = questions_up(forge::closer_words::catch_up(
@@ -384,7 +402,7 @@ pub fn catch_up_delegate(
         &at.landing,
     ));
     change.merge = Some(at.landing);
-    change::chat_change(forge, connector, env, origin, &change, repository, close.base.clone(), None, spend)
+    change::chat_change(forge, connector, env, origin, &change, repository, close.base.clone(), None, spend, budgets)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -570,6 +588,7 @@ pub struct StepInputs<'a> {
     pub forge: &'a mut forge::Domain,
     pub connector: u16,
     pub minimum: u64,
+    pub budgets: Budgets,
     pub default_attempts: u8,
     pub merge_job: bool,
 }
@@ -604,7 +623,7 @@ pub fn decide(
     procedure_number: u64,
     bound: u32,
 ) -> Next {
-    let StepInputs { forge, connector, minimum, default_attempts, merge_job } = input;
+    let StepInputs { forge, connector, minimum, budgets, default_attempts, merge_job } = input;
     let task = context.task;
     let goal = row.goal;
     if goal_recipe(context, goal).is_none() {
@@ -692,6 +711,7 @@ pub fn decide(
                 forge,
                 connector,
                 minimum,
+                budgets,
                 default_attempts,
                 env,
                 &row,

@@ -14,7 +14,7 @@ impl Core {
         cap: Option<u64>,
     ) -> Result<u64, people::Refusal> {
         let amount = authority::as_allowed(&self.authority, ask, named, cap);
-        if amount == 0 {
+        if self.budgets_on() && amount == 0 {
             return Err(people::Refusal::Authority {
                 lacking: people::Lack::Budget {
                     needs: named.saturating_add(1),
@@ -40,18 +40,16 @@ impl Core {
             return Ok(());
         }
         let numbers = self.tasks.delegation(task).ok_or(tasks::Refusal::Unknown)?.numbers;
-        let left = numbers.budget.checked_sub(numbers.spent).ok_or(tasks::Refusal::Funding)?;
-        let left = left.checked_sub(numbers.spent_below).ok_or(tasks::Refusal::Funding)?;
-        let mut left = left.checked_sub(numbers.reserved).ok_or(tasks::Refusal::Funding)?;
+        let mut left = authority::left(crate::translate::authority_numbers(numbers));
         for member in batch.iter() {
             if member.budget == Budget::Named {
-                left = left.checked_sub(member.authority.budget.spend).ok_or(tasks::Refusal::Funding)?;
+                left = left.saturating_sub(member.authority.budget.spend);
             }
         }
         for member in batch {
             if let Budget::AsAllowed { cap } = member.budget {
                 let given = left.min(cap.unwrap_or(u64::MAX));
-                if given == 0 {
+                if self.budgets_on() && given == 0 {
                     return Err(tasks::Refusal::Funding);
                 }
                 member.authority.budget.spend = given;

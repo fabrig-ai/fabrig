@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0x01, 0xbf, 0x8d, 0x1b, 0x90, 0x12, 0xa3, 0xa6, 0x7f, 0x50, 0xbc, 0x9c, 0xc9, 0x78, 0x60, 0x2c, 0x58, 0x76, 0xe8,
-    0x04, 0x38, 0x26, 0x71, 0x6b, 0x20, 0x29, 0x16, 0x60, 0xe2, 0x1f, 0x0e, 0x50,
+    0x3d, 0xd3, 0xaf, 0x77, 0xb4, 0x89, 0xa7, 0x6e, 0xa9, 0xa4, 0xe5, 0x02, 0xe8, 0x30, 0xb4, 0x7c, 0x01, 0x52, 0x44,
+    0xfa, 0xed, 0x6a, 0x41, 0x12, 0x42, 0x49, 0x1c, 0x56, 0x86, 0xe2, 0x2d, 0x4b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -525,6 +525,7 @@ pub mod paths {
     pub const WAIT_FLOOR_TAIL: Path = Path::new("WaitFloor (tail)");
     pub const WAIT_FLOORS_ENTRIES: Path = Path::new("WaitFloors.entries");
     pub const WAIT_FLOORS_TAIL: Path = Path::new("WaitFloors (tail)");
+    pub const BUDGETS_TAG: Path = Path::new("Budgets (tag)");
     pub const DEPLOYMENT_ID: Path = Path::new("Deployment.id");
     pub const DEPLOYMENT_TASKS: Path = Path::new("Deployment.tasks");
     pub const DEPLOYMENT_PEOPLE: Path = Path::new("Deployment.people");
@@ -538,6 +539,7 @@ pub mod paths {
     pub const DEPLOYMENT_PROJECTS: Path = Path::new("Deployment.projects");
     pub const DEPLOYMENT_RESTART_WAIT_MS: Path = Path::new("Deployment.restart_wait_ms");
     pub const DEPLOYMENT_WAIT_FLOORS: Path = Path::new("Deployment.wait_floors");
+    pub const DEPLOYMENT_BUDGETS: Path = Path::new("Deployment.budgets");
     pub const DEPLOYMENT_TAIL: Path = Path::new("Deployment (tail)");
     pub const PHASE_BYTES_VALUE: Path = Path::new("PhaseBytes.value");
     pub const PHASE_BYTES_TAIL: Path = Path::new("PhaseBytes (tail)");
@@ -7197,6 +7199,63 @@ impl Record for WaitFloors {
     }
 }
 
+// Type: Budgets.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Budgets {
+    On,
+    Off,
+}
+
+// Record: Budgets.
+impl Budgets {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for Budgets {
+    type Limits = Limits;
+    const TAIL: Path = paths::BUDGETS_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Budgets")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Budgets")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::On => field::put(out, &[0], paths::BUDGETS_TAG),
+            Self::Off => field::put(out, &[1], paths::BUDGETS_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::BUDGETS_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::On),
+            1 => Ok(Self::Off),
+            2..=u8::MAX => Err(Problem { path: paths::BUDGETS_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: Deployment.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Deployment {
@@ -7213,6 +7272,7 @@ pub struct Deployment {
     pub projects: u64,
     pub restart_wait_ms: Option<u64>,
     pub wait_floors: Option<WaitFloors>,
+    pub budgets: Budgets,
 }
 
 // Record: Deployment.
@@ -7233,11 +7293,12 @@ impl Deployment {
         skein_codec::bounds::Node::Option { item: 11 },
         skein_codec::bounds::Node::Named("WaitFloors"),
         skein_codec::bounds::Node::Option { item: 13 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14] },
+        skein_codec::bounds::Node::Named("Budgets"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 110;
+    pub const ENCODED_AT_ZERO: u64 = 111;
 }
 
 impl Record for Deployment {
@@ -7275,6 +7336,7 @@ impl Record for Deployment {
         field::write(field::U64, &self.projects, limits, out, paths::DEPLOYMENT_PROJECTS)?;
         field::write(field::Optional { item: field::U64 }, &self.restart_wait_ms, limits, out, paths::DEPLOYMENT_RESTART_WAIT_MS)?;
         field::write(field::Optional { item: field::Nested }, &self.wait_floors, limits, out, paths::DEPLOYMENT_WAIT_FLOORS)?;
+        field::write(field::Nested, &self.budgets, limits, out, paths::DEPLOYMENT_BUDGETS)?;
         Ok(())
     }
 
@@ -7293,6 +7355,7 @@ impl Record for Deployment {
             projects: field::read(field::U64, limits, reader, paths::DEPLOYMENT_PROJECTS)?,
             restart_wait_ms: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DEPLOYMENT_RESTART_WAIT_MS)?,
             wait_floors: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DEPLOYMENT_WAIT_FLOORS)?,
+            budgets: field::read(field::Nested, limits, reader, paths::DEPLOYMENT_BUDGETS)?,
         })
     }
 }
@@ -9641,6 +9704,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AuthorityExecutor", nodes: AuthorityExecutor::SHAPE },
     skein_codec::bounds::Declaration { name: "AuthorityJob", nodes: AuthorityJob::SHAPE },
     skein_codec::bounds::Declaration { name: "Bound", nodes: Bound::SHAPE },
+    skein_codec::bounds::Declaration { name: "Budgets", nodes: Budgets::SHAPE },
     skein_codec::bounds::Declaration { name: "CallKey", nodes: CallKey::SHAPE },
     skein_codec::bounds::Declaration { name: "CallPart", nodes: CallPart::SHAPE },
     skein_codec::bounds::Declaration { name: "CallPartAgain", nodes: CallPartAgain::SHAPE },

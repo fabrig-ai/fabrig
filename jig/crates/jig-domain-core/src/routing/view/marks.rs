@@ -33,7 +33,7 @@ impl Core {
         self.watches.touch_views(Touch::Party(party));
     }
 
-    /// The configured creation period governs every project's current pool join.
+    /// Mark every party's `me` after deployment-wide facts change.
     pub(crate) fn touch_frames(&mut self) {
         self.watches.touch_views(Touch::Frames);
     }
@@ -246,6 +246,7 @@ pub(crate) fn touch_people_event(core: &mut Core, event: &people::Event) {
         | people::Event::Whose { .. }
         | people::Event::SignOut { .. }
         | people::Event::Act { .. }
+        | people::Event::BudgetsUnchanged { .. }
         | people::Event::Decided { .. }
         | people::Event::Restore { .. } => {}
     }

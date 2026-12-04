@@ -1033,6 +1033,37 @@ fn its_tasks_delivery(delivery: c::Delivery, phase: c::Phase, page: Option<c::Ta
 }
 
 #[test]
+fn its_live_and_ended_task_rows_close_over_spend_with_budgets_off() {
+    let mut delivery = f::tree();
+    let c::Delivery::Tree(tree) = &mut delivery else { panic!("owner tree") };
+    tree.rows = List::from_boxed(Box::new([row()]));
+    let page = tasks_page(&[ended_line(ENDED_CHILD, c::TaskStatus::Done)], false, false);
+    let mut root = f::root_with_ended(procedure_document(c::Phase::Running), delivery, Some(page));
+    for budgets in [c::Budgets::On, c::Budgets::Off] {
+        fixtures::set_budgets(&mut root, skein_lib::Token::new(0), budgets);
+        for words in [fixtures::words(), fixtures::browser_words()] {
+            let mut builder = Builder::new(&fixtures::tree_limits());
+            crate::pages::task::main(
+                &mut builder,
+                &root,
+                &words,
+                &mut crate::bindings::Bindings::new(fixtures::tree_limits().bindings),
+                fixtures::domain_limits().client.domain.rows,
+                &mut crate::words::Times::new(fixtures::NOW),
+                &crate::forge_sign_in::Forges::new(),
+            );
+            let tree = builder.finish();
+            for name in [b"Task 12".as_slice(), b"Task 23"] {
+                let item = subtree(&tree, index_of(&tree, Role::TreeItem, name));
+                assert!(named(item, Role::Link, name));
+                assert_eq!(named(item, Role::Paragraph, b"5 spent"), budgets == c::Budgets::On);
+                assert_eq!(has_style(item, look::PLAN_SPEND), budgets == c::Budgets::On);
+            }
+        }
+    }
+}
+
+#[test]
 fn its_ended_tasks_keep_their_endings_spend_and_muted_links() {
     let lines = [
         ended_line(ENDED_CHILD, c::TaskStatus::Done),

@@ -227,6 +227,7 @@ fn op(key: &Key, limits: &Limits, value: &Op) -> Result<(), RestoreCause> {
         | Op::ChangeSettings { .. }
         | Op::PauseWorker { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::AccountSignIn { .. }
         | Op::AccountSignOut { .. }
         | Op::SetPool { .. }
@@ -277,6 +278,7 @@ pub(super) fn act(key: &Key, limits: &Limits, value: &DeploymentIntent) -> Resul
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::MarkRead { .. }
         | Op::Seen { .. }
@@ -358,6 +360,7 @@ pub(super) fn outcome(key: &Key, limits: &Limits, outcome: &Outcome) -> Result<(
         | Outcome::VisibilitySet { .. }
         | Outcome::SettingsChanged { .. }
         | Outcome::MovedToNewest { .. }
+        | Outcome::BudgetsSet { .. }
         | Outcome::PoolSet { .. }
         | Outcome::EscalationDecided { .. }
         | Outcome::AccountKeyKept { .. }

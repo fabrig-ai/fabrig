@@ -32,6 +32,7 @@ pub(super) fn header(number: u64) -> Record {
         id: [7; 16],
         restart_wait_ms: None,
         wait_floors: None,
+        budgets: jig_domain_core_vocabulary::settings::Budgets::On,
         tasks: 1,
         people: 0,
         sign_ins: 0,

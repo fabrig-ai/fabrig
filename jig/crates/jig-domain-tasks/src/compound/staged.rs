@@ -524,14 +524,14 @@ impl Staged {
         let Some(row) = self.record(domain, number) else { return false };
         let mut numbers = row.numbers;
         numbers.budget = budget;
-        if crate::funders::available(numbers).is_none() {
+        if !crate::funders::fits(domain, numbers) {
             return false;
         }
         let Some(mut source) = self.numbers(domain, row.funder) else { return false };
         let Some(reserved) = source.reserved.checked_sub(row.numbers.budget) else { return false };
         let Some(reserved) = reserved.checked_add(budget) else { return false };
         source.reserved = reserved;
-        crate::funders::available(source).is_some()
+        crate::funders::fits(domain, source)
     }
 }
 

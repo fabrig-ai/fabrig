@@ -104,6 +104,7 @@ impl<A: crate::Application> Engine<A> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. } = ask
         {
             let held = self.truth.frames.get(&party).and_then(|me| me.deployment_role);
@@ -378,6 +379,7 @@ impl<A: crate::Application> Engine<A> {
             | Ask::ChangeSettings(_)
             | Ask::PauseWorker { .. }
             | Ask::MoveToNewest(_)
+            | Ask::SetBudgets(_)
             | Ask::Restore { .. }
             | Ask::MakeProject { .. }
             | Ask::SetPool { .. } => None,
@@ -449,6 +451,7 @@ impl<A: crate::Application> Engine<A> {
                 | Ask::ChangeSettings(_)
                 | Ask::PauseWorker { .. }
                 | Ask::MoveToNewest(_)
+                | Ask::SetBudgets(_)
                 | Ask::Restore { .. }
                 | Ask::MakeProject { .. }
                 | Ask::SetPool { .. } => Admission::Refused(Refusal::NotOffered),
@@ -550,6 +553,7 @@ impl<A: crate::Application> Engine<A> {
             | Ask::ChangeSettings(_)
             | Ask::PauseWorker { .. }
             | Ask::MoveToNewest(_)
+            | Ask::SetBudgets(_)
             | Ask::Restore { .. }
             | Ask::MakeProject { .. }
             | Ask::SetPool { .. } => None,
@@ -698,6 +702,7 @@ fn target(ask: &Ask) -> Option<Target> {
         | Ask::ChangeSettings(_)
         | Ask::PauseWorker { .. }
         | Ask::MoveToNewest(_)
+        | Ask::SetBudgets(_)
         | Ask::Restore { .. }
         | Ask::MakeProject { .. }
         | Ask::SignIn { .. }

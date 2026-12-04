@@ -74,8 +74,25 @@ pub fn refusal(b: &mut Builder, words: &Words, value: &c::Refusal) {
         phrase(b, words, P::NoHeldRole, &[]);
     }
 }
-pub fn decision(b: &mut Builder, words: &Words, page: Option<&c::ReadValue>, act: c::ActKind) {
+/// Read the facts visible in this presentation without changing the offered act.
+#[must_use]
+pub fn decision_facts(
+    page: Option<&c::ReadValue>,
+    act: c::ActKind,
+    budgets: c::Budgets,
+) -> jig_client::facts::DecisionFacts {
     let mut facts = jig_client::facts::decision(page, act);
+    if budgets == c::Budgets::Off {
+        facts.funding.clear();
+        if let Some(c::Effect::Move { .. }) = facts.effect {
+            facts.effect = None;
+        }
+    }
+    facts
+}
+
+pub fn decision(b: &mut Builder, words: &Words, page: Option<&c::ReadValue>, act: c::ActKind, budgets: c::Budgets) {
+    let mut facts = decision_facts(page, act, budgets);
     facts.dangerous = false;
     if act == c::ActKind::Cancel {
         facts.effect = None;
@@ -130,6 +147,7 @@ pub fn outcome(b: &mut Builder, words: &Words, value: &c::Outcome) {
         | c::Outcome::Account(_)
         | c::Outcome::SettingsChanged(_)
         | c::Outcome::MovedToNewest(_)
+        | c::Outcome::BudgetsSet(_)
         | c::Outcome::Made { .. } => P::Applied,
     };
     status(b, words, phrase, &[]);
@@ -385,28 +403,48 @@ impl Place {
         }
     }
 }
-pub fn proposal(b: &mut Builder, page: &c::ReadValue, words: &Words, rows: u32) {
-    proposal_at(b, page, words, rows, Place::Chat);
+pub fn proposal(b: &mut Builder, page: &c::ReadValue, words: &Words, rows: u32, budgets: c::Budgets) {
+    proposal_at(b, page, words, rows, Place::Chat, budgets);
 }
 
 /// Project the same proposal where its caller draws it.
-pub fn proposal_at(b: &mut Builder, page: &c::ReadValue, words: &Words, rows: u32, place: Place) {
+pub fn proposal_at(b: &mut Builder, page: &c::ReadValue, words: &Words, rows: u32, place: Place, budgets: c::Budgets) {
     proposal::reason(b, page);
-    proposal::facts(b, page, words, rows, place);
+    proposal::facts(b, page, words, rows, place, budgets);
 }
 pub fn proposal_reason(b: &mut Builder, page: &c::ReadValue) {
     proposal::reason(b, page);
 }
-pub(crate) fn proposal_facts(b: &mut Builder, page: &c::ReadValue, words: &Words, rows: u32, place: Place) {
-    proposal::facts(b, page, words, rows, place);
+pub(crate) fn proposal_facts(
+    b: &mut Builder,
+    page: &c::ReadValue,
+    words: &Words,
+    rows: u32,
+    place: Place,
+    budgets: c::Budgets,
+) {
+    proposal::facts(b, page, words, rows, place, budgets);
 }
 
-pub fn hold(b: &mut Builder, task: u64, value: &c::HoldCategory, words: &Words) {
-    text(b, Role::Paragraph, &hold_phrase(task, value, words));
+pub fn hold(b: &mut Builder, task: u64, value: &c::HoldCategory, words: &Words, budgets: c::Budgets) {
+    let phrase = if hides_hold_reason(value, budgets) {
+        words.say_card(P::HeldSentence, &[])
+    } else {
+        hold_phrase(task, value, words, budgets)
+    };
+    text(b, Role::Paragraph, &phrase);
 }
 
 #[must_use]
-pub fn hold_phrase(task: u64, value: &c::HoldCategory, words: &Words) -> Box<[u8]> {
+pub fn hides_hold_reason(value: &c::HoldCategory, budgets: c::Budgets) -> bool {
+    budgets == c::Budgets::Off && *value == c::HoldCategory::Budget
+}
+
+#[must_use]
+pub fn hold_phrase(task: u64, value: &c::HoldCategory, words: &Words, budgets: c::Budgets) -> Box<[u8]> {
+    if hides_hold_reason(value, budgets) {
+        return words.say(crate::words::Word::Held, &[]);
+    }
     let number = temper_client_domain::words::hold_number(task, value);
     words.say_word(jig_client::words::Word::hold(value), number.as_slice())
 }

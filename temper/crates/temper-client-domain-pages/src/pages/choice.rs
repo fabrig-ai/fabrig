@@ -495,6 +495,7 @@ fn keeps_requested(outcome: &Outcome) -> bool {
             | c::Outcome::Account(_)
             | c::Outcome::SettingsChanged(_)
             | c::Outcome::MovedToNewest(_)
+            | c::Outcome::BudgetsSet(_)
             | c::Outcome::Made { .. } => true,
         },
         Outcome::Answered(jig_client::Answered::Jig(c::Answer::Refused { .. }) | jig_client::Answered::Family(_))

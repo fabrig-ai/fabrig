@@ -518,7 +518,7 @@ pub(crate) fn result(b: &mut Builder, task: &c::Task, words: &Words, style: skei
     }
     b.close();
 }
-fn chip(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings) {
+fn chip(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings, budgets: c::Budgets) {
     b.open(Role::TreeItem);
     b.name(&words.say(Word::Task, &[Hole::Number(chip.task)]));
     b.open(Role::Slot);
@@ -530,7 +530,7 @@ fn chip(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings)
     b.close();
     executor(b, &chip.executor, words);
     state(b, task::row_state(chip), words);
-    {
+    if budgets == c::Budgets::On {
         let c::ChipPhaseFacts { details, .. } = chip.details.as_ref();
         b.open(Role::Paragraph);
         b.style(look::PLAN_SPEND);
@@ -704,7 +704,7 @@ impl<'a> Plan<'a> {
     }
 }
 fn owner_plan_row(b: &mut Builder, row: &c::TreeRow, root: &Domain, words: &Words, bindings: &mut Bindings, rows: u32) {
-    chip(b, &row.chip, words, bindings);
+    chip(b, &row.chip, words, bindings, super::budgets(root.pages().me(root.client())));
     let facts = {
         let c::ChipPhaseFacts { details, .. } = row.chip.details.as_ref();
         details.dependencies.as_slice()
@@ -922,7 +922,7 @@ impl<'a> EndedRows<'a> {
             }
             self.next = index.checked_add(1).expect("page index fits");
             if !self.shown.as_slice().get(index).expect("page match index") {
-                chip(b, &line.chip, words, bindings);
+                chip(b, &line.chip, words, bindings, super::budgets(root.pages().me(root.client())));
                 b.style(look::PLAN_DONE);
                 controls(b, &line.chip, root, words, bindings, rows);
                 b.close();

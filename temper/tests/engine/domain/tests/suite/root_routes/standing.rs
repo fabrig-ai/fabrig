@@ -12,7 +12,7 @@ struct Cast {
     sessions: [u64; 4],
 }
 
-fn cast() -> Cast {
+fn cast(budgets_on: bool) -> Cast {
     let [(mut first, mut limits), (mut second, _)] = [people_roles_config(124), people_roles_config(124)];
     for config in [&mut first, &mut second] {
         config.core.defaults.rules.period_spend = 2000;
@@ -56,6 +56,9 @@ fn cast() -> Cast {
     limits.fleet.slots = 4;
     limits.call_records = 4;
     let mut driver = Driver::configured(Store::with_limits(&limits), [first, second], &limits);
+    if budgets_on {
+        driver = driver.with_budgets_on();
+    }
     driver.period_sent = true;
     driver.send(protocol::hello_slots(CHANNEL, 4, Box::new([])));
     driver.settle();
@@ -204,7 +207,7 @@ fn funding(driver: &Driver, person: u64, period: u64) -> tasks::Numbers {
 
 #[test]
 fn a_roles_save_moves_only_the_leavers_standing_role_after_commit() {
-    let Cast { mut driver, people, sessions } = cast();
+    let Cast { mut driver, people, sessions } = cast(false);
     let role = start(&mut driver, sessions[2], 21, people::EndedBy::Standing, ROLE_SPEND);
     let question = question(&mut driver, &role, 90, tasks::PersonAddress::Person(people[2]));
     let role_question = self::question(&mut driver, &role, 91, tasks::PersonAddress::Role(0));
@@ -294,7 +297,7 @@ fn a_roles_save_moves_only_the_leavers_standing_role_after_commit() {
 
 #[test]
 fn a_save_whose_asker_left_uses_the_lowest_numbered_owner() {
-    let Cast { mut driver, people, sessions } = cast();
+    let Cast { mut driver, people, sessions } = cast(false);
     let role = start(&mut driver, sessions[2], 21, people::EndedBy::Standing, ROLE_SPEND);
     let question = question(&mut driver, &role, 90, tasks::PersonAddress::Person(people[2]));
     roles(&mut driver, sessions[1], 22, &[(people[3], people::Role::Owner), (people[0], people::Role::Owner)]);
@@ -307,7 +310,7 @@ fn a_save_whose_asker_left_uses_the_lowest_numbered_owner() {
 
 #[test]
 fn a_refused_move_waits_unchanged_and_retries_at_the_next_period() {
-    let Cast { mut driver, people, sessions } = cast();
+    let Cast { mut driver, people, sessions } = cast(true);
     let role = start(&mut driver, sessions[2], 21, people::EndedBy::Standing, ROLE_SPEND);
     let question = question(&mut driver, &role, 90, tasks::PersonAddress::Person(people[2]));
     start(&mut driver, sessions[0], 22, people::EndedBy::Result, BLOCKER_SPEND);

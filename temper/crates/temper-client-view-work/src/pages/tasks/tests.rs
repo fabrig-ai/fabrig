@@ -39,10 +39,10 @@ fn a_forge_hold_account_keeps_its_cause_in_short_reads_and_its_details_on_the_ta
         row.chip = task.chip.clone();
         let page = c::ReadValue::Task(task.clone());
         for words in [f::browser_words(), f::words()] {
-            assert_eq!(crate::shared::hold_sentence(Some(&task), &words).as_ref(), short.as_bytes());
+            assert_eq!(crate::shared::hold_sentence(Some(&task), &words, c::Budgets::On).as_ref(), short.as_bytes());
 
             let mut b = Builder::new(&limits);
-            crate::cards::proposal(&mut b, &page, &words, f::domain_limits().client.domain.rows);
+            crate::cards::proposal(&mut b, &page, &words, f::domain_limits().client.domain.rows, c::Budgets::On);
             assert!(f::has_text_run(&b.finish(), account), "full diagnostic and recovery account");
 
             let census = Census { tasks, words: &words, me: None, project: f::PROJECT };

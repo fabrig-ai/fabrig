@@ -531,7 +531,8 @@ impl Core {
         let numbers = translate::authority_numbers(numbers);
         let mut authority = translate::run_authority(&row.authority, limits, count != 0)?;
         authority.budget.deadline = self.tasks.deadline(row.number, wall);
-        let budget = authority::run_spend(self.authority.rules(), &authority, numbers);
+        let budget =
+            authority::run_spend(self.authority.rules(), self.counters.deployment.budgets, &authority, numbers);
         Some(authority::RunAsk {
             project: row.project,
             authority,

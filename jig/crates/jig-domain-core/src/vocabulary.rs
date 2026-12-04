@@ -35,6 +35,7 @@ pub(crate) enum Work {
         terminal: Box<jig_domain_fleet::Terminal>,
     },
     Tasks(tasks::Event),
+    RecheckBudgetsOff,
     People(people::Event),
     Fleet(fleet::Event),
     Account(accounts::Event),
@@ -343,6 +344,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::PassQuestion { .. }
         | tasks::Event::Restore { .. }
         | tasks::Event::Check
+        | tasks::Event::ReleaseBudgetHolds
         | tasks::Event::Restored => false,
     }
 }
@@ -419,6 +421,7 @@ fn people_new_work(event: &people::Event) -> bool {
         | people::Event::ReissueService { .. }
         | people::Event::Waiting { .. }
         | people::Event::ApplyRoles { .. }
+        | people::Event::BudgetsUnchanged { .. }
         | people::Event::Decided { .. }
         | people::Event::Restore { .. } => false,
     }

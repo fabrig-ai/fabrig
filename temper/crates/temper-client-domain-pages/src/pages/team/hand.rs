@@ -85,6 +85,7 @@ pub struct Open {
     retried: bool,
     settings_toast: Option<Toasted>,
     budget_beyond: u64,
+    submitted_budget: Option<u64>,
 }
 impl Pages {
     #[must_use]
@@ -126,6 +127,7 @@ impl Open {
             retried: false,
             settings_toast: None,
             budget_beyond: 0,
+            submitted_budget: None,
         }
     }
     #[must_use]
@@ -408,13 +410,24 @@ fn close(root: &mut dyn Routing, env: &Env<Limits>) {
     }
 }
 fn submit(root: &mut dyn Routing, env: &Env<Limits>) {
+    let budgets = match root.pages().me(root.client()) {
+        Some(me) => me.budgets,
+        None => c::Budgets::Off,
+    };
     let Some(open) = &mut root.pages_mut().hand_area else { return };
     if open.busy() {
         return;
     }
+    // A stock start needs a number even when the field is hidden. Keep a
+    // figure already entered, or give zero when the hidden field has none.
+    let budget = match budgets {
+        c::Budgets::On => open.budget_value(),
+        c::Budgets::Off => Some(open.budget_value().unwrap_or(0)),
+    };
     if open.settings_toast.is_some() {
         open.judged = true;
-        if open.budget_value().is_some() {
+        if budget.is_some() {
+            open.submitted_budget = budget;
             start(root, env);
         }
         return;
@@ -428,7 +441,7 @@ fn submit(root: &mut dyn Routing, env: &Env<Limits>) {
     open.judged = true;
     if open.give.is_none()
         && ((open.chosen_role().is_none() && open.stock.is_none())
-            || (open.stock.is_some() && open.budget_value().is_none())
+            || (open.stock.is_some() && budget.is_none())
             || (open.area.is_none() && (!open.can_add_area() || open.name_problem().is_some() || !open.words_valid())))
     {
         return;
@@ -442,6 +455,7 @@ fn submit(root: &mut dyn Routing, env: &Env<Limits>) {
     let open = root.pages_mut().hand_area.as_mut().expect("sheet is open");
     open.apply = apply;
     open.retried = false;
+    open.submitted_budget = budget;
     read(root, env, revision);
 }
 fn next(pages: &mut Pages) -> Key {
@@ -609,7 +623,7 @@ fn start_ask(root: &dyn Root, env: &Env<Limits>) -> Result<c::Ask, c::Refusal> {
     let draft = GoalDraft {
         words,
         executor: c::Executor::Agent { charter: stock.charter() },
-        budget: open.budget_value().expect("budget judged before settings"),
+        budget: open.submitted_budget.expect("stock budget judged on submit"),
         deadline: None,
         priority: None,
         llm: None,

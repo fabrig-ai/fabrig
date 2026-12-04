@@ -7,7 +7,7 @@ mod fresh_change;
 mod taking;
 mod task_facts;
 use alloc::boxed::Box;
-use jig_domain_contract as jig;
+use jig_domain_contract::{self as jig, settings::Budgets};
 use skein_lib::{Duration, Env, List, Map, Queue, Set, Token};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_issues as issues;
@@ -216,7 +216,8 @@ impl BranchRead {
     pub(crate) const NEW: Self = Self { at: None, due: false, present: false, producer: change::Status::Unknown };
 }
 
-/// Keep an offered step while it waits for restart observations (forge/catching-up.md, 4).
+/// Keep an offered step until the parent can judge its observations (forge/catching-up.md, 4).
+/// This never retains the deployment's budget switch.
 #[derive(Hash, Debug)]
 enum FreshStep {
     Gather(Box<PendingStep>),
@@ -5581,7 +5582,7 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
     if row.change.way == change::Way::Turn
         && let Some(change::Handed { ask: change::Ask::Landed { prefix }, .. }) = crate::landing::members::head(row)
     {
-        step_verified(d, env, task, *prefix, heard, out);
+        offer_verified(d, task, *prefix, heard, out);
         return;
     }
     if let Some(decision) = change_terminal(row) {
@@ -5600,7 +5601,7 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
     }
     if let Some(merge) = landed_commit(&row.change.state) {
         if heard.cancelled || !matches_held(&row.change.state) {
-            step_verified(d, env, task, merge, heard, out);
+            offer_verified(d, task, merge, heard, out);
         }
         return;
     }
@@ -5856,21 +5857,25 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
     }
 }
 
-fn step_verified(
+fn offer_verified(
     d: &mut Domain,
-    env: &Env<Limits>,
     task: u64,
     merge: skein_forge::api::Commit,
     heard: change::Heard,
     out: &mut Queue<Request>,
 ) {
-    if !repository_reads::change_fresh(d, task) {
-        d.fresh_steps
-            .insert(task, FreshStep::Verified { merge, heard: Box::new(heard) })
-            .expect("one parked step per change");
-        crate::waits::changed(d, task);
-        return;
-    }
+    offer_judgement(d, task, FreshStep::Verified { merge, heard: Box::new(heard) }, out);
+}
+
+fn judge_verified(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    merge: skein_forge::api::Commit,
+    heard: change::Heard,
+    budgets: Budgets,
+    out: &mut Queue<Request>,
+) {
     let mut row = d.changes.get(&task).expect("known landed change").clone();
     if !heard.cancelled && park_change_for_outage(d, env, &row, out) {
         return;
@@ -5914,7 +5919,8 @@ fn step_verified(
         read: None,
         progress: List::uncapped(),
     };
-    let facts = change_facts(d, env, &row, &pending, merge);
+    let mut facts = change_facts(d, env, &row, &pending, merge);
+    facts.budgets = budgets;
     let stepped = change::step(&row.change, &facts, &heard, env.wall, &env.limits.change_policy);
     let prior = row.change.clone();
     row.change = stepped.change;
@@ -6020,7 +6026,7 @@ fn step_read_live(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out:
                 },
             );
         } else if let Some(merge) = landed_commit(&row.change.state) {
-            step_verified(d, env, pending.task, merge, pending.heard, out);
+            offer_verified(d, pending.task, merge, pending.heard, out);
         }
         return false;
     }
@@ -7026,7 +7032,7 @@ fn finish_step(d: &mut Domain, env: &Env<Limits>, pending: PendingStep, out: &mu
         read_session::forget(d, pending.task, out);
         crate::waits::changed(d, pending.task);
         if !copy_repair::readback(d, env, &pending, out) {
-            decide_step(d, env, pending, out);
+            offer_judgement(d, pending.task, FreshStep::Gather(Box::new(pending)), out);
         }
     }
 }
@@ -7524,13 +7530,64 @@ fn change_standing(d: &Domain, env: &Env<Limits>, row: &ChangeRow, pending: &Pen
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one coherent snapshot records a green repair ending before stepping onward")]
-fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out: &mut Queue<Request>) {
-    if !repository_reads::change_fresh(d, pending.task) {
-        crate::waits::changed(d, pending.task);
-        d.fresh_steps.insert(pending.task, FreshStep::Gather(Box::new(pending))).expect("one parked step per change");
-        return;
+fn offer_judgement(d: &mut Domain, task: u64, step: FreshStep, out: &mut Queue<Request>) {
+    d.fresh_steps.insert(task, step).expect("one parked step per change");
+    if repository_reads::change_fresh(d, task) {
+        offer_ready_judgement(task, out);
+    } else {
+        crate::waits::changed(d, task);
     }
+}
+
+fn offer_ready_judgement(task: u64, out: &mut Queue<Request>) {
+    for request in out.iter() {
+        if let Request::JudgeChange { task: prior } = request
+            && *prior == task
+        {
+            return;
+        }
+    }
+    emit(out, Request::JudgeChange { task });
+}
+
+impl Domain {
+    pub(crate) fn change_judgement_pending(&self, task: u64) -> bool {
+        self.fresh_steps.contains_key(&task) && repository_reads::change_fresh(self, task)
+    }
+
+    /// Judge the ready forge observations under the deployment's current budget enforcement.
+    pub fn judge_change(&mut self, env: &Env<Limits>, task: u64, budgets: Budgets, out: &mut Queue<Request>) {
+        if !repository_reads::change_fresh(self, task) {
+            return;
+        }
+        if let Some(step) = self.fresh_steps.remove(&task) {
+            let before = out.len();
+            self.fresh_waits.remove(&task);
+            if self.stopping {
+                return;
+            }
+            match step {
+                FreshStep::Gather(pending) => decide_step(self, env, *pending, budgets, out),
+                FreshStep::Verified { merge, heard } => judge_verified(self, env, task, merge, *heard, budgets, out),
+            }
+            if !self.write_heads.is_empty() || !self.client_out.is_empty() {
+                drain(self, env, out);
+            }
+            crate::waits::changed(self, task);
+            crate::room::finish_step(self, env, out);
+            crate::status::recount_marked(self, &env.limits, before, out);
+        }
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "one coherent snapshot records a green repair ending before stepping onward")]
+fn decide_step(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    mut pending: PendingStep,
+    budgets: Budgets,
+    out: &mut Queue<Request>,
+) {
     pending.progress = List::uncapped();
     let Some(mut row) = titled_change(d, env, &pending, out) else { return };
     if !pending.heard.cancelled && park_change_for_outage(d, env, &row, out) {
@@ -7624,6 +7681,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
         }
     }
     let mut facts = change_facts(d, env, &row, &pending, base_tip);
+    facts.budgets = budgets;
     let mut heard = change_standing(d, env, &row, &pending);
     let mut regate = if let Some(why) = crate::recheck::released_repair(&row.change)
         && crate::recheck::landing(why)
@@ -8433,6 +8491,8 @@ fn change_facts(
     let updates = requires.up_to_date || temper_dir == change::TemperDir::Update;
     let window = crate::settle::window(d, row.task);
     change::Facts {
+        // Also used for reports; change policy supplies the current switch before judging.
+        budgets: Budgets::On,
         copy_holder: copy_repair::live_holder(d, row),
         failed_checks: pending.failed.count(),
         release_blocked: d.task_holds.get(&row.task) == Some(&TaskHold::Blocked),
@@ -9385,7 +9445,7 @@ fn restart_released_step(d: &mut Domain, env: &Env<Limits>, task: u64, due: Rele
             input.gates = Box::new([]);
             start_gather(d, env, input, true, out);
         }
-        ReleasedStep::Verified { merge, heard } => step_verified(d, env, task, merge, heard, out),
+        ReleasedStep::Verified { merge, heard } => offer_verified(d, task, merge, heard, out),
         ReleasedStep::NotOffered => {} // A later offer starts the step, as on any activation.
     }
 }

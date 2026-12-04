@@ -36,6 +36,9 @@ pub(in crate::codec) fn wire_outcome(value: &c::Outcome) -> w::Outcome {
             }
             w::Outcome::Restored(w::OutcomeRestored { proposal: *proposal, to: *to, left_out: settings })
         }
+        c::Outcome::BudgetsSet(value) => {
+            w::Outcome::BudgetsSet(w::OutcomeBudgetsSet { budgets: super::me::wire_budgets(value.budgets) })
+        }
         c::Outcome::MovedToNewest(value) => w::Outcome::MovedToNewest(wire_outcome_moved_to_newest(value)),
         c::Outcome::Document(value) => w::Outcome::Document(w::OutcomeDocument { value: wire_document_outcome(value) }),
         c::Outcome::Made { what } => w::Outcome::Made(w::OutcomeMade { what: wire_made(what) }),

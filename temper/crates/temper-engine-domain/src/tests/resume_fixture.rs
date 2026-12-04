@@ -102,7 +102,7 @@ pub(super) fn start_core_with_records(
     // Model a later start: the store supplies the complete project rows and
     // their deployment high-water mark, rather than configuration reseeding.
     let mut rows = List::uncapped();
-    let mut deployment = jig_domain_core::Counters::bootstrap(config.core.deployment).deployment();
+    let mut deployment = jig_domain_core::Counters::bootstrap(config.core.deployment, config.core.budgets).deployment();
     for row in jig_test_profile::fixtures::seeded_project_rows(&config.core) {
         if let jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header)) = row {
             deployment = header;

@@ -6,6 +6,7 @@ use alloc::boxed::Box;
 use forge::routing::{
     append, branch_parts, branch_what, change_parameters, decimal, repository_name, resource_name, tree_branch,
 };
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core::{Core, Delegate};
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
@@ -560,7 +561,9 @@ impl Inputs<'_> {
         if terms.delegation.depth == 1 {
             return Err(ChangeBuildRefused::Task(tasks::Refusal::Depth));
         }
-        if spend <= self.core.authority.rules().minimum_run_spend {
+        if self.core.counters.deployment().budgets == Budgets::On
+            && spend <= self.core.authority.rules().minimum_run_spend
+        {
             return Err(ChangeBuildRefused::Task(tasks::Refusal::Funding));
         }
         let mut authority = terms.clone();
@@ -823,16 +826,35 @@ pub fn change_plan_authority(context: &tasks::DelegationContext, changes: &[Chan
     Ok(())
 }
 
-pub fn change_batch_spend(context: &tasks::DelegationContext, count: u32) -> Result<u64, ChangeRefused> {
-    let available = context
-        .numbers
-        .budget
-        .checked_sub(context.numbers.spent)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?
-        .checked_sub(context.numbers.spent_below)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?
-        .checked_sub(context.numbers.reserved)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?;
+/// Money already spent or reserved can exceed the budget while enforcement is off.
+/// In that case there is nothing to share, rather than a funding refusal.
+pub fn shareable_spend(numbers: tasks::Numbers, budgets: Budgets) -> Result<u64, tasks::Refusal> {
+    match budgets {
+        Budgets::On => numbers
+            .budget
+            .checked_sub(numbers.spent)
+            .ok_or(tasks::Refusal::Funding)?
+            .checked_sub(numbers.spent_below)
+            .ok_or(tasks::Refusal::Funding)?
+            .checked_sub(numbers.reserved)
+            .ok_or(tasks::Refusal::Funding),
+        Budgets::Off => Ok(numbers
+            .budget
+            .saturating_sub(numbers.spent)
+            .saturating_sub(numbers.spent_below)
+            .saturating_sub(numbers.reserved)),
+    }
+}
+
+pub fn change_batch_spend(
+    context: &tasks::DelegationContext,
+    count: u32,
+    budgets: Budgets,
+) -> Result<u64, ChangeRefused> {
+    let available = match shareable_spend(context.numbers, budgets) {
+        Ok(available) => available,
+        Err(why) => return Err(ChangeRefused::Refusal(why)),
+    };
     let spend = (available / 2).checked_div(u64::from(count)).ok_or(ChangeRefused::Refusal(tasks::Refusal::Batch))?;
     Ok(spend)
 }

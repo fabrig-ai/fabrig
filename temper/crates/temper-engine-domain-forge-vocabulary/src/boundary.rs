@@ -4243,6 +4243,10 @@ pub enum Request {
         task: u64,
         reason: &'static [u8],
     },
+    /// Fresh observations are ready to be judged under the deployment’s current budget enforcement.
+    JudgeChange {
+        task: u64,
+    },
     /// A change policy step and its checked effect entry, when any.
     ChangeDecision {
         task: u64,

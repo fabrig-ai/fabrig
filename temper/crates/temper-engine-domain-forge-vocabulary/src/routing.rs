@@ -6,6 +6,7 @@
 use crate as forge;
 use crate::workspace::{ForgeRepository, ForgeStart};
 use alloc::boxed::Box;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary as jig_domain_core;
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
@@ -711,16 +712,16 @@ pub fn repository_name(repository: &forge::Repository) -> Box<[u8]> {
     name.into_boxed()
 }
 
-pub fn child_authority(context: &tasks::DelegationContext) -> Option<tasks::Authority> {
+pub fn child_authority(context: &tasks::DelegationContext, budgets: Budgets) -> Option<tasks::Authority> {
     let mut authority = context.authority.clone();
     let available = context
         .numbers
         .budget
-        .checked_sub(context.numbers.spent)?
-        .checked_sub(context.numbers.spent_below)?
-        .checked_sub(context.numbers.reserved)?;
+        .saturating_sub(context.numbers.spent)
+        .saturating_sub(context.numbers.spent_below)
+        .saturating_sub(context.numbers.reserved);
     authority.budget.spend = authority.budget.spend.min(available);
-    if authority.budget.spend == 0 {
+    if budgets == Budgets::On && authority.budget.spend == 0 {
         return None;
     }
     authority.delegation.kinds = Box::new([]);

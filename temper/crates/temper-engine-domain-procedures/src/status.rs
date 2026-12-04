@@ -336,6 +336,7 @@ pub fn start_status_step(
     work: &mut Queue<Work>,
     env: &Env<Limits>,
     context: &tasks::RunContext,
+    budgets: jig_domain_contract::settings::Budgets,
 ) {
     let task = context.task;
     let row = context;
@@ -393,7 +394,7 @@ pub fn start_status_step(
     let delegated = !row.delegates.is_empty() || row.ended_delegates != tasks::Endings::ZERO;
     let mut decision = ProcedureStep::new(StepEnd::Wait);
     if !delegated {
-        let Some(delegate) = delegate(forge, env, task) else {
+        let Some(delegate) = delegate(forge, env, task, budgets) else {
             finish(forge, work, task, None);
             return;
         };
@@ -402,9 +403,14 @@ pub fn start_status_step(
     step(forge, work, task, decision);
 }
 
-fn delegate(forge: &forge::Domain, env: &Env<Limits>, task: u64) -> Option<Delegate> {
+fn delegate(
+    forge: &forge::Domain,
+    env: &Env<Limits>,
+    task: u64,
+    budgets: jig_domain_contract::settings::Budgets,
+) -> Option<Delegate> {
     let context = forge.procedure_context(task)?;
-    let mut authority = forge::routing::child_authority(&crate::delegates::delegation(context))?;
+    let mut authority = forge::routing::child_authority(&crate::delegates::delegation(context), budgets)?;
     authority.tools.0 &= jig_domain_core::ToolFamilies::JIG.ask.0;
     authority.grants = Box::new([]);
     authority.notes = tasks::Scopes(0);

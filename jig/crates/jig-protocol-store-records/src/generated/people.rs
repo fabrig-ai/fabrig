@@ -1861,6 +1861,22 @@ pub fn account_change_to_domain(record: crate::people_v17::AccountChange) -> Res
 }
 
 #[must_use]
+pub fn budgets_to_record(value: &jig_domain_core_vocabulary::settings::Budgets) -> crate::people_v17::Budgets {
+    match value {
+        jig_domain_core_vocabulary::settings::Budgets::On => crate::people_v17::Budgets::On,
+        jig_domain_core_vocabulary::settings::Budgets::Off => crate::people_v17::Budgets::Off,
+    }
+}
+
+#[must_use]
+pub fn budgets_to_domain(record: crate::people_v17::Budgets) -> jig_domain_core_vocabulary::settings::Budgets {
+    match record {
+        crate::people_v17::Budgets::On => jig_domain_core_vocabulary::settings::Budgets::On,
+        crate::people_v17::Budgets::Off => jig_domain_core_vocabulary::settings::Budgets::Off,
+    }
+}
+
+#[must_use]
 pub fn worker_pause_mode_to_record(value: &jig_domain_link::PauseMode) -> crate::people_v17::WorkerPauseMode {
     match value {
         jig_domain_link::PauseMode::Resume => crate::people_v17::WorkerPauseMode::Resume,

@@ -252,6 +252,45 @@ fn a_budget_as_allowed_that_comes_to_nothing_is_refused() {
     );
 }
 #[test]
+fn budgets_off_admits_a_named_overdraft_and_as_allowed_resolves_to_zero() {
+    use jig_domain_core::settings::Budgets;
+    let mut world = batch_world(308);
+    let signed = world.sign_in.expect("deployment owner signed in");
+    ask_as(
+        &mut world,
+        signed,
+        48,
+        people::PartyIntent::one(
+            people::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::SetBudgets { budgets: Budgets::Off },
+        ),
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::BudgetsSet { budgets: Budgets::Off }))
+    );
+    let mut allowed = people_member(b"remaining", 0);
+    allowed.budget = people::Budget::AsAllowed { cap: None };
+    let (funder, before) = world.domain.core().person_pool(PROJECT, PARTY);
+    let named = before.budget + 1;
+    create(&mut world, Box::new([people_member(b"overdrawn", named), allowed]));
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::Created {
+            first: FIRST,
+            last: LAST,
+            given: Some(people::Given { task: LAST, amount: 0 }),
+        }))
+    );
+    assert_eq!(live_row(&world, FIRST).numbers.budget, named);
+    assert_eq!(live_row(&world, LAST).numbers.budget, 0);
+    assert_eq!(live_row(&world, FIRST).funder, funder);
+    let pool = world.domain.core().tasks.funding(funder).expect("creator's pool");
+    assert_eq!(pool.numbers.reserved, before.reserved + named);
+    assert!(pool.numbers.reserved > pool.numbers.budget);
+}
+
+#[test]
 fn a_batch_where_two_tasks_give_as_allowed_is_not_well_formed() {
     let mut world = batch_world(309);
     let mut allowed = people_member(b"remaining", 0);

@@ -756,6 +756,23 @@ pub fn root_event(root: &mut temper_client_domain::Domain, event: temper_client_
     temper_client_domain::step(root, &Env { now: Time::ZERO, wall: NOW, limits }, event, &mut Queue::uncapped());
 }
 
+/// Change the signed-in fixture's deployment switch on its first watch (`me`).
+pub fn set_fixture_budgets(root: &mut temper_client_domain::Domain, budgets: c::Budgets) {
+    let mut me = root.pages().me(root.client()).expect("signed-in fixture").clone();
+    me.budgets = budgets;
+    root_event(
+        root,
+        temper_client_domain::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: Token::new(0),
+                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
+                },
+            },
+        },
+    );
+}
+
 /// A family delivery whose outer record exceeds the client's receiving bound.
 #[must_use]
 pub fn oversized_family(watch: Token, bound: u64) -> jig_client::Up {
@@ -1124,6 +1141,7 @@ pub fn fixture_me(project_name: &[u8]) -> c::Me {
         redirect_bytes: 256,
         words_bytes: 8192,
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
+        budgets: jig_client::contract::Budgets::On,
         party: MeParty {
             number: 73,
             kind: PartyKind::Person,
@@ -1744,6 +1762,14 @@ pub fn deliver_me(root: &mut temper_client_domain::Domain, watch: Token, me: c::
             },
         },
     );
+}
+
+/// Deliver the same identity with another budgets setting on the open `me` watch.
+pub fn set_budgets(root: &mut temper_client_domain::Domain, watch: Token, budgets: c::Budgets) {
+    let mut me = root.pages().me(root.client()).expect("identity delivered").clone();
+    me.budgets = budgets;
+    deliver_me(root, watch, me);
+    assert_eq!(root.pages().me(root.client()).expect("identity retained").budgets, budgets);
 }
 
 /// Template 5's charter deliberately differs from its number and its name is editable.

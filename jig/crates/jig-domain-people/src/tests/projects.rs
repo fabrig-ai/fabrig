@@ -164,6 +164,41 @@ fn a_member_cannot_move_running_work_and_the_key_keeps_the_refusal() {
     );
 }
 #[test]
+fn setting_budgets_routes_only_for_a_deployment_owner() {
+    use jig_domain_contract::{ops::Op, settings::Budgets};
+    let mut test = Test::new(LIMITS);
+    test.signin(PARTY, SIGN_IN, identity(0, PARTY));
+    test.send(Event::Roles { project: PROJECT, holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) });
+    let op = Op::SetBudgets { budgets: Budgets::Off };
+    let ask = PartyIntent::one(ApplicationScope::Deployment, op.clone());
+    assert_eq!(
+        reply(&test.request(SIGN_IN, 2, ask.clone())),
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: None }))
+    );
+    test.send(Event::Roles {
+        project: DEPLOYMENT,
+        holdings: Box::new([Holding { person: PARTY, role: Role::Member }]),
+    });
+    assert_eq!(
+        reply(&test.request(SIGN_IN, 3, ask.clone())),
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Member) }))
+    );
+    test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) });
+    assert_eq!(
+        reply(&test.request(SIGN_IN, 4, PartyIntent::one(ApplicationScope::Project(PROJECT), op))),
+        Reply::Refused(Refusal::Unknown)
+    );
+    let rows = test.request(SIGN_IN, KEY, ask.clone());
+    assert!(rows.iter().any(|row| {
+        if let Request::Route { person: PARTY, project: DEPLOYMENT, role: Some(Role::Owner), intent, .. } = row {
+            intent.as_ref() == &ask
+        } else {
+            false
+        }
+    }));
+}
+
+#[test]
 fn an_owners_move_to_newest_is_routed_and_its_answer_replayed() {
     let mut test = Test::new(LIMITS);
     test.signin(PARTY, SIGN_IN, identity(0, PARTY));

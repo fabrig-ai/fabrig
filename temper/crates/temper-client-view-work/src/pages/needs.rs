@@ -286,9 +286,10 @@ fn closed_row(
     from_all(b, root, need, w, bindings, times);
     let question = match need {
         temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
-            let asked = ask::bounded(card, w);
+            let budgets = crate::shared::budgets(root);
+            let asked = ask::bounded(card, w, budgets);
             match asked.kind {
-                ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w)),
+                ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w, budgets)),
                 ask::Kind::PersonTask => None,
                 ask::Kind::Question if ask::title_in_from(card) => None,
                 ask::Kind::Words | ask::Kind::Question | ask::Kind::Funds { .. } | ask::Kind::Proposal => {
@@ -427,11 +428,12 @@ fn card_main(
     corner: Option<Corner<'_>>,
 ) {
     let session = root.pages().needs();
-    let mut asked = ask::read(card, w);
+    let budgets = crate::shared::budgets(root);
+    let mut asked = ask::read(card, w, budgets);
     ask::primary_first(&mut asked);
     let group =
         session.findings().group(temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)));
-    let question = ask::question(&asked, w);
+    let question = ask::question(&asked, w, budgets);
     let name = match question.as_deref() {
         Some(line) if !line.is_empty() => line,
         Some(_) | None => &asked.title,
@@ -608,6 +610,7 @@ fn from(
     times: &mut Times,
     linked: bool,
 ) {
+    let budgets = crate::shared::budgets(root);
     let (row, overdue) = match need {
         needs::Need::Card(card) => {
             let row = super::inbox::need_row(root, card.object);
@@ -635,7 +638,7 @@ fn from(
             overdue_text(b, &overdue);
         }
         if let needs::Need::Card(card) = need {
-            let asked = ask::read(card, w);
+            let asked = ask::read(card, w, budgets);
             b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
             if let Some(task) = asked.source {
                 ask::link(b, bindings, &asked.title, Address::Task { task });
@@ -651,8 +654,8 @@ fn from(
     }
     let (title, source, project, when) = match need {
         needs::Need::Card(card) => {
-            let asked = ask::read(card, w);
-            (asked.title, asked.source, card.project, ask::need_when_at(card, row, w, times))
+            let asked = ask::read(card, w, budgets);
+            (asked.title, asked.source, card.project, ask::need_when_at(card, row, w, times, budgets))
         }
         needs::Need::Approval(row) => {
             (row.title.clone(), Some(row.task), Some(row.project), super::approval::when(row, w, times))
@@ -853,11 +856,12 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
     }
     b.open(Role::Slot);
     b.style(look::ASK_CONTEXT);
+    let budgets = crate::shared::budgets(root);
     if let jig_client::contract::ReadValue::Escalation(held) = page {
         crate::cards::specification_words(b, &held.task.spec, w, ask::title_in_from(asked.card));
         match asked.kind {
             ask::Kind::Funds { .. } => {
-                crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, w);
+                crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, w, budgets);
             }
             ask::Kind::Question | ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => {}
         }
@@ -872,7 +876,7 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
     }
     match asked.kind {
         ask::Kind::Proposal => {
-            crate::confirm::facts_at(b, page, w, rows, crate::cards::Place::Inbox);
+            crate::confirm::facts_at(b, page, w, rows, crate::cards::Place::Inbox, budgets);
             if let jig_client::contract::ObjectKey::Proposal(key) = asked.card.object {
                 crate::cards::proposal::owned_approval(b, root, key.number, w);
             }
@@ -911,12 +915,17 @@ pub(crate) fn reason_line(
     form: WhyForm,
     why: &[u8],
 ) {
+    let budgets = crate::shared::budgets(root);
     let offers = stop_asking::offered(root, need, bindings.model_times.now);
+    let label = match &offers {
+        Some(offers) => stop_asking_label(root, w, need, form, offers, budgets),
+        None => None,
+    };
     let open = match root.pages().stop_asking() {
         Some(open) if open.object() == need.object() => Some(open),
         Some(_) | None => None,
     };
-    let numbered = w.shell == crate::words::Shell::Terminal && offers.is_some();
+    let numbered = w.shell == crate::words::Shell::Terminal && label.is_some();
     b.open(if numbered { Role::Slot } else { Role::Paragraph });
     b.style(look::WHY);
     if numbered {
@@ -925,31 +934,23 @@ pub(crate) fn reason_line(
         b.name(why);
         b.text(Run::Plain, why);
     }
-    if let Some(offers) = &offers
-        && let Some(first) = offers.first()
-    {
-        let label = match form {
-            WhyForm::Rule => {
-                let Some(needs::Why::Reach { project, reach }) = needs::why(root, need) else { return };
-                let Some(classes) = root.forge().classes(project) else { return };
-                keep_button(
-                    b,
-                    w,
-                    bindings,
-                    need.object(),
-                    match open {
-                        Some(open) => open.busy(),
-                        None => false,
-                    },
-                    false,
-                );
-                b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
-                crate::shared::rule(w, classes, &reach, *first)
-            }
-            WhyForm::Short => w.say(Word::StopAsking, &[]),
-        };
+    if let Some(label) = &label {
+        if form == WhyForm::Rule {
+            keep_button(
+                b,
+                w,
+                bindings,
+                need.object(),
+                match open {
+                    Some(open) => open.busy(),
+                    None => false,
+                },
+                false,
+            );
+            b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
+        }
         b.open(Role::Button);
-        b.name(&label);
+        b.name(label);
         b.bind(bindings.insert(Act::StopAsking(stop_asking::Act::Open { object: need.object() })));
         if let Some(open) = open {
             b.state(State::Expanded);
@@ -960,7 +961,7 @@ pub(crate) fn reason_line(
         b.close();
     }
     b.close();
-    let (Some(open), Some(offers)) = (open, offers) else { return };
+    let (Some(open), Some(offers), Some(_label)) = (open, offers, label) else { return };
     let (project, reach) = match needs::why(root, need) {
         Some(needs::Why::Reach { project, reach }) => (project, reach),
         Some(
@@ -976,9 +977,10 @@ pub(crate) fn reason_line(
         b.open(Role::Slot);
         b.style(look::WHY_OFFERS);
         for offer in &offers {
+            let Some(label) = crate::shared::offer(w, classes, &reach, *offer, budgets) else { continue };
             b.open(Role::Slot);
             b.open(Role::Slot);
-            ask::text(b, Role::Paragraph, &crate::shared::offer(w, classes, &reach, *offer), look::WHY);
+            ask::text(b, Role::Paragraph, &label, look::WHY);
             match offer {
                 temper_protocol_reaches::Offer::Words(_) => {
                     b.open(Role::TextField);
@@ -1027,6 +1029,24 @@ pub(crate) fn reason_line(
             b.close();
         }
         b.close();
+    }
+}
+
+fn stop_asking_label(
+    root: &Domain,
+    w: &Words,
+    need: needs::Need<'_>,
+    form: WhyForm,
+    offers: &[temper_protocol_reaches::Offer],
+    budgets: jig_client::contract::Budgets,
+) -> Option<Box<[u8]>> {
+    let first = *offers.first()?;
+    match form {
+        WhyForm::Rule => {
+            let needs::Why::Reach { project, reach } = needs::why(root, need)? else { return None };
+            crate::shared::rule(w, root.forge().classes(project)?, &reach, first, budgets)
+        }
+        WhyForm::Short => Some(w.say(Word::StopAsking, &[])),
     }
 }
 

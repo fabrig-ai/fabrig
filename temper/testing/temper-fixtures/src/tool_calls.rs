@@ -83,6 +83,8 @@ pub const ACCEPT_OFFER: &[&str] = &["task", "accept", "5", "2", "--as-allowed", 
 pub const EVERY_TOOL: &[&[&str]] = &[
     &["link", "--out", "record"],
     &["deployment", "checkpoint"],
+    &["deployment", "budgets"],
+    &["deployment", "budgets", "off", "--key", "switch-budgets"],
     &["milestone", "whole", "812", "--key", "whole"],
     &["milestone", "list", "--project", "1"],
     &["milestone", "show", "812"],

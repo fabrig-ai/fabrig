@@ -86,7 +86,11 @@ pub(super) fn admission(domain: &Domain, person: u64, role: Option<Role>, intent
             }
             if projects.is_empty() && role != Some(Role::Owner) { Some(Refusal::Role { held: role }) } else { None }
         }
-        Op::RemoveProject { .. } | Op::SetVisibility { .. } | Op::PauseWorker { .. } | Op::MoveToNewest { .. } => {
+        Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::PauseWorker { .. }
+        | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. } => {
             if role == Some(Role::Owner) {
                 None
             } else {

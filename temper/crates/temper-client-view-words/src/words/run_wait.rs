@@ -54,14 +54,21 @@ impl Words {
 
     /// The task page's explanation of a refused next run.
     #[must_use]
-    pub fn run_wait_refused(&self, times: &mut Times, why: c::TaskWaitRefused) -> Box<[u8]> {
+    pub fn run_wait_refused(&self, times: &mut Times, why: c::TaskWaitRefused, budgets: c::Budgets) -> Box<[u8]> {
         let w = self;
         match why {
-            c::TaskWaitRefused::Bounds { kind, why, figures } => bound_refusal(w, times, kind, why, figures, None),
+            c::TaskWaitRefused::Bounds { kind, why, figures } => {
+                if budgets == c::Budgets::Off && why == Some(c::AgentShortfall::Spend) {
+                    return w.say(bound_words(kind).1, &[]);
+                }
+                bound_refusal(w, times, kind, why, figures, None)
+            }
             c::TaskWaitRefused::Job { worker, kind, why, figures } => w.job_wait(worker, kind, why, figures),
             c::TaskWaitRefused::Hello { kind, at, why, figures } => {
+                let hide_cause =
+                    budgets == c::Budgets::Off && why == (c::HelloRefusal::Agent { why: c::AgentShortfall::Spend });
                 match why {
-                    c::HelloRefusal::Agent { why } if figures.is_some() => {
+                    c::HelloRefusal::Agent { why } if !hide_cause && figures.is_some() => {
                         return bound_refusal(w, times, kind, Some(why), figures, Some(at));
                     }
                     c::HelloRefusal::Agent { .. }
@@ -76,10 +83,17 @@ impl Words {
                     c::HostKind::Worker => W::RefusedWorkerAt,
                 };
                 let first = w.say(word, &[Hole::Name(times.say(w, TimeForm::Clock, at))]);
-                let cause = sentences(w, first, hello_refusal(w, why));
+                let cause = if hide_cause { first } else { sentences(w, first, hello_refusal(w, why)) };
                 w.say(W::WaitRefused, &[Hole::Name(cause)])
             }
         }
+    }
+}
+
+fn bound_words(kind: c::HostKind) -> (W, W) {
+    match kind {
+        c::HostKind::Worker => (W::BoundWorker, W::BoundNoWorker),
+        c::HostKind::Engine => (W::BoundEngine, W::BoundNoEngine),
     }
 }
 
@@ -93,10 +107,7 @@ fn bound_refusal(
     at: Option<skein_lib::Wall>,
 ) -> Box<[u8]> {
     use c::AgentShortfall as S;
-    let (lead, alone) = match kind {
-        c::HostKind::Worker => (W::BoundWorker, W::BoundNoWorker),
-        c::HostKind::Engine => (W::BoundEngine, W::BoundNoEngine),
-    };
+    let (lead, alone) = bound_words(kind);
     let Some(why) = why else {
         return w.say(lead, &[Hole::Name(w.say(W::BoundDifferent, &[]))]);
     };

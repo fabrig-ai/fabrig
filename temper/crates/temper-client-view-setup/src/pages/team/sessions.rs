@@ -4,11 +4,12 @@ use crate::{
     look,
     words::{Word, Words},
 };
+use jig_client::contract::Budgets;
 use skein_lib::List;
 use skein_ui::{Builder, Role, phrases::Hole};
 use temper_client_domain::pages::team::Session;
 
-pub(super) fn draw(b: &mut Builder, w: &Words, rows: &List<Session>) {
+pub(super) fn draw(b: &mut Builder, w: &Words, rows: &List<Session>, budgets: Budgets) {
     b.open(Role::Region);
     b.style(look::TEAM_SESSIONS);
     paragraph(b, &w.say(Word::TeamSessions, &[]), look::TEAM_KICKER);
@@ -29,7 +30,9 @@ pub(super) fn draw(b: &mut Builder, w: &Words, rows: &List<Session>) {
         if let Some(words) = &session.words {
             text(b, Role::Paragraph, words);
         }
-        paragraph(b, &w.say(Word::TeamCount, &[Hole::Number(session.spent)]), look::TEAM_SESSION_COST);
+        if budgets == Budgets::On {
+            paragraph(b, &w.say(Word::TeamCount, &[Hole::Number(session.spent)]), look::TEAM_SESSION_COST);
+        }
         b.close();
     }
     b.close();

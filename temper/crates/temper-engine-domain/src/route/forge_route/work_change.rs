@@ -1,6 +1,6 @@
 //! Change tool creations take their recipe and branch destination from the work's record
 //! (temper/docs/design/domain/ways/README.md, 3 and 6).
-use super::{ChangePlan, ChangeRefused, Domain, Env, Limits, forge, tasks};
+use super::{Budgets, ChangePlan, ChangeRefused, Domain, Env, Limits, forge, tasks};
 use crate::route::{Decision, Delegate, work};
 use crate::{ChangeCall, ChangeLlm};
 use alloc::boxed::Box;
@@ -40,7 +40,8 @@ pub(in crate::route) fn standing(
         return Err(ChangeRefused::Refusal(tasks::Refusal::Batch));
     }
     let rooms = temper_engine_domain_procedures::change::change_task_rooms(env, context, count)?;
-    let spend = temper_engine_domain_procedures::change::change_batch_spend(context, count)?;
+    let budgets = domain.deployment().budgets;
+    let spend = temper_engine_domain_procedures::change::change_batch_spend(context, count, budgets)?;
     let mut batch = List::with_capacity(count);
     let mut ignored = List::with_capacity(count.saturating_mul(2));
     for (index, change) in changes.iter().enumerate() {
@@ -55,7 +56,10 @@ pub(in crate::route) fn standing(
             return Err(temper_engine_domain_procedures::work_tools::role_refused(why));
         }
         let executor = start_executor(start_recipe(selected.way()));
-        if start && executor != StartExecutor::Gathering && spend <= domain.work_settings.minimum_spend() {
+        if budgets == Budgets::On
+            && (executor == StartExecutor::Change || (start && executor != StartExecutor::Gathering))
+            && spend <= domain.work_settings.minimum_spend()
+        {
             return Err(ChangeRefused::Refusal(tasks::Refusal::Funding));
         }
         if executor != StartExecutor::Change {

@@ -1,5 +1,6 @@
 use super::{Attention, Times, Waits, Words, reason, w};
 use crate::words::Shell;
+use jig_client::contract::Budgets;
 use jig_client_protocol_wire::{self as jig, Record as _};
 use skein_lib::{Wall, bytes};
 
@@ -41,7 +42,7 @@ fn check(lines: &[Line]) {
                 Shell::Browser => line.browser,
                 Shell::Terminal => line.terminal,
             };
-            let said = reason(&line.attention, &words, &mut Times::new(NOW)).expect("worded attention");
+            let said = reason(&line.attention, &words, &mut Times::new(NOW), Budgets::On).expect("worded attention");
             assert_eq!(said.as_ref(), expected, "{shell:?}");
         }
     }
@@ -77,11 +78,28 @@ fn holds_word_the_short_span_and_the_existing_cause() {
 }
 
 #[test]
+fn held_attention_keeps_its_span_but_hides_the_budget_reason() {
+    let attention = Attention::Part(held(jig::HoldCategory::Budget));
+    for shell in [Shell::Terminal, Shell::Browser] {
+        let words = english(shell);
+        for (budgets, prefix) in
+            [(Budgets::On, b"Held 3 h: Insufficient activation budget.".as_slice()), (Budgets::Off, b"Held 3 h.")]
+        {
+            let said = reason(&attention, &words, &mut Times::new(NOW), budgets).unwrap();
+            assert!(said.starts_with(prefix), "{said:?}");
+        }
+    }
+}
+
+#[test]
 fn a_forge_hold_keeps_the_full_authority_reason() {
     let authority = [b'x'; AUTHORITY_BYTES];
     let fact = forge_held(w::Hold::Authority(w::AuthorityHold { reason: authority.as_slice().into() }));
     let expected = bytes::concat(&[b"Held 40 min: ", &authority, b"."]);
-    assert_eq!(reason(&Attention::Part(fact), &english(Shell::Browser), &mut Times::new(NOW)), Some(expected));
+    assert_eq!(
+        reason(&Attention::Part(fact), &english(Shell::Browser), &mut Times::new(NOW), Budgets::On),
+        Some(expected)
+    );
 }
 
 #[test]
@@ -90,7 +108,7 @@ fn a_malformed_hold_category_has_no_attention_line() {
     let good = jig::HoldCategory::EffectFailed.encode(&jig::CEILINGS).expect("jig hold category");
     for hold in [Box::<[u8]>::default(), bytes::concat(&[&good, &[0]])] {
         let fact = w::Attention::Held(w::AttentionHeld { task: HELD_TASK, since: THREE_HOURS_AGO, hold });
-        assert_eq!(reason(&Attention::Part(fact), &words, &mut Times::new(NOW)), None);
+        assert_eq!(reason(&Attention::Part(fact), &words, &mut Times::new(NOW), Budgets::On), None);
     }
 }
 

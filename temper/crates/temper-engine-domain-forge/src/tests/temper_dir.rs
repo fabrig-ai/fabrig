@@ -66,12 +66,18 @@ pub(super) fn turn_off_sign_off(d: &mut Domain) {
 }
 
 // Model the root returning a sign-off already recorded on this head.
+fn reviewed(d: &mut Domain, owner: Token, reviews: (&[Reviewer], Option<SignOff>), out: &mut Queue<Request>) {
+    let environment = env();
+    d.temper_dir_reviewed(&environment, owner, reviews, out);
+    judge_ready(d, &environment, out);
+}
+
 fn ready_after_owner_signed(d: &mut Domain, requests: &[Request], head: Commit) -> Box<[Request]> {
     let (review, _) = owner_check(requests);
     let signed = SignOff { person: SIGNER, head, at: env().wall };
     d.changes.get_mut(&CHANGE).unwrap().owner_signed = Some(signed);
     let mut out = Queue::uncapped();
-    d.temper_dir_reviewed(&env(), review, (&[], Some(signed)), &mut out);
+    reviewed(d, review, (&[], Some(signed)), &mut out);
     collected(out)
 }
 
@@ -334,7 +340,7 @@ fn an_incomplete_walk_waits_for_the_owner_with_temper_at_either_tip() {
         let (owner, evidence) = review.expect("known presence and an incomplete walk require mapped reviews");
         assert_eq!(evidence.temper_dir, TemperDirEvidence { check: TemperDirCheck::Uncovered, sign_off: true });
         let mut out = Queue::uncapped();
-        d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+        reviewed(&mut d, owner, (&[], None), &mut out);
         let requests = collected(out);
         assert!(matches!(decision(&requests).0, Decision::Wait { .. }));
         assert_owner_wait(&requests, b"more than temper could read through, so it may touch .temper/");
@@ -357,7 +363,7 @@ fn partial_comparison(d: &mut Domain, present: Commit) -> Box<[Request]> {
 fn owner_short(d: &mut Domain, requests: &[Request]) -> Box<[Request]> {
     let (owner, _) = owner_check(requests);
     let mut out = Queue::uncapped();
-    d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+    reviewed(d, owner, (&[], None), &mut out);
     waits::flush(d, &env(), &mut out);
     collected(out)
 }
@@ -1079,8 +1085,8 @@ fn methodless_ci_changes_wait_for_an_owner_even_with_sign_off_off() {
         let (owner, evidence) = owner_check(&requests);
         assert_eq!(evidence, expected);
         let mut out = Queue::uncapped();
-        d.temper_dir_reviewed(
-            &env(),
+        reviewed(
+            &mut d,
             owner,
             (
                 &[Reviewer {
@@ -1119,7 +1125,7 @@ fn ci_changes_ask_on_every_forge_with_sign_off_on_or_off() {
                     TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: head_ci } }
                 );
                 let mut out = Queue::uncapped();
-                d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+                reviewed(&mut d, owner, (&[], None), &mut out);
                 let requests = collected(out);
                 assert_owner_wait(&requests, b".temper/ci.toml, which decides the project's gates and tiers");
                 assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
@@ -1154,7 +1160,7 @@ fn hooks_and_method_ask_owners_on_every_forge() {
                 let requests = change_temper_dir(&mut d, path);
                 let (owner, _) = owner_check(&requests);
                 let mut out = Queue::uncapped();
-                d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+                reviewed(&mut d, owner, (&[], None), &mut out);
                 assert_owner_wait(&collected(out), what);
                 assert!(d.temper_dir_owner_short(d.change(CHANGE).unwrap()));
             }
@@ -1235,7 +1241,7 @@ fn a_temper_answer_signs_only_the_guard_at_its_own_head() {
     let signed = signed_in_temper(&mut d);
     let owner = ci_owner_check(&mut d);
     let mut out = Queue::uncapped();
-    d.temper_dir_reviewed(&env(), owner, (&[], Some(signed)), &mut out);
+    reviewed(&mut d, owner, (&[], Some(signed)), &mut out);
     let expected = TemperDirCheck::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: true } };
     let requested = collected(out);
     merged(&requested, BASE, expected);
@@ -1301,7 +1307,7 @@ fn a_forge_owner_request_wins_over_the_temper_approval() {
         at: Wall::from_nanos(51),
     };
     let mut out = Queue::uncapped();
-    d.temper_dir_reviewed(&env(), owner, (&[requested], Some(signed)), &mut out);
+    reviewed(&mut d, owner, (&[requested], Some(signed)), &mut out);
     assert_eq!(decision(&collected(out)).0, Decision::Delegate(Delegate::Repair(Repair::Review { head: HEAD })));
 }
 
@@ -1369,7 +1375,7 @@ fn the_owners_ask_names_the_hooks_or_first_three_sorted_temper_paths() {
         }
         let (owner, _) = owner_check(&requests);
         let mut out = Queue::uncapped();
-        d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+        reviewed(&mut d, owner, (&[], None), &mut out);
         assert_owner_wait(&collected(out), what);
     }
 }
@@ -1379,8 +1385,8 @@ fn a_forge_approval_withdraws_the_ask_in_the_merge_decision() {
     let mut d = owner_ask_fixture();
     let owner = ci_owner_check(&mut d);
     let mut out = Queue::uncapped();
-    d.temper_dir_reviewed(
-        &env(),
+    reviewed(
+        &mut d,
         owner,
         (
             &[Reviewer {
@@ -1457,7 +1463,7 @@ fn only_the_superseding_change_save_clears_the_ask() {
 fn a_release_from_no_person_reaches_the_owner_wait_again() {
     let mut d = owner_ask_fixture();
     let owner = ci_owner_check(&mut d);
-    d.temper_dir_reviewed(&env(), owner, (&[], None), &mut Queue::uncapped());
+    reviewed(&mut d, owner, (&[], None), &mut Queue::uncapped());
     let requests = outputs(
         &mut d,
         Event::OwnerAskUnavailable { task: CHANGE, words: Box::from(&b"no person owns the project"[..]) },
@@ -1467,6 +1473,6 @@ fn a_release_from_no_person_reaches_the_owner_wait_again() {
     outputs(&mut d, Event::ReleaseChange { task: CHANGE, release: None });
     let (owner, _) = owner_check(&gather(&mut d, BASE, Status::Passed));
     let mut out = Queue::uncapped();
-    d.temper_dir_reviewed(&env(), owner, (&[], None), &mut out);
+    reviewed(&mut d, owner, (&[], None), &mut out);
     assert_owner_wait(&collected(out), b".temper/ci.toml, which decides the project's gates and tiers");
 }

@@ -4,6 +4,8 @@
 //! financial links once, emitting rows for one root decision. No move
 //! and retires superseded sources after their last reservations settle.
 pub(crate) mod refunding;
+use jig_domain_contract::settings::Budgets;
+
 use crate::domain::{Domain, publish, record, refused, task_mut};
 use crate::{Funder, Limits, Numbers, Refusal, Request, Stored};
 use skein_lib::{Env, Queue, ReplyTo};
@@ -13,11 +15,29 @@ pub(crate) fn total(numbers: Numbers) -> Option<u64> {
 }
 
 pub(crate) fn remaining(numbers: Numbers) -> Option<u64> {
-    numbers.budget.checked_sub(total(numbers)?)
+    Some(numbers.budget.saturating_sub(total(numbers)?))
+}
+
+fn used(numbers: Numbers) -> Option<u64> {
+    total(numbers)?.checked_add(numbers.reserved)
 }
 
 pub(crate) fn available(numbers: Numbers) -> Option<u64> {
-    remaining(numbers)?.checked_sub(numbers.reserved)
+    let used = used(numbers)?;
+    Some(numbers.budget.saturating_sub(used))
+}
+
+/// Admission checks the budget independently of the arithmetic that maintains the ledger.
+pub(crate) fn fits(domain: &Domain, numbers: Numbers) -> bool {
+    let Some(used) = used(numbers) else { return false };
+    domain.budgets == Budgets::Off || used <= numbers.budget
+}
+
+/// Check a new reservation or charge (not the outstanding balance from earlier decisions).
+pub(crate) fn can_add(domain: &Domain, numbers: Numbers, amount: u64) -> bool {
+    let Some(used) = used(numbers) else { return false };
+    used.checked_add(amount).is_some()
+        && (domain.budgets == Budgets::Off || amount <= numbers.budget.saturating_sub(used))
 }
 
 /// Debit a root-authorized effect at its described maximum, exactly once in
@@ -36,8 +56,7 @@ pub(crate) fn charge_effect(
         Funder::Task(number) => {
             let row = record(domain, number).expect("checked effect task");
             assert!(
-                available(row.numbers).expect("valid effect balance") >= maximum
-                    && representable(domain, number, maximum),
+                can_add(domain, row.numbers, maximum) && representable(domain, number, maximum),
                 "root admitted the effect price"
             );
             let row = &mut task_mut(domain, number).expect("priced effect task").record;
@@ -45,11 +64,9 @@ pub(crate) fn charge_effect(
             publish(domain, env, number, out);
         }
         Funder::Pool { .. } | Funder::Period { .. } | Funder::Recurring { .. } => {
+            let numbers = domain.funding.get(&funder).expect("effect source opened in this decision").numbers;
+            assert!(can_add(domain, numbers, maximum), "root admitted the holder's effect price");
             let ledger = domain.funding.get_mut(&funder).expect("effect source opened in this decision");
-            assert!(
-                available(ledger.numbers).expect("valid effect source") >= maximum,
-                "root admitted the holder's effect price"
-            );
             ledger.numbers.spent = ledger.numbers.spent.checked_add(maximum).expect("effect maximum fits source");
             save_funding(domain, funder, out);
         }
@@ -130,7 +147,7 @@ pub(crate) fn can_reserve(
                         after.reserved = reserved;
                     }
                 }
-                if available(after).is_none() {
+                if !fits(domain, after) {
                     return false;
                 }
             }
@@ -157,7 +174,7 @@ pub(crate) fn can_reserve(
                         after.reserved = reserved;
                     }
                 }
-                if available(after).is_none() {
+                if !fits(domain, after) {
                     return false;
                 }
             }
@@ -192,7 +209,7 @@ pub(crate) fn can_resize(domain: &Domain, number: u64, budget: u64) -> bool {
     let Some(task) = record(domain, number) else { return false };
     let mut next = task.numbers;
     next.budget = budget;
-    if available(next).is_none() {
+    if !fits(domain, next) {
         return false;
     }
     let source = match task.funder {
@@ -213,7 +230,7 @@ pub(crate) fn can_resize(domain: &Domain, number: u64, budget: u64) -> bool {
         return false;
     };
     next_source.reserved = reserved;
-    available(next_source).is_some()
+    fits(domain, next_source)
 }
 
 pub(crate) fn resize(domain: &mut Domain, env: &Env<Limits>, number: u64, budget: u64, out: &mut Queue<Request>) {
@@ -345,7 +362,7 @@ pub(crate) fn restore_fits(domain: &Domain) -> Result<(), crate::RestoreFailure>
             }
         }
         for (number, _) in &domain.names {
-            if match original_period(domain, *number) {
+            if match posting_period(domain, *number) {
                 Some(period) => period.funder() == *funder,
                 None => false,
             } {
@@ -478,7 +495,7 @@ pub(crate) fn carve(
         return refused(to, None, Refusal::Funding, out);
     };
     after.reserved = reserved;
-    if newer_period(domain, project, period) || available(after).is_none() {
+    if newer_period(domain, project, period) || !fits(domain, after) {
         return refused(to, None, Refusal::Funding, out);
     }
     if domain.funding.len() == domain.funding.capacity() {
@@ -529,7 +546,7 @@ pub(crate) fn resize_period(
     };
     let mut numbers = row.numbers;
     numbers.budget = budget;
-    if newer_period(domain, project, period) || available(numbers).is_none() {
+    if newer_period(domain, project, period) || !fits(domain, numbers) {
         return refused(to, None, Refusal::Funding, out);
     }
     domain.funding.get_mut(&funder).expect("period preflighted").numbers = numbers;
@@ -562,7 +579,7 @@ pub(crate) fn resize_pool(
     }
     let mut next_pool = pool.numbers;
     next_pool.budget = budget;
-    if available(next_pool).is_none() {
+    if !fits(domain, next_pool) {
         return refused(to, None, Refusal::Funding, out);
     }
     let mut next_period = period_record.numbers;
@@ -573,7 +590,7 @@ pub(crate) fn resize_pool(
         return refused(to, None, Refusal::Funding, out);
     };
     next_period.reserved = reserved;
-    if available(next_period).is_none() {
+    if !fits(domain, next_period) {
         return refused(to, None, Refusal::Funding, out);
     }
     domain.funding.get_mut(&funder).expect("pool preflighted").numbers = next_pool;
@@ -601,7 +618,7 @@ pub(crate) fn carve_recurring(
     let mut after = old.numbers;
     let Some(reserved) = after.reserved.checked_add(budget) else { return false };
     after.reserved = reserved;
-    if newer_period(domain, project, period) || available(after).is_none() {
+    if newer_period(domain, project, period) || !fits(domain, after) {
         return false;
     }
     let record = FundingRecord {
@@ -709,15 +726,28 @@ pub(crate) fn tree_made(domain: &Domain, creator: u64, root: u64) -> Option<u32>
     Some(domain.funding.get(&Funder::Recurring { project: source.project, task: root, period: source.period })?.made)
 }
 
+fn posting_period(domain: &Domain, number: u64) -> Option<Period> {
+    if let Some(period) = original_period(domain, number)
+        && domain.funding.contains_key(&period.funder())
+    {
+        return Some(period);
+    }
+    let project = record(domain, number)?.project;
+    Some(Period { project, period: newest_period(domain, project)? })
+}
+
 pub(crate) fn representable(domain: &Domain, number: u64, delta: u64) -> bool {
-    let Some(period) = original_period(domain, number) else {
-        return false;
-    };
-    let Some(ledger) = domain.funding.get(&period.funder()) else {
-        return false;
-    };
-    let Some(base) = total(ledger.numbers) else {
-        return false;
+    let Some(period) = posting_period(domain, number) else { return false };
+    period_charge_fits(domain, period, delta)
+}
+
+pub(crate) fn period_charge_fits(domain: &Domain, period: Period, delta: u64) -> bool {
+    let base = match domain.funding.get(&period.funder()) {
+        Some(ledger) => match total(ledger.numbers) {
+            Some(used) => used,
+            None => return false,
+        },
+        None => 0, // A party acceptance can open the period with this decision.
     };
     let Some(mut eventual) = base.checked_add(delta) else {
         return false;
@@ -734,7 +764,7 @@ pub(crate) fn representable(domain: &Domain, number: u64, delta: u64) -> bool {
         }
     }
     for (number, _) in &domain.names {
-        if original_period(domain, *number) == Some(period) {
+        if posting_period(domain, *number) == Some(period) {
             let Some(spent) = total(record(domain, *number).expect("live name").numbers) else {
                 return false;
             };

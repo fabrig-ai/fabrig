@@ -410,6 +410,8 @@ pub enum Event {
         /// `Busy`/`NotReady` pressure.
         outcome: Outcome,
     },
+    /// Answer a no-op budget switch without writing a receipt.
+    BudgetsUnchanged { request: Token, budgets: jig_domain_contract::settings::Budgets },
     /// Load one decoded row during the start. A representation bound failure emits one
     /// `RestoreRefused` and permanently fails this instance.
     Restore {

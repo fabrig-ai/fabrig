@@ -1,7 +1,7 @@
 //! Follows occupy each owner's row and the card's left column (client/pages/team.md, 1).
 #![expect(clippy::disallowed_methods, reason = "ordinary tests inspect semantic subtrees")]
-use super::fixtures as f;
-use crate::{bindings::Bindings, look, pages::team::draw, words::Times};
+use super::{fixtures as f, team::draw};
+use crate::{bindings::Bindings, look, words::Times};
 use skein_lib::{List, Wall};
 use skein_ui::{Builder, Node, Role, Run};
 use temper_client_domain::pages::team::{

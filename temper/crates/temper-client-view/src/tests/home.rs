@@ -3694,6 +3694,32 @@ fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
 const WORK_STUCK_TITLE: &str = "temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it.";
 
 #[test]
+fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
+    use crate::look::{HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE};
+    use w::GoalClosing::None as NotLanding;
+    const NEEDS_TASK: u64 = 10;
+    const STUCK_TASK: u64 = 11;
+    let active = c::ChipPhase::Active(c::RunStage::Idle);
+    let hold = w::Attention::ForgeHeld(w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Repairs });
+    let goals = [
+        work_tile_goal(NEEDS_TASK, active.clone(), NotLanding, None),
+        work_tile_goal(STUCK_TASK, active, NotLanding, Some(hold)),
+    ];
+    let mut root = work_tile_root(&goals, &[c::ObjectKey::Question { task: NEEDS_TASK, message: 1 }]);
+    for (budgets, needs, stuck) in [
+        (c::Budgets::On, "a question, an approval or funds that only you can give.", WORK_STUCK_TITLE),
+        (c::Budgets::Off, "a question or an approval that only you can give.", NO_BUDGET_STUCK_TITLE),
+    ] {
+        f::set_fixture_budgets(&mut root, budgets);
+        check_work_styles(&f::browser_page_view(&root), &[(needs, &[STATE, SIGNAL]), (stuck, &[STATE, SIGNAL])], true);
+        check_work_terminal(&root, "2", &["needs you 1", "stuck 1"]);
+    }
+}
+
+const NO_BUDGET_STUCK_TITLE: &str =
+    "temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it.";
+
+#[test]
 fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order() {
     use crate::look::{
         HOME_TILE_NARROW_ONLY as NARROW, HOME_TILE_WIDE_ONLY as WIDE, HOME_TILE_WORK_LANDING as LANDING,
@@ -4076,6 +4102,23 @@ fn dashboard_fades_only_the_falling_phase_and_omits_a_zero_narrow_sum() {
     check_tile(&mut browser, "Tasks", "0", &[], TASKS_ADDRESS, true);
     check_tasks_details(&browser, true, &[], None);
     check_tasks_terminal(&page.root, "0 running", &[]);
+}
+
+#[test]
+fn dashboard_tasks_stuck_title_leaves_out_a_spent_budget() {
+    const ONE_STUCK: [u32; 6] = [0, 0, 0, 0, 0, 1];
+    let mut page = tasks_dashboard();
+    tile_summary(&mut page, &[], ONE_STUCK);
+    for (budgets, title) in [(c::Budgets::On, STUCK_TITLE), (c::Budgets::Off, NO_BUDGET_STUCK_TITLE)] {
+        f::set_fixture_budgets(&mut page.root, budgets);
+        check_tasks_details(
+            &f::browser_page_view(&page.root),
+            true,
+            &[(crate::look::HOME_TILE_TASK_STUCK, "stuck 1", title, false)],
+            Some("not running 1"),
+        );
+        check_tasks_terminal(&page.root, "0 running", &["stuck 1"]);
+    }
 }
 
 #[test]

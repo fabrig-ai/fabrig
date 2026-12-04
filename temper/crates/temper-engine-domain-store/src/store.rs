@@ -923,6 +923,7 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                     | Op::Stop { .. }
                     | Op::Move { .. }
                     | Op::MoveToNewest { .. }
+                    | Op::SetBudgets { .. }
                     | Op::Lift { .. }
                     | Op::MarkRead { .. }
                     | Op::Seen { .. }
@@ -1231,6 +1232,7 @@ pub fn program_answer_bytes(outcome: &people::Outcome) -> Option<u64> {
         }
         Outcome::SettingsChanged { .. }
         | Outcome::MovedToNewest { .. }
+        | Outcome::BudgetsSet { .. }
         | Outcome::Compound { .. }
         | Outcome::ProjectMade { .. }
         | Outcome::ProjectRemoved { .. }

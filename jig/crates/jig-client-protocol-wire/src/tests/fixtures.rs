@@ -12,7 +12,7 @@ pub use stream::*;
 pub use task_values::{authority, task};
 
 // Shortest Me: fixed fields, including all five needs counts, and empty values.
-const ME_ZERO_BYTES: u32 = 99;
+const ME_ZERO_BYTES: u32 = 100;
 
 // The all-zero Task includes two absent option tags, a four-byte empty waits list prefix,
 // and a four-byte zero wait count. Its tail adds zero work (8), two absent
@@ -357,6 +357,7 @@ pub fn frame_at_ceilings(limits: &Limits) -> Me {
         redirect_bytes: 4096,
         words_bytes: 8192,
         sign_in_expires: u64::MAX,
+        budgets: Budgets::On,
         party: frame_party(limits),
         projects: piece_items(&repeated(project_role(limits), 2)),
         needs: needs(),

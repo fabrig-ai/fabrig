@@ -45,6 +45,7 @@ pub(super) fn encode(act: &domain::DeploymentIntent, limits: &wire::Limits) -> R
         | Op::Stop { .. }
         | Op::Move { .. }
         | Op::MoveToNewest { .. }
+        | Op::SetBudgets { .. }
         | Op::Lift { .. }
         | Op::MarkRead { .. }
         | Op::Seen { .. }

@@ -138,6 +138,14 @@ impl Driver {
         Self::cold(store, config, limits)
     }
 
+    /// A kept deployment with budgets on, before its root opens the store.
+    #[must_use]
+    pub fn with_budgets_on(mut self) -> Self {
+        assert_eq!(self.iteration, 0, "seed budgets before the first step");
+        self.store.seed_budgets_on();
+        self
+    }
+
     /// A cold root with a story's byte budget, shared by its construction and environment.
     #[must_use]
     pub fn with_budget(

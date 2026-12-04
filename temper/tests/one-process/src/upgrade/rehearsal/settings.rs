@@ -302,6 +302,7 @@ impl Rehearsal {
                 id: self.seeds.deployment,
                 restart_wait_ms: None,
                 wait_floors: None,
+                budgets: jig_domain_core::settings::Budgets::On,
                 tasks: 0,
                 people,
                 sign_ins: 0,

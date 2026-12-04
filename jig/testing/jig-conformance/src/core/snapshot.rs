@@ -38,6 +38,9 @@ pub(super) fn project<'a>(
             snapshot.deleting.insert(*project);
         }
         match record {
+            core::Record::Core(core::CoreRecord::Deployment(header)) => {
+                snapshot.budgets_off = header.budgets == core::settings::Budgets::Off;
+            }
             core::Record::Core(core::CoreRecord::Settings(core::settings::Record::Revision {
                 history: false,
                 revision,
@@ -65,6 +68,9 @@ pub(super) fn project<'a>(
                 snapshot.party_proposals.insert(row.number, row.proposer);
             }
             core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) => {
+                if matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }) {
+                    snapshot.budget_holds.insert(row.number);
+                }
                 snapshot.tasks.insert(row.number, super::task_with_roles(row, || roles(row.project)).into());
                 connector_holding_receipts(&mut snapshot.receipts, row);
                 if let Some(person) = super::party_work_funder(row) {
