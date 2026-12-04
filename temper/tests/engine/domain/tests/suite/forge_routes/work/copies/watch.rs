@@ -29,7 +29,7 @@ fn a_copy_watch_follows_the_handovers_question_and_answer() {
         unadopted(),
         &[
             (WAY_FILE, b"offer = ['change']\n[defaults]\nquestions = 'up'"),
-            (b".temper/charters/chat.md", CHARTER_WORDS),
+            (b".temper/charters/chat.md", delegate::CHAT_CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
             (b".temper/ways/change.toml", &way),
         ],
@@ -53,6 +53,8 @@ fn a_copy_watch_follows_the_handovers_question_and_answer() {
         },
     );
     let engine::CallAnswer::Sent { message, .. } = answer else { panic!("question not sent: {answer:?}") };
+    assert_eq!(delegate::question_needs(&world, message), Vec::<u64>::new());
+    world.jump(skein_lib::Duration::from_secs(600));
     let asked = next_work(&mut world, |work| work.state.as_ref() == b"asks you");
     let [question] = asked.questions.as_slice() else { panic!("one question: {asked:?}") };
     assert_eq!((question.task, question.number), (task, message));
@@ -132,9 +134,7 @@ fn a_copy_watch_follows_its_chats_answer_and_suggestion() {
         let copy = watched_copy(&mut world);
         let [work] = copy.started.as_slice() else { panic!("one work row: {copy:?}") };
         assert_eq!(work.answered, 0);
-        let [ask] = work.questions.as_slice() else { panic!("one open question: {work:?}") };
-        assert_eq!(ask.number, question);
-        assert!(ask.suggestion.is_none());
+        assert!(work.questions.is_empty(), "the question is held for the chat");
 
         let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
         assert!(matches!(answer, engine::CallAnswer::Decided { .. }), "{answer:?}");
@@ -233,10 +233,7 @@ fn a_copy_chat_cannot_answer_for_its_person_during_its_close_grace() {
     for move_work in [true, false] {
         let delegate::AskingHandover { mut world, chat, change, question, .. } =
             delegate::asking_handover("decide", Class::Decide, delegate::Always::Neither, false, 8);
-        assert_eq!(
-            jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
-            Some(1)
-        );
+        assert_eq!(delegate::question_needs(&world, question), Vec::<u64>::new());
         let link = if move_work {
             start_close(&mut world, chat.task);
             assert_eq!(live_task(&world, change).requester, tasks::Party::Person(1));

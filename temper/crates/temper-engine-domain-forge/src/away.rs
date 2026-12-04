@@ -62,7 +62,7 @@ pub(crate) fn decided(
             question: answered.question,
             words: skein_lib::bytes::concat(&[words, b"\n\n", &call.why]),
         }),
-        Some(answered) => Some(QuestionDecision::Suggest { question: answered.question, choice: words.clone() }),
+        Some(answered) => Some(QuestionDecision::Suggest { question: answered.question, choice: Some(words.clone()) }),
         None => None,
     };
     let (options, index, why, suggestion) = if took.is_some() {
@@ -73,6 +73,7 @@ pub(crate) fn decided(
     } else {
         (Box::default(), None, Box::default(), None)
     };
+    let answered_question = if let Some(answer) = &answered { Some(answer.question) } else { None };
     let row = Decided {
         project,
         number: 0,
@@ -89,7 +90,13 @@ pub(crate) fn decided(
         answered,
         suggestion,
     };
-    let (took, question) = if d.write_decided(env, row, out).is_some() { (took, question) } else { (None, None) };
+    let (took, question) = if d.write_decided(env, row, out).is_some() {
+        (took, question)
+    } else if let Some(question) = answered_question {
+        (None, Some(QuestionDecision::Suggest { question, choice: None }))
+    } else {
+        (None, None)
+    };
     out.push(Request::Decided { to, key, took, reach: Some(reach), question });
 }
 

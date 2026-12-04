@@ -15,9 +15,12 @@ use jig_domain_core::start::{Failure, Linked};
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::{Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
+use skein_lib::{Duration, Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
 use temper_engine_domain_calendar as calendar;
 use temper_engine_domain_forge as forge;
+
+/// Time for a copy chat to judge before its person sees the question (domain/copies/following.md, 5).
+const CHAT_QUESTION_HOLD: Duration = Duration::from_secs(10 * 60);
 
 /// Why a start stopped before decisions opened (temper/docs/design/domain/root-restart.md, 1.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -163,7 +166,7 @@ pub struct Domain {
     pub(crate) ways_drawn: skein_lib::Set<u32>,
     pub(crate) view_reads: temper_engine_domain_reporting::way_pages::Views,
     pub(crate) playground_provider: Option<u32>,
-    pub(crate) playground_chat_grace: Option<skein_lib::Duration>,
+    pub(crate) playground_chat_grace: Option<Duration>,
     pub(crate) playground_policy: Option<u32>,
     pub(crate) next_application_owner: u64,
     pub(crate) follow_tool_calls: u64,
@@ -768,10 +771,13 @@ impl Domain {
             tasks::KeptStart { connector: forge_connector, code: forge_route::CHANGE_CODE },
             tasks::KeptStart { connector: forge_connector, code: forge_route::GOAL_CLOSER_CODE },
         ]);
+        let chat = crate::room::COPY_CHAT_CHARTER;
         for charter in &config.core.defaults.charters {
-            if charter.number == 17 && charter.name.as_deref() == Some(b"chat") {
+            if charter.number == chat && charter.name.as_deref() == Some(b"chat") {
                 config.core.charter_capabilities =
-                    Some(jig_domain_core::settings::CharterCapabilities { target: 17, source: 2 });
+                    Some(jig_domain_core::settings::CharterCapabilities { target: chat, source: 2 });
+                config.core.question_holds =
+                    Box::new([jig_domain_core_vocabulary::QuestionHold { charter: chat, bound: CHAT_QUESTION_HOLD }]);
                 break;
             }
         }
