@@ -1,6 +1,7 @@
 //! The working row (temper/docs/design/client/tui/pages/chat.md, 1, The working row).
 use super::{foot::width, text};
 use crate::{
+    limits::TWINKLE,
     look,
     words::{Word, Words},
 };
@@ -16,6 +17,22 @@ use temper_client_view_parts::shared;
 use temper_client_view_words::words::Word as Shared;
 
 const SECOND: u64 = Duration::from_secs(1).as_nanos();
+const STAR: &[u8] = "✦".as_bytes();
+const FRAMES: [&[u8]; 8] = [
+    STAR,
+    "✶".as_bytes(),
+    "✷".as_bytes(),
+    "✸".as_bytes(),
+    "✹".as_bytes(),
+    "✸".as_bytes(),
+    "✷".as_bytes(),
+    "✶".as_bytes(),
+];
+
+fn frame(wall: Wall) -> &'static [u8] {
+    let period = wall.as_nanos().div_euclid(TWINKLE.as_nanos()).rem_euclid(8);
+    FRAMES.get(usize::try_from(period).expect("frame within a cycle")).expect("one glyph per frame")
+}
 
 #[derive(Debug)]
 pub(super) struct FirstSeen {
@@ -36,8 +53,13 @@ impl Row {
     pub(super) fn tick(&self) -> Option<Wall> {
         match *self {
             Self::Active { since, wall } => {
-                let next = seconds(since, wall).checked_add(1)?.checked_mul(SECOND)?;
-                Some(Wall::from_nanos(since.as_nanos().checked_add(next)?))
+                let remaining = TWINKLE.as_nanos().saturating_sub(wall.as_nanos().rem_euclid(TWINKLE.as_nanos()));
+                let twinkle = wall.as_nanos().checked_add(remaining);
+                match (twinkle, next_second(since, wall)) {
+                    (Some(frame), Some(time)) => Some(Wall::from_nanos(frame.min(time))),
+                    (Some(only), None) | (None, Some(only)) => Some(Wall::from_nanos(only)),
+                    (None, None) => None,
+                }
             }
             Self::Empty | Self::Waiting(_) | Self::Worked { .. } => None,
         }
@@ -148,6 +170,11 @@ pub(super) fn seconds(since: Wall, wall: Wall) -> u64 {
     wall.as_nanos().saturating_sub(since.as_nanos()).div_euclid(SECOND)
 }
 
+fn next_second(since: Wall, wall: Wall) -> Option<u64> {
+    let next = seconds(since, wall).checked_add(1)?.checked_mul(SECOND)?;
+    since.as_nanos().checked_add(next)
+}
+
 pub(super) fn time(seconds: u64, words: &Words) -> Box<[u8]> {
     let (word, count) =
         if seconds < 60 { (Shared::WorkSeconds, seconds) } else { (Shared::WorkMinutes, seconds.div_euclid(60)) };
@@ -166,49 +193,56 @@ fn fits(bytes: &[u8], room: u32) -> &[u8] {
     bytes
 }
 
-fn marked(b: &mut Builder, label: &[u8], hint: &[u8], columns: u32) {
-    // The tui-running look supplies a one-column star and a one-column gap.
-    if columns < 2 {
-        text(b, Role::Paragraph, fits(label, columns), Some(look::RUNNING));
-        return;
+fn marked(b: &mut Builder, mark: &[u8], label: &[u8], hint: &[u8], columns: u32) {
+    b.open(Role::Paragraph);
+    text(b, Role::Text, mark, Some(look::SIGNAL));
+    let label = fits(label, columns.saturating_sub(2));
+    if !label.is_empty() {
+        text(b, Role::Text, b" ", None);
+        text(b, Role::Text, label, Some(look::RUNNING));
     }
-    b.open(Role::List);
-    b.open(Role::Item);
-    b.style(look::RUNNING);
-    text(b, Role::Text, fits(label, columns.saturating_sub(2)), None);
     if !hint.is_empty() {
         text(b, Role::Text, hint, Some(look::HINT));
     }
     b.close();
-    b.close();
 }
 
-pub(super) fn draw(b: &mut Builder, row: &Row, columns: u16, can_pause: bool, words: &Words) {
-    let columns = if columns == 0 { 80 } else { u32::from(columns) };
-    b.open(Role::Region);
-    b.region(look::WORKING);
+pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, can_pause: bool, fixed: bool, words: &Words) {
+    if fixed {
+        b.open(Role::Region);
+        b.region(look::WORKING);
+    }
     text(b, Role::Paragraph, b"", None);
     match row {
-        Row::Empty => text(b, Role::Paragraph, b"", None),
-        Row::Waiting(wait) => marked(b, wait, b"", columns),
+        Row::Empty => {}
+        Row::Waiting(wait) => marked(b, STAR, wait, b"", columns),
         Row::Worked { seconds } => {
             let line = words.say(Word::WorkedFor, &[Hole::Name(time(*seconds, words))]);
             text(b, Role::Paragraph, fits(&line, columns), Some(look::HINT));
         }
         Row::Active { since, wall } => {
+            let mark = frame(*wall);
             let room = columns.saturating_sub(2);
             let working = words.view().say(Shared::RunningWork, &[]);
             let separator = words.say(Word::Separator, &[]);
             let timed = concat(&[&working, &separator, &time(seconds(*since, *wall), words)]);
             let timed_width = width(&timed);
             if timed_width > room {
-                marked(b, &working, b"", columns);
+                marked(b, mark, &working, b"", columns);
             } else {
                 let hint =
                     if can_pause { concat(&[&separator, &words.say(Word::EscStops, &[])]) } else { Box::default() };
-                marked(b, &timed, if timed_width.saturating_add(width(&hint)) <= room { &hint } else { b"" }, columns);
+                marked(
+                    b,
+                    mark,
+                    &timed,
+                    if timed_width.saturating_add(width(&hint)) <= room { &hint } else { b"" },
+                    columns,
+                );
             }
         }
     }
-    b.close();
+    if fixed {
+        b.close();
+    }
 }

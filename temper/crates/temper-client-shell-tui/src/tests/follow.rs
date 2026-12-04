@@ -197,9 +197,9 @@ fn reply_line(position: u64, number: u32, answer: &str) -> w::DecodedActivityLin
 
 #[test]
 fn paging_back_holds_position_until_paging_to_the_end() {
-    // The folded conversation has 39 overflow rows at 80x24; PgUp moves back 18.
+    // The folded conversation has 39 overflow rows at 80x24; PgUp moves back 20.
     const TALL_PARAGRAPHS: u32 = 22;
-    const READING_BACK: u32 = 21;
+    const READING_BACK: u32 = 19;
     const PAGES_TO_END: u32 = 3; // Result expansion and the first added turn add fewer than two pages.
     const APPENDED: &str = "An answer while you read back.";
     const LATEST: &str = "An answer after paging to the end.";

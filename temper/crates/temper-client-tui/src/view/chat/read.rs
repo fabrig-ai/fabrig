@@ -461,9 +461,10 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
     {
         return reading.entries.into_boxed();
     }
-    let working = shared::working(root, words.view());
-    let current = if working { chat.current_call() } else { None };
-    let running = working && (!reading.run.is_empty() || current.is_some());
+    // Provisional words close the run before them, not a current call that follows them.
+    let active = shared::active(root, words.view());
+    let current = if active { chat.current_call() } else { None };
+    let running = active && (!reading.run.is_empty() || current.is_some());
     reading.flush(current, running);
     if let Some(refused) = chat.run_refusal(root.client()) {
         reading.push(Entry::LiveRefusal(refused));

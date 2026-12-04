@@ -145,10 +145,10 @@ fn talk_budget_figures_leave_no_separator_when_hidden() {
 }
 
 #[test]
-fn open_and_unopened_talks_reserve_the_row_without_a_stop_hint() {
+fn open_and_unopened_talks_end_with_the_working_rows_blank_without_a_stop_hint() {
     use f::conversation::{Input, root, task};
     let tui = Tui::new(f::ADDRESS);
-    for (open, expected) in [(true, b"Working \xc2\xb7 0 s".as_slice()), (false, b"".as_slice())] {
+    for (open, expected) in [(true, "✦ Working · 0 s"), (false, "")] {
         let mut role = task();
         role.talk = open.then_some(c::Talk { party: 73, opened: f::NOW, last: f::NOW });
         role.acts = List::from_boxed(Box::new([c::Offered {
@@ -159,8 +159,15 @@ fn open_and_unopened_talks_reserve_the_row_without_a_stop_hint() {
         let root = root(&Input { talk: true, working: true, task: Some(Box::new(role)), ..Input::empty() });
         let view = build(&root, &tui);
         let tree = view.tree();
-        let row = tree.nodes().iter().find(|node| node.region == Some(crate::look::WORKING)).unwrap();
-        assert_eq!(f::text(tree, row).as_ref(), expected);
+        assert!(!tree.nodes().iter().any(|node| node.region == Some(crate::look::WORKING)));
+        let main = tree.nodes().iter().find(|node| node.role == Role::Main).unwrap();
+        let start = f::index(tree, main.id);
+        let body = &tree.nodes()[start..start + usize::try_from(main.size).unwrap()];
+        let mut rows = body.iter().rev().filter(|node| node.role == Role::Paragraph);
+        assert_eq!(f::text(tree, rows.next().unwrap()).as_ref(), expected.as_bytes());
+        if open {
+            assert!(f::text(tree, rows.next().unwrap()).is_empty());
+        }
         assert_eq!(crate::escape(&view), None);
     }
 }
