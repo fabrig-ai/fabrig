@@ -2609,7 +2609,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3187;
+const PHRASES: u32 = 3185;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2645,9 +2645,9 @@ const PHRASES: u32 = 3187;
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
-const SEGMENTS: u32 = 5968;
+const SEGMENTS: u32 = 5966;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73517;
+const ENGLISH_BYTES: u32 = 73498;
 const ALL: [Word; 2421] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
