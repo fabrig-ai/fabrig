@@ -38,7 +38,7 @@ struct Story {
     env: Env<temper_client_domain::Limits>,
     inputs: Vec<(u64, u64, u64, Box<[u8]>)>,
     keep_settings: bool,
-    away_key: u8,
+    dial_key: u8,
 }
 impl Story {
     fn new() -> Self {
@@ -56,7 +56,7 @@ impl Story {
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             inputs: Vec::new(),
             keep_settings: false,
-            away_key: 220,
+            dial_key: 220,
         };
         assert_eq!(story.client(fixtures::PARTY), CLIENT);
         story
@@ -155,9 +155,10 @@ impl Story {
     fn act(&mut self, act: decided::Act) {
         self.event(CLIENT, Event::Act { action: Action::Pages(Act::Decided(act)) }.into());
     }
-    fn set_away(&mut self, client: ClientId, project: u32, on: bool) {
-        self.away_key = self.away_key.checked_add(1).expect("fixture request keys fit");
-        self.front.set_away(client, project, on, self.away_key);
+    #[expect(clippy::needless_pass_by_value, reason = "the story takes a built wire position")]
+    fn set_dial(&mut self, client: ClientId, project: u32, position: w::ReachDial) {
+        self.dial_key = self.dial_key.checked_add(1).expect("fixture request keys fit");
+        self.front.set_dial(client, project, &position, self.dial_key);
         self.pump();
     }
     fn after(&mut self, elapsed: Duration) {
@@ -168,18 +169,18 @@ impl Story {
         }
         self.pump();
     }
-    fn stored(&self) -> forge::Away {
+    fn stored(&self) -> forge::Dial {
         let Record::Forge { row } = self
             .front
             .engine
             .store
             .rows
-            .get(&StoreKey::Forge(forge::Key::Away { party: fixtures::PARTY, project: PROJECT }))
-            .expect("committed Away")
+            .get(&StoreKey::Forge(forge::Key::Dial { party: fixtures::PARTY, project: PROJECT }))
+            .expect("committed dial")
         else {
             panic!("forge record")
         };
-        let forge::Stored::Away(row) = row.as_ref() else { panic!("Away row") };
+        let forge::Stored::Dial(row) = row.as_ref() else { panic!("dial row") };
         *row
     }
     fn home(&mut self, who: ClientId) {
@@ -259,7 +260,7 @@ impl Story {
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             inputs: Vec::new(),
             keep_settings,
-            away_key: 220,
+            dial_key: 220,
         };
         assert_eq!(story.client(fixtures::PARTY), CLIENT);
         story
@@ -574,7 +575,7 @@ fn decisions_across_projects_overturn_only_the_named_projects_goal() {
     story.front.answer_runs = false;
     let mut goals = Vec::new();
     for project in [PROJECT, OTHER_PROJECT] {
-        story.set_away(CLIENT, project, true);
+        story.set_dial(CLIENT, project, w::ReachDial::HandsOff);
         let key = 90 + u8::try_from(project).expect("fixture project number");
         let goal = fixtures::start_report_work(&mut story.front, project, key, b"Make a small fix", None);
         story.pump();
@@ -640,7 +641,7 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
     let devices = Box::new([push_device(1), push_device(2)]);
     let mut story = Story::pushing(true, devices.clone());
     story.visit_home();
-    story.set_away(CLIENT, PROJECT, true);
+    story.set_dial(CLIENT, PROJECT, w::ReachDial::HandsOff);
     let run = story.begin_goal();
     assert!(story.call(&run, 1, b"decided", LOCAL_DECISION).starts_with("Decided:"));
     let decision = story.decisions().pop().expect("implementation judgement");
@@ -694,7 +695,7 @@ fn a_goals_question_with_no_device_or_push_off_pushes_nothing() {
 #[test]
 fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
     let mut story = Story::sequence_with_settings(true, false);
-    story.set_away(CLIENT, PROJECT, true);
+    story.set_dial(CLIENT, PROJECT, w::ReachDial::HandsOff);
     story.visit_home();
     let run = story.begin_goal();
     let goal = run.task;
@@ -738,7 +739,7 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
             .any(|node| { node.role == Role::Button && node.name.as_deref() == Some(b"Try the other implementation") }),
         "the returned question has an answer choice before Away is turned off"
     );
-    story.set_away(CLIENT, PROJECT, false);
+    story.set_dial(CLIENT, PROJECT, w::ReachDial::AsSet);
     story.answer(&run, b"Try the other implementation");
     assert!(
         story
@@ -844,7 +845,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     );
     story.needs();
 
-    story.set_away(CLIENT, PROJECT, true);
+    story.set_dial(CLIENT, PROJECT, w::ReachDial::HandsOff);
     story.after(Duration::from_nanos(1));
     assert_eq!(story.call(&run, 3, b"decided", LOCAL_DECISION).split_whitespace().next(), Some("Decided:"));
     let rows = story.decisions();
@@ -884,7 +885,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     story.sees(b"Reached you because it spends money past a budget, which always waits for you.");
     story.does_not_see(b"Stop asking");
 
-    story.set_away(CLIENT, PROJECT, false);
+    story.set_dial(CLIENT, PROJECT, w::ReachDial::AsSet);
     story.open_need(b"Which local implementation?");
     story.sees(b"Which local implementation?");
     story.sees(b"Use Small");
@@ -908,7 +909,7 @@ fn a_goals_answer_and_home_decision_follow_the_engine_row() {
     story.pump();
     story.home(CLIENT);
     assert!(story.facts(CLIENT).decided.is_none());
-    story.set_away(CLIENT, PROJECT, true);
+    story.set_dial(CLIENT, PROJECT, w::ReachDial::HandsOff);
     assert_eq!(story.decide(goal, 1), "Decided: carry on with Small.");
     let decisions = story.decisions();
     let [row] = decisions.as_slice() else { panic!("one committed decision: {decisions:?}") };
@@ -921,7 +922,7 @@ fn a_goals_answer_and_home_decision_follow_the_engine_row() {
     assert!(!row.overturned);
     let form = story.facts(CLIENT).decided.expect("Home hears the decision on its open watch");
     let stored = story.stored();
-    assert_eq!((stored.since, stored.off, stored.until), (story.env.wall, None, None));
+    assert_eq!(stored.position, forge::DialPosition::HandsOff);
     story.press(Role::Button, b"Brief");
     story.sees(b"Nothing has landed yet.");
     story.does_not_see(b"While you were away");
@@ -933,7 +934,7 @@ fn a_goals_answer_and_home_decision_follow_the_engine_row() {
     assert_eq!(line.why, row.why);
     assert!(!line.overturned);
     story.after(Duration::from_secs(1));
-    story.set_away(CLIENT, PROJECT, false);
+    story.set_dial(CLIENT, PROJECT, w::ReachDial::AsSet);
     assert_eq!(
         story.decide(goal, 2),
         format!(
@@ -942,7 +943,7 @@ fn a_goals_answer_and_home_decision_follow_the_engine_row() {
         )
     );
     asked_after(&decisions, &story.decisions());
-    assert_eq!(story.stored().off, Some(story.env.wall));
+    assert_eq!(story.stored().position, forge::DialPosition::AsSet);
 }
 
 #[test]
@@ -952,7 +953,7 @@ fn another_partys_home_shows_nothing() {
     let goal = story.front.begin_away_goal();
     story.pump();
     story.home(CLIENT);
-    story.set_away(CLIENT, PROJECT, true);
+    story.set_dial(CLIENT, PROJECT, w::ReachDial::HandsOff);
     assert_eq!(story.decide(goal, 1), "Decided: carry on with Small.");
     assert_eq!(story.facts(CLIENT).decided.expect("owner's decision form").showing, 1);
     let decisions = story.decisions();

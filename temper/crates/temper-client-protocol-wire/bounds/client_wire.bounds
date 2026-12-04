@@ -41,8 +41,6 @@ AttentionHeld: ceilings encoded=276 decoded=256; at_most(3) encoded=23 decoded=3
 AttentionReds: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AttentionRepairing: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AuthorityHold: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
-AwayRow: ceilings encoded=46 decoded=0; at_most(3) encoded=46 decoded=0
-Aways: ceilings encoded=47110 decoded=65536; at_most(3) encoded=144 decoded=192
 BatchFile: ceilings encoded=16873 decoded=16865; at_most(3) encoded=14 decoded=6
 BlameStrength: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 BlamedGate: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
@@ -132,6 +130,8 @@ DeviceRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DeviceRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DeviceRow: ceilings encoded=1104 decoded=1084; at_most(3) encoded=26 decoded=6
 Devices: ceilings encoded=8838 decoded=9056; at_most(3) encoded=84 decoded=162
+DialRow: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+Dials: ceilings encoded=5126 decoded=8192; at_most(3) encoded=21 decoded=24
 Dismiss: ceilings encoded=51 decoded=32; at_most(3) encoded=29 decoded=3
 DismissMaking: ceilings encoded=2063 decoded=2048; at_most(3) encoded=21 decoded=6
 Dismissals: ceilings encoded=417798 decoded=655360; at_most(3) encoded=93 decoded=153
@@ -530,7 +530,7 @@ SearchByTest: ceilings encoded=103896 decoded=105536; at_most(3) encoded=275 dec
 SearchPass: ceilings encoded=80 decoded=32; at_most(3) encoded=51 decoded=3
 SearchSelection: ceilings encoded=12346 decoded=12368; at_most(3) encoded=38 decoded=60
 SearchTests: ceilings encoded=103897 decoded=105536; at_most(3) encoded=276 decoded=549
-SetAway: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
+SetDial: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 SetUp: ceilings encoded=16990 decoded=17150; at_most(3) encoded=68 decoded=72
 SetUpBinary: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SetUpFailed: ceilings encoded=262 decoded=256; at_most(3) encoded=9 decoded=3

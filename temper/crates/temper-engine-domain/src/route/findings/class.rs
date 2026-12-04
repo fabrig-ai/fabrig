@@ -51,7 +51,7 @@ pub(super) fn for_task(
             kind: Kind::Findings,
             paths: &[],
             under: classes.acting(Act::Repair),
-            dial: domain.forge.person_dial(party, project, env.wall),
+            dial: domain.forge.person_dial(party, project),
             always: crate::route::decided::always(&row.spec.words),
         },
     );

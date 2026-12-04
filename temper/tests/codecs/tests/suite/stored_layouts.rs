@@ -79,23 +79,34 @@ fn held<'a>(texts: &'a BTreeMap<String, Schema>, family: &str) -> Vec<&'a Schema
 fn roots_at<'a>(
     kept: &'a Schema,
     types: &'static [ValueType],
-) -> impl Iterator<Item = (&'static ValueType, Root)> + 'a {
-    types.iter().filter_map(move |ty| Some((ty, kept.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes))?)))
+) -> impl Iterator<Item = (&'static ValueType, Root, Option<&'static str>)> + 'a {
+    types.iter().filter_map(move |ty| {
+        let variant = if name(kept) == "temper-store" && ty.number == 33 && kept.find(b"Away").is_some() {
+            Some("away")
+        } else {
+            ty.variant
+        };
+        Some((ty, kept.root(ty.root.as_bytes(), variant.map(str::as_bytes))?, variant))
+    })
 }
 
 fn registered(build: &str, sets: &OwnerSets, family: &KeptFamily, texts: &BTreeMap<String, Schema>) -> Vec<String> {
     let Some(kept) = texts.get(family.name) else { return vec![] };
     let held = held(texts, family.name);
     let mut failures = Vec::new();
-    for (ty, _) in roots_at(kept, family.types) {
+    for (ty, _, variant) in roots_at(kept, family.types) {
         let layout = JobLayout {
             root: ty.root.into(),
-            variant: ty.variant.map(Into::into),
+            variant: variant.map(Into::into),
             text: kept.text().into(),
             held: held.iter().map(|schema| schema.text().into()).collect(),
             mode: Mode::Read,
         };
-        if let Err(why) = store::judge_held_layout(sets, family.name, ty.number, &layout) {
+        let judgement = store::judge_held_layout(sets, family.name, ty.number, &layout);
+        if family.name == "temper-store" && ty.number == 33 && variant == Some("away") {
+            assert_eq!(judgement, Ok(store::HeldLayout::Converted { job: "away-dial" }), "{build}");
+        }
+        if let Err(why) = judgement {
             failures.push(format!(
                 "{build} {}: value type {} root {} variant {:?}: {why:?}; add a default (= value), a former name (was), or a written job for a map-held layout; log-held layouts must derive",
                 family.name, ty.number, ty.root, ty.variant,
@@ -292,7 +303,7 @@ fn registered_deployed_plans_equal_non_refusing_read_plans() {
             let old_held = held(&texts, family.name);
             let new = current.get(family.name).expect("binary family");
             let new_held = binary_held(new, &current);
-            for (ty, old_root) in roots_at(old, family.types) {
+            for (ty, old_root, _) in roots_at(old, family.types) {
                 let context = format!(
                     "{build} {} value type {} root {} variant {:?}",
                     family.name, ty.number, ty.root, ty.variant

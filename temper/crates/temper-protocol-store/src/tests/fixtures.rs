@@ -240,7 +240,7 @@ pub fn key(random: &mut Rng) -> top::Key {
             name: random_bytes(random),
         }),
         30 => top::Key::ProjectFacts { project: u32::try_from(random.below(4_294_967_296)).expect("u32") },
-        32 => top::Key::Away { party: number, project: u32::try_from(random.below(4_294_967_296)).expect("u32") },
+        32 => top::Key::Dial { party: number, project: u32::try_from(random.below(4_294_967_296)).expect("u32") },
         34 => top::Key::Closer(number),
         35 => top::Key::Finding {
             project: u32::try_from(random.below(4_294_967_296)).expect("u32"),

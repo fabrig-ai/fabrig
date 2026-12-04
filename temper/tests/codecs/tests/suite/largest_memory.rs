@@ -17,7 +17,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             Trials,
             Approvals,
             Dismissals,
-            Aways,
+            Dials,
             Decisions,
             Devices,
             FindingAnswer,

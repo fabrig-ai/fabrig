@@ -4670,7 +4670,7 @@ fn project_home_keeps_its_everyday_intro_with_away_on() {
                     record: jig_client::Family {
                         family: wire::FORGE,
                         version: wire::CLIENT_VERSION,
-                        bytes: wire::watching(&w::Watching { watch: w::Watch::Away }),
+                        bytes: wire::watching(&w::Watching { watch: w::Watch::Dial }),
                     },
                 },
             },
@@ -4686,7 +4686,7 @@ fn project_home_keeps_its_everyday_intro_with_away_on() {
         }
     }
     let watch = watch.expect("test watch opened");
-    let row = w::AwayRow {
+    let row = w::DialRow {
         project: f::PROJECT,
         since: STATUS_NOW - STATUS_MINUTE,
         until: None,
@@ -4697,7 +4697,7 @@ fn project_home_keeps_its_everyday_intro_with_away_on() {
     let record = jig_client::Family {
         family: wire::FORGE,
         version: wire::CLIENT_VERSION,
-        bytes: wire::aways(&w::Aways { rows: List::from_boxed(Box::new([row])) }),
+        bytes: wire::dials(&w::Dials { rows: List::from_boxed(Box::new([row])) }),
     };
     drive(
         &mut root,

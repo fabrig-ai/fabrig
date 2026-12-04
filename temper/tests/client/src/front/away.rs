@@ -3,14 +3,21 @@ use super::{Joint, client, engine_limits, fixtures, walking};
 use jig_client_kit::harness::ClientId;
 use jig_domain_people as people;
 use skein_lib::{Duration, Token, Wall};
+use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain as engine;
+use temper_engine_domain_forge::DialPosition;
 use temper_engine_domain_world::store::Store;
 
 impl Joint {
     /// Change the signed-in person’s engine row without going through a page.
-    pub fn set_away(&mut self, client: ClientId, project: u32, on: bool, key: u8) {
+    pub fn set_dial(&mut self, client: ClientId, project: u32, position: &w::ReachDial, key: u8) {
         let sign_in = self.transport.sign_in(client).expect("signed-in fixture client");
         let reply = Token::new(u64::from(key));
+        let position = match position {
+            w::ReachDial::HandsOn => DialPosition::HandsOn,
+            w::ReachDial::AsSet => DialPosition::AsSet,
+            w::ReachDial::HandsOff => DialPosition::HandsOff,
+        };
         fixtures::work_ways::send_application(
             &mut self.engine,
             project,
@@ -18,7 +25,7 @@ impl Joint {
             reply,
             [key; 16],
             [key; 32],
-            engine::Application::SetAway { project, on, until: None },
+            engine::Application::SetDial { project, position },
         );
         for _ in 0..200 {
             self.engine.advance(true);
@@ -26,14 +33,14 @@ impl Joint {
                 assert!(
                     matches!(
                         answer,
-                        engine::ApplicationAnswer::SetAway(temper_engine_domain_forge::SetAwayAnswer::Away)
+                        engine::ApplicationAnswer::SetDial(temper_engine_domain_forge::SetDialAnswer::Dial)
                     ),
-                    "SetAway answer: {answer:?}"
+                    "SetDial answer: {answer:?}"
                 );
                 return;
             }
         }
-        panic!("SetAway did not answer");
+        panic!("SetDial did not answer");
     }
 
     /// The people and role acts run alongside a goal's judgement.

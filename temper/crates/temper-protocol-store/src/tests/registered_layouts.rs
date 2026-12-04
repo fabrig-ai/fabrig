@@ -1299,8 +1299,6 @@ fn rows_written_before_main_counts_default_them_to_zero() {
         running: Some(running.clone()),
         unpaid: None,
     };
-    let away = d::Away { party: 7, project: 1, since: at, until: None, landed: 9, off: None, main: 3 };
-
     for (variant, row, expected) in [
         (
             "project_facts",
@@ -1321,7 +1319,6 @@ fn rows_written_before_main_counts_default_them_to_zero() {
                 ..person
             }),
         ),
-        ("away", d::Stored::Away(away), d::Stored::Away(d::Away { main: 0, ..away })),
     ] {
         let stored = previous.row(&row, variant);
         assert_eq!(previous.read(&stored, variant), expected, "{variant}");

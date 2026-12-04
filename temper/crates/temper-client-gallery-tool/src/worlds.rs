@@ -1205,7 +1205,7 @@ fn world_in_layout(
                             continue;
                         }
                         w::Watch::Change(subject) => subject,
-                        w::Watch::Away
+                        w::Watch::Dial
                         | w::Watch::Landing(_)
                         | w::Watch::Landings(_)
                         | w::Watch::Follows(_)

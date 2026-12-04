@@ -265,7 +265,7 @@ fn store_decoders_never_panic_and_reencode_the_same() {
 
 fn forge_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, bounds: &Bounds) {
     status_rows(mutations, rng, bounds);
-    away_rows(mutations, rng, bounds);
+    dial_and_decided_rows(mutations, rng, bounds);
     draft_row(mutations, rng, bounds);
     setting_row(mutations, rng, bounds);
     let number = u16::try_from(rng.below(65_536)).expect("u16");
@@ -777,18 +777,10 @@ fn status_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
     row_and_key(mutations, &looked, rng, bounds);
 }
 
-fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, bounds: &Bounds) {
+fn dial_and_decided_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, bounds: &Bounds) {
     use skein_lib::Wall;
     let project = u32::try_from(rng.below(4_294_967_296)).expect("u32");
-    let row = forge::Stored::Away(forge::Away {
-        party: rng.next_u64(),
-        project,
-        since: Wall::from_nanos(rng.next_u64()),
-        until: if rng.below(2) == 0 { None } else { Some(Wall::from_nanos(rng.next_u64())) },
-        landed: rng.next_u64(),
-        main: rng.next_u64(),
-        off: if rng.below(2) == 0 { None } else { Some(Wall::from_nanos(rng.next_u64())) },
-    });
+    let row = forge::Stored::Dial(forge::Dial { party: rng.next_u64(), project, position: draw_dial(rng) });
     row_and_key(mutations, &row, rng, bounds);
     let count = rng.below(5) + 2;
     let mut options = Vec::new();

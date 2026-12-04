@@ -29,14 +29,13 @@ pub(super) fn table(world: &mut World, project: u32, class: Class) {
     decided::set_project_reaches(world, project, text.as_bytes(), true);
 }
 
-fn away(world: &mut World) {
-    world.send(engine::Event::Forge(Box::new(forge::Event::SetAway {
+fn hands_off(world: &mut World) {
+    world.send(engine::Event::Forge(Box::new(forge::Event::SetDial {
         request: Token::new(301),
         token: Token::new(302),
         party: OWNER,
         project: PROJECT,
-        on: true,
-        until: None,
+        position: forge::DialPosition::HandsOff,
     })));
     world.until(Until::Ready);
 }
@@ -91,7 +90,7 @@ fn routine_repairs_decide_using_stock_or_the_persons_away() {
         let (mut world, triager) = world(TRIAGE_WORDS, None);
         if away_on {
             table(&mut world, PROJECT, Class::Ask);
-            away(&mut world);
+            hands_off(&mut world);
         }
         watch_decisions(&mut world, WATCH);
         let answer = escalations::finding_call(&mut world, &triager, 180, &input.to_string());
@@ -201,7 +200,7 @@ fn asked_repair_leaves_findings_goals_and_rows_untouched() {
             table(&mut world, PROJECT, class);
         }
         if away_on {
-            away(&mut world);
+            hands_off(&mut world);
         }
         super::outlook::check(&mut world, &triager, FIRST, outlook, "0 of 2", "0 of 2");
         let before = [repairs::row(&world, FIRST).clone(), repairs::row(&world, SECOND).clone()];

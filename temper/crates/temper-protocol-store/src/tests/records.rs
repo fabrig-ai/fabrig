@@ -3788,16 +3788,8 @@ fn status_written_before_points_read_marks_and_recent_landings_reads_at_current_
     }
 }
 
-fn away_row(present: bool, party: u64, project: u32, at: u64) -> forge::Away {
-    forge::Away {
-        party,
-        project,
-        since: Wall::from_nanos(at),
-        until: present.then_some(Wall::from_nanos(at)),
-        landed: at,
-        main: at,
-        off: None,
-    }
+fn dial_row(position: forge::DialPosition, party: u64, project: u32) -> forge::Dial {
+    forge::Dial { party, project, position }
 }
 fn decided_row(count: usize, at: u64) -> forge::Decided {
     let mut options: skein_lib::List<Box<[u8]>> = skein_lib::List::with_capacity(u32::try_from(count).unwrap());
@@ -3831,29 +3823,28 @@ fn decided_row(count: usize, at: u64) -> forge::Decided {
     }
 }
 #[test]
-fn away_and_decided_rows_round_trip_their_options_and_bounds() {
+fn dial_and_decided_rows_round_trip_their_positions_and_bounds() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     for at in [0, 9, u64::MAX] {
-        for until in [false, true] {
-            for off in [None, Some(Wall::from_nanos(at))] {
-                let away = forge::Stored::Away(forge::Away { off, ..away_row(until, at, u32::MAX, at) });
-                for count in [0, 2, 6] {
-                    for overturned in [false, true] {
-                        let mut row = decided_row(count.max(2), at);
-                        if count == 0 {
-                            row.took = None;
-                            row.options = Box::new([]);
-                            row.why = Box::new([]);
-                        }
-                        row.overturned = overturned && count != 0;
-                        let decided = forge::Stored::Decided(row);
-                        for row in [away.clone(), decided] {
-                            let bytes = records::encode(&row);
-                            let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
-                            assert_eq!(records::row(&key, &bytes, &bounds), Ok(row));
-                        }
-                    }
+        for position in [forge::DialPosition::HandsOn, forge::DialPosition::AsSet, forge::DialPosition::HandsOff] {
+            let row = forge::Stored::Dial(dial_row(position, at, u32::MAX));
+            let bytes = records::encode(&row);
+            let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
+            assert_eq!(records::row(&key, &bytes, &bounds), Ok(row));
+        }
+        for count in [0, 2, 6] {
+            for overturned in [false, true] {
+                let mut row = decided_row(count.max(2), at);
+                if count == 0 {
+                    row.took = None;
+                    row.options = Box::new([]);
+                    row.why = Box::new([]);
                 }
+                row.overturned = overturned && count != 0;
+                let row = forge::Stored::Decided(row);
+                let bytes = records::encode(&row);
+                let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
+                assert_eq!(records::row(&key, &bytes, &bounds), Ok(row));
             }
         }
     }
@@ -3938,7 +3929,7 @@ fn rows_refuse_invalid_options_and_keys() {
         assert_eq!(records::decode(&records::encode(&row), &bounds), Err(crate::Undecodable::Malformed));
     }
     for (row, wrong) in [
-        (forge::Stored::Away(away_row(false, 7, 1, 0)), forge::Key::Away { party: 8, project: 1 }),
+        (forge::Stored::Dial(dial_row(forge::DialPosition::HandsOn, 7, 1)), forge::Key::Dial { party: 8, project: 1 }),
         (forge::Stored::Decided(decided_row(2, 0)), forge::Key::Decided { project: u32::MAX, number: 1 }),
     ] {
         let bytes = records::encode(&row);

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x23, 0x53, 0xf6, 0x7f, 0x5e, 0x76, 0x21, 0x03, 0xb4, 0xbf, 0x4e, 0x67, 0x25, 0x62, 0xa1, 0x2e, 0xf2, 0xd3, 0x51,
-    0xf7, 0x33, 0xb5, 0x2a, 0x7a, 0xb6, 0x32, 0x5d, 0xb1, 0xe0, 0xdb, 0xde, 0x39,
+    0xaa, 0xd2, 0xe7, 0xcc, 0xd1, 0x88, 0xf6, 0xbd, 0xc2, 0x08, 0x91, 0x36, 0x0b, 0x0f, 0xda, 0x88, 0x80, 0x06, 0x3c,
+    0x40, 0x54, 0x1f, 0x35, 0xe0, 0x0d, 0xf0, 0xbd, 0xe0, 0x3e, 0x0e, 0x24, 0xce,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4780,14 +4780,10 @@ pub mod paths {
     pub const LOOKED_READ_MAIN: Path = Path::new("Looked.read_main");
     pub const LOOKED_BRIEF_DEFERRED: Path = Path::new("Looked.brief_deferred");
     pub const LOOKED_TAIL: Path = Path::new("Looked (tail)");
-    pub const AWAY_PARTY: Path = Path::new("Away.party");
-    pub const AWAY_PROJECT: Path = Path::new("Away.project");
-    pub const AWAY_SINCE: Path = Path::new("Away.since");
-    pub const AWAY_UNTIL: Path = Path::new("Away.until");
-    pub const AWAY_LANDED: Path = Path::new("Away.landed");
-    pub const AWAY_OFF: Path = Path::new("Away.off");
-    pub const AWAY_MAIN: Path = Path::new("Away.main");
-    pub const AWAY_TAIL: Path = Path::new("Away (tail)");
+    pub const DIAL_PARTY: Path = Path::new("Dial.party");
+    pub const DIAL_PROJECT: Path = Path::new("Dial.project");
+    pub const DIAL_POSITION: Path = Path::new("Dial.position");
+    pub const DIAL_TAIL: Path = Path::new("Dial (tail)");
     pub const DECIDED_ANSWER_ASKER: Path = Path::new("DecidedAnswer.asker");
     pub const DECIDED_ANSWER_QUESTION: Path = Path::new("DecidedAnswer.question");
     pub const DECIDED_ANSWER_HEAD: Path = Path::new("DecidedAnswer.head");
@@ -37027,47 +37023,37 @@ impl Record for Looked {
     }
 }
 
-// Type: Away.
+// Type: Dial.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Away {
+pub struct Dial {
     pub party: u64,
     pub project: u32,
-    pub since: u64,
-    pub until: Option<u64>,
-    pub landed: u64,
-    pub off: Option<u64>,
-    pub main: u64,
+    pub position: ReachDial,
 }
 
-// Record: Away.
-impl Away {
+// Record: Dial.
+impl Dial {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8] },
+        skein_codec::bounds::Node::Named("ReachDial"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 54;
+    pub const ENCODED_AT_ZERO: u64 = 13;
 }
 
-impl Record for Away {
+impl Record for Dial {
     type Limits = Limits;
-    const TAIL: Path = paths::AWAY_TAIL;
+    const TAIL: Path = paths::DIAL_TAIL;
 
     fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Away")?.encoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Dial")?.encoded)
     }
 
     fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Away")?.decoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Dial")?.decoded)
     }
 
     #[cfg(debug_assertions)]
@@ -37080,25 +37066,17 @@ impl Record for Away {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.party, limits, out, paths::AWAY_PARTY)?;
-        field::write(field::U32, &self.project, limits, out, paths::AWAY_PROJECT)?;
-        field::write(field::U64, &self.since, limits, out, paths::AWAY_SINCE)?;
-        field::write(field::Optional { item: field::U64 }, &self.until, limits, out, paths::AWAY_UNTIL)?;
-        field::write(field::U64, &self.landed, limits, out, paths::AWAY_LANDED)?;
-        field::write(field::Optional { item: field::U64 }, &self.off, limits, out, paths::AWAY_OFF)?;
-        field::write(field::U64, &self.main, limits, out, paths::AWAY_MAIN)?;
+        field::write(field::U64, &self.party, limits, out, paths::DIAL_PARTY)?;
+        field::write(field::U32, &self.project, limits, out, paths::DIAL_PROJECT)?;
+        field::write(field::Nested, &self.position, limits, out, paths::DIAL_POSITION)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            party: field::read(field::U64, limits, reader, paths::AWAY_PARTY)?,
-            project: field::read(field::U32, limits, reader, paths::AWAY_PROJECT)?,
-            since: field::read(field::U64, limits, reader, paths::AWAY_SINCE)?,
-            until: field::read(field::Optional { item: field::U64 }, limits, reader, paths::AWAY_UNTIL)?,
-            landed: field::read(field::U64, limits, reader, paths::AWAY_LANDED)?,
-            off: field::read(field::Optional { item: field::U64 }, limits, reader, paths::AWAY_OFF)?,
-            main: field::read(field::U64, limits, reader, paths::AWAY_MAIN)?,
+            party: field::read(field::U64, limits, reader, paths::DIAL_PARTY)?,
+            project: field::read(field::U32, limits, reader, paths::DIAL_PROJECT)?,
+            position: field::read(field::Nested, limits, reader, paths::DIAL_POSITION)?,
         })
     }
 }
@@ -51167,7 +51145,7 @@ pub enum Value {
     LandingLog(LandingLog),
     ProjectFacts(ProjectFacts),
     Looked(Looked),
-    Away(Away),
+    Dial(Dial),
     Decided(Decided),
     Closer(Closer),
     LandedDraft(LandedDraft),
@@ -51236,7 +51214,7 @@ impl Value {
         skein_codec::bounds::Node::Named("LandingLog"),
         skein_codec::bounds::Node::Named("ProjectFacts"),
         skein_codec::bounds::Node::Named("Looked"),
-        skein_codec::bounds::Node::Named("Away"),
+        skein_codec::bounds::Node::Named("Dial"),
         skein_codec::bounds::Node::Named("Decided"),
         skein_codec::bounds::Node::Named("Closer"),
         skein_codec::bounds::Node::Named("LandedDraft"),
@@ -51331,7 +51309,7 @@ impl Record for Value {
             Self::LandingLog(value) => { field::put(out, &[28], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::ProjectFacts(value) => { field::put(out, &[29], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Looked(value) => { field::put(out, &[30], paths::VALUE_TAG)?; value.write(limits, out) },
-            Self::Away(value) => { field::put(out, &[31], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::Dial(value) => { field::put(out, &[31], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Decided(value) => { field::put(out, &[32], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Closer(value) => { field::put(out, &[33], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::LandedDraft(value) => { field::put(out, &[34], paths::VALUE_TAG)?; value.write(limits, out) },
@@ -51398,7 +51376,7 @@ impl Record for Value {
             28 => Ok(Self::LandingLog(LandingLog::read(limits, reader)?)),
             29 => Ok(Self::ProjectFacts(ProjectFacts::read(limits, reader)?)),
             30 => Ok(Self::Looked(Looked::read(limits, reader)?)),
-            31 => Ok(Self::Away(Away::read(limits, reader)?)),
+            31 => Ok(Self::Dial(Dial::read(limits, reader)?)),
             32 => Ok(Self::Decided(Decided::read(limits, reader)?)),
             33 => Ok(Self::Closer(Closer::read(limits, reader)?)),
             34 => Ok(Self::LandedDraft(LandedDraft::read(limits, reader)?)),
@@ -51511,7 +51489,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Attempt", nodes: Attempt::SHAPE },
     skein_codec::bounds::Declaration { name: "AuthorityHold", nodes: AuthorityHold::SHAPE },
     skein_codec::bounds::Declaration { name: "AuthorityLack", nodes: AuthorityLack::SHAPE },
-    skein_codec::bounds::Declaration { name: "Away", nodes: Away::SHAPE },
     skein_codec::bounds::Declaration { name: "BaseMoved", nodes: BaseMoved::SHAPE },
     skein_codec::bounds::Declaration { name: "BehindRead", nodes: BehindRead::SHAPE },
     skein_codec::bounds::Declaration { name: "BehindWait", nodes: BehindWait::SHAPE },
@@ -51641,6 +51618,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Dependency", nodes: Dependency::SHAPE },
     skein_codec::bounds::Declaration { name: "DesignWriter", nodes: DesignWriter::SHAPE },
     skein_codec::bounds::Declaration { name: "Device", nodes: Device::SHAPE },
+    skein_codec::bounds::Declaration { name: "Dial", nodes: Dial::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryAnswer", nodes: DirectoryAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryEntry", nodes: DirectoryEntry::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryKind", nodes: DirectoryKind::SHAPE },

@@ -587,7 +587,7 @@ impl Project {
             f::Watch::Forges => {
                 wire::forges(&f::Forges { forges: List::with_capacity(0), full: List::with_capacity(0), linked: true })
             }
-            f::Watch::Away => panic!("the client no longer watches Away"),
+            f::Watch::Dial => panic!("the client no longer watches Away"),
             f::Watch::Status(subject) => {
                 assert_eq!(subject.project, PROJECT);
                 wire::project_status(&self.status)

@@ -2853,7 +2853,7 @@ fn home_domain(name: &str) -> Domain {
                         cut: false,
                     }),
                     w::Watch::Devices
-                    | w::Watch::Away
+                    | w::Watch::Dial
                     | w::Watch::Change(_)
                     | w::Watch::Landing(_)
                     | w::Watch::Landings(_)

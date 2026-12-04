@@ -22,7 +22,6 @@ AreaTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Attempt: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 AuthorityHold: ceilings encoded=42 decoded=0; at_most(3) encoded=42 decoded=0
 AuthorityLack: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Away: ceilings encoded=54 decoded=0; at_most(3) encoded=54 decoded=0
 BaseMoved: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 BehindRead: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 BehindWait: ceilings encoded=83 decoded=0; at_most(3) encoded=83 decoded=0
@@ -152,6 +151,7 @@ Delivery: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Dependency: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 DesignWriter: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 Device: ceilings encoded=1193 decoded=1084; at_most(3) encoded=115 decoded=6
+Dial: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 DirectoryAnswer: ceilings encoded=3145769 decoded=3145728; at_most(3) encoded=47 decoded=6
 DirectoryEntry: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 DirectoryKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
