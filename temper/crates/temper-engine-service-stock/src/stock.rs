@@ -862,13 +862,16 @@ fn drafter(models: &[CatalogueModel]) -> Charter {
 // The chat's default matches the implementer; inherited fields are
 // also assembled from the current charter at setting reads (stock.md, 3).
 fn copy_chat(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(17, WORK_TURNS, WORK_TIME, include_bytes!("../charters/chat.md"), models, FIRST_CHOICES);
+    let mut value = charter(17, WORK_TURNS, WORK_TIME, COPY_CHAT_INSTRUCTIONS, models, FIRST_CHOICES);
     value.policy.waiting = Duration::from_millis(0);
     value
 }
 
 /// Instructions for the stock chat (charter 1).
 pub const CHAT_INSTRUCTIONS: &str = include_str!("stock/chat.txt");
+
+/// Instructions for the stock copy chat (charter 17).
+pub const COPY_CHAT_INSTRUCTIONS: &[u8] = include_bytes!("../charters/chat.md");
 
 /// Instructions for Ask temper (charter 11).
 pub const ASK_INSTRUCTIONS: &str = include_str!("stock/ask.txt");

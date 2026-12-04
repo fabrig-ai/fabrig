@@ -58,7 +58,7 @@
   no QA binary or QA-named test group.
 - **A story's chat is in its own copy** (`../draft/ways-only.md`, 7): it
   is started with `chat start` and no template, and a story that needs a
-  delegate has its scripted chat offer the stock way `change` and the
+  change has its scripted chat offer the stock way `change` and the
   person accept it (`task show CHAT --until offered`, then `task accept`),
   the change's build and review agents scripted as its producer and
   reviewer were; a story with no home repository in its project adopts
@@ -543,6 +543,18 @@
     figures; at its box's exit nothing of the box's tree is left. These
     checks are the offline face's alone, adding no command to the live
     rung. Real Forgejo, as the stories above.
+    - **Agreement belongs to the planner.** On both faces widget offers
+      a way to plan without a branch. Accepting it starts a delegate
+      beneath the copy that can inspect widget and ask its requester,
+      not write or start implementation (`../domain/copies/offers.md`,
+      3.2; `../domain/copies/following.md`, 3). The inbox question is on
+      that chat **from that delegate**. Throughout the two-minute wait
+      only the unchanged planning handoff is allowed: no edit, change
+      offer or task, change branch, pull or movement of `main`. The
+      person's numbered answer reaches the planner; its report carries
+      the agreed request back to the chat. Only then does the chat offer
+      `change`, which the person accepts to start implementation.
+      Accepting planning does not approve the plan.
   - *The managed GitHub sitting's Ready,*
     `bin/temper-box/tests/live_github_managed.rs`'s `managed_ready_client`:
     the sitting's fake half as `scripts/proof-live-github-managed.sh fake`
