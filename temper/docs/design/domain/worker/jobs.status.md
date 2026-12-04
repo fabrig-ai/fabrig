@@ -56,4 +56,6 @@ deployment's lines, which no record shows.
   close kinds (`temper-worker-service/src/worker_settings.rs`,
   `job_kinds`), its prepare temper's own alone, and with neither the
   `Rewrite` delivery (`../../protocol/git-operations.md`, 1.10).
+- **Not yet:** 1: what a command prints is no job's output: its processes
+  have no number or label and tell the hub nothing (`output.md`). [in flight: change 33602]
 

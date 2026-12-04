@@ -1,6 +1,6 @@
 # tooling: status
 
-2026-12-01. Where temper's code lags or departs from [tooling.md](tooling.md).
+2026-12-04. Where temper's code lags or departs from [tooling.md](tooling.md).
 
 
 
@@ -14,6 +14,9 @@
   (`temper-worker-domain-tooling`). 2: the project's `prepare_timeout`
   bounds no command: a command's time is its job's deadline. 6:
   `conflict_files` is no limit, on `files`, `settled` or `left`.
+- **Not yet:** 2: its output: the worker reads a command's stdout for
+  nothing and its stderr for a failure's detail alone; neither reaches
+  its task's output log (`../domain/worker/output.md`). [in flight: change 33602]
 - **Departs:** 2: every command's `PATH` is `/usr/local/bin:/usr/bin:/bin`, and 6:
   `tooling_file_bytes` and `tooling_log_bytes` are 1 MiB and 64 KiB, the
   small profile's constants with no override
