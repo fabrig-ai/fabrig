@@ -1039,7 +1039,7 @@ fn a_hidden_tab_takes_each_delivery_and_draws_the_latest_when_shown() {
     for task in NEXT_CHATS {
         host.report(chats_delivery(watch, task));
         let latest = host.root.pages().chats().and_then(|chats| chats.live(host.root.client())).expect("live chats");
-        assert!(matches!(latest.rows.as_slice(), [row] if row.chip.task == u64::from(task)));
+        assert!(matches!(latest.as_slice(), [row] if row.chip.task == u64::from(task)));
         assert!(!host.draws_turn(), "delivery of T{task} does not draw while hidden");
         assert_eq!(host.tree().nodes(), before);
     }

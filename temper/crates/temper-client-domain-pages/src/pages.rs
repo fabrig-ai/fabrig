@@ -932,7 +932,7 @@ fn step_with_approvals(
         }
         Event::Left => {
             pages.root_pending = false;
-            if let Some(reads) = pages.milestones.take() {
+            if let Some(mut reads) = pages.milestones.take() {
                 reads.leave(out);
             }
             if let Some(chat) = &pages.chat {
@@ -962,10 +962,10 @@ fn step_with_approvals(
             leave_across(pages, out);
             pages.ask_line = Box::default();
             pages.ask_with = None;
-            if let Some(chats) = pages.chats.take() {
+            if let Some(mut chats) = pages.chats.take() {
                 pages.next = pages.next.max(chats.leave(out));
             }
-            if let Some(goals) = pages.goals.take() {
+            if let Some(mut goals) = pages.goals.take() {
                 pages.next = pages.next.max(goals.leave(out));
             }
             leave_conversations(pages, out);
@@ -1570,6 +1570,10 @@ fn step_with_approvals(
         chats.write(words, &env.limits);
     }
     let me = pages.me(client);
+    let work_me = match link {
+        Link::SignedOut | Link::OutOfDate => None,
+        Link::Starting | Link::Live | Link::Offline => me,
+    };
     if let Some(left_off) = &mut pages.left_off {
         left_off.configure(me, &env.limits, out);
     }
@@ -1585,7 +1589,7 @@ fn step_with_approvals(
     | Address::Home { project } = pages.address
         && let Some(goals) = &mut pages.goals
     {
-        goals.configure(me, project, client, &env.limits, out);
+        goals.configure(work_me, project, client, &env.limits, out);
     }
     let signed_in = me.is_some() && link != Link::SignedOut && link != Link::OutOfDate;
     // Home's project watches join the opening batch after the hello, beside the lists.
@@ -1606,13 +1610,11 @@ fn step_with_approvals(
             pages.milestones = Some(milestones::Milestones::new(&mut pages.next));
         }
         if let Some(reads) = &mut pages.milestones {
-            reads.configure(me, project, client, &env.limits, env.wall, out);
+            reads.configure(work_me, project, client, &env.limits, env.wall, out);
         }
     }
-    if let Some(chats) = &mut pages.chats
-        && chats_offered
-    {
-        chats.configure(me, project, &env.limits, out);
+    if let Some(chats) = &mut pages.chats {
+        chats.configure(if chats_offered { work_me } else { None }, project, &env.limits, out);
         chats.reconcile(client);
     }
     if me.is_some()
@@ -1636,6 +1638,7 @@ fn step_with_approvals(
         pages.next = pages.next.max(inbox.next);
     }
     needs::read_at(pages, out);
+    fire_live_lists(pages, env.now, link, out);
     if let Some(task) = &mut pages.task {
         task.next = task.next.max(pages.next);
     }
@@ -1806,6 +1809,12 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     {
         return true;
     }
+    for list in live_lists(pages.goals.as_mut(), pages.chats.as_mut(), pages.milestones.as_mut()).into_iter().flatten()
+    {
+        if list.page(&told, env, &mut pages.next, out) {
+            return true;
+        }
+    }
     if let Some(reads) = &mut pages.milestones
         && reads.told(&told, client, out)
     {
@@ -1967,7 +1976,36 @@ fn started(pages: &mut Pages, out: &mut Queue<Request>) {
         }));
     }
 }
+fn live_lists<'a>(
+    goals: Option<&'a mut goals::Goals>,
+    chats: Option<&'a mut chats::Chats>,
+    milestones: Option<&'a mut milestones::Milestones>,
+) -> [Option<&'a mut live_tasks::LiveList>; 3] {
+    [
+        match goals {
+            Some(page) => Some(&mut page.live_list),
+            None => None,
+        },
+        match chats {
+            Some(page) => Some(&mut page.live_list),
+            None => None,
+        },
+        match milestones {
+            Some(page) => Some(&mut page.live_list),
+            None => None,
+        },
+    ]
+}
+
+fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Request>) {
+    for list in live_lists(pages.goals.as_mut(), pages.chats.as_mut(), pages.milestones.as_mut()).into_iter().flatten()
+    {
+        list.fire(now, link, &mut pages.next, out);
+    }
+}
+
 pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    fire_live_lists(pages, env.now, client.link().state, out);
     if let Some(at) = pages.limit_settings.next_deadline()
         && at <= env.now
     {
@@ -2023,10 +2061,27 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
         Some(page) => page.next_deadline(),
         None => None,
     };
+    let live_lists = [
+        match &pages.goals {
+            Some(page) => page.live_list.next_deadline(),
+            None => None,
+        },
+        match &pages.chats {
+            Some(page) => page.live_list.next_deadline(),
+            None => None,
+        },
+        match &pages.milestones {
+            Some(page) => page.live_list.next_deadline(),
+            None => None,
+        },
+    ]
+    .into_iter()
+    .flatten()
+    .min();
     activity::earliest(
         activity::earliest(
             activity::earliest(
-                activity::earliest(activity::earliest(remembered, inbox), sheet),
+                activity::earliest(activity::earliest(activity::earliest(remembered, inbox), sheet), live_lists),
                 pages.team.next_deadline(),
             ),
             pages.limit_settings.next_deadline(),
@@ -2163,7 +2218,7 @@ fn went(
     if (returned
         || milestones_project(&address).is_none()
         || milestones_project(&address) != milestones_project(&pages.address))
-        && let Some(reads) = pages.milestones.take()
+        && let Some(mut reads) = pages.milestones.take()
     {
         reads.leave(out);
     }
@@ -2428,10 +2483,10 @@ fn went(
             pages.next = pages.next.max(inbox.leave(out));
         }
         if !keep_work_lists {
-            if let Some(chats) = pages.chats.take() {
+            if let Some(mut chats) = pages.chats.take() {
                 pages.next = pages.next.max(chats.leave(out));
             }
-            if let Some(goals) = pages.goals.take() {
+            if let Some(mut goals) = pages.goals.take() {
                 pages.next = pages.next.max(goals.leave(out));
             }
         }
@@ -2680,6 +2735,11 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
     {
         return true;
     }
+    if let Some(chats) = &mut pages.chats
+        && chats.told(told.clone(), client, &pages.address, out)
+    {
+        return true;
+    }
     if let Some(task) = &mut pages.task {
         let sheet = match &pages.confirm {
             Some(open) => open.object == jig_client::contract::ObjectKey::Task(task.number),
@@ -2689,12 +2749,6 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
             pages.needs.say(toasted, env.now);
         }
         return task_told(task, &mut pages.inbox, env, client, told, out);
-    }
-    if pages.chat.is_some()
-        && let Some(chats) = &mut pages.chats
-        && chats.told(told.clone(), client, &pages.address, out)
-    {
-        return true;
     }
     if let Some(chat) = &mut pages.chat {
         let moved = match &told {
@@ -2744,20 +2798,10 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
     {
         return true;
     }
-    if let Some(chats) = &mut pages.chats {
-        if !chats.told(told.clone(), client, &pages.address, out) {
-            return match &mut pages.inbox {
-                Some(inbox) => inbox.told(client, env.now, told, &env.limits, out),
-                None => false,
-            };
-        }
-    } else if !match &mut pages.inbox {
+    match &mut pages.inbox {
         Some(inbox) => inbox.told(client, env.now, told, &env.limits, out),
         None => false,
-    } {
-        return false;
     }
-    true
 }
 
 /// A waiting chat reads its subtree's questions in the terminal alone (client/pages/README.md).

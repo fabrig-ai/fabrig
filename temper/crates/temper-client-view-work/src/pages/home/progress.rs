@@ -138,7 +138,7 @@ fn piece_headline(w: &Words, root: &Domain, row: &ProgressPiece) -> Option<Box<[
         Item::Goal(task) => {
             let page = root.pages().goals()?;
             let held = page.live(root.client())?;
-            let line = goals::goal(held.rows.as_slice(), &[], task)?;
+            let line = goals::goal(held.as_slice(), &[], task)?;
             Some(work::goal_headline(root, w, line))
         }
         Item::Milestone(task) => {

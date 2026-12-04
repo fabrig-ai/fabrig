@@ -2830,7 +2830,6 @@ fn home_domain(name: &str) -> Domain {
                                 .expect("Goals source")
                                 .live(source.client())
                                 .expect("live goals")
-                                .rows
                                 .clone();
                         }
                         c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false }))
@@ -3378,7 +3377,7 @@ fn home_inbox(name: &str, project: Option<u32>, goals_source: Option<&Domain>, c
                 let page = source.pages().goals().expect("Goals source");
                 let live = page.live(source.client()).expect("live goals");
                 let mut goals = List::uncapped();
-                for line in live.rows.iter().chain(page.ended()) {
+                for line in live.iter().chain(page.ended()) {
                     if page.needs_person(line.chip.task) {
                         goals.push(line.chip.task).expect("goal selection");
                     }

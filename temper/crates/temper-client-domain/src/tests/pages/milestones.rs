@@ -6,6 +6,7 @@
 use super::{
     fixtures as f,
     goals::{line, me as goals_me},
+    live_lists,
 };
 use crate::{
     Address, GoalsFilter, WorkFilter,
@@ -15,7 +16,7 @@ use crate::{
     },
 };
 use jig_client::{Down, Readable, Readout, Told, Up, Watchable, contract as c};
-use skein_lib::{List, Queue, Token, Wall};
+use skein_lib::{Duration, List, Queue, Token, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 const PROJECT: u32 = f::PROJECT;
@@ -145,6 +146,7 @@ struct Harness {
     root: crate::Domain,
     limits: crate::Limits,
     out: Queue<crate::Request>,
+    now: skein_lib::Time,
 }
 impl Harness {
     fn new(me: c::Me) -> Self {
@@ -154,7 +156,7 @@ impl Harness {
         let limits = limits();
         let mut root = crate::unlinked(&limits, f::SEED);
         let watch = f::start(&mut root, List::with_capacity(0));
-        let mut h = Self { root, limits, out: Queue::uncapped() };
+        let mut h = Self { root, limits, out: Queue::uncapped(), now: skein_lib::Time::ZERO };
         if let Some(address) = address {
             h.went(address);
         }
@@ -168,6 +170,7 @@ impl Harness {
     fn event(&mut self, event: crate::Event) {
         let mut env = f::env(&self.limits);
         env.wall = WALL;
+        env.now = self.now;
         crate::step(&mut self.root, &env, event, &mut self.out);
     }
     fn went(&mut self, address: Address) {
@@ -1119,4 +1122,64 @@ fn undrawn_milestones_keep_their_parts_only_while_listed() {
     h.live(listed, &many[1..16]);
     h.live(listed, &many[..16]);
     assert!(h.reads().milestone(M).unwrap().totals.is_none(), "leaving the list drops even undrawn parts");
+}
+
+#[test]
+fn a_cut_milestone_list_selects_after_the_walk_and_releases_it_on_a_project_move() {
+    const OTHER_PROJECT: u32 = PROJECT + 1;
+    let mut identity = me();
+    let first = identity.projects.get(0).unwrap().clone();
+    let mut other = first.clone();
+    other.project = OTHER_PROJECT;
+    identity.projects = List::from_boxed(Box::new([first, other]));
+    let mut h = Harness::new(identity);
+    h.down();
+    let opened = h.open();
+    let listed = watch(&opened, Some(LABEL), None, WINDOW);
+    h.answer(ended_read(&opened, Some(LABEL), None), page(&[], false));
+    let query = milestones::query(&me(), PROJECT).unwrap();
+    let lines: Vec<_> = (0..17).map(|i| line(M + i, Wall::from_nanos(i))).collect();
+    let child = line(M + 200, WALL);
+    let tail = row_part(lines[16].clone(), core::slice::from_ref(&child), 0);
+    h.event(crate::Event::Client {
+        event: jig_client::Event::Up {
+            up: Up::Watched { watch: listed, event: c::WatchEvent::Delivered(live_lists::cut(&lines[..2], 8, 0)) },
+        },
+    });
+    assert!(!h.reads().known(h.root.client()));
+    assert!(h.reads().drawn().is_empty(), "the head does not decide the milestone cards");
+    for (phase, after, continuation, rows) in [
+        (c::PhaseClass::Working, None, Some(live_lists::cursor()), &lines[..2]),
+        (c::PhaseClass::Working, Some(live_lists::cursor()), None, &lines[2..16]),
+        (c::PhaseClass::Waiting, None, None, core::slice::from_ref(&tail)),
+        (c::PhaseClass::Held, None, None, &[]),
+        (c::PhaseClass::Closing, None, None, &[]),
+    ] {
+        let reads: Vec<_> = h.down().into_iter().filter_map(live_lists::task_read).collect();
+        let read = live_lists::live_read(&reads, &query, phase, after.as_ref());
+        h.answer(read, Readout::Jig(c::ReadResult::Value(live_lists::page(rows, continuation))));
+    }
+    assert!(h.reads().known(h.root.client()));
+    assert_eq!(h.reads().lines()[..16], lines[..16]);
+    assert_eq!(h.reads().lines().last(), Some(&tail));
+    assert_eq!(h.reads().drawn().len(), 16);
+    assert!(h.reads().milestone(M).is_none());
+    assert_eq!(h.reads().drawn()[0].task, tail.chip.task, "newest activity is beyond the held head");
+    assert_eq!(h.reads().of(&child, h.root.pages().goals().unwrap()), Some(tail.chip.task));
+
+    h.now = h.now.saturating_add(Duration::from_secs(2));
+    h.event(crate::Event::Client {
+        event: jig_client::Event::Up {
+            up: Up::Watched { watch: listed, event: c::WatchEvent::Delivered(live_lists::cut(&lines[..2], 9, 0)) },
+        },
+    });
+    let reads: Vec<_> = h.down().into_iter().filter_map(live_lists::task_read).collect();
+    let stale = live_lists::live_read(&reads, &query, c::PhaseClass::Working, None);
+    let before = h.reads().live;
+    h.went(Address::Work { project: OTHER_PROJECT, filter: WorkFilter::All });
+    assert!(h.down().contains(&Down::Close { watch: listed }));
+    assert_ne!(h.reads().live, before);
+    h.answer(stale, Readout::Jig(c::ReadResult::Value(live_lists::page(&lines[..2], Some(live_lists::cursor())))));
+    assert!(h.down().into_iter().find_map(live_lists::task_read).is_none());
+    assert!(h.reads().lines().is_empty(), "a released page cannot populate the next project");
 }

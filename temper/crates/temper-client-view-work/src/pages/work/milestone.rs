@@ -135,7 +135,7 @@ fn held_goal(root: &Domain, task: u64) -> Option<&c::TaskLine> {
     if let Some(goals) = root.pages().goals()
         && let Some(live) = goals.live(root.client())
     {
-        for line in &live.rows {
+        for line in live {
             if line.chip.task == task && line.chip.phase != c::Phase::Ended {
                 return Some(line);
             }

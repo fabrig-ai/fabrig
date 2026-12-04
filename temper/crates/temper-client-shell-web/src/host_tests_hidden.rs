@@ -117,7 +117,7 @@ fn hidden_project(path: &[u8], assert_need: impl Fn(&skein_ui::Tree, bool)) {
     quiet(&mut host, jig_delivery(goal, &tasks(Some(AFTER)), 2));
     let goals = host.root.pages().goals().expect("page has goals");
     let live = goals.live(host.root.client()).expect("live goal watch");
-    assert!(matches!(live.rows.as_slice(), [row] if row.chip.title.bytes() == AFTER), "the goal update was taken");
+    assert!(matches!(live.as_slice(), [row] if row.chip.title.bytes() == AFTER), "the goal update was taken");
     assert!(!host.draws_turn(), "a goal delivery does not draw while hidden");
     assert_eq!(host.tree().nodes(), before);
 

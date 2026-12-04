@@ -1,7 +1,7 @@
 //! The live project census (temper/docs/design/client/pages/tasks.md, 1 and 2).
 use super::{
     Request, handle,
-    live_tasks::{LiveRead, Progress, Received, collect},
+    live_tasks::{LiveRead, Progress, Received, Window, collect},
     read, unwatch,
 };
 use crate::Limits;
@@ -99,6 +99,10 @@ pub struct RowClock {
 }
 
 impl RowClock {
+    pub(super) const fn new(wall: Wall, now: Time) -> Self {
+        Self { wall, now }
+    }
+
     #[must_use]
     pub const fn wall_at(self, now: Time) -> Wall {
         Wall::from_nanos(self.wall.as_nanos().saturating_add(now.saturating_since(self.now).as_nanos()))
@@ -138,12 +142,6 @@ pub struct Tasks {
     references: references::References,
     live: LiveRead,
     unavailable: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Window {
-    more: bool,
-    digest: [u8; 32],
 }
 
 #[derive(Debug)]
@@ -405,7 +403,7 @@ impl Tasks {
     ) -> bool {
         self.online = client.link().state == Link::Live;
         self.now = env.now;
-        let clock = RowClock { wall: env.wall, now: env.now };
+        let clock = RowClock::new(env.wall, env.now);
         match told {
             Told::Changed { handle } if Some(*handle) == self.summary_watch => {
                 if let Some(document) = client.document(*handle)
@@ -483,7 +481,7 @@ impl Tasks {
     }
 
     fn accept_window(&mut self, window: &c::Tasks, clock: RowClock, next: &mut u64, out: &mut Queue<Request>) {
-        let seen = Window { more: window.more, digest: skein_lib::state_digest(&window.rows) };
+        let seen = Window::of(window);
         if self.window == Some(seen) {
             return;
         }
