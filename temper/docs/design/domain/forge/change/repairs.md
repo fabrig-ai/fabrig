@@ -2,6 +2,13 @@
 
 ## 1. Repairs
 
+A refused close check leads to a repair by the goal, not a repair step
+of the close change. The change holds and tells the goal as
+`repairs-releases.md`, 1 says. The goal can make new work while its
+closer lives (`../branches-closer.md`, 1); a piece of work repairing a
+close reports that reason alongside CI, gate, semantic, review and
+landing repairs (`../../../client/forge/parts.md`, 4).
+
 - **A handed change's repairs are its copy's** while its copy's holder
   lives (`../../copies/offers.md`, 5): where a red CI blamed on it or a
   counted review asking for changes would start a repair below, it is

@@ -159,7 +159,11 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   record's `held_since`; `forge_held`, a change the forge holds, by its
   cause and its hold's `since`; `failed`, a goal ended failed, `at` its
   ending, none where the milestone's totals count one its part didn't
-  read; `repairing`, a change repairing, by its reason; `reds`, the reds
+  read; `repairing`, a change repairing, by its reason; `close_repairing`,
+  the close-check reason for `repairing`, with `refusal: option CloseFailures`
+  (`../../domain/forge/change/repairs-releases.md`, 1), `none` as the
+  piece prepares to check again. An older stored refusal with no names
+  uses a present refusal with no names or omissions; `reds`, the reds
   after landing owed. Times are nanoseconds since the epoch. These
   fields and the new kind change the client wire's layout, its version
   frozen (`../../protocol/wires.md`, 9).
@@ -236,13 +240,32 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     the piece held, or `forge_held`, a change the forge holds, its cause
     standing for its task's own hold; `failed`, the goal ended failed, or
     one of the milestone's goals; `repairing`, a change of the piece in
-    its repairing step (`../../domain/forge/change/repairs.md`, 1); and
+    its repairing step or a goal of the piece repairing its close check
+    (`../../domain/forge/change/repairs.md`, 1); and
     `reds`, the uncleared reds after landing blamed on the goal or the
     milestone, counted as a milestone's totals count its `reds`
     (`../../domain/red-findings.md`, section 10), none on a change's. A
-    gate's refusal is no failure: its change repairs or holds, and says
-    so. *Waits on you* comes before these facts: it is the reader's, the
+    gate's or a close check's refusal is no failure: its change or goal
+    repairs or holds, and says so. *Waits on you* comes before these facts: it is the reader's, the
     client joining it from the needs it holds (5), never the part;
+  - *a close check:* a live goal can repair its closer's refused close
+    (`../../domain/forge/branches-closer.md`, 1). Stand `close_repairing`
+    in place of both the forge hold and the same close task's own hold
+    for that piece, from the refusal until a fresh close job is admitted.
+    While the refusal stands at the goal branch tip it judged and the
+    close hold is still in force, give the names it kept. On release or
+    confirmed movement of that branch, the old verdict is not current;
+    show preparation for another check without its names, including
+    any wait for the goal's new work and the start of a superseding
+    attempt before it admits its job. A fresh hold after checking the
+    pins again is current at those pins. A missing or older observation
+    cannot invalidate a refusal; use the forge's accepted observations,
+    including a move outside its writer, not a notification alone.
+    A goal's own hold takes precedence over its close. A close itself
+    remains held, not repairing, for an ended goal or where its
+    escalation was rejected or awaits judgement outside that goal's
+    subtree (jig's `domain/engine/peers.md`, 5.2). Other holds of the
+    piece keep their place. None of this changes a task's phase;
   - *within a fact,* the oldest: the hold begun first, either kind; the
     failed goal ended first among the ended goals the milestone's part
     reads (3), `at` none where its totals count a failed goal none of
@@ -269,7 +292,11 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   marks; the root sends `parts::Up::Marked` naming a change, its goal,
   that goal's milestone and its chat, as the changes' rows name them
   (`records.md`, *A project's changes*), wherever the forge saves the
-  change into or out of its held or repairing step, and a goal too wherever a finding's
+  change into or out of its held or repairing step. The close-check
+   fact is also marked on release, when the branch is known to have
+   moved, and when its closer takes a different close step or the
+   next check starts, even if the closer's `closing` does not change.
+   Mark a goal too wherever a finding's
   blame names it, as it names M. A need's part by its task's line: an
   ancestor's words amended show at the row's next mark, as a member
   renamed shows in the changes' rows (`records.md`, *A project's
