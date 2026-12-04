@@ -8,7 +8,7 @@ use skein_lib::{List, Reader, Wall};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{
     self as wire,
-    v1::{Attention, ChangePart, ChatPart, GoalPart, MilestoneTotals, NeedPart},
+    v1::{Attention, ChangePart, ChatPart, GoalPart, MilestoneLiveGoals, MilestoneTotals, NeedPart},
 };
 
 #[must_use]
@@ -70,6 +70,7 @@ pub struct MilestoneRow {
     pub goals: List<(c::TaskLine, Option<Box<[u8]>>)>,
     pub more: u32,
     pub attention: Option<Attention>,
+    pub live_goals: Option<MilestoneLiveGoals>,
 }
 
 #[must_use]
@@ -94,6 +95,7 @@ pub fn milestone(line: &c::TaskLine, limits: &link::Limits) -> Option<MilestoneR
         goals,
         more,
         attention: part.attention,
+        live_goals: part.live_goals,
     })
 }
 

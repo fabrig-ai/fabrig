@@ -86,6 +86,7 @@ fn milestone_row(task: u64, goals: &[c::TaskLine], attention: Option<w::Attentio
         goals: rows,
         more: 0,
         attention,
+        live_goals: None,
     };
     line.parts = list(&[part(record.encode(&w::CEILINGS).expect("milestone part"))]);
     line

@@ -49,10 +49,24 @@ fn in_milestone(mut line: c::TaskLine, task: u64) -> c::TaskLine {
     line.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part(None, Some(task))]));
     line
 }
-fn row_part(mut line: c::TaskLine, goals: &[c::TaskLine], more: u32) -> c::TaskLine {
+fn row_part(line: c::TaskLine, goals: &[c::TaskLine], more: u32) -> c::TaskLine {
+    row_part_with_live_goals(line, goals, more, None)
+}
+fn row_part_with_live_goals(
+    mut line: c::TaskLine,
+    goals: &[c::TaskLine],
+    more: u32,
+    live_goals: Option<w::MilestoneLiveGoals>,
+) -> c::TaskLine {
     let goals: Vec<_> = goals.iter().cloned().map(|line| (line, Some(b"Part report headline.".as_slice()))).collect();
-    line.parts =
-        List::from_boxed(Box::new([temper_fixtures::milestones::part(Some(WALL), totals(2, 0, 17), &goals, more)]));
+    line.parts = List::from_boxed(Box::new([temper_fixtures::milestones::part_with_facts(
+        Some(WALL),
+        totals(2, 0, 17),
+        &goals,
+        more,
+        None,
+        live_goals,
+    )]));
     line
 }
 fn no_drawn_reads(down: &[Down]) {
@@ -367,10 +381,12 @@ fn drawn_milestones_take_their_facts_totals_and_sixteen_goals_only_from_the_row(
     assert!(drawn.facts.is_none());
     assert!(drawn.totals.is_none());
     assert!(drawn.goals.is_empty());
+    assert_eq!(drawn.live_goals, None);
     let mut goals: Vec<_> = (1..=16).rev().map(|task| line(task, Wall::from_nanos(task))).collect();
     goals[0] = done(16);
     goals[1] = done(15);
-    let own = row_part(own, &goals, 3);
+    let live_goals = Some(w::MilestoneLiveGoals::Landing);
+    let own = row_part_with_live_goals(own, &goals, 3, live_goals.clone());
     h.live(listed, core::slice::from_ref(&own));
     no_drawn_reads(&h.down());
     let drawn = h.reads().milestone(M).unwrap();
@@ -379,6 +395,7 @@ fn drawn_milestones_take_their_facts_totals_and_sixteen_goals_only_from_the_row(
     assert_eq!(drawn.facts.as_ref().unwrap().name.as_ref(), own.chip.title.bytes());
     assert_eq!(drawn.totals.as_ref().unwrap().done, 2);
     assert_eq!(drawn.more, 3);
+    assert_eq!(drawn.live_goals, live_goals);
     assert_eq!(drawn.goals.iter().map(|goal| goal.chip.task).collect::<Vec<_>>(), (1..=16).collect::<Vec<_>>());
     assert_eq!(drawn.headline(16), Some(b"Part report headline.".as_slice()));
     // A delivery can lose its part, and never reads a replacement.
@@ -389,6 +406,7 @@ fn drawn_milestones_take_their_facts_totals_and_sixteen_goals_only_from_the_row(
     let drawn = h.reads().milestone(M).unwrap();
     assert_eq!(drawn.totals.as_ref().unwrap().done, 2);
     assert_eq!(drawn.more, 3);
+    assert_eq!(drawn.live_goals, live_goals);
     assert_eq!(drawn.goals.len(), 16);
     assert_eq!(drawn.headline(16), Some(b"Part report headline.".as_slice()));
     assert_eq!(drawn.facts.as_ref().unwrap().whole, Some(WALL));

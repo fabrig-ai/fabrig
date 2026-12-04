@@ -80,6 +80,7 @@ pub fn milestone(
     value: &MilestoneTotals,
     goals: &[(TaskLine, Option<Box<[u8]>>)],
     attention: Option<w::Attention>,
+    live_goals: Option<w::MilestoneLiveGoals>,
 ) -> Option<Box<[u8]>> {
     let limits = &w::CEILINGS;
     let total = value.done.checked_add(value.failed)?.checked_add(value.closed)?.checked_add(value.live)?;
@@ -88,7 +89,8 @@ pub fn milestone(
         Some(at) => Some(at.as_nanos()),
         None => None,
     };
-    let mut record = w::MilestonePart { whole, totals: totals(value), goals: kept.clone(), more: total, attention };
+    let mut record =
+        w::MilestonePart { whole, totals: totals(value), goals: kept.clone(), more: total, attention, live_goals };
     for (line, headline) in goals {
         if kept.len() == 16 {
             break;
@@ -101,6 +103,7 @@ pub fn milestone(
             goals: kept.clone(),
             more: total.saturating_sub(kept.len()),
             attention: record.attention.clone(),
+            live_goals: record.live_goals.clone(),
         };
         if candidate.measure(limits).ok()? > wire::MILESTONE_PART_BYTES {
             break;

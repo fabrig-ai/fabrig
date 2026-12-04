@@ -301,6 +301,15 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     out.push(Request::Save { record: Stored::Closer(row), release: None, read_afresh: None });
     if d.goal_closing(goal) != closing {
         out.push(Request::PartMarked { task: goal });
+        // The closer's requester lineage comes from jig while the tasks are live.
+        if let Some(context) = d.procedure_context(task)
+            && let Some(requester) = context.lineage.first()
+            && requester.task == goal
+            && let Some(parent) = context.lineage.get(1)
+            && jig_domain_core_vocabulary::tasks::gathering::executor(parent.executor)
+        {
+            out.push(Request::PartMarked { task: parent.task });
+        }
     }
     crate::waits::changed(d, task);
 }
