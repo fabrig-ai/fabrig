@@ -583,21 +583,37 @@ fn land_method(
     way_path: &[u8],
     files: &[(&[u8], &[u8])],
 ) -> forge_top::DotTemperRevision {
-    let old = revision(world).number;
     let task = delegate_change(world, goal, call, b"Update the repository's ways");
     let row = live_task(world, task);
     assert_eq!((row.work, &row.recipe), (0, &None));
+    let revision = land_method_change(world, task, way_path, files, None);
+    assert!(change_row(world, task).way_policy.is_none());
+    revision
+}
+
+fn land_method_change(
+    world: &mut World,
+    task: u64,
+    way_path: &[u8],
+    files: &[(&[u8], &[u8])],
+    project_review: Option<&[u8]>,
+) -> forge_top::DotTemperRevision {
+    let old = revision(world).number;
     let producer = producer_for(world, task);
     let at = world.assigned.len();
     let reads = world.forge_reads.as_ref().expect("forge reads").len();
     let writes = world.writes.len();
     let head = produce(world, task, &producer, files, raw::Check::Passed);
     let floor = floor_words(world);
-    let reviewer = reviewer(world, task, at, &floor);
+    let floor_run = reviewer(world, task, at, &floor);
     let row = change_row(world, task);
-    assert!(row.way_policy.is_none());
-    assert_eq!(row.change.gates.iter().map(|gate| gate.number).collect::<Vec<_>>(), [1]);
-    approve(world, &reviewer);
+    assert_eq!(row.change.gates.len(), 1 + usize::from(project_review.is_some()));
+    assert_eq!(row.change.gates[0].number, 1);
+    approve(world, &floor_run);
+    if let Some(words) = project_review {
+        let local = reviewer(world, task, at + 1, words);
+        approve(world, &local);
+    }
     world.approve_temper_dir(task);
     landed(world, task);
     let head = translate::commit(head);

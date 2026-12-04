@@ -494,16 +494,26 @@ fn a_standing_role_uses_the_project_defaults_without_setting_values() {
     ] {
         role_refused(&mut world, &role, call, one_change(flags), member);
     }
-    for (call, tool, way) in [
-        (96, goal_tool(None, false), b"deliver".as_slice()),
-        (97, one_change(ChangeCall::words(b"Read the project".as_slice().into(), None)), b"deliver"),
-    ] {
+    for (call, tool) in
+        [(96, goal_tool(None, false)), (97, one_change(ChangeCall::words(b"Read the project".as_slice().into(), None)))]
+    {
         let task = delegated(&mut world, &role, call, tool);
-        assert_eq!(live_task(&world, task).requester, tasks::Party::Task(role.task));
-        assert_eq!(live_task(&world, task).work, task);
-        assert_eq!(test_access::core(world.root.test_engine()).work(task).unwrap().name.as_ref(), way);
+        assert_role_work(&world, role.task, task, b"deliver");
     }
     world.oracle_settle();
+}
+
+pub(in crate::forge_routes) fn plain_chat(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
+    use jig_domain_contract::ops::{Batch, Op};
+
+    let chat = world.chat(PROJECT, words);
+    let Some(Op::Create { batch: Batch::People(mut batch) }) = chat.ops.into_boxed().into_iter().next() else {
+        panic!("chat creation fixture")
+    };
+    let charter = test_access::core(world.root.test_engine()).charter_named(b"chat").expect("stock chat");
+    batch[0].executor = people::TaskExecutor::Agent { charter };
+    let ask = jig_domain_people::PartyIntent::one(chat.scope, Op::Create { batch: Batch::People(batch) });
+    assigned_chat(world, key, ask)
 }
 
 pub(in crate::forge_routes) fn role(world: &mut World) -> engine::Assignment {
@@ -511,7 +521,8 @@ pub(in crate::forge_routes) fn role(world: &mut World) -> engine::Assignment {
 }
 
 fn role_with(world: &mut World, key: u8, budget: u64, words: &[u8]) -> engine::Assignment {
-    assigned_chat(world, key, world.standing(PROJECT, 1, budget, words))
+    let charter = test_access::core(world.root.test_engine()).charter_named(b"standing-role").expect("stock role");
+    assigned_chat(world, key, world.standing(PROJECT, charter, budget, words))
 }
 
 fn role_refused(world: &mut World, role: &engine::Assignment, call: u64, tool: Tool, words: &[u8]) {
@@ -679,6 +690,7 @@ contract = 'change'
             ..change(None)
         }),
     );
+    assert_role_work(&world, role.task, task, b"fast");
     let parameters = &live_task(&world, task).spec.parameters;
     let recorded = temper_protocol_temper_dir::read_change(bytes_parameter(parameters, forge_top::WAY_CHANGE)).unwrap();
     assert!(recorded.landing.ci);
@@ -692,14 +704,14 @@ contract = 'change'
 }
 
 #[test]
-fn a_qualified_role_can_name_stock_without_changing_unnamed_calls() {
+fn a_qualified_roles_named_and_unnamed_changes_both_keep_stock_recipes() {
     let mut world = world();
     worker(&mut world);
-    let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: change\n");
+    let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: change\nMay set: producer, questions, llm\n");
     let stock = delegated(&mut world, &role, 91, role_change(named_way(b"change")));
     assert_role_work(&world, role.task, stock, b"change");
     let producer = test_access::core(world.root.test_engine()).charter_named(b"reviewer").unwrap();
-    let legacy = delegated(
+    let default = delegated(
         &mut world,
         &role,
         92,
@@ -710,11 +722,12 @@ fn a_qualified_role_can_name_stock_without_changing_unnamed_calls() {
             ..change(None)
         }),
     );
-    assert!(test_access::core(world.root.test_engine()).work(legacy).is_none());
-    let row = live_task(&world, legacy);
-    no_parameter(&row.spec.parameters, forge_top::WAY_CHANGE);
-    assert_eq!(bytes_parameter(&row.spec.parameters, 11), format!("{producer};;0.0").as_bytes());
-    assert_eq!(questions::row(&world, legacy).questions.route, temper_engine_domain_forge_change::Route::Up);
+    assert_role_work(&world, role.task, default, b"change");
+    let parameters = &live_task(&world, default).spec.parameters;
+    let recorded = temper_protocol_temper_dir::read_change(bytes_parameter(parameters, forge_top::WAY_CHANGE)).unwrap();
+    assert_eq!(recorded.producer.unwrap().name.as_ref(), b"reviewer");
+    assert_eq!(bytes_parameter(parameters, 11), b";;0.0");
+    assert_eq!(questions::row(&world, default).questions.route, temper_engine_domain_forge_change::Route::Up);
     world.oracle_settle();
 }
 
@@ -750,16 +763,16 @@ fn llm_choice(model: u8) -> tasks::LlmChoice {
 }
 
 #[test]
-fn recipe_names_are_refused_outside_a_work() {
+fn a_roles_kept_tools_refuse_recipes_and_start_its_default_way() {
     let mut world = world();
     worker(&mut world);
     let role = role(&mut world);
-    refused_tool(&mut world, &role, 91, one_change(change(Some(b"change"))), b"no work with a way");
-    refused_tool(&mut world, &role, 92, goal_tool(Some(b"goal"), false), b"no work with a way");
+    let refusal = b"recipe: a standing role is in no work; omit recipe and use way";
+    role_refused(&mut world, &role, 91, one_change(change(Some(b"change"))), refusal);
+    role_refused(&mut world, &role, 92, goal_tool(Some(b"goal"), false), refusal);
     for (call, tool) in [(93, goal_tool(None, false)), (94, one_change(change(None)))] {
         let task = delegated(&mut world, &role, call, tool);
-        assert_eq!(live_task(&world, task).requester, tasks::Party::Task(role.task));
-        assert!(test_access::core(world.root.test_engine()).work(task).is_none());
+        assert_role_work(&world, role.task, task, b"change");
     }
     world.oracle_settle();
 }

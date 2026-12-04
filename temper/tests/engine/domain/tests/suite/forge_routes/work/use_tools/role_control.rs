@@ -5,10 +5,12 @@ use temper_engine_domain_translate::CHANGE_CODE;
 use temper_engine_domain_world::fixtures::{report_delegate, task_amendment};
 
 const FORGE_CONNECTOR: u16 = 1;
+const IMPLEMENTER: u32 = 2;
 const PROJECTS_WITHOUT_WAYS: [fn() -> World; 2] = [read_only_stock, no_home];
 
 fn leaf() -> engine::Delegate {
     let mut member = report_delegate(b"Read the examples", Box::new([]));
+    member.executor = tasks::Executor::Agent { charter: IMPLEMENTER };
     member.authority.tools = tasks::Tools(0);
     member
 }
@@ -75,12 +77,23 @@ fn propose(action: engine::ProposedAction) -> Tool {
     Tool::Propose { action, reason: b"Please decide".as_slice().into(), as_holder: false }
 }
 
-fn refuse_batch(world: &mut World, role: &engine::Assignment, call: u64, batch: Box<[engine::Delegate]>, ways: &str) {
-    let words = format!(
-        "task 2 would be work, which starts in a way; Project 1 offers {ways}; a standing role starts work with start"
-    );
-    refused_tool(world, role, call, raw(batch.clone()), words.as_bytes());
-    refused_tool(world, role, call + 1, propose(engine::ProposedAction::Batch(batch)), words.as_bytes());
+fn refuse_batch(
+    world: &mut World,
+    role: &engine::Assignment,
+    call: u64,
+    batch: Box<[engine::Delegate]>,
+    ways: &str,
+    grant: &str,
+) {
+    for (number, name, tool) in
+        [(call, "delegate", raw(batch.clone())), (call + 1, "propose", propose(engine::ProposedAction::Batch(batch)))]
+    {
+        let words = format!(
+            "{name}: task 2 would be work, which starts in a way; Project 1 offers {ways}; a standing role starts work with start; {grant}"
+        );
+        refused_tool(world, role, number, tool, words.as_bytes());
+        assert_eq!(world.call_errors.last().expect("raw work refused").text.as_ref(), words.as_bytes());
+    }
     assert!(live_task(world, role.task).proposal.is_none(), "the call made no proposal");
 }
 
@@ -112,15 +125,23 @@ fn a_role_with_ways_refuses_whole_raw_work_batches_but_makes_person_tasks_and_le
     assert!(!home.kinds.push, "read-only home");
     let revision = world.root.project_temper_revision(PROJECT).expect("read home revision");
     assert!(revision.files.iter().any(|file| file.path.as_ref() == WAY_FILE), "{:?}", revision.files);
-    let role = batch_role(&mut world);
+    worker(&mut world);
+    let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: deliver, give\n");
     assert_eq!(live_task(&world, role.task).flags.ended_by, tasks::EndedBy::Standing);
     let person = person_task(&world, &role);
     let mut delegating = leaf();
     delegating.authority.delegation =
-        tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
+        tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(IMPLEMENTER)]), tasks: 1, depth: 1 };
     for (call, member) in [(91, tracked()), (93, delegating), (95, raw_change())] {
         let batch = Box::new([person.clone(), member]);
-        refuse_batch(&mut world, &role, call, batch, "talk, give, grind, deliver, gather");
+        refuse_batch(
+            &mut world,
+            &role,
+            call,
+            batch,
+            "talk, give, grind, deliver, gather",
+            "granted ways: deliver, give",
+        );
     }
 
     let task = make_person_and_leaf(&mut world, &role, 97);
@@ -139,7 +160,14 @@ fn a_role_without_ways_refuses_raw_work_batches() {
         let person = person_task(&world, &role);
         for (call, member) in [(91, tracked()), (93, raw_change())] {
             let batch = Box::new([person.clone(), member]);
-            refuse_batch(&mut world, &role, call, batch, "change, goal, milestone");
+            refuse_batch(
+                &mut world,
+                &role,
+                call,
+                batch,
+                "change, goal, milestone",
+                "no grant; use the project's default way",
+            );
         }
         world.oracle_settle();
     }

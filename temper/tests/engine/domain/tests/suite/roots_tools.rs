@@ -1,9 +1,8 @@
 //! Prior builds' work tools at the root (temper/docs/design/domain/ways/roots.md, 3).
-use super::work::use_tools::{assert_role_work, assigned, delegated, refused_tool, role, worker};
-use super::{World, assigned_chat, engine, live_task, tasks, work};
+use super::work::use_tools::{assert_role_work, assigned, delegated, plain_chat, refused_tool, role, worker};
+use super::{World, engine, live_task, tasks, work};
 use engine::{ChangeCall, RoleWork, StartCall, Tool};
 
-const PROJECT: u32 = 1;
 const CHAT_ACT: u8 = 150;
 const GOAL_ACT: u8 = 151;
 const GOAL_BUDGET: u64 = 190_000; // Fund the coordinator and its delegated work in the box profile.
@@ -20,7 +19,7 @@ fn change(recipe: Option<&[u8]>) -> Tool {
 
 fn chat(world: &mut World) -> engine::Assignment {
     worker(world);
-    assigned_chat(world, CHAT_ACT, world.chat(PROJECT, WORDS))
+    plain_chat(world, CHAT_ACT, WORDS)
 }
 
 #[test]

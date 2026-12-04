@@ -2,7 +2,7 @@
 use super::{PROJECT, REPO, assert_taken, gallery_world};
 use crate::forge_routes::{
     Token, Until, World, assigned_chat, engine, goal_closes, light_rules::change_row, live_task, milestones, people,
-    raw, reviews::producer_for, tasks, ways,
+    raw, reviews::producer_for, tasks, ways, work::use_tools::assert_role_work,
 };
 use engine::{ChangeCall, RoleWork, Tool};
 use jig_domain_core::test_access;
@@ -58,8 +58,7 @@ fn the_triagers_granted_change_lands_by_hand_it_over() {
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change: {answer:?}") };
     let [member] = made.as_ref() else { panic!("one change: {made:?}") };
     let change = member.task;
-    assert_eq!(live_task(&world, change).requester, tasks::Party::Task(role.task));
-    assert_eq!(test_access::core(world.root.test_engine()).work(change).expect("change recipes").name.as_ref(), HAND);
+    assert_role_work(&world, role.task, change, HAND);
 
     let producer = producer_for(&mut world, change);
     let next = world.assigned.len();
@@ -172,10 +171,8 @@ fn a_stock_triager_starts_its_granted_ways_and_its_first_as_default() {
         );
         let engine::CallAnswer::Delegated(made) = answer else { panic!("start: {answer:?}") };
         let [member] = made.as_ref() else { panic!("one start: {made:?}") };
+        assert_role_work(&world, role.task, member.task, expected);
         let row = live_task(&world, member.task);
-        assert_eq!(row.requester, tasks::Party::Task(role.task));
-        assert_eq!(row.work, member.task);
-        assert_eq!(test_access::core(world.root.test_engine()).work(member.task).unwrap().name.as_ref(), expected);
         if expected == b"goal" {
             assert!(matches!(row.executor(), tasks::Executor::Agent { .. }));
         } else {
