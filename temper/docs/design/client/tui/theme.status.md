@@ -11,8 +11,6 @@
   still the TUI's own paint, apart from `tui-name`'s, as the request
   wants; the goal's designer's choice, 2026-12-02.
 
-- **Not yet:** 2, *Inline Markdown*: the themes do not bind `tui-strong`
-  and `tui-emphasis` to their runs [in flight: change 32883].
 - **Not yet:** *Its regions* and *Its tokens*: no `tui-header`, and no
   `tui-mark-cyan`, `tui-mark-blue` or `tui-mark-violet` [in flight:
   change 3431].
