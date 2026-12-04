@@ -79,6 +79,7 @@ mod fuzzy {
     mod walking;
     mod work_source;
     mod workload;
+    mod written;
 }
 
 mod added_deps;

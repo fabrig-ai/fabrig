@@ -802,7 +802,7 @@ fn recorded_change(world: &mut World, task: u64) -> forge_top::ChangeRow {
 const PERSON_BRANCH: &[u8] = b"docs/pushed";
 const SOURCE_WORDS: &[u8] = b"Fix the example\nCorrect the command in the example.";
 const SOURCE_BUDGET: u64 = 20_000;
-const SHIP: &[u8] = br"headline = 'Ship reviewed code'
+pub(super) const SHIP: &[u8] = br"headline = 'Ship reviewed code'
 start = 'publish'
 takes = ['diff']
 [tasks.publish]

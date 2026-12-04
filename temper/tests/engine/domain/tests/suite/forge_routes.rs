@@ -116,7 +116,7 @@ mod ways;
 #[path = "forge_routes/work.rs"]
 pub(super) mod work;
 pub(crate) use work::{seeded_copy_accepts, seeded_multiple_exits};
-mod written;
+pub(crate) mod written;
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;

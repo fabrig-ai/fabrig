@@ -42,6 +42,7 @@ pub(crate) fn gather(
 pub(in crate::route) struct HandedChange {
     pub repository: forge::Repository,
     pub input: OpenedInput,
+    pub title: Option<Box<[u8]>>,
 }
 
 /// Fill a root from its selected, resolved recipes. The door supplies the source,
@@ -76,7 +77,7 @@ fn handed_parameters(
     env: &Env<Limits>,
     recipe: &tasks::Recipe,
     words: &[u8],
-    HandedChange { repository, input }: HandedChange,
+    HandedChange { repository, input, title }: HandedChange,
 ) -> Result<Box<[tasks::Parameter]>, Refusal> {
     const BAD_SPEC: Refusal = Refusal::Core(super::people::Refusal::Limit { which: super::people::LimitKind::Spec });
     let text = work::change::change_text(&recipe.parameters, RECIPE_CHANGE).ok_or(BAD_SPEC)?;
@@ -94,7 +95,7 @@ fn handed_parameters(
     };
     let target = forge::routing::change_parameters(domain.config.forge_connector, repository.provider, base);
     let mut parameters = List::with_capacity(env.limits.tasks.parameters);
-    for parameter in work::change_parameters(target, words, recipe) {
+    for parameter in work::change_parameters(target, title.as_deref().unwrap_or(words), recipe) {
         parameters.push(parameter).or(Err(BAD_SPEC))?;
     }
     match input {

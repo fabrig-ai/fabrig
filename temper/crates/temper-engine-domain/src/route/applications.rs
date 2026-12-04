@@ -202,7 +202,7 @@ pub(super) fn admitted(
         Application::WriteWays(batch) => {
             return_unused(domain, carried);
             let admission = super::work::Admission { request, token, retention };
-            super::written::admitted(domain, env, decision, admission, person, *batch, facts.creating_offer.as_deref());
+            super::written::admitted(domain, env, decision, admission, person, *batch, &facts);
         }
         Application::AcceptOffer(call) => {
             let caller = domain.milestone_caller.take().expect("the accept has its original key");

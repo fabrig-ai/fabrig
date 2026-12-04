@@ -244,7 +244,9 @@ fn root_member(
     };
     let resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
     let handed = match from {
-        Some(source::Selected { repository, input: Some(input) }) => Some(members::HandedChange { repository, input }),
+        Some(source::Selected { repository, input: Some(input) }) => {
+            Some(members::HandedChange { repository, input, title: None })
+        }
         Some(source::Selected { input: None, .. }) => {
             // Do not admit a start that would hold a branch at a different commit than requested.
             return Err(words(b"starting a held branch from --from needs a pinned source"));
@@ -350,7 +352,7 @@ pub(super) fn delegate_exit_member(
     Ok(member)
 }
 
-fn resolution(
+pub(super) fn resolution(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
