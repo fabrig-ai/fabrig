@@ -122,7 +122,8 @@ key's first field after the family's tag:
   the rows the walks that end a task's history erase before its drop
   (9).
 - **`Write::DropHistory { task }`** drops the task's history log
-  (`Op::Drop`) and erases its `00 0a` row. A commit that drops a log
+  (`Op::Drop`) and erases its `00 0a` row, and the task's output places
+  go after it as orphans (`output.md`, 5). A commit that drops a log
   and puts one of its keys fails `Check(Capacity)`: a writer's fault.
   An erase of one of its keys in that commit (the ended record or
   summary the drop goes with, 9) erases the map's row where the map

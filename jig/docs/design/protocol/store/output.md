@@ -1,12 +1,15 @@
 # Task output logs
 
-2026-12-04. Where the output of the processes a task's jobs run is kept:
-a third log per task, beside its history and turns logs (`logs.md`),
-written as the engine keeps each chunk a worker sends, read a page at a
-time, and dropped with the turns (temper's hook-output draft, its parts
-4.3 and 5). What a process's output is, how it reaches the engine and
-how a client reads it are that draft's parts 3, 4.2 and 6; this document
-is the store's part.
+2026-12-04, revision 2. Where the output of the processes a task's jobs
+run is kept: a third log per task, beside its history and turns logs
+(`logs.md`), written as the engine keeps each chunk a worker sends, read
+a page at a time, and dropped with the turns (temper's hook-output
+draft, its parts 4.3 and 5). What a process's output is, how it reaches
+the engine and how a client reads it are that draft's parts 3, 4.2 and
+6; this document is the store's part. Revision 2 follows the draft as it
+landed: a chunk holds runs of both pipes, an end says the draft's
+endings and totals, a place holds what a task's processes are listed
+by, and places outlive the log until the task's record goes.
 
 - **The log** (1): skein-kv's log `2^63 + task`, its places a row per
   process.
@@ -15,9 +18,10 @@ is the store's part.
   process's output.
 - **Appended in the commit** (3): `Write::Output`, its record framed,
   appended and synced before the commit that moves its process's place.
-- **Read** (4): a task's processes, and a page of one process's records
-  from either end, from a cursor.
-- **Dropped** (5): with the turns, by `Write::DropTranscript`.
+- **Read** (4): a task's processes from its places alone, and a page of
+  one process's records from either end, from a cursor.
+- **Dropped** (5): the log with the turns, by `Write::DropTranscript`;
+  the places with the task's record, by `Write::DropHistory`.
 - **Generations, checkpoints, rehearsals** (6) and **layouts** (7): as
   every task log's.
 
@@ -37,25 +41,37 @@ is the store's part.
   rule, as every task log's (`logs.md`, 1). A task has an output log
   while that row is there.
 - **A place row per process,** the component's own, beside the logs'
-  others (`logs.md`, 1), in the component's family at its version, 3:
+  others (`logs.md`, 1), in the component's family at its version, 3.
+  It holds where the process's records lie and what a task's processes
+  are listed by, so a list reads the map alone, in the step that asks:
 
 ```
-# 00 0f <task> <attempt> <process>: a process's records in its task's output log
+# 00 0f <task> <attempt> <process>: a process of its task's output log
 versioned record OutputPlace {
-    first: u64     # the log offset of its begin record
-    end: u64       # the log offset just past its last record
-    length: u64    # its committed length: the output offset past its last chunk or gap
-    gaps: u64      # the output bytes its gaps left out
-    ended: bool    # its end record is kept
+    first: u64                 # the log offset of its begin record
+    end: u64                   # the log offset just past its last record
+    length: u64                # its committed length: the output offset past its last chunk or gap
+    gaps: u64                  # the output bytes its gaps left out
+    label: text 256            # its begin's label
+    started: u64               # its begin's time
+    ended: option OutputEnd    # its end's fields, once its end is kept
 }
+record OutputEnd { ending: OutputEnding ended: u64 read: u64 dropped: u64 }
+enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, deadline, cancelled }
+record OutputExited { code: u8 }
+record OutputSignalled { signal: u8 }
 ```
 
   The attempt is the task's attempt the process ran in, the process its
-  number within that attempt, each big-endian as the key writer spells
-  them, so a task's places sort by attempt, then process. The row is
-  added at the family's version: no other record of it changes, and a
-  build before it keeps `00 0f` rows as any key outside its ranges, as
-  the registry's `Order` was added (`layouts.md`, 3).
+  number within that attempt, from 1, each big-endian as the key writer
+  spells them, so a task's places sort by attempt, then process. The
+  end's declarations are the component's own copies of the core's (2),
+  which the vocabulary maps to one type: the component's family is
+  outside the registry, so its rows hold none of the core's records
+  (`layouts.md`, 1). The row is added at the family's version: no other
+  record of it changes, and a build before it keeps `00 0f` rows as any
+  key outside its ranges, as the registry's `Order` was added
+  (`layouts.md`, 3).
 - **The census** names `00 0f` `component.output-places`; the output
   log's extent counts under `component.logs` (`growth.md`, 1.3).
 
@@ -68,43 +84,49 @@ A record of the output log is one value of the core's family,
 # A record of a task's output log (protocol/store/output.md, 2).
 versioned record OutputRecord { attempt: u64 process: u32 at: u64 part: OutputPart }
 enum OutputPart { begin: OutputBegin, chunk: OutputChunk, gap: OutputGap, end: OutputEnd }
-# The process started: temper's label for it, and when, in wall milliseconds.
+# The process started: the application's label for it, and when, in wall milliseconds.
 record OutputBegin { label: text 256 started: u64 }
-# A run of bytes read from one of its pipes, in the order read.
-record OutputChunk { pipe: OutputPipe bytes: bytes 1048576 }
+# What the worker read since its last chunk, both pipes in the order read: `bytes` whole, and its runs in order, each a pipe and its length.
+record OutputChunk { bytes: bytes 1048576 runs: list 65536 OutputRun }
+record OutputRun { pipe: OutputPipe length: u32 }
 enum OutputPipe { stdout, stderr }
 # Output the worker left out, by its count of bytes.
 record OutputGap { bytes: u64 }
-# How the process ended, and when.
-record OutputEnd { ending: OutputEnding ended: u64 }
-enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, timed_out, unstarted }
+# How the process ended and when, and its totals: the bytes it printed and the bytes left out.
+record OutputEnd { ending: OutputEnding ended: u64 read: u64 dropped: u64 }
+enum OutputEnding { exited: OutputExited, signalled: OutputSignalled, deadline, cancelled }
 record OutputExited { code: u8 }
 record OutputSignalled { signal: u8 }
 ```
 
 - **A process's output is one stream:** both pipes' bytes in the order
-  the worker read them, each chunk marked with its pipe. `at` is an
-  offset in that stream: a chunk holds the bytes from `at`, a gap the
-  `bytes` from `at` that were not kept (past the head, before the tail,
-  or past the worker's room: the draft's parts 3 and 4.1), and both move the
-  stream on. A begin is at 0 and an end at the stream's length, so a
-  reader finds every gap stated and no byte twice.
+  the worker read them, each run marked with its pipe. `at` is an offset
+  in that stream: a chunk holds the bytes from `at`, its runs' lengths
+  adding up to its bytes'; a gap stands for the `bytes` from `at` the
+  worker left out (past the head, before the tail, or past its room:
+  the draft's parts 3.2 and 4.1). Both move the stream on. A begin is at
+  0 and an end at the stream's length, so a reader finds every gap
+  stated and no byte twice.
+- **A record per chunk,** as the worker sends it (the draft's part 4.3),
+  and a process's begin and end records of their own.
 - **Its order:** a process's begin first, then its chunks and gaps in
   stream order, then its end; a task's processes' records may lie
   between one another's, each process's in its own order.
 - **The core's vocabulary** names them as the codec does, a type per
   declaration (`jig_domain_core_vocabulary`): `OutputRecord { attempt,
-  process, at, part }`, `OutputPart` with `Begin(OutputBegin)`,
-  `Chunk(OutputChunk)`, `Gap(OutputGap)` and `End(OutputEnd)`,
-  `OutputBegin { label, started }`, `OutputChunk { pipe, bytes }`,
-  `OutputPipe`, `OutputGap { bytes }`, `OutputEnd { ending, ended }` and
-  `OutputEnding` with `Exited { code }`, `Signalled { signal }`,
-  `TimedOut` and `Unstarted`, mapped to the generated records by the
-  core's maps as `TurnRecord` is.
-- **Its ceilings:** a chunk at most 1,048,576 bytes, a label 256. A
-  record past skein-kv's `Limits::record` fails its commit
-  `Check(Encoding)`, as a history record does (`logs.md`, 3); the
-  worker's chunk bound lies under both (the draft's part 4.1).
+  process, at, part }`; `OutputPart` with `Begin(OutputBegin)`,
+  `Chunk(OutputChunk)`, `Gap(OutputGap)` and `End(OutputEnd)`;
+  `OutputBegin { label, started }`; `OutputChunk { bytes, runs }`;
+  `OutputRun { pipe, length }`; `OutputPipe`; `OutputGap { bytes }`;
+  `OutputEnd { ending, ended, read, dropped }`; and `OutputEnding` with
+  `Exited { code }`, `Signalled { signal }`, `Deadline` and
+  `Cancelled`. They are mapped to the generated records by the core's
+  maps as `TurnRecord` is, and `OutputEnd` by the component's maps too
+  (1).
+- **Its ceilings:** a chunk at most 1,048,576 bytes in at most 65,536
+  runs, a label 256. A record past skein-kv's `Limits::record` fails its
+  commit `Check(Encoding)`, as a history record does (`logs.md`, 3);
+  the worker's chunk bound lies under both (the draft's part 3.2).
 
 ## 3. Appended in the commit
 
@@ -134,17 +156,18 @@ pub enum CommitCheck {
   reading the row where it holds none, and puts the row once per process
   the commit writes, after its last record:
   - a begin makes the place: `first` and `end` its frame's, `length`
-    and `gaps` 0, not ended;
+    and `gaps` 0, its `label` and `started`, not ended;
   - a chunk moves `end` past its frame and `length` by its bytes;
   - a gap moves `end`, and `length` and `gaps` by its count;
-  - an end moves `end` and marks it ended.
+  - an end moves `end` and sets `ended` to its fields.
 - **Checked against the place,** a record out of order failing the
   commit `Check(Output)`, a writer's fault that stops the engine as any
   failed commit does: a begin of a process that has a place, or not at
   0; a chunk, gap or end of a process with no place or one ended, or at
-  another offset than its `length`; an empty chunk or a gap of 0. The
-  engine keeps only what lands at a process's committed length (the
-  draft's part 4.2), so it never writes one.
+  another offset than its `length`; a chunk with no bytes, a run of
+  length 0, or runs whose lengths don't add up to its bytes'; a gap of
+  0. The engine keeps only what lands at a process's committed length
+  (the draft's part 4.2), so it never writes one.
 - **Refused while switching:** an output record during a rehearsal or
   while an upgrade's switch is pending fails `Check(Switching)`, as a
   turn does (`commits.md`, section 1).
@@ -176,7 +199,8 @@ pub enum Event {
     Output { owner: Token, answer: OutputAnswer },
 }
 pub enum OutputAnswer {
-    Processes { processes: Box<[OutputProcess]>, next: Option<(u64, u32)> },
+    /// `gone`: the task's output log was dropped, its places kept (5).
+    Processes { processes: Box<[OutputProcess]>, next: Option<(u64, u32)>, gone: bool },
     Records { records: Box<[core::OutputRecord]>, next: Option<u64> },
     /// The task has no output log: none was written, or it was dropped.
     Gone,
@@ -188,29 +212,30 @@ pub enum OutputAnswer {
 pub struct OutputProcess {
     pub attempt: u64,
     pub process: u32,
-    pub begin: core::OutputBegin,
+    pub label: Box<str>,
+    pub started: u64,
     pub length: u64,
     pub gaps: u64,
     pub end: Option<core::OutputEnd>,
 }
 ```
 
-- **The extent first:** every read looks for the task's output extent
-  (1) before its places, so a task whose log was dropped answers `Gone`
-  while its places wait to be swept (5).
-- **Processes:** the task's place rows past `after`, at most `rows` of
-  them, each with its begin record, read at `first`, and its end record
-  where it has ended, the last record before `end`; `next` is the last
-  given, none past the task's last place.
-- **A page of records:** forwards from `first`, or from `after`, up to
-  `end`; backwards from `end`, or from `after`, down to `first`. The
-  records of the asked process are given, at most `rows` of them; other
-  processes' records between them are passed over. A page holds its
-  first record whole, and each next one while the bytes read, passed
-  over or given, are within `bytes`. `next` is, forwards, the end of the
-  last frame read, and backwards, its start; none at the process's
-  bounds. Each `ReadLog` asks for one record, as a turns log's reader
-  does (`logs.md`, 5).
+- **Processes, from the places alone:** the task's place rows past
+  `after`, at most `rows` of them, answered in the step that asks, as a
+  get is, reading no log; `next` is the last given, none past the task's
+  last place. `gone` says the task's places outlived its output log (5):
+  its processes are listed and their output is not read. A task with no
+  places answers none.
+- **A page of records:** the task's output extent first (1), so a
+  dropped log answers `Gone` whatever its places; then forwards from
+  `first`, or from `after`, up to `end`; or backwards from `end`, or from
+  `after`, down to `first`. The records of the asked process are given,
+  at most `rows` of them; other processes' records between them are
+  passed over. A page holds its first record whole, and each next one
+  while the bytes read, passed over or given, are within `bytes`.
+  `next` is, forwards, the end of the last frame read, and backwards,
+  its start; none at the process's bounds. Each `ReadLog` asks for one
+  record, as a turns log's reader does (`logs.md`, 5).
 - **Never past what is committed:** a place row and an extent are the
   map's, durable as the read is asked.
 - **Current bytes only:** each record passes the read edge, converted
@@ -220,19 +245,26 @@ pub struct OutputProcess {
 
 ## 5. Dropped
 
-- **With the turns:** `Write::DropTranscript { task }` drops the task's
-  output log (`Op::Drop`) with its turns log and any transcript file
-  (`logs.md`, 5): at the turns stage, `retention.turns_ms` after the
-  task ended (`retention.md`, 6.1), again harmlessly at the record
-  stage, and at a deleted project's task's erasure and a forgotten
-  task's remains (`growth.md`, 1.1; `retention.md`, 6.4), which drop
-  its transcript. No stage and no write of the core's is added.
-- **Its places are orphans** from that commit on, gone in the commits
-  that follow a bounded number each, as a turns log's attempts' rows
-  (`transcripts.md`, 5): the drop queues the task, each later commit
-  erases up to `Limits::orphan_erases` of its `00 0f` rows, and the open
-  queues again each task whose `00 0f` rows outlive its output extent.
-- **A read after the drop** answers `Gone` (4).
+- **The log with the turns:** `Write::DropTranscript { task }` drops
+  the task's output log (`Op::Drop`) with its turns log and any
+  transcript file (`logs.md`, 5): at the turns stage,
+  `retention.turns_ms` after the task ended (`retention.md`, 6.1), again
+  harmlessly at the record stage, and at a deleted project's task's
+  erasure and a forgotten task's remains (`growth.md`, 1.1;
+  `retention.md`, 6.4), which drop its transcript. No stage and no write
+  of the core's is added.
+- **The places with the task's record:** a task whose output was
+  dropped keeps its processes listed while its record stays (the
+  draft's part 5), so its places stay past the log's drop.
+  `Write::DropHistory { task }`, which goes with the record's last
+  decision (`logs.md`, 9), makes them orphans: the drop queues the task,
+  each later commit erases up to `Limits::orphan_erases` of the
+  component's orphan rows, these among them, as a turns log's attempts'
+  rows go (`transcripts.md`, 5), and the open queues again each task
+  whose `00 0f` rows outlive its history place row (`00 0a <task>`,
+  `logs.md`, 1).
+- **A read after the drop:** a page answers `Gone`, and the task's
+  processes are listed with `gone` (4).
 
 ## 6. Generations, checkpoints and rehearsals
 
@@ -251,13 +283,13 @@ pub struct OutputProcess {
 ## 7. Layouts
 
 - **A value type of its own** with no key range, as a transcript
-  frame's body is (`layouts.md`, 1): the core's family declares it in
-  its set as `KeptFamily.output`, `Some(Frames { root: "OutputRecord",
-  number: 10 })`, its value type's root and number (`opening-owners.md`,
-  1). Admission refuses, `Set`, an `output` in another family than
-  jig's core one, a root that is not a versioned record of the family's
-  `current`, or a number one of the family's value types, retired ones
-  or frames' already has.
+  frame's body is (`layouts.md`, 1): jig's set declares it on its core
+  family as `KeptFamily.output`, `Some(Frames { root: "OutputRecord",
+  number: 10 })`, its value type's root and number
+  (`opening-owners.md`, 1). Admission refuses, `Set`, an `output` in
+  another owner's set than jig's or on two of its families, a root that
+  is not a versioned record of the family's `current`, or a number one
+  of the family's value types, retired ones or frames' already has.
 - **Its heads:** a record's first two bytes are its layout's id,
   written as the binary's and mapped back as it is read, by the frames'
   edge (`transcripts.md`, 6): a kept id has its family's version written
@@ -280,10 +312,11 @@ Focused unless named fuzzy.
   each place once; each out-of-order record failing `Check(Output)`; an
   append and a drop in one commit failing `Capacity`; both reads, a page
   passing over another process's records, a cursor continuing in each
-  direction, a read of a task without a log `Gone`, of an unknown
+  direction, a page of a task without a log `Gone`, of an unknown
   process `Missing`; a record at a fixture's older layout converted as
   it is read, an unknown id `Unread`; `DropTranscript` dropping the log,
-  a read after it `Gone`, its places swept after reopen; the first
+  a page after it `Gone` and the processes listed `gone`;
+  `DropHistory` sweeping the places, after a reopen too; the first
   commit registering the record's layout; admission refusing a bad
   `output`.
 - **The store's world,** `jig-store-world`: commits with output records
@@ -292,7 +325,8 @@ Focused unless named fuzzy.
   left them; a fuzzy sweep interleaving output with history, turns and
   crashes; a new generation's output log linked and read from both up
   to each extent; a rehearsal's copy, its decode of the log's records,
-  and a going back; a read after the drop answering `Gone`.
+  and a going back; the turns stage's drop, `DropTranscript` as
+  retention writes it, after which a page answers `Gone`.
 
 ## 9. Open questions
 
