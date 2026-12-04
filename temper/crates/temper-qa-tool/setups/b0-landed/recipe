@@ -1,6 +1,6 @@
 recipe 1
 after "b0-plan"
-ctl task answer 1 2 "Go ahead. The CSV's first line must be the header fruit,count." --key qa-b0-answer
+ctl task answer 1 1 "Go ahead. The CSV's first line must be the header fruit,count." --key qa-b0-answer
 ctl task show 2 --until ended
 ctl task show 1 --until phase:idle
 ctl chat show 1

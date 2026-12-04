@@ -1,4 +1,4 @@
-//! QA scripts decode in the box's scripts form, with twin-based ones matching their recordings
+//! QA scripts decode in the box's scripts form and keep the twins' implementation turns
 //! (tools/repository-step/design.md, 3).
 
 use serde_json::{Value, json};
@@ -13,16 +13,8 @@ fn tui_call_held_scripts_decode_in_box_form() {
 }
 
 #[test]
-fn b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form() {
-    let twin = b1::LLM;
-    let scripts = fs::read(package().join("setups/b1-plan/scripts.json")).expect("B1 QA scripts");
-    let fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
-    let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
-    assert!(
-        setup == json!({"cued":fixture["cued"], "asked":fixture["asked"]}),
-        "only the fixture's cued and asked, with no otherwise"
-    );
-    temper_fake::llm::Document::decode_with_scripts(twin, Some(&scripts)).expect("box --scripts form");
+fn b1_plan_starts_a_goal_and_keeps_the_twins_implementation_turns() {
+    plan_scripts("b1-plan", b1::LLM, b1::PERSON, 2);
 }
 
 #[test]
@@ -48,37 +40,39 @@ fn ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form(
 }
 
 #[test]
-fn b0_plan_scripts_match_the_twin_without_the_chat_wakeup() {
-    let twin = b0::LLM;
-    let scripts = fs::read(package().join("setups/b0-plan/scripts.json")).expect("B0 QA scripts");
-    let mut fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
+fn b0_plan_starts_a_goal_and_keeps_the_twins_implementation_turns() {
+    plan_scripts("b0-plan", b0::LLM, b0::PERSON, 3);
+}
+
+fn plan_scripts(name: &str, twin: &[u8], person: &[u8], implementation_at: usize) {
+    let scripts = fs::read(package().join("setups").join(name).join("scripts.json")).expect("QA scripts");
+    let fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
+    let person: Value = serde_json::from_slice(person).expect("person JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
-    let chat = fixture["cued"]
-        .as_array_mut()
-        .expect("cued")
-        .iter_mut()
-        .find(|script| script["cue"] == "## Replying")
-        .expect("chat script");
-    let turns = chat["turns"].as_array_mut().expect("chat turns");
-    let wake = turns
+    let [chat, goal, implementation @ ..] = setup["cued"].as_array().expect("cued").as_slice() else {
+        panic!("chat and goal scripts")
+    };
+    assert_eq!(implementation, &fixture["cued"].as_array().expect("twin scripts")[implementation_at..]);
+    assert_eq!(setup["asked"], json!([]));
+    assert!(setup.get("otherwise").is_none(), "no fallback in a QA plan");
+    let request = person["request"].as_str().expect("recorded request");
+    assert_eq!(chat["cue"], format!("## Task\n\n{request}"));
+    let deliver = &chat["turns"][0]["lines"][0];
+    assert_eq!(deliver["call"], "deliver");
+    assert_eq!(deliver["arguments"]["fields"]["way"], "goal", "offer the way the recipe accepts");
+    let title = deliver["arguments"]["fields"]["title"].as_str().expect("goal title");
+    assert_eq!(goal["cue"], format!("## Task\n\n{title}"));
+    assert_eq!(goal["turns"][0]["lines"][0]["call"], "read");
+    assert_eq!(goal["turns"][1]["lines"][1]["arguments"]["words"], person["question"]);
+    let approval = goal["inputs"]
+        .as_array()
+        .expect("inputs")
         .iter()
-        .position(|turn| {
-            let line = &turn["lines"][1];
-            line["call"] == "message"
-                && line["arguments"]["form"] == "question"
-                && line["arguments"]["target"] == "{{#WORK}}"
-        })
-        .expect("chat's question to the work before go-ahead");
-    turns.remove(wake);
-    let reply = &mut turns[wake]["lines"][0]["text"];
-    let plan = reply
-        .as_str()
-        .and_then(|text| text.strip_suffix("I’ve asked the work to wait for your go-ahead before making any changes."))
-        .expect("chat's plan reply after the question");
-    *reply = json!(format!("{plan}The work waits for your go-ahead before making any changes."));
-    assert!(
-        setup == json!({"cued":fixture["cued"], "asked":fixture["asked"]}),
-        "only the twin's cued and asked, without the chat's question to the work and with the matching plan reply"
-    );
+        .find(|rule| rule["cue"] == person["answer"])
+        .expect("the person's answer advances the goal");
+    let accepted =
+        &goal["turns"][usize::try_from(approval["turn"].as_u64().expect("turn")).expect("turn fits")]["lines"][0];
+    assert_eq!(accepted["call"], "start");
+    assert_eq!(accepted["arguments"]["recipe"], "change");
     temper_fake::llm::Document::decode_with_scripts(twin, Some(&scripts)).expect("box --scripts form");
 }

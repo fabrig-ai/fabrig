@@ -851,10 +851,8 @@ fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>) ->
         Step::Run(Call::new(&["settings", "show", "--json"]).in_directory("private")),
         Step::Run(Call::new(&["settings", "show", "template", "1", "--json"]).in_directory("private")),
         Step::Then(Box::new(move |calls| {
-            // These scripts deliver their answer through finish; preserve the
-            // inherited result ending before the native client makes its chat.
             ctl::setting_change_file(&file, &calls[2], |value| {
-                value["flags"]["ended_by"] = "result".into();
+                assert_eq!(value["executor"]["charter"], 17, "stock chat template");
                 // This world's standalone peer, rather than the box's scripted default, answers the chat.
                 value["llm"] = serde_json::json!({"account":null, "main":{"model":"gpt-6.1-sol", "effort":"high"}, "subagents":[]});
             });

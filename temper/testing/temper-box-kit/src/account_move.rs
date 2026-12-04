@@ -523,7 +523,7 @@ pub fn run(directory: &Path) {
                     "chat",
                     "start",
                     "--template",
-                    "chat",
+                    "ask-temper",
                     "--project",
                     "1",
                     "--model",
