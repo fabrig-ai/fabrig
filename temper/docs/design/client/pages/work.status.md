@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [work.md](work.md).
 
-- **Not yet:** 1, *In flight's order*: reader needs still follow holds, failures and repairs [in flight: change 32879].
 
 - **Not yet:** 1, *Work*: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
