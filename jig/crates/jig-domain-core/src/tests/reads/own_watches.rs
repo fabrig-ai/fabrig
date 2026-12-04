@@ -179,6 +179,38 @@ fn an_unwatched_party_token_can_open_a_new_watch() {
     assert!(core.flights.watch_binding(first).is_none());
 }
 
+fn idle_frame_watch() -> (Core, Limits, u64, Token) {
+    let (mut core, limits, sign_in, _) = signed_core();
+    let watcher = Token::new(30);
+    drop(open(&mut core, &limits, sign_in, watcher.raw(), Watched::Frame));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher })));
+    (core, limits, sign_in, watcher)
+}
+
+#[test]
+fn finishing_ends_a_watch_whose_subject_is_missing() {
+    let (mut core, limits, _, watcher) = idle_frame_watch();
+    let subject = core.flights.named_watch(watcher).expect("admitted watch").subject;
+    core.watches.release_subject(subject);
+    core.reclaim();
+
+    let out = finish_watch_outputs(&mut core, &limits);
+    assert_one_watch_ending(&out, views::End::Gone);
+    assert!(core.flights.named_watch(watcher).is_none());
+}
+
+#[test]
+fn a_watch_reopened_before_reclaim_keeps_its_subject() {
+    const REOPENED: u64 = 31;
+    let (mut core, limits, sign_in, watcher) = idle_frame_watch();
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Unwatch { watcher })));
+    drop(open(&mut core, &limits, sign_in, REOPENED, Watched::Frame));
+    let subject = core.flights.named_watch(Token::new(REOPENED)).expect("reopened watch").subject;
+    core.reclaim();
+
+    assert_eq!(core.watches.subject(subject), Some(&Subject::Frame { party: 1 }));
+}
+
 #[test]
 fn a_watch_refused_by_views_does_not_reserve_its_party_token() {
     let (mut core, mut limits, sign_in, _) = signed_core();

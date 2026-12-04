@@ -553,7 +553,7 @@ pub(crate) fn marked(core: &mut Core, connector: u16, subjects: List<Token>) -> 
 
 fn withdraw_terminal(core: &mut Core, watcher: Token) {
     let Some(binding) = core.flights.watch_binding(watcher) else { return };
-    if let Subject::Terminal { .. } = core.watches.subject(binding.subject).expect("bound subject") {
+    if let Some(Subject::Terminal { .. }) = core.watches.subject(binding.subject) {
         let party = binding.party;
         core.accounts.withdraw_terminal(party, watcher);
         core.touch_accounts(Some(party));
