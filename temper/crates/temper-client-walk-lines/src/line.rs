@@ -317,6 +317,7 @@ fn key(fields: &mut Fields) -> Result<Key, String> {
         b"char" => Key::Char(character(fields)?),
         b"alt" => Key::Alt(character(fields)?),
         b"paste" => Key::Paste(bytes(fields, "key's pasted bytes")?),
+        b"paste-too-long" => Key::PasteTooLong,
         b"control" => {
             let letter = bytes(fields, "control key's ASCII letter")?;
             let [letter] = letter.as_ref() else {

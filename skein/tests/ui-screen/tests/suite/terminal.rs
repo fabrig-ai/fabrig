@@ -279,6 +279,21 @@ fn split_keys_and_paste_wait_for_the_host() {
 }
 
 #[test]
+fn a_split_overlong_paste_reaches_the_host_as_one_refusal() {
+    // The four bytes in `abcd` fit; the next read takes it over the bound.
+    const PASTE: u32 = 4;
+    let mut p = start_settings(OUTPUT, Settings { paste: PASTE, ..settings(SIZE) }, true, Time::ZERO);
+    p.feed(b"\x1b[200~abcd");
+    p.feed(b"e\x03\x1b[20");
+    assert!(p.terminal.keys().is_empty(), "the paste end has not arrived");
+    p.feed(b"1~a");
+    assert_eq!(p.terminal.keys().pop(), Some(Key::PasteTooLong));
+    assert_eq!(p.terminal.keys().pop(), Some(Key::Char('a')));
+    assert!(p.terminal.keys().is_empty());
+    p.finish();
+}
+
+#[test]
 fn frames_within_the_interval_keep_only_the_newest() {
     let mut p = start(OUTPUT, SIZE);
     p.drain();

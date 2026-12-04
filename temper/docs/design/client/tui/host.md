@@ -147,7 +147,10 @@ The TUI's host and seam are split from [the TUI](README.md).
   holds the focus (`pages/launchpad.md`, 7, *The list*); and Left itself,
   never Ctrl-b, which `alias` gives as Left, with
   the host's caret at 0 in the box, where the view says it goes back
-  (`pages/README.md`, 1, *← at its start*). The host keeps the key
+  (`pages/README.md`, 1, *← at its start*); in the box, a paste, and
+  Backspace right after a placeholder (`pages/paste.md`, 1), and on the
+  sign-in screen a paste, cut to the link's 512 bytes (`pages/sign-in.md`,
+  1, *The paste*). The host keeps the key
   reader's last deletion beside its focus for its run (skein's
   `ui/screen.md`, 6.2, *The last deletion*). Any other key goes to the
   key reader. Escape, which no node of the TUI's names, makes the event

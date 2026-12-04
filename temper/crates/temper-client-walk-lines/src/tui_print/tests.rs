@@ -108,6 +108,7 @@ fn shell_editing_key_words_print_in_journey_pages() {
         (Key::ControlRight, "control-right"),
         (Key::AltLeft, "alt-left"),
         (Key::AltRight, "alt-right"),
+        (Key::PasteTooLong, "paste-too-long"),
     ] {
         let files = pages("keys", Scheme::Light, &[marked(Some(key)), marked(None)]);
         assert!(files[1].document.contains(&format!("data-journey-key=\"{name}\"")));

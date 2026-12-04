@@ -11,6 +11,7 @@
 - `pages/refused.md`: the screen for a build the engine refuses.
 - `pages/launchpad.md`: the launchpad, its rows and walking what needs you.
 - `pages/chat.md`: a chat's conversation and its question.
+- `pages/paste.md`: a paste into the box, its placeholder and the message it stands in.
 - `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
 - `pages/design-session.md`: an Ask temper chat's pane and its reply choices.
 
@@ -157,8 +158,10 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   `limits`, at least the browser view's tree's (`../view.md`, 4), since the TUI
   draws no more of a chat than the chat's page holds, and at least its
   sign-in's; a frame of at most 200 rows by 500 columns; a paste of at
-  most 512 bytes, the link's field's bound, which a paste into the box
-  keeps too (`../README.md`, section 5); a frame drawn at most every
+  most the client's `long_text`, 131,072 bytes, the most a composer's
+  words hold, a longer one skein's `PasteTooLong` (`pages/paste.md`, 1),
+  the link's field keeping its own 512 bytes, `limits::LINK`
+  (`pages/sign-in.md`, 1, *The paste*); a frame drawn at most every
   20 ms; the terminal's background, asked at every start, waited for at
   most 200 ms, `limits::BACKGROUND` (`theme.md`).
 - **Its io carries TLS at a name:** each socket's intake is 18,432
@@ -257,8 +260,7 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   ↓", once skein's screen reports a log's edge (skein's `ui/screen.md`,
   section 10); a card at the call that made it, and its acts, Accept
   among them; a close that asks its delegates' fates; a new line in the
-  box, which a terminal's Shift+Enter cannot ask; a paste into the box
-  past the link's 512 bytes. Owner: temper/tui.
+  box, which a terminal's Shift+Enter cannot ask. Owner: temper/tui.
   Default: each when the user asks for it on a recorded frame; until then the web does what the TUI leaves out.
 - **The TUI's command-line flags** (1 and 2): choosing another
   deployment and overriding local sign-in or the scheme wait for the

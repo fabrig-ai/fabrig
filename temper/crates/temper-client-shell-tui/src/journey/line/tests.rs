@@ -161,6 +161,7 @@ fn records_have_their_exact_text_and_round_trip() {
         (key(Key::Control(b'a')), b"key control \"a\" none\n"),
         (key(Key::Control(b'Z')), b"key control \"Z\" none\n"),
         (key(Key::Paste(bytes(b"\\\"\x00\x7F\xFF ~"))), b"key paste \"\\\\\\\"\\x00\\x7F\\xFF ~\" none\n"),
+        (key(Key::PasteTooLong), b"key paste-too-long none\n"),
         (key(Key::Enter), b"key enter none\n"),
         (key(Key::Tab), b"key tab none\n"),
         (key(Key::BackTab), b"key backtab none\n"),
