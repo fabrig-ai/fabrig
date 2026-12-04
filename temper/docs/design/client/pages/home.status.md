@@ -8,7 +8,6 @@
 
 
 
-- **Not yet:** 1, *Its tiles*: the Work tile counts from the goals', chats' and milestones' live watch windows when cut, rather than from complete live lists [in flight: change 33366].
 - **Not yet:** 1, *the headline* and *Needs you*'s head: a needs read that ends without its value (busy, past the client's reads) marks the count cut, "N+", until the next whole read [in flight: change 8571].
 - **Not yet:** 1, *Goals*, *One stable list*: a delivery whose rows' parts aren't made draws every goal's fallback headline, its milestone "open" with no count or strip, and the milestone's goals as rows of their own [in flight: change 8572].
 
