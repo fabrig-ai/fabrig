@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xf6, 0xe9, 0xcd, 0x30, 0xf6, 0x3a, 0x80, 0x11, 0x28, 0xab, 0x38, 0x12, 0x1f, 0xa5, 0x29, 0x85, 0x26, 0x91, 0x0c,
-    0xa7, 0xa6, 0x32, 0xe3, 0x23, 0x8b, 0x97, 0x37, 0xcc, 0x59, 0x90, 0xab, 0x61,
+    0x23, 0x53, 0xf6, 0x7f, 0x5e, 0x76, 0x21, 0x03, 0xb4, 0xbf, 0x4e, 0x67, 0x25, 0x62, 0xa1, 0x2e, 0xf2, 0xd3, 0x51,
+    0xf7, 0x33, 0xb5, 0x2a, 0x7a, 0xb6, 0x32, 0x5d, 0xb1, 0xe0, 0xdb, 0xde, 0x39,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3568,6 +3568,7 @@ pub mod paths {
     pub const CALL_EFFECT_TAIL: Path = Path::new("CallEffect (tail)");
     pub const REACH_KIND_TAG: Path = Path::new("ReachKind (tag)");
     pub const REACH_CLASS_TAG: Path = Path::new("ReachClass (tag)");
+    pub const REACH_DIAL_TAG: Path = Path::new("ReachDial (tag)");
     pub const REACH_SET_NUMBER: Path = Path::new("ReachSet.number");
     pub const REACH_SET_NAME: Path = Path::new("ReachSet.name");
     pub const REACH_SET_TAIL: Path = Path::new("ReachSet (tail)");
@@ -3578,8 +3579,8 @@ pub mod paths {
     pub const REACH_UNDER: Path = Path::new("Reach.under");
     pub const REACH_SETS: Path = Path::new("Reach.sets");
     pub const REACH_MATCHED: Path = Path::new("Reach.matched");
-    pub const REACH_AWAY: Path = Path::new("Reach.away");
     pub const REACH_WORDS: Path = Path::new("Reach.words");
+    pub const REACH_DIAL: Path = Path::new("Reach.dial");
     pub const REACH_TAIL: Path = Path::new("Reach (tail)");
     pub const DECIDED_QUESTION_NUMBER_QUESTION: Path = Path::new("DecidedQuestionNumber.question");
     pub const DECIDED_QUESTION_NUMBER_TAIL: Path = Path::new("DecidedQuestionNumber (tail)");
@@ -15407,6 +15408,67 @@ impl Record for ReachClass {
     }
 }
 
+// Type: ReachDial.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ReachDial {
+    HandsOn,
+    AsSet,
+    HandsOff,
+}
+
+// Record: ReachDial.
+impl ReachDial {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ReachDial {
+    type Limits = Limits;
+    const TAIL: Path = paths::REACH_DIAL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReachDial")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReachDial")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::HandsOn => field::put(out, &[0], paths::REACH_DIAL_TAG),
+            Self::AsSet => field::put(out, &[1], paths::REACH_DIAL_TAG),
+            Self::HandsOff => field::put(out, &[2], paths::REACH_DIAL_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::REACH_DIAL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::HandsOn),
+            1 => Ok(Self::AsSet),
+            2 => Ok(Self::HandsOff),
+            3..=u8::MAX => Err(Problem { path: paths::REACH_DIAL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: ReachSet.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReachSet {
@@ -15531,8 +15593,8 @@ pub struct Reach {
     pub under: u8,
     pub sets: u8,
     pub matched: u8,
-    pub away: bool,
     pub words: Box<[u8]>,
+    pub dial: ReachDial,
 }
 
 // Record: Reach.
@@ -15544,8 +15606,8 @@ impl Reach {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, reach_words) },
+        skein_codec::bounds::Node::Named("ReachDial"),
         skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
@@ -15581,8 +15643,8 @@ impl Record for Reach {
         field::write(field::U8, &self.under, limits, out, paths::REACH_UNDER)?;
         field::write(field::U8, &self.sets, limits, out, paths::REACH_SETS)?;
         field::write(field::U8, &self.matched, limits, out, paths::REACH_MATCHED)?;
-        field::write(field::Boolean, &self.away, limits, out, paths::REACH_AWAY)?;
         field::write(field::Bytes { limit: limits.reach_words.min(CEILINGS.reach_words) }, &self.words, limits, out, paths::REACH_WORDS)?;
+        field::write(field::Nested, &self.dial, limits, out, paths::REACH_DIAL)?;
         Ok(())
     }
 
@@ -15594,8 +15656,8 @@ impl Record for Reach {
             under: field::read(field::U8, limits, reader, paths::REACH_UNDER)?,
             sets: field::read(field::U8, limits, reader, paths::REACH_SETS)?,
             matched: field::read(field::U8, limits, reader, paths::REACH_MATCHED)?,
-            away: field::read(field::Boolean, limits, reader, paths::REACH_AWAY)?,
             words: field::read(field::Bytes { limit: limits.reach_words.min(CEILINGS.reach_words) }, limits, reader, paths::REACH_WORDS)?,
+            dial: field::read(field::Nested, limits, reader, paths::REACH_DIAL)?,
         })
     }
 }
@@ -51954,6 +52016,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RateLimited", nodes: RateLimited::SHAPE },
     skein_codec::bounds::Declaration { name: "Reach", nodes: Reach::SHAPE },
     skein_codec::bounds::Declaration { name: "ReachClass", nodes: ReachClass::SHAPE },
+    skein_codec::bounds::Declaration { name: "ReachDial", nodes: ReachDial::SHAPE },
     skein_codec::bounds::Declaration { name: "ReachKind", nodes: ReachKind::SHAPE },
     skein_codec::bounds::Declaration { name: "ReachKindOf", nodes: ReachKindOf::SHAPE },
     skein_codec::bounds::Declaration { name: "ReachReason", nodes: ReachReason::SHAPE },

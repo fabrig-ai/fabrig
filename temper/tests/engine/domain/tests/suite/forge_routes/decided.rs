@@ -170,7 +170,7 @@ pub(super) fn reach(
         under: 0,
         sets: 0,
         matched: 0,
-        away,
+        dial: if away { temper_protocol_reaches::Dial::HandsOff } else { temper_protocol_reaches::Dial::AsSet },
         words: None,
     }
 }
@@ -519,7 +519,7 @@ fn each_callers_person_and_reach_are_kept() {
             Kind::Implementation,
             Class::Ask,
             false,
-            "implementation asks your person while they are here",
+            "implementation asks your person unless their dial is hands-off",
         ),
         Case {
             away: true,
@@ -530,7 +530,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Implementation,
                 Class::Ask,
                 false,
-                "implementation asks your person while they are here",
+                "implementation asks your person unless their dial is hands-off",
             )
         },
         case(
@@ -539,7 +539,7 @@ fn each_callers_person_and_reach_are_kept() {
             Kind::Findings,
             Class::Ask,
             false,
-            "findings asks your person while they are here",
+            "findings asks your person unless their dial is hands-off",
         ),
         case("findings away", Caller::Goal, Kind::Findings, Class::Ask, true, ""),
         Case {
@@ -550,7 +550,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Findings,
                 Class::MustAsk,
                 true,
-                "findings asks your person, even when away",
+                "findings asks your person, whatever their dial",
             )
         },
         case("goal away", Caller::Goal, Kind::Implementation, Class::Ask, true, ""),
@@ -606,7 +606,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Implementation,
                 Class::MustAsk,
                 true,
-                "changes to core ask your person, even when away",
+                "changes to core ask your person, whatever their dial",
             )
         },
         Case {
@@ -624,7 +624,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Dependency,
                 Class::MustAsk,
                 true,
-                "dependency asks your person, even when away",
+                "dependency asks your person, whatever their dial",
             )
         },
         Case {
@@ -635,7 +635,7 @@ fn each_callers_person_and_reach_are_kept() {
                 Kind::Implementation,
                 Class::Ask,
                 false,
-                "implementation asks your person while they are here",
+                "implementation asks your person unless their dial is hands-off",
             )
         },
         Case { after: After::Overturn, ..case("overturn chat", Caller::Chat, Kind::Wording, Class::Decide, false, "") },
@@ -738,7 +738,7 @@ contract = 'change'
                 matched: 1,
                 ..reach(Kind::Tests, Class::MustAsk, false)
             },
-            "changes to budgets ask your person, even when away",
+            "changes to budgets ask your person, whatever their dial",
         ),
         (CALL + 1, b"src/lib.rs".as_slice(), reach(Kind::Tests, Class::Decide, false), ""),
     ] {
@@ -925,7 +925,7 @@ fn a_milestones_goal_judges_for_its_maker_or_no_person() {
         let reason = if expected.is_none() {
             "no person is asked through you"
         } else {
-            "implementation asks your person while they are here"
+            "implementation asks your person unless their dial is hands-off"
         };
         assert_answer(&world, &answer, expected, reason);
         assert_row(&world, &run, expected);

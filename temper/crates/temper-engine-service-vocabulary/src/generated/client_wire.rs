@@ -185,6 +185,15 @@ pub fn reach_class_to_record(value: &temper_protocol_reaches::Class) -> temper_c
 }
 
 #[must_use]
+pub fn reach_dial_to_record(value: &temper_protocol_reaches::Dial) -> temper_client_protocol_wire::v1::ReachDial {
+    match value {
+        temper_protocol_reaches::Dial::HandsOn => temper_client_protocol_wire::v1::ReachDial::HandsOn,
+        temper_protocol_reaches::Dial::AsSet => temper_client_protocol_wire::v1::ReachDial::AsSet,
+        temper_protocol_reaches::Dial::HandsOff => temper_client_protocol_wire::v1::ReachDial::HandsOff,
+    }
+}
+
+#[must_use]
 pub fn person_fact_to_record(value: &temper_engine_domain_forge::PersonFact) -> temper_client_protocol_wire::v1::PersonFact {
     match value {
         temper_engine_domain_forge::PersonFact::ToBegin { project: field_000000 } => temper_client_protocol_wire::v1::PersonFact::ToBegin(temper_client_protocol_wire::v1::ToBegin {
@@ -256,7 +265,7 @@ pub fn reach_reason_to_record(value: &temper_protocol_reaches::Reason) -> temper
 
 #[must_use]
 pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> temper_client_protocol_wire::v1::Reach {
-    let temper_protocol_reaches::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, away: field_000006, words: field_000007 } = value;
+    let temper_protocol_reaches::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, words: field_000006, dial: field_000007 } = value;
     temper_client_protocol_wire::v1::Reach {
         kind: reach_kind_to_record(field_000000),
         class: reach_class_to_record(field_000001),
@@ -264,8 +273,8 @@ pub fn reach_to_record(value: &temper_protocol_reaches::Reach) -> temper_client_
         under: *field_000003,
         sets: *field_000004,
         matched: *field_000005,
-        away: *field_000006,
-        words: temper_protocol_reaches::reach_words_to_record(field_000007)
+        words: temper_protocol_reaches::reach_words_to_record(field_000006),
+        dial: reach_dial_to_record(field_000007)
     }
 }
 

@@ -691,7 +691,7 @@ impl Project {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: f::ReachDial::AsSet,
                     words: Box::default(),
                 },
                 facts: Some(f::DecidedTask {

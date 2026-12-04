@@ -1,6 +1,6 @@
 //! The strictest subject wins (temper/docs/design/domain/forge/attention.md, 6).
 use crate::pattern::set_bit;
-use crate::{Ask, Class, Classes, Reach, Reason, Subject, WORDS_BYTES};
+use crate::{Ask, Class, Classes, Dial, Reach, Reason, Subject, WORDS_BYTES};
 use skein_lib::Name;
 
 fn subject_class(classes: &Classes, subject: Subject, under: u8) -> (Class, u8, Option<Name<WORDS_BYTES>>) {
@@ -25,7 +25,7 @@ fn subject_class(classes: &Classes, subject: Subject, under: u8) -> (Class, u8, 
 pub fn judge(classes: &Classes, ask: &Ask<'_>) -> Reach {
     let (class, under, words) = subject_class(classes, Subject::Kind(ask.kind), ask.under);
     let mut reach =
-        Reach { kind: ask.kind, class, reason: Reason::Kind, under, sets: 0, matched: 0, away: ask.away, words };
+        Reach { kind: ask.kind, class, reason: Reason::Kind, under, sets: 0, matched: 0, dial: ask.dial, words };
     for set in &classes.sets {
         let matched = set.matched(ask.paths);
         if matched == 0 {
@@ -56,10 +56,20 @@ pub fn judge(classes: &Classes, ask: &Ask<'_>) -> Reach {
 }
 impl Reach {
     #[must_use]
+    pub const fn moved(&self) -> bool {
+        match (self.class, self.dial) {
+            (Class::Decide, Dial::HandsOn) | (Class::Ask, Dial::HandsOff) => true,
+            (Class::Decide, Dial::AsSet | Dial::HandsOff)
+            | (Class::Ask, Dial::HandsOn | Dial::AsSet)
+            | (Class::MustAsk | Class::Wait, Dial::HandsOn | Dial::AsSet | Dial::HandsOff) => false,
+        }
+    }
+
+    #[must_use]
     pub const fn decided(&self) -> bool {
         match self.class {
-            Class::Decide => true,
-            Class::Ask => self.away,
+            Class::Decide => !self.moved(),
+            Class::Ask => self.moved(),
             Class::MustAsk | Class::Wait => false,
         }
     }

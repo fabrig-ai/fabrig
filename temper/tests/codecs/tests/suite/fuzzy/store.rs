@@ -228,7 +228,7 @@ fn store_decoders_never_panic_and_reencode_the_same() {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
                 words: None,
             }),
             feedback: None,
@@ -825,7 +825,7 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
             under: u8::try_from(rng.below(21)).expect("item number fits"),
             sets: u8::try_from(rng.below(64)).expect("six bits"),
             matched: u8::try_from(rng.below(64)).expect("six bits"),
-            away: rng.below(2) == 0,
+            dial: draw_dial(rng),
             words: None,
         },
         answered: None,
@@ -838,7 +838,7 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         row.why = Box::new([]);
         row.overturned = false;
         row.reach.class = temper_protocol_reaches::Class::MustAsk;
-        row.reach.away = rng.below(2) == 0;
+        row.reach.dial = draw_dial(rng);
         row.reach.reason = temper_protocol_reaches::Reason::Set {
             number: u8::try_from(rng.below(6) + 1).expect("set number fits"),
             name: None,
@@ -848,6 +848,14 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         row.reach.under = u8::try_from(rng.below(21)).expect("item number fits");
         row_and_key(mutations, &forge::Stored::Decided(row), rng, bounds);
     }
+}
+
+fn draw_dial(rng: &mut Rng) -> temper_protocol_reaches::Dial {
+    use temper_protocol_reaches::Dial;
+    [Dial::HandsOn, Dial::AsSet, Dial::HandsOff]
+        .get(usize::try_from(rng.below(3)).expect("small draw"))
+        .copied()
+        .expect("dial draw")
 }
 
 fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, bounds: &Bounds) {

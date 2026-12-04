@@ -174,9 +174,10 @@ record CallRead { result: ReadResult }
 record CallEffect { entry: u64 deadline: u64 outcome: option Outcome }
 enum ReachKind { wording, retry, implementation, tests, dependency, departure, money, irreversible, rules, other, findings }
 enum ReachClass { decide, ask, must_ask was ask_away, wait }
+enum ReachDial { hands_on, as_set, hands_off }
 record ReachSet { number: u8 name: bytes 32 = 0x }
 enum ReachReason { kind, set: ReachSet, always }
-record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool words: bytes 120 = 0x }
+record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 words: bytes 120 = 0x dial: ReachDial = as_set dropped away: bool = false }
 record DecidedQuestionNumber { question: u64 }
 record DecidedDestination { asker: u64 question: u64 }
 record DecidedChoice { question: u64 choice: bytes 120 }

@@ -61,6 +61,7 @@ record Approvals by hand
 enum LookAct = f::LookAct to domain
 enum ReachKind = reach::Kind to record
 enum ReachClass = reach::Class
+enum ReachDial = reach::Dial
 record ReachSet { name via reach::set_name }
 enum ClassSubject by hand
 record ToBegin

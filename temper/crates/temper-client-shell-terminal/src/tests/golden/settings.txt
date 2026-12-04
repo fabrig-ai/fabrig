@@ -38,19 +38,19 @@ Agents decide, then tell you
 - retrying or splitting a task
 - test-only changes
 - starting work on findings: a goal for them, the backlog or a hand-off under “routine repairs after landing”
-Listed in Decided for you for 24 hours, to overturn.
+Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you.
 Asks you
 - implementation choices a spec leaves open
 - a new dependency
 - a departure from a landed design
 - starting work on findings: a goal for them, the backlog or a hand-off
-While you’re away, all but implementation choices are decided with the recommended choice and listed.
+On hands-off, all but implementation choices are decided with the recommended choice and listed.
 Always waits for you
 - money past a budget
 - what can’t be undone: rewriting history, a force-push, deleting unlanded work
 - changes to this page
 - anything an agent can’t place
-Away or not.
+Whatever your dial.
 Written in .temper/ways.toml; a change there changes it.
 Questions a goal can answer from its plan
 Questions a goal can answer from its plan:

@@ -3,7 +3,7 @@ use crate::{Answered, Domain, Key, Limits, NamedCall, Request, Stored};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
 pub use temper_engine_domain_forge_vocabulary::away::*;
-use temper_protocol_reaches::{Ask, Classes, Reach, Subject, judge};
+use temper_protocol_reaches::{Ask, Classes, Dial, Reach, Subject, judge};
 
 #[expect(clippy::too_many_arguments, reason = "the admitted switch request and decision environment")]
 pub(crate) fn set_away(
@@ -71,12 +71,9 @@ pub(crate) fn decided(
         out.push(Request::Decided { to, key, took: None, reach: None, question: None });
         return;
     };
-    let away = match d.aways.get(&(party, project)) {
-        Some(row) => row.on_at(env.wall),
-        None => false,
-    };
+    let dial = d.person_dial(party, project, env.wall);
     let project_classes = d.project_classes(project);
-    let ask = Ask { kind: call.kind, paths: &call.paths, under: call.under, away, always };
+    let ask = Ask { kind: call.kind, paths: &call.paths, under: call.under, dial, always };
     let reach = match work_classes {
         Some(classes) => judge_work(classes, project_classes, ask),
         None => judge(&project_classes, &ask),
@@ -236,10 +233,10 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
 
 impl Domain {
     #[must_use]
-    pub fn person_away_at(&self, party: u64, project: u32, wall: Wall) -> bool {
+    pub fn person_dial(&self, party: u64, project: u32, wall: Wall) -> Dial {
         match self.aways.get(&(party, project)) {
-            Some(row) => row.on_at(wall),
-            None => false,
+            Some(row) if row.on_at(wall) => Dial::HandsOff,
+            Some(_) | None => Dial::AsSet,
         }
     }
 

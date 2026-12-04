@@ -2829,6 +2829,24 @@ pub fn reach_class_to_domain(record: crate::v25::ReachClass) -> temper_protocol_
 }
 
 #[must_use]
+pub fn reach_dial_to_record(value: &temper_protocol_reaches::Dial) -> crate::v25::ReachDial {
+    match value {
+        temper_protocol_reaches::Dial::HandsOn => crate::v25::ReachDial::HandsOn,
+        temper_protocol_reaches::Dial::AsSet => crate::v25::ReachDial::AsSet,
+        temper_protocol_reaches::Dial::HandsOff => crate::v25::ReachDial::HandsOff,
+    }
+}
+
+#[must_use]
+pub fn reach_dial_to_domain(record: crate::v25::ReachDial) -> temper_protocol_reaches::Dial {
+    match record {
+        crate::v25::ReachDial::HandsOn => temper_protocol_reaches::Dial::HandsOn,
+        crate::v25::ReachDial::AsSet => temper_protocol_reaches::Dial::AsSet,
+        crate::v25::ReachDial::HandsOff => temper_protocol_reaches::Dial::HandsOff,
+    }
+}
+
+#[must_use]
 pub fn reach_reason_to_record(value: &temper_protocol_reaches::Reason) -> crate::v25::ReachReason {
     match value {
         temper_protocol_reaches::Reason::Kind => crate::v25::ReachReason::Kind,

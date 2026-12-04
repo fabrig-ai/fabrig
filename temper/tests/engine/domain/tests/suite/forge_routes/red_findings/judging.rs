@@ -184,10 +184,16 @@ fn repair_decisions_use_the_title_as_the_question() {
 #[test]
 fn asked_repair_leaves_findings_goals_and_rows_untouched() {
     let cases = [
-        (Some(Class::Ask), false, TRIAGE_WORDS, None, "asks you, unless you're away (work on findings)"),
-        (Some(Class::MustAsk), true, TRIAGE_WORDS, None, "asks you, even when away (work on findings)"),
-        (None, true, b"Triage the reds\nAsks: always", None, "asks you, even when away (Asks: always)"),
-        (None, false, TRIAGE_WORDS, Some(occupied()), "asks you, even when away (no room for a Decided-for-you row)"),
+        (Some(Class::Ask), false, TRIAGE_WORDS, None, "asks you, unless your dial is hands-off (work on findings)"),
+        (Some(Class::MustAsk), true, TRIAGE_WORDS, None, "asks you, whatever your dial (work on findings)"),
+        (None, true, b"Triage the reds\nAsks: always", None, "asks you, whatever your dial (Asks: always)"),
+        (
+            None,
+            false,
+            TRIAGE_WORDS,
+            Some(occupied()),
+            "asks you, whatever your dial (no room for a Decided-for-you row)",
+        ),
     ];
     for (classes, away_on, words, occupied, outlook) in cases {
         let (mut world, triager) = world(words, occupied);

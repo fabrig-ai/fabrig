@@ -613,7 +613,7 @@ pub fn payloads() -> List<top::CallPayload> {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
                 words: None,
             }),
         ] {

@@ -3823,7 +3823,7 @@ fn decided_row(count: usize, at: u64) -> forge::Decided {
             under: 0,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: temper_protocol_reaches::Dial::AsSet,
             words: None,
         },
         answered: None,
@@ -3892,7 +3892,7 @@ fn a_decided_row_round_trips_its_reach_words_and_defaults_at_the_previous_layout
     assert_eq!(records::decode(&records::encode(&worded), &bounds), Ok(worded.clone()));
 
     let current = fixtures::layouts::BINARY;
-    let before = current.replace(" away: bool words: bytes 120 = 0x }", " away: bool }");
+    let before = current.replace(" words: bytes 120 = 0x dial: ReachDial", " dial: ReachDial");
     assert_ne!(before, current);
     let mut layout = super::dev_layouts::Dev::with_layout(&before);
     let earlier = layout.row(&worded, "decided");

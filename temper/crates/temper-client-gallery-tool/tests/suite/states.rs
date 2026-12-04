@@ -190,11 +190,13 @@ const HOW_REACHES_ASK: Part = Part::GroupLines {
 };
 const HOW_REACHES_NOTE: Part = Part::Named {
     role: Role::Paragraph,
-    name: "While you’re away, all but changes to vsr’s protocol core are decided with the recommended choice and listed.",
+    name: "On hands-off, all but changes to vsr’s protocol core are decided with the recommended choice and listed.",
 };
-const HOW_DECIDE_NOTE: Part =
-    Part::Named { role: Role::Paragraph, name: "Listed in Decided for you for 24 hours, to overturn." };
-const HOW_WAIT_NOTE: Part = Part::Named { role: Role::Paragraph, name: "Away or not." };
+const HOW_DECIDE_NOTE: Part = Part::Named {
+    role: Role::Paragraph,
+    name: "Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you.",
+};
+const HOW_WAIT_NOTE: Part = Part::Named { role: Role::Paragraph, name: "Whatever your dial." };
 const HOW_RULES_TABLE: Part = Part::StyledText {
     style: temper_client_view::look::HOW_TABLE,
     text: &[
@@ -881,7 +883,7 @@ static HOLDS: [Holds; samples::N] = [
             HOW_DECIDE_NOTE,
             Part::Named {
                 role: Role::Paragraph,
-                name: "While you’re away, they are decided with the recommended choice and listed.",
+                name: "On hands-off, they are decided with the recommended choice and listed.",
             },
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
@@ -926,7 +928,7 @@ static HOLDS: [Holds; samples::N] = [
                 ],
             },
             HOW_WAIT,
-            Part::Named { role: Role::Paragraph, name: "They ask even while you’re away." },
+            Part::Named { role: Role::Paragraph, name: "They ask whatever your dial." },
             HOW_WAIT_NOTE,
             Part::Named { role: Role::Paragraph, name: "Written in .temper/ways.toml; a change there changes it." },
             Part::Named { role: Role::Select, name: "Away until" },
@@ -2374,7 +2376,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named {
                 role: Role::Paragraph,
-                name: "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.",
+                name: "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless your dial is hands-off.",
             },
             Part::Absent { role: Role::Button, name: "Keep asking" },
             Part::Absent { role: Role::Button, name: "Stop asking: let agents decide implementation choices" },

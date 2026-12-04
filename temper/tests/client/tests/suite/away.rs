@@ -637,7 +637,7 @@ fn push_device(number: u32) -> forge::Device {
 
 #[test]
 fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing() {
-    use temper_protocol_reaches::Class;
+    use temper_protocol_reaches::{Class, Dial};
     let devices = Box::new([push_device(1), push_device(2)]);
     let mut story = Story::pushing(true, devices.clone());
     story.visit_home();
@@ -645,7 +645,7 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
     let run = story.begin_goal();
     assert!(story.call(&run, 1, b"decided", LOCAL_DECISION).starts_with("Decided:"));
     let decision = story.decisions().pop().expect("implementation judgement");
-    assert_eq!((decision.reach.class, decision.reach.away), (Class::Ask, true));
+    assert_eq!((decision.reach.class, decision.reach.dial), (Class::Ask, Dial::HandsOff));
     assert!(story.front.engine.pushes.is_empty(), "Decided carries on without a need");
     assert!(story.call(&run, 2, b"decided", br#"{"question":"Buy capacity?","options":["Buy","Wait"],"took":0,"why":"More capacity","kind":"money"}"#).starts_with("Ask:"));
     assert!(story.front.engine.pushes.is_empty(), "Ask itself is not a question");
@@ -669,7 +669,7 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
             .starts_with("Message ")
     );
     let last = story.decisions().pop().expect("dependency judgement");
-    assert_eq!((last.reach.class, last.reach.away), (Class::MustAsk, true));
+    assert_eq!((last.reach.class, last.reach.dial), (Class::MustAsk, Dial::HandsOff));
     assert_eq!(story.front.engine.pushes.len(), 4);
     for (push, device) in story.front.engine.pushes[2..].iter().zip(devices.iter()) {
         assert_eq!((push.party, push.device), (fixtures::PARTY, device.number));
@@ -760,7 +760,7 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
     assert!(
         story
             .call(&run, 4, b"decided", LOCAL_DECISION)
-            .starts_with("Ask: implementation asks your person while they are here")
+            .starts_with("Ask: implementation asks your person unless their dial is hands-off")
     );
     asked_after(&decisions, &story.decisions());
     assert!(story.call(&run, 5, b"message", br#"{"target":1,"form":"question","words":"Which local implementation while here?\nChoice: Use the small implementation\nChoice: Use the broad implementation"}"#).starts_with("Message "));
@@ -794,7 +794,7 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one story follows classes, Away and money through both roots")]
 fn what_reaches_a_person_follows_the_classes_and_away() {
-    use temper_protocol_reaches::{Class, Kind, Reason};
+    use temper_protocol_reaches::{Class, Dial, Kind, Reason};
 
     let mut story = Story::sequence_with_settings(true, true);
     assert!(
@@ -817,19 +817,21 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     assert!(asked.options.is_empty());
     assert!(asked.why.is_empty());
     assert_eq!(
-        (asked.reach.kind, asked.reach.class, asked.reach.reason, asked.reach.away),
-        (Kind::Implementation, Class::Ask, Reason::Kind, false)
+        (asked.reach.kind, asked.reach.class, asked.reach.reason, asked.reach.dial),
+        (Kind::Implementation, Class::Ask, Reason::Kind, Dial::AsSet)
     );
     assert!(story.call(&run, 2, b"message", br#"{"target":1,"form":"question","words":"Which local implementation?\nChoice: Use Small\nChoice: Use Broad"}"#).starts_with("Message "));
     story.needs();
     story.sees(b"Which local implementation?");
     story.sees(b"Use Small");
-    story.sees("Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes());
+    story.sees(
+        "Reached you because it is an implementation choice, which asks you unless your dial is hands-off.".as_bytes(),
+    );
     story.does_not_see(b"Stop asking");
     story.does_not_see(b"Keep asking");
 
     story.visit_how();
-    let away_note = "While you’re away, they are decided with the recommended choice and listed.";
+    let away_note = "On hands-off, they are decided with the recommended choice and listed.";
     assert_eq!(
         story.reaches_lines(b"Asks you"),
         [
@@ -847,7 +849,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
             "retrying or splitting a task",
             "test-only changes",
             "starting work on findings: a goal for them, the backlog or a hand-off under “routine repairs after landing”",
-            "Listed in Decided for you for 24 hours, to overturn.",
+            "Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you.",
         ]
     );
     assert_eq!(
@@ -857,7 +859,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
             "what can’t be undone: rewriting history, a force-push, deleting unlanded work",
             "changes to this page",
             "anything an agent can’t place",
-            "Away or not.",
+            "Whatever your dial.",
         ]
     );
     story.needs();
@@ -871,12 +873,12 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     assert_eq!(still_asked, asked);
     assert_eq!(away_decided.took, Some(0));
     assert_eq!(
-        (away_decided.reach.kind, away_decided.reach.class, away_decided.reach.away),
-        (Kind::Implementation, Class::Ask, true)
+        (away_decided.reach.kind, away_decided.reach.class, away_decided.reach.dial),
+        (Kind::Implementation, Class::Ask, Dial::HandsOff)
     );
     story.needs();
     story.sees("Decided for you · 1".as_bytes());
-    story.sees(b"Allowed: implementation choices.");
+    story.sees(b"Allowed: implementation choices. Your dial is hands-off.");
     story.sees(b"Which local implementation?");
     story.sees(b"Use Small");
 
@@ -886,7 +888,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     let [first, second, money] = rows.as_slice() else { panic!("three judged rows: {rows:?}") };
     assert_eq!((first, second), (asked, away_decided));
     assert_eq!(money.took, None);
-    assert_eq!((money.reach.kind, money.reach.class, money.reach.away), (Kind::Money, Class::Wait, true));
+    assert_eq!((money.reach.kind, money.reach.class, money.reach.dial), (Kind::Money, Class::Wait, Dial::HandsOff));
     assert!(
         story
             .call(
@@ -916,7 +918,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     asked_after(&rows, &story.decisions());
     story.needs();
     story.sees("Decided for you · 1".as_bytes());
-    story.sees(b"Allowed: implementation choices.");
+    story.sees(b"Allowed: implementation choices. Your dial is hands-off.");
     story.sees(b"Which local implementation?");
     story.sees(b"Use Small");
 }
@@ -1017,7 +1019,7 @@ fn a_goal_is_answered_by_the_switch() {
     assert_eq!(
         story.decide(goal, 2),
         format!(
-            "Ask: implementation asks your person while they are here. Ask person {} with delegate, a person task addressed to them.",
+            "Ask: implementation asks your person unless their dial is hands-off. Ask person {} with delegate, a person task addressed to them.",
             fixtures::PARTY
         )
     );
@@ -1049,7 +1051,7 @@ fn past_until_the_client_draws_off_and_the_root_says_ask() {
     assert_eq!(
         story.decide(goal, 2),
         format!(
-            "Ask: implementation asks your person while they are here. Ask person {} with delegate, a person task addressed to them.",
+            "Ask: implementation asks your person unless their dial is hands-off. Ask person {} with delegate, a person task addressed to them.",
             fixtures::PARTY
         )
     );
@@ -1136,5 +1138,5 @@ fn asked_after(before: &[forge::Decided], after: &[forge::Decided]) {
     assert!(row.options.is_empty());
     assert!(row.why.is_empty());
     assert_eq!(row.reach.class, temper_protocol_reaches::Class::Ask);
-    assert!(!row.reach.away);
+    assert_eq!(row.reach.dial, temper_protocol_reaches::Dial::AsSet);
 }

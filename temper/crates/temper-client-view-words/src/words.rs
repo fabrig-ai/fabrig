@@ -244,7 +244,8 @@ pub enum Word {
     WhySet,
     WhyPathSet,
     WhyAsk,
-    WhyAskAway,
+    WhyMustAsk,
+    WhyHandsOn,
     WhyWait,
     WhyAlways,
     WhyDirect,
@@ -253,7 +254,7 @@ pub enum Word {
     WhyFunds,
     DecidedCountMore,
     AllowedDecide,
-    AllowedAway,
+    AllowedHandsOff,
     ReachWording,
     ReachRetry,
     ReachImplementation,
@@ -2603,7 +2604,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
-const PHRASES: u32 = 3180;
+const PHRASES: u32 = 3181;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2638,10 +2639,10 @@ const PHRASES: u32 = 3180;
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
 // Tasks adds 21 literal and hole segments (client/pages/home.md, 1.1).
 // Close-check attention adds five literal and hole segments.
-const SEGMENTS: u32 = 5963;
+const SEGMENTS: u32 = 5964;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73770;
-const ALL: [Word; 2416] = [
+const ENGLISH_BYTES: u32 = 73891;
+const ALL: [Word; 2417] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -2837,7 +2838,8 @@ const ALL: [Word; 2416] = [
     Word::WhySet,
     Word::WhyPathSet,
     Word::WhyAsk,
-    Word::WhyAskAway,
+    Word::WhyMustAsk,
+    Word::WhyHandsOn,
     Word::WhyWait,
     Word::WhyAlways,
     Word::WhyDirect,
@@ -2846,7 +2848,7 @@ const ALL: [Word; 2416] = [
     Word::WhyFunds,
     Word::DecidedCountMore,
     Word::AllowedDecide,
-    Word::AllowedAway,
+    Word::AllowedHandsOff,
     Word::ReachWording,
     Word::ReachRetry,
     Word::ReachImplementation,
@@ -5296,7 +5298,7 @@ impl Word {
             Self::WaysEnded => 4317,
             Self::DecidedCountMore => 4318,
             Self::AllowedDecide => 4319,
-            Self::AllowedAway => 4320,
+            Self::AllowedHandsOff => 4320,
             Self::ReachWording => 4321,
             Self::ReachRetry => 4322,
             Self::ReachImplementation => 4323,
@@ -5358,7 +5360,8 @@ impl Word {
             Self::WhySet => 4345,
             Self::WhyPathSet => 4346,
             Self::WhyAsk => 4355,
-            Self::WhyAskAway => 4356,
+            Self::WhyMustAsk => 4356,
+            Self::WhyHandsOn => 4366,
             Self::WhyWait => 4357,
             Self::WhyAlways => 4358,
             Self::WhyDirect => 4359,
@@ -8510,11 +8513,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HowReachDecide => (&[b"Agents decide, then tell you"], &[]),
         Word::HowReachAsk => (&[b"Asks you"], &[]),
         Word::HowReachWait => (&[b"Always waits for you"], &[]),
-        Word::HowReachDecideNote => (&[b"Listed in Decided for you for 24 hours, to overturn."], &[]),
-        Word::HowReachAwayAll => (&[b"While you\xe2\x80\x99re away, they are decided with the recommended choice and listed."], &[]),
-        Word::HowReachAwayNone => (&[b"They ask even while you\xe2\x80\x99re away."], &[]),
-        Word::HowReachAwayBut => (&[b"While you\xe2\x80\x99re away, all but ", b" are decided with the recommended choice and listed."], &[Name]),
-        Word::HowReachWaitNote => (&[b"Away or not."], &[]),
+        Word::HowReachDecideNote => (&[b"Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you."], &[]),
+        Word::HowReachAwayAll => (&[b"On hands-off, they are decided with the recommended choice and listed."], &[]),
+        Word::HowReachAwayNone => (&[b"They ask whatever your dial."], &[]),
+        Word::HowReachAwayBut => (&[b"On hands-off, all but ", b" are decided with the recommended choice and listed."], &[Name]),
+        Word::HowReachWaitNote => (&[b"Whatever your dial."], &[]),
         Word::HowReachWritten => (&[b"Written in .temper/ways.toml; a change there changes it."], &[]),
         Word::HowLineWording => (&[b"wording and names inside a spec"], &[]),
         Word::HowLineRetry => (&[b"retrying or splitting a task"], &[]),
@@ -9928,7 +9931,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ReachFindings => (&[b"starting work on findings"], &[]),
         Word::ReachPathSet => (&[b"a path set"], &[]),
         Word::DecidedCountMore => (&[b"Decided for you \xc2\xb7 ", b"+"], &[Number]),
-        Word::AllowedDecide | Word::AllowedAway => (&[b"Allowed: ", b"."], &[Name]),
+        Word::AllowedDecide => (&[b"Allowed: ", b"."], &[Name]),
+        Word::AllowedHandsOff => (&[b"Allowed: ", b". Your dial is hands-off."], &[Name]),
         Word::WhyFindingArea => (&[b"Reached you as ", b"\xe2\x80\x99s owner."], &[Name]),
         Word::WhyFindingTriager => (&[b"Reached you as ", b"\xe2\x80\x99s triager: findings that no area owns come to you."], &[Name]),
         Word::WhyFindingOwner => (&[b"Reached you as ", b"\xe2\x80\x99s owner: findings that no area owns come to you."], &[Name]),
@@ -9973,8 +9977,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyFindings => (&[b"it starts work on findings"], &[]),
         Word::WhySet => (&[b"it changes ", b""], &[Name]),
         Word::WhyPathSet => (&[b"one of ", b"\xe2\x80\x99s path sets"], &[Name]),
-        Word::WhyAsk => (&[b"asks you unless you\xe2\x80\x99re away"], &[]),
-        Word::WhyAskAway => (&[b"asks you, even when away"], &[]),
+        Word::WhyAsk => (&[b"asks you unless your dial is hands-off"], &[]),
+        Word::WhyMustAsk => (&[b"asks you, whatever your dial"], &[]),
+        Word::WhyHandsOn => (&[b"agents decide, but asks you because your dial is hands-on"], &[]),
         Word::WhyWait => (&[b"always waits for you"], &[]),
         Word::WhyAlways => (&[b"Reached you because its goal always asks you."], &[]),
         Word::WhyDirect => (&[b"Reached you because it was asked of you directly."], &[]),
@@ -10065,8 +10070,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::LoadingEarlierFailed => (&[b"Couldn't load earlier messages"], &[]),
         Word::ClassesDecide => (&[b"Agents decide, then tell you: ", b""], &[Name]),
         Word::ClassesTitle => (&[b"What reaches you:"], &[]),
-        Word::ClassesAsk => (&[b"Asks you; Away may decide: ", b""], &[Name]),
-        Word::ClassesAskAway => (&[b"Asks you, even when away: ", b""], &[Name]),
+        Word::ClassesAsk => (&[b"Asks you; a hands-off dial decides: ", b""], &[Name]),
+        Word::ClassesAskAway => (&[b"Asks you, whatever your dial: ", b""], &[Name]),
         Word::ClassesSet => (&[b"", b": ", b""], &[Name, Name]),
         Word::AwaySettingsUntil => (&[b"Away until"], &[]),
         Word::AwayUntilLine => (&[b"When it isn\xe2\x80\x99t turned off by hand."], &[]),

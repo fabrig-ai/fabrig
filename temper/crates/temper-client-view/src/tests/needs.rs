@@ -145,7 +145,7 @@ fn deliver_decided(
         under: if words.is_some() { 2 } else { 0 },
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
         words: words.and_then(skein_lib::Name::from_checked),
     };
     let row = w::Decision {
@@ -382,7 +382,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         under: 0,
         sets: 0,
         matched: 0,
-        away: false,
+        dial: temper_protocol_reaches::Dial::AsSet,
         words: None,
     };
     let mut cases = Vec::new();
@@ -399,8 +399,8 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
         (Kind::Other, "no kind of decision names it"),
     ] {
         for (class, words) in [
-            (Class::Ask, "asks you unless you’re away"),
-            (Class::MustAsk, "asks you, even when away"),
+            (Class::Ask, "asks you unless your dial is hands-off"),
+            (Class::MustAsk, "asks you, whatever your dial"),
             (Class::Wait, "always waits for you"),
         ] {
             let mut expected = String::from("Reached you because ");
@@ -421,17 +421,17 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
                 ..base
             },
             true,
-            "Reached you because it changes budgets, which asks you unless you’re away.".into(),
+            "Reached you because it changes budgets, which asks you unless your dial is hands-off.".into(),
         ),
         (
             Reach { reason: Reason::Set { number: 1, name: None }, ..base },
             false,
-            "Reached you because it changes one of Shop’s path sets, which asks you unless you’re away.".into(),
+            "Reached you because it changes one of Shop’s path sets, which asks you unless your dial is hands-off.".into(),
         ),
         (
             Reach { under: 2, words: skein_lib::Name::from_checked(b"fixes that keep the wire format"), ..base },
             true,
-            "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless you’re away.".into(),
+            "Reached you because it is an implementation choice under “fixes that keep the wire format”, which asks you unless your dial is hands-off.".into(),
         ),
         (Reach { reason: Reason::Always, ..base }, true, "Reached you because its goal always asks you.".into()),
     ]);
@@ -2747,7 +2747,10 @@ fn a_needs_question_has_a_reason_without_acts() {
     assert_eq!(line.role, Role::Paragraph);
     assert_eq!(
         line.name.as_deref(),
-        Some("Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes())
+        Some(
+            "Reached you because it is an implementation choice, which asks you unless your dial is hands-off."
+                .as_bytes()
+        )
     );
     assert_eq!(line.size, 2, "paragraph and its text leaf, with no child controls");
     assert!(line.binding.is_none());

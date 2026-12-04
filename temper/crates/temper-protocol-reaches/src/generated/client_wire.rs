@@ -58,6 +58,24 @@ pub fn reach_class_to_domain(record: temper_client_protocol_wire::v1::ReachClass
 }
 
 #[must_use]
+pub fn reach_dial_to_record(value: &crate::Dial) -> temper_client_protocol_wire::v1::ReachDial {
+    match value {
+        crate::Dial::HandsOn => temper_client_protocol_wire::v1::ReachDial::HandsOn,
+        crate::Dial::AsSet => temper_client_protocol_wire::v1::ReachDial::AsSet,
+        crate::Dial::HandsOff => temper_client_protocol_wire::v1::ReachDial::HandsOff,
+    }
+}
+
+#[must_use]
+pub fn reach_dial_to_domain(record: temper_client_protocol_wire::v1::ReachDial) -> crate::Dial {
+    match record {
+        temper_client_protocol_wire::v1::ReachDial::HandsOn => crate::Dial::HandsOn,
+        temper_client_protocol_wire::v1::ReachDial::AsSet => crate::Dial::AsSet,
+        temper_client_protocol_wire::v1::ReachDial::HandsOff => crate::Dial::HandsOff,
+    }
+}
+
+#[must_use]
 pub fn reach_reason_to_record(value: &crate::Reason) -> temper_client_protocol_wire::v1::ReachReason {
     match value {
         crate::Reason::Kind => temper_client_protocol_wire::v1::ReachReason::Kind,
@@ -86,7 +104,7 @@ pub fn reach_reason_to_domain(record: temper_client_protocol_wire::v1::ReachReas
 
 #[must_use]
 pub fn reach_to_record(value: &crate::Reach) -> temper_client_protocol_wire::v1::Reach {
-    let crate::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, away: field_000006, words: field_000007 } = value;
+    let crate::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, words: field_000006, dial: field_000007 } = value;
     temper_client_protocol_wire::v1::Reach {
         kind: reach_kind_to_record(field_000000),
         class: reach_class_to_record(field_000001),
@@ -94,14 +112,14 @@ pub fn reach_to_record(value: &crate::Reach) -> temper_client_protocol_wire::v1:
         under: *field_000003,
         sets: *field_000004,
         matched: *field_000005,
-        away: *field_000006,
-        words: crate::reach_words_to_record(field_000007)
+        words: crate::reach_words_to_record(field_000006),
+        dial: reach_dial_to_record(field_000007)
     }
 }
 
 #[must_use]
 pub fn reach_to_domain(record: temper_client_protocol_wire::v1::Reach) -> crate::Reach {
-    let temper_client_protocol_wire::v1::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, away: field_000006, words: field_000007 } = record;
+    let temper_client_protocol_wire::v1::Reach { kind: field_000000, class: field_000001, reason: field_000002, under: field_000003, sets: field_000004, matched: field_000005, words: field_000006, dial: field_000007 } = record;
     crate::Reach {
         kind: reach_kind_to_domain(field_000000),
         class: reach_class_to_domain(field_000001),
@@ -109,8 +127,8 @@ pub fn reach_to_domain(record: temper_client_protocol_wire::v1::Reach) -> crate:
         under: field_000003,
         sets: field_000004,
         matched: field_000005,
-        away: field_000006,
-        words: crate::reach_words_to_domain(field_000007)
+        words: crate::reach_words_to_domain(field_000006),
+        dial: reach_dial_to_domain(field_000007)
     }
 }
 

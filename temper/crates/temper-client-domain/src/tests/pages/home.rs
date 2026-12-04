@@ -2446,7 +2446,7 @@ fn the_seven_newest_are_kept_oldest_first() {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: temper_protocol_reaches::Dial::AsSet,
                     words: None,
                 })
             } else {

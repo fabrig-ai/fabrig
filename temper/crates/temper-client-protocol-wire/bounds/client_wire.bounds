@@ -485,6 +485,7 @@ QuestionsRoute: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Queued: ceilings encoded=520 decoded=512; at_most(3) encoded=32 decoded=24
 Reach: ceilings encoded=168 decoded=152; at_most(3) encoded=22 decoded=6
 ReachClass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ReachDial: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ReachKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ReachKindOf: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ReachReason: ceilings encoded=38 decoded=32; at_most(3) encoded=9 decoded=3

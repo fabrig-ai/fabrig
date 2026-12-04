@@ -5780,7 +5780,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: number != 4,
+                dial: if number == 4 { w::ReachDial::AsSet } else { w::ReachDial::HandsOff },
                 words: Box::default(),
             },
             facts: Some(w::DecidedTask {

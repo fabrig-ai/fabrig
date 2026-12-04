@@ -63,6 +63,7 @@ record Looked { project: u32 act: LookAct = look }
 # Away and decisions (temper/docs/design/client/forge/records.md).
 enum ReachKind { wording, retry, implementation, tests, dependency, departure, money, irreversible, rules, other, findings }
 enum ReachClass { decide, ask, must_ask was ask_away, wait }
+enum ReachDial { hands_on, as_set, hands_off }
 record ReachSet { number: u8 name: bytes 32 = 0x }
 record ReachKindOf { kind: ReachKind }
 enum ClassSubject { kind: ReachKindOf, set: ReachSet }
@@ -75,7 +76,7 @@ enum PersonFact { to_begin: ToBegin goal_from: GoalFrom keep_asking: KeepAsking 
 record Dismiss { what: PersonFact }
 versioned record Dismissals { dismissed: list 8192 PersonFact }
 enum ReachReason { kind, set: ReachSet, always }
-record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 away: bool words: bytes 120 = 0x }
+record Reach { kind: ReachKind class: ReachClass reason: ReachReason under: u8 sets: u8 matched: u8 words: bytes 120 = 0x dial: ReachDial = as_set }
 record SetAway { project: u32 on: bool until: option u64 }
 record Overturn { project: u32 number: u32 }
 record AwayRow { project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }

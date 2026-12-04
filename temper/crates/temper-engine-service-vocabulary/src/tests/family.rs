@@ -4392,7 +4392,7 @@ fn their_documents_encode() {
                 under: 2,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
                 words: skein_lib::Name::from_checked(words),
             },
             facts: Some(forge::DecidedTask {
@@ -4417,7 +4417,7 @@ fn their_documents_encode() {
                         under: 0,
                         sets: 0,
                         matched: 0,
-                        away: false,
+                        dial: temper_protocol_reaches::Dial::AsSet,
                         words: None,
                     },
                     answered: linked.clone(),
@@ -4460,7 +4460,7 @@ fn their_documents_encode() {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
                 words: None,
             })
         );
@@ -4483,7 +4483,7 @@ fn their_documents_encode() {
                     under: 2,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: w::ReachDial::AsSet,
                     words: words.as_slice().into(),
                 },
                 facts: Some(w::DecidedTask {

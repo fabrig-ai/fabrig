@@ -892,9 +892,9 @@ fn drawn_choices(view: &crate::View, until: &[u8]) {
 const DECIDE: &str = "Agents decide, then tell you";
 const ASK: &str = "Asks you";
 const WAIT: &str = "Always waits for you";
-const DECIDE_NOTE: &str = "Listed in Decided for you for 24 hours, to overturn.";
-const AWAY_ALL: &str = "While you’re away, they are decided with the recommended choice and listed.";
-const AWAY_NONE: &str = "They ask even while you’re away.";
+const DECIDE_NOTE: &str = "Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you.";
+const AWAY_ALL: &str = "On hands-off, they are decided with the recommended choice and listed.";
+const AWAY_NONE: &str = "They ask whatever your dial.";
 const MOVABLE_LINES: [&str; 7] = [
     "wording and names inside a spec",
     "retrying or splitting a task",
@@ -1025,7 +1025,7 @@ fn reaches_columns_follow_the_project_table() {
                 ]),
                 lines(&FIXED_LINES),
             ],
-            notes: [Some(DECIDE_NOTE), Some("They ask even while you’re away."), Some("Away or not.")],
+            notes: [Some(DECIDE_NOTE), Some("They ask whatever your dial."), Some("Whatever your dial.")],
             several: false,
         },
         ReachesCase {
@@ -1036,14 +1036,14 @@ fn reaches_columns_follow_the_project_table() {
                 lines(&[MOVABLE_LINES[2], MOVABLE_LINES[4], MOVABLE_LINES[5], MOVABLE_LINES[6]]),
                 lines(&FIXED_LINES),
             ],
-            notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Away or not.")],
+            notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Whatever your dial.")],
             several: false,
         },
         ReachesCase {
             name: "You approve",
             classes: Some(Classes::default()),
             columns: [vec![], lines(&MOVABLE_LINES), lines(&FIXED_LINES)],
-            notes: [None, Some(AWAY_NONE), Some("Away or not.")],
+            notes: [None, Some(AWAY_NONE), Some("Whatever your dial.")],
             several: false,
         },
         ReachesCase {
@@ -1057,9 +1057,9 @@ fn reaches_columns_follow_the_project_table() {
             notes: [
                 Some(DECIDE_NOTE),
                 Some(
-                    "While you’re away, all but changes to vsr’s protocol core are decided with the recommended choice and listed.",
+                    "On hands-off, all but changes to vsr’s protocol core are decided with the recommended choice and listed.",
                 ),
-                Some("Away or not."),
+                Some("Whatever your dial."),
             ],
             several: false,
         },
@@ -1077,21 +1077,21 @@ fn reaches_columns_follow_the_project_table() {
                 ]),
                 lines(&FIXED_LINES),
             ],
-            notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Away or not.")],
+            notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Whatever your dial.")],
             several: false,
         },
         ReachesCase {
             name: "all decided",
             classes: Some(decided),
             columns: [lines(&MOVABLE_LINES), vec![], lines(&FIXED_LINES)],
-            notes: [Some(DECIDE_NOTE), None, Some("Away or not.")],
+            notes: [Some(DECIDE_NOTE), None, Some("Whatever your dial.")],
             several: false,
         },
         ReachesCase {
             name: "full table",
             classes: Some(full),
             columns: [full_lines, lines(&MOVABLE_LINES[1..]), lines(&FIXED_LINES)],
-            notes: [Some(DECIDE_NOTE), Some(AWAY_NONE), Some("Away or not.")],
+            notes: [Some(DECIDE_NOTE), Some(AWAY_NONE), Some("Whatever your dial.")],
             several: false,
         },
         ReachesCase {
@@ -1109,7 +1109,7 @@ fn reaches_columns_follow_the_project_table() {
                 lines(&[MOVABLE_LINES[2], MOVABLE_LINES[4], MOVABLE_LINES[5], MOVABLE_LINES[6]]),
                 lines(&FIXED_LINES),
             ],
-            notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Away or not.")],
+            notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Whatever your dial.")],
             several: true,
         },
     ];

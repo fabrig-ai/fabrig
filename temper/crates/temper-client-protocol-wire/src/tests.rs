@@ -307,7 +307,7 @@ fn limits_take_each_bound_from_its_source_field() {
         under: u8::try_from(ITEMS).expect("item number"),
         sets: 0b11_1111,
         matched: 0b10_0101,
-        away: true,
+        dial: v1::ReachDial::HandsOff,
         words: Box::default(),
     };
     let mut writer = skein_lib::Writer::new(
@@ -2333,7 +2333,7 @@ fn decision_at_bounds() -> v1::Decision {
             under: 2,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: v1::ReachDial::AsSet,
             words: filled(120),
         },
         facts: None,
@@ -2343,12 +2343,13 @@ fn decision_at_bounds() -> v1::Decision {
 
 #[test]
 fn a_reach_round_trips_words_and_defaults_at_the_previous_layout() {
-    let mut reach = decision_at_bounds().reach;
+    let mut reach = v1::Reach { dial: v1::ReachDial::HandsOn, ..decision_at_bounds().reach };
     let bytes = reach.encode(&v1::CEILINGS).unwrap();
     assert_eq!(v1::Reach::decode(&v1::CEILINGS, &mut Reader::new(&bytes)), Ok(reach.clone()));
 
     let decoded = through_earlier_layout(b"Reach", &bytes, " words: bytes 120");
     reach.words = Box::default();
+    reach.dial = v1::ReachDial::AsSet;
     assert_eq!(v1::Reach::decode(&v1::CEILINGS, &mut Reader::new(&decoded)), Ok(reach));
 }
 

@@ -214,7 +214,8 @@ fn past_the_bound_a_new_row_is_too_large() {
     );
 }
 fn reach(kind: Kind, class: Class, away: bool, reason: Reason) -> Reach {
-    Reach { kind, class, reason, away, under: 0, sets: 0, matched: 0, words: None }
+    let dial = if away { temper_protocol_reaches::Dial::HandsOff } else { temper_protocol_reaches::Dial::AsSet };
+    Reach { kind, class, reason, dial, under: 0, sets: 0, matched: 0, words: None }
 }
 fn asked(mut row: Decided) -> Decided {
     row.took = None;

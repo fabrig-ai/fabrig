@@ -913,7 +913,7 @@ pub fn away_fixture(count: u32) -> AwayFixture {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: w::ReachDial::AsSet,
                 words: Box::default(),
             },
             facts: Some(w::DecidedTask { title: b"welcome-stall".as_slice().into(), milestone: None, ended: None }),
