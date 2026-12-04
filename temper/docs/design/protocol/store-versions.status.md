@@ -12,4 +12,3 @@
   store's 1,024, not past a finding's signature's 512, and a tier's lists
   of failing tests are bounded at the stock's 16 [in flight: change
   8564].
-- **Not yet:** 1: the job `landed-drafts`: family 41's rows stay in the store [in flight: change 32414].

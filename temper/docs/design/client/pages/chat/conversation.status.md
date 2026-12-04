@@ -25,4 +25,3 @@ then reads. The browser's story 14 (`../../web/testing.md`, 6) checks it after
 landing; its later failures are `../../web/testing.status.md`'s, 3 and 6.
 
 - **Departs:** 2, *While a read is out*: the failed-head retry gap remains `skein/docs/design/ui/web/README.status.md`, 7.
-- **Not yet:** *The addresses*: `way NAME` is still served [in flight: change 32458].
