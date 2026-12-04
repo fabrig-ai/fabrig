@@ -332,6 +332,20 @@ impl World {
         self.send(crate::protocol::ended(channel, task, attempt, Answer::Run(Box::new(answer))));
     }
 
+    /// Send a process record from a scripted job host.
+    pub fn job_output(&mut self, channel: Token, run: Token, attempt: Token, output: jig_domain_link::Output) {
+        self.send(root::Event::Engine(core::Event::Host(
+            core::engine::host::Channel(channel),
+            core::engine::host::In::Up(jig_domain_link::LinkUp::Output { run, attempt, output }),
+        )));
+    }
+
+    /// The deployment fixture held for a cold restart.
+    #[must_use]
+    pub fn configuration(&self) -> &root::Config {
+        &self.restart_config.0
+    }
+
     /// Supply monotonic time and wall time independently, including wall corrections.
     pub fn set_clock(&mut self, now: Time, wall: Wall) {
         if self.supplied_wall.is_some() {

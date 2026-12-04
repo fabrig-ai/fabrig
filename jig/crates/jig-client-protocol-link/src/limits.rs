@@ -129,6 +129,8 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     }
     // Model names, catalogue labels and whole settings permission mappings keep
     // their ceilings: they carry engine values, not the client's text or rows.
+    // Processes and output pages also keep the wire's row ceilings. The engine
+    // selects the page independently of the client's rows; owned_record bounds its bytes.
     let mut wire = w::CEILINGS;
     let document_bytes = u32::try_from(client.document_bytes).ok()?;
     let ask_bytes = u32::try_from(client.ask_bytes).ok()?;
@@ -205,7 +207,6 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.setting_policy_templates, &mut wire.rules_implies, &mut wire.rules_requirements,
         &mut wire.settings_document_held, &mut wire.settings_document_pending, &mut wire.revision_row_items,
         &mut wire.revisions_page_rows, &mut wire.wait_page_rows,
-        &mut wire.process_page_processes, &mut wire.output_page_records,
     ]);
     #[rustfmt::skip]
     narrow(client.segments, &mut [

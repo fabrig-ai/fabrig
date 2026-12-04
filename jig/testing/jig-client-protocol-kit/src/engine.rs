@@ -80,7 +80,11 @@ impl Engine {
         peers: jig_core_kit::peers::Peers,
     ) -> Self {
         let limits = crate::fixtures::journal(*limits);
-        let driver = Driver::new(config, limits, peers, Time::ZERO, crate::fixtures::wall(Time::ZERO));
+        Self::with_driver(seed, Driver::new(config, limits, peers, Time::ZERO, crate::fixtures::wall(Time::ZERO)))
+    }
+
+    pub(crate) fn with_driver(seed: u64, driver: Driver) -> Self {
+        let limits = driver.world.env().limits;
         let truth = Truth::seen(&driver.world.store.rows);
         let env =
             Env { now: Time::ZERO, wall: crate::fixtures::wall(Time::ZERO), limits: crate::fixtures::engine_limits() };

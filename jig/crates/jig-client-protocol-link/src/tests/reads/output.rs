@@ -83,9 +83,8 @@ fn processes() -> (w::OutputProcess, c::OutputProcess) {
 }
 
 fn link_delivers(read: c::Read, wire: w::ReadValue, domain: c::ReadValue) {
-    let defaults = fixtures::limits();
-    let limits = crate::Limits::new(jig_client_domain::Limits { rows: 4, ..*defaults.client() }, defaults.exchanges())
-        .expect("room for all four record kinds");
+    let limits = fixtures::limits();
+    assert!(limits.client().rows < 3, "client presentation rows are smaller than the engine's pages");
     let mut link = fixtures::Harness::with_hello(&limits);
     let exchange = link.read(Readable::Jig(read));
     link.answer(exchange, &fixtures::jig_read_value_answer(&wire));
@@ -97,15 +96,20 @@ fn link_delivers(read: c::Read, wire: w::ReadValue, domain: c::ReadValue) {
 fn the_processes_answer_keeps_the_processes_and_their_opaque_cursor() {
     let (process, expected) = processes();
     let (after, after_expected) = cursors(&[0xff, 0x15]);
+    let processes = [PROCESS, PROCESS + 1, PROCESS + 2];
     link_delivers(
         c::Read::Processes { task: TASK, after: None },
         w::ReadValue::Processes(w::ProcessPage {
-            processes: List::from_boxed(Box::new([process])),
+            processes: List::from_boxed(Box::new(
+                processes.map(|number| w::OutputProcess { process: number, ..process.clone() }),
+            )),
             after: Some(after),
             gone: true,
         }),
         c::ReadValue::Processes(Box::new(c::ProcessPage {
-            processes: List::from_boxed(Box::new([expected])),
+            processes: List::from_boxed(Box::new(
+                processes.map(|number| c::OutputProcess { process: number, ..expected.clone() }),
+            )),
             after: Some(after_expected),
             gone: true,
         })),

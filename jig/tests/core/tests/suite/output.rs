@@ -1,5 +1,6 @@
 //! Job output reaches the store's log through both roots of the world.
 use super::{jobs, retention, row_parts};
+use jig_core_kit::jobs::OUTPUT_STORE;
 use jig_core_world::{Fault, fixtures, reads as party_reads, watches, world::World};
 use jig_domain_core::{
     self as core,
@@ -10,22 +11,10 @@ use jig_domain_core::{
 use jig_domain_link::{
     self as link, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe, OutputRun,
 };
-use jig_protocol_store::{self as store, OutputAnswer, OutputProcess, OutputRead, OwnerSets};
+use jig_protocol_store::{OutputAnswer, OutputProcess, OutputRead};
 use jig_test_domain as root;
 use skein_lib::{Token, Wall};
 
-// The memory world registers just the output frames and its usual task history.
-const SETS: OwnerSets = OwnerSets {
-    sets: &[store::OwnerSet {
-        families: &[
-            store::KeptFamily { retired: &[], types: &[], frames: None, ..store::STORE_FAMILIES[3] },
-            store::KeptFamily { retired: &[], types: &[], ..store::STORE_FAMILIES[4] },
-        ],
-        jobs: &[],
-        level: None,
-        ..store::JIG_STORE_SET
-    }],
-};
 const JOB_CHANNEL: Token = Token::new(8);
 const REDIALED: Token = Token::new(9);
 const RESTARTED: Token = Token::new(10);
@@ -50,7 +39,7 @@ fn assigned(world: &World) -> JobHost {
 }
 
 fn running(seed: u64, rows: Option<u32>) -> (World, u64, JobHost) {
-    let (mut world, procedure, _) = jobs::start_with_store(seed, SETS, rows);
+    let (mut world, procedure, _) = jobs::start_with_store(seed, OUTPUT_STORE, rows);
     world.reads = Some(party_reads::Parties::new(world.store.applied));
     world.job_hello(JOB_CHANNEL, 1, Box::new([jobs::bound(7)]));
     let attempt = assigned(&world);
@@ -58,10 +47,7 @@ fn running(seed: u64, rows: Option<u32>) -> (World, u64, JobHost) {
 }
 
 fn send(world: &mut World, who: JobHost, output: link::Output) {
-    world.send(root::Event::Engine(core::Event::Host(
-        Channel(who.channel),
-        In::Up(link::LinkUp::Output { run: who.run, attempt: who.attempt, output }),
-    )));
+    world.job_output(who.channel, who.run, who.attempt, output);
 }
 
 fn fixture() -> [link::Output; 3] {
@@ -140,7 +126,7 @@ fn a_jobs_output_is_kept_once_across_redial_and_restart() {
     for record in &output {
         send(&mut world, redial, record.clone());
     }
-    jobs::restart(&mut world, SEED);
+    jobs::restart(&mut world);
     jobs::hello_hosting_on(&mut world, restarted.channel, restarted.run.raw(), restarted.attempt.raw());
     let commits = world.commits.len();
     for record in &output {
@@ -464,7 +450,7 @@ fn a_running_end_cursor_is_stable_until_a_new_chunk_even_across_restart() {
     let Answer::Output(added) = party_reads::latest(&world) else { panic!("the held output page") };
     assert_eq!(added.records.as_slice(), &[kept(job, &chunk)]);
     let added = added.clone();
-    jobs::restart(&mut world, SEED);
+    jobs::restart(&mut world);
     let job = JobHost { channel: RESTARTED, ..job };
     jobs::hello_hosting_on(&mut world, job.channel, job.run.raw(), job.attempt.raw());
     assert_eq!(output_page(&mut world, 4, job, from), added);

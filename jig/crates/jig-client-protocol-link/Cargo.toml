@@ -16,6 +16,9 @@ jig-protocol-transcript.workspace = true
 workspace = true
 
 [dev-dependencies]
+jig-domain-core-vocabulary.workspace = true
+jig-domain-link.workspace = true
+jig-protocol-engine-clients.workspace = true
 skein-codegen.workspace = true
 skein-rows.workspace = true
 skein-scratch.workspace = true
