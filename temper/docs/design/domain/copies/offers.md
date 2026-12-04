@@ -503,7 +503,9 @@ repeated*):
 3. **The work:** 3.2's start, or 3.3's acts for a gathering, the landing
    change its dependency as 3.2, *After the chat's own change* and 3.3,
    step 2 make a live change of the chat's; its words and documents as
-   its way takes them.
+   its way takes them. Its exit is resolved afresh here, as step 1
+   checks it: the progress keeps no resolved recipes, which would make
+   a copy's record megabytes larger.
 
 - **Funded** (the user, 2026-12-04): `--budget` funds the work alone, as
   3.2 and 3.3 say, and 3.1's budget refusal counts the work's goals
