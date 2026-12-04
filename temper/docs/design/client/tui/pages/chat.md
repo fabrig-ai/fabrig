@@ -142,8 +142,9 @@ Illustrative (the request's 03, with the look request
     head bold (skein's `ui/screen.md`, 5.5), so that the chat reads as
     its mockups do (the user's request of 2026-12-01); a heading, of any
     level, is its words alone, bold, without its `#`s (`../theme.md`, 2,
-    *Its headings*). The words being written are read inside the same
-    group, a heading among them drawn the same while it grows;
+    *Its headings*). Strong runs are bold and emphasis runs italic
+    (`../theme.md`, 2, *Inline Markdown*). The words being written are
+    read inside the same group, with the same paints while they grow;
     - *Its blocks stand apart* (the user's request of 2026-12-01: "the
       spacing is often a bit tight"): the group carries `tui-spaced`
       too, as the conversation's list does, so that one blank row stands

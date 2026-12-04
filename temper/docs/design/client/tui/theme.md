@@ -89,6 +89,8 @@
 
   | Token | Paint | Else | Carried by |
   |---|---|---|---|
+  | `tui-strong` | bold, no colour | | a strong run |
+  | `tui-emphasis` | italic, no colour | | an emphasis run |
   | `tui-title` | accent, bold | | "temper" in a title, signing in's and a talk's |
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
@@ -123,6 +125,12 @@
   | `tui-left-off` | none | the mark " ", a space | the launchpad's left-off chats' list |
   | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*) |
   | `tui-rule-title` | none | aligned to the end | each part of a chat's title in the rule above the box |
+- **Inline Markdown,** in both themes: the screen takes `tui-strong`
+  and `tui-emphasis` from the theme, not from tokens on the text node:
+  the same node can hold a bold label, plain words and an italic word.
+  The runs keep the colours under them in the conversation and the
+  document pane alike (skein's `ui/screen.md`, 3 and 5.3). A terminal
+  that ignores italic shows the word plain, with no added marks.
 - **Its headings,** the user's request of 2026-12-02: the theme's
   heading paint (skein's `ui/screen.md`, 3) is bold, with no colour, in
   both themes and at every level, and the screen lays a heading as its
