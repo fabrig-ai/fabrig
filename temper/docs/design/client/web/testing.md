@@ -480,7 +480,10 @@ functions in `tests/client-browser/tests/browser_all` are:
     come, the stderr ones marked apart; scrolled up, the line read stays
     put and "Latest" shows; pressed, the log is at its end again; at the
     hook's exit 0 its end's line and its row say "exit 0". Its state:
-    a job the tier's box runs, its hook in its forge's repository.
+    a scripted goal on the tier's box parks and its closer's job runs
+    `.temper/hooks/close` from a loopback fake Forgejo's main. A test git
+    wrapper restores the hook's execute bit after the fake checkout;
+    the hook starts its timed lines when the page shows its running row.
 
 The cap includes all browser tests, whatever their names.
 
