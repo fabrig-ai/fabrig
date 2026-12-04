@@ -507,7 +507,7 @@ impl GoalCase {
                         | w::Watch::Landings(_)
                         | w::Watch::Changes(_)
                         | w::Watch::Status(_)
-                        | w::Watch::Away
+                        | w::Watch::Dial
                         | w::Watch::Decided(_)
                         | w::Watch::Trials
                         | w::Watch::Approvals

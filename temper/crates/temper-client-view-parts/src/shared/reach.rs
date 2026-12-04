@@ -60,9 +60,9 @@ fn reach_words(reach: &Reach) -> Option<&[u8]> {
 #[must_use]
 pub fn allowed(w: &Words, reach: &Reach, budgets: Budgets) -> Option<Box<[u8]>> {
     let word = match reach.class {
-        Class::Decide => Word::AllowedDecide,
-        Class::Ask if reach.away => Word::AllowedAway,
-        Class::Ask | Class::MustAsk | Class::Wait => return None,
+        Class::Ask if reach.moved() => Word::AllowedHandsOff,
+        Class::Decide | Class::Ask => Word::AllowedDecide,
+        Class::MustAsk | Class::Wait => return None,
     };
     let words = reach_words(reach);
     let object = match reach.reason {
@@ -176,10 +176,11 @@ fn why_reach(
         Reason::Always => return Some(w.say(if plural { Word::WhyPluralAlways } else { Word::WhyAlways }, &[])),
     };
     let class = match reach.class {
-        Class::Ask => Word::WhyAsk,
-        Class::MustAsk => Word::WhyAskAway,
+        Class::Ask if !reach.moved() => Word::WhyAsk,
+        Class::MustAsk => Word::WhyMustAsk,
         Class::Wait => Word::WhyWait,
-        Class::Decide => return None,
+        Class::Decide if reach.moved() => Word::WhyHandsOn,
+        Class::Ask | Class::Decide => return None,
     };
     Some(w.say(
         if plural { Word::WhyPluralReach } else { Word::WhyReach },

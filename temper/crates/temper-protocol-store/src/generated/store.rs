@@ -2829,6 +2829,24 @@ pub fn reach_class_to_domain(record: crate::v25::ReachClass) -> temper_protocol_
 }
 
 #[must_use]
+pub fn reach_dial_to_record(value: &temper_protocol_reaches::Dial) -> crate::v25::ReachDial {
+    match value {
+        temper_protocol_reaches::Dial::HandsOn => crate::v25::ReachDial::HandsOn,
+        temper_protocol_reaches::Dial::AsSet => crate::v25::ReachDial::AsSet,
+        temper_protocol_reaches::Dial::HandsOff => crate::v25::ReachDial::HandsOff,
+    }
+}
+
+#[must_use]
+pub fn reach_dial_to_domain(record: crate::v25::ReachDial) -> temper_protocol_reaches::Dial {
+    match record {
+        crate::v25::ReachDial::HandsOn => temper_protocol_reaches::Dial::HandsOn,
+        crate::v25::ReachDial::AsSet => temper_protocol_reaches::Dial::AsSet,
+        crate::v25::ReachDial::HandsOff => temper_protocol_reaches::Dial::HandsOff,
+    }
+}
+
+#[must_use]
 pub fn reach_reason_to_record(value: &temper_protocol_reaches::Reason) -> crate::v25::ReachReason {
     match value {
         temper_protocol_reaches::Reason::Kind => crate::v25::ReachReason::Kind,
@@ -9282,54 +9300,22 @@ pub fn looked_to_domain(record: crate::v25::Looked) -> temper_engine_domain_forg
 }
 
 #[must_use]
-pub fn away_to_record(value: &temper_engine_domain_forge_vocabulary::Away) -> crate::v25::Away {
-    let temper_engine_domain_forge_vocabulary::Away { party: field_000000, project: field_000001, since: field_000002, until: field_000003, landed: field_000004, off: field_000005, main: field_000006 } = value;
-    crate::v25::Away {
+pub fn dial_to_record(value: &temper_engine_domain_forge_vocabulary::Dial) -> crate::v25::Dial {
+    let temper_engine_domain_forge_vocabulary::Dial { party: field_000000, project: field_000001, position: field_000002 } = value;
+    crate::v25::Dial {
         party: *field_000000,
         project: *field_000001,
-        since: skein_codec::convert::wall_to_record(field_000002),
-        until: match field_000003 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        landed: *field_000004,
-        off: match field_000005 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        main: *field_000006
+        position: reach_dial_to_record(field_000002)
     }
 }
 
 #[must_use]
-pub fn away_to_domain(record: crate::v25::Away) -> temper_engine_domain_forge_vocabulary::Away {
-    let crate::v25::Away { party: field_000000, project: field_000001, since: field_000002, until: field_000003, landed: field_000004, off: field_000005, main: field_000006 } = record;
-    temper_engine_domain_forge_vocabulary::Away {
+pub fn dial_to_domain(record: crate::v25::Dial) -> temper_engine_domain_forge_vocabulary::Dial {
+    let crate::v25::Dial { party: field_000000, project: field_000001, position: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::Dial {
         party: field_000000,
         project: field_000001,
-        since: skein_codec::convert::wall_to_domain(field_000002),
-        until: match field_000003 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        landed: field_000004,
-        off: match field_000005 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        main: field_000006
+        position: reach_dial_to_domain(field_000002)
     }
 }
 

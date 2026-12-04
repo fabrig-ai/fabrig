@@ -23,7 +23,7 @@ fn copy_subjects_are_disjoint_from_other_forge_subjects() {
             for other in [
                 CHATS_SUBJECT,
                 OFFERS_SUBJECT,
-                AWAY_SUBJECT,
+                DIAL_SUBJECT,
                 DEVICES_SUBJECT,
                 DISMISSED_SUBJECT,
                 APPROVALS_SUBJECT,

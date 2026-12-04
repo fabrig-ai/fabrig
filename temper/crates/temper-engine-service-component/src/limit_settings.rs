@@ -532,7 +532,7 @@ fn forge_fit(failure: &forge::RestoreFit) -> Option<&'static [u8]> {
             | R::ProjectFacts
             | R::DotTemperRevision
             | R::Looked
-            | R::Away
+            | R::Dial
             | R::Decided
             | R::Device
             | R::Finding
@@ -688,7 +688,7 @@ fn opening_value(
         | forge::Stored::KeptDocuments(_)
         | forge::Stored::Documents(_)
         | forge::Stored::Looked(_)
-        | forge::Stored::Away(_)
+        | forge::Stored::Dial(_)
         | forge::Stored::Decided(_)
         | forge::Stored::Device(_)
         | forge::Stored::Finding(_)

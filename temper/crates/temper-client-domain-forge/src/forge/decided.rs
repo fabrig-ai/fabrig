@@ -113,7 +113,7 @@ mod tests {
             under: 0,
             sets: 0,
             matched: 0,
-            away: false,
+            dial: w::ReachDial::AsSet,
             words: Box::default(),
         };
         let answered = w::Answered { asker: 34, question: 89, head: Some(Box::from([b'a'; 64])) };

@@ -740,9 +740,10 @@ fn ask_reason(text: &mut Text, reach: Option<temper_protocol_reaches::Reach>) ->
                 Reason::Always => unreachable!("handled above"),
             }
             match reach.class {
-                Class::MustAsk => text.add(b", even when away"),
-                Class::Ask => text.add(b" while they are here"),
-                Class::Decide | Class::Wait => unreachable!("handled above"),
+                Class::MustAsk => text.add(b", whatever their dial"),
+                Class::Ask => text.add(b" unless their dial is hands-off"),
+                Class::Decide => text.add(b": their dial is hands-on"),
+                Class::Wait => unreachable!("handled above"),
             }
         }
     }

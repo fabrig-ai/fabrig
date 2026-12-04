@@ -173,6 +173,8 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["offer", "list"],
     &["decided", "list", "--project", "shop"],
     &["decided", "overturn", "--project", "shop", "1", "--key", "overturn"],
+    &["dial", "show"],
+    &["dial", "set", "--project", "shop", "hands-off", "--key", "set-dial"],
     &["task", "answer", "41", "3", "yes"],
     &["proposal", "decide", "t41/3", "accept"],
     WITHDRAW_CALL,

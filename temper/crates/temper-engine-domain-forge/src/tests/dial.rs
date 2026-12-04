@@ -1,4 +1,4 @@
-//! Away and decision rules (temper/docs/design/domain/forge/attention.md, 4, 5).
+//! Dial and decision rules (temper/docs/design/domain/forge/attention.md, 4, 5).
 use super::*;
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;
@@ -12,11 +12,10 @@ const GOAL: u64 = 17;
 const REQUEST: Token = Token::new(90);
 const ANSWER: Token = Token::new(91);
 const NOW: Wall = Wall::from_nanos(100);
-const LATER: Wall = Wall::from_nanos(200);
 const KEY: NamedCall = NamedCall { task: 3, attempt: 4, completion: 5, position: 6 };
 
-fn away() -> Away {
-    Away { party: PARTY, project: PROJECT, since: Wall::EPOCH, until: None, landed: 2, off: None, main: 1 }
+fn dial() -> Dial {
+    Dial { party: PARTY, project: PROJECT, position: DialPosition::HandsOff }
 }
 fn decision(number: u32) -> Decided {
     Decided {
@@ -67,8 +66,8 @@ fn with(rows: &[Stored]) -> Domain {
     }
     d
 }
-fn set(d: &mut Domain, wall: Wall, on: bool, until: Option<Wall>) -> Box<[Request]> {
-    run(d, wall, Event::SetAway { request: REQUEST, token: ANSWER, party: PARTY, project: PROJECT, on, until })
+fn set(d: &mut Domain, position: DialPosition) -> Box<[Request]> {
+    outputs(d, Event::SetDial { request: REQUEST, token: ANSWER, party: PARTY, project: PROJECT, position })
 }
 fn done() -> Request {
     Request::ApplicationDone { request: REQUEST, token: ANSWER }
@@ -79,10 +78,10 @@ fn mark(subject: u64) -> Request {
 fn saved(row: Stored) -> Request {
     Request::Save { record: row, release: None, read_afresh: None }
 }
-fn set_saved(d: &mut Domain, on: bool, until: Option<Wall>, expected: Away) {
-    assert_eq!(set(d, NOW, on, until).as_ref(), [saved(Stored::Away(expected)), mark(AWAY_SUBJECT), done()]);
-    assert_eq!(d.aways.get(&(PARTY, PROJECT)), Some(&expected));
-    assert_eq!(d.application_answer(ANSWER), Some(Answered::SetAway(SetAwayAnswer::Away)));
+fn set_saved(d: &mut Domain, expected: Dial) {
+    assert_eq!(set(d, expected.position).as_ref(), [saved(Stored::Dial(expected)), mark(DIAL_SUBJECT), done()]);
+    assert_eq!(d.dials.get(&(PARTY, PROJECT)), Some(&expected));
+    assert_eq!(d.application_answer(ANSWER), Some(Answered::SetDial(SetDialAnswer::Dial)));
 }
 fn decide(d: &mut Domain, wall: Wall, call: DecidedCall) -> Box<[Request]> {
     run(d, wall, decide_event(call, None))
@@ -112,109 +111,70 @@ fn overturn(d: &mut Domain, party: u64, number: u32) -> Box<[Request]> {
 }
 
 #[test]
-fn a_new_spell_takes_the_wall_and_the_landed_count() {
-    for (on, counts) in [(true, None), (true, Some((9, 4))), (false, Some((9, 4)))] {
-        let mut d = domain();
-        if let Some((landed, main)) = counts {
-            outputs(
-                &mut d,
-                Event::Restore {
-                    record: Stored::ProjectFacts(ProjectFacts {
-                        project: PROJECT,
-                        landed,
-                        main,
-                        last_landed: NOW,
-                        last_main: NOW,
-                        recent_main: Box::default(),
-                    }),
-                },
-            );
-        }
-        let (landed, main) = counts.unwrap_or((0, 0));
-        set_saved(
-            &mut d,
-            on,
-            Some(LATER),
-            Away { since: NOW, until: Some(LATER), landed, main, off: (!on).then_some(NOW), ..away() },
-        );
+fn set_dial_saves_new_and_changed_positions() {
+    let mut d = domain();
+    for position in [DialPosition::HandsOn, DialPosition::HandsOff, DialPosition::AsSet] {
+        set_saved(&mut d, Dial { position, ..dial() });
+        assert_eq!(d.person_dial(PARTY, PROJECT), position);
     }
 }
+
 #[test]
-fn on_again_keeps_the_spell() {
-    let mut d = with(&[Stored::Away(away())]);
-    set_saved(&mut d, true, Some(LATER), Away { until: Some(LATER), ..away() });
-}
-#[test]
-fn off_writes_when_it_went() {
-    let mut d = with(&[Stored::Away(away())]);
-    set_saved(&mut d, false, Some(LATER), Away { until: Some(LATER), off: Some(NOW), ..away() });
-}
-#[test]
-fn past_until_it_is_not_on_and_the_spell_is_unchanged() {
-    let row = Away { until: Some(NOW), ..away() };
-    assert!(row.on_at(Wall::EPOCH));
-    assert!(!row.on_at(NOW));
-    assert!(!row.on_at(LATER));
-    let mut d = with(&[Stored::Away(row)]);
-    let reach = reach(Kind::Implementation, Class::Ask, false, Reason::Kind);
-    let expected = asked(Decided { reach, ..decision(1) });
-    assert_eq!(
-        decide(&mut d, NOW, call(Kind::Implementation)).as_ref(),
-        [saved(Stored::Decided(expected)), mark(decided_subject(PROJECT)), reply(None, Some(reach))]
-    );
-    assert_eq!(d.aways.get(&(PARTY, PROJECT)), Some(&row));
-}
-#[test]
-fn on_past_until_is_a_new_spell() {
-    for row in [Away { until: Some(NOW), ..away() }, Away { off: Some(Wall::EPOCH), ..away() }] {
-        let mut d = with(&[Stored::Away(row)]);
-        set_saved(&mut d, true, None, Away { since: NOW, landed: 0, main: 0, ..away() });
+fn set_dial_at_the_same_position_writes_nothing() {
+    for position in [DialPosition::HandsOn, DialPosition::AsSet, DialPosition::HandsOff] {
+        let mut d = with(&[Stored::Dial(Dial { position, ..dial() })]);
+        assert_eq!(set(&mut d, position).as_ref(), [done()]);
+        assert_eq!(d.application_answer(ANSWER), Some(Answered::SetDial(SetDialAnswer::Dial)));
     }
 }
+
 #[test]
-fn off_past_until_keeps_the_end_at_until() {
-    let mut d = with(&[Stored::Away(Away { until: Some(Wall::EPOCH), ..away() })]);
-    set_saved(&mut d, false, Some(LATER), Away { until: Some(LATER), off: Some(Wall::EPOCH), ..away() });
+fn a_missing_dial_is_as_set_without_a_row() {
+    let mut d = domain();
+    assert_eq!(d.person_dial(PARTY, PROJECT), DialPosition::AsSet);
+    assert_eq!(set(&mut d, DialPosition::AsSet).as_ref(), [done()]);
+    assert_eq!(d.application_answer(ANSWER), Some(Answered::SetDial(SetDialAnswer::Dial)));
+    assert!(d.dials.is_empty());
 }
+
 #[test]
-fn off_with_no_row_keeps_the_choices() {
-    set_saved(
-        &mut domain(),
-        false,
-        Some(LATER),
-        Away { since: NOW, until: Some(LATER), landed: 0, off: Some(NOW), main: 0, ..away() },
-    );
-}
-#[test]
-fn the_same_again_writes_nothing() {
-    for row in [away(), Away { off: Some(Wall::EPOCH), ..away() }] {
-        let mut d = with(&[Stored::Away(row)]);
-        assert_eq!(set(&mut d, NOW, row.off.is_none(), None).as_ref(), [done()]);
-        assert_eq!(d.application_answer(ANSWER), Some(Answered::SetAway(SetAwayAnswer::Away)));
-    }
-}
-#[test]
-fn past_the_bound_a_new_row_is_too_large() {
+fn set_dial_at_the_bound_refuses_only_a_new_row() {
     let mut d = domain();
     for project in 2..(LIMITS.bindings * LIMITS.judge_projects) + 2 {
-        outputs(&mut d, Event::Restore { record: Stored::Away(Away { project, ..away() }) });
+        outputs(&mut d, Event::Restore { record: Stored::Dial(Dial { project, ..dial() }) });
     }
-    assert_eq!(set(&mut d, NOW, true, None).as_ref(), [done()]);
-    assert_eq!(d.application_answer(ANSWER), Some(Answered::SetAway(SetAwayAnswer::TooLarge)));
-    assert!(d.aways.get(&(PARTY, PROJECT)).is_none());
-    // A replacement still fits when the family is full.
+    assert_eq!(set(&mut d, DialPosition::AsSet).as_ref(), [done()]);
+    assert_eq!(d.application_answer(ANSWER), Some(Answered::SetDial(SetDialAnswer::Dial)));
+    assert_eq!(set(&mut d, DialPosition::HandsOff).as_ref(), [done()]);
+    assert_eq!(d.application_answer(ANSWER), Some(Answered::SetDial(SetDialAnswer::TooLarge)));
+    assert!(d.dials.get(&(PARTY, PROJECT)).is_none());
+    let row = Dial { project: 2, position: DialPosition::AsSet, ..dial() };
     assert_eq!(
-        run(
+        outputs(
             &mut d,
-            NOW,
-            Event::SetAway { request: REQUEST, token: ANSWER, party: PARTY, project: 2, on: false, until: None }
+            Event::SetDial { request: REQUEST, token: ANSWER, party: PARTY, project: 2, position: row.position }
         )
-        .len(),
-        3
+        .as_ref(),
+        [saved(Stored::Dial(row)), mark(DIAL_SUBJECT), done()]
     );
+    assert_eq!(d.person_dial(PARTY, 2), DialPosition::AsSet);
 }
-fn reach(kind: Kind, class: Class, away: bool, reason: Reason) -> Reach {
-    Reach { kind, class, reason, away, under: 0, sets: 0, matched: 0, words: None }
+
+#[test]
+fn restored_dials_return_their_positions() {
+    let hands_off = dial();
+    let hands_on = Dial { project: 2, position: DialPosition::HandsOn, ..dial() };
+    let as_set = Dial { project: 3, position: DialPosition::AsSet, ..dial() };
+    let d = with(&[Stored::Dial(hands_off), Stored::Dial(hands_on), Stored::Dial(as_set)]);
+    assert_eq!(d.person_dial(PARTY, PROJECT), DialPosition::HandsOff);
+    assert_eq!(d.person_dial(PARTY, 2), DialPosition::HandsOn);
+    assert_eq!(d.person_dial(PARTY, 3), DialPosition::AsSet);
+    assert_eq!(d.person_dial(OTHER, PROJECT), DialPosition::AsSet);
+}
+
+fn reach(kind: Kind, class: Class, hands_off: bool, reason: Reason) -> Reach {
+    let dial = if hands_off { DialPosition::HandsOff } else { DialPosition::AsSet };
+    Reach { kind, class, reason, dial, under: 0, sets: 0, matched: 0, words: None }
 }
 fn asked(mut row: Decided) -> Decided {
     row.took = None;
@@ -351,7 +311,7 @@ fn classes_judge_every_call_and_keep_its_reach() {
     ] {
         let mut d = domain();
         if on {
-            outputs(&mut d, Event::Restore { record: Stored::Away(away()) });
+            outputs(&mut d, Event::Restore { record: Stored::Dial(dial()) });
         }
         if custom {
             held_home(&mut d, Some(PATH_CLASSES), true);
@@ -373,7 +333,7 @@ fn classes_judge_every_call_and_keep_its_reach() {
         assert_eq!(
             decide(&mut d, NOW, call).as_ref(),
             [saved(Stored::Decided(row.clone())), mark(decided_subject(PROJECT)), reply(took, Some(reach))],
-            "{kind:?}, away {on}, custom {custom}"
+            "{kind:?}, hands-off {on}, custom {custom}"
         );
         assert_eq!(d.decisions.get(&(PROJECT, 1)), Some(&row));
     }
@@ -412,7 +372,7 @@ fn a_work_cannot_bypass_project_path_or_fixed_waits() {
     for (kind, paths_match, expected) in
         [(Kind::Tests, true, set), (Kind::Money, false, reach(Kind::Money, Class::Wait, true, Reason::Kind))]
     {
-        let mut d = with(&[Stored::Away(away())]);
+        let mut d = with(&[Stored::Dial(dial())]);
         assert_work_decision(&mut d, kind, paths_match, 0, expected);
     }
 }
@@ -442,7 +402,7 @@ fn under_names_a_work_kind_item_even_when_a_set_matches() {
 
 #[test]
 fn an_option_past_the_list_answers_ask() {
-    let mut d = with(&[Stored::Away(away())]);
+    let mut d = with(&[Stored::Dial(dial())]);
     let mut call = call(Kind::Retry);
     call.took = 2;
     assert_eq!(decide(&mut d, NOW, call).as_ref(), [reply(None, None)]);
@@ -595,20 +555,20 @@ fn document(d: &Domain, subject: u64, scope: ApplicationScope, party: u64) -> Op
 #[test]
 fn the_documents_are_the_asking_partys_own() {
     let d = with(&[
-        Stored::Away(Away { party: OTHER, ..away() }),
-        Stored::Away(Away { project: 2, ..away() }),
-        Stored::Away(away()),
+        Stored::Dial(Dial { party: OTHER, ..dial() }),
+        Stored::Dial(Dial { project: 2, ..dial() }),
+        Stored::Dial(dial()),
         Stored::Decided(Decided { party: OTHER, ..decision(2) }),
         Stored::Decided(Decided { project: 2, ..decision(1) }),
         Stored::Decided(decision(1)),
     ]);
     assert_eq!(
-        document(&d, AWAY_SUBJECT, ApplicationScope::Own, PARTY),
-        Some(Document::Aways(AwaysView { rows: Box::new([away(), Away { project: 2, ..away() }]) }))
+        document(&d, DIAL_SUBJECT, ApplicationScope::Own, PARTY),
+        Some(Document::Dials(DialsView { rows: Box::new([dial(), Dial { project: 2, ..dial() }]) }))
     );
     assert_eq!(
-        document(&d, AWAY_SUBJECT, ApplicationScope::Own, OTHER),
-        Some(Document::Aways(AwaysView { rows: Box::new([Away { party: OTHER, ..away() }]) }))
+        document(&d, DIAL_SUBJECT, ApplicationScope::Own, OTHER),
+        Some(Document::Dials(DialsView { rows: Box::new([Dial { party: OTHER, ..dial() }]) }))
     );
     let Document::Decisions(view) =
         document(&d, decided_subject(PROJECT), ApplicationScope::Project(PROJECT), PARTY).unwrap()
@@ -626,7 +586,7 @@ fn the_documents_are_the_asking_partys_own() {
     assert_eq!(view.rows[0].number, 2);
     assert!(document(&d, decided_subject(PROJECT), ApplicationScope::Own, PARTY).is_none());
     assert!(document(&d, decided_subject(PROJECT), ApplicationScope::Project(2), PARTY).is_none());
-    assert!(document(&d, AWAY_SUBJECT, ApplicationScope::Deployment, PARTY).is_none());
+    assert!(document(&d, DIAL_SUBJECT, ApplicationScope::Deployment, PARTY).is_none());
 }
 #[test]
 fn decisions_say_the_options_words() {
@@ -704,8 +664,8 @@ fn decisions_say_the_options_words() {
 #[test]
 fn both_are_erased_with_the_project() {
     let mut d = with(&[
-        Stored::Away(away()),
-        Stored::Away(Away { project: 2, ..away() }),
+        Stored::Dial(dial()),
+        Stored::Dial(Dial { project: 2, ..dial() }),
         Stored::Decided(decision(1)),
         Stored::Decided(Decided { project: 2, ..decision(1) }),
     ]);
@@ -716,14 +676,14 @@ fn both_are_erased_with_the_project() {
         )
         .as_ref(),
         [
-            mark(AWAY_SUBJECT),
+            mark(DIAL_SUBJECT),
             mark(decided_subject(PROJECT)),
-            Request::Erase { key: Key::Away { party: PARTY, project: PROJECT } },
+            Request::Erase { key: Key::Dial { party: PARTY, project: PROJECT } },
             Request::Erase { key: Key::Decided { project: PROJECT, number: 1 } },
             project_released(PROJECT)
         ]
     );
-    assert_eq!(d.aways.len(), 1);
+    assert_eq!(d.dials.len(), 1);
     assert_eq!(d.decisions.len(), 1);
     assert_eq!(
         outputs(
@@ -736,15 +696,15 @@ fn both_are_erased_with_the_project() {
 }
 #[test]
 fn rows_past_their_bound_are_refused_at_restart() {
-    for family in [RecordKind::Away, RecordKind::Decided] {
+    for family in [RecordKind::Dial, RecordKind::Decided] {
         let mut d = domain();
-        let limit = if family == RecordKind::Away { LIMITS.bindings * LIMITS.judge_projects } else { LIMITS.decided() };
+        let limit = if family == RecordKind::Dial { LIMITS.bindings * LIMITS.judge_projects } else { LIMITS.decided() };
         for n in 0..=limit {
             if n == limit {
                 assert!(d.restore_fit_failure().is_none());
             }
-            let record = if family == RecordKind::Away {
-                Stored::Away(Away { project: n, ..away() })
+            let record = if family == RecordKind::Dial {
+                Stored::Dial(Dial { project: n, ..dial() })
             } else {
                 Stored::Decided(Decided {
                     project: n / LIMITS.decided_per_project,

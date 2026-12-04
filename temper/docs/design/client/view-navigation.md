@@ -37,7 +37,7 @@ navigation named by the open project, in this order:
   menu: the "Draft" door is gone (`../draft/ways-only.md`, 7), and with it
   "+ New draft or change" and its menu. The box
   takes the hover's grey. A phone doesn't show the box;
-- at its foot: the Away switch, while `pages/shared-behaviour.md`, 1's *Away* shows it; while the
+- at its foot: while the
   playground runs and is not leaving (`forge/family.md`, 7),
   "Set up temper", the playground's way out (`pages/welcome.md`, 2); the link's state, as
   1 has it; "Behind" while a page's watch reopens, beside the link's
@@ -111,7 +111,6 @@ and what is current is the view's. Its rules:
 | "Needs you"'s count | it is more than zero | `pages().needs().count(..)`, as above; on a page across projects, the count across them (`pages/needs-you.md`, 1, *What the client keeps*) |
 | "Team" | the project has a second member or a standing role | the project's people, from its document, and its live standing roles, from the roles' watch (`pages/team.md`, 1, *Its reads*) |
 | "Ask temper", in the rail and the tab bar | `me` lists template 5 for the project | `me`'s templates |
-| the Away switch and chip | `pages/shared-behaviour.md`, 1's *Away* shows it; on All projects, it shows for any of the person's projects (`pages/shared-behaviour.md`, 1, *Away*, *On All projects*) | `Domain::away_shown`; on All projects, `pages::away_all::across` |
 | To begin's cut, above | `home::beginning` holds | `home::beginning(root, project, wall)` |
 | "Home", the hairline, "How work runs", "Deployment" | always | |
 | "Needs you", "Work" | always, To begin's cut aside | |
@@ -144,9 +143,8 @@ temper. Team, How work runs and Deployment are reached by the switcher's "Team
 for PROJECT", "How work runs for PROJECT" and "Deployment" (below), the phone
 drawing no rail's foot and no person's menu. A chat's layout draws no tab bar
 on a phone, but Ask temper's page and an Ask temper chat, the Ask tab's, whose
-tabs close it under the composer (`pages/README.md`). The Away switch is a chip in the top
-bar, on the rail's terms. Every target the top bar and the tab bar draw, the
-switcher, the Away chip, the night switch and each tab, is at least 44 pixels
+tabs close it under the composer (`pages/README.md`). Every target the top bar and the tab bar draw, the
+switcher, the night switch and each tab, is at least 44 pixels
 tall to a press (`web/look.md`, *What a phone presses*). The terminal has
 no tab bar.
 

@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Map, Queue, Wall};
 use temper_client_protocol_wire::v1 as w;
+pub use temper_client_protocol_wire::v1::ReachDial;
 use temper_protocol_reaches::{Class, Classes, Kind, Subject};
 
 /// The project's `ways` read, as the page sees it.
@@ -486,9 +487,117 @@ pub fn files(root: &dyn Root, project: u32) -> &[w::RepositoryFile] {
     }
 }
 
+/// The stored position, with no row meaning the project's classes as set.
+#[must_use]
+pub fn dial(document: &w::Dials, project: u32) -> ReachDial {
+    for row in &document.rows {
+        if row.project == project {
+            return row.position.clone();
+        }
+    }
+    ReachDial::AsSet
+}
+
+/// The position to show and whether a choice is still being written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DialChoice {
+    pub position: ReachDial,
+    pub sending: bool,
+}
+
+#[must_use]
+pub fn dial_choice(root: &dyn Root, project: u32) -> Option<DialChoice> {
+    let pages = root.pages();
+    let stored = pages.how.as_ref()?.dial_document(root.client())?;
+    if let Some(position) = pages.dial_writes.position(project) {
+        return Some(DialChoice { position: position.clone(), sending: true });
+    }
+    Some(DialChoice { position: dial(&stored, project), sending: false })
+}
+
+/// A write can finish after the person leaves How work runs.
+#[derive(Debug)]
+pub(super) struct DialWrites(Map<jig_client::Key, (u32, ReachDial)>);
+impl DialWrites {
+    pub(super) fn new() -> Self {
+        Self(Map::uncapped())
+    }
+    fn position(&self, project: u32) -> Option<&ReachDial> {
+        for (_, (number, position)) in &self.0 {
+            if *number == project {
+                return Some(position);
+            }
+        }
+        None
+    }
+}
+
+pub(super) fn set_dial(
+    pages: &mut super::Pages,
+    client: &jig_client::Client,
+    project: u32,
+    position: ReachDial,
+    out: &mut Queue<super::Request>,
+) {
+    if pages.address != (crate::Address::Settings { project }) || pages.dial_writes.position(project).is_some() {
+        return;
+    }
+    let Some(open) = &pages.how else { return };
+    let Some(document) = open.dial_document(client) else { return };
+    if dial(&document, project) == position {
+        return;
+    }
+    let Some(request) = crate::forge::dial::set(project, position.clone(), &open.limits) else { return };
+    pages.serial = pages.serial.checked_add(1).expect("page keys fit");
+    let key = jig_client::Key { asker: crate::owner::Owner::Pages.asker(), number: pages.serial };
+    pages.dial_writes.0.insert(key, (project, position)).expect("session writes grow");
+    out.push(super::Request::Client(jig_client::Event::Send { key, name: None, request }));
+}
+
+pub(super) fn dial_told(
+    pages: &mut super::Pages,
+    client: &jig_client::Client,
+    told: &jig_client::Told,
+    env: &skein_lib::Env<crate::Limits>,
+) -> bool {
+    use jig_client::{Progress, Told};
+    let (key, saved) = match told {
+        Told::Answered { key, outcome } if pages.dial_writes.0.contains_key(key) => {
+            (*key, crate::forge::family::outcome(outcome, env.limits.forge) == Some(w::Outcome::Dial))
+        }
+        Told::Pending { key } if pages.dial_writes.0.contains_key(key) => {
+            if let Some(pending) = client.pending(*key)
+                && pending.progress == Progress::Unknown
+            {
+                (*key, false)
+            } else {
+                return true;
+            }
+        }
+        Told::Answered { .. }
+        | Told::Pending { .. }
+        | Told::Link { .. }
+        | Told::Kept { .. }
+        | Told::Dropped { .. }
+        | Told::Changed { .. }
+        | Told::Text { .. }
+        | Told::Ended { .. }
+        | Told::Page { .. } => return false,
+    };
+    let (project, position) = pages.dial_writes.0.remove(&key).expect("matched dial write");
+    let toast = if saved {
+        super::needs::Toasted::DialSaved { project, position }
+    } else {
+        super::needs::Toasted::DialUnchanged
+    };
+    pages.needs.say(toast, env.now);
+    true
+}
+
 /// Settings-only watches (client/pages/settings.md, 2, *What the client holds*).
 #[derive(Debug)]
 pub(crate) struct Open {
+    dial: Option<jig_client::Handle>,
     follows: Option<jig_client::Handle>,
     standing: jig_client::Handle,
     limits: crate::forge::Limits,
@@ -518,10 +627,16 @@ impl Open {
             handle: standing,
             subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, window: limits.client.domain.rows }),
         }));
-        Self { follows, standing, limits: limits.forge }
+        let mut dial = None;
+        if let Some(subject) = crate::forge::dial::watch(&limits.forge) {
+            let handle = handle(next);
+            out.push(super::Request::Client(jig_client::Event::Watch { handle, subject }));
+            dial = Some(handle);
+        }
+        Self { dial, follows, standing, limits: limits.forge }
     }
     pub(crate) fn leave(&self, out: &mut Queue<super::Request>) {
-        if let Some(handle) = self.follows {
+        for handle in [self.follows, self.dial].into_iter().flatten() {
             out.push(super::Request::Client(jig_client::Event::Unwatch { handle }));
         }
         out.push(super::Request::Client(jig_client::Event::Unwatch { handle: self.standing }));
@@ -537,7 +652,15 @@ impl Open {
             | jig_client::Told::Text { .. }
             | jig_client::Told::Page { .. } => return false,
         };
-        Some(handle) == self.follows || handle == self.standing
+        Some(handle) == self.dial || Some(handle) == self.follows || handle == self.standing
+    }
+    fn dial_document(&self, client: &jig_client::Client) -> Option<w::Dials> {
+        let doc = client.document(self.dial?)?;
+        if doc.too_large.is_some() || doc.state == jig_client::State::Ended {
+            return None;
+        }
+        let jig_client::Latest::Family(record) = doc.latest? else { return None };
+        crate::forge::dial::document(record, &self.limits)
     }
     fn follows_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
         client.document(self.follows?)?.too_large

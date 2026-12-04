@@ -90,7 +90,7 @@ fn up(root: &mut d::Domain, up: Up) -> Queue<d::Request> {
     event(root, d::Event::Client { event: jig_client::Event::Up { up } })
 }
 fn loading_fixture() -> Ways {
-    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_values(
+    let (mut root, me, _, _, _, _, _, _) = f::root_at_with_values(
         Address::Home { project: f::PROJECT },
         &f::domain_limits(),
         b"Shop",

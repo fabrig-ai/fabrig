@@ -2539,7 +2539,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: temper_protocol_reaches::Dial::AsSet,
                     words: None,
                 };
                 let asked = w::Asked {
@@ -2947,7 +2947,8 @@ fn a_walks_reason_stands_between_the_head_and_choices_but_not_on_a_sign_off() {
                 None
             } else {
                 Some(
-                    "Reached you because it is an implementation choice, which asks you unless you’re away.".as_bytes(),
+                    "Reached you because it is an implementation choice, which asks you unless your dial is hands-off."
+                        .as_bytes(),
                 )
             }
         );

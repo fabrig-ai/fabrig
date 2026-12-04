@@ -207,7 +207,7 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
         | w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)
         | w::Outcome::Looked
-        | w::Outcome::Away
+        | w::Outcome::Dial
         | w::Outcome::Overturned
         | w::Outcome::OverturnRefused(_)
         | w::Outcome::Tried

@@ -51,7 +51,7 @@ fn queued_effect_outcomes_and_merge_answers_round_trip_durably() {
                 under: 0,
                 sets: 0,
                 matched: 0,
-                away: false,
+                dial: temper_protocol_reaches::Dial::AsSet,
                 words: None,
             }),
             feedback: None,

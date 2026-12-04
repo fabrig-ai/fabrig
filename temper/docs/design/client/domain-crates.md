@@ -156,8 +156,6 @@ pub trait Root {
     fn forge(&self) -> &forge::Side;
     fn forges(&self) -> &forge::forges::State;
     fn zone_minutes(&self) -> i32;
-    fn away_on(&self, project: u32, wall: skein_lib::Wall) -> bool;
-    fn away_shown(&self, project: u32, wall: skein_lib::Wall) -> bool;
 }
 /// What a page's act asks of the root's routes, at the point it asks
 /// (temper/docs/design/client/domain-crates.md, 3.2).

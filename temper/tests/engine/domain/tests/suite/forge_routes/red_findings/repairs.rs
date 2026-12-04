@@ -589,7 +589,7 @@ fn repair_refuses_no_standing_triager_permission_and_jigs_making_without_finding
 fn two_live_repair_goals_refuse_a_third_until_one_ends() {
     let (mut world, triager) =
         configured(true, false, 4, false, Vec::new(), Some(b"[defaults.reaches]\nfindings = 'ask'\n"));
-    super::super::decided::away(&mut world, true, None);
+    super::super::decided::set_dial(&mut world, forge_top::DialPosition::HandsOff);
     let first =
         world.scripted_call(&triager, 180, call(&triager, r#"{"act":"repair","numbers":[1],"words":"fix one"}"#).tool);
     let first = made(&first);
@@ -609,10 +609,10 @@ fn two_live_repair_goals_refuse_a_third_until_one_ends() {
     assert_eq!(row(&world, 3), &before);
     assert_eq!(task(&world, triager.task).delegates.as_ref(), &[first, second]);
     assert_eq!(super::super::decided::rows(&world).len(), 2, "cap refusal wrote no row");
-    super::super::decided::away(&mut world, false, None);
+    super::super::decided::set_dial(&mut world, forge_top::DialPosition::AsSet);
     let answer = repair(&mut world, &triager, 184, 3);
     assert_eq!(temper_engine_smith::answer(&answer).text(), b"routine repairs ask in project 1: escalate findings 1/3");
-    super::super::decided::away(&mut world, true, None);
+    super::super::decided::set_dial(&mut world, forge_top::DialPosition::HandsOff);
 
     let goal = assignment(&mut world, first);
     finish_repair_goal(&mut world, &goal);

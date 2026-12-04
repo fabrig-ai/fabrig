@@ -770,7 +770,7 @@ pub const RAIL_NAV: Style = Style { owner: owner(), token: 176 };
 pub const RAIL_SEP: Style = Style { owner: owner(), token: 646 };
 /// The rail's new box.
 pub const RAIL_NEW: Style = Style { owner: owner(), token: 177 };
-/// The rail's Away switch, status, Deployment and person.
+/// The rail's status, Deployment and person.
 pub const RAIL_FOOT: Style = Style { owner: owner(), token: 178 };
 /// The browser’s night switch (temper/docs/design/client/view-navigation.md, 1).
 pub const NIGHT_SWITCH: Style = Style { owner: owner(), token: 608 };
@@ -1247,9 +1247,9 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-byline",
         b"temper-chat-goal",
         b"temper-reserved-437",
-        b"temper-away",
-        b"temper-away-chip",
-        b"temper-away-track",
+        b"temper-reserved-438",
+        b"temper-reserved-439",
+        b"temper-reserved-440",
         b"temper-decided",
         b"temper-decision",
         b"temper-decision-took",
@@ -1921,12 +1921,7 @@ pub const HOME_BYLINE: Style = Style { owner: owner(), token: 435 };
 
 /// A chat starts a goal or links its start (client/pages/README.md).
 pub const CHAT_GOAL: Style = Style { owner: owner(), token: 436 };
-/// Away controls (temper/docs/design/client/pages/README.md).
-pub const AWAY: Style = Style { owner: owner(), token: 438 };
-pub const AWAY_CHIP: Style = Style { owner: owner(), token: 439 };
-pub const AWAY_TRACK: Style = Style { owner: owner(), token: 440 };
-
-/// Home’s decisions (temper/docs/design/client/pages/README.md, Away).
+/// Decision rows (temper/docs/design/client/pages/home-decisions.md, 1).
 pub const DECIDED: Style = Style { owner: owner(), token: 441 };
 pub const DECISION: Style = Style { owner: owner(), token: 442 };
 pub const DECISION_TOOK: Style = Style { owner: owner(), token: 443 };

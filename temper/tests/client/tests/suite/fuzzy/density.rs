@@ -454,7 +454,7 @@ impl World {
                     under: 0,
                     sets: 0,
                     matched: 0,
-                    away: false,
+                    dial: w::ReachDial::AsSet,
                     words: Box::default(),
                 },
                 number: u32::try_from(number).expect("bounded density fixture"),
