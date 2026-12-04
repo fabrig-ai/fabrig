@@ -576,7 +576,31 @@ mod tests {
             &mut task,
             c::ChipPhase::Held { reason: c::HoldCategory::Failures { class: c::HoldFailure::Run }, revision: 7 },
         );
-        let (mut root, _, tree_watch, mut requests) = opened(task.clone());
+        let (mut root, _, tree_watch, requests) = opened_with_tree(task.clone(), false);
+        let mut goal_read = None;
+        for request in &requests {
+            if let jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task: number }) } =
+                request
+            {
+                if *number == TASK {
+                    assert!(goal_read.replace(*read).is_none(), "only the inbox may read the goal's document");
+                } else {
+                    assert_eq!(c::Requester::Task(*number), task.requester, "only the requester and inbox read tasks");
+                }
+            }
+        }
+        // Answer the token to identify its page handle and free the read slot before delivering held chips.
+        let mut requests = up(
+            &mut root,
+            jig_client::Up::ReadDone {
+                read: goal_read.expect("goal document read"),
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task.clone())))),
+            },
+        );
+        let goal = root.pages().inbox().expect("goal-filtered inbox").goal.as_ref().expect("inbox goal read");
+        assert!(goal.document.is_some(), "the goal document read belongs to the inbox, not a held card");
+
+        requests.extend(deliver(&mut root, tree_watch, tree(&task)));
         let mut child = agent();
         child.chip.task = 21;
         phase(
@@ -605,17 +629,11 @@ mod tests {
                 next: None,
             })),
         ));
+        let task_read = requests.iter().find_map(|request| match request {
+            jig_client::Down::Read { what: jig_client::Readable::Jig(c::Read::Task { task }), .. } => Some(*task),
+            _ => None,
+        });
+        assert_eq!(task_read, None, "no task documents are read for own or delegate held cards");
         assert!(root.pages().task().expect("tracked page").cards.is_empty());
-        for request in &requests {
-            if let jig_client::Down::Read { what: jig_client::Readable::Jig(c::Read::Task { task: number }), .. } =
-                request
-            {
-                assert_eq!(
-                    c::Requester::Task(*number),
-                    task.requester,
-                    "only the requester is read, not own or delegate held cards"
-                );
-            }
-        }
     }
 }
